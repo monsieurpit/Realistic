@@ -19,7 +19,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; padding: 3px 8px; border-radi
 .fd-storage { padding: 4px 8px; } .fd-storage small { color: var(--text2); font-size: 11px; }
 .fd-bar { height: 6px; border-radius: 3px; background: var(--hover2); overflow: hidden; margin: 4px 0; } .fd-bar.big { height: 12px; border-radius: 6px; }
 .fd-bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), #bf5af2); }
-.fd-right { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.fd-right { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; } /* (min-height: on a phone the panes stack, and without it the list grew past the window instead of scrolling) */
 .fd-main { flex: 1; overflow-y: auto; padding: 14px; align-content: start; }
 .fd-main.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
 .fd-item { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 4px; border-radius: 8px; }

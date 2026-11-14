@@ -30,9 +30,12 @@
       search,
       h('div', { class: 'mh-dock' }));
     const ind = h('div', { id: 'm-indicator' }, h('span'));
-    const sw = h('div', { id: 'm-switcher', class: 'hidden' }, h('div', { class: 'msw-empty' }, 'No recent apps'));
+    const sw = h('div', { id: 'm-switcher', class: 'hidden' }, h('div', { class: 'msw-empty' }, PatOS.t('No apps open')));
+    // (4.1) under the cards: close every open app at once
+    const all = h('button', { id: 'm-swall', type: 'button', onclick: closeAllApps }, PatOS.t('Close All'));
+    const heads = h('div', { id: 'm-swheads' });
     desk.insertBefore(home, $('#windows'));
-    desk.append(sw, status, ind);
+    desk.append(sw, heads, all, status, ind);
     renderHome();
     setupGestures();
     setupIsland();
@@ -59,7 +62,10 @@
     PatOS.on('wm:title', (w) => { if (w && w._mbar) syncBar(w); });
   }
 
+  /* the lock screen, setup or the Terms cover the phone: the home bar does nothing there (the lock screen draws its own) */
+  const covered = () => !PatOS.loggedIn || !!document.querySelector('#lock:not(.hidden), #setup, #legal-gate');
   function tickStatus() {
+    html.classList.toggle('m-covered', covered());
     const t = $('.ms-time'); if (!t) return;
     t.textContent = new Intl.DateTimeFormat(PatOS.locale, { hour: 'numeric', minute: '2-digit', hour12: !PatOS.settings.clock24 }).formatToParts(new Date()).filter((p) => p.type !== 'dayPeriod').map((p) => p.value).join('').trim();
     updateIsland();
@@ -227,6 +233,11 @@
       w.el.style.transform = `translateX(${x}px) translateY(-2%) scale(.66)`;
       w.el.style.zIndex = 1000 - i;
       w.el.style.opacity = Math.abs(x) > innerWidth * 1.4 ? '0' : '1';
+      if (w._mhead) { // (the card is the window scaled to 66% around its middle, raised by 2%)
+        const cw = innerWidth * 0.66, left = (innerWidth - cw) / 2 + x, top = innerHeight * 0.17 - innerHeight * 0.02;
+        w._mhead.style.transition = w.el.style.transition; w._mhead.style.width = (i ? gap - 12 : cw) + 'px'; // (a card behind shows only its strip left of the card in front: so does its title)
+        w._mhead.style.transform = `translate(${left}px, ${top - 46}px)`; w._mhead.style.opacity = left > -4 && left < innerWidth - 60 ? w.el.style.opacity : '0'; w._mhead.classList.toggle('off', !(left > -4 && left < innerWidth - 60)); // (its title shows once the card is on the screen) w._mhead.style.zIndex = 1000 - i;
+      }
     });
   }
   function openSwitcher(fromTransform) {
@@ -235,7 +246,15 @@
     sw.classList.toggle('empty', !SW.list.length);
     html.classList.add('m-switching'); html.classList.remove('m-in-app');
     SW.open = true; SW.offset = 0;
-    SW.list.forEach((w) => { w.el.style.display = ''; w.el.classList.add('m-card'); w.el.dataset.mcLabel = w.app.name; });
+    // (4.1) above each card: the app's icon and name, and a button that closes it (as well as swiping the card up)
+    const heads = $('#m-swheads'); heads.innerHTML = '';
+    SW.list.forEach((w) => {
+      w.el.style.display = ''; w.el.classList.add('m-card');
+      w._mhead = h('div', { class: 'msw-head' }, h('span', { class: 'msw-ic', html: PatOS.iconHTML(w.app.icon || w.app.id) }), h('span', { class: 'msw-name' }, PatOS.t(w.app.mobileName || w.app.name)),
+        h('button', { class: 'msw-x', type: 'button', 'aria-label': PatOS.t('Close') + ' ' + PatOS.t(w.app.name), onclick: (e) => { e.stopPropagation(); closeCard(w); }, html: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>' }));
+      heads.appendChild(w._mhead);
+    });
+    html.classList.toggle('m-sw-empty', !SW.list.length);
     if (fromTransform && SW.list[0]) { SW.list[0].el.style.transition = 'none'; SW.list[0].el.style.transform = fromTransform; void SW.list[0].el.offsetWidth; }
     requestAnimationFrame(() => layoutCards(true));
     PatOS.wm.blurAll();
@@ -245,6 +264,7 @@
     SW.open = false;
     $('#m-switcher').classList.add('hidden');
     html.classList.remove('m-switching');
+    html.classList.remove('m-sw-empty'); $('#m-swheads').innerHTML = '';
     SW.list.forEach((w) => {
       w.el.classList.remove('m-card'); w.el.style.transition = ''; w.el.style.opacity = ''; w.el.style.transform = '';
       if (silent) { w.minimized = true; w.el.style.display = 'none'; }
@@ -272,7 +292,7 @@
       const s = st; st = null;
       if (s.mode === 'close') {
         const w = SW.list.find((x) => x.el === s.card);
-        if (s.dy < -120 && w) { s.card.style.transition = 'transform .25s ease-in, opacity .25s'; s.card.style.transform += ` translateY(-${innerHeight}px)`; s.card.style.opacity = '0'; SW.list = SW.list.filter((x) => x !== w); setTimeout(() => { w.close(); if (!SW.list.length) { closeSwitcher(); } else layoutCards(true); }, 220); }
+        if (s.dy < -120 && w) closeCard(w);
         else layoutCards(true);
         return;
       }
@@ -288,6 +308,25 @@
       } else { const all = SW.list.slice(); closeSwitcher(false); all.forEach((x) => { x.minimized = true; x.el.style.display = 'none'; }); html.classList.remove('m-in-app'); }
     }, true);
   }
+
+  /* closing an app from the switcher: the card flies up and the app quits completely (its process ends, js/process.js) */
+  function closeCard(w) {
+    const card = w.el; card.style.transition = 'transform .25s ease-in, opacity .25s'; card.style.transform += ` translateY(-${innerHeight}px)`; card.style.opacity = '0';
+    if (w._mhead) { w._mhead.style.transition = 'opacity .2s'; w._mhead.style.opacity = '0'; const hd = w._mhead; setTimeout(() => hd.remove(), 220); w._mhead = null; }
+    SW.list = SW.list.filter((x) => x !== w); html.classList.toggle('m-sw-empty', !SW.list.length);
+    setTimeout(() => { w.close(); if (!SW.list.length) { closeSwitcher(); html.classList.remove('m-in-app'); } else layoutCards(true); }, 220);
+    PatOS.sound && PatOS.sound.tone && PatOS.sound.tone(380, 0.06, { vol: 0.03 });
+  }
+  function closeAllApps() {
+    if (!SW.open) return;
+    const list = SW.list.slice();
+    list.forEach((w, i) => { w.el.style.transition = 'transform .28s ease-in ' + (i * 40) + 'ms, opacity .28s ' + (i * 40) + 'ms'; w.el.style.transform += ` translateY(-${innerHeight}px)`; w.el.style.opacity = '0'; if (w._mhead) { w._mhead.style.opacity = '0'; w._mhead = null; } });
+    setTimeout(() => { SW.list = []; closeSwitcher(true); list.forEach((w) => w.close()); M.front = null; html.classList.remove('m-in-app'); }, 300 + list.length * 40);
+  }
+  M.closeAll = closeAllApps;
+  // from the switcher back to the Home Screen, every app staying open
+  function switcherHome() { const all = SW.list.slice(); closeSwitcher(false); all.forEach((x) => { x.minimized = true; x.el.style.display = 'none'; }); html.classList.remove('m-in-app'); }
+  M.openSwitcher = () => openSwitcher();
 
   /* ---------------- gestures ---------------- */
   function setupGestures() {
@@ -322,9 +361,13 @@
       if (!g) return;
       setTimeout(() => html.classList.remove('m-peek'), 500);
       const dy = Math.max(0, g.y - e.clientY); const s = g; g = null;
-      if (e.type === 'pointerup' && dy < 8 && Math.abs(e.clientX - s.x) < 10 && Date.now() - s.t < 400) { if (M.front) { M.front.el.style.transform = ''; M.front.el.style.borderRadius = ''; } passTap(e); return; }
+      if (covered()) return;
+      const tap = e.type === 'pointerup' && dy < 8 && Math.abs(e.clientX - s.x) < 10 && Date.now() - s.t < 400;
+      // (4.1) the bar is there on the Home Screen too: tap it or swipe it up to see the open apps; in the switcher, back Home
+      if (SW.open) { if (tap || dy > 30) switcherHome(); return; }
+      if (!M.front) { if (tap || dy > 30) openSwitcher(); return; }
+      if (tap) { M.front.el.style.transform = ''; M.front.el.style.borderRadius = ''; passTap(e); return; }
       const front = M.front;
-      if (!front) { if (dy > 60) openSwitcher(); return; }
       front.el.style.transition = '';
       const paused = (s.held && Date.now() - s.held > 160) || (dy > 110 && Date.now() - s.lt > 220);
       if (dy < 50 && s.v < 0.5) { front.el.animate([{ transform: s.tf || 'none' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1.1)' }); front.el.style.transform = ''; front.el.style.borderRadius = ''; return; }
@@ -426,6 +469,7 @@
     if (!win || !PatOS.isMobile) return;
     const was = win.el.classList.contains('m-show-detail');
     win.el.classList.toggle('m-show-detail', !!on); if (title !== undefined) win._mdetailTitle = title;
+    if (!!on !== was && win.body) win.body.scrollTop = 0; // (the app's page scrolls on a phone: each screen starts at its top)
     if (on && !was) { pushApp('detail'); if (motion()) { const d = win.el.querySelector('.m-detail'); if (d) d.animate([{ transform: 'translateX(28%)', opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.2,.9,.3,1)' }); } }
     if (!on && was) { popApp('detail'); win.emit('m-back'); }
     syncBar(win);

@@ -189,7 +189,29 @@ html.real-phone { --mtop: var(--sat); --app-top: var(--sat); }
    so PatOS's bar sits just above it, across the whole width, like the iPhone's own */
 .real-phone #m-indicator { bottom: var(--sab); height: 34px; padding-bottom: 9px; }
 .real-phone.m-in-app { --app-bottom: calc(var(--sab) + 20px); }
-.mobile.m-kb #m-indicator, .mobile:not(.m-in-app) #m-indicator { pointer-events: none; }
+.mobile.m-kb #m-indicator { pointer-events: none; }
+/* (4.1) the home bar is on the Home Screen and in the switcher too: tap or swipe it up to see your open apps, and close them */
+.mobile:not(.m-in-app) #m-indicator span { opacity: .9; background: #fff; }
+.mobile.m-covered #m-indicator { display: none !important; }
+.mobile #m-home { padding-bottom: calc(var(--sab) + 30px); }
+.real-phone #m-home { padding-bottom: calc(var(--sab) + 36px); }
+#m-swheads { display: none; }
+.mobile.m-switching #m-swheads { display: block; position: fixed; inset: 0; z-index: 11; pointer-events: none; }
+.msw-head { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 10px; height: 38px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.4); }
+.msw-ic { width: 30px; height: 30px; flex: none; } .msw-ic > * { width: 100%; height: 100%; }
+.msw-name { flex: 1; min-width: 0; font: 600 16px/1.2 -apple-system, system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.msw-x { pointer-events: auto; flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: rgba(30,30,36,.55); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); box-shadow: inset 0 1px 1px rgba(255,255,255,.3), 0 3px 10px rgba(0,0,0,.3); }
+.msw-x::before { content: ""; position: absolute; inset: -6px; } /* (a bigger target than it looks) */
+.msw-x { position: relative; } .msw-head.off .msw-x { pointer-events: none; }
+.mobile .window.m-card::after { content: none; }
+#m-swall { display: none; }
+.mobile.m-switching:not(.m-sw-empty) #m-swall { display: block; position: fixed; left: 50%; bottom: calc(var(--sab) + 40px); transform: translateX(-50%); z-index: 9450; min-width: 150px; height: 44px; padding: 0 22px; border-radius: 22px; font: 600 16px/44px -apple-system, system-ui, sans-serif; color: #fff; background: rgba(30,30,36,.55); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); box-shadow: inset 0 1px 1px rgba(255,255,255,.3), 0 8px 24px rgba(0,0,0,.35); }
+.mobile.m-switching #m-swall:active { transform: translateX(-50%) scale(.96); }
+/* (4.1) the PatOS Pill on a phone: the phone's own Dynamic Island (or PatOS's drawn one) is already at the top, so the Pill
+   only shows while something is going on (a timer, music, a download), floating just under the app's title bar */
+.mobile #pill-wrap.idle, .mobile.m-switching #pill-wrap, .mobile.m-covered #pill-wrap { display: none !important; }
+.mobile.m-in-app #pill-wrap { top: calc(var(--app-top) + 50px); }
+.mobile:not(.m-in-app) #pill-wrap { top: calc(var(--mtop) + 6px); }
 .mobile.m-kb #m-indicator span { opacity: 0 !important; }
 html.mobile.m-kb { --app-bottom: 0px; }
 
@@ -337,3 +359,33 @@ html.mobile.m-kb { --app-bottom: 0px; }
 .mobile .ps-tpls { grid-template-columns: 1fr 1fr 1fr; } .mobile .ps-tpl { padding: 10px; }
 .mobile .ps-proj { padding: 12px; }
 .mobile .ps-pastecard { width: calc(100% - 24px); }
+/* (4.1) PatOS Studio on a phone: the configurations, then your screen (scaled, full width), then the inspector, one under the
+   other in one scrolling page (side by side, the preview was squeezed to a sliver). Scoped to its window: Sudoku also uses sd-. */
+.mobile .window[data-app="deskstudio"] .sd-wrap { flex-direction: column; flex-wrap: nowrap; overflow-y: auto; gap: 0; padding: 0; justify-content: flex-start; align-items: stretch; } /* (centered, the top of an overflowing column could never be scrolled to) */
+.mobile .window[data-app="deskstudio"] .sd-side { width: auto; flex: none; border-right: 0; border-bottom: 1px solid var(--border); overflow: visible; }
+.mobile .window[data-app="deskstudio"] .sd-stagew { flex: none; width: 100%; height: 58vh; min-height: 280px; }
+.mobile .window[data-app="deskstudio"] .sd-insp { width: auto; flex: none; border-left: 0; border-top: 1px solid var(--border); overflow: visible; padding-bottom: calc(var(--sab) + 24px); }
+/* (4.1) a menu (select) is never wider than its row on a phone: its widest option made it run past the screen edge */
+.mobile .window select, .mobile .window .field { max-width: 100%; min-width: 0; }
+/* (4.1) every app on a phone:
+   - its content stays clear of the notch and rounded corners on the sides (landscape: the safe areas are left and right);
+   - when it doesn't fit (a short phone, sideways, the keyboard up), the app's page scrolls instead of being cut off at the
+     bottom. Nothing changes for content that fits;
+   - a box that centers its content never pushes the top of it out of reach. */
+.mobile .window .win-body { padding-left: var(--sal); padding-right: var(--sar); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.mobile .fo-main { justify-content: safe center; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .mobile .m-appbar { height: 36px; }
+  /* Calculator sideways: the keys share the height left under the display (they were sized from the width and overflowed) */
+  .mobile .calc { justify-content: flex-start; padding: 6px 14px 8px; gap: 6px; }
+  .mobile .calc-disp { font-size: 40px !important; padding-bottom: 0; }
+  .mobile .calc-keys { flex: 1 1 auto; min-height: 0; grid-auto-rows: 1fr; gap: 6px; }
+  .mobile .ck, .mobile .ck.zero { aspect-ratio: auto; height: auto; min-height: 0; border-radius: 18px; font-size: 22px; }
+  /* Tic-Tac-Toe sideways: the board fits the height */
+  .mobile .ttt-grid { grid-template-columns: repeat(3, calc((var(--vvh, 100vh) - 190px) / 3)); grid-template-rows: repeat(3, calc((var(--vvh, 100vh) - 190px) / 3)); }
+  .mobile .ttt-cell { font-size: 34px; }
+}
+/* (4.1) Grapher: the formulas and the examples keep their height, so the side panel scrolls (they were squeezed and spilled out) */
+.mobile .gr-side > * { flex-shrink: 0; }
+/* (4.1) Scanner: the camera's messages and buttons stay reachable on a short screen */
+.mobile .sc-win .sc-stage { justify-content: safe center; overflow-y: auto; }

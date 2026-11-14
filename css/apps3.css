@@ -756,7 +756,7 @@ html[data-theme="dark"] .ytx { --yb: #0f0f0f; --yb2: #272727; --yb3: #3f3f3f; --
 .rd-si { display: block; width: 100%; text-align: left; padding: 6px 10px; border-radius: 7px; font-size: 13px; color: var(--text); }
 .rd-si:hover { background: var(--hover); }
 .rd-si.on { background: #ff2d55; color: #fff; }
-.rd-col { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.rd-col { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; } /* (on a phone: the station list scrolls instead of growing past the window) */
 .rd-list { flex: 1; overflow: auto; padding: 8px 14px; }
 .rd-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
 .rd-row:hover { background: var(--hover); }

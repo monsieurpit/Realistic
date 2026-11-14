@@ -1,7 +1,7 @@
 [
   {
     "version": "4.1.0",
-    "beta": 9,
+    "beta": 10,
     "date": "2026-11-14",
     "title": {
       "en": "PatOS 4.1 beta: Messages, Games and a smoother desktop",
@@ -34,7 +34,11 @@
         "Signing in on a new device asks for its own look and wallpaper",
         "PatOS Commons: the PatOS account shows as @PatOS with its badge, and has its own community, PatOS Official",
         "PatOS Commons: Home shows For You first, where posts from people with many followers, with likes, and from people you follow come up; Discover puts the biggest communities first",
-        "The PatOS app for Mac and iPhone: links open in Safari or in Patoogle without leaving PatOS, and the Terms are asked only once per version"
+        "The PatOS app for Mac and iPhone: links open in Safari or in Patoogle without leaving PatOS, and the Terms are asked only once per version",
+        "On a phone, the home bar is there on the Home Screen too: tap it or swipe it up to see your open apps",
+        "The app switcher on a phone shows each app's icon and name with a close button, and Close All closes every app at once",
+        "On a phone, the PatOS Pill no longer covers the app's title: it shows only while something is going on, under the title bar",
+        "Phone fixes: Piles, Radio and PatOS Studio scroll all the way down, apps keep clear of the notch when the phone is sideways, Calculator, Tic-Tac-Toe, Grapher and Scanner fit a phone turned sideways, menus never run past the screen, and full-screen buttons are hidden where Safari can't do full screen"
       ],
       "fr": [
         "Messages, refait : les messages groupés par personne, des actions quand tu pointes un message, et une façon plus claire d’écrire",
@@ -62,7 +66,11 @@
         "Se connecter sur un nouvel appareil demande son apparence et son fond d’écran",
         "PatOS Commons : le compte PatOS s’affiche @PatOS avec son badge, et a sa propre communauté, PatOS Official",
         "PatOS Commons : l’Accueil montre Pour toi d’abord, où les publications des gens qui ont beaucoup d’abonnés, celles qui ont des j’aime et celles des gens que vous suivez montent; Découvrir montre les plus grandes communautés d’abord",
-        "L’app PatOS pour Mac et iPhone : les liens s’ouvrent dans Safari ou dans Patoogle sans quitter PatOS, et les Conditions ne sont demandées qu’une fois par version"
+        "L’app PatOS pour Mac et iPhone : les liens s’ouvrent dans Safari ou dans Patoogle sans quitter PatOS, et les Conditions ne sont demandées qu’une fois par version",
+        "Sur un téléphone, la barre d’accueil est aussi sur l’écran d’accueil : touchez-la ou glissez-la vers le haut pour voir vos apps ouvertes",
+        "Le sélecteur d’apps sur un téléphone montre l’icône et le nom de chaque app avec un bouton pour la fermer, et Tout fermer ferme toutes les apps d’un coup",
+        "Sur un téléphone, la Pilule PatOS ne cache plus le titre de l’app : elle n’apparaît que lorsqu’il se passe quelque chose, sous la barre de titre",
+        "Corrections sur téléphone : Piles, Radio et PatOS Studio défilent jusqu’en bas, les apps évitent l’encoche quand le téléphone est à l’horizontale, Calculatrice, Tic-tac-toe, Grapheur et Scanner tiennent sur un téléphone à l’horizontale, les menus ne dépassent plus de l’écran, et les boutons plein écran sont cachés là où Safari ne peut pas passer en plein écran"
       ]
     }
   },

@@ -445,7 +445,7 @@
       PatOS.profiles ? h('div', { class: 'cc-tile' }, tog('Profile', (PatOS.profiles.current() || {}).name || '', true, (PatOS.profiles.current() || {}).icon || 'person', () => setTimeout(() => PatOS.profiles.menu(innerWidth - 330, 120), 0))) : null, // (4.0: switch profiles)
       h('div', { class: 'cc-tile cc-row2' },
         tog(s.theme === 'dark' ? 'Dark' : 'Light', 'Appearance', s.theme === 'dark', 'contrast', () => PatOS.setSetting('theme', s.theme === 'dark' ? 'light' : 'dark')),
-        tog('Full Screen', document.fullscreenElement ? 'On' : 'Off', !!document.fullscreenElement, 'fullscreen', toggleFullscreen)));
+        PatOS.canFullscreen() ? tog('Full Screen', document.fullscreenElement ? 'On' : 'Off', !!document.fullscreenElement, 'fullscreen', toggleFullscreen) : null));
     const slider = (label, val, icon, fn, min) => {
       const input = h('input', { type: 'range', min: min || 0, max: 100, value: Math.round(val * 100) });
       input.addEventListener('input', () => fn(input.value / 100));
@@ -1349,6 +1349,8 @@
     else document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {});
   }
   PatOS.toggleFullscreen = toggleFullscreen;
+  // (4.1) Safari on iPhone can't put a page in full screen: there, PatOS shows no full-screen control that would do nothing
+  PatOS.canFullscreen = () => document.fullscreenEnabled === true && !!document.documentElement.requestFullscreen;
 
   const sysReduceTransparency = matchMedia('(prefers-reduced-transparency: reduce)');
   const sysReduceMotion = matchMedia('(prefers-reduced-motion: reduce)');

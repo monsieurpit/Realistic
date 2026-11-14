@@ -531,7 +531,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; padding: 3px 8px; border-radi
 .fd-storage { padding: 4px 8px; } .fd-storage small { color: var(--text2); font-size: 11px; }
 .fd-bar { height: 6px; border-radius: 3px; background: var(--hover2); overflow: hidden; margin: 4px 0; } .fd-bar.big { height: 12px; border-radius: 6px; }
 .fd-bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), #bf5af2); }
-.fd-right { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.fd-right { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; } /* (min-height: on a phone the panes stack, and without it the list grew past the window instead of scrolling) */
 .fd-main { flex: 1; overflow-y: auto; padding: 14px; align-content: start; }
 .fd-main.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
 .fd-item { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 4px; border-radius: 8px; }
@@ -1767,7 +1767,29 @@ html.real-phone { --mtop: var(--sat); --app-top: var(--sat); }
    so PatOS's bar sits just above it, across the whole width, like the iPhone's own */
 .real-phone #m-indicator { bottom: var(--sab); height: 34px; padding-bottom: 9px; }
 .real-phone.m-in-app { --app-bottom: calc(var(--sab) + 20px); }
-.mobile.m-kb #m-indicator, .mobile:not(.m-in-app) #m-indicator { pointer-events: none; }
+.mobile.m-kb #m-indicator { pointer-events: none; }
+/* (4.1) the home bar is on the Home Screen and in the switcher too: tap or swipe it up to see your open apps, and close them */
+.mobile:not(.m-in-app) #m-indicator span { opacity: .9; background: #fff; }
+.mobile.m-covered #m-indicator { display: none !important; }
+.mobile #m-home { padding-bottom: calc(var(--sab) + 30px); }
+.real-phone #m-home { padding-bottom: calc(var(--sab) + 36px); }
+#m-swheads { display: none; }
+.mobile.m-switching #m-swheads { display: block; position: fixed; inset: 0; z-index: 11; pointer-events: none; }
+.msw-head { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 10px; height: 38px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.4); }
+.msw-ic { width: 30px; height: 30px; flex: none; } .msw-ic > * { width: 100%; height: 100%; }
+.msw-name { flex: 1; min-width: 0; font: 600 16px/1.2 -apple-system, system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.msw-x { pointer-events: auto; flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: rgba(30,30,36,.55); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); box-shadow: inset 0 1px 1px rgba(255,255,255,.3), 0 3px 10px rgba(0,0,0,.3); }
+.msw-x::before { content: ""; position: absolute; inset: -6px; } /* (a bigger target than it looks) */
+.msw-x { position: relative; } .msw-head.off .msw-x { pointer-events: none; }
+.mobile .window.m-card::after { content: none; }
+#m-swall { display: none; }
+.mobile.m-switching:not(.m-sw-empty) #m-swall { display: block; position: fixed; left: 50%; bottom: calc(var(--sab) + 40px); transform: translateX(-50%); z-index: 9450; min-width: 150px; height: 44px; padding: 0 22px; border-radius: 22px; font: 600 16px/44px -apple-system, system-ui, sans-serif; color: #fff; background: rgba(30,30,36,.55); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); box-shadow: inset 0 1px 1px rgba(255,255,255,.3), 0 8px 24px rgba(0,0,0,.35); }
+.mobile.m-switching #m-swall:active { transform: translateX(-50%) scale(.96); }
+/* (4.1) the PatOS Pill on a phone: the phone's own Dynamic Island (or PatOS's drawn one) is already at the top, so the Pill
+   only shows while something is going on (a timer, music, a download), floating just under the app's title bar */
+.mobile #pill-wrap.idle, .mobile.m-switching #pill-wrap, .mobile.m-covered #pill-wrap { display: none !important; }
+.mobile.m-in-app #pill-wrap { top: calc(var(--app-top) + 50px); }
+.mobile:not(.m-in-app) #pill-wrap { top: calc(var(--mtop) + 6px); }
 .mobile.m-kb #m-indicator span { opacity: 0 !important; }
 html.mobile.m-kb { --app-bottom: 0px; }
 
@@ -1915,6 +1937,36 @@ html.mobile.m-kb { --app-bottom: 0px; }
 .mobile .ps-tpls { grid-template-columns: 1fr 1fr 1fr; } .mobile .ps-tpl { padding: 10px; }
 .mobile .ps-proj { padding: 12px; }
 .mobile .ps-pastecard { width: calc(100% - 24px); }
+/* (4.1) PatOS Studio on a phone: the configurations, then your screen (scaled, full width), then the inspector, one under the
+   other in one scrolling page (side by side, the preview was squeezed to a sliver). Scoped to its window: Sudoku also uses sd-. */
+.mobile .window[data-app="deskstudio"] .sd-wrap { flex-direction: column; flex-wrap: nowrap; overflow-y: auto; gap: 0; padding: 0; justify-content: flex-start; align-items: stretch; } /* (centered, the top of an overflowing column could never be scrolled to) */
+.mobile .window[data-app="deskstudio"] .sd-side { width: auto; flex: none; border-right: 0; border-bottom: 1px solid var(--border); overflow: visible; }
+.mobile .window[data-app="deskstudio"] .sd-stagew { flex: none; width: 100%; height: 58vh; min-height: 280px; }
+.mobile .window[data-app="deskstudio"] .sd-insp { width: auto; flex: none; border-left: 0; border-top: 1px solid var(--border); overflow: visible; padding-bottom: calc(var(--sab) + 24px); }
+/* (4.1) a menu (select) is never wider than its row on a phone: its widest option made it run past the screen edge */
+.mobile .window select, .mobile .window .field { max-width: 100%; min-width: 0; }
+/* (4.1) every app on a phone:
+   - its content stays clear of the notch and rounded corners on the sides (landscape: the safe areas are left and right);
+   - when it doesn't fit (a short phone, sideways, the keyboard up), the app's page scrolls instead of being cut off at the
+     bottom. Nothing changes for content that fits;
+   - a box that centers its content never pushes the top of it out of reach. */
+.mobile .window .win-body { padding-left: var(--sal); padding-right: var(--sar); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.mobile .fo-main { justify-content: safe center; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .mobile .m-appbar { height: 36px; }
+  /* Calculator sideways: the keys share the height left under the display (they were sized from the width and overflowed) */
+  .mobile .calc { justify-content: flex-start; padding: 6px 14px 8px; gap: 6px; }
+  .mobile .calc-disp { font-size: 40px !important; padding-bottom: 0; }
+  .mobile .calc-keys { flex: 1 1 auto; min-height: 0; grid-auto-rows: 1fr; gap: 6px; }
+  .mobile .ck, .mobile .ck.zero { aspect-ratio: auto; height: auto; min-height: 0; border-radius: 18px; font-size: 22px; }
+  /* Tic-Tac-Toe sideways: the board fits the height */
+  .mobile .ttt-grid { grid-template-columns: repeat(3, calc((var(--vvh, 100vh) - 190px) / 3)); grid-template-rows: repeat(3, calc((var(--vvh, 100vh) - 190px) / 3)); }
+  .mobile .ttt-cell { font-size: 34px; }
+}
+/* (4.1) Grapher: the formulas and the examples keep their height, so the side panel scrolls (they were squeezed and spilled out) */
+.mobile .gr-side > * { flex-shrink: 0; }
+/* (4.1) Scanner: the camera's messages and buttons stay reachable on a short screen */
+.mobile .sc-win .sc-stage { justify-content: safe center; overflow-y: auto; }
 
 </style>
   <style>
@@ -2676,7 +2728,7 @@ html[data-theme="dark"] .ytx { --yb: #0f0f0f; --yb2: #272727; --yb3: #3f3f3f; --
 .rd-si { display: block; width: 100%; text-align: left; padding: 6px 10px; border-radius: 7px; font-size: 13px; color: var(--text); }
 .rd-si:hover { background: var(--hover); }
 .rd-si.on { background: #ff2d55; color: #fff; }
-.rd-col { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.rd-col { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; } /* (on a phone: the station list scrolls instead of growing past the window) */
 .rd-list { flex: 1; overflow: auto; padding: 8px 14px; }
 .rd-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
 .rd-row:hover { background: var(--hover); }
@@ -7898,8 +7950,8 @@ ${n.packages?`<script>${rr(n.packages)}<\/script>
 /* generated by build.js from updates.json: do not edit */
 PatOS.version = "4.0.2";
 PatOS.releases = [{"version":"4.0.2","date":"2026-11-13","title":{"en":"PatOS 4.0.2","fr":"PatOS 4.0.2"},"notes":{"en":["New messages show as a notification on your device when PatOS isn’t in front, or is closed: Chromebook, Windows, Mac, Android, and iPhone or iPad with PatOS on the Home Screen","Clicking the notification opens the conversation"],"fr":["Les nouveaux messages s’affichent en notification sur ton appareil quand PatOS n’est pas au premier plan, ou est fermé : Chromebook, Windows, Mac, Android, et iPhone ou iPad avec PatOS sur l’écran d’accueil","Cliquer la notification ouvre la conversation"]}},{"version":"4.0.1","date":"2026-11-13","title":{"en":"PatOS 4.0.1","fr":"PatOS 4.0.1"},"more":true},{"version":"4.0.0","date":"2026-11-13","title":{"en":"PatOS 4.0: Beyond the desktop","fr":"PatOS 4.0 : Au-delà du bureau"},"more":true},{"version":"3.3.0","date":"2026-11-13","title":{"en":"PatOS 3.3: Crystal","fr":"PatOS 3.3 : Cristal"},"more":true},{"version":"3.2.1","date":"2026-11-13","title":{"en":"PatOS 3.2.1","fr":"PatOS 3.2.1"},"more":true},{"version":"3.2.0","date":"2026-11-12","title":{"en":"PatOS 3.2: Messages","fr":"PatOS 3.2 : Messages"},"more":true},{"version":"3.1.0","date":"2026-11-12","title":{"en":"PatOS 3.1: Handoff","fr":"PatOS 3.1 : Continuité"},"more":true},{"version":"3.0.0","date":"2026-11-10","title":{"en":"PatOS 3: Prism","fr":"PatOS 3 : Prisme"},"more":true},{"version":"2.3.1","date":"2026-11-09","title":{"en":"Drawn glass icons","fr":"Des icônes dessinées en verre"},"more":true},{"version":"2.3.0","date":"2026-11-09","title":{"en":"Liquid Glass, everywhere","fr":"Liquid Glass, partout"},"more":true},{"version":"2.2.2","date":"2026-11-09","title":{"en":"Liquid Glass without the light bar","fr":"Liquid Glass sans la barre de lumière"},"more":true},{"version":"2.2.1","date":"2026-11-09","title":{"en":"Thick, clear Liquid Glass","fr":"Liquid Glass épais et clair"},"more":true},{"version":"2.2.0","date":"2026-11-09","title":{"en":"Liquid Glass, rebuilt","fr":"Liquid Glass, refait"},"more":true},{"version":"2.1.3","date":"2026-11-06","title":{"en":"PitCode Studio on iPhone","fr":"PitCode Studio sur iPhone"},"more":true},{"version":"2.1.2","date":"2026-11-06","title":{"en":"Importing projects, made sturdier","fr":"Importer des projets, en plus solide"},"more":true},{"version":"2.1.1","date":"2026-11-06","title":{"en":"Importing files on phones","fr":"Importer des fichiers sur téléphone"},"more":true},{"version":"2.1.0","date":"2026-11-05","title":{"en":"PatOS 2.1: Slither and a better Studio","fr":"PatOS 2.1 : Slither et un meilleur Studio"},"more":true},{"version":"2.0.0","date":"2026-11-05","title":{"en":"PatOS 2.0: Everywhere","fr":"PatOS 2.0 : partout"},"more":true},{"version":"1.7.0","date":"2026-11-04","title":{"en":"Better apps","fr":"De meilleures apps"},"more":true},{"version":"1.6.0","date":"2026-11-03","title":{"en":"Software Update","fr":"Mise à jour de logiciels"},"more":true},{"version":"1.5.0","date":"2026-11-03","title":{"en":"iPhone swipe up, Reminders in plain words","fr":"Balayage sur iPhone, Rappels en mots simples"},"more":true},{"version":"1.4.0","date":"2026-11-03","title":{"en":"Clock and Calculator","fr":"Horloge et Calculatrice"},"more":true},{"version":"1.3.0","date":"2026-11-03","title":{"en":"Finder and TextEdit","fr":"Finder et TextEdit"},"more":true},{"version":"1.2.0","date":"2026-11-03","title":{"en":"Faster start, smoother 3D","fr":"Démarrage plus rapide, 3D plus fluide"},"more":true},{"version":"1.1.0","date":"2026-11-03","title":{"en":"Security","fr":"Sécurité"},"more":true}];
-PatOS.beta = {"version":"4.1.0","beta":9,"date":"2026-11-14","title":{"en":"PatOS 4.1 beta: Messages, Games and a smoother desktop","fr":"PatOS 4.1 bêta : Messages, Jeux et un bureau plus fluide"},"notes":{"en":["Messages, redesigned: messages grouped by person, actions when you point at a message, and a cleaner way to write","Reply to a message, send a voice message, or challenge a friend with your best game score","Fix a message or unsend it, in its first 15 minutes","Pin and mute chats, and search inside a chat","Notifications: the same app shows one banner with a count, never more than three at a time, and they glide into place","The Dock: unread messages on the Messages icon, and an app that needs you hops once","Windows grow out of their Dock icon however you open them, and minimizing pours them into the Dock","The Games app, redesigned: every PatOS game in one place, with your best scores","Daily Challenge: the same 2048 for everyone each day, with its own leaderboard","25 achievements across every game","Leaderboards: your friends from Messages, or everyone","Orb Runner: 8 worlds, a new one every 1,500 points, each with its own sky, weather and scenery","The Ball Shop: spend your gems on 11 balls, from Ruby and Sapphire to Galaxy, Royal Gold, Diamond and Prism","Power-ups: Magnet, Shield and Double","Settings › Legal & Regulatory: legal notices, the software license, the warranty, health and safety, a notice for each PatOS service, the open-source licenses and regulatory information","A new, longer and clearer Terms of Use and Privacy Policy: a short summary first, then exactly what each feature sends, where and why, how long it is kept, and your rights (you are asked to accept it once)","Share Analytics with PatOS (Settings › Privacy & Security): a daily report of errors, freezes and app speed that helps fix problems, designed so it isn’t linked to you or your account. Off unless you turn it on, See What’s Shared shows exactly what is sent, and reports already sent can be deleted","Share Pat Conversations: a second choice, off unless you turn it on, that sends what you say to Pat, Pat’s answers and the data they came from, so Pat can be made more accurate","The Privacy Policy has a new section on Share Analytics (you are asked to accept it again)","Share Analytics now sends a report every 5 minutes while you use PatOS (only when something new happened), so problems can be fixed the same day; the Privacy Policy says so (you are asked to accept it again)","A new welcome: “welcome” and “bienvenue” drawn by hand in light, inside the glass, the first time PatOS starts","Your account now follows you like a phone does: your files, what you made in your apps and the General settings (name, language, clock) come to your other devices; the Dock, the desktop, the wallpaper, the look, Software Update and the keyboard stay on each device. What an older PatOS saved of those is removed from your account","Signing in on a new device asks for its own look and wallpaper","PatOS Commons: the PatOS account shows as @PatOS with its badge, and has its own community, PatOS Official","PatOS Commons: Home shows For You first, where posts from people with many followers, with likes, and from people you follow come up; Discover puts the biggest communities first","The PatOS app for Mac and iPhone: links open in Safari or in Patoogle without leaving PatOS, and the Terms are asked only once per version"],"fr":["Messages, refait : les messages groupés par personne, des actions quand tu pointes un message, et une façon plus claire d’écrire","Réponds à un message, envoie un message vocal, ou défie un ami avec ton meilleur score","Corrige un message ou annule son envoi, dans ses 15 premières minutes","Épingle et mets en sourdine des discussions, et cherche dans une discussion","Notifications : une seule bannière par app avec un compteur, jamais plus de trois à la fois, et elles glissent en place","Le Dock : les messages non lus sur l’icône de Messages, et une app qui a besoin de toi sautille une fois","Les fenêtres sortent de leur icône du Dock, peu importe comment tu les ouvres, et la réduction les verse dans le Dock","L’app Jeux, refaite : tous les jeux de PatOS au même endroit, avec tes meilleurs scores","Défi du jour : le même 2048 pour tout le monde chaque jour, avec son propre classement","25 succès dans tous les jeux","Classements : tes amis de Messages, ou tout le monde","Orb Runner : 8 mondes, un nouveau tous les 1 500 points, chacun avec son ciel, sa météo et son décor","La boutique de boules : dépense tes gemmes pour 11 boules, du Rubis et du Saphir à la Galaxie, l’Or royal, le Diamant et le Prisme","Bonus : Aimant, Bouclier et Double","Réglages › Mentions légales et réglementaires : mentions légales, contrat de licence, garantie, santé et sécurité, un avis pour chaque service PatOS, les licences des logiciels libres et les informations réglementaires","De nouvelles conditions d’utilisation et une nouvelle politique de confidentialité, plus longues et plus claires : un résumé d’abord, puis exactement ce que chaque fonction envoie, où et pourquoi, combien de temps c’est conservé, et vos droits (on vous demande de les accepter une fois)","Partager les statistiques avec PatOS (Réglages › Confidentialité et sécurité) : un rapport quotidien des erreurs, des gels et de la vitesse des apps qui aide à corriger les problèmes, conçu pour ne pas être relié à toi ni à ton compte. Désactivé sauf si tu l’actives, Voir ce qui est partagé montre exactement ce qui est envoyé, et les rapports déjà envoyés peuvent être supprimés","Partager les conversations avec Pat : un deuxième choix, désactivé sauf si tu l’actives, qui envoie ce que tu dis à Pat, ses réponses et les données d’où elles viennent, pour rendre Pat plus juste","La politique de confidentialité a une nouvelle section sur le partage des statistiques (on te demande de l’accepter à nouveau)","Le partage des statistiques envoie maintenant un rapport toutes les 5 minutes pendant que tu utilises PatOS (seulement s’il y a du nouveau), pour que les problèmes soient corrigés le jour même; la politique de confidentialité le dit (on te demande de l’accepter à nouveau)","Un nouvel accueil : « welcome » et « bienvenue » dessinés à la main en lumière, dans le verre, au premier démarrage de PatOS","Votre compte vous suit maintenant comme un téléphone : vos fichiers, ce que vous avez fait dans vos apps et les réglages de Général (nom, langue, horloge) vont sur vos autres appareils; le Dock, le bureau, le fond d’écran, l’apparence, la Mise à jour logicielle et le clavier restent sur chaque appareil. Ce qu’une ancienne version de PatOS en avait enregistré est retiré de votre compte","Se connecter sur un nouvel appareil demande son apparence et son fond d’écran","PatOS Commons : le compte PatOS s’affiche @PatOS avec son badge, et a sa propre communauté, PatOS Official","PatOS Commons : l’Accueil montre Pour toi d’abord, où les publications des gens qui ont beaucoup d’abonnés, celles qui ont des j’aime et celles des gens que vous suivez montent; Découvrir montre les plus grandes communautés d’abord","L’app PatOS pour Mac et iPhone : les liens s’ouvrent dans Safari ou dans Patoogle sans quitter PatOS, et les Conditions ne sont demandées qu’une fois par version"]}};
-PatOS.build = {"channel":"beta","version":"4.1.0","beta":9};
+PatOS.beta = {"version":"4.1.0","beta":10,"date":"2026-11-14","title":{"en":"PatOS 4.1 beta: Messages, Games and a smoother desktop","fr":"PatOS 4.1 bêta : Messages, Jeux et un bureau plus fluide"},"notes":{"en":["Messages, redesigned: messages grouped by person, actions when you point at a message, and a cleaner way to write","Reply to a message, send a voice message, or challenge a friend with your best game score","Fix a message or unsend it, in its first 15 minutes","Pin and mute chats, and search inside a chat","Notifications: the same app shows one banner with a count, never more than three at a time, and they glide into place","The Dock: unread messages on the Messages icon, and an app that needs you hops once","Windows grow out of their Dock icon however you open them, and minimizing pours them into the Dock","The Games app, redesigned: every PatOS game in one place, with your best scores","Daily Challenge: the same 2048 for everyone each day, with its own leaderboard","25 achievements across every game","Leaderboards: your friends from Messages, or everyone","Orb Runner: 8 worlds, a new one every 1,500 points, each with its own sky, weather and scenery","The Ball Shop: spend your gems on 11 balls, from Ruby and Sapphire to Galaxy, Royal Gold, Diamond and Prism","Power-ups: Magnet, Shield and Double","Settings › Legal & Regulatory: legal notices, the software license, the warranty, health and safety, a notice for each PatOS service, the open-source licenses and regulatory information","A new, longer and clearer Terms of Use and Privacy Policy: a short summary first, then exactly what each feature sends, where and why, how long it is kept, and your rights (you are asked to accept it once)","Share Analytics with PatOS (Settings › Privacy & Security): a daily report of errors, freezes and app speed that helps fix problems, designed so it isn’t linked to you or your account. Off unless you turn it on, See What’s Shared shows exactly what is sent, and reports already sent can be deleted","Share Pat Conversations: a second choice, off unless you turn it on, that sends what you say to Pat, Pat’s answers and the data they came from, so Pat can be made more accurate","The Privacy Policy has a new section on Share Analytics (you are asked to accept it again)","Share Analytics now sends a report every 5 minutes while you use PatOS (only when something new happened), so problems can be fixed the same day; the Privacy Policy says so (you are asked to accept it again)","A new welcome: “welcome” and “bienvenue” drawn by hand in light, inside the glass, the first time PatOS starts","Your account now follows you like a phone does: your files, what you made in your apps and the General settings (name, language, clock) come to your other devices; the Dock, the desktop, the wallpaper, the look, Software Update and the keyboard stay on each device. What an older PatOS saved of those is removed from your account","Signing in on a new device asks for its own look and wallpaper","PatOS Commons: the PatOS account shows as @PatOS with its badge, and has its own community, PatOS Official","PatOS Commons: Home shows For You first, where posts from people with many followers, with likes, and from people you follow come up; Discover puts the biggest communities first","The PatOS app for Mac and iPhone: links open in Safari or in Patoogle without leaving PatOS, and the Terms are asked only once per version","On a phone, the home bar is there on the Home Screen too: tap it or swipe it up to see your open apps","The app switcher on a phone shows each app's icon and name with a close button, and Close All closes every app at once","On a phone, the PatOS Pill no longer covers the app's title: it shows only while something is going on, under the title bar","Phone fixes: Piles, Radio and PatOS Studio scroll all the way down, apps keep clear of the notch when the phone is sideways, Calculator, Tic-Tac-Toe, Grapher and Scanner fit a phone turned sideways, menus never run past the screen, and full-screen buttons are hidden where Safari can't do full screen"],"fr":["Messages, refait : les messages groupés par personne, des actions quand tu pointes un message, et une façon plus claire d’écrire","Réponds à un message, envoie un message vocal, ou défie un ami avec ton meilleur score","Corrige un message ou annule son envoi, dans ses 15 premières minutes","Épingle et mets en sourdine des discussions, et cherche dans une discussion","Notifications : une seule bannière par app avec un compteur, jamais plus de trois à la fois, et elles glissent en place","Le Dock : les messages non lus sur l’icône de Messages, et une app qui a besoin de toi sautille une fois","Les fenêtres sortent de leur icône du Dock, peu importe comment tu les ouvres, et la réduction les verse dans le Dock","L’app Jeux, refaite : tous les jeux de PatOS au même endroit, avec tes meilleurs scores","Défi du jour : le même 2048 pour tout le monde chaque jour, avec son propre classement","25 succès dans tous les jeux","Classements : tes amis de Messages, ou tout le monde","Orb Runner : 8 mondes, un nouveau tous les 1 500 points, chacun avec son ciel, sa météo et son décor","La boutique de boules : dépense tes gemmes pour 11 boules, du Rubis et du Saphir à la Galaxie, l’Or royal, le Diamant et le Prisme","Bonus : Aimant, Bouclier et Double","Réglages › Mentions légales et réglementaires : mentions légales, contrat de licence, garantie, santé et sécurité, un avis pour chaque service PatOS, les licences des logiciels libres et les informations réglementaires","De nouvelles conditions d’utilisation et une nouvelle politique de confidentialité, plus longues et plus claires : un résumé d’abord, puis exactement ce que chaque fonction envoie, où et pourquoi, combien de temps c’est conservé, et vos droits (on vous demande de les accepter une fois)","Partager les statistiques avec PatOS (Réglages › Confidentialité et sécurité) : un rapport quotidien des erreurs, des gels et de la vitesse des apps qui aide à corriger les problèmes, conçu pour ne pas être relié à toi ni à ton compte. Désactivé sauf si tu l’actives, Voir ce qui est partagé montre exactement ce qui est envoyé, et les rapports déjà envoyés peuvent être supprimés","Partager les conversations avec Pat : un deuxième choix, désactivé sauf si tu l’actives, qui envoie ce que tu dis à Pat, ses réponses et les données d’où elles viennent, pour rendre Pat plus juste","La politique de confidentialité a une nouvelle section sur le partage des statistiques (on te demande de l’accepter à nouveau)","Le partage des statistiques envoie maintenant un rapport toutes les 5 minutes pendant que tu utilises PatOS (seulement s’il y a du nouveau), pour que les problèmes soient corrigés le jour même; la politique de confidentialité le dit (on te demande de l’accepter à nouveau)","Un nouvel accueil : « welcome » et « bienvenue » dessinés à la main en lumière, dans le verre, au premier démarrage de PatOS","Votre compte vous suit maintenant comme un téléphone : vos fichiers, ce que vous avez fait dans vos apps et les réglages de Général (nom, langue, horloge) vont sur vos autres appareils; le Dock, le bureau, le fond d’écran, l’apparence, la Mise à jour logicielle et le clavier restent sur chaque appareil. Ce qu’une ancienne version de PatOS en avait enregistré est retiré de votre compte","Se connecter sur un nouvel appareil demande son apparence et son fond d’écran","PatOS Commons : le compte PatOS s’affiche @PatOS avec son badge, et a sa propre communauté, PatOS Official","PatOS Commons : l’Accueil montre Pour toi d’abord, où les publications des gens qui ont beaucoup d’abonnés, celles qui ont des j’aime et celles des gens que vous suivez montent; Découvrir montre les plus grandes communautés d’abord","L’app PatOS pour Mac et iPhone : les liens s’ouvrent dans Safari ou dans Patoogle sans quitter PatOS, et les Conditions ne sont demandées qu’une fois par version","Sur un téléphone, la barre d’accueil est aussi sur l’écran d’accueil : touchez-la ou glissez-la vers le haut pour voir vos apps ouvertes","Le sélecteur d’apps sur un téléphone montre l’icône et le nom de chaque app avec un bouton pour la fermer, et Tout fermer ferme toutes les apps d’un coup","Sur un téléphone, la Pilule PatOS ne cache plus le titre de l’app : elle n’apparaît que lorsqu’il se passe quelque chose, sous la barre de titre","Corrections sur téléphone : Piles, Radio et PatOS Studio défilent jusqu’en bas, les apps évitent l’encoche quand le téléphone est à l’horizontale, Calculatrice, Tic-tac-toe, Grapheur et Scanner tiennent sur un téléphone à l’horizontale, les menus ne dépassent plus de l’écran, et les boutons plein écran sont cachés là où Safari ne peut pas passer en plein écran"]}};
+PatOS.build = {"channel":"beta","version":"4.1.0","beta":10};
 
 </script>
   <script type="patos/js">
@@ -12132,7 +12184,7 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":9};
     'Light or dark': 'Clair ou sombre',
     'Code suggestions': 'Suggestions de code', 'Pat completes your code in PitCode Studio. Tab accepts, Ctrl+Space asks.': 'Pat complète ton code dans PitCode Studio. Tab accepte, Ctrl+Espace demande.', 'Pat suggests': 'Pat suggère', 'a new variable': 'une nouvelle variable', 'state the page redraws from': 'l’état d’où la page se redessine', 'runs when the app opens': 's’exécute à l’ouverture de l’app', 'shows a page': 'affiche une page', 'prints to the console': 'écrit dans la console', 'waits for an answer': 'attend une réponse', 'a function': 'une fonction', 'a rule': 'une règle', 'close': 'fermer', 'expand': 'développer', 'save a value': 'enregistrer une valeur', 'read a saved value': 'lire une valeur enregistrée', 'on click': 'au clic', 'fetch JSON': 'charger du JSON', 'arrow function': 'fonction fléchée', 'for loop': 'boucle for',
     'Automatic follows light and dark mode.': 'Automatique suit le mode clair ou sombre.',
-    'Swipe up and hold to switch apps': 'Glisse vers le haut et attends pour changer d’app', 'Ctrl+Space to search': 'Ctrl+Espace pour chercher', 'Alt+L to see all apps': 'Alt+L pour voir toutes les apps', 'Drag a window to an edge to snap it': 'Glisse une fenêtre sur un bord pour l’aligner', 'Welcome back, ': 'Bon retour, ', 'The passwords don’t match.': 'Les mots de passe ne sont pas pareils.', 'You’re offline. Connect to the internet to continue.': 'Tu es hors ligne. Connecte-toi à Internet pour continuer.', 'That didn’t work. Try again.': 'Ça n’a pas marché. Réessaie.', 'Create your account': 'Crée ton compte', 'A username and a password. No email needed.': 'Un nom d’utilisateur et un mot de passe. Pas besoin de courriel.', 'Your settings and files come back to this device.': 'Tes réglages et tes fichiers reviennent sur cet appareil.', 'Your files and what you made in your apps come back to this device.': 'Tes fichiers et ce que tu as fait dans tes apps reviennent sur cet appareil.', 'For You': 'Pour toi', 'Top posts': 'Les meilleures publications', 'Your files, what you make in your apps and the General settings follow you to your other devices. The Dock, the desktop, the wallpaper, the look and the other settings stay on each device.': 'Tes fichiers, ce que tu fais dans tes apps et les réglages de Général te suivent sur tes autres appareils. Le Dock, le bureau, le fond d’écran, l’apparence et les autres réglages restent sur chaque appareil.', 'Remember your password: it can’t be reset.': 'Retiens ton mot de passe : il ne peut pas être réinitialisé.', 'Getting your things…': 'On récupère tes affaires…',
+    'Swipe up and hold to switch apps': 'Glisse vers le haut et attends pour changer d’app', 'Ctrl+Space to search': 'Ctrl+Espace pour chercher', 'Alt+L to see all apps': 'Alt+L pour voir toutes les apps', 'Drag a window to an edge to snap it': 'Glisse une fenêtre sur un bord pour l’aligner', 'Welcome back, ': 'Bon retour, ', 'The passwords don’t match.': 'Les mots de passe ne sont pas pareils.', 'You’re offline. Connect to the internet to continue.': 'Tu es hors ligne. Connecte-toi à Internet pour continuer.', 'That didn’t work. Try again.': 'Ça n’a pas marché. Réessaie.', 'Create your account': 'Crée ton compte', 'A username and a password. No email needed.': 'Un nom d’utilisateur et un mot de passe. Pas besoin de courriel.', 'Your settings and files come back to this device.': 'Tes réglages et tes fichiers reviennent sur cet appareil.', 'Your files and what you made in your apps come back to this device.': 'Tes fichiers et ce que tu as fait dans tes apps reviennent sur cet appareil.', 'For You': 'Pour toi', 'Close All': 'Tout fermer', 'No apps open': 'Aucune app ouverte', 'Top posts': 'Les meilleures publications', 'Your files, what you make in your apps and the General settings follow you to your other devices. The Dock, the desktop, the wallpaper, the look and the other settings stay on each device.': 'Tes fichiers, ce que tu fais dans tes apps et les réglages de Général te suivent sur tes autres appareils. Le Dock, le bureau, le fond d’écran, l’apparence et les autres réglages restent sur chaque appareil.', 'Remember your password: it can’t be reset.': 'Retiens ton mot de passe : il ne peut pas être réinitialisé.', 'Getting your things…': 'On récupère tes affaires…',
     'Your account': 'Ton compte',
     'That isn’t available.': 'Ce n’est pas disponible.', 'That didn’t work.': 'Ça n’a pas marché.', 'Call': 'Appeler', 'Meet': 'Voir', 'That picture can’t be read.': 'Cette image ne peut pas être lue.', 'New wallpaper.': 'Nouveau fond d’écran.', 'Saved to Capture': 'Gardé dans Capture', 'Quiet hours': 'Heures calmes', 'No banners or sounds, except urgent ones.': 'Pas de bannières ni de sons, sauf les urgents.', 'To': 'À', 'Keep history': 'Garder l’historique', '1 day': '1 jour', '7 days': '7 jours', '30 days': '30 jours', 'Each app': 'Chaque app', 'Banners': 'Bannières', 'Sounds': 'Sons', 'never': 'jamais', 'didn’t finish': 'pas terminé', 'Retry': 'Réessayer', 'no progress for 10 minutes': 'aucun progrès depuis 10 minutes', 'Sync stopped': 'La synchro s’est arrêtée', 'The sync key is wrong.': 'La clé de synchro est mauvaise.', 'The server is full.': 'Le serveur est plein.', 'The server is busy.': 'Le serveur est occupé.', 'The server had a problem.': 'Le serveur a eu un problème.', 'items couldn’t be synced': 'éléments n’ont pas pu être synchronisés', 'No backup in over a week': 'Aucune sauvegarde depuis plus d’une semaine', 'No backup yet': 'Pas encore de sauvegarde', 'Back up now': 'Sauvegarder maintenant', 'Storage almost full': 'Stockage presque plein', 'Backup': 'Sauvegarde', 'Saving a snapshot…': 'Enregistrement d’un instantané…', 'Manual': 'Manuel', 'Setting': 'Réglage', 'Command': 'Commande', 'Search commands, settings and apps': 'Chercher des commandes, réglages et apps', 'Command Center': 'Centre de commande', 'Everything is fine.': 'Tout va bien.', 'No progress': 'Aucun progrès', 'Nothing running.': 'Rien en cours.', 'Waiting for internet': 'En attente d’Internet', 'Finished': 'Terminé', 'Didn’t finish': 'Pas terminé', 'Cancelled': 'Annulé', 'Activities': 'Activités', 'That action doesn’t exist.': 'Cette action n’existe pas.', 'This action can’t take that.': 'Cette action ne peut pas prendre ça.', 'Nothing can take this': 'Rien ne peut prendre ça', 'Search notifications': 'Chercher dans les notifications', 'Dismiss': 'Fermer', 'Clear all': 'Tout effacer',
     'Capture this page': 'Capturer cette page', 'Captured': 'Capturé', 'Share…': 'Partager…', 'New': 'Nouveau', 'Capture': 'Capture', 'Nothing to sort. Press Alt+C anywhere to capture something.': 'Rien à trier. Appuie sur Alt+C n’importe où pour capturer quelque chose.', 'Nothing here.': 'Rien ici.', 'Pick an item to see it and send it on.': 'Choisis un élément pour le voir et l’envoyer.', 'recognized as': 'reconnu comme', 'sent': 'envoyé', '#tags': '#étiquettes', 'Send to': 'Envoyer à', 'Back to Inbox': 'Remettre dans la boîte', 'Mark as Done': 'Marquer comme fait', 'a link': 'un lien', 'an email address': 'une adresse courriel', 'a phone number': 'un numéro de téléphone', 'a date': 'une date', 'Picture': 'Image', 'That picture is too big to capture': 'Cette image est trop grosse pour être capturée', 'Save it as a file, then capture the file.': 'Enregistre-la comme fichier, puis capture le fichier.', 'That item is gone.': 'Cet élément n’existe plus.', 'Type, paste or drop anything': 'Tape, colle ou dépose n’importe quoi', 'Enter saves · Shift+Enter new line · Esc': 'Entrée enregistre · Maj+Entrée nouvelle ligne · Échap', 'in your inbox': 'dans ta boîte', 'Inbox': 'Boîte de réception', 'Picture copied': 'Image copiée', 'This browser can’t copy pictures': 'Ce navigateur ne peut pas copier d’images', 'Use Capture to keep it instead.': 'Utilise Capture pour la garder.', 'Nothing to copy': 'Rien à copier', 'Copy as': 'Copier en', 'Collection': 'Collection', 'Add to a collection…': 'Ajouter à une collection…', 'UPPERCASE': 'MAJUSCULES', 'lowercase': 'minuscules', 'Clean spaces': 'Nettoyer les espaces', 'Remove duplicate lines': 'Enlever les lignes en double', 'Only the links': 'Seulement les liens', 'Only the domains': 'Seulement les domaines', 'Encode for a URL': 'Encoder pour une URL', 'Decode from a URL': 'Décoder d’une URL', 'Contact': 'Contact', 'Save anything now (Alt+C), sort it later.': 'Garde n’importe quoi maintenant (Alt+C), trie plus tard.',
@@ -14991,7 +15043,7 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":9};
       PatOS.profiles ? h('div', { class: 'cc-tile' }, tog('Profile', (PatOS.profiles.current() || {}).name || '', true, (PatOS.profiles.current() || {}).icon || 'person', () => setTimeout(() => PatOS.profiles.menu(innerWidth - 330, 120), 0))) : null, // (4.0: switch profiles)
       h('div', { class: 'cc-tile cc-row2' },
         tog(s.theme === 'dark' ? 'Dark' : 'Light', 'Appearance', s.theme === 'dark', 'contrast', () => PatOS.setSetting('theme', s.theme === 'dark' ? 'light' : 'dark')),
-        tog('Full Screen', document.fullscreenElement ? 'On' : 'Off', !!document.fullscreenElement, 'fullscreen', toggleFullscreen)));
+        PatOS.canFullscreen() ? tog('Full Screen', document.fullscreenElement ? 'On' : 'Off', !!document.fullscreenElement, 'fullscreen', toggleFullscreen) : null));
     const slider = (label, val, icon, fn, min) => {
       const input = h('input', { type: 'range', min: min || 0, max: 100, value: Math.round(val * 100) });
       input.addEventListener('input', () => fn(input.value / 100));
@@ -15895,6 +15947,8 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":9};
     else document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {});
   }
   PatOS.toggleFullscreen = toggleFullscreen;
+  // (4.1) Safari on iPhone can't put a page in full screen: there, PatOS shows no full-screen control that would do nothing
+  PatOS.canFullscreen = () => document.fullscreenEnabled === true && !!document.documentElement.requestFullscreen;
 
   const sysReduceTransparency = matchMedia('(prefers-reduced-transparency: reduce)');
   const sysReduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -20599,9 +20653,12 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":9};
       search,
       h('div', { class: 'mh-dock' }));
     const ind = h('div', { id: 'm-indicator' }, h('span'));
-    const sw = h('div', { id: 'm-switcher', class: 'hidden' }, h('div', { class: 'msw-empty' }, 'No recent apps'));
+    const sw = h('div', { id: 'm-switcher', class: 'hidden' }, h('div', { class: 'msw-empty' }, PatOS.t('No apps open')));
+    // (4.1) under the cards: close every open app at once
+    const all = h('button', { id: 'm-swall', type: 'button', onclick: closeAllApps }, PatOS.t('Close All'));
+    const heads = h('div', { id: 'm-swheads' });
     desk.insertBefore(home, $('#windows'));
-    desk.append(sw, status, ind);
+    desk.append(sw, heads, all, status, ind);
     renderHome();
     setupGestures();
     setupIsland();
@@ -20628,7 +20685,10 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":9};
     PatOS.on('wm:title', (w) => { if (w && w._mbar) syncBar(w); });
   }
 
+  /* the lock screen, setup or the Terms cover the phone: the home bar does nothing there (the lock screen draws its own) */
+  const covered = () => !PatOS.loggedIn || !!document.querySelector('#lock:not(.hidden), #setup, #legal-gate');
   function tickStatus() {
+    html.classList.toggle('m-covered', covered());
     const t = $('.ms-time'); if (!t) return;
     t.textContent = new Intl.DateTimeFormat(PatOS.locale, { hour: 'numeric', minute: '2-digit', hour12: !PatOS.settings.clock24 }).formatToParts(new Date()).filter((p) => p.type !== 'dayPeriod').map((p) => p.value).join('').trim();
     updateIsland();
@@ -20796,6 +20856,11 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":9};
       w.el.style.transform = `translateX(${x}px) translateY(-2%) scale(.66)`;
       w.el.style.zIndex = 1000 - i;
       w.el.style.opacity = Math.abs(x) > innerWidth * 1.4 ? '0' : '1';
+      if (w._mhead) { // (the card is the window scaled to 66% around its middle, raised by 2%)
+        const cw = innerWidth * 0.66, left = (innerWidth - cw) / 2 + x, top = innerHeight * 0.17 - innerHeight * 0.02;
+        w._mhead.style.transition = w.el.style.transition; w._mhead.style.width = (i ? gap - 12 : cw) + 'px'; // (a card behind shows only its strip left of the card in front: so does its title)
+        w._mhead.style.transform = `translate(${left}px, ${top - 46}px)`; w._mhead.style.opacity = left > -4 && left < innerWidth - 60 ? w.el.style.opacity : '0'; w._mhead.classList.toggle('off', !(left > -4 && left < innerWidth - 60)); // (its title shows once the card is on the screen) w._mhead.style.zIndex = 1000 - i;
+      }
     });
   }
   function openSwitcher(fromTransform) {
@@ -20804,7 +20869,15 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":9};
     sw.classList.toggle('empty', !SW.list.length);
     html.classList.add('m-switching'); html.classList.remove('m-in-app');
     SW.open = true; SW.offset = 0;
-    SW.list.forEach((w) => { w.el.style.display = ''; w.el.classList.add('m-card'); w.el.dataset.mcLabel = w.app.name; });
+    // (4.1) above each card: the app's icon and name, and a button that closes it (as well as swiping the card up)
+    const heads = $('#m-swheads'); heads.innerHTML = '';
+    SW.list.forEach((w) => {
+      w.el.style.display = ''; w.el.classList.add('m-card');
+      w._mhead = h('div', { class: 'msw-head' }, h('span', { class: 'msw-ic', html: PatOS.iconHTML(w.app.icon || w.app.id) }), h('span', { class: 'msw-name' }, PatOS.t(w.app.mobileName || w.app.name)),
+        h('button', { class: 'msw-x', type: 'button', 'aria-label': PatOS.t('Close') + ' ' + PatOS.t(w.app.name), onclick: (e) => { e.stopPropagation(); closeCard(w); }, html: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>' }));
+      heads.appendChild(w._mhead);
+    });
+    html.classList.toggle('m-sw-empty', !SW.list.length);
     if (fromTransform && SW.list[0]) { SW.list[0].el.style.transition = 'none'; SW.list[0].el.style.transform = fromTransform; void SW.list[0].el.offsetWidth; }
     requestAnimationFrame(() => layoutCards(true));
     PatOS.wm.blurAll();
@@ -20814,6 +20887,7 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":9};
     SW.open = false;
     $('#m-switcher').classList.add('hidden');
     html.classList.remove('m-switching');
+    html.classList.remove('m-sw-empty'); $('#m-swheads').innerHTML = '';
     SW.list.forEach((w) => {
       w.el.classList.remove('m-card'); w.el.style.transition = ''; w.el.style.opacity = ''; w.el.style.transform = '';
       if (silent) { w.minimized = true; w.el.style.display = 'none'; }
@@ -20841,7 +20915,7 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":9};
       const s = st; st = null;
       if (s.mode === 'close') {
         const w = SW.list.find((x) => x.el === s.card);
-        if (s.dy < -120 && w) { s.card.style.transition = 'transform .25s ease-in, opacity .25s'; s.card.style.transform += ` translateY(-${innerHeight}px)`; s.card.style.opacity = '0'; SW.list = SW.list.filter((x) => x !== w); setTimeout(() => { w.close(); if (!SW.list.length) { closeSwitcher(); } else layoutCards(true); }, 220); }
+        if (s.dy < -120 && w) closeCard(w);
         else layoutCards(true);
         return;
       }
@@ -20857,6 +20931,25 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":9};
       } else { const all = SW.list.slice(); closeSwitcher(false); all.forEach((x) => { x.minimized = true; x.el.style.display = 'none'; }); html.classList.remove('m-in-app'); }
     }, true);
   }
+
+  /* closing an app from the switcher: the card flies up and the app quits completely (its process ends, js/process.js) */
+  function closeCard(w) {
+    const card = w.el; card.style.transition = 'transform .25s ease-in, opacity .25s'; card.style.transform += ` translateY(-${innerHeight}px)`; card.style.opacity = '0';
+    if (w._mhead) { w._mhead.style.transition = 'opacity .2s'; w._mhead.style.opacity = '0'; const hd = w._mhead; setTimeout(() => hd.remove(), 220); w._mhead = null; }
+    SW.list = SW.list.filter((x) => x !== w); html.classList.toggle('m-sw-empty', !SW.list.length);
+    setTimeout(() => { w.close(); if (!SW.list.length) { closeSwitcher(); html.classList.remove('m-in-app'); } else layoutCards(true); }, 220);
+    PatOS.sound && PatOS.sound.tone && PatOS.sound.tone(380, 0.06, { vol: 0.03 });
+  }
+  function closeAllApps() {
+    if (!SW.open) return;
+    const list = SW.list.slice();
+    list.forEach((w, i) => { w.el.style.transition = 'transform .28s ease-in ' + (i * 40) + 'ms, opacity .28s ' + (i * 40) + 'ms'; w.el.style.transform += ` translateY(-${innerHeight}px)`; w.el.style.opacity = '0'; if (w._mhead) { w._mhead.style.opacity = '0'; w._mhead = null; } });
+    setTimeout(() => { SW.list = []; closeSwitcher(true); list.forEach((w) => w.close()); M.front = null; html.classList.remove('m-in-app'); }, 300 + list.length * 40);
+  }
+  M.closeAll = closeAllApps;
+  // from the switcher back to the Home Screen, every app staying open
+  function switcherHome() { const all = SW.list.slice(); closeSwitcher(false); all.forEach((x) => { x.minimized = true; x.el.style.display = 'none'; }); html.classList.remove('m-in-app'); }
+  M.openSwitcher = () => openSwitcher();
 
   /* ---------------- gestures ---------------- */
   function setupGestures() {
@@ -20891,9 +20984,13 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":9};
       if (!g) return;
       setTimeout(() => html.classList.remove('m-peek'), 500);
       const dy = Math.max(0, g.y - e.clientY); const s = g; g = null;
-      if (e.type === 'pointerup' && dy < 8 && Math.abs(e.clientX - s.x) < 10 && Date.now() - s.t < 400) { if (M.front) { M.front.el.style.transform = ''; M.front.el.style.borderRadius = ''; } passTap(e); return; }
+      if (covered()) return;
+      const tap = e.type === 'pointerup' && dy < 8 && Math.abs(e.clientX - s.x) < 10 && Date.now() - s.t < 400;
+      // (4.1) the bar is there on the Home Screen too: tap it or swipe it up to see the open apps; in the switcher, back Home
+      if (SW.open) { if (tap || dy > 30) switcherHome(); return; }
+      if (!M.front) { if (tap || dy > 30) openSwitcher(); return; }
+      if (tap) { M.front.el.style.transform = ''; M.front.el.style.borderRadius = ''; passTap(e); return; }
       const front = M.front;
-      if (!front) { if (dy > 60) openSwitcher(); return; }
       front.el.style.transition = '';
       const paused = (s.held && Date.now() - s.held > 160) || (dy > 110 && Date.now() - s.lt > 220);
       if (dy < 50 && s.v < 0.5) { front.el.animate([{ transform: s.tf || 'none' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1.1)' }); front.el.style.transform = ''; front.el.style.borderRadius = ''; return; }
@@ -20995,6 +21092,7 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":9};
     if (!win || !PatOS.isMobile) return;
     const was = win.el.classList.contains('m-show-detail');
     win.el.classList.toggle('m-show-detail', !!on); if (title !== undefined) win._mdetailTitle = title;
+    if (!!on !== was && win.body) win.body.scrollTop = 0; // (the app's page scrolls on a phone: each screen starts at its top)
     if (on && !was) { pushApp('detail'); if (motion()) { const d = win.el.querySelector('.m-detail'); if (d) d.animate([{ transform: 'translateX(28%)', opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.2,.9,.3,1)' }); } }
     if (!on && was) { popApp('detail'); win.emit('m-back'); }
     syncBar(win);
@@ -30900,7 +30998,7 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
           const name = h('input', { class: 'field', value: S().userName, style: { width: '180px' } });
           name.onchange = () => PatOS.setSetting('userName', name.value.trim() || 'Pat');
           return [h('div', { class: 'st-hero' }, h('div', { class: 'st-hero-ic', html: PatOS.iconHTML('about') }), h('div', {}, h('h2', {}, 'PatOS ' + (PatOS.versionNow ? PatOS.versionNow() : PatOS.version)))),
-            group(row('Your name', name), row('Language', (() => { const s2 = h('select', { class: 'field' }, ...[['auto', 'Automatic (device language)'], ['en', 'English'], ['fr', 'French']].map(([v, l]) => h('option', { value: v, selected: (S().language || 'auto') === v }, l))); s2.onchange = async () => { const v = s2.value; if (await PatOS.confirmBox(PatOS.t('Language'), PatOS.t('PatOS restarts to change the language.'), { ok: PatOS.t('Restart'), icon: 'settings' })) { PatOS.setSetting('language', v); setTimeout(() => (PatOS._leaving = true, location.reload()), 200); } else s2.value = S().language || 'auto'; }; return s2; })(), PatOS.lang === 'fr' ? 'Langue de l’appareil : ' + (PatOS.deviceLang === 'fr' ? 'français' : 'anglais') : 'Device language: ' + (PatOS.deviceLang === 'fr' ? 'French' : 'English')), row('Layout', select('deviceMode', [['auto', 'Automatic (phone or computer)'], ['desktop', 'Computer'], ['mobile', 'Phone']]), ''), row('Ask for full screen at login', toggle('askFullscreen'), ''), row(T('Reopen windows when PatOS starts'), toggle('reopenWindows'), ''), row('24-hour clock', toggle('clock24')), row('Show seconds in menu bar', toggle('showSeconds'))),
+            group(row('Your name', name), row('Language', (() => { const s2 = h('select', { class: 'field' }, ...[['auto', 'Automatic (device language)'], ['en', 'English'], ['fr', 'French']].map(([v, l]) => h('option', { value: v, selected: (S().language || 'auto') === v }, l))); s2.onchange = async () => { const v = s2.value; if (await PatOS.confirmBox(PatOS.t('Language'), PatOS.t('PatOS restarts to change the language.'), { ok: PatOS.t('Restart'), icon: 'settings' })) { PatOS.setSetting('language', v); setTimeout(() => (PatOS._leaving = true, location.reload()), 200); } else s2.value = S().language || 'auto'; }; return s2; })(), PatOS.lang === 'fr' ? 'Langue de l’appareil : ' + (PatOS.deviceLang === 'fr' ? 'français' : 'anglais') : 'Device language: ' + (PatOS.deviceLang === 'fr' ? 'French' : 'English')), row('Layout', select('deviceMode', [['auto', 'Automatic (phone or computer)'], ['desktop', 'Computer'], ['mobile', 'Phone']]), ''), PatOS.canFullscreen && PatOS.canFullscreen() && !PatOS.isMobile ? row('Ask for full screen at login', toggle('askFullscreen'), '') : null, row(T('Reopen windows when PatOS starts'), toggle('reopenWindows'), ''), row('24-hour clock', toggle('clock24')), row('Show seconds in menu bar', toggle('showSeconds'))),
             group(row('About this computer', h('button', { class: 'btn', onclick: () => PatOS.launch('about') }, 'About PatOS…')))];
         },
         update() {
@@ -31372,7 +31470,7 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
             group(row('Desktop icons', h('button', { class: 'btn', onclick: () => PatOS.setSetting('desktopPositions', {}) }, 'Clean Up')))];
         },
         display() {
-          return [h('h3', {}, 'Display'), group(row('Brightness', range('brightness', 0.2, 1, 0.01, (v) => Math.round(v * 100) + '%')), row('Full screen', h('button', { class: 'btn', onclick: PatOS.toggleFullscreen }, document.fullscreenElement ? 'Exit Full Screen' : 'Enter Full Screen'))),
+          return [h('h3', {}, 'Display'), group(row('Brightness', range('brightness', 0.2, 1, 0.01, (v) => Math.round(v * 100) + '%')), PatOS.canFullscreen && PatOS.canFullscreen() ? row('Full screen', h('button', { class: 'btn', onclick: PatOS.toggleFullscreen }, document.fullscreenElement ? 'Exit Full Screen' : 'Enter Full Screen')) : null),
             h('h3', {}, T('Speed')), group(row(T('Speed mode'), select('perfMode', [['auto', T('Automatic')], ['light', T('Lighter (faster on slow computers)')], ['full', T('Full looks')]]), '')), h('h3', {}, '3D Graphics'), group(row('3D quality', select('quality3d', [['low', T('Low (best for older Chromebooks)')], ['auto', 'Balanced'], ['high', 'High (sharpest)']])))];
         },
         sound() {
@@ -31502,7 +31600,7 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
             const addr = I ? I.address() : location.href;
             const copyBtn = h('button', { class: 'btn', onclick: () => { (navigator.clipboard ? navigator.clipboard.writeText(addr) : Promise.reject()).then(() => { copyBtn.textContent = T('Copied'); setTimeout(() => (copyBtn.textContent = T('Copy')), 1500); }).catch(() => PatOS.ask(T('PatOS address'), addr, { icon: 'settings' })); } }, T('Copy'));
             box.append(group(row(T('PatOS address'), h('div', { class: 'st-inline' }, h('code', { class: 'st-code' }, addr), copyBtn)),
-              row(T('Ask for full screen at login'), toggle('askFullscreen'), '')));
+              PatOS.canFullscreen && PatOS.canFullscreen() && !PatOS.isMobile ? row(T('Ask for full screen at login'), toggle('askFullscreen'), '') : null));
             box.append(h('h3', { class: 'st-h3' }, T('Open your Chromebook’s files with PatOS')),
               h('p', { class: 'st-note' }, I && I.fileHandling()
                 ? T('Once PatOS is installed, right-click a file in the Files app and choose Open with › PatOS. Saving in PatOS saves the real file.')
