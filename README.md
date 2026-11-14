@@ -908,6 +908,11 @@ problems PatOS wrote down, and file health (`js/diagnostics.js`).
   - It only proxies public websites, and push only goes to real push services.
   - It never serves its own source, tests or `node_modules`.
   - Every request that changes something checks a Firebase sign-in or a secret token.
+- **Settings › Legal & Regulatory:** Legal Notices, the Software License Agreement, the Warranty, the Terms of Use and Privacy
+  Policy, Health & Safety, a notice for each service (Account & Sync, Messages, Notifications, Shared Spaces and Commons,
+  Game Center, the web, the App Store, speech, location and lookups), the open-source licenses word for word, and a
+  Regulatory Information card. In English and French, loaded only when the page opens (`js/apps/legal-docs.js`, made by
+  `python3 scripts/legal/gen.py` from `scripts/legal/`).
 - **Terms and Privacy Policy** (`js/legal.js`): accepted once per version, on each device. They describe what PatOS really
   does with data, but they are not legal advice.
 - **No tracking and no AI model** anywhere.

@@ -1,7 +1,7 @@
 [
   {
     "version": "4.1.0",
-    "beta": 4,
+    "beta": 5,
     "date": "2026-11-13",
     "title": {
       "en": "PatOS 4.1 beta: Messages, Games and a smoother desktop",
@@ -22,7 +22,8 @@
         "Leaderboards: your friends from Messages, or everyone",
         "Orb Runner: 8 worlds, a new one every 1,500 points, each with its own sky, weather and scenery",
         "The Ball Shop: spend your gems on 11 balls, from Ruby and Sapphire to Galaxy, Royal Gold, Diamond and Prism",
-        "Power-ups: Magnet, Shield and Double"
+        "Power-ups: Magnet, Shield and Double",
+        "Settings › Legal & Regulatory: legal notices, the software license, the warranty, health and safety, a notice for each PatOS service, the open-source licenses and regulatory information"
       ],
       "fr": [
         "Messages, refait : les messages groupés par personne, des actions quand tu pointes un message, et une façon plus claire d’écrire",
@@ -38,7 +39,8 @@
         "Classements : tes amis de Messages, ou tout le monde",
         "Orb Runner : 8 mondes, un nouveau tous les 1 500 points, chacun avec son ciel, sa météo et son décor",
         "La boutique de boules : dépense tes gemmes pour 11 boules, du Rubis et du Saphir à la Galaxie, l’Or royal, le Diamant et le Prisme",
-        "Bonus : Aimant, Bouclier et Double"
+        "Bonus : Aimant, Bouclier et Double",
+        "Réglages › Mentions légales et réglementaires : mentions légales, contrat de licence, garantie, santé et sécurité, un avis pour chaque service PatOS, les licences des logiciels libres et les informations réglementaires"
       ]
     }
   },

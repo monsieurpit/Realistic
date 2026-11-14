@@ -487,11 +487,51 @@
           const on = () => { if (pane === 'sync' && out.isConnected) paint(); }; const off = PatOS.on('sync', on); win.on('closed', off);
           paint(); return [out];
         },
-        legal() { // the full text (js/legal.js), and when this device accepted it
+        legal() { // Legal & Regulatory: the documents (js/apps/legal-docs.js, loaded now), the Terms (js/legal.js), the licenses, and this copy of PatOS
           const L = PatOS.legal; if (!L) return [];
-          const at = L.acceptedAt();
-          return [at ? h('div', { class: 'st-legal-when' }, L.strings().acceptedOn + ' ' + at.toLocaleDateString(PatOS.locale, { year: 'numeric', month: 'long', day: 'numeric' }) + '.') : null,
-            h('div', { class: 'st-legal-text lg-doc', html: L.html().replace(/^<h1>[^<]*<\/h1>/, '') })];
+          const out = h('div', { class: 'st-lr' }); const fr = () => PatOS.lang === 'fr';
+          const D = () => PatOS.legalDocs || null;
+          const doc = (id) => { const d = D(); return d && d.docs[id] ? d.docs[id][fr() ? 'fr' : 'en'] : null; };
+          const top = () => { const sc = out.closest('.st-main, .st-content') || out.parentElement; if (sc) sc.scrollTop = 0; };
+          const item = (label, open) => h('button', { class: 'st-lr-row', onclick: open }, h('span', {}, label), h('span', { class: 'st-lr-chev', 'aria-hidden': 'true' }, '›'));
+          const section = (title, rows) => [h('h3', { class: 'st-lr-h' }, title), h('div', { class: 'st-lr-g' }, ...rows.filter(Boolean))];
+          const kv = (k, v) => h('div', { class: 'st-lr-kv' }, h('span', {}, k), h('span', { translate: 'no' }, v));
+          const browser = () => { const u = navigator.userAgent; const b = /Edg\/(\d+)/.exec(u) ? 'Edge ' + /Edg\/(\d+)/.exec(u)[1] : /Firefox\/(\d+)/.exec(u) ? 'Firefox ' + /Firefox\/(\d+)/.exec(u)[1] : /Chrome\/(\d+)/.exec(u) ? 'Chrome ' + /Chrome\/(\d+)/.exec(u)[1] : /Version\/(\d+).*Safari/.exec(u) ? 'Safari ' + /Version\/(\d+)/.exec(u)[1] : T('a web browser');
+            const os = /CrOS/.test(u) ? 'ChromeOS' : /iPhone|iPad|iPod/.test(u) ? 'iOS' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Mac OS X/.test(u) ? 'macOS' : /Linux/.test(u) ? 'Linux' : ''; return b + (os ? ' · ' + os : ''); };
+          function list() {
+            out.innerHTML = ''; const b = PatOS.build || {}; const at = L.acceptedAt(); const svc = ['svc-account', 'svc-messages', 'svc-push', 'svc-social', 'svc-games', 'svc-web', 'svc-apps', 'svc-lookups'];
+            if (!D()) { out.append(h('p', { class: 'st-lr-note' }, T('These documents aren’t ready yet. Try again in a moment.'))); return; }
+            out.append(...section('PatOS', [item(doc('notices').title, () => show('notices')), item(doc('license').title, () => show('license')), item(doc('warranty').title, () => show('warranty')), item(L.strings().title, () => show('terms')), item(doc('safety').title, () => show('safety'))]),
+              ...section(T('PatOS Services'), svc.map((id) => item(doc(id).title, () => show(id)))),
+              ...section(T('Acknowledgements'), [item(T('Open-Source Licenses'), () => show('oss'))]),
+              h('h3', { class: 'st-lr-h' }, T('Regulatory Information')),
+              h('div', { class: 'st-lr-g st-lr-card' },
+                kv(T('Software'), 'PatOS ' + (b.version || PatOS.version || '') + (b.beta ? ' beta ' + b.beta : '')),
+                kv(T('Release channel'), b.beta ? T('Beta') : T('Release')),
+                kv(T('Running on'), browser()),
+                kv(T('Terms accepted'), at ? at.toLocaleDateString(PatOS.locale, { year: 'numeric', month: 'long', day: 'numeric' }) + ' (' + L.VERSION + ')' : '—'),
+                h('p', { class: 'st-lr-note' }, T('PatOS is software that runs in your web browser. It is not radio equipment, and has no FCC, ISED or CE certification of its own. Your device’s own certifications are in its settings.'))));
+          }
+          function show(id) {
+            out.innerHTML = '';
+            out.append(h('button', { class: 'st-lr-back', onclick: () => { list(); top(); } }, '‹ ' + T('Legal & Regulatory')));
+            const body = h('div', { class: 'st-lr-doc lg-doc' });
+            if (id === 'terms') {
+              const at = L.acceptedAt();
+              body.append(h('h1', {}, L.strings().title), at ? h('p', { class: 'st-lr-when' }, L.strings().acceptedOn + ' ' + at.toLocaleDateString(PatOS.locale, { year: 'numeric', month: 'long', day: 'numeric' }) + '.') : '');
+              body.insertAdjacentHTML('beforeend', L.html().replace(/^<h1>[^<]*<\/h1>/, ''));
+            } else if (id === 'oss') {
+              body.append(h('h1', {}, T('Open-Source Licenses')), h('p', {}, T('PatOS uses the following open-source software. Each is provided under its own license, reproduced below.')));
+              D().oss.forEach((o) => body.append(h('h3', { translate: 'no' }, o.name + (o.version ? ' ' + o.version : '')), h('p', { class: 'st-lr-meta', translate: 'no' }, o.license + ' · ' + o.url), h('pre', { class: 'st-lr-pre', translate: 'no' }, o.text)));
+            } else {
+              const d = doc(id); body.setAttribute('translate', 'no'); // (written in both languages: never translated word by word)
+              body.append(h('h1', {}, d.title), h('p', { class: 'st-lr-meta' }, (fr() ? 'Dernière mise à jour : ' : 'Last updated: ') + new Date(D().updated + 'T12:00:00').toLocaleDateString(PatOS.locale, { year: 'numeric', month: 'long', day: 'numeric' })));
+              d.body.forEach(([hd, txt]) => body.append(h('h3', {}, hd), h('p', {}, txt)));
+            }
+            out.append(body); top();
+          }
+          win._legal = { show, list };
+          list(); return [out];
         },
         appearance() {
           const modes = h('div', { class: 'st-modes' });

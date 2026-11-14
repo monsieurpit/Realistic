@@ -467,3 +467,20 @@ body.patos-fs #desktop-widgets, body.patos-fs .desk-widgets { transition: opacit
    it. At rest the Dock is one picture: 15 fewer layers handed to the graphics chip on every frame of anything else. */
 .dock-icon > .icon-tile { will-change: auto; }
 #dock:hover .dock-icon > .icon-tile, #dock.rearranging .dock-icon > .icon-tile { will-change: scale; }
+/* Settings › Legal & Regulatory (4.1) */
+.st-lr { max-width: 720px; }
+.st-lr-h { margin: 18px 4px 7px; font-size: 13px; font-weight: 600; color: var(--text2); } .st-lr-h:first-child { margin-top: 4px; }
+.st-lr-g { border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 .5px var(--border2); overflow: hidden; }
+.st-lr-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 0 14px 0 16px; color: var(--text); background: none; text-align: left; font: 14px var(--font); cursor: pointer; transition: background var(--dur-fast); }
+.st-lr-row + .st-lr-row { box-shadow: inset 16px .5px 0 -15.5px var(--border2), inset 0 .5px 0 var(--border); }
+.st-lr-row:hover { background: var(--hover); } .st-lr-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.st-lr-chev { color: var(--text3); font-size: 20px; line-height: 1; }
+.st-lr-card { padding: 4px 16px 12px; }
+.st-lr-kv { display: grid; grid-template-columns: minmax(120px, 38%) 1fr; gap: 12px; padding: 11px 0; font-size: 13.5px; } .st-lr-kv + .st-lr-kv { box-shadow: inset 0 .5px 0 var(--border); }
+.st-lr-kv span:first-child { color: var(--text); font-weight: 500; } .st-lr-kv span:last-child { color: var(--text2); font-variant-numeric: tabular-nums; }
+.st-lr-note { margin: 8px 0 0; padding-top: 11px; box-shadow: inset 0 .5px 0 var(--border); color: var(--text3); font-size: 12.5px; line-height: 1.5; }
+.st-lr-back { margin: 0 0 10px -4px; padding: 4px 6px; border-radius: 8px; color: var(--accent); background: none; font: 600 14px var(--font); cursor: pointer; } .st-lr-back:hover { background: var(--hover); }
+.st-lr-doc { color: var(--text); user-select: text; -webkit-user-select: text; line-height: 1.55; font-size: 14px; }
+.st-lr-doc h1 { margin: 0 0 4px; font-size: 22px; font-weight: 750; letter-spacing: -.2px; } .st-lr-doc h3 { margin: 18px 0 4px; font-size: 14.5px; font-weight: 650; } .st-lr-doc p { margin: 0 0 8px; }
+.st-lr-meta, .st-lr-when { color: var(--text3); font-size: 12.5px; }
+.st-lr-pre { margin: 4px 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--card); box-shadow: inset 0 0 0 .5px var(--border2); white-space: pre-wrap; word-break: break-word; font: 11.5px/1.5 ui-monospace, Menlo, monospace; color: var(--text2); max-height: 420px; overflow: auto; }

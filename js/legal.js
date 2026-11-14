@@ -34,7 +34,7 @@
     agree: 'I have read and agree to the Terms of Use and the Privacy Policy',
     accept: 'Accept', decline: 'Decline', scroll: 'Scroll to the end to continue',
     declined: 'PatOS can’t be used without accepting the Terms of Use and the Privacy Policy. You can close this tab, or read them again and accept.',
-    readAgain: 'Read again', acceptedOn: 'You accepted this version on', link: 'Privacy Policy & Terms'
+    readAgain: 'Read again', acceptedOn: 'You accepted this version on', link: 'Legal & Regulatory'
   };
   const FR = {
     title: 'Conditions d’utilisation et politique de confidentialité',
@@ -60,7 +60,7 @@
     agree: 'J’ai lu et j’accepte les conditions d’utilisation et la politique de confidentialité',
     accept: 'Accepter', decline: 'Refuser', scroll: 'Faites défiler jusqu’à la fin pour continuer',
     declined: 'PatOS ne peut pas être utilisé sans accepter les conditions d’utilisation et la politique de confidentialité. Vous pouvez fermer cet onglet, ou les relire et les accepter.',
-    readAgain: 'Relire', acceptedOn: 'Vous avez accepté cette version le', link: 'Confidentialité et conditions'
+    readAgain: 'Relire', acceptedOn: 'Vous avez accepté cette version le', link: 'Mentions légales et réglementaires'
   };
   const L = () => (PatOS.lang === 'fr' ? FR : EN);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
