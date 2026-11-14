@@ -131,7 +131,8 @@ ANALYTICS_KEY=... node scripts/analytics.js 7
 
 ### Setting it up on Railway
 
-1. Mount a volume and set `PATOS_DATA` to it, so reports survive a restart.
+1. Add a volume to the service (mount path `/data`), so reports survive a deploy. PatOS uses it by itself
+   (`RAILWAY_VOLUME_MOUNT_PATH`); setting `PATOS_DATA` is not needed.
 2. Set `ANALYTICS_KEYS` (or `ANALYTICS_KEY`) to a long random secret. Without one, only the PatOS account can read the
    summary.
 

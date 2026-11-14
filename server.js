@@ -1,4 +1,8 @@
 /* Tiny zero-dependency static server for PatOS (used on Render / any Node host). */
+/* Where the server keeps its data (Sync, PatDrop, community apps, push keys, analytics): PATOS_DATA, or else the volume
+   Railway attaches (RAILWAY_VOLUME_MOUNT_PATH, set by Railway itself), or else ./data, which a redeploy wipes. */
+if (!process.env.PATOS_DATA && process.env.RAILWAY_VOLUME_MOUNT_PATH) process.env.PATOS_DATA = process.env.RAILWAY_VOLUME_MOUNT_PATH;
+if (!process.env.PATOS_DATA && process.env.RAILWAY_ENVIRONMENT) console.warn('PatOS: no volume attached: Sync, PatDrop, push keys and analytics are lost at every deploy (add a volume to this service).');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');

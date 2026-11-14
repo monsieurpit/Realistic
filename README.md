@@ -978,14 +978,16 @@ npm run build:firebase
 ### On Railway (or Render)
 - **Build command:** `npm install && npm run build`.
 - **Start command:** `npm start`. `PORT` is set by the host.
-- **Mount a volume** and set `PATOS_DATA` to it. Sync accounts, PatDrop rooms, community apps, push keys and analytics reports live there.
+- **Add a volume** to the service (any mount path, such as `/data`). PatOS finds it by itself (Railway's
+  `RAILWAY_VOLUME_MOUNT_PATH`); `PATOS_DATA` overrides it. Sync accounts, PatDrop rooms, community apps, push keys and
+  analytics reports live there. Without a volume they are wiped at every deploy.
 - **Firebase:** publish `firestore.rules` in the Firebase console whenever it changes ([docs/FIREBASE.md](docs/FIREBASE.md)).
 
 ### Environment variables
 | Variable | What it does |
 | --- | --- |
 | `PORT` | The port (set by the host) |
-| `PATOS_DATA` | Where the server keeps data (a mounted volume) |
+| `PATOS_DATA` | Where the server keeps data (default: the Railway volume, if one is attached, else `./data`) |
 | `PATOS_ROOT` | Which copy to serve (tests) |
 | `FIREBASE_PROJECT_ID` | The Firebase project (default `patos-92a43`) |
 | `PATOS_SYSTEM_UID` | The PatOS system account's uid (otherwise read from the database) |
