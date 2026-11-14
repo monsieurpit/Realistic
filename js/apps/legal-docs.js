@@ -762,11 +762,11 @@ PatOS.legalDocs = {
 ],
 [
 "What a device report holds",
-"One report a day, sent the next day: your PatOS version and channel; your browser family and major version; your system family; phone or computer; your language; your screen width, memory and processor cores, rounded into broad ranges; whether 3D works and whether PatOS is installed; the errors PatOS ran into; how often PatOS froze; which apps were force-quit; how many times each app was opened and how long opening took; and how long PatOS took to load. Error texts keep only words from a fixed list of technical words: any other word, such as a name or a file title, is replaced on your device and again on the server."
+"A report every 5 minutes while PatOS is in use, only when something new happened: your PatOS version and channel; your browser family and major version; your system family; phone or computer; your language; your screen width, memory and processor cores, rounded into broad ranges; whether 3D works and whether PatOS is installed; the errors PatOS ran into; how often PatOS froze; which apps were force-quit; how many times each app was opened and how long opening took; and how long PatOS took to load. Error texts keep only words from a fixed list of technical words: any other word, such as a name or a file title, is replaced on your device and again on the server."
 ],
 [
 "What Pat Conversations hold",
-"Only with the second switch, up to 50 times a day: what you said or typed to Pat, Pat’s answer, the action Pat chose, and the data the answer was made from (for the weather: the temperature, feels-like, high and low the service gave). Your words are sent as written, except emails, web addresses and long numbers, which are replaced. What you say can contain personal things, such as a name in a reminder or your city in a weather answer. Positions are never sent. This is a separate report, with only your PatOS version and language beside it."
+"Only with the second switch, up to 200 times a day: what you said or typed to Pat, Pat’s answer, the action Pat chose, and the data the answer was made from (for the weather: the temperature, feels-like, high and low the service gave). Your words are sent as written, except emails, web addresses and long numbers, which are replaced. What you say can contain personal things, such as a name in a reminder or your city in a weather answer. Positions are never sent. This is a separate report, with only your PatOS version and language beside it."
 ],
 [
 "Designed not to identify you",
@@ -774,7 +774,7 @@ PatOS.legalDocs = {
 ],
 [
 "See it, stop it, delete it",
-"See What’s Shared shows today’s reports exactly as they will be sent. Turning sharing off stops collecting and sending at once and deletes everything waiting on this device. Each report sent has its own random deletion key, kept only on this device for 90 days: Delete Reports Already Sent (also offered when you turn sharing off) deletes those reports from the server. Reports are deleted after 90 days in any case. Only the PatOS project can read the summary, with a secret key that can be withdrawn at any time."
+"See What’s Shared shows the next reports exactly as they will be sent. Turning sharing off stops collecting and sending at once and deletes everything waiting on this device. Each report sent has its own random deletion key, kept only on this device for 90 days: Delete Reports Already Sent (also offered when you turn sharing off) deletes those reports from the server. Reports are deleted after 90 days in any case. Only the PatOS project can read the summary, with a secret key that can be withdrawn at any time."
 ]
 ]
 },
@@ -791,11 +791,11 @@ PatOS.legalDocs = {
 ],
 [
 "Ce que contient un rapport d’appareil",
-"Un rapport par jour, envoyé le lendemain : votre version de PatOS et son canal; la famille et la version principale de votre navigateur; la famille de votre système; téléphone ou ordinateur; votre langue; la largeur de votre écran, votre mémoire et vos cœurs de processeur, arrondis en grandes catégories; si la 3D fonctionne et si PatOS est installé; les erreurs rencontrées par PatOS; combien de fois PatOS a figé; quelles apps ont été forcées à quitter; combien de fois chaque app a été ouverte et le temps d’ouverture; et le temps de chargement de PatOS. Les textes d’erreur ne gardent que des mots d’une liste fixe de mots techniques : tout autre mot, comme un nom ou un titre de fichier, est remplacé sur votre appareil, puis encore sur le serveur."
+"Un rapport toutes les 5 minutes pendant que vous utilisez PatOS, seulement s’il y a du nouveau : votre version de PatOS et son canal; la famille et la version principale de votre navigateur; la famille de votre système; téléphone ou ordinateur; votre langue; la largeur de votre écran, votre mémoire et vos cœurs de processeur, arrondis en grandes catégories; si la 3D fonctionne et si PatOS est installé; les erreurs rencontrées par PatOS; combien de fois PatOS a figé; quelles apps ont été forcées à quitter; combien de fois chaque app a été ouverte et le temps d’ouverture; et le temps de chargement de PatOS. Les textes d’erreur ne gardent que des mots d’une liste fixe de mots techniques : tout autre mot, comme un nom ou un titre de fichier, est remplacé sur votre appareil, puis encore sur le serveur."
 ],
 [
 "Ce que contiennent les conversations avec Pat",
-"Seulement avec le deuxième interrupteur, jusqu’à 50 fois par jour : ce que vous avez dit ou écrit à Pat, la réponse de Pat, l’action choisie par Pat, et les données d’où vient la réponse (pour la météo : la température, le ressenti, le maximum et le minimum donnés par le service). Vos mots sont envoyés tels qu’écrits, sauf les courriels, les adresses web et les longs nombres, qui sont remplacés. Ce que vous dites peut contenir des choses personnelles, comme un nom dans un rappel ou votre ville dans une réponse météo. Les positions ne sont jamais envoyées. C’est un rapport à part, avec seulement votre version de PatOS et votre langue."
+"Seulement avec le deuxième interrupteur, jusqu’à 200 fois par jour : ce que vous avez dit ou écrit à Pat, la réponse de Pat, l’action choisie par Pat, et les données d’où vient la réponse (pour la météo : la température, le ressenti, le maximum et le minimum donnés par le service). Vos mots sont envoyés tels qu’écrits, sauf les courriels, les adresses web et les longs nombres, qui sont remplacés. Ce que vous dites peut contenir des choses personnelles, comme un nom dans un rappel ou votre ville dans une réponse météo. Les positions ne sont jamais envoyées. C’est un rapport à part, avec seulement votre version de PatOS et votre langue."
 ],
 [
 "Conçu pour ne pas vous identifier",
@@ -803,7 +803,7 @@ PatOS.legalDocs = {
 ],
 [
 "Le voir, l’arrêter, le supprimer",
-"Voir ce qui est partagé montre les rapports du jour exactement comme ils seront envoyés. Désactiver le partage arrête la collecte et l’envoi immédiatement et supprime tout ce qui attendait sur cet appareil. Chaque rapport envoyé a sa propre clé de suppression aléatoire, gardée seulement sur cet appareil pendant 90 jours : Supprimer les rapports déjà envoyés (aussi offert quand vous désactivez le partage) supprime ces rapports du serveur. Les rapports sont de toute façon supprimés après 90 jours. Seul le projet PatOS peut lire le résumé, avec une clé secrète qui peut être retirée en tout temps."
+"Voir ce qui est partagé montre les prochains rapports exactement comme ils seront envoyés. Désactiver le partage arrête la collecte et l’envoi immédiatement et supprime tout ce qui attendait sur cet appareil. Chaque rapport envoyé a sa propre clé de suppression aléatoire, gardée seulement sur cet appareil pendant 90 jours : Supprimer les rapports déjà envoyés (aussi offert quand vous désactivez le partage) supprime ces rapports du serveur. Les rapports sont de toute façon supprimés après 90 jours. Seul le projet PatOS peut lire le résumé, avec une clé secrète qui peut être retirée en tout temps."
 ]
 ]
 }

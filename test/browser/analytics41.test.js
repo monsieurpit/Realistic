@@ -76,7 +76,7 @@ test('Share Analytics: off by default, designed not to identify, Pat conversatio
   await page.click('.st-row:has-text("See What’s Shared") button');
   await page.waitForSelector('.ui-sheet pre'); const shown = await page.$$eval('.ui-sheet pre', (l) => l.map((x) => JSON.parse(x.textContent)));
   assert.deepEqual(shown[0].errors, rep.errors); assert.deepEqual(shown[1].items, pat.items);
-  assert.match(await page.innerText('.ui-sheet'), /Today’s report[\s\S]*sent tomorrow[\s\S]*separate report/);
+  assert.match(await page.innerText('.ui-sheet'), /The next report[\s\S]*within 5 minutes[\s\S]*separate report/);
   await page.click('.ui-sheet button:has-text("Done")'); assert.equal(await page.locator('.ui-sheet').count(), 0);
 
   // the next day: two separate reports reach the server exactly as cleaned, with no identity, IP or time
@@ -92,13 +92,20 @@ test('Share Analytics: off by default, designed not to identify, Pat conversatio
   assert.equal((await fetch(srv.base + '/api/analytics/summary')).status, 401, 'the summary needs the key');
   assert.match(await page.innerText('.st-row:has-text("Delete Reports Already Sent")').catch(() => ''), /./);
 
+  // every 5 minutes: what is new becomes a report; nothing new, no report
+  assert.equal(await ev(() => { PatOS.analytics._bundle(); return PatOS.analytics.queued().length; }), 0, 'nothing new: no empty report');
+  await ev(() => PatOS.launch('calculator'));
+  assert.equal(await ev(() => { PatOS.analytics._bundle(); return PatOS.analytics.queued().length; }), 1);
+  assert.equal(await ev(() => PatOS.analytics.queued()[0].apps.calculator.n), 1, 'only what happened since the last report');
+  assert.equal(await ev(() => PatOS.analytics.preview().apps.calculator), undefined, 'and the next one starts fresh');
+  assert.equal(await ev(() => PatOS.analytics.send()), 1); assert.equal(stored().length, 3);
   // off: stops at once, deletes what was waiting, and offers to delete what was sent
   await ev(() => { PatOS.errors.report(new Error('waiting'), 'launch notes'); PatOS.analytics._closeDay(); });
   assert.equal(await ev(() => PatOS.analytics.queued().length), 1);
   await page.click(SW);
   assert.deepEqual(await ev(() => [PatOS.analytics.on(), PatOS.analytics.patOn(), localStorage.getItem('patos-analytics-on'), localStorage.getItem('patos-analytics'), localStorage.getItem('patos-analytics-out')]), [false, false, null, null, null]);
   await page.waitForSelector('.ui-sheet:has-text("Delete Reports Already Sent?")');
-  assert.match(await page.innerText('.ui-sheet'), /sent 2 reports/);
+  assert.match(await page.innerText('.ui-sheet'), /sent 3 reports/);
   await page.click('.ui-sheet button:has-text("Delete")'); await page.waitForFunction(() => PatOS.analytics.sentCount() === 0);
   assert.deepEqual(stored(), [], 'the server deleted both');
   await ev(() => PatOS.errors.report(new Error('after off'), 'launch notes')); await page.waitForTimeout(1800);

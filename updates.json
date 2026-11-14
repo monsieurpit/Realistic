@@ -1,7 +1,7 @@
 [
   {
     "version": "4.1.0",
-    "beta": 7,
+    "beta": 8,
     "date": "2026-11-14",
     "title": {
       "en": "PatOS 4.1 beta: Messages, Games and a smoother desktop",
@@ -27,7 +27,8 @@
         "A new, longer and clearer Terms of Use and Privacy Policy: a short summary first, then exactly what each feature sends, where and why, how long it is kept, and your rights (you are asked to accept it once)",
         "Share Analytics with PatOS (Settings › Privacy & Security): a daily report of errors, freezes and app speed that helps fix problems, designed so it isn’t linked to you or your account. Off unless you turn it on, See What’s Shared shows exactly what is sent, and reports already sent can be deleted",
         "Share Pat Conversations: a second choice, off unless you turn it on, that sends what you say to Pat, Pat’s answers and the data they came from, so Pat can be made more accurate",
-        "The Privacy Policy has a new section on Share Analytics (you are asked to accept it again)"
+        "The Privacy Policy has a new section on Share Analytics (you are asked to accept it again)",
+        "Share Analytics now sends a report every 5 minutes while you use PatOS (only when something new happened), so problems can be fixed the same day; the Privacy Policy says so (you are asked to accept it again)"
       ],
       "fr": [
         "Messages, refait : les messages groupés par personne, des actions quand tu pointes un message, et une façon plus claire d’écrire",
@@ -48,7 +49,8 @@
         "De nouvelles conditions d’utilisation et une nouvelle politique de confidentialité, plus longues et plus claires : un résumé d’abord, puis exactement ce que chaque fonction envoie, où et pourquoi, combien de temps c’est conservé, et vos droits (on vous demande de les accepter une fois)",
         "Partager les statistiques avec PatOS (Réglages › Confidentialité et sécurité) : un rapport quotidien des erreurs, des gels et de la vitesse des apps qui aide à corriger les problèmes, conçu pour ne pas être relié à toi ni à ton compte. Désactivé sauf si tu l’actives, Voir ce qui est partagé montre exactement ce qui est envoyé, et les rapports déjà envoyés peuvent être supprimés",
         "Partager les conversations avec Pat : un deuxième choix, désactivé sauf si tu l’actives, qui envoie ce que tu dis à Pat, ses réponses et les données d’où elles viennent, pour rendre Pat plus juste",
-        "La politique de confidentialité a une nouvelle section sur le partage des statistiques (on te demande de l’accepter à nouveau)"
+        "La politique de confidentialité a une nouvelle section sur le partage des statistiques (on te demande de l’accepter à nouveau)",
+        "Le partage des statistiques envoie maintenant un rapport toutes les 5 minutes pendant que tu utilises PatOS (seulement s’il y a du nouveau), pour que les problèmes soient corrigés le jour même; la politique de confidentialité le dit (on te demande de l’accepter à nouveau)"
       ]
     }
   },

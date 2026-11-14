@@ -122,7 +122,7 @@ test('reports can be deleted with their deletion keys, and only with them', asyn
   assert.deepEqual(await (await post('/api/analytics/delete', { keys: ['3'.repeat(32), 'nope'] })).json(), { ok: true, deleted: 0 });
   assert.deepEqual(await (await post('/api/analytics/delete', { keys: [k1, k2] })).json(), { ok: true, deleted: 2 });
   assert.equal(file().trim().split('\n').length, before - 2);
-  assert.equal((await post('/api/analytics/delete', { keys: Array(201).fill(k1) })).status, 400);
+  assert.equal((await post('/api/analytics/delete', { keys: Array(1001).fill(k1) })).status, 400);
   // the summary has the Pat answers (with their facts), and never the deletion fingerprints
   await post('/api/analytics', patRep());
   const s = await (await fetch(base + '/api/analytics/summary', { headers: { Authorization: 'Bearer ' + 'k'.repeat(24) } })).json();

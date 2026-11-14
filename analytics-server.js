@@ -1,6 +1,6 @@
 /* Share Analytics with PatOS: the server side (the page side is js/analytics.js; docs/ANALYTICS.md explains everything).
 
-   POST /api/analytics            one daily report from a device that turned sharing on (a device report, or a Pat report)
+   POST /api/analytics            one report (every 5 minutes while in use) from a device that turned sharing on (a device report, or a Pat report)
    POST /api/analytics/delete     deletes reports already sent, by the deletion keys only that device holds
    GET  /api/analytics/summary    what went wrong, added up (?days=7, at most 90): only with a key from ANALYTICS_KEYS (or
                                   ANALYTICS_KEY), sent as "Authorization: Bearer <key>", or a sign-in of the PatOS system account
@@ -138,7 +138,7 @@ function limited(req) {
   const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(); const now = Date.now();
   const k = crypto.createHmac('sha256', SALT).update(ip).digest('base64').slice(0, 16);
   const l = (seen.get(k) || []).filter((t) => now - t < 3600e3); l.push(now); seen.set(k, l); if (seen.size > 20000) seen.clear();
-  return l.length > (+process.env.ANALYTICS_RATE || 30);
+  return l.length > (+process.env.ANALYTICS_RATE || 120);
 }
 const body = (req, max) => new Promise((ok, bad) => { let s = ''; req.on('data', (d) => { s += d; if (s.length > max) { bad(Object.assign(new Error('too big'), { status: 413 })); req.destroy(); } }); req.on('end', () => ok(s)); req.on('error', bad); });
 const same = (a, b) => crypto.timingSafeEqual(crypto.createHash('sha256').update(String(a)).digest(), crypto.createHash('sha256').update(String(b)).digest());
@@ -162,8 +162,8 @@ async function handle(req, res, url) {
     }
     if (url.pathname === '/api/analytics/delete' && req.method === 'POST') {
       if (limited(req)) return send(res, 429, { error: 'Too many.' });
-      let r; try { r = JSON.parse(await body(req, 16 * 1024)); } catch (e) { return send(res, e.status || 400, { error: 'Bad request.' }); }
-      if (!r || !Array.isArray(r.keys) || r.keys.length > 200) return send(res, 400, { error: 'Bad request.' });
+      let r; try { r = JSON.parse(await body(req, 64 * 1024)); } catch (e) { return send(res, e.status || 400, { error: 'Bad request.' }); }
+      if (!r || !Array.isArray(r.keys) || r.keys.length > 1000) return send(res, 400, { error: 'Bad request.' });
       return send(res, 200, { ok: true, deleted: remove(r.keys.map(String)) });
     }
     if (url.pathname === '/api/analytics/summary' && req.method === 'GET') {

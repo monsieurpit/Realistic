@@ -877,7 +877,7 @@ problems PatOS wrote down, and file health (`js/diagnostics.js`).
 
 ### Share Analytics with PatOS
 Settings › Privacy & Security › **Share Analytics with PatOS**, off unless you turn it on, on each device (`js/analytics.js`).
-- **What it sends:** one report a day, designed not to be linked to you: errors, freezes, force quits, how often and how
+- **What it sends:** a report every 5 minutes while PatOS is in use (only when something new happened), designed not to be linked to you: errors, freezes, force quits, how often and how
   fast each app opens, load time, the PatOS and browser versions, the system family, and rough device facts in ranges.
   Error texts keep only allowed words (`js/analytics-scrub.js`, shared by the page and the server).
 - **Share Pat Conversations** (a second switch, off unless turned on): what you said to Pat, Pat's answer, the action and
@@ -1001,7 +1001,7 @@ npm run build:firebase
 | `CHROME_PATH`, `CLOUD_BROWSER_KEY`, `CLOUD_MAX_TABS`, `CLOUD_IDLE_MIN`, `CLOUD_PARK_SEC`, `CLOUD_DAILY_MB`, `CLOUD_SOFT_MB`, `CLOUD_HARD_MB`, `CLOUD_UPLOAD_MB`, `CLOUD_DOWNLOAD_MB`, `CLOUD_VIDEO_FPS`, `CLOUD_JPEG`, `CLOUD_SOUND`, `CLOUD_AUDIO_KBPS`, `CLOUD_LANG`, `CLOUD_LEAN` | Cloud Chrome ([docs/CLOUD-CHROME.md](docs/CLOUD-CHROME.md)) |
 | `GOOGLE_CX` | A Google search engine id for Patoogle (optional) |
 | `ANALYTICS_KEYS`, `ANALYTICS_KEY` | The secret keys (14 characters or more; several separated by commas, remove one to withdraw it) that read the Share Analytics summary ([docs/ANALYTICS.md](docs/ANALYTICS.md)) |
-| `ANALYTICS_KEEP_DAYS`, `ANALYTICS_RATE` | How long analytics reports are kept (90 days), and reports allowed per address per hour (30) |
+| `ANALYTICS_KEEP_DAYS`, `ANALYTICS_RATE` | How long analytics reports are kept (90 days), and reports allowed per address per hour (120) |
 
 Tests only: `FIREBASE_AUTH_EMULATOR_HOST`, `FIRESTORE_EMULATOR_HOST`, `PUSH_ALLOW_HOSTS` and `PROXY_TEST_HOSTS`. Never set
 these on the real server.

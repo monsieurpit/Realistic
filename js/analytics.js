@@ -1,15 +1,16 @@
-/* Share Analytics with PatOS (4.1): a daily report that helps find and fix what goes wrong, designed so it isn't linked to the
+/* Share Analytics with PatOS (4.1): reports that help find and fix what goes wrong, designed so it isn't linked to the
    person. OFF unless the person turns it on (Settings › Privacy & Security), on each device: the choice is kept on this
    device only, never synced, never in a backup.
 
-   The device report (one per day, sent the next day; "See What's Shared" shows it exactly):
+   The device report (every 5 minutes while PatOS is in use, only when something new happened; "See What's Shared" shows
+   the next one exactly):
      the PatOS version and channel, the browser family and major version, the system family, phone or computer, the
      language, rough device facts in ranges (screen width, memory, processor cores), whether 3D works; PatOS's own errors
      (only allowed words: js/analytics-scrub.js), freezes and force-quits; how many times each app was opened and how long
      opening took; how long PatOS took to load (rounded).
    The Pat report (only with the second switch, "Share Pat Conversations", off unless turned on): what was said to Pat, Pat's
      answer, the action Pat chose and the data the answer was made from (for the weather: the temperature the service gave),
-     at most 50 a day. Sent as a separate report, with only the PatOS version and the language beside it.
+     at most 200 a day. Sent as a separate report, with only the PatOS version and the language beside it.
    Never in a report: no account, username, uid or device id, no IP address (the server doesn't keep it), no file, note,
    message, website or location.
    Each report has its own random deletion key, kept on this device for 90 days: "Delete Reports Already Sent" sends them,
@@ -18,6 +19,8 @@
 (function () {
   'use strict';
   const S = PatOS.analyticsScrub;
+  const EVERY = 5 * 60000; // (a report every 5 minutes, only when there is something new)
+  const PATN_KEY = 'patos-analytics-patn'; // (how many Pat conversations today: at most 200)
   const ON_KEY = 'patos-analytics-on', PAT_KEY = 'patos-analytics-pat', DATA_KEY = 'patos-analytics', OUT_KEY = 'patos-analytics-out', SENT_KEY = 'patos-analytics-sent';
   // (localStorage, not PatOS.store: never synced, never in backups)
   const get = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -85,7 +88,7 @@
     if (!patOn() || !r || r.source !== 'pat') return; lastIntel = { id: r.id || '', status: r.status || 'none', facts: S.facts(r.facts), t: Date.now() };
     if (waiting && !waiting.action) { waiting.action = lastIntel.id; waiting.status = lastIntel.status; waiting.facts = lastIntel.facts; lastIntel = null; } // (used once: never given to the next question)
   });
-  function keepPat(x) { const d = cur(); if (d.pat.length >= 50) return; d.pat.push(x); later(); }
+  function keepPat(x) { const d = cur(); const c = get(PATN_KEY, null); const n = c && c.day === today() ? c.n : 0; if (n >= 200 || d.pat.length >= 50) return; put(PATN_KEY, { day: today(), n: n + 1 }); d.pat.push(x); later(); }
   PatOS.on('pat:asked', (x) => {
     if (!patOn() || !x || !x.text) return;
     const li = lastIntel && Date.now() - lastIntel.t < 3000 ? lastIntel : null; lastIntel = null;
@@ -98,12 +101,14 @@
     delete w.t; w.answer = S.patText(typeof m === 'string' ? m : m && m.text); keepPat(w);
   });
 
-  /* ---------- sending: yesterday's reports, once ---------- */
+  /* ---------- sending: what was collected since the last report, every 5 minutes ---------- */
+  const news = (d) => !!(Object.keys(d.apps).length || Object.keys(d.errors).length || d.longTasks || Object.keys(d.forceQuits).length || d.loadMs.length || (d.pat && d.pat.length));
+  function bundle() { if (!isOn()) return; const d = cur(); if (!news(d)) return; pending(d); data = fresh(); put(DATA_KEY, data); }
   function pending(old) {
     if (!isOn() || !old) return; const q = get(OUT_KEY, []);
     q.push({ r: report(old), del: rnd() });
     const p = patOn() && patReport(old); if (p) q.push({ r: p, del: rnd() });
-    put(OUT_KEY, q.slice(-14));
+    put(OUT_KEY, q.slice(-50));
   }
   let sending = null; // (the request being sent: turning sharing off cancels it)
   async function send() {
@@ -116,7 +121,7 @@
         if (!res.ok && res.status !== 400) break; // (400: a report the server refuses is dropped, not retried forever)
         if (!isOn()) break;
         put(OUT_KEY, get(OUT_KEY, []).filter((x) => x.del !== it.del));
-        if (res.ok) { const s = get(SENT_KEY, []); s.push({ day: today(), del: it.del }); put(SENT_KEY, s.slice(-200)); sent++; }
+        if (res.ok) { const s = get(SENT_KEY, []); s.push({ day: today(), del: it.del }); put(SENT_KEY, s.slice(-5000)); sent++; }
       }
     } catch (e) {} finally { if (sending === ctl) sending = null; }
     return sent;
@@ -125,12 +130,16 @@
   const sentKeys = () => { const cut = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10); return get(SENT_KEY, []).filter((x) => x && x.day >= cut && /^[0-9a-f]{32}$/.test(x.del)); };
   async function deleteSent() {
     const s = sentKeys(); if (!s.length) { try { localStorage.removeItem(SENT_KEY); } catch (e) {} return 0; }
-    const res = await fetch('/api/analytics/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keys: s.map((x) => x.del) }), credentials: 'omit', referrerPolicy: 'no-referrer' });
-    if (!res.ok) throw new Error(PatOS.t('The server didn’t answer. Try again later.'));
-    const j = await res.json(); try { localStorage.removeItem(SENT_KEY); } catch (e) {} return j.deleted || 0;
+    let n = 0; // (in groups of 1,000 keys)
+    for (let i = 0; i < s.length; i += 1000) {
+      const res = await fetch('/api/analytics/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keys: s.slice(i, i + 1000).map((x) => x.del) }), credentials: 'omit', referrerPolicy: 'no-referrer' });
+      if (!res.ok) { put(SENT_KEY, s.slice(i)); throw new Error(PatOS.t('The server didn’t answer. Try again later.')); }
+      n += (await res.json()).deleted || 0;
+    }
+    try { localStorage.removeItem(SENT_KEY); } catch (e) {} return n;
   }
-  function tick() { if (!isOn()) return; cur(); send(); }
-  setTimeout(tick, 20000); setInterval(tick, 60 * 60000); addEventListener('online', () => setTimeout(tick, 5000));
+  function tick() { if (!isOn()) return; bundle(); send(); }
+  setTimeout(tick, 20000); setInterval(tick, EVERY); addEventListener('online', () => setTimeout(tick, 5000));
 
   PatOS.analytics = {
     on: isOn, patOn,
@@ -142,11 +151,12 @@
       PatOS.emit && PatOS.emit('analytics', !!v);
     },
     setPat(v) { try { if (v && isOn()) localStorage.setItem(PAT_KEY, '1'); else { localStorage.removeItem(PAT_KEY); waiting = null; if (data) { data.pat = []; put(DATA_KEY, data); } put(OUT_KEY, get(OUT_KEY, []).filter((x) => x.r && x.r.kind !== 'pat')); } } catch (e) {} },
-    preview: () => report(),                // what today's device report holds so far (sent tomorrow)
-    previewPat: () => patReport(),          // and today's Pat report (null when there is none)
+    preview: () => report(),                // what the next device report holds so far (sent within 5 minutes)
+    previewPat: () => patReport(),          // and the next Pat report (null when there is none)
     queued: () => get(OUT_KEY, []).map((x) => x.r),
     sentCount: () => sentKeys().length, deleteSent,
     scrub: S.errorText, send,
-    _closeDay() { const d = cur(); pending(d); data = fresh(); put(DATA_KEY, data); } // (tests: end today now)
+    _closeDay() { const d = cur(); pending(d); data = fresh(); put(DATA_KEY, data); }, // (tests: make the report now)
+    _bundle: bundle
   };
 })();

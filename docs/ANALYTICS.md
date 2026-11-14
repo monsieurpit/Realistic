@@ -1,6 +1,6 @@
 # Share Analytics with PatOS (4.1)
 
-A daily report that helps find and fix what goes wrong in PatOS, like "Share iPhone Analytics" but for PatOS. Reports go
+Reports that help find and fix what goes wrong in PatOS, like "Share iPhone Analytics" but for PatOS. Reports go
 only to PatOS's own server. They are **designed so they are not linked to a person**. They are not promised to be perfectly
 anonymous: a rare combination (an old browser on an unusual device, say) could still stand out.
 
@@ -23,7 +23,8 @@ All three are in Settings › Privacy & Security › Analytics.
 
 ## The device report
 
-One a day, made from that day and sent the next day (`js/analytics.js`).
+Every 5 minutes while PatOS is in use, what happened since the last report is sent, then collecting starts fresh.
+Nothing new, no report (`js/analytics.js`). The server allows 120 reports an hour per address (`ANALYTICS_RATE`).
 
 | Field | What it is |
 | --- | --- |
@@ -45,7 +46,7 @@ A separate report, so Pat's words are never next to the device facts.
 | Field | What it is |
 | --- | --- |
 | `v`, `kind`, `patos`, `beta`, `lang` | Format 1, `pat`, the PatOS version and the language: nothing else about the device |
-| `items[]` | Up to 50 a day: `{ said, answer, how, action, status, facts }` |
+| `items[]` | Up to 50 per report, 200 a day: `{ said, answer, how, action, status, facts }` |
 
 - **`said`, `answer`:** the person's words and Pat's final answer. Answers that arrive later (the weather, Wikipedia) are
   caught when they come.
@@ -92,7 +93,7 @@ can't drift apart):
 **IP addresses:**
 - The server writes a report with no address and no time: the day is the file name.
 - To stop floods it counts each address in memory for one hour, under an HMAC with a key made fresh at every start, at
-  most 30 reports (`ANALYTICS_RATE`).
+  most 120 reports an hour (`ANALYTICS_RATE`).
 - `server.js` logs no requests.
 - **Railway** (the host) may keep its own request logs with addresses. PatOS can't turn those off, and they aren't joined
   to reports. The Privacy Policy says so.
@@ -104,7 +105,7 @@ can't drift apart):
 
 - **Who holds the keys:** only the device that sent the reports. It keeps each report's deletion key for 90 days
   (`patos-analytics-sent`).
-- **Deleting:** `POST /api/analytics/delete { keys: [...] }` (at most 200) deletes the matching reports, and returns
+- **Deleting:** `POST /api/analytics/delete { keys: [...] }` (at most 1,000 per request; the device keeps its latest 5,000 keys and sends them in groups) deletes the matching reports, and returns
   `{ deleted }`.
 - **Unlinked until then:** sending the keys together links those reports only at the moment they are deleted.
 - **If the browser's data is cleared,** the keys are gone. Those reports can't be found early, and still go after 90 days.

@@ -399,13 +399,13 @@
               const sent = An.sentCount();
               out.appendChild(h('h3', {}, T('Analytics')));
               out.appendChild(group(
-                row(T('Share Analytics with PatOS'), sw, T('Sends a daily report of errors, freezes and how fast apps open, with your PatOS and browser versions. Designed so it isn’t linked to you or your account.')),
+                row(T('Share Analytics with PatOS'), sw, T('Sends a report every 5 minutes while you use PatOS: errors, freezes and how fast apps open, with your PatOS and browser versions. Designed so it isn’t linked to you or your account.')),
                 row(T('Share Pat Conversations'), sw2, T('Also sends what you say to Pat, Pat’s answers and the data they came from, to make Pat more accurate. Your words are sent as written, except emails, links and long numbers.')),
                 row(T('See What’s Shared'), h('button', { class: 'btn', onclick: () => {
                   const pre = (o) => h('pre', { class: 'st-lr-pre', translate: 'no', style: { maxHeight: '32vh' } }, JSON.stringify(o, null, 2));
                   const pat = An.previewPat();
-                  PatOS.ui.sheet(win, { title: T('Today’s report'), body: h('div', {}, h('p', { class: 'su-status' }, An.on() ? T('This is everything today’s report holds so far. It is sent tomorrow.') : T('Sharing is off: nothing is collected or sent. This is what a report would look like.')), pre(An.preview()),
-                    An.patOn() ? h('p', { class: 'su-status' }, pat ? T('Pat Conversations, sent as a separate report:') : T('Pat Conversations: nothing yet today.')) : null, An.patOn() && pat ? pre(pat) : null), actions: (close) => [h('button', { class: 'btn primary', onclick: close }, T('Done'))] });
+                  PatOS.ui.sheet(win, { title: T('The next report'), body: h('div', {}, h('p', { class: 'su-status' }, An.on() ? T('This is everything the next report holds so far. It is sent within 5 minutes.') : T('Sharing is off: nothing is collected or sent. This is what a report would look like.')), pre(An.preview()),
+                    An.patOn() ? h('p', { class: 'su-status' }, pat ? T('Pat Conversations, sent as a separate report:') : T('Pat Conversations: nothing new yet.')) : null, An.patOn() && pat ? pre(pat) : null), actions: (close) => [h('button', { class: 'btn primary', onclick: close }, T('Done'))] });
                 } }, T('Show'))),
                 row(T('Delete Reports Already Sent'), Object.assign(h('button', { class: 'btn', onclick: askDelete }, T('Delete')), { disabled: !sent }), sent ? T('{n} reports from this device, kept on the server for 90 days.').replace('{n}', sent) : T('None from this device.')),
                 row(T('About Analytics & Privacy'), h('button', { class: 'btn', onclick: () => { goPane('legal'); setTimeout(() => win._legal && win._legal.show('svc-analytics'), 60); } }, T('Read')))));
