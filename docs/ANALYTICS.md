@@ -112,7 +112,7 @@ can't drift apart):
 ## Reading the data
 
 `GET /api/analytics/summary?days=7` (at most 90) needs `Authorization: Bearer <key>`:
-- **Keys:** any key in `ANALYTICS_KEYS` (comma-separated) or `ANALYTICS_KEY`, at least 16 characters each, compared in
+- **Keys:** any key in `ANALYTICS_KEYS` (comma-separated) or `ANALYTICS_KEY`, at least 14 characters each, compared in
   constant time.
 - **Or** a sign-in of the PatOS system account.
 - **Withdrawing a key:** remove it from `ANALYTICS_KEYS` and redeploy. A URL alone never gives access.

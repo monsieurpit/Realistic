@@ -146,3 +146,12 @@ test('the page and the server use the same rules (one file)', () => {
   assert.match(src, /PatOS\.analyticsScrub/); assert.ok(!/\.replace\(\/\[\\w\.\+-\]\+@/.test(src), 'no second copy of the rules in js/analytics.js');
   assert.match(fs.readFileSync(path.join(__dirname, '../../index.html'), 'utf8'), /analytics-scrub\.js[\s\S]*analytics\.js/);
 });
+
+test('a key of 14 characters works; 13 is too short', async () => {
+  const k = process.env.ANALYTICS_KEY;
+  const get = (key) => fetch(base + '/api/analytics/summary', { headers: { Authorization: 'Bearer ' + key } }).then((r) => r.status);
+  try {
+    process.env.ANALYTICS_KEY = 'x'.repeat(14); assert.equal(await get('x'.repeat(14)), 200);
+    process.env.ANALYTICS_KEY = 'x'.repeat(13); assert.equal(await get('x'.repeat(13)), 401);
+  } finally { process.env.ANALYTICS_KEY = k; }
+});

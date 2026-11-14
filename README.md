@@ -1000,7 +1000,7 @@ npm run build:firebase
 | `PROXY_OFF`, `PROXY_RATE`, `PROXY_DAILY_MB`, `PROXY_TIMEOUT_MS` | The Patoogle proxy |
 | `CHROME_PATH`, `CLOUD_BROWSER_KEY`, `CLOUD_MAX_TABS`, `CLOUD_IDLE_MIN`, `CLOUD_PARK_SEC`, `CLOUD_DAILY_MB`, `CLOUD_SOFT_MB`, `CLOUD_HARD_MB`, `CLOUD_UPLOAD_MB`, `CLOUD_DOWNLOAD_MB`, `CLOUD_VIDEO_FPS`, `CLOUD_JPEG`, `CLOUD_SOUND`, `CLOUD_AUDIO_KBPS`, `CLOUD_LANG`, `CLOUD_LEAN` | Cloud Chrome ([docs/CLOUD-CHROME.md](docs/CLOUD-CHROME.md)) |
 | `GOOGLE_CX` | A Google search engine id for Patoogle (optional) |
-| `ANALYTICS_KEYS`, `ANALYTICS_KEY` | The secret keys (16 characters or more; several separated by commas, remove one to withdraw it) that read the Share Analytics summary ([docs/ANALYTICS.md](docs/ANALYTICS.md)) |
+| `ANALYTICS_KEYS`, `ANALYTICS_KEY` | The secret keys (14 characters or more; several separated by commas, remove one to withdraw it) that read the Share Analytics summary ([docs/ANALYTICS.md](docs/ANALYTICS.md)) |
 | `ANALYTICS_KEEP_DAYS`, `ANALYTICS_RATE` | How long analytics reports are kept (90 days), and reports allowed per address per hour (30) |
 
 Tests only: `FIREBASE_AUTH_EMULATOR_HOST`, `FIRESTORE_EMULATOR_HOST`, `PUSH_ALLOW_HOSTS` and `PROXY_TEST_HOSTS`. Never set

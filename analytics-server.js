@@ -143,8 +143,8 @@ function limited(req) {
 const body = (req, max) => new Promise((ok, bad) => { let s = ''; req.on('data', (d) => { s += d; if (s.length > max) { bad(Object.assign(new Error('too big'), { status: 413 })); req.destroy(); } }); req.on('end', () => ok(s)); req.on('error', bad); });
 const same = (a, b) => crypto.timingSafeEqual(crypto.createHash('sha256').update(String(a)).digest(), crypto.createHash('sha256').update(String(b)).digest());
 /* the keys that may read the summary: ANALYTICS_KEYS (several, separated by commas: remove one to take its access away) and
-   ANALYTICS_KEY; 16 characters at least */
-const keys = () => [...String(process.env.ANALYTICS_KEYS || '').split(','), process.env.ANALYTICS_KEY || ''].map((k) => k.trim()).filter((k) => k.length >= 16);
+   ANALYTICS_KEY; 14 characters at least */
+const keys = () => [...String(process.env.ANALYTICS_KEYS || '').split(','), process.env.ANALYTICS_KEY || ''].map((k) => k.trim()).filter((k) => k.length >= 14);
 async function allowed(req) {
   const m = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization || ''); if (!m) return false;
   if (keys().some((k) => same(m[1], k))) return true;
