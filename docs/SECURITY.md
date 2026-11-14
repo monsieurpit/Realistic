@@ -15,6 +15,7 @@ does **not** protect against. Other documents link here. Current as of **4.1 bet
 | Message pushes | The receiving device only. The push is encrypted for it (RFC 8291); the push service (Google, Apple, Mozilla, Microsoft) sees only scrambled bytes |
 | Shared Spaces, Live, Commons | The people the rules allow (members by role; public communities: everyone signed in), and the Firebase project owner |
 | Leaderboards | Everyone signed in (a username and a score) |
+| Analytics (only if you turned on Share Analytics with PatOS) | Whoever holds a key from `ANALYTICS_KEYS` (the PatOS project), as a summary. Reports hold no account, username, uid, device id, IP address or time, and are designed not to be linked to a person (not promised to be perfectly anonymous). With Share Pat Conversations, what you said to Pat is in them, as written except emails, links and long numbers ([ANALYTICS.md](ANALYTICS.md)) |
 | Hey Pat | In Chrome, your speech is sent to Google's speech service to be turned into text. Off until you turn it on |
 
 ## 2. Trust boundaries
@@ -78,10 +79,19 @@ does **not** protect against. Other documents link here. Current as of **4.1 bet
 
 - **Headers:** `nosniff`, and `frame-ancestors 'self'` (another site can't frame PatOS to trick clicks).
 - **What it serves:** never its own source, tests or `node_modules`.
-- **Rate limits** on Sync, PatDrop, the proxy, push and admin.
+- **Rate limits** on Sync, PatDrop, the proxy, push, analytics and admin.
+- **Analytics** (`analytics-server.js`):
+  - Every field of a report is checked against a fixed list.
+  - Error texts keep only allowed words (`js/analytics-scrub.js`, the same file as the page).
+  - No IP or time is stored. The rate limit counts addresses only in memory, under an HMAC with a key made fresh at each
+    start. Railway's own request logs may hold addresses.
+  - Reports are deleted after 90 days, or sooner by their deletion keys, which only the sending device holds.
+  - The summary needs a key from `ANALYTICS_KEYS` (compared in constant time; remove one to withdraw it) or the PatOS
+    system account.
 - **Admin:**
   - Releasing a beta needs the PatOS system account, a sign-in from the last 5 minutes, and `GITHUB_TOKEN`.
   - The app review page needs `APPS_ADMIN_PASSWORD`.
+  - The analytics summary needs a key from `ANALYTICS_KEYS`.
 - **Secrets** are environment variables, never in the code.
 - **Emulator settings** (`FIREBASE_AUTH_EMULATOR_HOST`, `PUSH_ALLOW_HOSTS`…) are for tests only and must never be set on the
   real server.

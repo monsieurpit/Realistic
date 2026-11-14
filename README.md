@@ -769,7 +769,7 @@ Panes:
 - Lock Screen
 - Internet & Connectivity (Network)
 - Install & Start Up
-- Privacy & Security (Permissions, Privacy, Timeline, Handoff)
+- Privacy & Security (Permissions, Privacy, Share Analytics with PatOS and Pat Conversations, Timeline, Handoff)
 - Keyboard
 - Storage
 - Backup & Restore
@@ -779,7 +779,7 @@ Panes:
 - PatOS Intelligence
 - Diagnostics
 - This Device
-- Privacy Policy & Terms
+- Legal & Regulatory
 
 Settings has its own search, and Spotlight finds every setting too (`js/settings-catalog.js`).
 
@@ -875,6 +875,23 @@ All of this is pretend: nothing here touches the device (`js/firmware.js`, [docs
 Settings › Diagnostics makes a report you read in full before copying or saving it: versions, what the browser can do,
 problems PatOS wrote down, and file health (`js/diagnostics.js`).
 
+### Share Analytics with PatOS
+Settings › Privacy & Security › **Share Analytics with PatOS**, off unless you turn it on, on each device (`js/analytics.js`).
+- **What it sends:** one report a day, designed not to be linked to you: errors, freezes, force quits, how often and how
+  fast each app opens, load time, the PatOS and browser versions, the system family, and rough device facts in ranges.
+  Error texts keep only allowed words (`js/analytics-scrub.js`, shared by the page and the server).
+- **Share Pat Conversations** (a second switch, off unless turned on): what you said to Pat, Pat's answer, the action and
+  the data it came from (the weather's temperature, say), as a separate report. Emails, links and long numbers are
+  replaced; your other words are sent as written.
+- **What it never sends:** no account, username, uid or device id, so nothing links a report to you or to another report.
+  No files, messages, websites or location.
+- **See What's Shared** shows today's reports exactly. Turning it off stops at once, deletes what was waiting, and offers
+  to delete the reports already sent (each has a deletion key only this device holds).
+- **The server** (`analytics-server.js`) keeps no IP address and no time (Railway's own logs may have addresses), checks
+  every field against a fixed list, and deletes reports after 90 days. The summary needs a key from `ANALYTICS_KEYS`:
+  `node scripts/analytics.js 7`.
+- **More:** [docs/ANALYTICS.md](docs/ANALYTICS.md).
+
 ---
 
 ## Security and privacy
@@ -910,12 +927,13 @@ problems PatOS wrote down, and file health (`js/diagnostics.js`).
   - Every request that changes something checks a Firebase sign-in or a secret token.
 - **Settings › Legal & Regulatory:** Legal Notices, the Software License Agreement, the Warranty, the Terms of Use and Privacy
   Policy, Health & Safety, a notice for each service (Account & Sync, Messages, Notifications, Shared Spaces and Commons,
-  Game Center, the web, the App Store, speech, location and lookups), the open-source licenses word for word, and a
+  Game Center, the web, the App Store, speech, location and lookups, Analytics), the open-source licenses word for word, and a
   Regulatory Information card. In English and French, loaded only when the page opens (`js/apps/legal-docs.js`, made by
   `python3 scripts/legal/gen.py` from `scripts/legal/`).
 - **Terms and Privacy Policy** (`js/legal.js`): accepted once per version, on each device. They describe what PatOS really
   does with data, but they are not legal advice.
-- **No tracking and no AI model** anywhere.
+- **No third-party analytics, no tracking and no AI model** anywhere. PatOS's own analytics are designed not to identify
+  you, and are off unless you turn them on.
 
 ---
 
@@ -960,7 +978,7 @@ npm run build:firebase
 ### On Railway (or Render)
 - **Build command:** `npm install && npm run build`.
 - **Start command:** `npm start`. `PORT` is set by the host.
-- **Mount a volume** and set `PATOS_DATA` to it. Sync accounts, PatDrop rooms, community apps and push keys live there.
+- **Mount a volume** and set `PATOS_DATA` to it. Sync accounts, PatDrop rooms, community apps, push keys and analytics reports live there.
 - **Firebase:** publish `firestore.rules` in the Firebase console whenever it changes ([docs/FIREBASE.md](docs/FIREBASE.md)).
 
 ### Environment variables
@@ -980,6 +998,8 @@ npm run build:firebase
 | `PROXY_OFF`, `PROXY_RATE`, `PROXY_DAILY_MB`, `PROXY_TIMEOUT_MS` | The Patoogle proxy |
 | `CHROME_PATH`, `CLOUD_BROWSER_KEY`, `CLOUD_MAX_TABS`, `CLOUD_IDLE_MIN`, `CLOUD_PARK_SEC`, `CLOUD_DAILY_MB`, `CLOUD_SOFT_MB`, `CLOUD_HARD_MB`, `CLOUD_UPLOAD_MB`, `CLOUD_DOWNLOAD_MB`, `CLOUD_VIDEO_FPS`, `CLOUD_JPEG`, `CLOUD_SOUND`, `CLOUD_AUDIO_KBPS`, `CLOUD_LANG`, `CLOUD_LEAN` | Cloud Chrome ([docs/CLOUD-CHROME.md](docs/CLOUD-CHROME.md)) |
 | `GOOGLE_CX` | A Google search engine id for Patoogle (optional) |
+| `ANALYTICS_KEYS`, `ANALYTICS_KEY` | The secret keys (16 characters or more; several separated by commas, remove one to withdraw it) that read the Share Analytics summary ([docs/ANALYTICS.md](docs/ANALYTICS.md)) |
+| `ANALYTICS_KEEP_DAYS`, `ANALYTICS_RATE` | How long analytics reports are kept (90 days), and reports allowed per address per hour (30) |
 
 Tests only: `FIREBASE_AUTH_EMULATOR_HOST`, `FIRESTORE_EMULATOR_HOST`, `PUSH_ALLOW_HOSTS` and `PROXY_TEST_HOSTS`. Never set
 these on the real server.
@@ -997,6 +1017,7 @@ these on the real server.
 | `/api/apps/…`, `/apprequests` | Community apps and their review (`apps-server.js`) |
 | `/api/admin/status`, `/api/admin/release` | Releasing a beta (the PatOS account only, `admin-server.js`) |
 | `/api/push/key`, `/subscribe`, `/unsubscribe`, `/message` | Web Push for Messages (`push-server.js`) |
+| `/api/analytics`, `/api/analytics/delete`, `/api/analytics/summary` | Share Analytics: daily reports in, deleting reports by their keys, the summary out with a key (`analytics-server.js`) |
 | `/api/proxy`, `/api/frameable` | The Patoogle proxy, and whether a site can be shown in a frame |
 | `/api/cloud/…` | Cloud Chrome (open, stream, input, audio, upload, download, status) |
 | `/api/yt/…` | YouTube data (`yt.js`) |
@@ -1061,6 +1082,7 @@ docs/                   the detailed documentation
 | [PATOS-4.0.md](docs/PATOS-4.0.md), [PATOS-4.0-REPORT.md](docs/PATOS-4.0-REPORT.md) | 4.0's architecture and report |
 | [GAMES.md](docs/GAMES.md) | The Games app, Game Center, Orb Runner |
 | [PUSH.md](docs/PUSH.md) | Device notifications and Web Push |
+| [ANALYTICS.md](docs/ANALYTICS.md) | Share Analytics with PatOS and Pat Conversations: what is collected, how it stays unlinked, deleting, reading it |
 | [FIREBASE.md](docs/FIREBASE.md) | Setting up Firebase, the database and the rules |
 | [SYSTEM-ACCOUNT.md](docs/SYSTEM-ACCOUNT.md) | The PatOS account and its powers |
 | [APP-SDK.md](docs/APP-SDK.md) | Making `.patapp` apps |

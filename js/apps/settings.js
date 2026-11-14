@@ -384,6 +384,32 @@
           const paint = () => {
             out.innerHTML = '';
             out.appendChild(h('div', { class: 'st-hero' }, h('div', { class: 'st-hero-ic', html: PatOS.iconHTML('settings') }), h('div', {}, h('h2', {}, T('Privacy')), h('p', { class: 'su-status' }, T('What each community app may use.')))));
+            // (4.1) Share Analytics with PatOS: off unless turned on, per device, designed not to identify the person (js/analytics.js)
+            if (PatOS.analytics) {
+              const An = PatOS.analytics;
+              const toast = (m) => PatOS.notify && PatOS.notify({ title: T('Analytics'), body: m, icon: 'settings', priority: 'low' });
+              const askDelete = () => { const n = An.sentCount(); if (!n) return;
+                PatOS.ui.sheet(win, { title: T('Delete Reports Already Sent?'), body: h('p', { class: 'su-status' }, T('This device sent {n} reports in the last 90 days. They can be deleted from the PatOS server now.').replace('{n}', n)),
+                  actions: (close) => [h('button', { class: 'btn', onclick: close }, T('Keep')), h('button', { class: 'btn primary danger', onclick: async () => { close(); try { const k = await An.deleteSent(); toast(T('Reports deleted: ') + k); } catch (e) { toast(e.message); } paint(); } }, T('Delete'))] }); };
+              const sw = h('button', { class: 'switch' + (An.on() ? ' on' : ''), role: 'switch', 'aria-checked': String(An.on()), 'aria-label': T('Share Analytics with PatOS') });
+              sw.onclick = () => { const was = An.on(); An.set(!was); paint(); if (was) askDelete(); };
+              const sw2 = h('button', { class: 'switch' + (An.patOn() ? ' on' : ''), role: 'switch', 'aria-checked': String(An.patOn()), 'aria-label': T('Share Pat Conversations') });
+              if (!An.on()) { sw2.disabled = true; sw2.style.opacity = '.45'; }
+              sw2.onclick = () => { if (!An.on()) return; An.setPat(!An.patOn()); paint(); };
+              const sent = An.sentCount();
+              out.appendChild(h('h3', {}, T('Analytics')));
+              out.appendChild(group(
+                row(T('Share Analytics with PatOS'), sw, T('Sends a daily report of errors, freezes and how fast apps open, with your PatOS and browser versions. Designed so it isn’t linked to you or your account.')),
+                row(T('Share Pat Conversations'), sw2, T('Also sends what you say to Pat, Pat’s answers and the data they came from, to make Pat more accurate. Your words are sent as written, except emails, links and long numbers.')),
+                row(T('See What’s Shared'), h('button', { class: 'btn', onclick: () => {
+                  const pre = (o) => h('pre', { class: 'st-lr-pre', translate: 'no', style: { maxHeight: '32vh' } }, JSON.stringify(o, null, 2));
+                  const pat = An.previewPat();
+                  PatOS.ui.sheet(win, { title: T('Today’s report'), body: h('div', {}, h('p', { class: 'su-status' }, An.on() ? T('This is everything today’s report holds so far. It is sent tomorrow.') : T('Sharing is off: nothing is collected or sent. This is what a report would look like.')), pre(An.preview()),
+                    An.patOn() ? h('p', { class: 'su-status' }, pat ? T('Pat Conversations, sent as a separate report:') : T('Pat Conversations: nothing yet today.')) : null, An.patOn() && pat ? pre(pat) : null), actions: (close) => [h('button', { class: 'btn primary', onclick: close }, T('Done'))] });
+                } }, T('Show'))),
+                row(T('Delete Reports Already Sent'), Object.assign(h('button', { class: 'btn', onclick: askDelete }, T('Delete')), { disabled: !sent }), sent ? T('{n} reports from this device, kept on the server for 90 days.').replace('{n}', sent) : T('None from this device.')),
+                row(T('About Analytics & Privacy'), h('button', { class: 'btn', onclick: () => { goPane('legal'); setTimeout(() => win._legal && win._legal.show('svc-analytics'), 60); } }, T('Read')))));
+            }
             // Timeline: what PatOS remembers about what you do (js/timeline.js)
             out.appendChild(h('h3', {}, T('Timeline')));
             const days = h('select', { class: 'field', 'aria-label': T('Keep for'), onchange: (e) => PatOS.setSetting('timelineDays', +e.target.value) },
@@ -499,7 +525,7 @@
           const browser = () => { const u = navigator.userAgent; const b = /Edg\/(\d+)/.exec(u) ? 'Edge ' + /Edg\/(\d+)/.exec(u)[1] : /Firefox\/(\d+)/.exec(u) ? 'Firefox ' + /Firefox\/(\d+)/.exec(u)[1] : /Chrome\/(\d+)/.exec(u) ? 'Chrome ' + /Chrome\/(\d+)/.exec(u)[1] : /Version\/(\d+).*Safari/.exec(u) ? 'Safari ' + /Version\/(\d+)/.exec(u)[1] : T('a web browser');
             const os = /CrOS/.test(u) ? 'ChromeOS' : /iPhone|iPad|iPod/.test(u) ? 'iOS' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Mac OS X/.test(u) ? 'macOS' : /Linux/.test(u) ? 'Linux' : ''; return b + (os ? ' · ' + os : ''); };
           function list() {
-            out.innerHTML = ''; const b = PatOS.build || {}; const at = L.acceptedAt(); const svc = ['svc-account', 'svc-messages', 'svc-push', 'svc-social', 'svc-games', 'svc-web', 'svc-apps', 'svc-lookups'];
+            out.innerHTML = ''; const b = PatOS.build || {}; const at = L.acceptedAt(); const svc = ['svc-account', 'svc-messages', 'svc-push', 'svc-social', 'svc-games', 'svc-web', 'svc-apps', 'svc-lookups', 'svc-analytics'];
             if (!D()) { out.append(h('p', { class: 'st-lr-note' }, T('These documents aren’t ready yet. Try again in a moment.'))); return; }
             out.append(...section('PatOS', [item(doc('notices').title, () => show('notices')), item(doc('license').title, () => show('license')), item(doc('warranty').title, () => show('warranty')), item(L.strings().title, () => show('terms')), item(doc('safety').title, () => show('safety'))]),
               ...section(T('PatOS Services'), svc.map((id) => item(doc(id).title, () => show(id)))),

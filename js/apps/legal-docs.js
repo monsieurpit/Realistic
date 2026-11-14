@@ -747,6 +747,66 @@ PatOS.legalDocs = {
 ]
 ]
 }
+},
+"svc-analytics": {
+"en": {
+"title": "Analytics",
+"body": [
+[
+"Off unless you turn it on",
+"Share Analytics with PatOS and Share Pat Conversations are in Settings › Privacy & Security. Both are off unless you turn them on, on each device, and Pat Conversations is only available while Share Analytics is on. The choice is kept on that device only: it is never synced and never part of a backup."
+],
+[
+"Why it exists",
+"When something goes wrong in PatOS, such as an error, a freeze or an app that has to be force-quit, a report helps find what went wrong and fix it in a later update. Pat Conversations help check that Pat understood you and answered correctly, for example that the temperature Pat said is the one the weather service gave. Reports are never sold, never shared with others and never used for ads."
+],
+[
+"What a device report holds",
+"One report a day, sent the next day: your PatOS version and channel; your browser family and major version; your system family; phone or computer; your language; your screen width, memory and processor cores, rounded into broad ranges; whether 3D works and whether PatOS is installed; the errors PatOS ran into; how often PatOS froze; which apps were force-quit; how many times each app was opened and how long opening took; and how long PatOS took to load. Error texts keep only words from a fixed list of technical words: any other word, such as a name or a file title, is replaced on your device and again on the server."
+],
+[
+"What Pat Conversations hold",
+"Only with the second switch, up to 50 times a day: what you said or typed to Pat, Pat’s answer, the action Pat chose, and the data the answer was made from (for the weather: the temperature, feels-like, high and low the service gave). Your words are sent as written, except emails, web addresses and long numbers, which are replaced. What you say can contain personal things, such as a name in a reminder or your city in a weather answer. Positions are never sent. This is a separate report, with only your PatOS version and language beside it."
+],
+[
+"Designed not to identify you",
+"No account, username, user number or device number: nothing in a report joins it to you, to your account or to another report. Never your files, notes, messages, contacts, photos, the websites you visit or your location. The PatOS server keeps no IP address and no exact time with a report, only the day it arrived, and counts requests per address only in memory, under a scrambled fingerprint, for one hour. Railway, the host, may keep its own request logs with addresses, which PatOS cannot turn off. We don’t promise no combination of details could ever single someone out, especially when few people use a version or a device."
+],
+[
+"See it, stop it, delete it",
+"See What’s Shared shows today’s reports exactly as they will be sent. Turning sharing off stops collecting and sending at once and deletes everything waiting on this device. Each report sent has its own random deletion key, kept only on this device for 90 days: Delete Reports Already Sent (also offered when you turn sharing off) deletes those reports from the server. Reports are deleted after 90 days in any case. Only the PatOS project can read the summary, with a secret key that can be withdrawn at any time."
+]
+]
+},
+"fr": {
+"title": "Statistiques",
+"body": [
+[
+"Désactivé sauf si vous l’activez",
+"Partager les statistiques avec PatOS et Partager les conversations avec Pat se trouvent dans Réglages › Confidentialité et sécurité. Les deux sont désactivés sauf si vous les activez, sur chaque appareil, et les conversations avec Pat ne sont offertes que si le partage des statistiques est activé. Ce choix est gardé sur cet appareil seulement : il n’est jamais synchronisé et ne fait jamais partie d’une sauvegarde."
+],
+[
+"Pourquoi",
+"Quand quelque chose ne va pas dans PatOS, comme une erreur, un gel ou une app qu’il faut forcer à quitter, un rapport aide à trouver le problème et à le corriger dans une mise à jour. Les conversations avec Pat aident à vérifier que Pat vous a compris et a bien répondu, par exemple que la température dite par Pat est celle donnée par le service météo. Les rapports ne sont jamais vendus, jamais partagés et jamais utilisés pour de la publicité."
+],
+[
+"Ce que contient un rapport d’appareil",
+"Un rapport par jour, envoyé le lendemain : votre version de PatOS et son canal; la famille et la version principale de votre navigateur; la famille de votre système; téléphone ou ordinateur; votre langue; la largeur de votre écran, votre mémoire et vos cœurs de processeur, arrondis en grandes catégories; si la 3D fonctionne et si PatOS est installé; les erreurs rencontrées par PatOS; combien de fois PatOS a figé; quelles apps ont été forcées à quitter; combien de fois chaque app a été ouverte et le temps d’ouverture; et le temps de chargement de PatOS. Les textes d’erreur ne gardent que des mots d’une liste fixe de mots techniques : tout autre mot, comme un nom ou un titre de fichier, est remplacé sur votre appareil, puis encore sur le serveur."
+],
+[
+"Ce que contiennent les conversations avec Pat",
+"Seulement avec le deuxième interrupteur, jusqu’à 50 fois par jour : ce que vous avez dit ou écrit à Pat, la réponse de Pat, l’action choisie par Pat, et les données d’où vient la réponse (pour la météo : la température, le ressenti, le maximum et le minimum donnés par le service). Vos mots sont envoyés tels qu’écrits, sauf les courriels, les adresses web et les longs nombres, qui sont remplacés. Ce que vous dites peut contenir des choses personnelles, comme un nom dans un rappel ou votre ville dans une réponse météo. Les positions ne sont jamais envoyées. C’est un rapport à part, avec seulement votre version de PatOS et votre langue."
+],
+[
+"Conçu pour ne pas vous identifier",
+"Aucun compte, nom d’utilisateur, numéro d’utilisateur ni numéro d’appareil : rien dans un rapport ne le relie à vous, à votre compte ni à un autre rapport. Jamais vos fichiers, notes, messages, contacts, photos, les sites web que vous visitez ni votre position. Le serveur de PatOS ne conserve ni adresse IP ni heure exacte avec un rapport, seulement le jour de son arrivée, et ne compte les requêtes par adresse qu’en mémoire, sous une empreinte brouillée, pendant une heure. Railway, l’hébergeur, peut garder ses propres journaux de requêtes avec les adresses, que PatOS ne peut pas désactiver. Nous ne promettons pas qu’aucune combinaison de détails ne pourrait jamais distinguer quelqu’un, surtout quand peu de gens utilisent une version ou un appareil."
+],
+[
+"Le voir, l’arrêter, le supprimer",
+"Voir ce qui est partagé montre les rapports du jour exactement comme ils seront envoyés. Désactiver le partage arrête la collecte et l’envoi immédiatement et supprime tout ce qui attendait sur cet appareil. Chaque rapport envoyé a sa propre clé de suppression aléatoire, gardée seulement sur cet appareil pendant 90 jours : Supprimer les rapports déjà envoyés (aussi offert quand vous désactivez le partage) supprime ces rapports du serveur. Les rapports sont de toute façon supprimés après 90 jours. Seul le projet PatOS peut lire le résumé, avec une clé secrète qui peut être retirée en tout temps."
+]
+]
+}
 }
 },
 "oss": [

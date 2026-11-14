@@ -196,13 +196,14 @@
       const c = r.confirm; remember(a, { ok: null, status: 'asked', message: String(r.text) }, source, params);
       return { ok: null, status: 'confirm', message: String(r.text), confirm: () => { const v = c(); return v && typeof v.then === 'function' ? v.then((y) => finish(a, y, source, params)) : finish(a, v, source, params); }, decline: () => remember(a, { ok: null, status: 'declined', message: L('You said no: nothing was changed.', 'Tu as dit non : rien n’a changé.') }, source, params) };
     }
-    const res = r == null ? result(true, L('Done.', 'C’est fait.')) : typeof r === 'string' ? result(true, r) : result(r.ok !== false, r.message, { data: r.data, card: r.card, buttons: r.buttons });
+    const res = r == null ? result(true, L('Done.', 'C’est fait.')) : typeof r === 'string' ? result(true, r) : result(r.ok !== false, r.message, { data: r.data, card: r.card, buttons: r.buttons, facts: r.facts }); // (facts: the data an answer was made from, for Share Analytics)
     if (r && typeof r === 'object' && typeof r.undo === 'function' && res.ok) { undos.push({ t: Date.now(), id: a.id, title: a.title, undo: r.undo }); if (undos.length > 10) undos.shift(); res.canUndo = true; }
     remember(a, res, source, params);
     hooks.after.forEach((f) => { try { f(a, params || {}, res, source); } catch (e) {} });
+    PatOS.emit('intel:result', { id: a.id, status: res.status, facts: res.facts || null, source });
     return res;
   }
-  const fail = (a, msg, source, status, params) => { const r = result(false, msg, { status: status || 'failed' }); if (a) remember(a, r, source, params); return r; };
+  const fail = (a, msg, source, status, params) => { const r = result(false, msg, { status: status || 'failed' }); if (a) remember(a, r, source, params); PatOS.emit('intel:result', { id: a ? a.id : '', status: r.status, facts: null, source }); return r; };
   /* runs an action. Synchronous when the action is (Pat answers at once); a Promise otherwise. */
   function execute(id, params, opts) {
     opts = opts || {}; const source = opts.source || 'user'; const a = actions.get(id);

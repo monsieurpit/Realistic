@@ -16,7 +16,7 @@ test('Legal & Regulatory: every document, the licenses, the card, both languages
   assert.equal(await ev(() => Object.getOwnPropertyDescriptor(PatOS, 'legalDocs').get !== undefined), true, 'the texts are not loaded at start');
   await ev(() => PatOS.launch('settings', { pane: 'legal' })); await page.waitForSelector('.st-lr-row');
   const rows = await ev(() => [...document.querySelectorAll('.st-lr-row')].map((r) => r.textContent.replace('›', '').trim()));
-  assert.equal(rows.length, 14); assert.deepEqual(rows.slice(0, 5), ['Legal Notices', 'PatOS Software License Agreement', 'Warranty', 'Terms of Use and Privacy Policy', 'Health & Safety']);
+  assert.equal(rows.length, 15); assert.deepEqual(rows.slice(0, 5), ['Legal Notices', 'PatOS Software License Agreement', 'Warranty', 'Terms of Use and Privacy Policy', 'Health & Safety']);
   assert.match(await page.innerText('.st-lr-card'), /Software\s*PatOS 4\.\d+\.\d+[\s\S]*Release channel[\s\S]*Running on\s*Chrome \d+[\s\S]*not radio equipment/);
   // every document opens, has a title and real text, and comes back
   for (let i = 0; i < rows.length; i++) {

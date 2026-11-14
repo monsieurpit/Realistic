@@ -326,7 +326,7 @@
     if (!PatOS.intel || !PatOS.intel.webAnswer || !PatOS.intel.isQuestion(t)) return null;
     if (navigator.onLine === false || PatOS.sandboxed) return L('I don’t know that one, and I can’t look it up offline. Ask me again when you’re online.', 'Je ne sais pas, et je ne peux pas chercher hors ligne. Redemande-moi quand tu seras en ligne.');
     pendingWeb = true;
-    PatOS.intel.webAnswer(t).then((r) => { pendingWeb = false; if (r) say(r.message, r); else say(L('I couldn’t find a clear answer. Want to search Google?', 'Je n’ai pas trouvé de réponse claire. Chercher sur Google?'), { buttons: [{ label: L('Search Google', 'Chercher sur Google'), url: 'https://www.google.com/search?q=' + encodeURIComponent(t) }] }); },
+    PatOS.intel.webAnswer(t).then((r) => { pendingWeb = false; PatOS.emit('intel:result', { id: 'know.web', status: r ? 'done' : 'failed', facts: r && r.facts || null, source: 'pat' }); if (r) say(r.message, r); else say(L('I couldn’t find a clear answer. Want to search Google?', 'Je n’ai pas trouvé de réponse claire. Chercher sur Google?'), { buttons: [{ label: L('Search Google', 'Chercher sur Google'), url: 'https://www.google.com/search?q=' + encodeURIComponent(t) }] }); },
       () => { pendingWeb = false; say(L('I couldn’t reach Wikipedia right now.', 'Je n’ai pas pu joindre Wikipédia.'), { buttons: [{ label: L('Search Google', 'Chercher sur Google'), url: 'https://www.google.com/search?q=' + encodeURIComponent(t) }] }); });
     return LOOK();
   }
@@ -518,6 +518,7 @@
           think.remove();
           const out = PatOS.assistantReply ? PatOS.assistantReply(text) : reply(text);
           if (out === '\u0000clear') { clearChat(); state(''); return; }
+          PatOS.emit('pat:asked', { text, how: how || 'typed', answer: out === WAIT() || out === LOOK() ? null : String(out == null ? '' : out) }); // (Share Analytics, only if the person turned on Pat sharing)
           lastHow = how;
           // an answer still on its way: the panel keeps "thinking" instead of showing a placeholder message
           if (out === WAIT() || out === LOOK()) { state(out === LOOK() ? 'look' : 'think'); waiting = h('div', { class: 'pat3-pat pat3-thinking' }, ORB('po-av'), h('div', { class: 'pat3-dots', 'aria-label': out }, h('i'), h('i'), h('i')), out === LOOK() ? h('small', { class: 'pat3-look' }, out) : null); list.appendChild(waiting); list.scrollTop = list.scrollHeight; return; }
