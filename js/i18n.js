@@ -723,6 +723,7 @@
     'Pin Conversation': 'Épingler la discussion',
     'Unpin Conversation': 'Désépingler la discussion',
     'Edit Message': 'Modifier le message',
+    'Chat with people who have a PatOS account: replies, reactions, photos, voice messages and game challenges.': 'Discute avec les gens qui ont un compte PatOS : réponses, réactions, photos, messages vocaux et défis de jeu.',
     'Tile All Windows': 'Disposer toutes les fenêtres', 'Merge All Windows': 'Fusionner toutes les fenêtres', 'Move Tab to New Window': 'Placer l’onglet dans une nouvelle fenêtre', 'Magnetic edges': 'Bords magnétiques', 'Windows snap to edges and each other. Hold Shift to move freely.': 'Les fenêtres s’aimantent aux bords. Maintiens Maj pour les placer librement.',
     'Stage Focus': 'Focus sur la scène', 'Save Window Group…': 'Enregistrer un groupe de fenêtres…', 'Save Window Group': 'Enregistrer un groupe de fenêtres', 'Delete a Window Group…': 'Supprimer un groupe de fenêtres…', 'window': 'fenêtre', 'windows': 'fenêtres', 'Window group saved': 'Groupe de fenêtres enregistré', 'Reopen them all from the Window menu.': 'Rouvrez-les toutes depuis le menu Fenêtre.',
     'Motion': 'Mouvement', 'Calm': 'Calme', 'Natural': 'Naturel', 'Playful': 'Enjoué', 'How windows, menus and panels move': 'La façon dont bougent les fenêtres, les menus et les panneaux',

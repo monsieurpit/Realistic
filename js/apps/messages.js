@@ -23,7 +23,7 @@
 
   PatOS.registerApp({
     id: 'messages', name: 'Messages', icon: 'messages', width: 920, height: 640, minWidth: 340, minHeight: 380, keywords: 'chat messages friends people users username request text voice reply',
-    about: 'Message people with a PatOS account: find them by username, and they accept your request first. Pat, the command helper, is the button in the top bar.',
+    about: 'Chat with people who have a PatOS account: replies, reactions, photos, voice messages and game challenges.',
     launch(win, args) {
       win.el.classList.add('has-toolbar');
       const C = PatOS.chat, A = PatOS.account;
