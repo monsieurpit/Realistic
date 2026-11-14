@@ -1218,3 +1218,23 @@ html[data-theme="dark"] .ytx { --yb: #0f0f0f; --yb2: #272727; --yb3: #3f3f3f; --
 .tp-foot { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 4px; } .tp-grow { flex: 1; }
 .tp-krow { display: inline-flex; align-items: center; gap: 10px; }
 .mobile .tips-app { flex-direction: column; } .mobile .tp-side { width: auto; flex: none; max-height: 36%; border-right: 0; border-bottom: 1px solid var(--border); } .mobile .tp-main { padding: 16px; }
+
+/* Setup: Welcome / Bienvenue (4.1, js/setup.js). The word is a tube of colored glass drawn inside the Liquid Glass card:
+   a soft glow under it, the tinted body, and a thin highlight on its upper edge; a bright tip rides the stroke being drawn. */
+.su-card.su-welcome { width: min(600px, 100%); min-height: 460px; padding-top: 34px; gap: 10px; }
+.su-stage { width: 100%; display: grid; place-items: center; margin-top: 40px; }
+.su-ink { width: min(520px, 100%); height: auto; overflow: visible; }
+.su-ink path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.su-ink-glow { opacity: .45; } .su-ink-glow path { stroke-width: 13; filter: blur(7px); }
+.su-ink-body path { stroke-width: 7.5; }
+.su-ink-shine path { stroke: rgba(255,255,255,.85); stroke-width: 1.6; transform: translate(-1.1px, -1.6px); }
+.su-ink-tip { fill: #fff; opacity: 0; filter: drop-shadow(0 0 6px #fff) drop-shadow(0 0 12px rgba(160,140,255,.9)); transition: opacity .2s; }
+:root[data-theme="light"] .su-ink-shine path { stroke: rgba(255,255,255,.95); }
+:root[data-theme="light"] .su-ink-glow { opacity: .3; }
+.su-brand { margin-top: 18px; font-size: 14px; font-weight: 700; letter-spacing: .14em; opacity: .55; padding-left: .14em; }
+.su-wsub { min-height: 22px; font-size: 16px; }
+html.perf-light .su-ink-glow { display: none; }
+/* Commons (4.1): PatOS's own avatar and PatOS Official's tile wear the system badge's colours */
+.cm-av.sys { background: linear-gradient(135deg, #7d5cff, #ff4fa0); font-weight: 800; }
+.cm-mcount { display: block; }
+.cm-name .sys-badge, .cm-cname .sys-badge, .cm-sl .sys-badge, .cm-htxt h1 .sys-badge { vertical-align: -2px; }

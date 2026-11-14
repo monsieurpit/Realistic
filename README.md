@@ -56,6 +56,8 @@ There are three ways to use it:
   server (YouTube, News, Books, accounts) ask you to use the website.
 - **On a phone:** open the website, then Share › Add to Home Screen (iPhone), or Install (Android). It runs full screen like a
   real app. On iPhone this is also what allows notifications.
+- **The PatOS app for Mac (macOS 14+) and iPhone (iOS 17+):** a native window around the website. Links to other sites open
+  in Safari or Patoogle without leaving PatOS, and the install offers are hidden. See [docs/NATIVE-APP.md](docs/NATIVE-APP.md).
 
 PatOS keeps working offline. Docs, Sheets, Slides, Notes, Code Studio (Python too), files, PDFs, books you opened, saved news
 and weather all work without internet. Changes wait on the device and go out when the connection is back.
@@ -65,10 +67,12 @@ and weather all work without internet. Changes wait on the device and go out whe
 ## The first start
 
 1. **Terms and Privacy Policy** (`js/legal.js`, English and French). You read them to the end and accept them once per
-   version, on each device.
-2. **Hello**, then **language**. Choosing English or French switches the whole system at once, with no restart.
+   version, on each device. The acceptance is kept in three places on the device, so it isn't asked again by mistake.
+2. **Welcome**: "welcome", then "bienvenue", drawn by hand in light inside the glass card, in PatOS's own single-stroke
+   letters (`js/welcome.js`). Then **language**. Choosing English or French switches the whole system at once, with no restart.
 3. **Account (required):**
-   - **Sign in:** your settings and files come down, and setup ends.
+   - **Sign in:** your files, app data and General settings (name, language, clock) come down; then this device's look and
+     wallpaper.
    - **Create one:** a username and a password. There is no email and no password reset.
 4. **Name, look (light or dark, accent), wallpaper**, done.
 
@@ -638,7 +642,10 @@ Settings › Pat Voice. It's off until you turn it on.
 
 ### Accounts
 - **What you need:** a username and a password (no email). Accounts use Firebase Authentication.
-- **What's saved:** everything you have (files, notes, calendar, settings, apps…) is saved to your account.
+- **What's saved:** like a phone's cloud, your files and what you make in your apps (notes, calendar, reminders, contacts,
+  installed apps and their data, scores…), and the settings of Settings › General (name, language, clock). The Dock, the
+  desktop, widgets, profiles, open windows, the wallpaper and look, Software Update, the keyboard and every other setting stay
+  on each device. What an account made before 4.1 held of those is removed from it (see [docs/FIREBASE.md](docs/FIREBASE.md)).
   - It's **encrypted on the device with a key made from your password**, so the database holds nothing readable.
   - A copy stays on each device, so PatOS opens and works offline.
 - **No password reset:** nobody can open your cloud copy without the password.
@@ -649,6 +656,7 @@ Settings › Pat Voice. It's off until you turn it on.
 Settings › Sync.
 
 - **How:** turn it on, get a 28-character code, and type it on your other device.
+- **What follows you:** the same as with an account: files, app data and Settings › General.
 - **Encrypted:** each item is sealed with AES-GCM before it leaves. The server (`sync-server.js`) only stores scrambled bytes.
 - **Conflicts:** the later change wins, per item. If most of your items vanish at once, Sync asks before deleting them
   elsewhere.
@@ -679,6 +687,10 @@ Settings › Backup & Restore.
 - **PatOS Commons:** communities of PatOS people.
   - **What you can do:** posts, events (added to your Calendar), showcases (try someone's shared desktop, then put yours
     back), challenges, profiles, follows and likes.
+  - **For You and Discover:** Home shows the best posts first and Discover the biggest communities, by written rules where
+    followers count the most (`PatOS.commonsRank` in `js/apps/commons.js`); Latest is one tap away.
+  - **PatOS itself:** the PatOS account is @PatOS with its badge, and owns **PatOS Official** (see
+    [docs/SYSTEM-ACCOUNT.md](docs/SYSTEM-ACCOUNT.md)).
   - **Moderation:** reports, bans and blocks.
   - **Limits:** a 20-second posting limit, and reports stay private.
 - **PatDrop:** no account needed.
@@ -1087,6 +1099,7 @@ docs/                   the detailed documentation
 | [ANALYTICS.md](docs/ANALYTICS.md) | Share Analytics with PatOS and Pat Conversations: what is collected, how it stays unlinked, deleting, reading it |
 | [FIREBASE.md](docs/FIREBASE.md) | Setting up Firebase, the database and the rules |
 | [SYSTEM-ACCOUNT.md](docs/SYSTEM-ACCOUNT.md) | The PatOS account and its powers |
+| [NATIVE-APP.md](docs/NATIVE-APP.md) | The PatOS app for macOS and iOS: what the website does inside it, and the Swift bridge |
 | [APP-SDK.md](docs/APP-SDK.md) | Making `.patapp` apps |
 | [INTELLIGENCE.md](docs/INTELLIGENCE.md) | Every Pat action and its words |
 | [DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md), [LIQUID-GLASS.md](docs/LIQUID-GLASS.md), [SIGNATURE.md](docs/SIGNATURE.md) | The look |

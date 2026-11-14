@@ -28,7 +28,7 @@
    only ever given to Firebase Authentication, which keeps a salted hash, never the password itself. */
 import { initializeApp } from 'firebase/app';
 import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut as fbSignOut, onAuthStateChanged, deleteUser, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
-import { initializeFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, orderBy, limit, documentId, serverTimestamp, writeBatch, onSnapshot, runTransaction, deleteField, getDocsFromServer, Timestamp } from 'firebase/firestore';
+import { initializeFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, orderBy, limit, documentId, serverTimestamp, writeBatch, onSnapshot, runTransaction, deleteField, getDocsFromServer, Timestamp, getCountFromServer } from 'firebase/firestore';
 
 const config = {
   apiKey: 'AIzaSyCBQGN0bxf1aHI0QMkiIm_x-K99Lg5VJGM',
@@ -39,6 +39,7 @@ const config = {
   appId: '1:889703903796:web:f934b0267182d18d2c9061'
 };
 const USERNAME = /^[a-z0-9_]{3,20}$/;
+const OFFICIAL = 'patos-official'; // the PatOS Official community's id (reserved for the system account by firestore.rules)
 const CHUNK = 700000; // characters per piece (a document may hold 1 MiB)
 const fail = (code, message) => Object.assign(new Error(message || code), { code });
 
@@ -171,6 +172,18 @@ const api = {
       if (old && old.t !== it.t) for (let i = 0; i < old.n; i++) deleteDoc(doc(db, 'accounts', uid, 'chunks', 'c' + it.rid + '.' + old.t + '.' + i)).catch(() => {}); // the old version's pieces
     }
     return { applied, skipped };
+  }),
+  /* removes items for good (the item and its pieces, no "deleted" mark): what no longer follows you between devices (4.1: only app
+     data and Settings › General do). A deleted mark would make devices still on an older PatOS delete their own copy. */
+  syncPrune: wrap(async (uid, rids) => {
+    init(); let n = 0;
+    for (const rid of (rids || []).slice(0, 400)) {
+      const ref = doc(db, 'accounts', uid, 'records', 'r' + rid); const s = await getDoc(ref); if (!s.exists()) continue;
+      const x = s.data(); const b = writeBatch(db);
+      for (let i = 0; i < Math.min(x.n || 0, 40); i++) b.delete(doc(db, 'accounts', uid, 'chunks', 'c' + rid + '.' + x.t + '.' + i));
+      b.delete(ref); await b.commit(); n++;
+    }
+    return n;
   }),
   syncWipe: wrap(async (uid) => {
     init();
@@ -358,6 +371,20 @@ const api = {
     init(); for (const sub of ['posts', 'members', 'bans', 'reports']) { try { const s = await getDocs(collection(db, 'communities', cid, sub)); for (const d of s.docs) { if (sub === 'posts') { try { const l = await getDocs(collection(db, 'communities', cid, 'posts', d.id, 'likes')); for (const x of l.docs) { try { await deleteDoc(x.ref); } catch (e) {} } } catch (e) {} } if (sub === 'members' && d.data().role === 'owner') continue; try { await deleteDoc(d.ref); } catch (e) {} } } catch (e) {} }
     await deleteDoc(doc(db, 'communities', cid));
   }),
+  /* PatOS Official (4.1): the system account's own community, under a fixed id nobody else may use (firestore.rules). Made the
+     first time the PatOS account signs in; afterwards this only reads it. */
+  comEnsureOfficial: wrap(async (me) => {
+    init(); const cid = OFFICIAL; const ref = doc(db, 'communities', cid);
+    if ((await getDoc(ref)).exists()) return cid;
+    const b = writeBatch(db); const now = serverTimestamp();
+    b.set(ref, { name: 'PatOS Official', about: 'News, tips and announcements from the PatOS team. Everyone is welcome.', visibility: 'public', owner: me.uid, tags: ['patos', 'news', 'official'], by: me.uid, byName: me.username, at: now });
+    b.set(doc(db, 'communities', cid, 'members', me.uid), { name: me.username, role: 'owner', at: now, lastPost: Timestamp.fromMillis(0) });
+    await b.commit(); return cid;
+  }),
+  /* counts for ranking (Commons' Home and Discover): one cheap count each, never the documents themselves */
+  comMemberCount: wrap(async (cid) => { init(); return (await getCountFromServer(query(collection(db, 'communities', cid, 'members'), where('role', 'in', ['owner', 'mod', 'member'])))).data().count; }),
+  followerCount: wrap(async (uid) => { init(); return (await getCountFromServer(query(collection(db, 'follows'), where('to', '==', uid)))).data().count; }),
+  comLikeCount: wrap(async (cid, pid) => { init(); return (await getCountFromServer(collection(db, 'communities', cid, 'posts', pid, 'likes'))).data().count; }),
   /* public communities, newest first (discovery) */
   comPublic: wrap(async (n) => { init(); const s = await getDocs(query(collection(db, 'communities'), where('visibility', '==', 'public'), limit(n || 100))); return s.docs.map((d) => Object.assign({ id: d.id }, d.data({ serverTimestamps: 'estimate' }))); }),
   /* the communities you are in (a member document of yours in each) */
@@ -447,4 +474,5 @@ const api = {
   signalsListen(me, sid, cid, cb, onError) { init(); return onSnapshot(query(collection(db, 'spaces', sid, 'calls', cid, 'signals'), where('to', '==', me.uid)), (s) => cb(s.docChanges().filter((c) => c.type === 'added').map((c) => Object.assign({ id: c.doc.id }, c.doc.data({ serverTimestamps: 'estimate' })))), (e) => { if (onError) onError(e); }); },
   signalDelete: wrap(async (sid, cid, id) => { init(); await deleteDoc(doc(db, 'spaces', sid, 'calls', cid, 'signals', id)); }),
 };
+api.OFFICIAL = OFFICIAL;
 export default api;

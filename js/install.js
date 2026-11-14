@@ -11,9 +11,10 @@
 
   // only app windows count: Chrome's own full screen (F11, or PatOS asking at login) also matches "fullscreen"
   const standalone = () => {
+    if (PatOS.hw.nativeApp) return true;
     try { return ['standalone', 'minimal-ui', 'window-controls-overlay'].some((m) => matchMedia('(display-mode: ' + m + ')').matches) || navigator.standalone === true; } catch (e) { return false; }
   };
-  const supported = () => /^https?:$/.test(location.protocol) && !PatOS.singleFile && 'serviceWorker' in navigator;
+  const supported = () => /^https?:$/.test(location.protocol) && !PatOS.singleFile && !PatOS.hw.nativeApp && 'serviceWorker' in navigator; // (the PatOS app is installed already)
 
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); promptEvent = e; window.__installPrompt = e; changed(); });
   window.addEventListener('appinstalled', () => {

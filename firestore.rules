@@ -388,6 +388,10 @@ service cloud.firestore {
     function comPublic(cid) { return exists(comPath(cid)) && get(comPath(cid)).data.visibility == 'public'; }
     function comCanRead(cid) { return signedIn() && (comPublic(cid) || comMember(cid) || isSys()); }
     function goodText(t, max) { return t is string && t.size() <= max; }
+    // PatOS Official (4.1): the system account's community. Its id, and its name in any spelling ("patos official", "PatOS  Official"...),
+    // are kept for the system account, so nobody can pass a community off as PatOS's own.
+    function officialName(n) { return n is string && n.lower().matches('\\s*patos\\s*official\\s*'); }
+    function nameOk(cid, n) { return !officialName(n) || (cid == 'patos-official' && isSys()); }
 
     match /communities/{cid} {
       allow get: if signedIn() && (resource.data.visibility == 'public' || comMember(cid) || comRole(cid) == 'pending' || isSys());
@@ -397,9 +401,10 @@ service cloud.firestore {
         && request.resource.data.owner == request.auth.uid && stamped(request.resource.data) && goodTitle(request.resource.data.name)
         && goodText(request.resource.data.about, 500) && request.resource.data.visibility in ['public', 'private']
         && request.resource.data.tags is list && request.resource.data.tags.size() <= 5
-        && getAfter(memPath(cid, request.auth.uid)).data.role == 'owner';
+        && getAfter(memPath(cid, request.auth.uid)).data.role == 'owner'
+        && (cid != 'patos-official' || isSys()) && nameOk(cid, request.resource.data.name);
       allow update: if comMod(cid) && !banned() && onlyChanges(['name', 'about', 'visibility', 'tags'])
-        && goodTitle(request.resource.data.name) && goodText(request.resource.data.about, 500) && request.resource.data.visibility in ['public', 'private']
+        && goodTitle(request.resource.data.name) && (request.resource.data.name == resource.data.name || nameOk(cid, request.resource.data.name)) && goodText(request.resource.data.about, 500) && request.resource.data.visibility in ['public', 'private']
         && request.resource.data.tags is list && request.resource.data.tags.size() <= 5;
       allow delete: if (signedIn() && resource.data.owner == request.auth.uid) || isSys();
 

@@ -64,7 +64,8 @@
       },
       async pull(since) { const r = await F.syncRead(uid, since, 100); return { epoch, rev: r.last, records: r.records, more: r.more }; },
       async push(records) { const r = await F.syncWrite(uid, records); return { epoch, rev: null, applied: r.applied, skipped: r.skipped, rejected: 0 }; },
-      wipe: () => F.syncWipe(uid)
+      wipe: () => F.syncWipe(uid),
+      prune: (rids) => (F.syncPrune ? F.syncPrune(uid, rids) : Promise.resolve(0)) // (removes what no longer follows you, js/sync.js)
     };
   }
   async function startSync(keyBytes) { transport = makeTransport(user.uid, user.username); return PatOS.sync.useAccount(keyBytes, transport); }
@@ -142,6 +143,8 @@
     if (offAnn) offAnn();
     offAnn = F.listenAnnouncement(showAnnouncement);
     loadVerified();
+    // the PatOS account always has its community, PatOS Official (made once; firestore.rules keeps its id and name for this account)
+    if (api.isSystem() && F.comEnsureOfficial) F.comEnsureOfficial({ uid: i.uid, username: i.username }).catch(() => {});
   }
   // config/system may be set while PatOS is open: look again now and then (one small read), no restart needed
   setInterval(async () => { const i = info(); if (!i || !F || state !== 'ok' || document.hidden) return; loadVerified(); try { F._sys = null; const s = await F.systemUid(); if (s && s !== PatOS.store.get('systemUid', '')) { PatOS.store.set('systemUid', s); emit(); PatOS.emit('chat'); } } catch (e) {} }, 60000);

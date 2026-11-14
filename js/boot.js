@@ -59,11 +59,11 @@
     setTimeout(() => lock.classList.add('hidden'), 500);
     PatOS.loggedIn = true;
     if (!soft) PatOS.sound.startup();
-    if (PatOS.isMobile && PatOS.isIOS && !navigator.standalone && !PatOS.store.get('iosHint', false)) {
+    if (PatOS.isMobile && PatOS.isIOS && !PatOS.hw.standalone() && !PatOS.store.get('iosHint', false)) { // (never in the PatOS app: it is already one)
       PatOS.store.set('iosHint', true);
       setTimeout(() => PatOS.notify({ title: 'Make PatOS full screen', body: 'In Safari tap Share, then “Add to Home Screen”. PatOS then opens like a real app.', icon: 'about', duration: 9000 }), 8000);
     }
-    if (!PatOS.isMobile && s.askFullscreen && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+    if (!PatOS.isMobile && s.askFullscreen && !PatOS.hw.nativeApp && !document.fullscreenElement && document.documentElement.requestFullscreen) { // (the PatOS app's window has its own full screen)
       document.documentElement.requestFullscreen().catch(() => {});
     }
   }

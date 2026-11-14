@@ -304,10 +304,16 @@
     iphone: /iPhone|iPod/.test(UA),
     android: /Android/i.test(UA),
     phone: /iPhone|iPod/.test(UA) || (/Android/i.test(UA) && /Mobile/i.test(UA)) || /Windows Phone|IEMobile/i.test(UA),
-    standalone: () => navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches),
+    standalone: () => PatOS.hw.nativeApp || navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches),
     touch: navigator.maxTouchPoints > 0 || 'ontouchstart' in window
   };
   PatOS.hw.windows = /Windows NT/.test(UA); PatOS.hw.chromeos = /CrOS/.test(UA);
+  /* the PatOS app for macOS 14+ and iOS 17+ (4.1): a native window around this site (WKWebView). It says so in its user agent
+     ("PatOSApp/1.0", WKWebView.applicationNameForUserAgent) or with its message bridge (window.webkit.messageHandlers.patos);
+     without either, an Apple web view with no "Safari/" in its user agent is taken to be it too (Safari, Chrome and Firefox
+     always say who they are; in-app browsers of social apps are left out). See js/native.js and docs/NATIVE-APP.md. */
+  PatOS.hw.nativeApp = /\bPatOSApp\/[\d.]+/.test(UA) || !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.patos)
+    || (/AppleWebKit\//.test(UA) && /Macintosh|iPhone|iPad|iPod/.test(UA) && !/Safari\/|CriOS|FxiOS|EdgiOS|Chrome|Android|FBAN|FBAV|Instagram|Line\/|Snapchat|TikTok|musical_ly|GSA\//.test(UA));
   // a laptop that is also a tablet (EliteBook x360...): a touch screen on a computer
   PatOS.hw.touchLaptop = PatOS.hw.touch && !PatOS.hw.phone && !PatOS.hw.ios && !PatOS.hw.android;
   /* Speed: a 15 ms test of how fast this computer thinks. Slow ones (an old school laptop) get the light look by default. Nothing is stored: each start measures again. */
@@ -347,6 +353,7 @@
     H.classList.toggle('real-phone', PatOS.isMobile && (PatOS.hw.phone || (PatOS.hw.touch && PatOS.hw.ios)));
     H.classList.toggle('ios', PatOS.hw.ios);
     H.classList.toggle('standalone', !!PatOS.hw.standalone());
+    H.classList.toggle('native-app', !!PatOS.hw.nativeApp);
   };
   markDevice();
   PatOS.applyMode = function () {

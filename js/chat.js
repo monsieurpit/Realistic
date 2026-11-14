@@ -198,7 +198,7 @@
     notifState() {
       const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
-      if (!window.Notification) return ios && !standalone ? 'homescreen' : 'unsupported';
+      if (!window.Notification) return ios && !standalone && !PatOS.hw.nativeApp ? 'homescreen' : 'unsupported'; // (the PatOS app: Apple's web view has no web notifications)
       if (Notification.permission === 'denied') return 'denied';
       if (Notification.permission === 'default') return 'ask';
       return push.wanted() ? 'on' : 'off';

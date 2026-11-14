@@ -13,14 +13,32 @@
   'use strict';
   const T = (s) => PatOS.t(s);
 
-  /* what follows you: these saved lists (the file tree is walked separately) and a few settings */
-  const KV_KEYS = ['notes', 'noteFolders', 'noteSort', 'stickies', 'journal', 'calendar', 'reminders', 'remLists', 'alarms', 'contacts',
-    'decks', 'fcStreak', 'bookmarks', 'browserShortcuts', 'photoAlbums', 'photoFavs', 'musicPlaylists', 'radioFavs', 'ytLibrary', 'newsSaved',
-    'newsFeed', 'booksLib', 'booksPrefs', 'clockCities', 'weatherPlaces', 'weatherPlace', 'weatherUnit', 'termAlias', 'termVars', 'fileTags',
-    'focusCfg', 'focusHistory', 'boards', 'patApps', 'patAppData', 'linkRoom', 'searchEngine', 'translatePrefs', 'solStats', 'sudokuBest', 'typingBest', 'orbBest', 'gamesBest', 'tttScore'];
-  const SETTING_KEYS = ['userName', 'theme', 'accent', 'wallpaper', 'dockSize', 'magnify', 'magnifyScale', 'dockAutohide', 'dockPinned', 'mobileDock',
-    'hiddenApps', 'language', 'clock24', 'showSeconds', 'uiSounds', 'volume', 'reduceMotion', 'highContrast', 'boldText', 'showFocus', 'bigTargets',
-    'reduceTransparency', 'liquidGlass', 'glassStyle', 'motion', 'showWidgets', 'reopenWindows'];
+  /* What follows you, the same with a PatOS account or a sync code (4.1): only what you made in your apps, and the settings of
+     Settings › General. Like a phone's cloud, the rest belongs to each device: the Dock and its size, where icons sit on the
+     desktop, widgets, profiles, open windows, the wallpaper and look, the keyboard, Software Update, sounds, accessibility...
+     A key that is not listed here never leaves the device and is never changed or deleted by another device. */
+  const APP_KEYS = new Set([
+    // Notes, Stickies, Journal, Calendar, Reminders, Clock, Contacts
+    'notes', 'noteFolders', 'noteSort', 'stickies', 'journal', 'calendar', 'reminders', 'remLists', 'alarms', 'clockCities', 'contacts',
+    // Flashcards, Focus, Calculator, Dictionary, Translate, Grapher, Code Studio, PitCode Studio, Terminal
+    'decks', 'fcStreak', 'focusCfg', 'focusHistory', 'calcHistory', 'dictRecent', 'translatePrefs', 'translateHist', 'grapherFns', 'grapher2',
+    'codeProject', 'patappDraft', 'termAlias', 'termVars',
+    // Patoogle, Photos, Music, Radio, YouTube, News, Books, Weather
+    'bookmarks', 'browserShortcuts', 'browserHistory', 'searchEngine', 'photoAlbums', 'photoFavs', 'musicPlaylists', 'musicFavs', 'radioFavs',
+    'ytLibrary', 'ytHistory', 'newsSaved', 'newsFeed', 'booksLib', 'booksPrefs', 'weatherPlaces', 'weatherPlace', 'weatherUnit',
+    // Piles (tags), Office (starred), Freeform, World, Gallery, Data, Capture, Shortcuts
+    'fileTags', 'smartPiles', 'officeStars', 'boards', 'worlds', 'galleries', 'dataCollections', 'dataLinks', 'dataUnlinks', 'dataPrefs', 'captureInbox', 'captureTrash', 'shortcuts',
+    // installed apps and what they saved, Messages (pinned and muted chats), Commons, Shared Spaces, PatDrop
+    'patApps', 'patAppData', 'msgPinned', 'msgMuted', 'commonsJoined', 'spacesLinks', 'linkRoom',
+    // Games: scores, achievements, Orb Runner's wallet and balls
+    'gamesBest', 'gcAch', 'gcStats', 'gcDailyBest', 'gcDailyDays', 'solStats', 'sudokuBest', 'typingBest', 'tttScore', 'slitherBest', 'slitherSkin', 'slitherName',
+    'orbBest', 'orbWallet', 'orbOwned', 'orbBall', 'orbWorldMax', 'solGame', 'sudokuGame'
+  ]);
+  const APP_PREFIX = ['pdfAnn:']; // (Preview's notes on a PDF, one key per file)
+  // Settings › General (not Software Update, Keyboard, Install & Start Up or Legal, which share its sidebar group). The Layout
+  // (phone or computer) is in General too, but it is about this device's screen, so it stays.
+  const POLICY = 2; // what follows you changed (4.1): an account is cleaned of the rest once
+  const GENERAL_SETTINGS = ['userName', 'language', 'clock24', 'showSeconds', 'askFullscreen', 'reopenWindows'];
   const FILE_CAP = 9 * 1024 * 1024; // a file bigger than this stays where it is
   const BATCH_BYTES = 6 * 1024 * 1024, BATCH_COUNT = 150;
   const enc = new TextEncoder(), dec = new TextDecoder();
@@ -84,29 +102,19 @@
 
   /* ---------- state, kept on this device (never sent anywhere) ---------- */
   let state = null; // { rev, epoch, recs: { rid: { id, t, h, pushed, del } }, touch: { key: ms }, last, error, rejected, bad, hold }
-  const blank = () => ({ rev: 0, epoch: '', recs: {}, touch: {}, last: 0, error: '', rejected: 0, bad: 0, hold: 0, mode, who: '' });
+  const blank = () => ({ rev: 0, epoch: '', recs: {}, touch: {}, last: 0, error: '', rejected: 0, bad: 0, hold: 0, mode, who: '', prune: [], policy: POLICY });
   const persist = PatOS.debounce(() => { if (state) PatOS.store.set('syncState', state); }, 1500);
   let status = 'off', lastCounts = { items: 0, excluded: 0 };
   function setStatus(s) { status = s; PatOS.emit('sync', api.status()); }
 
   /* ---------- what is on this device ---------- */
-  /* With a PatOS account, everything that belongs to the person follows them (all saved lists, the files, the settings); only what
-     is about this one device, a copy that is made again by itself, or a secret stays. With a sync code, only the list above. */
   let mode = 'code'; // 'code' (a sync code and the PatOS server) or 'account' (a PatOS account in the cloud)
-  const DENY = new Set(['fs', 'fsCleaned2', 'snapIndex', 'backupInfo', 'syncState', 'syncKey', 'syncServer', 'linkState', 'accountInfo', 'accountKey', 'systemUid', 'verifiedUids', 'annSeen', 'fsDamaged', 'intelHistory', 'accountPrompt', 'accountSeen', 'msgRead', 'patAppGrants', 'privacyLog',
-    'setupStep', 'setupDone', 'setupBack', 'profileActive', 'deskWidgets', 'deskPanels', 'deskMenus', 'deskShortcuts', 'pillHistory', 'pillActs', 'notifHistory', 'notifQueue', 'fileOps', 'fileVersions', 'installOffered', 'iosHint', 'notifAsked', 'appInstalled', 'alarmQueue',
-    'timeline', 'timelineMoments', 'clipHistory', 'timelinePause', 'handoffDevice', 'handoffSeen',
-    'wpCache', 'wpLockCache', 'wpThumbs', 'wxCache', 'dictCache', 'googleCx', 'patosServer', 'ytKey', 'pwVault', 'musicState', 'settings']);
-  const DENY_PREFIX = ['newsCache:', 'ytHome:'];
-  const denied = (k) => DENY.has(k) || DENY_PREFIX.some((x) => k.indexOf(x) === 0);
-  // (handoff:<device> is what each device was just doing, for Handoff in js/handoff.js: it travels with a sync code too)
+  // (handoff:<device> is what each device was just doing, for Handoff in js/handoff.js)
   const isHandoff = (k) => typeof k === 'string' && k.indexOf('handoff:') === 0;
-  const isKV = (k) => (mode === 'account' ? !denied(k) : KV_KEYS.indexOf(k) >= 0 || isHandoff(k));
-  const kvKeys = () => (mode === 'account' ? PatOS.store.keys().filter((k) => !denied(k)) : KV_KEYS.concat(PatOS.store.keys().filter(isHandoff)));
-  /* a PatOS account takes every setting (dock, desktop icon places, wallpaper, theme...) except the lock password and what depends on this device's screen and graphics */
-  const DEVICE_SETTINGS = new Set(['password', 'deviceMode', 'betaUpdates', 'quality3d', 'live3d']);
-  const settingKeys = () => (mode === 'account' ? Object.keys(PatOS.settings).filter((k) => !DEVICE_SETTINGS.has(k)) : SETTING_KEYS);
-  const settingOk = (k) => (mode === 'account' ? !DEVICE_SETTINGS.has(k) : SETTING_KEYS.indexOf(k) >= 0);
+  const isKV = (k) => typeof k === 'string' && (APP_KEYS.has(k) || APP_PREFIX.some((x) => k.indexOf(x) === 0) || isHandoff(k));
+  const kvKeys = () => PatOS.store.keys().filter(isKV);
+  const settingKeys = () => GENERAL_SETTINGS;
+  const settingOk = (k) => GENERAL_SETTINGS.indexOf(k) >= 0;
   const pickSettings = () => { const o = {}; settingKeys().forEach((k) => { if (PatOS.settings[k] !== undefined) o[k] = PatOS.settings[k]; }); return o; };
   const fileHash = (c, m, o) => cyrb(c + '\0' + (m || '') + '\0' + (o || ''));
   const fcache = new Map(); // path -> { m, n, mime, origin, h }
@@ -178,7 +186,7 @@
   }
   function dropItem(id) {
     const kind = id[0], rest = id.slice(2);
-    if (kind === 'k') { if (denied(rest)) return null; PatOS.store.remove(rest); } // (a device-only key is never deleted by another device: 3.3 lost setupDone that way)
+    if (kind === 'k') { if (!isKV(rest)) return null; PatOS.store.remove(rest); } // (a device-only key is never deleted by another device: 3.3 lost setupDone that way)
     else if (kind === 'f') { if (PatOS.fs.isSystem && PatOS.fs.isSystem(rest)) return null; const n = PatOS.fs.get(rest); if (n && n.type === 'file') PatOS.fs.remove(rest, true); }
     else if (kind === 'd') return 'dir';
     return null;
@@ -199,7 +207,9 @@
     register: () => (mode === 'account' ? acct.register() : call('POST', 'register')),
     pull: (since) => (mode === 'account' ? acct.pull(since) : call('GET', 'pull?since=' + since)),
     push: (records) => (mode === 'account' ? acct.push(records) : call('POST', 'push', { records })),
-    wipe: () => (mode === 'account' ? acct.wipe() : call('DELETE', 'account'))
+    wipe: () => (mode === 'account' ? acct.wipe() : call('DELETE', 'account')),
+    // removes items for good; only a PatOS account can (a sync code's server just keeps the scrambled bytes it has, unread)
+    prune: (rids) => (mode === 'account' && acct.prune ? acct.prune(rids) : Promise.resolve(0))
   };
   /* a new or emptied server: remember nothing was sent there, so everything goes again */
   function newServer(epoch) {
@@ -209,6 +219,14 @@
   async function ensureAccount() {
     const reg = await W.register();
     if (state.epoch !== reg.epoch) newServer(reg.epoch);
+  }
+
+  /* ---------- what no longer follows you leaves the account ---------- */
+  const prune = (rid) => { if (mode === 'account' && state.prune.indexOf(rid) < 0) state.prune.push(rid); };
+  async function flushPrune() {
+    if (mode !== 'account' || !state.prune.length) return;
+    const list = state.prune.slice(0, 400);
+    try { await W.prune(list); state.prune = state.prune.slice(list.length); persist(); } catch (e) { /* tried again next round */ }
   }
 
   /* ---------- receiving ---------- */
@@ -225,13 +243,15 @@
       else { state.recs[rec.rid] = { id, t: rec.t, h: null, pushed: true, del: true }; local.items.delete(rec.rid); }
       return;
     }
-    let p; try { p = await open(rec); } catch (e) { state.bad++; return; }
+    let p, resend = false; try { p = await open(rec); } catch (e) { state.bad++; return; }
     const id = p.k === 'kv' ? 'k:' + p.key : p.k === 'set' ? 's:' : p.k === 'dir' ? 'd:' + p.path : p.k === 'file' ? 'f:' + p.path : null;
     if (!id || (await ridOf(id)) !== rec.rid) { state.bad++; return; }
+    if (p.k === 'kv' && !isKV(p.key)) { prune(rec.rid); return; } // (sent by an older PatOS: it stays on that device and leaves the account)
+    if (p.k === 'set' && p.value && Object.keys(p.value).some((k) => !settingOk(k))) resend = true; // (an older PatOS sent every setting: send back only General's)
     if (changed && r && here.t > rec.t) return; // we edited it later: ours wins and goes out below
     const done = applyItem(p, rec.t); if (!done) return;
     const now = localItem(done); // what it looks like here now (settings can differ in what they carry)
-    state.recs[rec.rid] = { id, t: rec.t, h: now && now !== 'big' ? now.h : null, pushed: true };
+    state.recs[rec.rid] = { id, t: rec.t, h: now && now !== 'big' ? now.h : null, pushed: !resend };
     if (now && now !== 'big') local.items.set(rec.rid, { id, h: now.h, t: rec.t });
   }
   async function pull(local) {
@@ -273,7 +293,7 @@
       else if (!r.pushed) out.push({ rid, id: it.id, h: it.h, t: r.t });
     });
     const dels = [];
-    Object.keys(state.recs).forEach((rid) => { const r = state.recs[rid]; if (r.id && r.id[0] === 'k' && denied(r.id.slice(2))) return; // (a key that became device-only is just forgotten, not deleted everywhere)
+    Object.keys(state.recs).forEach((rid) => { const r = state.recs[rid]; if (r.id && r.id[0] === 'k' && !isKV(r.id.slice(2))) { if (!r.del) prune(rid); delete state.recs[rid]; return; } // (a key that became device-only: removed from the account, never deleted on other devices)
       if (!r.del && !local.items.has(rid) && !local.big.has(rid)) dels.push({ rid, id: r.id, h: null, del: true, t: Math.max(Date.now(), r.t + 1) }); });
     const live = Object.values(state.recs).filter((r) => !r.del).length;
     state.hold = 0;
@@ -315,6 +335,7 @@
           local = await scan();
           const force = forceNext; forceNext = false;
           const r = await push(local, force);
+          await flushPrune();
           if (!r.skipped) break;
         }
         state.last = Date.now(); state.error = '';
@@ -346,6 +367,9 @@
     const old = PatOS.store.get('syncState', {});
     state = Object.assign(blank(), old && (old.who === who || (!old.who && mode === 'code')) ? old : {});
     state.mode = mode; state.who = who; if (!state.recs) state.recs = {}; if (!state.touch) state.touch = {};
+    if (!Array.isArray(state.prune)) state.prune = [];
+    // 4.1: an account made before held the Dock, desktop places, look, windows...; read it all once more to find and remove them
+    if (state.policy !== POLICY) { if (mode === 'account') state.rev = 0; state.policy = POLICY; }
   }
   const noCrypto = () => !(window.crypto && crypto.subtle && window.TextEncoder);
   const api = {
@@ -413,7 +437,9 @@
       return { on: !!S, mode, state: status, last: state ? state.last : 0, error: state ? state.error : '', rejected: state ? state.rejected : 0, bad: state ? state.bad : 0,
         hold: state ? state.hold : 0, items: lastCounts.items, stay: lastCounts.excluded, offline: navigator.onLine === false };
     },
-    _codeToKey: codeToKey, _keyToCode: keyToCode
+    _codeToKey: codeToKey, _keyToCode: keyToCode,
+    // (tests) saves one item the way an older PatOS did, even one that no longer follows you (test/cloud/accounts.test.js)
+    async _legacyPush(id, payload) { if (!S || !state) return null; const rid = await ridOf(id); const body = await seal(payload, rid); return W.push([{ rid, t: Date.now(), iv: body.iv, data: body.data }]); }
   };
   PatOS.sync = api;
 

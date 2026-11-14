@@ -1,14 +1,14 @@
 /* Setup: runs the first time PatOS starts.
-   hello → language → account (required: sign in or create one)
-     - sign in: the account's settings and files come down (language, name, look, wallpaper...), and setup ends
+   welcome → language → account (required: sign in or create one)
+     - sign in: the account's files, app data and General settings come down (name, language...) → look → wallpaper → done
+       (4.1: the look, wallpaper, Dock and desktop belong to each device, like a new phone, so they are chosen here)
      - create: name → look → wallpaper → done
    Where accounts can't work (the single-file PatOS, a page opened from a file), the account step is skipped. */
 (function () {
   'use strict';
   const { h, $ } = PatOS;
-  const HELLOS = ['Hello', 'Bonjour', 'Hola', 'Ciao', 'Hallo', 'Olá', 'こんにちは', '안녕하세요', 'Привет', 'مرحبا', '你好'];
   const NEW = ['hello', 'lang', 'account', 'name', 'look', 'wallpaper', 'done']; // (the dots: someone who signs in skips name to wallpaper)
-  let step = 'hello', el = null, helloTimer = 0;
+  let step = 'hello', el = null, helloTimer = 0, welcomeStop = null;
   const A = () => PatOS.account;
   const accountsWork = () => !!(A() && A().available());
 
@@ -23,7 +23,7 @@
   }
   function finish() {
     PatOS.store.set('setupDone', true); PatOS.store.remove('setupStep');
-    clearInterval(helloTimer);
+    clearInterval(helloTimer); if (welcomeStop) { welcomeStop(); welcomeStop = null; }
     el.classList.remove('in'); setTimeout(() => el.remove(), 500);
     PatOS.sound.startup();
   }
@@ -35,16 +35,14 @@
   const reloadAt = (s) => { PatOS.store.set('setupStep', s); PatOS._leaving = true; location.reload(); };
 
   function render() {
-    clearInterval(helloTimer);
+    clearInterval(helloTimer); if (welcomeStop) { welcomeStop(); welcomeStop = null; }
     const c = el.querySelector('.su-card'); c.innerHTML = '';
     const T = PatOS.t;
     const next = (label, fn) => h('button', { class: 'btn primary su-next', onclick: fn }, T(label || 'Continue'));
     const dots = h('div', { class: 'su-dots' }, ...NEW.map((s) => h('span', { class: s === step ? 'on' : '' })));
 
     if (step === 'hello') {
-      const hello = h('div', { class: 'su-hello' }, 'Hello');
-      let i = 0; helloTimer = setInterval(() => { i = (i + 1) % HELLOS.length; hello.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(-8px)' }], { duration: 300 }).onfinish = () => { hello.textContent = HELLOS[i]; hello.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 400 }); }; }, 1800);
-      c.append(hello, h('p', { class: 'su-sub' }, T('Welcome to PatOS')), next('Get Started', () => go('lang')), dots);
+      welcome(c, next, dots);
 
     } else if (step === 'lang') {
       const after = accountsWork() ? 'account' : 'name';
@@ -90,6 +88,31 @@
     }
   }
 
+  /* ---------- Welcome / Bienvenue (4.1) ----------
+     "welcome", then "bienvenue", drawn in light inside the glass card (js/welcome.js, read only here: it is only ever needed
+     on a first start, so it stays out of start-up). */
+  let inkLoad = null;
+  function loadInk() {
+    if (PatOS.welcomeInk) return Promise.resolve(PatOS.welcomeInk);
+    if (!inkLoad) inkLoad = (async () => {
+      const tag = document.querySelector('script[type="patos/welcome"]'); const r = await fetch((tag && tag.getAttribute('src')) || 'js/welcome.js');
+      const sc = document.createElement('script'); sc.text = await r.text(); document.head.appendChild(sc); return PatOS.welcomeInk;
+    })().catch(() => { inkLoad = null; return null; });
+    return inkLoad;
+  }
+  function welcome(c, next, dots) {
+    const stage = h('div', { class: 'su-stage' });
+    const sub = h('p', { class: 'su-sub su-wsub', translate: 'no' }, PatOS.t('Welcome to PatOS')); // (each line is in its own language once drawing starts)
+    c.classList.add('su-welcome');
+    c.append(stage, h('div', { class: 'su-brand', translate: 'no' }, 'PatOS'), sub, next('Get Started', () => go('lang')), dots);
+    let stopped = false; welcomeStop = () => { stopped = true; };
+    loadInk().then((ink) => {
+      if (stopped || !ink || !stage.isConnected) return; // (no drawing: the card still welcomes, in words)
+      const stop = ink.mount(stage, sub, { still: !!(PatOS.settings.reduceMotion || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)), lang: PatOS.lang });
+      welcomeStop = stop;
+    });
+  }
+
   /* the account: required. Sign in (an account you have) or create one. */
   let mode = 'signup';
   function account(c, dots) {
@@ -124,7 +147,7 @@
     [user, pass, again].forEach((i) => i && i.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); }));
     btn.onclick = submit;
     c.append(h('h1', {}, T('Your account')), tabs,
-      h('p', { class: 'su-sub' }, mode === 'signup' ? T('A username and a password. No email needed.') : T('Your settings and files come back to this device.')),
+      h('p', { class: 'su-sub' }, mode === 'signup' ? T('A username and a password. No email needed.') : T('Your files and what you made in your apps come back to this device.')),
       h('div', { class: 'su-form' }, user, pass, again),
       mode === 'signup' ? h('p', { class: 'su-fine' }, T('Remember your password: it can’t be reset.')) : null,
       note, btn, dots);
@@ -138,8 +161,8 @@
     const lang0 = PatOS.settings.language;
     try { await Promise.race([PatOS.sync.now(), new Promise((r) => setTimeout(r, 25000))]); } catch (e) { /* offline or slow: it goes on later */ }
     PatOS.store.set('setupBack', true);
-    if (PatOS.settings.language !== lang0) { if (PatOS.setLanguage) PatOS.setLanguage(PatOS.settings.language); else return reloadAt('done'); } // (the account's language: at once, without restarting)
-    go('done');
+    if (PatOS.settings.language !== lang0) { if (PatOS.setLanguage) PatOS.setLanguage(PatOS.settings.language); else return reloadAt('look'); } // (the account's language: at once, without restarting)
+    go('look'); // (the look and the wallpaper belong to each device: they are chosen here, then done)
   }
 
   PatOS.setup = {

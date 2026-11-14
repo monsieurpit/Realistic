@@ -24,18 +24,18 @@ let code;
 
 test('a second device joins and gets files, notes and settings; the server sees nothing readable', { skip: skipNoBrowser }, async () => {
   const A = await device(), B = await device();
-  await A.ev(() => { PatOS.fs.mkdir('/Documents/Secret Folder'); PatOS.fs.write('/Documents/Secret Folder/Plans.txt', 'top secret contents 12345'); PatOS.store.set('notes', [{ id: 'n1', title: 'Hello', body: 'note body xyz' }]); PatOS.setSetting('accent', '#ff2d55'); });
+  await A.ev(() => { PatOS.fs.mkdir('/Documents/Secret Folder'); PatOS.fs.write('/Documents/Secret Folder/Plans.txt', 'top secret contents 12345'); PatOS.store.set('notes', [{ id: 'n1', title: 'Hello', body: 'note body xyz' }]); PatOS.setSetting('accent', '#ff2d55'); PatOS.setSetting('userName', 'Zorblat'); });
   code = await A.ev(async () => { const c = await PatOS.sync.enable(); await PatOS.sync.now(); return c; });
   assert.match(code, /^([0-9A-HJKMNP-TV-Z]{4}-){6}[0-9A-HJKMNP-TV-Z]{4}$/);
   assert.equal((await A.ev(() => PatOS.sync.status())).state, 'idle');
   assert.equal((await A.ev(() => PatOS.sync.status())).error, '');
   // a wrong code is refused; the right one (typed loosely) works
   assert.match(await B.ev(async () => { try { await PatOS.sync.join('AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA'); return 'joined'; } catch (e) { return e.message; } }), /not right/);
-  const r = await B.ev(async (c) => { await PatOS.sync.join(c.toLowerCase().replace(/-/g, ' ')); return { file: PatOS.fs.read('/Documents/Secret Folder/Plans.txt'), notes: PatOS.store.get('notes'), accent: PatOS.settings.accent, snap: PatOS.backup.list().some((x) => x.kind === 'before') }; }, code);
-  assert.equal(r.file, 'top secret contents 12345'); assert.equal(r.notes[0].body, 'note body xyz'); assert.equal(r.accent, '#ff2d55'); assert.equal(r.snap, true);
+  const r = await B.ev(async (c) => { await PatOS.sync.join(c.toLowerCase().replace(/-/g, ' ')); return { file: PatOS.fs.read('/Documents/Secret Folder/Plans.txt'), notes: PatOS.store.get('notes'), accent: PatOS.settings.accent, name: PatOS.settings.userName, snap: PatOS.backup.list().some((x) => x.kind === 'before') }; }, code);
+  assert.equal(r.file, 'top secret contents 12345'); assert.equal(r.notes[0].body, 'note body xyz'); assert.notEqual(r.accent, '#ff2d55', 'the look stays on each device (4.1)'); assert.equal(r.name, 'Zorblat', 'Settings › General follows'); assert.equal(r.snap, true);
   const bytes = allServerBytes(dataDir);
   assert.ok(bytes.length > 200, 'the server holds the records');
-  ['Secret Folder', 'Plans.txt', 'top secret', 'note body', 'Hello', '#ff2d55', 'notes'].forEach((w) => assert.ok(!bytes.includes(w), 'server must not contain: ' + w));
+  ['Secret Folder', 'Plans.txt', 'top secret', 'note body', 'Hello', '#ff2d55', 'Zorblat', 'notes'].forEach((w) => assert.ok(!bytes.includes(w), 'server must not contain: ' + w));
   // the second device edits and deletes; the first follows
   await B.ev(() => { PatOS.fs.write('/Documents/fromB.txt', 'written on B'); PatOS.fs.remove('/Documents/Secret Folder/Plans.txt'); PatOS.store.set('notes', [{ id: 'n1', title: 'Hello', body: 'edited on B' }]); });
   await B.ev(() => PatOS.sync.now()); await A.ev(() => PatOS.sync.now());

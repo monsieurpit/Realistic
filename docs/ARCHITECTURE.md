@@ -40,7 +40,8 @@ and pushes.
    - the eager apps, shortcuts.
 6. **`js/firmware.js`:** startup keys (Recovery, Safe Mode, verbose boot), `/System`, the reinstall flow.
 7. **`js/boot.js`:** the boot screen, then the lock screen. Reaching the lock screen marks the start as good (update safety).
-8. **`js/legal.js`** (Terms, once per version) and **`js/setup.js`** (first start) cover everything until they're done.
+8. **`js/legal.js`** (Terms, once per version) and **`js/setup.js`** (first start) cover everything until they're done. The
+   Welcome drawing (`js/welcome.js`, `type="patos/welcome"`) is read only when setup shows.
 9. **Login:** `wm:ready` fires, `js/session.js` reopens the windows from last time, and `js/flow.js` plays the arrival.
 
 ## 3. Core modules
@@ -55,7 +56,8 @@ and pushes.
 | `widgets.js`, `desk.js`, `profiles.js` | Widgets, desktop configurations, profiles ([PATOS-4.0.md](PATOS-4.0.md)) |
 | `intelligence.js`, `intel-*.js`, `pat.js`, `shortcuts.js` | The action registry, Pat, Shortcuts, Hey Pat ([INTELLIGENCE.md](INTELLIGENCE.md)) |
 | `fulltext.js`, `data.js`, `timeline.js` | Search inside everything, connections, the activity history |
-| `account.js`, `sync.js`, `backup.js`, `chat.js`, `spaces.js`, `link.js` | Accounts, Sync, backups, Messages, Shared Spaces, PatDrop |
+| `account.js`, `sync.js`, `backup.js`, `chat.js`, `spaces.js`, `link.js` | Accounts, Sync (what follows you: app data and Settings › General), backups, Messages, Shared Spaces, PatDrop |
+| `native.js` | The PatOS app for macOS and iOS (a `WKWebView`): links stay in PatOS or go to Safari ([NATIVE-APP.md](NATIVE-APP.md)) |
 | `analytics.js`, `analytics-scrub.js` | Share Analytics with PatOS and Pat Conversations, off unless turned on; the word allowlist shared with the server ([ANALYTICS.md](ANALYTICS.md)) |
 | `gamecenter.js` | Scores, achievements, leaderboards, the daily challenge ([GAMES.md](GAMES.md)) |
 | `ui.js`, `icons.js`, `i18n.js` | The design system's components, icons, French |

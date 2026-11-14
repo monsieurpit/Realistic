@@ -52,7 +52,10 @@ test('nothing is recorded in Passwords or from a password field; paused and off 
   assert.deepEqual(r.b, { ev: 0, clips: 0 }, 'paused records nothing');
   assert.equal(r.c, 0, 'off records nothing');
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'js', 'sync.js'), 'utf8');
-  ['timeline', 'timelineMoments', 'clipHistory', 'timelinePause'].forEach((k) => assert.ok(src.includes("'" + k + "'"), k + ' stays on this device (sync DENY list)'));
+  // (4.1) Sync only sends what is on its list of app data (APP_KEYS); the Timeline is never on it
+  const list = (/const APP_KEYS = new Set\(\[([\s\S]*?)\]\)/.exec(src) || [])[1] || '';
+  assert.ok(list.includes("'notes'"), 'the list was found');
+  ['timeline', 'timelineMoments', 'clipHistory', 'timelinePause'].forEach((k) => assert.ok(!list.includes("'" + k + "'"), k + ' stays on this device (not in Sync’s list)'));
   assert.deepEqual(errors, []); await page.close();
 });
 

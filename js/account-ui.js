@@ -30,7 +30,7 @@
         [user, pass, again].forEach((i) => i && i.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); }));
         go.onclick = submit;
         card.append(h('div', { class: 'acc-logo', html: PatOS.iconHTML('settings') }), h('h2', {}, mode === 'signup' ? T('Create your PatOS account') : T('Welcome back')), tabs,
-          h('p', { class: 'acc-sub' }, mode === 'signup' ? T('A username and a password. No email.') : T('Your files, notes and settings come back to this device.')),
+          h('p', { class: 'acc-sub' }, mode === 'signup' ? T('A username and a password. No email.') : T('Your files and what you made in your apps come back to this device.')),
           user, pass, again, mode === 'signup' ? h('p', { class: 'acc-fine' }, T('There’s no password reset. Pick one you’ll remember.')) : null,
           note, h('div', { class: 'acc-btns' }, h('button', { class: 'btn', disabled: busy, onclick: () => close(false) }, T('Cancel')), go));
         setTimeout(() => user.focus(), 40);

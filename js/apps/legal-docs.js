@@ -350,7 +350,7 @@ PatOS.legalDocs = {
 ],
 [
 "What is saved to your account",
-"Your files, notes, calendar, reminders, contacts, settings, installed apps and the rest of your PatOS data are saved to your account in Google Firestore so they can follow you to your other devices. Before they leave your device they are encrypted with a key made from your password. The database holds only encrypted data, an account record, times and sizes. Files larger than about 9 MB stay on the device where they are."
+"Your files and what you make in your apps (notes, calendar, reminders, contacts, installed apps and their data, and the rest), and the settings of Settings › General (your name, language and clock), are saved to your account in Google Firestore so they can follow you to your other devices. Your other settings (the Dock, the desktop, the wallpaper, the look, Software Update, the keyboard...) stay on each device. Before they leave your device they are encrypted with a key made from your password. The database holds only encrypted data, an account record, times and sizes. Files larger than about 9 MB stay on the device where they are."
 ],
 [
 "There is no password reset",
@@ -379,7 +379,7 @@ PatOS.legalDocs = {
 ],
 [
 "Ce qui est enregistré dans votre compte",
-"Vos fichiers, notes, calendrier, rappels, contacts, réglages, apps installées et le reste de vos données PatOS sont enregistrés dans votre compte dans Google Firestore pour vous suivre sur vos autres appareils. Avant de quitter votre appareil, ils sont chiffrés avec une clé tirée de votre mot de passe. La base de données ne contient que des données chiffrées, une fiche de compte, des dates et des tailles. Les fichiers de plus d’environ 9 Mo restent sur l’appareil où ils se trouvent."
+"Vos fichiers et ce que vous faites dans vos apps (notes, calendrier, rappels, contacts, apps installées et leurs données, et le reste), ainsi que les réglages de Réglages › Général (votre nom, la langue et l’horloge), sont enregistrés dans votre compte dans Google Firestore pour vous suivre sur vos autres appareils. Vos autres réglages (le Dock, le bureau, le fond d’écran, l’apparence, la Mise à jour logicielle, le clavier...) restent sur chaque appareil. Avant de quitter votre appareil, ils sont chiffrés avec une clé tirée de votre mot de passe. La base de données ne contient que des données chiffrées, une fiche de compte, des dates et des tailles. Les fichiers de plus d’environ 9 Mo restent sur l’appareil où ils se trouvent."
 ],
 [
 "Il n’y a pas de réinitialisation du mot de passe",

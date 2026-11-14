@@ -9,6 +9,10 @@ code by `PatOS.systemBadge` in `js/account.js`). It can:
   the reason and can only log out. Their account can no longer send messages or save anything (the database refuses it, not
   just the app). They can make a new account. Unban gives them their account back.
 - **Release the beta as a finished version** (Settings › Software Update › Release PatOS x.y.z), without a developer.
+- **PatOS Commons (4.1):** it shows as **@PatOS** with the badge (people PatOS verified get the blue badge), and it owns
+  **PatOS Official**, a public community made the first time the account signs in (`comEnsureOfficial`). Its id
+  `patos-official`, and its name in any spelling, are kept for the system account by `firestore.rules`, so nobody can make a
+  community that passes for it; the badge is shown from the id, never from the name. It is always first in Discover.
 
 ## Security: why nobody else can become it
 

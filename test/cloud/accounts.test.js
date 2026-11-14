@@ -48,8 +48,9 @@ test('an account: sign up saves everything, a second device signs in and gets it
   assert.match(await B.ev(async ([u, p]) => { try { await PatOS.account.signUp(u, p); return 'ok'; } catch (e) { return e.message; } }, [user, 'another good password']), /taken/);
   await B.ev(() => { PatOS.fs.write('/Documents/only-on-b.txt', 'b was here'); });
   await B.ev(async ([u, p]) => { await PatOS.account.signIn(u, p); await PatOS.sync.now(); }, [user, pass]);
-  const got = await B.ev(() => ({ diary: PatOS.fs.read('/Documents/diary.txt'), notes: PatOS.store.get('notes'), mine: PatOS.store.get('myOwnThing'), accent: PatOS.settings.accent, big: PatOS.fs.read('/Pictures/big.txt').slice(-7), kept: PatOS.fs.read('/Documents/only-on-b.txt'), snap: PatOS.backup.list().some((x) => x.kind === 'before') }));
-  assert.deepEqual(got, { diary: 'my-private-diary-text', notes: [{ id: 'n1', title: 'Secret', body: 'note-body-private' }], mine: { color: 'green' }, accent: '#ff2d55', big: 'THE-END', kept: 'b was here', snap: true });
+  const got = await B.ev(() => ({ diary: PatOS.fs.read('/Documents/diary.txt'), notes: PatOS.store.get('notes'), mine: PatOS.store.get('myOwnThing', undefined), accent: PatOS.settings.accent, big: PatOS.fs.read('/Pictures/big.txt').slice(-7), kept: PatOS.fs.read('/Documents/only-on-b.txt'), snap: PatOS.backup.list().some((x) => x.kind === 'before') }));
+  // (4.1) only app data and Settings › General follow the account: a key no app keeps (myOwnThing) and the look (accent) stay on A
+  assert.deepEqual(got, { diary: 'my-private-diary-text', notes: [{ id: 'n1', title: 'Secret', body: 'note-body-private' }], mine: undefined, accent: '#0a84ff', big: 'THE-END', kept: 'b was here', snap: true });
   // what B had that A did not goes to A, edits and deletions travel both ways
   await B.ev(async () => { PatOS.fs.write('/Documents/diary.txt', 'edited on B'); PatOS.fs.remove('/Pictures/big.txt'); await PatOS.sync.now(); });
   await A.ev(() => PatOS.sync.now());
@@ -61,6 +62,33 @@ test('an account: sign up saves everything, a second device signs in and gets it
   // sign out keeps everything here and stops saving
   await B.ev(() => PatOS.account.signOut());
   assert.deepEqual(await B.ev(() => [PatOS.account.signedIn(), PatOS.sync.on(), PatOS.fs.read('/Documents/diary.txt'), PatOS.store.get('accountKey', null)]), [false, false, 'edited on B', null]);
+  assert.deepEqual(A.errors.concat(B.errors), []);
+  await A.ctx.close(); await B.ctx.close();
+});
+
+test('only app data and Settings › General follow the account; what an older PatOS saved of the rest is removed from it (4.1)', { skip: emu.skip }, async () => {
+  const user = uniq('apple'), pass = 'like a phone does 1';
+  const A = await device();
+  await A.ev(async ([u, p]) => {
+    PatOS.setSetting('userName', 'Camille'); PatOS.setSetting('clock24', true); PatOS.setSetting('dockSize', 77); PatOS.setSetting('theme', 'light'); PatOS.setSetting('desktopPositions', { '/Desktop/a.txt': { x: 9, y: 9 } }); PatOS.setSetting('betaUpdates', true);
+    PatOS.store.set('reminders', [{ id: 'r1', text: 'math test' }]); PatOS.store.set('deskWidgets', [{ id: 'w1' }]); PatOS.store.set('profiles', [{ id: 'p1' }]);
+    await PatOS.account.signUp(u, p); await PatOS.sync.now();
+  }, [user, pass]);
+  const records = async () => { const all = JSON.parse(await dumpAll()); return all.filter((d) => /\/records\/r/.test(d.name)).length; };
+  // an older PatOS on another device saved its desktop widgets and every setting to the account
+  await A.ev(() => Promise.all([PatOS.sync._legacyPush('k:deskWidgets', { k: 'kv', key: 'deskWidgets', value: [{ id: 'old' }] }), PatOS.sync._legacyPush('k:sessions', { k: 'kv', key: 'sessions', value: 99 })]));
+  const before = await records();
+  const B = await device();
+  await B.ev(async ([u, p]) => { await PatOS.account.signIn(u, p); await PatOS.sync.now(); await PatOS.sync.now(); }, [user, pass]);
+  const got = await B.ev(() => ({ name: PatOS.settings.userName, clock24: PatOS.settings.clock24, dock: PatOS.settings.dockSize, theme: PatOS.settings.theme, places: Object.keys(PatOS.settings.desktopPositions || {}).length, beta: PatOS.settings.betaUpdates,
+    reminders: (PatOS.store.get('reminders') || []).length, widgets: PatOS.store.get('deskWidgets', null), profiles: PatOS.store.get('profiles', null), sessions: PatOS.store.get('sessions', 0) }));
+  assert.equal(got.name, 'Camille'); assert.equal(got.clock24, true); assert.equal(got.reminders, 1, 'app data follows');
+  assert.notEqual(got.dock, 77, 'the Dock size stays on A'); assert.notEqual(got.theme, 'light', 'the look stays on A'); assert.equal(got.places, 0, 'desktop icon places stay on A'); assert.equal(got.beta, false, 'Software Update stays on A');
+  assert.equal(got.profiles, null); assert.notDeepEqual(got.widgets, [{ id: 'old' }], 'the old widgets were not applied');
+  assert.ok(got.sessions !== 99);
+  assert.equal(await records(), before - 2, 'the two old records were removed from the account for good');
+  // A keeps its own things (nothing was deleted on a device)
+  assert.deepEqual(await A.ev(() => [PatOS.settings.dockSize, PatOS.store.get('deskWidgets')]), [77, [{ id: 'w1' }]]);
   assert.deepEqual(A.errors.concat(B.errors), []);
   await A.ctx.close(); await B.ctx.close();
 });

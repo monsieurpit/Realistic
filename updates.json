@@ -1,7 +1,7 @@
 [
   {
     "version": "4.1.0",
-    "beta": 8,
+    "beta": 9,
     "date": "2026-11-14",
     "title": {
       "en": "PatOS 4.1 beta: Messages, Games and a smoother desktop",
@@ -28,7 +28,13 @@
         "Share Analytics with PatOS (Settings › Privacy & Security): a daily report of errors, freezes and app speed that helps fix problems, designed so it isn’t linked to you or your account. Off unless you turn it on, See What’s Shared shows exactly what is sent, and reports already sent can be deleted",
         "Share Pat Conversations: a second choice, off unless you turn it on, that sends what you say to Pat, Pat’s answers and the data they came from, so Pat can be made more accurate",
         "The Privacy Policy has a new section on Share Analytics (you are asked to accept it again)",
-        "Share Analytics now sends a report every 5 minutes while you use PatOS (only when something new happened), so problems can be fixed the same day; the Privacy Policy says so (you are asked to accept it again)"
+        "Share Analytics now sends a report every 5 minutes while you use PatOS (only when something new happened), so problems can be fixed the same day; the Privacy Policy says so (you are asked to accept it again)",
+        "A new welcome: “welcome” and “bienvenue” drawn by hand in light, inside the glass, the first time PatOS starts",
+        "Your account now follows you like a phone does: your files, what you made in your apps and the General settings (name, language, clock) come to your other devices; the Dock, the desktop, the wallpaper, the look, Software Update and the keyboard stay on each device. What an older PatOS saved of those is removed from your account",
+        "Signing in on a new device asks for its own look and wallpaper",
+        "PatOS Commons: the PatOS account shows as @PatOS with its badge, and has its own community, PatOS Official",
+        "PatOS Commons: Home shows For You first, where posts from people with many followers, with likes, and from people you follow come up; Discover puts the biggest communities first",
+        "The PatOS app for Mac and iPhone: links open in Safari or in Patoogle without leaving PatOS, and the Terms are asked only once per version"
       ],
       "fr": [
         "Messages, refait : les messages groupés par personne, des actions quand tu pointes un message, et une façon plus claire d’écrire",
@@ -50,7 +56,13 @@
         "Partager les statistiques avec PatOS (Réglages › Confidentialité et sécurité) : un rapport quotidien des erreurs, des gels et de la vitesse des apps qui aide à corriger les problèmes, conçu pour ne pas être relié à toi ni à ton compte. Désactivé sauf si tu l’actives, Voir ce qui est partagé montre exactement ce qui est envoyé, et les rapports déjà envoyés peuvent être supprimés",
         "Partager les conversations avec Pat : un deuxième choix, désactivé sauf si tu l’actives, qui envoie ce que tu dis à Pat, ses réponses et les données d’où elles viennent, pour rendre Pat plus juste",
         "La politique de confidentialité a une nouvelle section sur le partage des statistiques (on te demande de l’accepter à nouveau)",
-        "Le partage des statistiques envoie maintenant un rapport toutes les 5 minutes pendant que tu utilises PatOS (seulement s’il y a du nouveau), pour que les problèmes soient corrigés le jour même; la politique de confidentialité le dit (on te demande de l’accepter à nouveau)"
+        "Le partage des statistiques envoie maintenant un rapport toutes les 5 minutes pendant que tu utilises PatOS (seulement s’il y a du nouveau), pour que les problèmes soient corrigés le jour même; la politique de confidentialité le dit (on te demande de l’accepter à nouveau)",
+        "Un nouvel accueil : « welcome » et « bienvenue » dessinés à la main en lumière, dans le verre, au premier démarrage de PatOS",
+        "Votre compte vous suit maintenant comme un téléphone : vos fichiers, ce que vous avez fait dans vos apps et les réglages de Général (nom, langue, horloge) vont sur vos autres appareils; le Dock, le bureau, le fond d’écran, l’apparence, la Mise à jour logicielle et le clavier restent sur chaque appareil. Ce qu’une ancienne version de PatOS en avait enregistré est retiré de votre compte",
+        "Se connecter sur un nouvel appareil demande son apparence et son fond d’écran",
+        "PatOS Commons : le compte PatOS s’affiche @PatOS avec son badge, et a sa propre communauté, PatOS Official",
+        "PatOS Commons : l’Accueil montre Pour toi d’abord, où les publications des gens qui ont beaucoup d’abonnés, celles qui ont des j’aime et celles des gens que vous suivez montent; Découvrir montre les plus grandes communautés d’abord",
+        "L’app PatOS pour Mac et iPhone : les liens s’ouvrent dans Safari ou dans Patoogle sans quitter PatOS, et les Conditions ne sont demandées qu’une fois par version"
       ]
     }
   },

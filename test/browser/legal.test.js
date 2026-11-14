@@ -32,10 +32,19 @@ test('a new person (or someone updating) must read and accept before doing anyth
   await page.click('#legal-gate .lg-accept'); await page.waitForSelector('#legal-gate', { state: 'detached' });
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('patos-policy')));
   assert.equal(saved.version, POLICY);
+  // (4.1) kept in three places: localStorage, PatOS's database and a cookie
+  assert.equal(await page.evaluate(() => PatOS.store.get('policyAccepted').version), POLICY);
+  assert.match(await page.evaluate(() => document.cookie), /patos_policy=/);
   await reload(page); await page.waitForTimeout(400);
   assert.equal(await page.$('#legal-gate'), null, 'not asked again for the same version');
+  // the PatOS app (WKWebView) can lose localStorage when it quits: it is not asked again, and localStorage is written back
+  await page.evaluate(() => localStorage.removeItem('patos-policy'));
+  await reload(page); await page.waitForTimeout(400);
+  assert.equal(await page.$('#legal-gate'), null, 'losing localStorage alone does not ask again');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('patos-policy')).version), POLICY, 'and it is healed');
   // a new version asks again
-  await page.evaluate(() => localStorage.setItem('patos-policy', JSON.stringify({ version: '2000-01-01' })));
+  await page.evaluate(() => { const old = { version: '2000-01-01', at: 1 }; localStorage.setItem('patos-policy', JSON.stringify(old)); PatOS.store.set('policyAccepted', old); document.cookie = 'patos_policy=' + encodeURIComponent(JSON.stringify(old)) + '; path=/'; });
+  await page.waitForTimeout(1500); // (the database writes in batches)
   await reload(page); await page.waitForSelector('#legal-gate');
   assert.deepEqual(errors, []); await page.close();
 });

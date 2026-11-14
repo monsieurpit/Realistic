@@ -41,13 +41,67 @@
   function until(t) { const d = (ms(t) - Date.now()) / 864e5; const fr = PatOS.lang === 'fr'; if (d < 0) return T('Ended'); if (d < 1) { const hh = Math.max(1, Math.round(d * 24)); return fr ? 'encore ' + hh + ' h' : hh + ' h left'; } const n = Math.round(d); return fr ? 'encore ' + n + ' jour' + (n > 1 ? 's' : '') : n + ' day' + (n > 1 ? 's' : '') + ' left'; }
   // a colour that belongs to a name (communities and people keep theirs)
   const hue = (s) => { let x = 0; for (const c of String(s || '')) x = (x * 31 + c.charCodeAt(0)) % 360; return x; };
-  const avatar = (name, cls) => h('span', { class: 'cm-av' + (cls ? ' ' + cls : ''), style: { '--h': hue(name) }, 'aria-hidden': 'true' }, String(name || '?').replace(/^@/, '').charAt(0).toUpperCase()); // (a flat, muted colour that belongs to the name)
+  const avatar = (name, cls, sys) => h('span', { class: 'cm-av' + (cls ? ' ' + cls : '') + (sys ? ' sys' : ''), style: { '--h': hue(name) }, 'aria-hidden': 'true' }, sys ? 'P' : String(name || '?').replace(/^@/, '').charAt(0).toUpperCase()); // (a flat, muted colour that belongs to the name; PatOS's own in its colours)
   const KINDS = { post: 'Post', announcement: 'Announcement', event: 'Event', showcase: 'Showcase', challenge: 'Challenge', entry: 'Entry' };
   const ROLE = { owner: 'Owner', mod: 'Moderator', member: 'Member', pending: 'Asked to join' };
   const ATTACH = { desk: ['Desktop', 'desk', 'A whole desktop: look, Dock and widgets', 'Try this desktop'], gallery: ['Gallery', 'gallery', 'Pictures and notes, arranged', 'Import the gallery'], widget: ['Widget', 'widget', 'A widget made in Studio', 'Add the widget'] };
   const JOINED = 'commonsJoined';
   const joined = () => PatOS.store.get(JOINED, []) || [];
   const setJoined = (l) => PatOS.store.set(JOINED, [...new Set(l)].slice(0, 50));
+
+  /* ---------- who is who (4.1) ----------
+     The system account is shown as @PatOS with its seal, people PatOS verified get the blue one. Being PatOS is the uid in
+     config/system (js/account.js), never the name, and PatOS Official is the community whose id only that account may use
+     (firestore.rules), so neither can be imitated. */
+  const OFFICIAL = 'patos-official';
+  const ACC = () => PatOS.account;
+  const isSys = (uid) => !!(uid && ACC() && ACC().isSystem && ACC().isSystem(uid));
+  const isVer = (uid) => !!(uid && ACC() && ACC().isVerified && ACC().isVerified(uid));
+  const plain = (uid, name) => (isSys(uid) ? 'PatOS' : String(name || '?')); // (in "Block @…")
+  const handle = (uid, name) => '@' + plain(uid, name);
+  const seal = (uid) => (isSys(uid) ? PatOS.systemBadge(14) : isVer(uid) ? PatOS.systemBadge(14, 'verified') : null);
+  const nameOf = (uid, name) => [handle(uid, name), seal(uid)];
+  const isOfficial = (c) => !!c && (c.id === OFFICIAL || c.cid === OFFICIAL);
+  const comLabel = (c, name) => [name || c.name || c.cname, isOfficial(c) ? PatOS.systemBadge(15) : null];
+
+  /* ---------- what comes first (4.1) ----------
+     Written rules, no model, the same on every device:
+     - a post: how many people follow its author counts the most (4 × ln(1 + followers)), then its likes (2 × ln(1 + likes)) and
+       the size of its community; people you follow, PatOS and verified people come up; announcements, events this week and
+       open challenges a little more. All of it fades with age like gravity: ÷ (hours + 2)^1.4. The same person's posts count
+       30% less each time they come again, so one author can't fill the page; a post you just made is shown first.
+     - a community (Discover): PatOS Official first, then its members count the most (6 × ln(1 + members)), shared tags with the
+       communities you are in, a lift for new ones (this week), and a little less for ones you are already in. */
+  const RANK = {
+    post(p, x, now) {
+      const age = Math.max(0, (now - ms(p.at)) / 36e5);
+      let base = 1 + 4 * Math.log1p(x.followers || 0) + 2 * Math.log1p(x.likes || 0) + Math.log1p(x.members || 0);
+      if (x.following) base += 3;
+      if (x.system) base += 8; else if (x.verified) base += 2;
+      if (p.kind === 'announcement') base *= 1.5;
+      else if (p.kind === 'event' && ms(p.eventAt) > now && ms(p.eventAt) - now < 7 * 864e5) base *= 1.3;
+      else if (p.kind === 'challenge' && ms(p.endsAt) > now) base *= 1.2;
+      return base / Math.pow(age + 2, 1.4) + (x.mine && age < 0.25 ? 1e6 : 0);
+    },
+    community(c, x) {
+      if (x.official) return 1e9;
+      return 1 + 6 * Math.log1p(x.members || 0) + 2 * (x.sharedTags || 0) + (x.ageDays < 7 ? 2 : 0) - (x.joined ? 3 : 0);
+    },
+    // [{ item, s }] best first, each further item of the same key counting 30% less
+    diversify(list, keyOf) {
+      const sorted = list.slice().sort((a, b) => b.s - a.s); const seen = new Map();
+      return sorted.map((it) => { const k = keyOf(it.item); const n = seen.get(k) || 0; seen.set(k, n + 1); return { item: it.item, s: it.s * Math.pow(0.7, n) }; }).sort((a, b) => b.s - a.s);
+    }
+  };
+  PatOS.commonsRank = RANK; // (for the tests)
+  /* the numbers the ranking reads: counted by the database (one small read each), kept 10 minutes */
+  const COUNTS = { members: new Map(), followers: new Map(), likes: new Map() }; const asking = new Set();
+  function count(kind, key, ask, then) {
+    const hit = COUNTS[kind].get(key); if (hit && Date.now() - hit.t < 6e5) return hit.v;
+    const id = kind + ':' + key;
+    if (!asking.has(id)) { asking.add(id); ask().then((v) => { COUNTS[kind].set(key, { v: +v || 0, t: Date.now() }); }, () => { COUNTS[kind].set(key, { v: hit ? hit.v : 0, t: Date.now() }); }).finally(() => { asking.delete(id); then(); }); }
+    return hit ? hit.v : undefined;
+  }
 
   PatOS.registerApp({
     id: 'commons', name: 'PatOS Commons', icon: 'commons', width: 1120, height: 720, minWidth: 420, minHeight: 400, category: 'Apps', keywords: 'commons community communities social posts events showcase challenge follow communauté',
@@ -56,6 +110,9 @@
       let F = null; const me = () => (PatOS.account && PatOS.account.signedIn() ? (() => { const i = PatOS.account.info(); return { uid: i.uid, username: i.username }; })() : null);
       let view = { kind: 'home' }, mine = [], found = [], blocked = new Set(), offs = [], posts = [], members = [], com = null, tagFilter = '';
       const homePosts = new Map(); // community id → its posts (Home)
+      let following = new Set(), homeMode = PatOS.store.get('commonsHomeMode', 'top') === 'latest' ? 'latest' : 'top', dPaint = null;
+      // new counts came in: Home is drawn again; Discover only repaints its list (what you are typing in its search stays)
+      const recount = PatOS.debounce(() => { if (view.kind === 'home') drawMain(); else if (view.kind === 'discover' && dPaint) dPaint(); }, 250);
       const keep = { composer: null, key: '', entries: new Map() };
       const side = h('nav', { class: 'cm-side ui-side', 'aria-label': T('Commons') }), main = h('div', { class: 'cm-main' });
       win.body.appendChild(h('div', { class: 'cm' }, side, main));
@@ -73,6 +130,9 @@
         const [m, b] = await Promise.all([F.comMany(me(), asked).catch(() => null), F.blocked(me()).catch(() => [])]);
         if (m) { const meanwhile = mine.filter((c) => !m.some((x) => x.id === c.id)); mine = m.filter((c) => c.myRole).concat(meanwhile); setJoined(joined().filter((id) => !asked.includes(id) || mine.some((c) => c.id === id))); } // (forgets only the ones checked and no longer yours; one joined meanwhile stays)
         blocked = new Set(b);
+        F.follows(me().uid).then((f) => { following = new Set(f.following || []); if (view.kind === 'home') drawMain(); }).catch(() => {});
+        // the PatOS account always has its community (made the first time, here or at sign-in: js/account.js)
+        if (isSys(me().uid) && F.comEnsureOfficial) { const id = await F.comEnsureOfficial(me()).catch(() => null); if (id && !mine.some((c) => c.id === id)) { mine.unshift({ id, name: 'PatOS Official', visibility: 'public', myRole: 'owner' }); setJoined(joined().concat([id])); } }
         if (args.cid) openCom(args.cid); else if (mine.length) home(); else discover();
       }
 
@@ -85,11 +145,11 @@
           item(T('Home'), view.kind === 'home', home, ic('home')),
           item(T('Discover'), view.kind === 'discover', discover, ic('compass')),
           h('h4', { class: 'ui-sh cm-shead' }, h('span', {}, T('Communities')), h('button', { class: 'cm-sadd', title: T('New Community'), 'aria-label': T('New Community'), onclick: newCom, html: I.plus })));
-        mine.forEach((c) => side.appendChild(item(c.name, view.kind === 'com' && view.cid === c.id, () => openCom(c.id), avatar(c.name, 'av-xs sq'),
+        mine.forEach((c) => side.appendChild(item(comLabel(c), view.kind === 'com' && view.cid === c.id, () => openCom(c.id), avatar(c.name, 'av-xs sq', isOfficial(c)),
           c.myRole === 'pending' ? h('small', {}, T('asked')) : c.visibility === 'private' ? ic('lock', 'cm-faint') : null)));
         if (!mine.length) side.appendChild(h('p', { class: 'cm-sidehint' }, T('Join one from Discover, or make your own.')));
         side.appendChild(h('div', { class: 'cm-sfill' }));
-        side.appendChild(item('@' + me().username, view.kind === 'profile' && view.uid === me().uid, () => openProfile(me().uid, me().username), avatar(me().username, 'av-xs')));
+        side.appendChild(item(nameOf(me().uid, me().username), view.kind === 'profile' && view.uid === me().uid, () => openProfile(me().uid, me().username), avatar(me().username, 'av-xs', isSys(me().uid))));
       }
       function draw() { drawSide(); drawMain(); }
       function drawMain() {
@@ -108,19 +168,42 @@
         stop(); view = { kind: 'home' }; homePosts.clear(); main.scrollTop = 0; draw();
         mine.filter((c) => c.myRole && c.myRole !== 'pending').slice(0, 8).forEach((c) => offs.push(F.comPostsListen(c.id, (l) => { homePosts.set(c.id, l.map((p) => Object.assign({ cid: c.id, cname: c.name }, p))); if (view.kind === 'home') drawMain(); }, () => {})));
       }
+      /* For You: ranked (RANK.post above); Latest: newest first */
+      function ranked(list) {
+        const now = Date.now();
+        const scored = list.map((x) => ({ item: x, s: RANK.post(x, {
+          followers: count('followers', x.by, () => F.followerCount(x.by), recount), likes: count('likes', x.cid + '/' + x.id, () => F.comLikeCount(x.cid, x.id), recount),
+          members: count('members', x.cid, () => F.comMemberCount(x.cid), recount), following: following.has(x.by), system: isSys(x.by), verified: isVer(x.by),
+          mine: me() && x.by === me().uid }, now) }));
+        return RANK.diversify(scored, (x) => x.by).map((r) => r.item);
+      }
       function homeView() {
-        const all = [...homePosts.values()].flat().filter((p) => !blocked.has(p.by)).sort((a, b) => ms(b.at) - ms(a.at)).slice(0, 60);
-        const p = page(head(T('Home'), T('What’s new in your communities.')));
+        const fresh = [...homePosts.values()].flat().filter((p) => !blocked.has(p.by)).sort((a, b) => ms(b.at) - ms(a.at)).slice(0, 80); // (the newest 80 are ranked: a few small counts each, kept 10 minutes)
+        const all = homeMode === 'top' ? ranked(fresh).slice(0, 60) : fresh.slice(0, 60);
+        const modeSeg = PatOS.ui.segmented([['top', T('For You')], ['latest', T('Latest')]], homeMode, (v) => { homeMode = v; PatOS.store.set('commonsHomeMode', v); drawMain(); });
+        const p = page(head(T('Home'), T('What’s new in your communities.'), modeSeg));
         if (!mine.some((c) => c.myRole && c.myRole !== 'pending')) { p.appendChild(empty('Nothing here yet', 'Join communities to see their posts here.', ['Discover communities', discover])); return; }
         const upcoming = all.filter((x) => x.kind === 'event' && ms(x.eventAt) > Date.now()).sort((a, b) => ms(a.eventAt) - ms(b.eventAt)).slice(0, 3);
-        if (upcoming.length) p.append(h('h3', { class: 'ui-section' }, T('Coming up')), PatOS.ui.group(upcoming.map((e) => h('button', { class: 'ui-row link cm-evrow', onclick: () => openCom(e.cid, 'events') }, dateTile(e.eventAt), h('span', { class: 'ui-row-l' }, h('span', {}, e.title), h('small', {}, e.cname + ' · ' + when(e.eventAt))), h('span', { 'aria-hidden': 'true' }, '›')))));
+        if (upcoming.length) p.append(h('h3', { class: 'ui-section' }, T('Coming up')), PatOS.ui.group(upcoming.map((e) => h('button', { class: 'ui-row link cm-evrow', onclick: () => openCom(e.cid, 'events') }, dateTile(e.eventAt), h('span', { class: 'ui-row-l' }, h('span', {}, e.title), h('small', {}, comLabel(e, e.cname), ' · ' + when(e.eventAt))), h('span', { 'aria-hidden': 'true' }, '›')))));
         if (!all.length) { p.appendChild(empty('All quiet', 'No posts in your communities yet. Say hello!')); return; }
-        p.appendChild(h('h3', { class: 'ui-section' }, T('Latest')));
+        p.appendChild(h('h3', { class: 'ui-section' }, homeMode === 'top' ? T('Top posts') : T('Latest')));
         p.appendChild(h('div', { class: 'cm-feed' }, ...all.map((x) => postRow(x, { showCom: true }))));
       }
 
       /* ---------- Discover ---------- */
-      async function discover() { stop(); view = { kind: 'discover' }; main.scrollTop = 0; draw(); found = await F.comPublic(100).catch(() => []); found.sort((a, b) => ms(b.at) - ms(a.at)); if (view.kind === 'discover') drawMain(); }
+      async function discover() {
+        stop(); view = { kind: 'discover' }; main.scrollTop = 0; draw();
+        const [l, off] = await Promise.all([F.comPublic(100).catch(() => []), F.comGet(OFFICIAL).catch(() => null)]);
+        found = l; if (off && off.visibility === 'public' && !found.some((c) => c.id === OFFICIAL)) found.unshift(off); // (PatOS Official is always there)
+        if (view.kind === 'discover') drawMain();
+      }
+      // Discover's order (RANK.community above)
+      function rankComs(list) {
+        const myTags = new Set(mine.flatMap((c) => c.tags || []).concat(found.filter((c) => mine.some((m) => m.id === c.id)).flatMap((c) => c.tags || [])));
+        return list.map((c) => ({ c, s: RANK.community(c, { official: isOfficial(c), members: count('members', c.id, () => F.comMemberCount(c.id), recount),
+          sharedTags: (c.tags || []).filter((t) => myTags.has(t)).length, ageDays: (Date.now() - ms(c.at)) / 864e5, joined: mine.some((m) => m.id === c.id) }) }))
+          .sort((a, b) => b.s - a.s || ms(b.c.at) - ms(a.c.at)).map((x) => x.c);
+      }
       function discoverView() {
         const list = h('div', { class: 'ui-group cm-dlist' });
         const search = PatOS.ui.search({ placeholder: 'Search communities', onInput: (v) => paint(v) });
@@ -128,11 +211,12 @@
         const seg = tags.length ? PatOS.ui.segmented([['', T('All')], ...tags.map((t) => [t, '#' + t])], tagFilter, (v) => { tagFilter = v; paint(search.querySelector('input').value); }) : null;
         const paint = (q) => {
           list.innerHTML = ''; const w = String(q || '').trim().toLowerCase();
-          const l = found.filter((c) => (!tagFilter || (c.tags || []).includes(tagFilter)) && (!w || (c.name + ' ' + c.about + ' ' + (c.tags || []).join(' ')).toLowerCase().includes(w)));
+          const l = rankComs(found).filter((c) => (!tagFilter || (c.tags || []).includes(tagFilter)) && (!w || (c.name + ' ' + c.about + ' ' + (c.tags || []).join(' ')).toLowerCase().includes(w)));
           l.forEach((c) => list.appendChild(comRow(c)));
           list.hidden = !l.length; emptyBox.innerHTML = ''; if (!l.length) emptyBox.appendChild(found.length ? empty('Nothing matches.', '') : empty('No public communities yet', 'Make the first one!', ['New Community', newCom]));
         };
         const emptyBox = h('div', {});
+        dPaint = () => { if (list.isConnected) paint(search.querySelector('input').value); };
         page(head(T('Discover'), T('Find communities of PatOS people, or start your own.'), h('button', { class: 'btn primary', onclick: newCom }, T('New Community'))),
           h('div', { class: 'cm-tools' }, search, seg), list, emptyBox);
         paint('');
@@ -140,8 +224,9 @@
       function comRow(c) {
         const mineC = mine.find((m) => m.id === c.id);
         return h('div', { class: 'ui-row cm-crow', role: 'button', tabindex: 0, 'data-cid': c.id, onclick: () => openCom(c.id), onkeydown: (e) => { if (e.key === 'Enter') openCom(c.id); } },
-          avatar(c.name, 'av-md sq'),
-          h('span', { class: 'ui-row-l' }, h('span', { class: 'cm-cname' }, c.name, c.visibility === 'private' ? ic('lock', 'cm-faint') : null), h('small', {}, c.about || T('No description yet.')),
+          avatar(c.name, 'av-md sq', isOfficial(c)),
+          h('span', { class: 'ui-row-l' }, h('span', { class: 'cm-cname' }, comLabel(c), c.visibility === 'private' ? ic('lock', 'cm-faint') : null), h('small', {}, c.about || T('No description yet.')),
+            (() => { const n = (COUNTS.members.get(c.id) || {}).v; return n != null ? h('small', { class: 'cm-faint cm-mcount' }, n + ' ' + T(n === 1 ? 'member' : 'members')) : null; })(),
             (c.tags || []).length ? h('small', { class: 'cm-tags' }, (c.tags || []).slice(0, 3).map((t) => '#' + t).join('  ')) : null),
           mineC ? h('small', { class: 'cm-faint' }, mineC.myRole === 'pending' ? T('Asked') : T('Joined'))
             : h('button', { class: 'btn', onclick: (e) => { e.stopPropagation(); joinCom(c); } }, c.visibility === 'public' ? T('Join') : T('Ask to join')));
@@ -190,7 +275,7 @@
         const meta = [T(com.visibility === 'private' ? 'Private' : 'Public'), count + ' ' + T(count === 1 ? 'member' : 'members')].concat(role && role !== 'pending' ? [T(ROLE[role])] : []).join(' · ');
         const tabs = [['posts', 'Posts'], ['events', 'Events'], ['showcases', 'Showcases'], ['challenges', 'Challenges'], ['members', 'Members']].concat(isMod() ? [['mod', 'Moderation']] : []);
         const p = h('div', { class: 'cm-page wide' }); main.appendChild(p);
-        p.appendChild(h('header', { class: 'cm-head com' }, avatar(com.name, 'av-lg sq'), h('div', { class: 'cm-htxt' }, h('h1', {}, com.name), h('p', {}, meta)), action));
+        p.appendChild(h('header', { class: 'cm-head com' }, avatar(com.name, 'av-lg sq', isOfficial(com)), h('div', { class: 'cm-htxt' }, h('h1', {}, comLabel(com)), h('p', {}, meta)), action));
         p.appendChild(h('div', { class: 'cm-tabsrow' }, PatOS.ui.segmented(tabs.map(([k, l]) => [k, T(l) + (k === 'members' && isMod() && members.some((m) => m.role === 'pending') ? ' •' : '')]), view.tab, (k) => { view.tab = k; drawMain(); })));
         const cols = h('div', { class: 'cm-cols' }); const feed = h('div', { class: 'cm-col' }); cols.append(feed, rail()); p.appendChild(cols);
         if (role === 'pending') feed.appendChild(h('p', { class: 'cm-note' }, T('You asked to join. A moderator will let you in.')));
@@ -213,7 +298,7 @@
           h('h3', { class: 'ui-section' }, T('About')), h('p', { class: 'cm-about' }, com.about || T('No description yet.')),
           (com.tags || []).length ? h('p', { class: 'cm-tags' }, com.tags.map((t) => '#' + t).join('  ')) : null,
           people.length ? h('h3', { class: 'ui-section' }, T('Members') + ' · ' + people.length) : null,
-          people.length ? h('div', { class: 'cm-faces' }, ...people.slice(0, 16).map((m) => h('button', { class: 'cm-face', title: '@' + m.name, 'aria-label': '@' + m.name, onclick: () => openProfile(m.id, m.name) }, avatar(m.name, 'av-xs')))) : null,
+          people.length ? h('div', { class: 'cm-faces' }, ...people.slice(0, 16).map((m) => h('button', { class: 'cm-face', title: handle(m.id, m.name), 'aria-label': handle(m.id, m.name), onclick: () => openProfile(m.id, m.name) }, avatar(m.name, 'av-xs', isSys(m.id))))) : null,
           up.length ? h('h3', { class: 'ui-section' }, T('Coming up')) : null,
           ...up.map((e) => h('div', { class: 'cm-railrow' }, dateTile(e.eventAt), h('span', {}, h('b', {}, e.title), h('small', {}, when(e.eventAt))))),
           open.length ? h('h3', { class: 'ui-section' }, T('Open challenges')) : null,
@@ -270,10 +355,10 @@
         let liked = false, n = 0;
         const likeBtn = h('button', { class: 'cm-act like', 'aria-label': T('Like'), 'aria-pressed': 'false', disabled: (!opts.showCom && !isMember()) || undefined, onclick: async () => { const on = !liked; if (await guard(() => F.comLike(me(), cid, p.id, on)) !== null) { liked = on; n += on ? 1 : -1; paintLikes(); } } }, ic('heart'), h('span', {}));
         const paintLikes = () => { likeBtn.classList.toggle('on', liked); likeBtn.setAttribute('aria-pressed', String(liked)); likeBtn.lastChild.textContent = n ? String(n) : ''; };
-        F.comLikes(cid, p.id).then((l) => { n = l.length; liked = l.includes(me().uid); paintLikes(); }).catch(() => paintLikes()); paintLikes();
+        F.comLikes(cid, p.id).then((l) => { n = l.length; liked = l.includes(me().uid); COUNTS.likes.set(cid + '/' + p.id, { v: n, t: Date.now() }); paintLikes(); }).catch(() => paintLikes()); paintLikes();
         const body = h('div', { class: 'cm-pbody' });
-        body.appendChild(h('div', { class: 'cm-pmeta' }, h('button', { class: 'cm-name', onclick: () => openProfile(p.by, p.byName) }, '@' + p.byName),
-          opts.showCom ? h('span', { class: 'cm-faint' }, T('in')) : null, opts.showCom ? h('button', { class: 'cm-name com', onclick: () => openCom(p.cid) }, p.cname) : null,
+        body.appendChild(h('div', { class: 'cm-pmeta' }, h('button', { class: 'cm-name', onclick: () => openProfile(p.by, p.byName) }, nameOf(p.by, p.byName)),
+          opts.showCom ? h('span', { class: 'cm-faint' }, T('in')) : null, opts.showCom ? h('button', { class: 'cm-name com', onclick: () => openCom(p.cid) }, comLabel(p, p.cname)) : null,
           h('span', { class: 'cm-faint', title: when(p.at) }, '· ' + ago(p.at)),
           p.kind === 'announcement' ? h('span', { class: 'cm-pinned' }, ic('pin'), T('Pinned post')) : p.kind !== 'post' ? PatOS.ui.badge(T(KINDS[p.kind] || p.kind)) : null));
         if (p.title) body.appendChild(h('h3', { class: 'cm-ptitle' }, p.title));
@@ -290,11 +375,11 @@
         body.appendChild(h('div', { class: 'cm-pacts' }, likeBtn,
           h('button', { class: 'cm-act', 'aria-label': T('More'), title: T('More'), onclick: (e) => PatOS.menu([
             !mineP ? { label: T('Report…'), action: () => report(cid, p) } : null,
-            !mineP ? { label: T('Block @') + p.byName, action: () => blockUser(p.by, p.byName) } : null,
+            !mineP ? { label: T('Block @') + plain(p.by, p.byName), action: () => blockUser(p.by, p.byName) } : null,
             mineP || canMod ? { label: T('Delete'), action: async () => { if (await PatOS.confirmBox(T('Delete this post?'), '', { danger: true })) guard(() => F.comDeletePost(cid, p.id)); } } : null,
             canMod && !mineP ? { divider: true } : null,
-            canMod && !mineP ? { label: T('Ban @') + p.byName, action: () => banUser(p.by, p.byName) } : null].filter(Boolean), e.clientX, e.clientY), html: I.more })));
-        return h('article', { class: 'cm-post', 'data-id': p.id, 'data-kind': p.kind }, h('button', { class: 'cm-pav', onclick: () => openProfile(p.by, p.byName), 'aria-label': '@' + p.byName }, avatar(p.byName, 'av-md')), body);
+            canMod && !mineP ? { label: T('Ban @') + plain(p.by, p.byName), action: () => banUser(p.by, p.byName) } : null].filter(Boolean), e.clientX, e.clientY), html: I.more })));
+        return h('article', { class: 'cm-post', 'data-id': p.id, 'data-kind': p.kind }, h('button', { class: 'cm-pav', onclick: () => openProfile(p.by, p.byName), 'aria-label': handle(p.by, p.byName) }, avatar(p.byName, 'av-md', isSys(p.by))), body);
       }
       async function report(cid, p) {
         const r = await PatOS.ask(T('Report this post'), '', { ok: T('Report'), icon: 'commons', placeholder: T('What is wrong with it?') });
@@ -322,11 +407,11 @@
         } catch (e) { PatOS.alertBox(T('That can’t be used'), e.message || String(e), { icon: 'commons' }); }
       }
       async function blockUser(uid, name) {
-        if (!await PatOS.confirmBox(T('Block @') + name + '?', T('You won’t see what they post, and they can’t follow you.'), { ok: T('Block'), danger: true })) return;
+        if (!await PatOS.confirmBox(T('Block @') + plain(uid, name) + '?', T('You won’t see what they post, and they can’t follow you.'), { ok: T('Block'), danger: true })) return;
         if (await guard(() => F.block(me(), uid, true)) !== null) { blocked.add(uid); drawMain(); }
       }
       async function banUser(uid, name) {
-        const why = await PatOS.ask(T('Ban @') + name, '', { ok: T('Ban'), icon: 'commons', placeholder: T('Why?') }); if (why == null) return;
+        const why = await PatOS.ask(T('Ban @') + plain(uid, name), '', { ok: T('Ban'), icon: 'commons', placeholder: T('Why?') }); if (why == null) return;
         guard(() => F.comBan(me(), com.id, uid, why));
       }
 
@@ -336,8 +421,8 @@
         const pend = members.filter((m) => m.role === 'pending');
         const row = (m) => {
           const canManage = isMod() && m.role !== 'owner' && m.id !== me().uid && (m.role !== 'mod' || myRole() === 'owner');
-          return h('div', { class: 'ui-row cm-mrow' }, h('button', { class: 'cm-pav', onclick: () => openProfile(m.id, m.name), 'aria-label': '@' + m.name }, avatar(m.name, 'av-sm')),
-            h('span', { class: 'ui-row-l' }, h('span', {}, '@' + m.name), h('small', {}, T(ROLE[m.role]))),
+          return h('div', { class: 'ui-row cm-mrow' }, h('button', { class: 'cm-pav', onclick: () => openProfile(m.id, m.name), 'aria-label': handle(m.id, m.name) }, avatar(m.name, 'av-sm', isSys(m.id))),
+            h('span', { class: 'ui-row-l' }, h('span', {}, nameOf(m.id, m.name)), h('small', {}, T(ROLE[m.role]))),
             canManage && m.role === 'pending' ? h('button', { class: 'btn primary', onclick: () => guard(() => F.comSetRole(com.id, m.id, 'member')) }, T('Let in')) : null,
             canManage && myRole() === 'owner' && m.role === 'member' ? h('button', { class: 'btn', onclick: () => guard(() => F.comSetRole(com.id, m.id, 'mod')) }, T('Make moderator')) : null,
             canManage && myRole() === 'owner' && m.role === 'mod' ? h('button', { class: 'btn', onclick: () => guard(() => F.comSetRole(com.id, m.id, 'member')) }, T('Remove moderator')) : null,
@@ -354,7 +439,7 @@
         box.innerHTML = '';
         box.append(h('h3', { class: 'ui-section' }, T('Reports') + ' · ' + reps.length));
         box.appendChild(reps.length ? PatOS.ui.group(reps.map((r) => { const p = posts.find((x) => x.id === r.pid);
-          return h('div', { class: 'ui-row cm-mrow' }, h('span', { class: 'ui-row-l' }, h('span', {}, p ? (p.title || p.text.slice(0, 60)) : T('A removed post')), h('small', {}, (p ? '@' + p.byName + ' · ' : '') + '“' + r.reason + '”')),
+          return h('div', { class: 'ui-row cm-mrow' }, h('span', { class: 'ui-row-l' }, h('span', {}, p ? (p.title || p.text.slice(0, 60)) : T('A removed post')), h('small', {}, (p ? handle(p.by, p.byName) + ' · ' : '') + '“' + r.reason + '”')),
             p ? h('button', { class: 'btn', onclick: async () => { await guard(() => F.comDeletePost(com.id, p.id)); await guard(() => F.comReportDone(com.id, r.id)); drawMain(); } }, T('Delete the post')) : null,
             h('button', { class: 'btn', onclick: async () => { await guard(() => F.comReportDone(com.id, r.id)); drawMain(); } }, T('Dismiss'))); })) : h('p', { class: 'cm-faint' }, T('No reports.')));
         box.append(h('h3', { class: 'ui-section' }, T('Banned') + ' · ' + bans.length));
@@ -374,12 +459,12 @@
         const btns = own ? null : h('div', { class: 'cm-hbtns' }, blocked.has(view.uid) ? h('button', { class: 'btn', onclick: async () => { if (await guard(() => F.block(me(), view.uid, false)) !== null) { blocked.delete(view.uid); openProfile(view.uid, view.name); } } }, T('Unblock'))
           : h('button', { class: 'btn' + (follows ? '' : ' primary'), onclick: async () => { if (await guard(() => F.follow(me(), view.uid, !follows)) !== null) openProfile(view.uid, view.name); } }, follows ? T('Unfollow') : T('Follow')),
           !blocked.has(view.uid) ? h('button', { class: 'btn', onclick: () => blockUser(view.uid, view.name).then(() => openProfile(view.uid, view.name)) }, T('Block')) : null);
-        const p = page(h('header', { class: 'cm-head com' }, avatar(view.name, 'av-lg'), h('div', { class: 'cm-htxt' }, h('h1', {}, '@' + view.name), h('p', {}, f.followers.length + ' ' + T('followers') + ' · ' + f.following.length + ' ' + T('following'))), btns));
+        const p = page(h('header', { class: 'cm-head com' }, avatar(view.name, 'av-lg', isSys(view.uid)), h('div', { class: 'cm-htxt' }, h('h1', {}, nameOf(view.uid, view.name)), h('p', {}, f.followers.length + ' ' + T('followers') + ' · ' + f.following.length + ' ' + T('following'))), btns));
         if (own) {
           const bio = h('textarea', { class: 'field cm-ta', rows: 3, maxlength: 300, placeholder: T('A few words about you'), 'aria-label': T('Bio') }); bio.value = (view.data && view.data.bio) || '';
           p.append(h('h3', { class: 'ui-section' }, T('Bio')), bio, h('div', { class: 'cm-cfoot' }, h('small', { class: 'cm-faint' }, T('Your profile and posts are public. Your files stay private.')), h('span', { class: 'cm-grow' }),
             h('button', { class: 'btn primary', onclick: async () => { if (await guard(() => F.profileSet(me(), bio.value.trim())) !== null) PatOS.notify({ title: T('Profile saved'), icon: 'commons', priority: 'low' }); } }, T('Save'))));
-          p.append(h('h3', { class: 'ui-section' }, T('Communities')), mine.length ? PatOS.ui.group(mine.map((c) => h('button', { class: 'ui-row link cm-mrow', onclick: () => openCom(c.id) }, avatar(c.name, 'av-sm sq'), h('span', { class: 'ui-row-l' }, h('span', {}, c.name), h('small', {}, T(ROLE[c.myRole] || ''))), h('span', { 'aria-hidden': 'true' }, '›')))) : h('p', { class: 'cm-faint' }, T('Join one from Discover, or make your own.')));
+          p.append(h('h3', { class: 'ui-section' }, T('Communities')), mine.length ? PatOS.ui.group(mine.map((c) => h('button', { class: 'ui-row link cm-mrow', onclick: () => openCom(c.id) }, avatar(c.name, 'av-sm sq', isOfficial(c)), h('span', { class: 'ui-row-l' }, h('span', {}, comLabel(c)), h('small', {}, T(ROLE[c.myRole] || ''))), h('span', { 'aria-hidden': 'true' }, '›')))) : h('p', { class: 'cm-faint' }, T('Join one from Discover, or make your own.')));
         } else p.append(h('h3', { class: 'ui-section' }, T('Bio')), h('p', { class: 'cm-text' }, (view.data && view.data.bio) || T('No bio yet.')));
       }
 

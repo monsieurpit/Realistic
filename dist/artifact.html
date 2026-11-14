@@ -3134,6 +3134,26 @@ html[data-theme="dark"] .ytx { --yb: #0f0f0f; --yb2: #272727; --yb3: #3f3f3f; --
 .tp-krow { display: inline-flex; align-items: center; gap: 10px; }
 .mobile .tips-app { flex-direction: column; } .mobile .tp-side { width: auto; flex: none; max-height: 36%; border-right: 0; border-bottom: 1px solid var(--border); } .mobile .tp-main { padding: 16px; }
 
+/* Setup: Welcome / Bienvenue (4.1, js/setup.js). The word is a tube of colored glass drawn inside the Liquid Glass card:
+   a soft glow under it, the tinted body, and a thin highlight on its upper edge; a bright tip rides the stroke being drawn. */
+.su-card.su-welcome { width: min(600px, 100%); min-height: 460px; padding-top: 34px; gap: 10px; }
+.su-stage { width: 100%; display: grid; place-items: center; margin-top: 40px; }
+.su-ink { width: min(520px, 100%); height: auto; overflow: visible; }
+.su-ink path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.su-ink-glow { opacity: .45; } .su-ink-glow path { stroke-width: 13; filter: blur(7px); }
+.su-ink-body path { stroke-width: 7.5; }
+.su-ink-shine path { stroke: rgba(255,255,255,.85); stroke-width: 1.6; transform: translate(-1.1px, -1.6px); }
+.su-ink-tip { fill: #fff; opacity: 0; filter: drop-shadow(0 0 6px #fff) drop-shadow(0 0 12px rgba(160,140,255,.9)); transition: opacity .2s; }
+:root[data-theme="light"] .su-ink-shine path { stroke: rgba(255,255,255,.95); }
+:root[data-theme="light"] .su-ink-glow { opacity: .3; }
+.su-brand { margin-top: 18px; font-size: 14px; font-weight: 700; letter-spacing: .14em; opacity: .55; padding-left: .14em; }
+.su-wsub { min-height: 22px; font-size: 16px; }
+html.perf-light .su-ink-glow { display: none; }
+/* Commons (4.1): PatOS's own avatar and PatOS Official's tile wear the system badge's colours */
+.cm-av.sys { background: linear-gradient(135deg, #7d5cff, #ff4fa0); font-weight: 800; }
+.cm-mcount { display: block; }
+.cm-name .sys-badge, .cm-cname .sys-badge, .cm-sl .sys-badge, .cm-htxt h1 .sys-badge { vertical-align: -2px; }
+
 </style>
   <style>
 /* ===== Shared office UI (Docs, Sheets, Slides, Forms) ===== */
@@ -6789,10 +6809,16 @@ ${n.packages?`<script>${rr(n.packages)}<\/script>
     iphone: /iPhone|iPod/.test(UA),
     android: /Android/i.test(UA),
     phone: /iPhone|iPod/.test(UA) || (/Android/i.test(UA) && /Mobile/i.test(UA)) || /Windows Phone|IEMobile/i.test(UA),
-    standalone: () => navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches),
+    standalone: () => PatOS.hw.nativeApp || navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches),
     touch: navigator.maxTouchPoints > 0 || 'ontouchstart' in window
   };
   PatOS.hw.windows = /Windows NT/.test(UA); PatOS.hw.chromeos = /CrOS/.test(UA);
+  /* the PatOS app for macOS 14+ and iOS 17+ (4.1): a native window around this site (WKWebView). It says so in its user agent
+     ("PatOSApp/1.0", WKWebView.applicationNameForUserAgent) or with its message bridge (window.webkit.messageHandlers.patos);
+     without either, an Apple web view with no "Safari/" in its user agent is taken to be it too (Safari, Chrome and Firefox
+     always say who they are; in-app browsers of social apps are left out). See js/native.js and docs/NATIVE-APP.md. */
+  PatOS.hw.nativeApp = /\bPatOSApp\/[\d.]+/.test(UA) || !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.patos)
+    || (/AppleWebKit\//.test(UA) && /Macintosh|iPhone|iPad|iPod/.test(UA) && !/Safari\/|CriOS|FxiOS|EdgiOS|Chrome|Android|FBAN|FBAV|Instagram|Line\/|Snapchat|TikTok|musical_ly|GSA\//.test(UA));
   // a laptop that is also a tablet (EliteBook x360...): a touch screen on a computer
   PatOS.hw.touchLaptop = PatOS.hw.touch && !PatOS.hw.phone && !PatOS.hw.ios && !PatOS.hw.android;
   /* Speed: a 15 ms test of how fast this computer thinks. Slow ones (an old school laptop) get the light look by default. Nothing is stored: each start measures again. */
@@ -6832,6 +6858,7 @@ ${n.packages?`<script>${rr(n.packages)}<\/script>
     H.classList.toggle('real-phone', PatOS.isMobile && (PatOS.hw.phone || (PatOS.hw.touch && PatOS.hw.ios)));
     H.classList.toggle('ios', PatOS.hw.ios);
     H.classList.toggle('standalone', !!PatOS.hw.standalone());
+    H.classList.toggle('native-app', !!PatOS.hw.nativeApp);
   };
   markDevice();
   PatOS.applyMode = function () {
@@ -7805,11 +7832,68 @@ ${n.packages?`<script>${rr(n.packages)}<\/script>
 
 </script>
   <script type="patos/js">
+/* PatOS inside the PatOS app (4.1): the macOS 14+ and iOS 17+ app is a native window around this website (WKWebView). The app has
+   no address bar and no Back button, so the website must never leave PatOS: a link or window.open() that would replace the
+   page goes somewhere that keeps PatOS open.
+   - With the app's bridge (window.webkit.messageHandlers.patos), links to other sites open in Safari (or the app the link
+     belongs to), the way a native app does. The app gets { type: 'open', url }. See docs/NATIVE-APP.md for the Swift side.
+   - Without the bridge, they open inside PatOS, in Patoogle.
+   Detected by PatOS.hw.nativeApp (js/core.js). On a normal browser this file does nothing. */
+(function () {
+  'use strict';
+  const native = !!(PatOS.hw && PatOS.hw.nativeApp);
+  const bridge = () => (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.patos) || null;
+  const UA = navigator.userAgent || '';
+  const send = (msg) => { const b = bridge(); if (!b) return false; try { b.postMessage(msg); return true; } catch (e) { return false; } };
+  const outside = (url) => { try { const u = new URL(url, location.href); return /^(https?|mailto|tel|sms|facetime|maps):$/.test(u.protocol) && u.origin !== location.origin ? u.href : ''; } catch (e) { return ''; } };
+  /* somewhere else: Safari through the app, or Patoogle inside PatOS */
+  function open(url) {
+    const u = outside(url); if (!u) return false;
+    if (send({ type: 'open', url: u })) return true;
+    if (!/^https?:/.test(u)) return false; // (mail and phone links need the app's bridge)
+    if (PatOS.launch) { PatOS.launch('browser', { url: u }); return true; }
+    return false;
+  }
+  PatOS.native = {
+    app: native,
+    platform: !native ? '' : (PatOS.hw.ios ? 'ios' : 'mac'),
+    version: (/\bPatOSApp\/([\d.]+)/.exec(UA) || [])[1] || '',
+    bridge: () => !!bridge(),
+    open,
+    send
+  };
+  if (!native) return;
+
+  // window.open: never a new page in the app's only window. With the bridge it goes to Safari and the caller gets a small
+  // stand-in; without it, it is "blocked" (null), and the caller does what it does when pop-ups are blocked (Patoogle shows the
+  // page another way). (Opening Patoogle here would loop: Patoogle itself calls window.open for pages it can't show.)
+  const stub = () => ({ closed: false, focus() {}, blur() {}, close() { this.closed = true; }, postMessage() {}, location: {} });
+  const nativeOpen = window.open;
+  window.open = function (url, name, features) {
+    if (url && bridge() && outside(url) && open(url)) return stub();
+    if (!url || /^(about:blank|blob:|data:)/.test(String(url))) return nativeOpen.call(window, url, name, features);
+    return null;
+  };
+  // PatOS's own "open this outside" (Google apps, directions, links in Messages and Pat): the same way
+  const wrap = () => { const was = PatOS.openExternal; PatOS.openExternal = (url) => { if (!open(url) && was) was(url); }; };
+  wrap(); PatOS.on && PatOS.on('wm:ready', wrap); // (Patoogle sets its own when it loads; this keeps the app's version)
+  // a link with target="_blank" (or to another site) clicked anywhere in PatOS itself (inside Patoogle's frames it's the frame's business)
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button !== 0) return;
+    const a = e.target && e.target.closest && e.target.closest('a[href]'); if (!a || a.hasAttribute('download')) return;
+    const href = a.getAttribute('href'); if (!href || href[0] === '#' || /^(javascript|blob|data):/i.test(href)) return;
+    if (a.target === '_blank' || outside(a.href)) { if (open(a.href)) e.preventDefault(); }
+  }, true);
+  send({ type: 'ready', version: PatOS.version || '' });
+})();
+
+</script>
+  <script type="patos/js">
 /* generated by build.js from updates.json: do not edit */
 PatOS.version = "4.0.2";
 PatOS.releases = [{"version":"4.0.2","date":"2026-11-13","title":{"en":"PatOS 4.0.2","fr":"PatOS 4.0.2"},"notes":{"en":["New messages show as a notification on your device when PatOS isn’t in front, or is closed: Chromebook, Windows, Mac, Android, and iPhone or iPad with PatOS on the Home Screen","Clicking the notification opens the conversation"],"fr":["Les nouveaux messages s’affichent en notification sur ton appareil quand PatOS n’est pas au premier plan, ou est fermé : Chromebook, Windows, Mac, Android, et iPhone ou iPad avec PatOS sur l’écran d’accueil","Cliquer la notification ouvre la conversation"]}},{"version":"4.0.1","date":"2026-11-13","title":{"en":"PatOS 4.0.1","fr":"PatOS 4.0.1"},"more":true},{"version":"4.0.0","date":"2026-11-13","title":{"en":"PatOS 4.0: Beyond the desktop","fr":"PatOS 4.0 : Au-delà du bureau"},"more":true},{"version":"3.3.0","date":"2026-11-13","title":{"en":"PatOS 3.3: Crystal","fr":"PatOS 3.3 : Cristal"},"more":true},{"version":"3.2.1","date":"2026-11-13","title":{"en":"PatOS 3.2.1","fr":"PatOS 3.2.1"},"more":true},{"version":"3.2.0","date":"2026-11-12","title":{"en":"PatOS 3.2: Messages","fr":"PatOS 3.2 : Messages"},"more":true},{"version":"3.1.0","date":"2026-11-12","title":{"en":"PatOS 3.1: Handoff","fr":"PatOS 3.1 : Continuité"},"more":true},{"version":"3.0.0","date":"2026-11-10","title":{"en":"PatOS 3: Prism","fr":"PatOS 3 : Prisme"},"more":true},{"version":"2.3.1","date":"2026-11-09","title":{"en":"Drawn glass icons","fr":"Des icônes dessinées en verre"},"more":true},{"version":"2.3.0","date":"2026-11-09","title":{"en":"Liquid Glass, everywhere","fr":"Liquid Glass, partout"},"more":true},{"version":"2.2.2","date":"2026-11-09","title":{"en":"Liquid Glass without the light bar","fr":"Liquid Glass sans la barre de lumière"},"more":true},{"version":"2.2.1","date":"2026-11-09","title":{"en":"Thick, clear Liquid Glass","fr":"Liquid Glass épais et clair"},"more":true},{"version":"2.2.0","date":"2026-11-09","title":{"en":"Liquid Glass, rebuilt","fr":"Liquid Glass, refait"},"more":true},{"version":"2.1.3","date":"2026-11-06","title":{"en":"PitCode Studio on iPhone","fr":"PitCode Studio sur iPhone"},"more":true},{"version":"2.1.2","date":"2026-11-06","title":{"en":"Importing projects, made sturdier","fr":"Importer des projets, en plus solide"},"more":true},{"version":"2.1.1","date":"2026-11-06","title":{"en":"Importing files on phones","fr":"Importer des fichiers sur téléphone"},"more":true},{"version":"2.1.0","date":"2026-11-05","title":{"en":"PatOS 2.1: Slither and a better Studio","fr":"PatOS 2.1 : Slither et un meilleur Studio"},"more":true},{"version":"2.0.0","date":"2026-11-05","title":{"en":"PatOS 2.0: Everywhere","fr":"PatOS 2.0 : partout"},"more":true},{"version":"1.7.0","date":"2026-11-04","title":{"en":"Better apps","fr":"De meilleures apps"},"more":true},{"version":"1.6.0","date":"2026-11-03","title":{"en":"Software Update","fr":"Mise à jour de logiciels"},"more":true},{"version":"1.5.0","date":"2026-11-03","title":{"en":"iPhone swipe up, Reminders in plain words","fr":"Balayage sur iPhone, Rappels en mots simples"},"more":true},{"version":"1.4.0","date":"2026-11-03","title":{"en":"Clock and Calculator","fr":"Horloge et Calculatrice"},"more":true},{"version":"1.3.0","date":"2026-11-03","title":{"en":"Finder and TextEdit","fr":"Finder et TextEdit"},"more":true},{"version":"1.2.0","date":"2026-11-03","title":{"en":"Faster start, smoother 3D","fr":"Démarrage plus rapide, 3D plus fluide"},"more":true},{"version":"1.1.0","date":"2026-11-03","title":{"en":"Security","fr":"Sécurité"},"more":true}];
-PatOS.beta = {"version":"4.1.0","beta":8,"date":"2026-11-14","title":{"en":"PatOS 4.1 beta: Messages, Games and a smoother desktop","fr":"PatOS 4.1 bêta : Messages, Jeux et un bureau plus fluide"},"notes":{"en":["Messages, redesigned: messages grouped by person, actions when you point at a message, and a cleaner way to write","Reply to a message, send a voice message, or challenge a friend with your best game score","Fix a message or unsend it, in its first 15 minutes","Pin and mute chats, and search inside a chat","Notifications: the same app shows one banner with a count, never more than three at a time, and they glide into place","The Dock: unread messages on the Messages icon, and an app that needs you hops once","Windows grow out of their Dock icon however you open them, and minimizing pours them into the Dock","The Games app, redesigned: every PatOS game in one place, with your best scores","Daily Challenge: the same 2048 for everyone each day, with its own leaderboard","25 achievements across every game","Leaderboards: your friends from Messages, or everyone","Orb Runner: 8 worlds, a new one every 1,500 points, each with its own sky, weather and scenery","The Ball Shop: spend your gems on 11 balls, from Ruby and Sapphire to Galaxy, Royal Gold, Diamond and Prism","Power-ups: Magnet, Shield and Double","Settings › Legal & Regulatory: legal notices, the software license, the warranty, health and safety, a notice for each PatOS service, the open-source licenses and regulatory information","A new, longer and clearer Terms of Use and Privacy Policy: a short summary first, then exactly what each feature sends, where and why, how long it is kept, and your rights (you are asked to accept it once)","Share Analytics with PatOS (Settings › Privacy & Security): a daily report of errors, freezes and app speed that helps fix problems, designed so it isn’t linked to you or your account. Off unless you turn it on, See What’s Shared shows exactly what is sent, and reports already sent can be deleted","Share Pat Conversations: a second choice, off unless you turn it on, that sends what you say to Pat, Pat’s answers and the data they came from, so Pat can be made more accurate","The Privacy Policy has a new section on Share Analytics (you are asked to accept it again)","Share Analytics now sends a report every 5 minutes while you use PatOS (only when something new happened), so problems can be fixed the same day; the Privacy Policy says so (you are asked to accept it again)"],"fr":["Messages, refait : les messages groupés par personne, des actions quand tu pointes un message, et une façon plus claire d’écrire","Réponds à un message, envoie un message vocal, ou défie un ami avec ton meilleur score","Corrige un message ou annule son envoi, dans ses 15 premières minutes","Épingle et mets en sourdine des discussions, et cherche dans une discussion","Notifications : une seule bannière par app avec un compteur, jamais plus de trois à la fois, et elles glissent en place","Le Dock : les messages non lus sur l’icône de Messages, et une app qui a besoin de toi sautille une fois","Les fenêtres sortent de leur icône du Dock, peu importe comment tu les ouvres, et la réduction les verse dans le Dock","L’app Jeux, refaite : tous les jeux de PatOS au même endroit, avec tes meilleurs scores","Défi du jour : le même 2048 pour tout le monde chaque jour, avec son propre classement","25 succès dans tous les jeux","Classements : tes amis de Messages, ou tout le monde","Orb Runner : 8 mondes, un nouveau tous les 1 500 points, chacun avec son ciel, sa météo et son décor","La boutique de boules : dépense tes gemmes pour 11 boules, du Rubis et du Saphir à la Galaxie, l’Or royal, le Diamant et le Prisme","Bonus : Aimant, Bouclier et Double","Réglages › Mentions légales et réglementaires : mentions légales, contrat de licence, garantie, santé et sécurité, un avis pour chaque service PatOS, les licences des logiciels libres et les informations réglementaires","De nouvelles conditions d’utilisation et une nouvelle politique de confidentialité, plus longues et plus claires : un résumé d’abord, puis exactement ce que chaque fonction envoie, où et pourquoi, combien de temps c’est conservé, et vos droits (on vous demande de les accepter une fois)","Partager les statistiques avec PatOS (Réglages › Confidentialité et sécurité) : un rapport quotidien des erreurs, des gels et de la vitesse des apps qui aide à corriger les problèmes, conçu pour ne pas être relié à toi ni à ton compte. Désactivé sauf si tu l’actives, Voir ce qui est partagé montre exactement ce qui est envoyé, et les rapports déjà envoyés peuvent être supprimés","Partager les conversations avec Pat : un deuxième choix, désactivé sauf si tu l’actives, qui envoie ce que tu dis à Pat, ses réponses et les données d’où elles viennent, pour rendre Pat plus juste","La politique de confidentialité a une nouvelle section sur le partage des statistiques (on te demande de l’accepter à nouveau)","Le partage des statistiques envoie maintenant un rapport toutes les 5 minutes pendant que tu utilises PatOS (seulement s’il y a du nouveau), pour que les problèmes soient corrigés le jour même; la politique de confidentialité le dit (on te demande de l’accepter à nouveau)"]}};
-PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
+PatOS.beta = {"version":"4.1.0","beta":9,"date":"2026-11-14","title":{"en":"PatOS 4.1 beta: Messages, Games and a smoother desktop","fr":"PatOS 4.1 bêta : Messages, Jeux et un bureau plus fluide"},"notes":{"en":["Messages, redesigned: messages grouped by person, actions when you point at a message, and a cleaner way to write","Reply to a message, send a voice message, or challenge a friend with your best game score","Fix a message or unsend it, in its first 15 minutes","Pin and mute chats, and search inside a chat","Notifications: the same app shows one banner with a count, never more than three at a time, and they glide into place","The Dock: unread messages on the Messages icon, and an app that needs you hops once","Windows grow out of their Dock icon however you open them, and minimizing pours them into the Dock","The Games app, redesigned: every PatOS game in one place, with your best scores","Daily Challenge: the same 2048 for everyone each day, with its own leaderboard","25 achievements across every game","Leaderboards: your friends from Messages, or everyone","Orb Runner: 8 worlds, a new one every 1,500 points, each with its own sky, weather and scenery","The Ball Shop: spend your gems on 11 balls, from Ruby and Sapphire to Galaxy, Royal Gold, Diamond and Prism","Power-ups: Magnet, Shield and Double","Settings › Legal & Regulatory: legal notices, the software license, the warranty, health and safety, a notice for each PatOS service, the open-source licenses and regulatory information","A new, longer and clearer Terms of Use and Privacy Policy: a short summary first, then exactly what each feature sends, where and why, how long it is kept, and your rights (you are asked to accept it once)","Share Analytics with PatOS (Settings › Privacy & Security): a daily report of errors, freezes and app speed that helps fix problems, designed so it isn’t linked to you or your account. Off unless you turn it on, See What’s Shared shows exactly what is sent, and reports already sent can be deleted","Share Pat Conversations: a second choice, off unless you turn it on, that sends what you say to Pat, Pat’s answers and the data they came from, so Pat can be made more accurate","The Privacy Policy has a new section on Share Analytics (you are asked to accept it again)","Share Analytics now sends a report every 5 minutes while you use PatOS (only when something new happened), so problems can be fixed the same day; the Privacy Policy says so (you are asked to accept it again)","A new welcome: “welcome” and “bienvenue” drawn by hand in light, inside the glass, the first time PatOS starts","Your account now follows you like a phone does: your files, what you made in your apps and the General settings (name, language, clock) come to your other devices; the Dock, the desktop, the wallpaper, the look, Software Update and the keyboard stay on each device. What an older PatOS saved of those is removed from your account","Signing in on a new device asks for its own look and wallpaper","PatOS Commons: the PatOS account shows as @PatOS with its badge, and has its own community, PatOS Official","PatOS Commons: Home shows For You first, where posts from people with many followers, with likes, and from people you follow come up; Discover puts the biggest communities first","The PatOS app for Mac and iPhone: links open in Safari or in Patoogle without leaving PatOS, and the Terms are asked only once per version"],"fr":["Messages, refait : les messages groupés par personne, des actions quand tu pointes un message, et une façon plus claire d’écrire","Réponds à un message, envoie un message vocal, ou défie un ami avec ton meilleur score","Corrige un message ou annule son envoi, dans ses 15 premières minutes","Épingle et mets en sourdine des discussions, et cherche dans une discussion","Notifications : une seule bannière par app avec un compteur, jamais plus de trois à la fois, et elles glissent en place","Le Dock : les messages non lus sur l’icône de Messages, et une app qui a besoin de toi sautille une fois","Les fenêtres sortent de leur icône du Dock, peu importe comment tu les ouvres, et la réduction les verse dans le Dock","L’app Jeux, refaite : tous les jeux de PatOS au même endroit, avec tes meilleurs scores","Défi du jour : le même 2048 pour tout le monde chaque jour, avec son propre classement","25 succès dans tous les jeux","Classements : tes amis de Messages, ou tout le monde","Orb Runner : 8 mondes, un nouveau tous les 1 500 points, chacun avec son ciel, sa météo et son décor","La boutique de boules : dépense tes gemmes pour 11 boules, du Rubis et du Saphir à la Galaxie, l’Or royal, le Diamant et le Prisme","Bonus : Aimant, Bouclier et Double","Réglages › Mentions légales et réglementaires : mentions légales, contrat de licence, garantie, santé et sécurité, un avis pour chaque service PatOS, les licences des logiciels libres et les informations réglementaires","De nouvelles conditions d’utilisation et une nouvelle politique de confidentialité, plus longues et plus claires : un résumé d’abord, puis exactement ce que chaque fonction envoie, où et pourquoi, combien de temps c’est conservé, et vos droits (on vous demande de les accepter une fois)","Partager les statistiques avec PatOS (Réglages › Confidentialité et sécurité) : un rapport quotidien des erreurs, des gels et de la vitesse des apps qui aide à corriger les problèmes, conçu pour ne pas être relié à toi ni à ton compte. Désactivé sauf si tu l’actives, Voir ce qui est partagé montre exactement ce qui est envoyé, et les rapports déjà envoyés peuvent être supprimés","Partager les conversations avec Pat : un deuxième choix, désactivé sauf si tu l’actives, qui envoie ce que tu dis à Pat, ses réponses et les données d’où elles viennent, pour rendre Pat plus juste","La politique de confidentialité a une nouvelle section sur le partage des statistiques (on te demande de l’accepter à nouveau)","Le partage des statistiques envoie maintenant un rapport toutes les 5 minutes pendant que tu utilises PatOS (seulement s’il y a du nouveau), pour que les problèmes soient corrigés le jour même; la politique de confidentialité le dit (on te demande de l’accepter à nouveau)","Un nouvel accueil : « welcome » et « bienvenue » dessinés à la main en lumière, dans le verre, au premier démarrage de PatOS","Votre compte vous suit maintenant comme un téléphone : vos fichiers, ce que vous avez fait dans vos apps et les réglages de Général (nom, langue, horloge) vont sur vos autres appareils; le Dock, le bureau, le fond d’écran, l’apparence, la Mise à jour logicielle et le clavier restent sur chaque appareil. Ce qu’une ancienne version de PatOS en avait enregistré est retiré de votre compte","Se connecter sur un nouvel appareil demande son apparence et son fond d’écran","PatOS Commons : le compte PatOS s’affiche @PatOS avec son badge, et a sa propre communauté, PatOS Official","PatOS Commons : l’Accueil montre Pour toi d’abord, où les publications des gens qui ont beaucoup d’abonnés, celles qui ont des j’aime et celles des gens que vous suivez montent; Découvrir montre les plus grandes communautés d’abord","L’app PatOS pour Mac et iPhone : les liens s’ouvrent dans Safari ou dans Patoogle sans quitter PatOS, et les Conditions ne sont demandées qu’une fois par version"]}};
+PatOS.build = {"channel":"beta","version":"4.1.0","beta":9};
 
 </script>
   <script type="patos/js">
@@ -8163,9 +8247,10 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
 
   // only app windows count: Chrome's own full screen (F11, or PatOS asking at login) also matches "fullscreen"
   const standalone = () => {
+    if (PatOS.hw.nativeApp) return true;
     try { return ['standalone', 'minimal-ui', 'window-controls-overlay'].some((m) => matchMedia('(display-mode: ' + m + ')').matches) || navigator.standalone === true; } catch (e) { return false; }
   };
-  const supported = () => /^https?:$/.test(location.protocol) && !PatOS.singleFile && 'serviceWorker' in navigator;
+  const supported = () => /^https?:$/.test(location.protocol) && !PatOS.singleFile && !PatOS.hw.nativeApp && 'serviceWorker' in navigator; // (the PatOS app is installed already)
 
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); promptEvent = e; window.__installPrompt = e; changed(); });
   window.addEventListener('appinstalled', () => {
@@ -12041,7 +12126,7 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
     'Light or dark': 'Clair ou sombre',
     'Code suggestions': 'Suggestions de code', 'Pat completes your code in PitCode Studio. Tab accepts, Ctrl+Space asks.': 'Pat complète ton code dans PitCode Studio. Tab accepte, Ctrl+Espace demande.', 'Pat suggests': 'Pat suggère', 'a new variable': 'une nouvelle variable', 'state the page redraws from': 'l’état d’où la page se redessine', 'runs when the app opens': 's’exécute à l’ouverture de l’app', 'shows a page': 'affiche une page', 'prints to the console': 'écrit dans la console', 'waits for an answer': 'attend une réponse', 'a function': 'une fonction', 'a rule': 'une règle', 'close': 'fermer', 'expand': 'développer', 'save a value': 'enregistrer une valeur', 'read a saved value': 'lire une valeur enregistrée', 'on click': 'au clic', 'fetch JSON': 'charger du JSON', 'arrow function': 'fonction fléchée', 'for loop': 'boucle for',
     'Automatic follows light and dark mode.': 'Automatique suit le mode clair ou sombre.',
-    'Swipe up and hold to switch apps': 'Glisse vers le haut et attends pour changer d’app', 'Ctrl+Space to search': 'Ctrl+Espace pour chercher', 'Alt+L to see all apps': 'Alt+L pour voir toutes les apps', 'Drag a window to an edge to snap it': 'Glisse une fenêtre sur un bord pour l’aligner', 'Welcome back, ': 'Bon retour, ', 'The passwords don’t match.': 'Les mots de passe ne sont pas pareils.', 'You’re offline. Connect to the internet to continue.': 'Tu es hors ligne. Connecte-toi à Internet pour continuer.', 'That didn’t work. Try again.': 'Ça n’a pas marché. Réessaie.', 'Create your account': 'Crée ton compte', 'A username and a password. No email needed.': 'Un nom d’utilisateur et un mot de passe. Pas besoin de courriel.', 'Your settings and files come back to this device.': 'Tes réglages et tes fichiers reviennent sur cet appareil.', 'Remember your password: it can’t be reset.': 'Retiens ton mot de passe : il ne peut pas être réinitialisé.', 'Getting your things…': 'On récupère tes affaires…',
+    'Swipe up and hold to switch apps': 'Glisse vers le haut et attends pour changer d’app', 'Ctrl+Space to search': 'Ctrl+Espace pour chercher', 'Alt+L to see all apps': 'Alt+L pour voir toutes les apps', 'Drag a window to an edge to snap it': 'Glisse une fenêtre sur un bord pour l’aligner', 'Welcome back, ': 'Bon retour, ', 'The passwords don’t match.': 'Les mots de passe ne sont pas pareils.', 'You’re offline. Connect to the internet to continue.': 'Tu es hors ligne. Connecte-toi à Internet pour continuer.', 'That didn’t work. Try again.': 'Ça n’a pas marché. Réessaie.', 'Create your account': 'Crée ton compte', 'A username and a password. No email needed.': 'Un nom d’utilisateur et un mot de passe. Pas besoin de courriel.', 'Your settings and files come back to this device.': 'Tes réglages et tes fichiers reviennent sur cet appareil.', 'Your files and what you made in your apps come back to this device.': 'Tes fichiers et ce que tu as fait dans tes apps reviennent sur cet appareil.', 'For You': 'Pour toi', 'Top posts': 'Les meilleures publications', 'Your files, what you make in your apps and the General settings follow you to your other devices. The Dock, the desktop, the wallpaper, the look and the other settings stay on each device.': 'Tes fichiers, ce que tu fais dans tes apps et les réglages de Général te suivent sur tes autres appareils. Le Dock, le bureau, le fond d’écran, l’apparence et les autres réglages restent sur chaque appareil.', 'Remember your password: it can’t be reset.': 'Retiens ton mot de passe : il ne peut pas être réinitialisé.', 'Getting your things…': 'On récupère tes affaires…',
     'Your account': 'Ton compte',
     'That isn’t available.': 'Ce n’est pas disponible.', 'That didn’t work.': 'Ça n’a pas marché.', 'Call': 'Appeler', 'Meet': 'Voir', 'That picture can’t be read.': 'Cette image ne peut pas être lue.', 'New wallpaper.': 'Nouveau fond d’écran.', 'Saved to Capture': 'Gardé dans Capture', 'Quiet hours': 'Heures calmes', 'No banners or sounds, except urgent ones.': 'Pas de bannières ni de sons, sauf les urgents.', 'To': 'À', 'Keep history': 'Garder l’historique', '1 day': '1 jour', '7 days': '7 jours', '30 days': '30 jours', 'Each app': 'Chaque app', 'Banners': 'Bannières', 'Sounds': 'Sons', 'never': 'jamais', 'didn’t finish': 'pas terminé', 'Retry': 'Réessayer', 'no progress for 10 minutes': 'aucun progrès depuis 10 minutes', 'Sync stopped': 'La synchro s’est arrêtée', 'The sync key is wrong.': 'La clé de synchro est mauvaise.', 'The server is full.': 'Le serveur est plein.', 'The server is busy.': 'Le serveur est occupé.', 'The server had a problem.': 'Le serveur a eu un problème.', 'items couldn’t be synced': 'éléments n’ont pas pu être synchronisés', 'No backup in over a week': 'Aucune sauvegarde depuis plus d’une semaine', 'No backup yet': 'Pas encore de sauvegarde', 'Back up now': 'Sauvegarder maintenant', 'Storage almost full': 'Stockage presque plein', 'Backup': 'Sauvegarde', 'Saving a snapshot…': 'Enregistrement d’un instantané…', 'Manual': 'Manuel', 'Setting': 'Réglage', 'Command': 'Commande', 'Search commands, settings and apps': 'Chercher des commandes, réglages et apps', 'Command Center': 'Centre de commande', 'Everything is fine.': 'Tout va bien.', 'No progress': 'Aucun progrès', 'Nothing running.': 'Rien en cours.', 'Waiting for internet': 'En attente d’Internet', 'Finished': 'Terminé', 'Didn’t finish': 'Pas terminé', 'Cancelled': 'Annulé', 'Activities': 'Activités', 'That action doesn’t exist.': 'Cette action n’existe pas.', 'This action can’t take that.': 'Cette action ne peut pas prendre ça.', 'Nothing can take this': 'Rien ne peut prendre ça', 'Search notifications': 'Chercher dans les notifications', 'Dismiss': 'Fermer', 'Clear all': 'Tout effacer',
     'Capture this page': 'Capturer cette page', 'Captured': 'Capturé', 'Share…': 'Partager…', 'New': 'Nouveau', 'Capture': 'Capture', 'Nothing to sort. Press Alt+C anywhere to capture something.': 'Rien à trier. Appuie sur Alt+C n’importe où pour capturer quelque chose.', 'Nothing here.': 'Rien ici.', 'Pick an item to see it and send it on.': 'Choisis un élément pour le voir et l’envoyer.', 'recognized as': 'reconnu comme', 'sent': 'envoyé', '#tags': '#étiquettes', 'Send to': 'Envoyer à', 'Back to Inbox': 'Remettre dans la boîte', 'Mark as Done': 'Marquer comme fait', 'a link': 'un lien', 'an email address': 'une adresse courriel', 'a phone number': 'un numéro de téléphone', 'a date': 'une date', 'Picture': 'Image', 'That picture is too big to capture': 'Cette image est trop grosse pour être capturée', 'Save it as a file, then capture the file.': 'Enregistre-la comme fichier, puis capture le fichier.', 'That item is gone.': 'Cet élément n’existe plus.', 'Type, paste or drop anything': 'Tape, colle ou dépose n’importe quoi', 'Enter saves · Shift+Enter new line · Esc': 'Entrée enregistre · Maj+Entrée nouvelle ligne · Échap', 'in your inbox': 'dans ta boîte', 'Inbox': 'Boîte de réception', 'Picture copied': 'Image copiée', 'This browser can’t copy pictures': 'Ce navigateur ne peut pas copier d’images', 'Use Capture to keep it instead.': 'Utilise Capture pour la garder.', 'Nothing to copy': 'Rien à copier', 'Copy as': 'Copier en', 'Collection': 'Collection', 'Add to a collection…': 'Ajouter à une collection…', 'UPPERCASE': 'MAJUSCULES', 'lowercase': 'minuscules', 'Clean spaces': 'Nettoyer les espaces', 'Remove duplicate lines': 'Enlever les lignes en double', 'Only the links': 'Seulement les liens', 'Only the domains': 'Seulement les domaines', 'Encode for a URL': 'Encoder pour une URL', 'Decode from a URL': 'Décoder d’une URL', 'Contact': 'Contact', 'Save anything now (Alt+C), sort it later.': 'Garde n’importe quoi maintenant (Alt+C), trie plus tard.',
@@ -22196,14 +22281,32 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
   'use strict';
   const T = (s) => PatOS.t(s);
 
-  /* what follows you: these saved lists (the file tree is walked separately) and a few settings */
-  const KV_KEYS = ['notes', 'noteFolders', 'noteSort', 'stickies', 'journal', 'calendar', 'reminders', 'remLists', 'alarms', 'contacts',
-    'decks', 'fcStreak', 'bookmarks', 'browserShortcuts', 'photoAlbums', 'photoFavs', 'musicPlaylists', 'radioFavs', 'ytLibrary', 'newsSaved',
-    'newsFeed', 'booksLib', 'booksPrefs', 'clockCities', 'weatherPlaces', 'weatherPlace', 'weatherUnit', 'termAlias', 'termVars', 'fileTags',
-    'focusCfg', 'focusHistory', 'boards', 'patApps', 'patAppData', 'linkRoom', 'searchEngine', 'translatePrefs', 'solStats', 'sudokuBest', 'typingBest', 'orbBest', 'gamesBest', 'tttScore'];
-  const SETTING_KEYS = ['userName', 'theme', 'accent', 'wallpaper', 'dockSize', 'magnify', 'magnifyScale', 'dockAutohide', 'dockPinned', 'mobileDock',
-    'hiddenApps', 'language', 'clock24', 'showSeconds', 'uiSounds', 'volume', 'reduceMotion', 'highContrast', 'boldText', 'showFocus', 'bigTargets',
-    'reduceTransparency', 'liquidGlass', 'glassStyle', 'motion', 'showWidgets', 'reopenWindows'];
+  /* What follows you, the same with a PatOS account or a sync code (4.1): only what you made in your apps, and the settings of
+     Settings › General. Like a phone's cloud, the rest belongs to each device: the Dock and its size, where icons sit on the
+     desktop, widgets, profiles, open windows, the wallpaper and look, the keyboard, Software Update, sounds, accessibility...
+     A key that is not listed here never leaves the device and is never changed or deleted by another device. */
+  const APP_KEYS = new Set([
+    // Notes, Stickies, Journal, Calendar, Reminders, Clock, Contacts
+    'notes', 'noteFolders', 'noteSort', 'stickies', 'journal', 'calendar', 'reminders', 'remLists', 'alarms', 'clockCities', 'contacts',
+    // Flashcards, Focus, Calculator, Dictionary, Translate, Grapher, Code Studio, PitCode Studio, Terminal
+    'decks', 'fcStreak', 'focusCfg', 'focusHistory', 'calcHistory', 'dictRecent', 'translatePrefs', 'translateHist', 'grapherFns', 'grapher2',
+    'codeProject', 'patappDraft', 'termAlias', 'termVars',
+    // Patoogle, Photos, Music, Radio, YouTube, News, Books, Weather
+    'bookmarks', 'browserShortcuts', 'browserHistory', 'searchEngine', 'photoAlbums', 'photoFavs', 'musicPlaylists', 'musicFavs', 'radioFavs',
+    'ytLibrary', 'ytHistory', 'newsSaved', 'newsFeed', 'booksLib', 'booksPrefs', 'weatherPlaces', 'weatherPlace', 'weatherUnit',
+    // Piles (tags), Office (starred), Freeform, World, Gallery, Data, Capture, Shortcuts
+    'fileTags', 'smartPiles', 'officeStars', 'boards', 'worlds', 'galleries', 'dataCollections', 'dataLinks', 'dataUnlinks', 'dataPrefs', 'captureInbox', 'captureTrash', 'shortcuts',
+    // installed apps and what they saved, Messages (pinned and muted chats), Commons, Shared Spaces, PatDrop
+    'patApps', 'patAppData', 'msgPinned', 'msgMuted', 'commonsJoined', 'spacesLinks', 'linkRoom',
+    // Games: scores, achievements, Orb Runner's wallet and balls
+    'gamesBest', 'gcAch', 'gcStats', 'gcDailyBest', 'gcDailyDays', 'solStats', 'sudokuBest', 'typingBest', 'tttScore', 'slitherBest', 'slitherSkin', 'slitherName',
+    'orbBest', 'orbWallet', 'orbOwned', 'orbBall', 'orbWorldMax', 'solGame', 'sudokuGame'
+  ]);
+  const APP_PREFIX = ['pdfAnn:']; // (Preview's notes on a PDF, one key per file)
+  // Settings › General (not Software Update, Keyboard, Install & Start Up or Legal, which share its sidebar group). The Layout
+  // (phone or computer) is in General too, but it is about this device's screen, so it stays.
+  const POLICY = 2; // what follows you changed (4.1): an account is cleaned of the rest once
+  const GENERAL_SETTINGS = ['userName', 'language', 'clock24', 'showSeconds', 'askFullscreen', 'reopenWindows'];
   const FILE_CAP = 9 * 1024 * 1024; // a file bigger than this stays where it is
   const BATCH_BYTES = 6 * 1024 * 1024, BATCH_COUNT = 150;
   const enc = new TextEncoder(), dec = new TextDecoder();
@@ -22267,29 +22370,19 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
 
   /* ---------- state, kept on this device (never sent anywhere) ---------- */
   let state = null; // { rev, epoch, recs: { rid: { id, t, h, pushed, del } }, touch: { key: ms }, last, error, rejected, bad, hold }
-  const blank = () => ({ rev: 0, epoch: '', recs: {}, touch: {}, last: 0, error: '', rejected: 0, bad: 0, hold: 0, mode, who: '' });
+  const blank = () => ({ rev: 0, epoch: '', recs: {}, touch: {}, last: 0, error: '', rejected: 0, bad: 0, hold: 0, mode, who: '', prune: [], policy: POLICY });
   const persist = PatOS.debounce(() => { if (state) PatOS.store.set('syncState', state); }, 1500);
   let status = 'off', lastCounts = { items: 0, excluded: 0 };
   function setStatus(s) { status = s; PatOS.emit('sync', api.status()); }
 
   /* ---------- what is on this device ---------- */
-  /* With a PatOS account, everything that belongs to the person follows them (all saved lists, the files, the settings); only what
-     is about this one device, a copy that is made again by itself, or a secret stays. With a sync code, only the list above. */
   let mode = 'code'; // 'code' (a sync code and the PatOS server) or 'account' (a PatOS account in the cloud)
-  const DENY = new Set(['fs', 'fsCleaned2', 'snapIndex', 'backupInfo', 'syncState', 'syncKey', 'syncServer', 'linkState', 'accountInfo', 'accountKey', 'systemUid', 'verifiedUids', 'annSeen', 'fsDamaged', 'intelHistory', 'accountPrompt', 'accountSeen', 'msgRead', 'patAppGrants', 'privacyLog',
-    'setupStep', 'setupDone', 'setupBack', 'profileActive', 'deskWidgets', 'deskPanels', 'deskMenus', 'deskShortcuts', 'pillHistory', 'pillActs', 'notifHistory', 'notifQueue', 'fileOps', 'fileVersions', 'installOffered', 'iosHint', 'notifAsked', 'appInstalled', 'alarmQueue',
-    'timeline', 'timelineMoments', 'clipHistory', 'timelinePause', 'handoffDevice', 'handoffSeen',
-    'wpCache', 'wpLockCache', 'wpThumbs', 'wxCache', 'dictCache', 'googleCx', 'patosServer', 'ytKey', 'pwVault', 'musicState', 'settings']);
-  const DENY_PREFIX = ['newsCache:', 'ytHome:'];
-  const denied = (k) => DENY.has(k) || DENY_PREFIX.some((x) => k.indexOf(x) === 0);
-  // (handoff:<device> is what each device was just doing, for Handoff in js/handoff.js: it travels with a sync code too)
+  // (handoff:<device> is what each device was just doing, for Handoff in js/handoff.js)
   const isHandoff = (k) => typeof k === 'string' && k.indexOf('handoff:') === 0;
-  const isKV = (k) => (mode === 'account' ? !denied(k) : KV_KEYS.indexOf(k) >= 0 || isHandoff(k));
-  const kvKeys = () => (mode === 'account' ? PatOS.store.keys().filter((k) => !denied(k)) : KV_KEYS.concat(PatOS.store.keys().filter(isHandoff)));
-  /* a PatOS account takes every setting (dock, desktop icon places, wallpaper, theme...) except the lock password and what depends on this device's screen and graphics */
-  const DEVICE_SETTINGS = new Set(['password', 'deviceMode', 'betaUpdates', 'quality3d', 'live3d']);
-  const settingKeys = () => (mode === 'account' ? Object.keys(PatOS.settings).filter((k) => !DEVICE_SETTINGS.has(k)) : SETTING_KEYS);
-  const settingOk = (k) => (mode === 'account' ? !DEVICE_SETTINGS.has(k) : SETTING_KEYS.indexOf(k) >= 0);
+  const isKV = (k) => typeof k === 'string' && (APP_KEYS.has(k) || APP_PREFIX.some((x) => k.indexOf(x) === 0) || isHandoff(k));
+  const kvKeys = () => PatOS.store.keys().filter(isKV);
+  const settingKeys = () => GENERAL_SETTINGS;
+  const settingOk = (k) => GENERAL_SETTINGS.indexOf(k) >= 0;
   const pickSettings = () => { const o = {}; settingKeys().forEach((k) => { if (PatOS.settings[k] !== undefined) o[k] = PatOS.settings[k]; }); return o; };
   const fileHash = (c, m, o) => cyrb(c + '\0' + (m || '') + '\0' + (o || ''));
   const fcache = new Map(); // path -> { m, n, mime, origin, h }
@@ -22361,7 +22454,7 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
   }
   function dropItem(id) {
     const kind = id[0], rest = id.slice(2);
-    if (kind === 'k') { if (denied(rest)) return null; PatOS.store.remove(rest); } // (a device-only key is never deleted by another device: 3.3 lost setupDone that way)
+    if (kind === 'k') { if (!isKV(rest)) return null; PatOS.store.remove(rest); } // (a device-only key is never deleted by another device: 3.3 lost setupDone that way)
     else if (kind === 'f') { if (PatOS.fs.isSystem && PatOS.fs.isSystem(rest)) return null; const n = PatOS.fs.get(rest); if (n && n.type === 'file') PatOS.fs.remove(rest, true); }
     else if (kind === 'd') return 'dir';
     return null;
@@ -22382,7 +22475,9 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
     register: () => (mode === 'account' ? acct.register() : call('POST', 'register')),
     pull: (since) => (mode === 'account' ? acct.pull(since) : call('GET', 'pull?since=' + since)),
     push: (records) => (mode === 'account' ? acct.push(records) : call('POST', 'push', { records })),
-    wipe: () => (mode === 'account' ? acct.wipe() : call('DELETE', 'account'))
+    wipe: () => (mode === 'account' ? acct.wipe() : call('DELETE', 'account')),
+    // removes items for good; only a PatOS account can (a sync code's server just keeps the scrambled bytes it has, unread)
+    prune: (rids) => (mode === 'account' && acct.prune ? acct.prune(rids) : Promise.resolve(0))
   };
   /* a new or emptied server: remember nothing was sent there, so everything goes again */
   function newServer(epoch) {
@@ -22392,6 +22487,14 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
   async function ensureAccount() {
     const reg = await W.register();
     if (state.epoch !== reg.epoch) newServer(reg.epoch);
+  }
+
+  /* ---------- what no longer follows you leaves the account ---------- */
+  const prune = (rid) => { if (mode === 'account' && state.prune.indexOf(rid) < 0) state.prune.push(rid); };
+  async function flushPrune() {
+    if (mode !== 'account' || !state.prune.length) return;
+    const list = state.prune.slice(0, 400);
+    try { await W.prune(list); state.prune = state.prune.slice(list.length); persist(); } catch (e) { /* tried again next round */ }
   }
 
   /* ---------- receiving ---------- */
@@ -22408,13 +22511,15 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
       else { state.recs[rec.rid] = { id, t: rec.t, h: null, pushed: true, del: true }; local.items.delete(rec.rid); }
       return;
     }
-    let p; try { p = await open(rec); } catch (e) { state.bad++; return; }
+    let p, resend = false; try { p = await open(rec); } catch (e) { state.bad++; return; }
     const id = p.k === 'kv' ? 'k:' + p.key : p.k === 'set' ? 's:' : p.k === 'dir' ? 'd:' + p.path : p.k === 'file' ? 'f:' + p.path : null;
     if (!id || (await ridOf(id)) !== rec.rid) { state.bad++; return; }
+    if (p.k === 'kv' && !isKV(p.key)) { prune(rec.rid); return; } // (sent by an older PatOS: it stays on that device and leaves the account)
+    if (p.k === 'set' && p.value && Object.keys(p.value).some((k) => !settingOk(k))) resend = true; // (an older PatOS sent every setting: send back only General's)
     if (changed && r && here.t > rec.t) return; // we edited it later: ours wins and goes out below
     const done = applyItem(p, rec.t); if (!done) return;
     const now = localItem(done); // what it looks like here now (settings can differ in what they carry)
-    state.recs[rec.rid] = { id, t: rec.t, h: now && now !== 'big' ? now.h : null, pushed: true };
+    state.recs[rec.rid] = { id, t: rec.t, h: now && now !== 'big' ? now.h : null, pushed: !resend };
     if (now && now !== 'big') local.items.set(rec.rid, { id, h: now.h, t: rec.t });
   }
   async function pull(local) {
@@ -22456,7 +22561,7 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
       else if (!r.pushed) out.push({ rid, id: it.id, h: it.h, t: r.t });
     });
     const dels = [];
-    Object.keys(state.recs).forEach((rid) => { const r = state.recs[rid]; if (r.id && r.id[0] === 'k' && denied(r.id.slice(2))) return; // (a key that became device-only is just forgotten, not deleted everywhere)
+    Object.keys(state.recs).forEach((rid) => { const r = state.recs[rid]; if (r.id && r.id[0] === 'k' && !isKV(r.id.slice(2))) { if (!r.del) prune(rid); delete state.recs[rid]; return; } // (a key that became device-only: removed from the account, never deleted on other devices)
       if (!r.del && !local.items.has(rid) && !local.big.has(rid)) dels.push({ rid, id: r.id, h: null, del: true, t: Math.max(Date.now(), r.t + 1) }); });
     const live = Object.values(state.recs).filter((r) => !r.del).length;
     state.hold = 0;
@@ -22498,6 +22603,7 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
           local = await scan();
           const force = forceNext; forceNext = false;
           const r = await push(local, force);
+          await flushPrune();
           if (!r.skipped) break;
         }
         state.last = Date.now(); state.error = '';
@@ -22529,6 +22635,9 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
     const old = PatOS.store.get('syncState', {});
     state = Object.assign(blank(), old && (old.who === who || (!old.who && mode === 'code')) ? old : {});
     state.mode = mode; state.who = who; if (!state.recs) state.recs = {}; if (!state.touch) state.touch = {};
+    if (!Array.isArray(state.prune)) state.prune = [];
+    // 4.1: an account made before held the Dock, desktop places, look, windows...; read it all once more to find and remove them
+    if (state.policy !== POLICY) { if (mode === 'account') state.rev = 0; state.policy = POLICY; }
   }
   const noCrypto = () => !(window.crypto && crypto.subtle && window.TextEncoder);
   const api = {
@@ -22596,7 +22705,9 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
       return { on: !!S, mode, state: status, last: state ? state.last : 0, error: state ? state.error : '', rejected: state ? state.rejected : 0, bad: state ? state.bad : 0,
         hold: state ? state.hold : 0, items: lastCounts.items, stay: lastCounts.excluded, offline: navigator.onLine === false };
     },
-    _codeToKey: codeToKey, _keyToCode: keyToCode
+    _codeToKey: codeToKey, _keyToCode: keyToCode,
+    // (tests) saves one item the way an older PatOS did, even one that no longer follows you (test/cloud/accounts.test.js)
+    async _legacyPush(id, payload) { if (!S || !state) return null; const rid = await ridOf(id); const body = await seal(payload, rid); return W.push([{ rid, t: Date.now(), iv: body.iv, data: body.data }]); }
   };
   PatOS.sync = api;
 
@@ -22918,7 +23029,8 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
       },
       async pull(since) { const r = await F.syncRead(uid, since, 100); return { epoch, rev: r.last, records: r.records, more: r.more }; },
       async push(records) { const r = await F.syncWrite(uid, records); return { epoch, rev: null, applied: r.applied, skipped: r.skipped, rejected: 0 }; },
-      wipe: () => F.syncWipe(uid)
+      wipe: () => F.syncWipe(uid),
+      prune: (rids) => (F.syncPrune ? F.syncPrune(uid, rids) : Promise.resolve(0)) // (removes what no longer follows you, js/sync.js)
     };
   }
   async function startSync(keyBytes) { transport = makeTransport(user.uid, user.username); return PatOS.sync.useAccount(keyBytes, transport); }
@@ -22996,6 +23108,8 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
     if (offAnn) offAnn();
     offAnn = F.listenAnnouncement(showAnnouncement);
     loadVerified();
+    // the PatOS account always has its community, PatOS Official (made once; firestore.rules keeps its id and name for this account)
+    if (api.isSystem() && F.comEnsureOfficial) F.comEnsureOfficial({ uid: i.uid, username: i.username }).catch(() => {});
   }
   // config/system may be set while PatOS is open: look again now and then (one small read), no restart needed
   setInterval(async () => { const i = info(); if (!i || !F || state !== 'ok' || document.hidden) return; loadVerified(); try { F._sys = null; const s = await F.systemUid(); if (s && s !== PatOS.store.get('systemUid', '')) { PatOS.store.set('systemUid', s); emit(); PatOS.emit('chat'); } } catch (e) {} }, 60000);
@@ -23245,7 +23359,7 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
     notifState() {
       const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
-      if (!window.Notification) return ios && !standalone ? 'homescreen' : 'unsupported';
+      if (!window.Notification) return ios && !standalone && !PatOS.hw.nativeApp ? 'homescreen' : 'unsupported'; // (the PatOS app: Apple's web view has no web notifications)
       if (Notification.permission === 'denied') return 'denied';
       if (Notification.permission === 'default') return 'ask';
       return push.wanted() ? 'on' : 'off';
@@ -23645,7 +23759,7 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
         [user, pass, again].forEach((i) => i && i.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); }));
         go.onclick = submit;
         card.append(h('div', { class: 'acc-logo', html: PatOS.iconHTML('settings') }), h('h2', {}, mode === 'signup' ? T('Create your PatOS account') : T('Welcome back')), tabs,
-          h('p', { class: 'acc-sub' }, mode === 'signup' ? T('A username and a password. No email.') : T('Your files, notes and settings come back to this device.')),
+          h('p', { class: 'acc-sub' }, mode === 'signup' ? T('A username and a password. No email.') : T('Your files and what you made in your apps come back to this device.')),
           user, pass, again, mode === 'signup' ? h('p', { class: 'acc-fine' }, T('There’s no password reset. Pick one you’ll remember.')) : null,
           note, h('div', { class: 'acc-btns' }, h('button', { class: 'btn', disabled: busy, onclick: () => close(false) }, T('Cancel')), go));
         setTimeout(() => user.focus(), 40);
@@ -23702,16 +23816,16 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
 </script>
   <script type="patos/js">
 /* Setup: runs the first time PatOS starts.
-   hello → language → account (required: sign in or create one)
-     - sign in: the account's settings and files come down (language, name, look, wallpaper...), and setup ends
+   welcome → language → account (required: sign in or create one)
+     - sign in: the account's files, app data and General settings come down (name, language...) → look → wallpaper → done
+       (4.1: the look, wallpaper, Dock and desktop belong to each device, like a new phone, so they are chosen here)
      - create: name → look → wallpaper → done
    Where accounts can't work (the single-file PatOS, a page opened from a file), the account step is skipped. */
 (function () {
   'use strict';
   const { h, $ } = PatOS;
-  const HELLOS = ['Hello', 'Bonjour', 'Hola', 'Ciao', 'Hallo', 'Olá', 'こんにちは', '안녕하세요', 'Привет', 'مرحبا', '你好'];
   const NEW = ['hello', 'lang', 'account', 'name', 'look', 'wallpaper', 'done']; // (the dots: someone who signs in skips name to wallpaper)
-  let step = 'hello', el = null, helloTimer = 0;
+  let step = 'hello', el = null, helloTimer = 0, welcomeStop = null;
   const A = () => PatOS.account;
   const accountsWork = () => !!(A() && A().available());
 
@@ -23726,7 +23840,7 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
   }
   function finish() {
     PatOS.store.set('setupDone', true); PatOS.store.remove('setupStep');
-    clearInterval(helloTimer);
+    clearInterval(helloTimer); if (welcomeStop) { welcomeStop(); welcomeStop = null; }
     el.classList.remove('in'); setTimeout(() => el.remove(), 500);
     PatOS.sound.startup();
   }
@@ -23738,16 +23852,14 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
   const reloadAt = (s) => { PatOS.store.set('setupStep', s); PatOS._leaving = true; location.reload(); };
 
   function render() {
-    clearInterval(helloTimer);
+    clearInterval(helloTimer); if (welcomeStop) { welcomeStop(); welcomeStop = null; }
     const c = el.querySelector('.su-card'); c.innerHTML = '';
     const T = PatOS.t;
     const next = (label, fn) => h('button', { class: 'btn primary su-next', onclick: fn }, T(label || 'Continue'));
     const dots = h('div', { class: 'su-dots' }, ...NEW.map((s) => h('span', { class: s === step ? 'on' : '' })));
 
     if (step === 'hello') {
-      const hello = h('div', { class: 'su-hello' }, 'Hello');
-      let i = 0; helloTimer = setInterval(() => { i = (i + 1) % HELLOS.length; hello.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(-8px)' }], { duration: 300 }).onfinish = () => { hello.textContent = HELLOS[i]; hello.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 400 }); }; }, 1800);
-      c.append(hello, h('p', { class: 'su-sub' }, T('Welcome to PatOS')), next('Get Started', () => go('lang')), dots);
+      welcome(c, next, dots);
 
     } else if (step === 'lang') {
       const after = accountsWork() ? 'account' : 'name';
@@ -23793,6 +23905,31 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
     }
   }
 
+  /* ---------- Welcome / Bienvenue (4.1) ----------
+     "welcome", then "bienvenue", drawn in light inside the glass card (js/welcome.js, read only here: it is only ever needed
+     on a first start, so it stays out of start-up). */
+  let inkLoad = null;
+  function loadInk() {
+    if (PatOS.welcomeInk) return Promise.resolve(PatOS.welcomeInk);
+    if (!inkLoad) inkLoad = (async () => {
+      const tag = document.querySelector('script[type="patos/welcome"]'); const r = await fetch((tag && tag.getAttribute('src')) || 'js/welcome.js');
+      const sc = document.createElement('script'); sc.text = await r.text(); document.head.appendChild(sc); return PatOS.welcomeInk;
+    })().catch(() => { inkLoad = null; return null; });
+    return inkLoad;
+  }
+  function welcome(c, next, dots) {
+    const stage = h('div', { class: 'su-stage' });
+    const sub = h('p', { class: 'su-sub su-wsub', translate: 'no' }, PatOS.t('Welcome to PatOS')); // (each line is in its own language once drawing starts)
+    c.classList.add('su-welcome');
+    c.append(stage, h('div', { class: 'su-brand', translate: 'no' }, 'PatOS'), sub, next('Get Started', () => go('lang')), dots);
+    let stopped = false; welcomeStop = () => { stopped = true; };
+    loadInk().then((ink) => {
+      if (stopped || !ink || !stage.isConnected) return; // (no drawing: the card still welcomes, in words)
+      const stop = ink.mount(stage, sub, { still: !!(PatOS.settings.reduceMotion || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)), lang: PatOS.lang });
+      welcomeStop = stop;
+    });
+  }
+
   /* the account: required. Sign in (an account you have) or create one. */
   let mode = 'signup';
   function account(c, dots) {
@@ -23827,7 +23964,7 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
     [user, pass, again].forEach((i) => i && i.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); }));
     btn.onclick = submit;
     c.append(h('h1', {}, T('Your account')), tabs,
-      h('p', { class: 'su-sub' }, mode === 'signup' ? T('A username and a password. No email needed.') : T('Your settings and files come back to this device.')),
+      h('p', { class: 'su-sub' }, mode === 'signup' ? T('A username and a password. No email needed.') : T('Your files and what you made in your apps come back to this device.')),
       h('div', { class: 'su-form' }, user, pass, again),
       mode === 'signup' ? h('p', { class: 'su-fine' }, T('Remember your password: it can’t be reset.')) : null,
       note, btn, dots);
@@ -23841,8 +23978,8 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
     const lang0 = PatOS.settings.language;
     try { await Promise.race([PatOS.sync.now(), new Promise((r) => setTimeout(r, 25000))]); } catch (e) { /* offline or slow: it goes on later */ }
     PatOS.store.set('setupBack', true);
-    if (PatOS.settings.language !== lang0) { if (PatOS.setLanguage) PatOS.setLanguage(PatOS.settings.language); else return reloadAt('done'); } // (the account's language: at once, without restarting)
-    go('done');
+    if (PatOS.settings.language !== lang0) { if (PatOS.setLanguage) PatOS.setLanguage(PatOS.settings.language); else return reloadAt('look'); } // (the account's language: at once, without restarting)
+    go('look'); // (the look and the wallpaper belong to each device: they are chosen here, then done)
   }
 
   PatOS.setup = {
@@ -23860,11 +23997,103 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
 
 </script>
   <script type="patos/js">
+/* The Welcome of PatOS's first start (4.1, used by js/setup.js): "welcome", then "bienvenue", drawn one stroke at a time
+   like a tube of light inside the Liquid Glass card. Then it flows away along the same strokes and the other word is drawn,
+   until Get Started.
+   - The letters are PatOS's own: single strokes on a grid (baseline 100, x-height 60, ascender 30), round ends, no font and
+     no image, so they look the same on every device and work offline.
+   - Three layers make the tube: a soft glow, the colored glass (blue to violet to pink, the colours of PatOS's seal) and a
+     thin highlight along its upper edge; a bright tip rides the stroke being drawn.
+   - Reduce Motion: the words are shown whole and cross-fade. */
+(function () {
+  'use strict';
+  const GLYPH = {
+    w: (x) => [['M', x, 60, 'L', x + 13, 100, 'L', x + 26, 66, 'L', x + 39, 100, 'L', x + 52, 60], 52],
+    e: (x) => [['M', x + 3, 80, 'L', x + 40, 80, 'A', 20, 20, 0, 1, 0, x + 35.3, 92.9], 40],
+    l: (x) => [['M', x, 30, 'L', x, 90, 'Q', x, 100, x + 9, 100], 9],
+    c: (x) => [['M', x + 35.3, 67.1, 'A', 20, 20, 0, 1, 0, x + 35.3, 92.9], 36],
+    o: (x) => [['M', x + 20, 60, 'A', 20, 20, 0, 1, 0, x + 20.01, 60], 40],
+    m: (x) => [['M', x, 60, 'L', x, 100], ['M', x, 73, 'A', 13, 13, 0, 0, 1, x + 26, 73, 'L', x + 26, 100], ['M', x + 26, 73, 'A', 13, 13, 0, 0, 1, x + 52, 73, 'L', x + 52, 100], 52],
+    b: (x) => [['M', x, 30, 'L', x, 100], ['M', x, 80, 'A', 20, 20, 0, 1, 1, x + 40, 80, 'A', 20, 20, 0, 1, 1, x, 80], 40],
+    i: (x) => [['M', x, 60, 'L', x, 100], ['M', x, 43, 'L', x, 43.01], 0],
+    n: (x) => [['M', x, 60, 'L', x, 100], ['M', x, 76, 'A', 16, 16, 0, 0, 1, x + 32, 76, 'L', x + 32, 100], 32],
+    v: (x) => [['M', x, 60, 'L', x + 18, 100, 'L', x + 36, 60], 36],
+    u: (x) => [['M', x, 60, 'L', x, 84, 'A', 16, 16, 0, 0, 0, x + 32, 84], ['M', x + 32, 60, 'L', x + 32, 100], 32]
+  };
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const sv = (tag, attrs) => { const e = document.createElementNS(SVGNS, tag); Object.keys(attrs || {}).forEach((k) => e.setAttribute(k, attrs[k])); return e; };
+  function word(text) { // -> { strokes: ['d', ...], width }
+    let x = 0; const strokes = [];
+    [...text].forEach((ch, i) => { const g = GLYPH[ch](x); const w = g.pop(); g.forEach((cmd) => strokes.push(cmd.join(' '))); x += w + (i < text.length - 1 ? 15 : 0); });
+    return { strokes, width: x };
+  }
+  /* draws in `stage`, writes each word's line in `sub`; returns stop() */
+  function mount(stage, sub, opts) {
+    const still = !!opts.still;
+    const WORDS = opts.lang === 'fr' ? ['bienvenue', 'welcome'] : ['welcome', 'bienvenue'];
+    const W = Math.ceil(Math.max(...WORDS.map((w) => word(w).width))) + 24, svg = sv('svg', { class: 'su-ink', viewBox: '0 20 ' + W + ' 96', role: 'img', 'aria-label': 'Welcome · Bienvenue' });
+    const gid = 'suInk' + Math.random().toString(36).slice(2, 7);
+    const defs = sv('defs'); const grad = sv('linearGradient', { id: gid, gradientUnits: 'userSpaceOnUse', x1: '0', y1: '30', x2: String(W), y2: '100' });
+    [['0', '#5ac8fa'], ['.45', '#7d5cff'], ['1', '#ff4fa0']].forEach(([o, col]) => grad.appendChild(sv('stop', { offset: o, 'stop-color': col })));
+    defs.appendChild(grad); svg.appendChild(defs);
+    // three layers make the tube: a soft glow, the colored glass, and a thin highlight along its top edge
+    const glow = sv('g', { class: 'su-ink-glow', stroke: 'url(#' + gid + ')' }), body = sv('g', { class: 'su-ink-body', stroke: 'url(#' + gid + ')' }), shine = sv('g', { class: 'su-ink-shine' });
+    const tip = sv('circle', { class: 'su-ink-tip', r: '4.5', cx: '-20', cy: '-20' });
+    svg.append(glow, body, shine, tip);
+    stage.appendChild(svg);
+    const SUBS = { welcome: 'Welcome to PatOS', bienvenue: 'Bienvenue dans PatOS' };
+    let alive = true, n = 0, raf = 0; const timers = [];
+    const later = (fn, ms) => timers.push(setTimeout(() => alive && fn(), ms));
+    function lay(text) {
+      [glow, body, shine].forEach((g) => { g.innerHTML = ''; });
+      const wd = word(text), dx = (W - wd.width) / 2;
+      [glow, body, shine].forEach((g) => g.setAttribute('transform', 'translate(' + dx.toFixed(1) + ' 0)'));
+      tip.setAttribute('transform', 'translate(' + dx.toFixed(1) + ' 0)');
+      sub.textContent = SUBS[text]; sub.lang = text === 'welcome' ? 'en' : 'fr';
+      return wd.strokes.map((d) => { const ps = [glow, body, shine].map((g) => { const p = sv('path', { d, pathLength: '1' }); g.appendChild(p); return p; }); return { ps, len: ps[1].getTotalLength ? ps[1].getTotalLength() : 60 }; });
+    }
+    function draw(text) {
+      const strokes = lay(text);
+      sub.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 0.75, transform: 'none' }], { duration: 700, delay: 300, fill: 'both', easing: 'ease-out' });
+      if (still) { svg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, fill: 'both' }); later(() => { svg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: 'both' }); sub.animate([{ opacity: 0.75 }, { opacity: 0 }], { duration: 500, fill: 'both' }); later(nextWord, 520); }, 3200); return; }
+      svg.getAnimations && svg.getAnimations().forEach((a) => a.cancel());
+      const total = strokes.reduce((a, s) => a + s.len, 0), DUR = 2300; let t0 = 0; const plan = [];
+      strokes.forEach((s) => {
+        const d = Math.max(140, DUR * s.len / total);
+        s.ps.forEach((p) => { p.style.strokeDasharray = '1 2'; p.animate([{ strokeDashoffset: 1, opacity: 0 }, { strokeDashoffset: 0.99, opacity: 1, offset: 0.02 }, { strokeDashoffset: 0, opacity: 1 }], { duration: d, delay: t0, fill: 'both', easing: 'cubic-bezier(.45,.05,.35,1)' }); }); // (hidden until its turn: a round end would show as a dot)
+        plan.push({ p: s.ps[1], from: t0, d, len: s.len }); t0 += d + 40;
+      });
+      // the bright tip rides the stroke being drawn
+      const start = performance.now();
+      const ride = (now) => {
+        if (!alive) return; const t = now - start; const cur = plan.find((x) => t >= x.from && t < x.from + x.d);
+        if (cur) { const k = (t - cur.from) / cur.d, e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; const pt = cur.p.getPointAtLength(cur.len * e); tip.setAttribute('cx', pt.x.toFixed(2)); tip.setAttribute('cy', pt.y.toFixed(2)); tip.style.opacity = '1'; }
+        else tip.style.opacity = '0';
+        if (t < t0 + 60) raf = requestAnimationFrame(ride); else tip.style.opacity = '0';
+      };
+      raf = requestAnimationFrame(ride);
+      // hold, then the glass flows away along the same strokes (from where it started) and the next word comes
+      later(() => {
+        strokes.forEach((s, i) => s.ps.forEach((p) => p.animate([{ strokeDashoffset: 0, opacity: 1 }, { strokeDashoffset: -0.99, opacity: 1, offset: 0.97 }, { strokeDashoffset: -1, opacity: 0 }], { duration: 650, delay: i * 22, fill: 'both', easing: 'cubic-bezier(.55,0,.75,.2)' })));
+        sub.animate([{ opacity: 0.75 }, { opacity: 0, transform: 'translateY(-6px)' }], { duration: 450, fill: 'both' });
+        later(nextWord, 650 + strokes.length * 22 + 120);
+      }, t0 + 1700);
+    }
+    function nextWord() { n++; draw(WORDS[n % 2]); }
+    draw(WORDS[0]);
+    return () => { alive = false; cancelAnimationFrame(raf); timers.forEach(clearTimeout); };
+  }
+
+  PatOS.welcomeInk = { mount, word, GLYPH };
+})();
+
+</script>
+  <script type="patos/js">
 /* PatOS Terms of Use and Privacy Policy, and the screen that asks everyone to accept them.
    - Shown over everything (boot, lock screen, setup) until accepted, to new people and to everyone updating. Accept only works
      after reading to the end and ticking "I have read and agree"; Decline explains that PatOS can't be used without it.
-   - Acceptance is kept on this device (localStorage "patos-policy" = the version accepted; not a "patos:" key, which preload.js moves into the database and deletes). Changing VERSION asks
-     everyone again.
+   - Acceptance is kept on this device, in three places (see read() below: localStorage "patos-policy", PatOS.store
+     "policyAccepted" and a cookie), so it is asked again only when it was never accepted here or VERSION changed.
    - Settings has a small "Legal & Regulatory" link at the bottom of its sidebar (js/apps/settings.js) that shows the text.
    This text was written to describe what PatOS really does. It is not legal advice: have a lawyer review it before relying on it. */
 (function () {
@@ -23894,7 +24123,7 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
       ["12. What this policy covers", "This policy explains what information PatOS uses, where it goes, who can see it, how long it is kept, and what you can do about it. It covers PatOS everywhere you use it: the PatOS website, an installed copy, and the single-file copy. It does not cover websites and services of others that you open from PatOS, community apps made by others, or your browser and device, which have their own policies."],
       ["13. What stays on your device", "Almost everything you do in PatOS is stored only in your browser, on your device: • your files, folders and documents; • notes, calendar events, reminders, contacts, journal entries and flashcards; • settings, wallpapers, profiles, widgets and desktop configurations; • photos, music, videos and voice memos you add; • your passwords (encrypted whenever your browser allows it); • the Timeline of what you did, clipboard history and the Notification Center history; • your game scores and achievements. We do not collect any of this. It leaves your device only if you use a feature that sends it somewhere, as described below. Anyone who can use your browser on your device may be able to see it, so lock PatOS with a password if others use your device."],
       ["14. What we never do", "• We do not show ads. • We do not use third-party analytics, tracking cookies, fingerprinting or any tool that follows you around the web. PatOS’s own analytics, designed not to identify you, are off unless you turn them on (see “Share Analytics with PatOS”). • We do not sell, rent or trade your personal information. • We do not use your information to train AI, and nothing in PatOS uses an AI model. • We do not read your files, notes or documents. • We do not keep a history of where you are. • We do not ask for your real name, email address or phone number."],
-      ["15. Your PatOS account", "A PatOS account needs only a username and a password. Sign-in is provided by Google Firebase Authentication; your username is turned into an address that can never receive mail (username@patos.invalid). When you are signed in, your PatOS data (files, notes, calendar, settings, installed apps and the rest) is saved to your account in Google Firestore so it can follow you to your other devices. Before it leaves your device, it is encrypted with a key made from your password: Google and we see only encrypted data, plus an account record, times and sizes. Files larger than about 9 MB stay on the device where they are. Your username is visible to people you message, to members of Spaces and communities you join, and on leaderboards."],
+      ["15. Your PatOS account", "A PatOS account needs only a username and a password. Sign-in is provided by Google Firebase Authentication; your username is turned into an address that can never receive mail (username@patos.invalid). When you are signed in, your files and what you make in your apps (notes, calendar, reminders, contacts, installed apps and their data, game scores and the rest), and the settings of Settings › General (your name, language and clock), are saved to your account in Google Firestore so they can follow you to your other devices. Your other settings, such as the Dock, the desktop, the wallpaper, the look, Software Update and the keyboard, stay on each device. Before it leaves your device, it is encrypted with a key made from your password: Google and we see only encrypted data, plus an account record, times and sizes. Files larger than about 9 MB stay on the device where they are. Your username is visible to people you message, to members of Spaces and communities you join, and on leaderboards."],
       ["16. Messages", "When you use Messages, your conversations, the messages you send (including photos, voice messages, replies, reactions and game challenges) and your username are stored in Google Firestore, so that they reach the person you write to and appear on all of your devices. The database rules let only the two people in a conversation read it. Messages are not end-to-end encrypted: they are stored as plain text, so the owner of the PatOS Firebase project can see them in the Firebase console, and Google stores them on its servers. Do not send passwords, bank details or anything secret in Messages. When you unsend a message in its first 15 minutes, its content is removed from the stored message; it cannot remove what the other person has already seen, copied or received in a notification."],
       ["17. Notifications", "If you allow notifications, PatOS can show your device’s own notifications. For Messages to reach you when PatOS is in the background or closed, your browser gives PatOS an address at its push service (run by Google, Apple, Mozilla or Microsoft, depending on your browser). The PatOS server keeps that address, the keys your browser made for it, your account number and the conversations you muted on that device, and uses them only to send your message notifications. Each push contains the sender’s username, up to 140 characters of the message and the conversation it belongs to, encrypted for your device so the push service cannot read it."],
       ["18. Sync and PatDrop", "Sync with a code (without an account) and PatDrop encrypt everything on your device before it is sent to the PatOS server, with a key made from your code. The server stores only encrypted data, an account or room number made from the code, times and sizes, and cannot read your data. Anyone who has your code can read what it protects, so keep it private. PatDrop items are deleted from the server after 30 days."],
@@ -23942,7 +24171,7 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
       ["12. Ce que couvre cette politique", "Cette politique explique quels renseignements PatOS utilise, où ils vont, qui peut les voir, combien de temps ils sont conservés et ce que vous pouvez faire à leur sujet. Elle couvre PatOS partout où vous l’utilisez : le site web de PatOS, une copie installée et la copie en un seul fichier. Elle ne couvre pas les sites web et services d’autres entreprises que vous ouvrez à partir de PatOS, les apps de la communauté faites par d’autres, ni votre navigateur et votre appareil, qui ont leurs propres politiques."],
       ["13. Ce qui reste sur votre appareil", "Presque tout ce que vous faites dans PatOS est conservé seulement dans votre navigateur, sur votre appareil : • vos fichiers, dossiers et documents; • les notes, événements du calendrier, rappels, contacts, pages de journal et cartes mémoire; • les réglages, fonds d’écran, profils, widgets et configurations de bureau; • les photos, la musique, les vidéos et les mémos vocaux que vous ajoutez; • vos mots de passe (chiffrés chaque fois que votre navigateur le permet); • l’Historique de ce que vous avez fait, l’historique du presse-papiers et celui du Centre de notifications; • vos scores et succès de jeu. Nous ne recueillons rien de cela. Ces données ne quittent votre appareil que si vous utilisez une fonction qui les envoie ailleurs, comme décrit ci-dessous. Toute personne qui peut utiliser votre navigateur sur votre appareil pourrait les voir : verrouillez PatOS avec un mot de passe si d’autres utilisent votre appareil."],
       ["14. Ce que nous ne faisons jamais", "• Nous n’affichons pas de publicité. • Nous n’utilisons aucun outil d’analyse de tiers, aucun témoin de suivi, aucune empreinte numérique ni aucun outil qui vous suit sur le web. Les statistiques propres à PatOS, conçues pour ne pas vous identifier, sont désactivées sauf si vous les activez (voir « Partager les statistiques avec PatOS »). • Nous ne vendons, ne louons et n’échangeons pas vos renseignements personnels. • Nous n’utilisons pas vos renseignements pour entraîner une IA, et rien dans PatOS n’utilise de modèle d’IA. • Nous ne lisons pas vos fichiers, vos notes ni vos documents. • Nous ne gardons pas d’historique de l’endroit où vous êtes. • Nous ne demandons ni votre vrai nom, ni votre adresse courriel, ni votre numéro de téléphone."],
-      ["15. Votre compte PatOS", "Un compte PatOS ne demande qu’un nom d’utilisateur et un mot de passe. La connexion est assurée par Google Firebase Authentication; votre nom d’utilisateur est transformé en une adresse qui ne peut jamais recevoir de courriel (nom@patos.invalid). Quand vous êtes connecté, vos données PatOS (fichiers, notes, calendrier, réglages, apps installées et le reste) sont enregistrées dans votre compte dans Google Firestore pour vous suivre sur vos autres appareils. Avant de quitter votre appareil, elles sont chiffrées avec une clé tirée de votre mot de passe : Google et nous ne voyons que des données chiffrées, une fiche de compte, des dates et des tailles. Les fichiers de plus d’environ 9 Mo restent sur l’appareil où ils se trouvent. Votre nom d’utilisateur est visible par les personnes à qui vous écrivez, par les membres des Espaces et communautés auxquels vous participez, et dans les classements."],
+      ["15. Votre compte PatOS", "Un compte PatOS ne demande qu’un nom d’utilisateur et un mot de passe. La connexion est assurée par Google Firebase Authentication; votre nom d’utilisateur est transformé en une adresse qui ne peut jamais recevoir de courriel (nom@patos.invalid). Quand vous êtes connecté, vos fichiers et ce que vous faites dans vos apps (notes, calendrier, rappels, contacts, apps installées et leurs données, scores de jeux et le reste), ainsi que les réglages de Réglages › Général (votre nom, la langue et l’horloge), sont enregistrés dans votre compte dans Google Firestore pour vous suivre sur vos autres appareils. Vos autres réglages, comme le Dock, le bureau, le fond d’écran, l’apparence, la Mise à jour logicielle et le clavier, restent sur chaque appareil. Avant de quitter votre appareil, elles sont chiffrées avec une clé tirée de votre mot de passe : Google et nous ne voyons que des données chiffrées, une fiche de compte, des dates et des tailles. Les fichiers de plus d’environ 9 Mo restent sur l’appareil où ils se trouvent. Votre nom d’utilisateur est visible par les personnes à qui vous écrivez, par les membres des Espaces et communautés auxquels vous participez, et dans les classements."],
       ["16. Messages", "Quand vous utilisez Messages, vos conversations, les messages que vous envoyez (y compris les photos, messages vocaux, réponses, réactions et défis de jeu) et votre nom d’utilisateur sont conservés dans Google Firestore, pour parvenir à la personne à qui vous écrivez et s’afficher sur tous vos appareils. Les règles de la base de données ne permettent qu’aux deux personnes d’une conversation de la lire. Les messages ne sont pas chiffrés de bout en bout : ils sont conservés en texte clair, donc le propriétaire du projet Firebase de PatOS peut les voir dans la console Firebase, et Google les conserve sur ses serveurs. N’envoyez pas de mots de passe, de renseignements bancaires ni rien de secret dans Messages. Quand vous annulez l’envoi d’un message dans ses 15 premières minutes, son contenu est retiré du message conservé; cela ne peut pas retirer ce que l’autre personne a déjà vu, copié ou reçu dans une notification."],
       ["17. Notifications", "Si vous permettez les notifications, PatOS peut afficher les notifications de votre appareil. Pour que Messages vous joigne quand PatOS est en arrière-plan ou fermé, votre navigateur donne à PatOS une adresse auprès de son service de notifications (exploité par Google, Apple, Mozilla ou Microsoft, selon votre navigateur). Le serveur de PatOS garde cette adresse, les clés créées par votre navigateur, votre numéro de compte et les conversations mises en sourdine sur cet appareil, et ne s’en sert que pour envoyer les notifications de vos messages. Chaque notification contient le nom d’utilisateur de l’expéditeur, jusqu’à 140 caractères du message et la conversation à laquelle elle appartient, chiffrés pour votre appareil afin que le service de notifications ne puisse pas les lire."],
       ["18. Synchronisation et PatDrop", "La synchronisation par code (sans compte) et PatDrop chiffrent tout sur votre appareil avant l’envoi au serveur de PatOS, avec une clé tirée de votre code. Le serveur ne conserve que des données chiffrées, un numéro de compte ou de salle tiré du code, des dates et des tailles, et ne peut pas lire vos données. Toute personne qui a votre code peut lire ce qu’il protège : gardez-le secret. Les éléments PatDrop sont supprimés du serveur après 30 jours."],
@@ -23970,8 +24199,29 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
   };
   const L = () => (PatOS.lang === 'fr' ? FR : EN);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
-  const accepted = () => { const v = read(); return !!(v && (v === VERSION || v.version === VERSION)); };
+  /* (4.1) where the acceptance is kept: three places, so it survives one of them being lost. In the PatOS app (WKWebView),
+     localStorage is written to disk lazily and was lost when the app quit soon after, so the Terms came back at every launch.
+     - localStorage "patos-policy";
+     - PatOS's own database (IndexedDB, PatOS.store "policyAccepted": a device-only key, never synced, js/sync.js);
+     - a first-party cookie for this site only (two years, no server reads it).
+     The newest of the three counts, and the others are written again from it. A new VERSION still asks everyone once. */
+  const STORE_KEY = 'policyAccepted', COOKIE = 'patos_policy';
+  const parse = (x) => { try { const v = typeof x === 'string' ? JSON.parse(x) : x; return v && typeof v === 'object' && v.version ? v : typeof v === 'string' ? { version: v, at: 0 } : null; } catch (e) { return null; } };
+  const fromCookie = () => { const m = /(?:^|;\s*)patos_policy=([^;]*)/.exec(document.cookie || ''); return m ? parse(decodeURIComponent(m[1])) : null; };
+  const fromStore = () => { try { return PatOS.store ? parse(PatOS.store.get(STORE_KEY, null)) : null; } catch (e) { return null; } };
+  const fromLocal = () => { try { return parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
+  function write(v) {
+    const json = JSON.stringify(v);
+    try { localStorage.setItem(KEY, json); } catch (e) {}
+    try { if (PatOS.store) PatOS.store.set(STORE_KEY, v); } catch (e) {}
+    try { document.cookie = COOKIE + '=' + encodeURIComponent(json) + '; max-age=' + (2 * 365 * 86400) + '; path=/; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : ''); } catch (e) {}
+  }
+  const read = () => [fromLocal(), fromStore(), fromCookie()].filter(Boolean).sort((a, b) => (b.version === VERSION) - (a.version === VERSION) || (b.at || 0) - (a.at || 0))[0] || null;
+  const accepted = () => {
+    const v = read(); const ok = !!(v && v.version === VERSION);
+    if (ok) { const l = fromLocal(), st = fromStore(), c = fromCookie(); if (!(l && l.version === VERSION && st && st.version === VERSION && c && c.version === VERSION)) write(v); } // (one place lost it: heal it)
+    return ok;
+  };
 
   /* the text, as HTML (used by the gate and by Settings) */
   function html() {
@@ -24001,7 +24251,7 @@ PatOS.build = {"channel":"beta","version":"4.1.0","beta":8};
     text.addEventListener('scroll', check, { passive: true }); box.addEventListener('change', check); setTimeout(check, 50);
     ok.onclick = () => {
       if (ok.disabled) return;
-      localStorage.setItem(KEY, JSON.stringify({ version: VERSION, at: Date.now() }));
+      write({ version: VERSION, at: Date.now() });
       g.classList.add('lg-out'); setTimeout(() => g.remove(), 260);
     };
     g.querySelector('.lg-decline').onclick = () => {
@@ -30803,6 +31053,7 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
             const label = A.status().state === 'reauth' ? T('Your sign-in expired. Sign in again to keep saving.') : st.state === 'syncing' ? T('Saving…') : st.state === 'offline' || st.offline ? T('Offline. Your changes are safe and will be saved when you’re back online.') : st.error ? T('Saving had a problem. PatOS will try again.') : st.last ? T('Everything is saved') + ' · ' + (PatOS.backup ? PatOS.backup.when(st.last) : '') : T('Not saved yet');
             const now = h('button', { class: 'btn' }, T('Save Now')); now.onclick = async () => { now.disabled = true; try { await PatOS.sync.now(); } finally { now.disabled = false; } };
             out.appendChild(group(row(T('Signed in as'), h('span', { class: 'st-val' }, A.display(i.uid, i.username), A.isSystem() ? PatOS.systemBadge(14) : null)), row(T('Status'), now, label), row(T('Saved in your account'), h('span', { class: 'st-val' }, st.items + ' ' + T('items')), st.stay ? st.stay + ' ' + T('big files (videos and recordings) stay on this device only.') : '')));
+            out.appendChild(h('div', { class: 'bk-empty' }, T('Your files, what you make in your apps and the General settings follow you to your other devices. The Dock, the desktop, the wallpaper, the look and the other settings stay on each device.')));
             // the PatOS account: the system account once its id is in config/system (Firebase console). Until then, how.
             if (A.isSystem()) out.appendChild(h('div', { class: 'su-card su-release' }, h('div', { class: 'su-chead' }, h('b', {}, T('PatOS system account')), PatOS.systemBadge(16)), h('p', { class: 'su-small' }, T('This is the PatOS account. It can message everyone, ban accounts and release versions.'))));
             else if (i.username === 'patos') {
@@ -42162,13 +42413,67 @@ PatOS.sendWithPatDrop = async function (paths) {
   function until(t) { const d = (ms(t) - Date.now()) / 864e5; const fr = PatOS.lang === 'fr'; if (d < 0) return T('Ended'); if (d < 1) { const hh = Math.max(1, Math.round(d * 24)); return fr ? 'encore ' + hh + ' h' : hh + ' h left'; } const n = Math.round(d); return fr ? 'encore ' + n + ' jour' + (n > 1 ? 's' : '') : n + ' day' + (n > 1 ? 's' : '') + ' left'; }
   // a colour that belongs to a name (communities and people keep theirs)
   const hue = (s) => { let x = 0; for (const c of String(s || '')) x = (x * 31 + c.charCodeAt(0)) % 360; return x; };
-  const avatar = (name, cls) => h('span', { class: 'cm-av' + (cls ? ' ' + cls : ''), style: { '--h': hue(name) }, 'aria-hidden': 'true' }, String(name || '?').replace(/^@/, '').charAt(0).toUpperCase()); // (a flat, muted colour that belongs to the name)
+  const avatar = (name, cls, sys) => h('span', { class: 'cm-av' + (cls ? ' ' + cls : '') + (sys ? ' sys' : ''), style: { '--h': hue(name) }, 'aria-hidden': 'true' }, sys ? 'P' : String(name || '?').replace(/^@/, '').charAt(0).toUpperCase()); // (a flat, muted colour that belongs to the name; PatOS's own in its colours)
   const KINDS = { post: 'Post', announcement: 'Announcement', event: 'Event', showcase: 'Showcase', challenge: 'Challenge', entry: 'Entry' };
   const ROLE = { owner: 'Owner', mod: 'Moderator', member: 'Member', pending: 'Asked to join' };
   const ATTACH = { desk: ['Desktop', 'desk', 'A whole desktop: look, Dock and widgets', 'Try this desktop'], gallery: ['Gallery', 'gallery', 'Pictures and notes, arranged', 'Import the gallery'], widget: ['Widget', 'widget', 'A widget made in Studio', 'Add the widget'] };
   const JOINED = 'commonsJoined';
   const joined = () => PatOS.store.get(JOINED, []) || [];
   const setJoined = (l) => PatOS.store.set(JOINED, [...new Set(l)].slice(0, 50));
+
+  /* ---------- who is who (4.1) ----------
+     The system account is shown as @PatOS with its seal, people PatOS verified get the blue one. Being PatOS is the uid in
+     config/system (js/account.js), never the name, and PatOS Official is the community whose id only that account may use
+     (firestore.rules), so neither can be imitated. */
+  const OFFICIAL = 'patos-official';
+  const ACC = () => PatOS.account;
+  const isSys = (uid) => !!(uid && ACC() && ACC().isSystem && ACC().isSystem(uid));
+  const isVer = (uid) => !!(uid && ACC() && ACC().isVerified && ACC().isVerified(uid));
+  const plain = (uid, name) => (isSys(uid) ? 'PatOS' : String(name || '?')); // (in "Block @…")
+  const handle = (uid, name) => '@' + plain(uid, name);
+  const seal = (uid) => (isSys(uid) ? PatOS.systemBadge(14) : isVer(uid) ? PatOS.systemBadge(14, 'verified') : null);
+  const nameOf = (uid, name) => [handle(uid, name), seal(uid)];
+  const isOfficial = (c) => !!c && (c.id === OFFICIAL || c.cid === OFFICIAL);
+  const comLabel = (c, name) => [name || c.name || c.cname, isOfficial(c) ? PatOS.systemBadge(15) : null];
+
+  /* ---------- what comes first (4.1) ----------
+     Written rules, no model, the same on every device:
+     - a post: how many people follow its author counts the most (4 × ln(1 + followers)), then its likes (2 × ln(1 + likes)) and
+       the size of its community; people you follow, PatOS and verified people come up; announcements, events this week and
+       open challenges a little more. All of it fades with age like gravity: ÷ (hours + 2)^1.4. The same person's posts count
+       30% less each time they come again, so one author can't fill the page; a post you just made is shown first.
+     - a community (Discover): PatOS Official first, then its members count the most (6 × ln(1 + members)), shared tags with the
+       communities you are in, a lift for new ones (this week), and a little less for ones you are already in. */
+  const RANK = {
+    post(p, x, now) {
+      const age = Math.max(0, (now - ms(p.at)) / 36e5);
+      let base = 1 + 4 * Math.log1p(x.followers || 0) + 2 * Math.log1p(x.likes || 0) + Math.log1p(x.members || 0);
+      if (x.following) base += 3;
+      if (x.system) base += 8; else if (x.verified) base += 2;
+      if (p.kind === 'announcement') base *= 1.5;
+      else if (p.kind === 'event' && ms(p.eventAt) > now && ms(p.eventAt) - now < 7 * 864e5) base *= 1.3;
+      else if (p.kind === 'challenge' && ms(p.endsAt) > now) base *= 1.2;
+      return base / Math.pow(age + 2, 1.4) + (x.mine && age < 0.25 ? 1e6 : 0);
+    },
+    community(c, x) {
+      if (x.official) return 1e9;
+      return 1 + 6 * Math.log1p(x.members || 0) + 2 * (x.sharedTags || 0) + (x.ageDays < 7 ? 2 : 0) - (x.joined ? 3 : 0);
+    },
+    // [{ item, s }] best first, each further item of the same key counting 30% less
+    diversify(list, keyOf) {
+      const sorted = list.slice().sort((a, b) => b.s - a.s); const seen = new Map();
+      return sorted.map((it) => { const k = keyOf(it.item); const n = seen.get(k) || 0; seen.set(k, n + 1); return { item: it.item, s: it.s * Math.pow(0.7, n) }; }).sort((a, b) => b.s - a.s);
+    }
+  };
+  PatOS.commonsRank = RANK; // (for the tests)
+  /* the numbers the ranking reads: counted by the database (one small read each), kept 10 minutes */
+  const COUNTS = { members: new Map(), followers: new Map(), likes: new Map() }; const asking = new Set();
+  function count(kind, key, ask, then) {
+    const hit = COUNTS[kind].get(key); if (hit && Date.now() - hit.t < 6e5) return hit.v;
+    const id = kind + ':' + key;
+    if (!asking.has(id)) { asking.add(id); ask().then((v) => { COUNTS[kind].set(key, { v: +v || 0, t: Date.now() }); }, () => { COUNTS[kind].set(key, { v: hit ? hit.v : 0, t: Date.now() }); }).finally(() => { asking.delete(id); then(); }); }
+    return hit ? hit.v : undefined;
+  }
 
   PatOS.registerApp({
     id: 'commons', name: 'PatOS Commons', icon: 'commons', width: 1120, height: 720, minWidth: 420, minHeight: 400, category: 'Apps', keywords: 'commons community communities social posts events showcase challenge follow communauté',
@@ -42177,6 +42482,9 @@ PatOS.sendWithPatDrop = async function (paths) {
       let F = null; const me = () => (PatOS.account && PatOS.account.signedIn() ? (() => { const i = PatOS.account.info(); return { uid: i.uid, username: i.username }; })() : null);
       let view = { kind: 'home' }, mine = [], found = [], blocked = new Set(), offs = [], posts = [], members = [], com = null, tagFilter = '';
       const homePosts = new Map(); // community id → its posts (Home)
+      let following = new Set(), homeMode = PatOS.store.get('commonsHomeMode', 'top') === 'latest' ? 'latest' : 'top', dPaint = null;
+      // new counts came in: Home is drawn again; Discover only repaints its list (what you are typing in its search stays)
+      const recount = PatOS.debounce(() => { if (view.kind === 'home') drawMain(); else if (view.kind === 'discover' && dPaint) dPaint(); }, 250);
       const keep = { composer: null, key: '', entries: new Map() };
       const side = h('nav', { class: 'cm-side ui-side', 'aria-label': T('Commons') }), main = h('div', { class: 'cm-main' });
       win.body.appendChild(h('div', { class: 'cm' }, side, main));
@@ -42194,6 +42502,9 @@ PatOS.sendWithPatDrop = async function (paths) {
         const [m, b] = await Promise.all([F.comMany(me(), asked).catch(() => null), F.blocked(me()).catch(() => [])]);
         if (m) { const meanwhile = mine.filter((c) => !m.some((x) => x.id === c.id)); mine = m.filter((c) => c.myRole).concat(meanwhile); setJoined(joined().filter((id) => !asked.includes(id) || mine.some((c) => c.id === id))); } // (forgets only the ones checked and no longer yours; one joined meanwhile stays)
         blocked = new Set(b);
+        F.follows(me().uid).then((f) => { following = new Set(f.following || []); if (view.kind === 'home') drawMain(); }).catch(() => {});
+        // the PatOS account always has its community (made the first time, here or at sign-in: js/account.js)
+        if (isSys(me().uid) && F.comEnsureOfficial) { const id = await F.comEnsureOfficial(me()).catch(() => null); if (id && !mine.some((c) => c.id === id)) { mine.unshift({ id, name: 'PatOS Official', visibility: 'public', myRole: 'owner' }); setJoined(joined().concat([id])); } }
         if (args.cid) openCom(args.cid); else if (mine.length) home(); else discover();
       }
 
@@ -42206,11 +42517,11 @@ PatOS.sendWithPatDrop = async function (paths) {
           item(T('Home'), view.kind === 'home', home, ic('home')),
           item(T('Discover'), view.kind === 'discover', discover, ic('compass')),
           h('h4', { class: 'ui-sh cm-shead' }, h('span', {}, T('Communities')), h('button', { class: 'cm-sadd', title: T('New Community'), 'aria-label': T('New Community'), onclick: newCom, html: I.plus })));
-        mine.forEach((c) => side.appendChild(item(c.name, view.kind === 'com' && view.cid === c.id, () => openCom(c.id), avatar(c.name, 'av-xs sq'),
+        mine.forEach((c) => side.appendChild(item(comLabel(c), view.kind === 'com' && view.cid === c.id, () => openCom(c.id), avatar(c.name, 'av-xs sq', isOfficial(c)),
           c.myRole === 'pending' ? h('small', {}, T('asked')) : c.visibility === 'private' ? ic('lock', 'cm-faint') : null)));
         if (!mine.length) side.appendChild(h('p', { class: 'cm-sidehint' }, T('Join one from Discover, or make your own.')));
         side.appendChild(h('div', { class: 'cm-sfill' }));
-        side.appendChild(item('@' + me().username, view.kind === 'profile' && view.uid === me().uid, () => openProfile(me().uid, me().username), avatar(me().username, 'av-xs')));
+        side.appendChild(item(nameOf(me().uid, me().username), view.kind === 'profile' && view.uid === me().uid, () => openProfile(me().uid, me().username), avatar(me().username, 'av-xs', isSys(me().uid))));
       }
       function draw() { drawSide(); drawMain(); }
       function drawMain() {
@@ -42229,19 +42540,42 @@ PatOS.sendWithPatDrop = async function (paths) {
         stop(); view = { kind: 'home' }; homePosts.clear(); main.scrollTop = 0; draw();
         mine.filter((c) => c.myRole && c.myRole !== 'pending').slice(0, 8).forEach((c) => offs.push(F.comPostsListen(c.id, (l) => { homePosts.set(c.id, l.map((p) => Object.assign({ cid: c.id, cname: c.name }, p))); if (view.kind === 'home') drawMain(); }, () => {})));
       }
+      /* For You: ranked (RANK.post above); Latest: newest first */
+      function ranked(list) {
+        const now = Date.now();
+        const scored = list.map((x) => ({ item: x, s: RANK.post(x, {
+          followers: count('followers', x.by, () => F.followerCount(x.by), recount), likes: count('likes', x.cid + '/' + x.id, () => F.comLikeCount(x.cid, x.id), recount),
+          members: count('members', x.cid, () => F.comMemberCount(x.cid), recount), following: following.has(x.by), system: isSys(x.by), verified: isVer(x.by),
+          mine: me() && x.by === me().uid }, now) }));
+        return RANK.diversify(scored, (x) => x.by).map((r) => r.item);
+      }
       function homeView() {
-        const all = [...homePosts.values()].flat().filter((p) => !blocked.has(p.by)).sort((a, b) => ms(b.at) - ms(a.at)).slice(0, 60);
-        const p = page(head(T('Home'), T('What’s new in your communities.')));
+        const fresh = [...homePosts.values()].flat().filter((p) => !blocked.has(p.by)).sort((a, b) => ms(b.at) - ms(a.at)).slice(0, 80); // (the newest 80 are ranked: a few small counts each, kept 10 minutes)
+        const all = homeMode === 'top' ? ranked(fresh).slice(0, 60) : fresh.slice(0, 60);
+        const modeSeg = PatOS.ui.segmented([['top', T('For You')], ['latest', T('Latest')]], homeMode, (v) => { homeMode = v; PatOS.store.set('commonsHomeMode', v); drawMain(); });
+        const p = page(head(T('Home'), T('What’s new in your communities.'), modeSeg));
         if (!mine.some((c) => c.myRole && c.myRole !== 'pending')) { p.appendChild(empty('Nothing here yet', 'Join communities to see their posts here.', ['Discover communities', discover])); return; }
         const upcoming = all.filter((x) => x.kind === 'event' && ms(x.eventAt) > Date.now()).sort((a, b) => ms(a.eventAt) - ms(b.eventAt)).slice(0, 3);
-        if (upcoming.length) p.append(h('h3', { class: 'ui-section' }, T('Coming up')), PatOS.ui.group(upcoming.map((e) => h('button', { class: 'ui-row link cm-evrow', onclick: () => openCom(e.cid, 'events') }, dateTile(e.eventAt), h('span', { class: 'ui-row-l' }, h('span', {}, e.title), h('small', {}, e.cname + ' · ' + when(e.eventAt))), h('span', { 'aria-hidden': 'true' }, '›')))));
+        if (upcoming.length) p.append(h('h3', { class: 'ui-section' }, T('Coming up')), PatOS.ui.group(upcoming.map((e) => h('button', { class: 'ui-row link cm-evrow', onclick: () => openCom(e.cid, 'events') }, dateTile(e.eventAt), h('span', { class: 'ui-row-l' }, h('span', {}, e.title), h('small', {}, comLabel(e, e.cname), ' · ' + when(e.eventAt))), h('span', { 'aria-hidden': 'true' }, '›')))));
         if (!all.length) { p.appendChild(empty('All quiet', 'No posts in your communities yet. Say hello!')); return; }
-        p.appendChild(h('h3', { class: 'ui-section' }, T('Latest')));
+        p.appendChild(h('h3', { class: 'ui-section' }, homeMode === 'top' ? T('Top posts') : T('Latest')));
         p.appendChild(h('div', { class: 'cm-feed' }, ...all.map((x) => postRow(x, { showCom: true }))));
       }
 
       /* ---------- Discover ---------- */
-      async function discover() { stop(); view = { kind: 'discover' }; main.scrollTop = 0; draw(); found = await F.comPublic(100).catch(() => []); found.sort((a, b) => ms(b.at) - ms(a.at)); if (view.kind === 'discover') drawMain(); }
+      async function discover() {
+        stop(); view = { kind: 'discover' }; main.scrollTop = 0; draw();
+        const [l, off] = await Promise.all([F.comPublic(100).catch(() => []), F.comGet(OFFICIAL).catch(() => null)]);
+        found = l; if (off && off.visibility === 'public' && !found.some((c) => c.id === OFFICIAL)) found.unshift(off); // (PatOS Official is always there)
+        if (view.kind === 'discover') drawMain();
+      }
+      // Discover's order (RANK.community above)
+      function rankComs(list) {
+        const myTags = new Set(mine.flatMap((c) => c.tags || []).concat(found.filter((c) => mine.some((m) => m.id === c.id)).flatMap((c) => c.tags || [])));
+        return list.map((c) => ({ c, s: RANK.community(c, { official: isOfficial(c), members: count('members', c.id, () => F.comMemberCount(c.id), recount),
+          sharedTags: (c.tags || []).filter((t) => myTags.has(t)).length, ageDays: (Date.now() - ms(c.at)) / 864e5, joined: mine.some((m) => m.id === c.id) }) }))
+          .sort((a, b) => b.s - a.s || ms(b.c.at) - ms(a.c.at)).map((x) => x.c);
+      }
       function discoverView() {
         const list = h('div', { class: 'ui-group cm-dlist' });
         const search = PatOS.ui.search({ placeholder: 'Search communities', onInput: (v) => paint(v) });
@@ -42249,11 +42583,12 @@ PatOS.sendWithPatDrop = async function (paths) {
         const seg = tags.length ? PatOS.ui.segmented([['', T('All')], ...tags.map((t) => [t, '#' + t])], tagFilter, (v) => { tagFilter = v; paint(search.querySelector('input').value); }) : null;
         const paint = (q) => {
           list.innerHTML = ''; const w = String(q || '').trim().toLowerCase();
-          const l = found.filter((c) => (!tagFilter || (c.tags || []).includes(tagFilter)) && (!w || (c.name + ' ' + c.about + ' ' + (c.tags || []).join(' ')).toLowerCase().includes(w)));
+          const l = rankComs(found).filter((c) => (!tagFilter || (c.tags || []).includes(tagFilter)) && (!w || (c.name + ' ' + c.about + ' ' + (c.tags || []).join(' ')).toLowerCase().includes(w)));
           l.forEach((c) => list.appendChild(comRow(c)));
           list.hidden = !l.length; emptyBox.innerHTML = ''; if (!l.length) emptyBox.appendChild(found.length ? empty('Nothing matches.', '') : empty('No public communities yet', 'Make the first one!', ['New Community', newCom]));
         };
         const emptyBox = h('div', {});
+        dPaint = () => { if (list.isConnected) paint(search.querySelector('input').value); };
         page(head(T('Discover'), T('Find communities of PatOS people, or start your own.'), h('button', { class: 'btn primary', onclick: newCom }, T('New Community'))),
           h('div', { class: 'cm-tools' }, search, seg), list, emptyBox);
         paint('');
@@ -42261,8 +42596,9 @@ PatOS.sendWithPatDrop = async function (paths) {
       function comRow(c) {
         const mineC = mine.find((m) => m.id === c.id);
         return h('div', { class: 'ui-row cm-crow', role: 'button', tabindex: 0, 'data-cid': c.id, onclick: () => openCom(c.id), onkeydown: (e) => { if (e.key === 'Enter') openCom(c.id); } },
-          avatar(c.name, 'av-md sq'),
-          h('span', { class: 'ui-row-l' }, h('span', { class: 'cm-cname' }, c.name, c.visibility === 'private' ? ic('lock', 'cm-faint') : null), h('small', {}, c.about || T('No description yet.')),
+          avatar(c.name, 'av-md sq', isOfficial(c)),
+          h('span', { class: 'ui-row-l' }, h('span', { class: 'cm-cname' }, comLabel(c), c.visibility === 'private' ? ic('lock', 'cm-faint') : null), h('small', {}, c.about || T('No description yet.')),
+            (() => { const n = (COUNTS.members.get(c.id) || {}).v; return n != null ? h('small', { class: 'cm-faint cm-mcount' }, n + ' ' + T(n === 1 ? 'member' : 'members')) : null; })(),
             (c.tags || []).length ? h('small', { class: 'cm-tags' }, (c.tags || []).slice(0, 3).map((t) => '#' + t).join('  ')) : null),
           mineC ? h('small', { class: 'cm-faint' }, mineC.myRole === 'pending' ? T('Asked') : T('Joined'))
             : h('button', { class: 'btn', onclick: (e) => { e.stopPropagation(); joinCom(c); } }, c.visibility === 'public' ? T('Join') : T('Ask to join')));
@@ -42311,7 +42647,7 @@ PatOS.sendWithPatDrop = async function (paths) {
         const meta = [T(com.visibility === 'private' ? 'Private' : 'Public'), count + ' ' + T(count === 1 ? 'member' : 'members')].concat(role && role !== 'pending' ? [T(ROLE[role])] : []).join(' · ');
         const tabs = [['posts', 'Posts'], ['events', 'Events'], ['showcases', 'Showcases'], ['challenges', 'Challenges'], ['members', 'Members']].concat(isMod() ? [['mod', 'Moderation']] : []);
         const p = h('div', { class: 'cm-page wide' }); main.appendChild(p);
-        p.appendChild(h('header', { class: 'cm-head com' }, avatar(com.name, 'av-lg sq'), h('div', { class: 'cm-htxt' }, h('h1', {}, com.name), h('p', {}, meta)), action));
+        p.appendChild(h('header', { class: 'cm-head com' }, avatar(com.name, 'av-lg sq', isOfficial(com)), h('div', { class: 'cm-htxt' }, h('h1', {}, comLabel(com)), h('p', {}, meta)), action));
         p.appendChild(h('div', { class: 'cm-tabsrow' }, PatOS.ui.segmented(tabs.map(([k, l]) => [k, T(l) + (k === 'members' && isMod() && members.some((m) => m.role === 'pending') ? ' •' : '')]), view.tab, (k) => { view.tab = k; drawMain(); })));
         const cols = h('div', { class: 'cm-cols' }); const feed = h('div', { class: 'cm-col' }); cols.append(feed, rail()); p.appendChild(cols);
         if (role === 'pending') feed.appendChild(h('p', { class: 'cm-note' }, T('You asked to join. A moderator will let you in.')));
@@ -42334,7 +42670,7 @@ PatOS.sendWithPatDrop = async function (paths) {
           h('h3', { class: 'ui-section' }, T('About')), h('p', { class: 'cm-about' }, com.about || T('No description yet.')),
           (com.tags || []).length ? h('p', { class: 'cm-tags' }, com.tags.map((t) => '#' + t).join('  ')) : null,
           people.length ? h('h3', { class: 'ui-section' }, T('Members') + ' · ' + people.length) : null,
-          people.length ? h('div', { class: 'cm-faces' }, ...people.slice(0, 16).map((m) => h('button', { class: 'cm-face', title: '@' + m.name, 'aria-label': '@' + m.name, onclick: () => openProfile(m.id, m.name) }, avatar(m.name, 'av-xs')))) : null,
+          people.length ? h('div', { class: 'cm-faces' }, ...people.slice(0, 16).map((m) => h('button', { class: 'cm-face', title: handle(m.id, m.name), 'aria-label': handle(m.id, m.name), onclick: () => openProfile(m.id, m.name) }, avatar(m.name, 'av-xs', isSys(m.id))))) : null,
           up.length ? h('h3', { class: 'ui-section' }, T('Coming up')) : null,
           ...up.map((e) => h('div', { class: 'cm-railrow' }, dateTile(e.eventAt), h('span', {}, h('b', {}, e.title), h('small', {}, when(e.eventAt))))),
           open.length ? h('h3', { class: 'ui-section' }, T('Open challenges')) : null,
@@ -42391,10 +42727,10 @@ PatOS.sendWithPatDrop = async function (paths) {
         let liked = false, n = 0;
         const likeBtn = h('button', { class: 'cm-act like', 'aria-label': T('Like'), 'aria-pressed': 'false', disabled: (!opts.showCom && !isMember()) || undefined, onclick: async () => { const on = !liked; if (await guard(() => F.comLike(me(), cid, p.id, on)) !== null) { liked = on; n += on ? 1 : -1; paintLikes(); } } }, ic('heart'), h('span', {}));
         const paintLikes = () => { likeBtn.classList.toggle('on', liked); likeBtn.setAttribute('aria-pressed', String(liked)); likeBtn.lastChild.textContent = n ? String(n) : ''; };
-        F.comLikes(cid, p.id).then((l) => { n = l.length; liked = l.includes(me().uid); paintLikes(); }).catch(() => paintLikes()); paintLikes();
+        F.comLikes(cid, p.id).then((l) => { n = l.length; liked = l.includes(me().uid); COUNTS.likes.set(cid + '/' + p.id, { v: n, t: Date.now() }); paintLikes(); }).catch(() => paintLikes()); paintLikes();
         const body = h('div', { class: 'cm-pbody' });
-        body.appendChild(h('div', { class: 'cm-pmeta' }, h('button', { class: 'cm-name', onclick: () => openProfile(p.by, p.byName) }, '@' + p.byName),
-          opts.showCom ? h('span', { class: 'cm-faint' }, T('in')) : null, opts.showCom ? h('button', { class: 'cm-name com', onclick: () => openCom(p.cid) }, p.cname) : null,
+        body.appendChild(h('div', { class: 'cm-pmeta' }, h('button', { class: 'cm-name', onclick: () => openProfile(p.by, p.byName) }, nameOf(p.by, p.byName)),
+          opts.showCom ? h('span', { class: 'cm-faint' }, T('in')) : null, opts.showCom ? h('button', { class: 'cm-name com', onclick: () => openCom(p.cid) }, comLabel(p, p.cname)) : null,
           h('span', { class: 'cm-faint', title: when(p.at) }, '· ' + ago(p.at)),
           p.kind === 'announcement' ? h('span', { class: 'cm-pinned' }, ic('pin'), T('Pinned post')) : p.kind !== 'post' ? PatOS.ui.badge(T(KINDS[p.kind] || p.kind)) : null));
         if (p.title) body.appendChild(h('h3', { class: 'cm-ptitle' }, p.title));
@@ -42411,11 +42747,11 @@ PatOS.sendWithPatDrop = async function (paths) {
         body.appendChild(h('div', { class: 'cm-pacts' }, likeBtn,
           h('button', { class: 'cm-act', 'aria-label': T('More'), title: T('More'), onclick: (e) => PatOS.menu([
             !mineP ? { label: T('Report…'), action: () => report(cid, p) } : null,
-            !mineP ? { label: T('Block @') + p.byName, action: () => blockUser(p.by, p.byName) } : null,
+            !mineP ? { label: T('Block @') + plain(p.by, p.byName), action: () => blockUser(p.by, p.byName) } : null,
             mineP || canMod ? { label: T('Delete'), action: async () => { if (await PatOS.confirmBox(T('Delete this post?'), '', { danger: true })) guard(() => F.comDeletePost(cid, p.id)); } } : null,
             canMod && !mineP ? { divider: true } : null,
-            canMod && !mineP ? { label: T('Ban @') + p.byName, action: () => banUser(p.by, p.byName) } : null].filter(Boolean), e.clientX, e.clientY), html: I.more })));
-        return h('article', { class: 'cm-post', 'data-id': p.id, 'data-kind': p.kind }, h('button', { class: 'cm-pav', onclick: () => openProfile(p.by, p.byName), 'aria-label': '@' + p.byName }, avatar(p.byName, 'av-md')), body);
+            canMod && !mineP ? { label: T('Ban @') + plain(p.by, p.byName), action: () => banUser(p.by, p.byName) } : null].filter(Boolean), e.clientX, e.clientY), html: I.more })));
+        return h('article', { class: 'cm-post', 'data-id': p.id, 'data-kind': p.kind }, h('button', { class: 'cm-pav', onclick: () => openProfile(p.by, p.byName), 'aria-label': handle(p.by, p.byName) }, avatar(p.byName, 'av-md', isSys(p.by))), body);
       }
       async function report(cid, p) {
         const r = await PatOS.ask(T('Report this post'), '', { ok: T('Report'), icon: 'commons', placeholder: T('What is wrong with it?') });
@@ -42443,11 +42779,11 @@ PatOS.sendWithPatDrop = async function (paths) {
         } catch (e) { PatOS.alertBox(T('That can’t be used'), e.message || String(e), { icon: 'commons' }); }
       }
       async function blockUser(uid, name) {
-        if (!await PatOS.confirmBox(T('Block @') + name + '?', T('You won’t see what they post, and they can’t follow you.'), { ok: T('Block'), danger: true })) return;
+        if (!await PatOS.confirmBox(T('Block @') + plain(uid, name) + '?', T('You won’t see what they post, and they can’t follow you.'), { ok: T('Block'), danger: true })) return;
         if (await guard(() => F.block(me(), uid, true)) !== null) { blocked.add(uid); drawMain(); }
       }
       async function banUser(uid, name) {
-        const why = await PatOS.ask(T('Ban @') + name, '', { ok: T('Ban'), icon: 'commons', placeholder: T('Why?') }); if (why == null) return;
+        const why = await PatOS.ask(T('Ban @') + plain(uid, name), '', { ok: T('Ban'), icon: 'commons', placeholder: T('Why?') }); if (why == null) return;
         guard(() => F.comBan(me(), com.id, uid, why));
       }
 
@@ -42457,8 +42793,8 @@ PatOS.sendWithPatDrop = async function (paths) {
         const pend = members.filter((m) => m.role === 'pending');
         const row = (m) => {
           const canManage = isMod() && m.role !== 'owner' && m.id !== me().uid && (m.role !== 'mod' || myRole() === 'owner');
-          return h('div', { class: 'ui-row cm-mrow' }, h('button', { class: 'cm-pav', onclick: () => openProfile(m.id, m.name), 'aria-label': '@' + m.name }, avatar(m.name, 'av-sm')),
-            h('span', { class: 'ui-row-l' }, h('span', {}, '@' + m.name), h('small', {}, T(ROLE[m.role]))),
+          return h('div', { class: 'ui-row cm-mrow' }, h('button', { class: 'cm-pav', onclick: () => openProfile(m.id, m.name), 'aria-label': handle(m.id, m.name) }, avatar(m.name, 'av-sm', isSys(m.id))),
+            h('span', { class: 'ui-row-l' }, h('span', {}, nameOf(m.id, m.name)), h('small', {}, T(ROLE[m.role]))),
             canManage && m.role === 'pending' ? h('button', { class: 'btn primary', onclick: () => guard(() => F.comSetRole(com.id, m.id, 'member')) }, T('Let in')) : null,
             canManage && myRole() === 'owner' && m.role === 'member' ? h('button', { class: 'btn', onclick: () => guard(() => F.comSetRole(com.id, m.id, 'mod')) }, T('Make moderator')) : null,
             canManage && myRole() === 'owner' && m.role === 'mod' ? h('button', { class: 'btn', onclick: () => guard(() => F.comSetRole(com.id, m.id, 'member')) }, T('Remove moderator')) : null,
@@ -42475,7 +42811,7 @@ PatOS.sendWithPatDrop = async function (paths) {
         box.innerHTML = '';
         box.append(h('h3', { class: 'ui-section' }, T('Reports') + ' · ' + reps.length));
         box.appendChild(reps.length ? PatOS.ui.group(reps.map((r) => { const p = posts.find((x) => x.id === r.pid);
-          return h('div', { class: 'ui-row cm-mrow' }, h('span', { class: 'ui-row-l' }, h('span', {}, p ? (p.title || p.text.slice(0, 60)) : T('A removed post')), h('small', {}, (p ? '@' + p.byName + ' · ' : '') + '“' + r.reason + '”')),
+          return h('div', { class: 'ui-row cm-mrow' }, h('span', { class: 'ui-row-l' }, h('span', {}, p ? (p.title || p.text.slice(0, 60)) : T('A removed post')), h('small', {}, (p ? handle(p.by, p.byName) + ' · ' : '') + '“' + r.reason + '”')),
             p ? h('button', { class: 'btn', onclick: async () => { await guard(() => F.comDeletePost(com.id, p.id)); await guard(() => F.comReportDone(com.id, r.id)); drawMain(); } }, T('Delete the post')) : null,
             h('button', { class: 'btn', onclick: async () => { await guard(() => F.comReportDone(com.id, r.id)); drawMain(); } }, T('Dismiss'))); })) : h('p', { class: 'cm-faint' }, T('No reports.')));
         box.append(h('h3', { class: 'ui-section' }, T('Banned') + ' · ' + bans.length));
@@ -42495,12 +42831,12 @@ PatOS.sendWithPatDrop = async function (paths) {
         const btns = own ? null : h('div', { class: 'cm-hbtns' }, blocked.has(view.uid) ? h('button', { class: 'btn', onclick: async () => { if (await guard(() => F.block(me(), view.uid, false)) !== null) { blocked.delete(view.uid); openProfile(view.uid, view.name); } } }, T('Unblock'))
           : h('button', { class: 'btn' + (follows ? '' : ' primary'), onclick: async () => { if (await guard(() => F.follow(me(), view.uid, !follows)) !== null) openProfile(view.uid, view.name); } }, follows ? T('Unfollow') : T('Follow')),
           !blocked.has(view.uid) ? h('button', { class: 'btn', onclick: () => blockUser(view.uid, view.name).then(() => openProfile(view.uid, view.name)) }, T('Block')) : null);
-        const p = page(h('header', { class: 'cm-head com' }, avatar(view.name, 'av-lg'), h('div', { class: 'cm-htxt' }, h('h1', {}, '@' + view.name), h('p', {}, f.followers.length + ' ' + T('followers') + ' · ' + f.following.length + ' ' + T('following'))), btns));
+        const p = page(h('header', { class: 'cm-head com' }, avatar(view.name, 'av-lg', isSys(view.uid)), h('div', { class: 'cm-htxt' }, h('h1', {}, nameOf(view.uid, view.name)), h('p', {}, f.followers.length + ' ' + T('followers') + ' · ' + f.following.length + ' ' + T('following'))), btns));
         if (own) {
           const bio = h('textarea', { class: 'field cm-ta', rows: 3, maxlength: 300, placeholder: T('A few words about you'), 'aria-label': T('Bio') }); bio.value = (view.data && view.data.bio) || '';
           p.append(h('h3', { class: 'ui-section' }, T('Bio')), bio, h('div', { class: 'cm-cfoot' }, h('small', { class: 'cm-faint' }, T('Your profile and posts are public. Your files stay private.')), h('span', { class: 'cm-grow' }),
             h('button', { class: 'btn primary', onclick: async () => { if (await guard(() => F.profileSet(me(), bio.value.trim())) !== null) PatOS.notify({ title: T('Profile saved'), icon: 'commons', priority: 'low' }); } }, T('Save'))));
-          p.append(h('h3', { class: 'ui-section' }, T('Communities')), mine.length ? PatOS.ui.group(mine.map((c) => h('button', { class: 'ui-row link cm-mrow', onclick: () => openCom(c.id) }, avatar(c.name, 'av-sm sq'), h('span', { class: 'ui-row-l' }, h('span', {}, c.name), h('small', {}, T(ROLE[c.myRole] || ''))), h('span', { 'aria-hidden': 'true' }, '›')))) : h('p', { class: 'cm-faint' }, T('Join one from Discover, or make your own.')));
+          p.append(h('h3', { class: 'ui-section' }, T('Communities')), mine.length ? PatOS.ui.group(mine.map((c) => h('button', { class: 'ui-row link cm-mrow', onclick: () => openCom(c.id) }, avatar(c.name, 'av-sm sq', isOfficial(c)), h('span', { class: 'ui-row-l' }, h('span', {}, comLabel(c)), h('small', {}, T(ROLE[c.myRole] || ''))), h('span', { 'aria-hidden': 'true' }, '›')))) : h('p', { class: 'cm-faint' }, T('Join one from Discover, or make your own.')));
         } else p.append(h('h3', { class: 'ui-section' }, T('Bio')), h('p', { class: 'cm-text' }, (view.data && view.data.bio) || T('No bio yet.')));
       }
 
@@ -43015,7 +43351,7 @@ PatOS.legalDocs = {
 ],
 [
 "What is saved to your account",
-"Your files, notes, calendar, reminders, contacts, settings, installed apps and the rest of your PatOS data are saved to your account in Google Firestore so they can follow you to your other devices. Before they leave your device they are encrypted with a key made from your password. The database holds only encrypted data, an account record, times and sizes. Files larger than about 9 MB stay on the device where they are."
+"Your files and what you make in your apps (notes, calendar, reminders, contacts, installed apps and their data, and the rest), and the settings of Settings › General (your name, language and clock), are saved to your account in Google Firestore so they can follow you to your other devices. Your other settings (the Dock, the desktop, the wallpaper, the look, Software Update, the keyboard...) stay on each device. Before they leave your device they are encrypted with a key made from your password. The database holds only encrypted data, an account record, times and sizes. Files larger than about 9 MB stay on the device where they are."
 ],
 [
 "There is no password reset",
@@ -43044,7 +43380,7 @@ PatOS.legalDocs = {
 ],
 [
 "Ce qui est enregistré dans votre compte",
-"Vos fichiers, notes, calendrier, rappels, contacts, réglages, apps installées et le reste de vos données PatOS sont enregistrés dans votre compte dans Google Firestore pour vous suivre sur vos autres appareils. Avant de quitter votre appareil, ils sont chiffrés avec une clé tirée de votre mot de passe. La base de données ne contient que des données chiffrées, une fiche de compte, des dates et des tailles. Les fichiers de plus d’environ 9 Mo restent sur l’appareil où ils se trouvent."
+"Vos fichiers et ce que vous faites dans vos apps (notes, calendrier, rappels, contacts, apps installées et leurs données, et le reste), ainsi que les réglages de Réglages › Général (votre nom, la langue et l’horloge), sont enregistrés dans votre compte dans Google Firestore pour vous suivre sur vos autres appareils. Vos autres réglages (le Dock, le bureau, le fond d’écran, l’apparence, la Mise à jour logicielle, le clavier...) restent sur chaque appareil. Avant de quitter votre appareil, ils sont chiffrés avec une clé tirée de votre mot de passe. La base de données ne contient que des données chiffrées, une fiche de compte, des dates et des tailles. Les fichiers de plus d’environ 9 Mo restent sur l’appareil où ils se trouvent."
 ],
 [
 "Il n’y a pas de réinitialisation du mot de passe",
@@ -44019,11 +44355,11 @@ PatOS.legalDocs = {
     setTimeout(() => lock.classList.add('hidden'), 500);
     PatOS.loggedIn = true;
     if (!soft) PatOS.sound.startup();
-    if (PatOS.isMobile && PatOS.isIOS && !navigator.standalone && !PatOS.store.get('iosHint', false)) {
+    if (PatOS.isMobile && PatOS.isIOS && !PatOS.hw.standalone() && !PatOS.store.get('iosHint', false)) { // (never in the PatOS app: it is already one)
       PatOS.store.set('iosHint', true);
       setTimeout(() => PatOS.notify({ title: 'Make PatOS full screen', body: 'In Safari tap Share, then “Add to Home Screen”. PatOS then opens like a real app.', icon: 'about', duration: 9000 }), 8000);
     }
-    if (!PatOS.isMobile && s.askFullscreen && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+    if (!PatOS.isMobile && s.askFullscreen && !PatOS.hw.nativeApp && !document.fullscreenElement && document.documentElement.requestFullscreen) { // (the PatOS app's window has its own full screen)
       document.documentElement.requestFullscreen().catch(() => {});
     }
   }
