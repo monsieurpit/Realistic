@@ -512,7 +512,7 @@ Chat with people who have a PatOS account (`js/apps/messages.js`, `js/chat.js`).
 - **Emoji**, and a microphone that turns into a send button when you type.
 
 ### Where messages live
-- In the cloud database, the same on every device, readable only by the two people in the chat.
+- In the cloud database, the same on every device. Other accounts can't read them (the security rules), but they are **not end-to-end encrypted**: the owner of the Firebase project can read them in the Firebase console. See [docs/SECURITY.md](docs/SECURITY.md).
 - **Offline:** what you send waits in an outbox on the device.
 - **Notifications:** new messages notify you even when PatOS isn't in front, or is closed (see [Notifications](#notifications)).
 - **The system account:** the PatOS account (see [docs/SYSTEM-ACCOUNT.md](docs/SYSTEM-ACCOUNT.md)) can message everyone,
@@ -892,7 +892,8 @@ problems PatOS wrote down, and file health (`js/diagnostics.js`).
 
   [docs/FIREBASE.md](docs/FIREBASE.md) lists everything the database holds and what the rules allow.
 - **Encryption on the device:** account data and Sync are encrypted before they leave. PatDrop and push payloads are
-  end-to-end encrypted.
+  end-to-end encrypted. **Messages are not**: other accounts can't read them, but the Firebase project owner can.
+- **The full picture** (who can see what, trust boundaries, known limits) is in [docs/SECURITY.md](docs/SECURITY.md).
 - **Passwords** are encrypted whenever the browser allows it.
   - **Without a master password:** the key belongs to this browser on this device.
   - **With one:** the list stays locked until you type it, and locks again with PatOS, when you close Passwords, or after 15
@@ -1049,6 +1050,9 @@ docs/                   the detailed documentation
 
 | Document | About |
 | --- | --- |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | The map of the whole system: start-up, modules, apps, processes, storage, versions, servers, Firebase |
+| [SECURITY.md](docs/SECURITY.md) | Who can see what, trust boundaries, encryption, the rules, known limits |
+| [SERVICES.md](docs/SERVICES.md) | Universal Actions, Live Activities, Notifications |
 | [PATOS-4.0.md](docs/PATOS-4.0.md), [PATOS-4.0-REPORT.md](docs/PATOS-4.0-REPORT.md) | 4.0's architecture and report |
 | [GAMES.md](docs/GAMES.md) | The Games app, Game Center, Orb Runner |
 | [PUSH.md](docs/PUSH.md) | Device notifications and Web Push |
@@ -1059,8 +1063,13 @@ docs/                   the detailed documentation
 | [DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md), [LIQUID-GLASS.md](docs/LIQUID-GLASS.md), [SIGNATURE.md](docs/SIGNATURE.md) | The look |
 | [STORAGE.md](docs/STORAGE.md), [TIMELINE.md](docs/TIMELINE.md), [UPDATES.md](docs/UPDATES.md), [FIRMWARE.md](docs/FIRMWARE.md) | How the system works |
 | [PATOOGLE-PROXY.md](docs/PATOOGLE-PROXY.md), [CLOUD-CHROME.md](docs/CLOUD-CHROME.md) | The web in Patoogle |
-| [QUALITY-BASELINE.md](docs/QUALITY-BASELINE.md) | Measurements and budgets |
-| [ROADMAP-4.1-NEXUS.md](docs/ROADMAP-4.1-NEXUS.md), [MASTER-ROADMAP.md](docs/MASTER-ROADMAP.md), [LONG-TERM-ROADMAP.md](docs/LONG-TERM-ROADMAP.md) | What's next |
+| [QUALITY-BASELINE.md](docs/QUALITY-BASELINE.md) | Measurements and budgets (*historical: 3.0.0 beta 7*) |
+| [LONG-TERM-ROADMAP.md](docs/LONG-TERM-ROADMAP.md) | The governing plan and how work is done |
+| [MASTER-ROADMAP.md](docs/MASTER-ROADMAP.md) | The first audit (*historical: 3.0.0 beta 6*) and roadmap status |
+| [ROADMAP-4.1-NEXUS.md](docs/ROADMAP-4.1-NEXUS.md) | Plans not built yet |
+
+Documents marked *historical* describe an older version; each says which at its top. The current state is in this README,
+ARCHITECTURE.md and SECURITY.md.
 
 **Third-party code:**
 - `vendor/three.min.js`: three.js r160 (MIT).

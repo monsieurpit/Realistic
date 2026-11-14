@@ -1,5 +1,7 @@
 # PatOS 4.1: Nexus (planned)
 
+> **Plans only, written before 4.0. The 4.1 betas so far took a different direction (Games, Orb Runner, the desktop, Messages); the items below (a real shell, video calls, Continuity 2.0) are still not built.**
+
 What was planned after PatOS 3.3 "Crystal" and not built yet. It is kept here for 4.1, after PatOS 4.0 "Beyond the Desktop".
 Nothing on this list exists in PatOS yet.
 

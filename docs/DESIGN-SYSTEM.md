@@ -1,5 +1,7 @@
 # The PatOS design system (3.3)
 
+> **Introduced in 3.3 and still current (2026-11-14).**
+
 One look for everything, from one place.
 
 - **Tokens** (`css/design.css`, `:root`): type scale (`--fs-*`), spacing (`--sp-1`…`--sp-6`), corners (`--r-*`), heights

@@ -1,5 +1,7 @@
 # PatOS quality baseline
 
+> **Historical measurements, taken on PatOS 3.0.0 beta 7 (2026-11-09). Later speed work (4.0: 79% less idle work on a slowed processor) is in PATOS-4.0-REPORT.md. The size budgets still apply, enforced by test/unit/budget.test.js.**
+
 Roadmap **Task 2**. The first measured baseline of PatOS, the targets that follow from it, and how to repeat it.
 
 - Measured: 2026-11-09 on **3.0.0 beta 7** · raw numbers: [`docs/baseline/3.0.0-beta7.json`](baseline/3.0.0-beta7.json)

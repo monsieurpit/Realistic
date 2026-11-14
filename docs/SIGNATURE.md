@@ -1,5 +1,7 @@
 # PatOS signature and Flow
 
+> **Introduced in 3.0 and still current (2026-11-14).**
+
 `css/signature.css` (loaded last) and `js/flow.js` give PatOS its own frame and motion. The Liquid Glass material in
 `css/glass.css` is not touched.
 

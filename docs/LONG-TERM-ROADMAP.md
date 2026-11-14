@@ -1,5 +1,7 @@
 # PatOS — The Long-Term Master Development Roadmap
 
+> **The governing plan, written by the project owner on 2026-11-09 (PatOS 3.0.0). It sets how work is done, not what exists today; the current state is in the README.**
+
 > Written by Patrick (project owner). This is the governing document for long-term PatOS development.
 > The audit and live status of this roadmap are kept in [`docs/MASTER-ROADMAP.md`](MASTER-ROADMAP.md).
 >

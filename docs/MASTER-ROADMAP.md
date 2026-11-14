@@ -1,5 +1,7 @@
 # PatOS — Master Roadmap: Audit and Status
 
+> **Historical audit. Its findings describe PatOS 3.0.0 beta 6 (2026-11-09). Problems listed here may have been fixed since; the current state is in the README, ARCHITECTURE.md and SECURITY.md.**
+
 The governing plan is [`docs/LONG-TERM-ROADMAP.md`](LONG-TERM-ROADMAP.md) (written by Patrick). This file holds the
 **Task 1 audit** and the **live status** of the roadmap. It is updated at the end of each authorized task.
 

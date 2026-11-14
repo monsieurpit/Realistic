@@ -1,5 +1,7 @@
 # PatOS 4.0 "Beyond the desktop": final report
 
+> **Report for PatOS 4.0 (2026-11-13). The test results are from 4.0 beta 14; the speed numbers were measured with a slowed processor, not on a real Chromebook.**
+
 Status: **PatOS 4.0.2, released** (frozen in `releases/4.0.2`; 4.0.1 and 4.0.0 stay in `releases/`). The architecture is in
 [PATOS-4.0.md](PATOS-4.0.md).
 
