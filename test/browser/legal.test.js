@@ -40,14 +40,16 @@ test('a new person (or someone updating) must read and accept before doing anyth
   assert.deepEqual(errors, []); await page.close();
 });
 
-test('Settings has a small Privacy Policy & Terms link at the bottom of its sidebar that shows the text (not an app)', { skip: skipNoBrowser }, async () => {
+test('Settings has a small Legal & Regulatory link at the bottom of its sidebar that shows the Terms (not an app)', { skip: skipNoBrowser }, async () => {
   const page = await b.newPage({ viewport: { width: 1280, height: 800 } }); const errors = await boot(page, srv.base, { fresh: true });
   assert.equal(await page.evaluate(() => Object.keys(PatOS.apps).some((id) => /privacy|legal|terms/i.test(id))), false, 'it is not an app');
   await page.evaluate(() => PatOS.launch('settings')); await page.waitForSelector('.st-side .st-legal');
   const last = await page.evaluate(() => { const s = document.querySelector('.st-side'); return s.lastElementChild.className; });
   assert.match(last, /st-legal/, 'it is the last thing in the sidebar');
-  await page.click('.st-side .st-legal'); await page.waitForSelector('.st-legal-text h2');
-  assert.match(await page.textContent('.st-main'), /Limitation of liability/);
+  assert.match(await page.textContent('.st-side .st-legal'), /Legal & Regulatory/);
+  await page.click('.st-side .st-legal'); await page.waitForSelector('.st-lr-row');
+  await page.click('.st-lr-row:has-text("Terms of Use and Privacy Policy")'); await page.waitForSelector('.st-lr-doc h2');
+  assert.match(await page.textContent('.st-main'), /The short version[\s\S]*PART 1 · TERMS OF USE[\s\S]*Limitation of liability[\s\S]*PART 2 · PRIVACY POLICY[\s\S]*What we never do[\s\S]*How long information is kept[\s\S]*PART 3 · LAW/);
   assert.match(await page.textContent('.st-main'), /You accepted this version on/);
   assert.deepEqual(errors, []); await page.close();
 });

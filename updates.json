@@ -1,7 +1,7 @@
 [
   {
     "version": "4.1.0",
-    "beta": 5,
+    "beta": 6,
     "date": "2026-11-13",
     "title": {
       "en": "PatOS 4.1 beta: Messages, Games and a smoother desktop",
@@ -23,7 +23,8 @@
         "Orb Runner: 8 worlds, a new one every 1,500 points, each with its own sky, weather and scenery",
         "The Ball Shop: spend your gems on 11 balls, from Ruby and Sapphire to Galaxy, Royal Gold, Diamond and Prism",
         "Power-ups: Magnet, Shield and Double",
-        "Settings › Legal & Regulatory: legal notices, the software license, the warranty, health and safety, a notice for each PatOS service, the open-source licenses and regulatory information"
+        "Settings › Legal & Regulatory: legal notices, the software license, the warranty, health and safety, a notice for each PatOS service, the open-source licenses and regulatory information",
+        "A new, longer and clearer Terms of Use and Privacy Policy: a short summary first, then exactly what each feature sends, where and why, how long it is kept, and your rights (you are asked to accept it once)"
       ],
       "fr": [
         "Messages, refait : les messages groupés par personne, des actions quand tu pointes un message, et une façon plus claire d’écrire",
@@ -40,7 +41,8 @@
         "Orb Runner : 8 mondes, un nouveau tous les 1 500 points, chacun avec son ciel, sa météo et son décor",
         "La boutique de boules : dépense tes gemmes pour 11 boules, du Rubis et du Saphir à la Galaxie, l’Or royal, le Diamant et le Prisme",
         "Bonus : Aimant, Bouclier et Double",
-        "Réglages › Mentions légales et réglementaires : mentions légales, contrat de licence, garantie, santé et sécurité, un avis pour chaque service PatOS, les licences des logiciels libres et les informations réglementaires"
+        "Réglages › Mentions légales et réglementaires : mentions légales, contrat de licence, garantie, santé et sécurité, un avis pour chaque service PatOS, les licences des logiciels libres et les informations réglementaires",
+        "De nouvelles conditions d’utilisation et une nouvelle politique de confidentialité, plus longues et plus claires : un résumé d’abord, puis exactement ce que chaque fonction envoie, où et pourquoi, combien de temps c’est conservé, et vos droits (on vous demande de les accepter une fois)"
       ]
     }
   },
