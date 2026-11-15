@@ -1,3 +1,4 @@
+
 /* PatOS core: utilities, storage, events, settings, file system, sounds, app registry */
 (function () {
   'use strict';
@@ -275,7 +276,7 @@
     quietOn: false, quietFrom: '22:00', quietTo: '07:00', notifKeepDays: 7, notifRules: {}, // (3.3) quiet hours, history, a rule per app
     windowMagnets: true,
     pillOn: true,            // the PatOS Pill at the top of the screen (js/pill.js)
-    pillNotifs: true, pillHover: true, pillHistory: true, pillBubble: true, pillBars: true, pillFlash: 'normal', pillFs: 'important', pillAutoCollapse: true, pillWeather: true, audioOutput: 'default',     // windows click to edges and to each other (js/wm-pro.js)
+    pillNotifs: true, pillHover: true, pillHistory: true, pillBubble: true, pillBars: true, pillFlash: 'normal', pillFs: 'important', pillAutoCollapse: true, pillWeather: true, audioOutput: 'default,     // windows click to edges and to each other (js/wm-pro.js)
     cmdHidden: [],           // Command Center sections you hid
     soundTheme: 'glass', uiVolume: 0.8, // (3.3) the interface sounds: js/sounds.js
     intelPerms: {},          // Settings › Pat & Intelligence: kinds of action turned off (js/intelligence.js)
@@ -536,7 +537,7 @@
   const blobUrls = {};
   function changed(path) { saveFS(); PatOS.emit('fs', { path: norm(path), dir: parentOf(path).dir }); }
 
-  /* /System (js/firmware.js): PatOS's system folder can't be opened, changed or deleted, except "as root" (sudo in the Terminal,
+  /* /System (js/firmware.js): PatOS's system folder can be browsed and read, but not changed or deleted, except "as root" (sudo in the Terminal,
      or PatOS itself setting it up), or with System Integrity Protection turned off in Recovery */
   let rootDepth = 0;
   const isSys = (p) => { const n = norm(p); return n === '/System' || n.startsWith('/System/'); };
@@ -556,7 +557,7 @@
     exists: (p) => !!node(p),
     isDir: (p) => { const n = node(p); return !!n && n.type === 'dir'; },
     list(path) {
-      if (isSys(path) && !sysOK()) throw new Error('Permission denied: ' + norm(path));
+      // System folders are readable and browsable; write operations remain protected by guard().
       const n = node(path);
       if (!n || n.type !== 'dir') return [];
       return Object.keys(n.children).filter((k) => !k.startsWith('.')).sort((a, b) => {
@@ -564,7 +565,10 @@
         return da !== db ? (da ? -1 : 1) : a.localeCompare(b, undefined, { numeric: true });
       }).map((name) => ({ name, path: norm(path + '/' + name), ...n.children[name] }));
     },
-    read(path) { if (isSys(path) && !sysOK()) throw new Error('Permission denied: ' + norm(path)); const n = node(path); return n && n.type === 'file' ? n.content : null; },
+    read(path) {
+      const n = node(path);
+      return n && n.type === 'file' ? n.content : null;
+    },
     write(path, content, extra) {
       guard(path);
       const { dir, name } = parentOf(path);
@@ -666,10 +670,15 @@
     },
     size(n) { if (!n) return 0; if (n.type === 'file') return n.blob ? (n.size || 0) : (n.content || '').length; return Object.values(n.children).reduce((a, c) => a + PatOS.fs.size(c), 0); },
     walk(path, fn) {
-      const n = node(path); if (!n || n.type !== 'dir') return;
+      const base = norm(path);
+      const includeSystem = isSys(base); // include /System only when a caller explicitly starts there
+      const n = node(base); if (!n || n.type !== 'dir') return;
       for (const k of Object.keys(n.children)) {
         if (k.startsWith('.')) continue;
-        const p = norm(path + '/' + k); if (isSys(p) && !sysOK()) continue; fn(p, n.children[k]);
+        const p = norm(base + '/' + k);
+        // Broad searches stay out of /System; browsing or searching from inside it is allowed.
+        if (isSys(p) && !includeSystem) continue;
+        fn(p, n.children[k]);
         if (n.children[k].type === 'dir') PatOS.fs.walk(p, fn);
       }
     },
