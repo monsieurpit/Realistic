@@ -1,7 +1,7 @@
 [
   {
     "version": "4.1.0",
-    "beta": 10,
+    "beta": 11,
     "date": "2026-11-14",
     "title": {
       "en": "PatOS 4.1 beta: Messages, Games and a smoother desktop",
@@ -38,6 +38,7 @@
         "On a phone, the home bar is there on the Home Screen too: tap it or swipe it up to see your open apps",
         "The app switcher on a phone shows each app's icon and name with a close button, and Close All closes every app at once",
         "On a phone, the PatOS Pill no longer covers the app's title: it shows only while something is going on, under the title bar",
+        "Piles fixes: Fixed a bug where Piles would crash on opening when 3 other apps where opened.",
         "Phone fixes: Piles, Radio and PatOS Studio scroll all the way down, apps keep clear of the notch when the phone is sideways, Calculator, Tic-Tac-Toe, Grapher and Scanner fit a phone turned sideways, menus never run past the screen, and full-screen buttons are hidden where Safari can't do full screen"
       ],
       "fr": [
@@ -70,6 +71,7 @@
         "Sur un téléphone, la barre d’accueil est aussi sur l’écran d’accueil : touchez-la ou glissez-la vers le haut pour voir vos apps ouvertes",
         "Le sélecteur d’apps sur un téléphone montre l’icône et le nom de chaque app avec un bouton pour la fermer, et Tout fermer ferme toutes les apps d’un coup",
         "Sur un téléphone, la Pilule PatOS ne cache plus le titre de l’app : elle n’apparaît que lorsqu’il se passe quelque chose, sous la barre de titre",
+        "Correction Piles : Corriger un bug que Piles pouvait crash si Piles et 3 autres applications étaient ouvertes.",
         "Corrections sur téléphone : Piles, Radio et PatOS Studio défilent jusqu’en bas, les apps évitent l’encoche quand le téléphone est à l’horizontale, Calculatrice, Tic-tac-toe, Grapheur et Scanner tiennent sur un téléphone à l’horizontale, les menus ne dépassent plus de l’écran, et les boutons plein écran sont cachés là où Safari ne peut pas passer en plein écran"
       ]
     }
