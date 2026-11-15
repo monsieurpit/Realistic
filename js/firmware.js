@@ -24,19 +24,541 @@
   const onKey = (e) => { if (Date.now() - t0 > 5000) return; const k = e.key; if (k === 'Shift') held.add('shift'); else if (k === 'Alt') held.add('alt'); else if (/^r$/i.test(k)) held.add('r'); else if (/^v$/i.test(k)) held.add('v'); };
   addEventListener('keydown', onKey, true); setTimeout(() => removeEventListener('keydown', onKey, true), 5000);
 
+
   /* ---------- /System ---------- */
   const v = () => PatOS.version || '3';
-  const SYSTEM = () => ({
-    Kernel: { 'patos-kernel': 'PatOS kernel ' + v() + ' (x86_64)\n', 'kernel.cache': '\u0000'.repeat(32) },
-    CoreServices: { 'boot.efi': 'PatOS boot loader\n', 'loginwindow': 'PatOS login window\n', 'SystemVersion.plist': '<plist><dict><key>ProductName</key><string>PatOS</string><key>ProductVersion</key><string>' + v() + '</string></dict></plist>\n' },
-    Library: { Drivers: { 'display.driver': '', 'audio.driver': '', 'input.driver': '', 'network.driver': '' }, Fonts: { 'PatOS Sans.font': '' }, Frameworks: { 'LiquidGlass.framework': '', 'Windows.framework': '', 'Spotlight.framework': '' } },
-    'README.txt': 'This folder is PatOS itself. Don’t delete it.\n'
-  });
+
+  // These are virtual System files. They are readable from PatOS Finder/Terminal
+  // (with the normal System Integrity Protection rules), but are not host binaries.
+  const SYSTEM = () => {
+    const version = v();
+    const xml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const pstr = (key, value) => `<key>${xml(key)}</key><string>${xml(value)}</string>`;
+    const plist = (items) => `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+${items.join('\n')}
+</dict>
+</plist>
+`;
+    const service = (label, executable, processName, pid) => plist([
+      pstr('Label', label),
+      `<key>ProgramArguments</key><array><string>${xml(executable)}</string></array>`,
+      '<key>RunAtLoad</key><true/>',
+      '<key>PatOSManaged</key><true/>',
+      pstr('PatOSProcessName', processName),
+      ...(pid == null ? [] : [`<key>PatOSProcessID</key><integer>${pid}</integer>`])
+    ]);
+    const framework = (name, description, api) => ({
+      'Info.plist': plist([
+        pstr('CFBundleIdentifier', 'com.patos.framework.' + name.toLowerCase()),
+        pstr('CFBundleName', name),
+        pstr('CFBundleVersion', version),
+        pstr('PatOSDescription', description)
+      ]),
+      Headers: {
+        [name + '.h']: `/* ${name} public interface — PatOS ${version} */
+#ifndef ${name.toUpperCase()}_H
+#define ${name.toUpperCase()}_H
+/* This header documents the browser-safe PatOS interface. */
+typedef struct { const char *name; const char *version; } patos_framework_info_t;
+#endif
+`
+      },
+      Modules: {
+        'module.modulemap': `framework module ${name} {
+  umbrella header "${name}.h"
+  export *
+}
+`
+      },
+      Resources: { 'README.txt': description + '\n' },
+      Sources: { [name + '.js']: api.trim() + '\n' }
+    });
+    const appBundle = (name, bundleId, sourceModule, description) => ({
+      Contents: {
+        'Info.plist': plist([
+          pstr('CFBundleIdentifier', bundleId),
+          pstr('CFBundleName', name),
+          pstr('CFBundleVersion', version),
+          pstr('PatOSSourceModule', sourceModule),
+          pstr('PatOSDescription', description)
+        ]),
+        'AppManifest.json': JSON.stringify({
+          name, bundleId, version, sourceModule,
+          platform: 'PatOS browser runtime',
+          executable: 'Loaded by the PatOS application manager'
+        }, null, 2) + '\n',
+        Resources: { 'README.txt': description + '\n' }
+      }
+    });
+
+    return {
+      Kernel: {
+        // Keep these original paths and names for compatibility with existing installs.
+        'patos-kernel': 'PatOS kernel ' + version + ' (x86_64)\n',
+        'kernel.cache': '\u0000'.repeat(32),
+        'kernel.version': 'PatOS Kernel ' + version + '\nABI=patos-browser-1\nARCH=x86_64\n',
+        'KernelConfig.plist': plist([
+          pstr('ProductName', 'PatOS Kernel'),
+          pstr('ProductVersion', version),
+          pstr('Architecture', 'x86_64'),
+          pstr('ExecutionModel', 'Browser-hosted simulation'),
+          '<key>PreemptiveScheduling</key><true/>',
+          '<key>ProtectedSystemVolume</key><true/>',
+          '<key>PhysicalHardwareAccess</key><false/>'
+        ]),
+        'boot-arguments.conf': '# Default PatOS kernel boot arguments\nquiet=true\nsafe-mode=false\nverbose=false\nroot-volume=PatOS\n',
+        'symbols.map': '00000000 T patos_kernel_entry\n00000120 T patos_scheduler_start\n00000240 T patos_memory_init\n00000360 T patos_ipc_init\n00000480 T patos_driver_registry_init\n',
+        Architecture: {
+          'x86_64.json': JSON.stringify({
+            architecture: 'x86_64',
+            profile: 'compatibility',
+            addressModel: 'virtual',
+            wordSize: 64,
+            endianness: 'little',
+            note: 'Reported architecture profile; execution remains inside the browser runtime.'
+          }, null, 2) + '\n',
+          'platform.h': `/* PatOS platform abstraction */
+#pragma once
+#define PATOS_ARCH_X86_64 1
+#define PATOS_WORD_SIZE 64
+#define PATOS_PLATFORM "browser"
+typedef unsigned long patos_size_t;
+typedef int patos_status_t;
+`,
+          'cpu-info.json': JSON.stringify({
+            provider: 'navigator.hardwareConcurrency',
+            reportedProcessors: 'runtime-detected',
+            instructionExecution: 'JavaScript engine',
+            hardwareIsolation: 'browser sandbox'
+          }, null, 2) + '\n'
+        },
+        Documentation: {
+          'layout.txt': 'Kernel reference tree\\n\\nArchitecture/  Platform and ABI profile\\nBoot/          Kernel entry and startup interfaces\\nDrivers/       Browser-backed device adapters\\nExtensions/    Loadable driver bundle manifests\\nIPC/           Internal message interfaces\\nMemory/        Runtime-managed memory interfaces\\nModules/       PatOS kernel module descriptors\\nScheduler/     Process scheduling model\\nSecurity/      System protection policy\\nTracing/       Diagnostic event configuration\\n'
+        },
+        Boot: {
+          'entry.c': `/* Simulated kernel entry point — documentation/source reference only. */
+#include "kernel.h"
+int patos_kernel_entry(const patos_boot_context_t *boot) {
+    if (boot == 0) return PATOS_EINVAL;
+    patos_console_init();
+    patos_memory_init(boot);
+    patos_ipc_init();
+    patos_driver_registry_init();
+    return patos_scheduler_start();
+}
+`,
+          'init.c': `/* Early startup order used by the PatOS firmware model. */
+#include "kernel.h"
+static const char *startup_services[] = {
+    "launchd", "windowserver", "spotlightd", "syncd",
+    "pilld", "timelined", "notifyd", "loginwindow"
+};
+unsigned int patos_startup_service_count(void) {
+    return sizeof(startup_services) / sizeof(startup_services[0]);
+}
+`,
+          'initramfs.manifest': 'volume=PatOS\nmount=/System\nrequired=/System/Kernel/patos-kernel\nrequired=/System/CoreServices/launchd\nrequired=/System/Library/LaunchDaemons\n',
+          'kernel.h': `/* Shared kernel declarations for the PatOS reference model. */
+#pragma once
+#define PATOS_OK 0
+#define PATOS_EINVAL 22
+typedef struct { const char *volume; const char *boot_mode; } patos_boot_context_t;
+void patos_console_init(void);
+void patos_memory_init(const patos_boot_context_t *boot);
+void patos_ipc_init(void);
+void patos_driver_registry_init(void);
+int patos_scheduler_start(void);
+`
+        },
+        Memory: {
+          'allocator.c': `/* Virtual allocator interface; memory remains managed by the browser. */
+#include "memory.h"
+void *patos_alloc(patos_size_t size) {
+    if (size == 0) return 0;
+    return patos_runtime_allocate(size);
+}
+void patos_free(void *pointer) {
+    if (pointer != 0) patos_runtime_release(pointer);
+}
+`,
+          'memory.h': `#pragma once
+typedef unsigned long patos_size_t;
+void *patos_runtime_allocate(patos_size_t size);
+void patos_runtime_release(void *pointer);
+void *patos_alloc(patos_size_t size);
+void patos_free(void *pointer);
+`,
+          'virtual-memory.conf': 'mode=browser-managed\npage-size=logical\naddress-space=isolated\nswap=disabled\nphysical-memory-access=denied\n'
+        },
+        Scheduler: {
+          'scheduler.c': `/* Process scheduling model; actual execution is managed by the PatOS process layer. */
+typedef struct { int pid; const char *name; int system_process; } patos_task_t;
+int patos_task_is_system(const patos_task_t *task) {
+    return task != 0 && task->system_process != 0;
+}
+`,
+          'process-table.json': JSON.stringify([
+            { pid: 1, name: 'launchd', type: 'system' },
+            { pid: 42, name: 'kernel_task', type: 'kernel' },
+            { pid: 88, name: 'windowserver', type: 'system' },
+            { pid: 97, name: 'spotlightd', type: 'system' },
+            { pid: 103, name: 'syncd', type: 'system' },
+            { pid: 110, name: 'pilld', type: 'system' },
+            { pid: 120, name: 'wallpaperd', type: 'system' }
+          ], null, 2) + '\n',
+          'scheduler.conf': 'policy=priority-aware\nquantum=runtime-managed\nbackground-tasks=throttled\napp-process-isolation=PatOS-process-manager\n'
+        },
+        IPC: {
+          'ipc.h': `#pragma once
+typedef struct { unsigned int id; unsigned int length; } patos_message_header_t;
+int patos_ipc_send(unsigned int endpoint, const void *message);
+int patos_ipc_receive(unsigned int endpoint, void *buffer);
+`,
+          'message-bus.json': JSON.stringify({
+            transport: 'in-memory event bus',
+            namespaces: ['system', 'window', 'filesystem', 'notifications', 'activities'],
+            access: 'permission-checked',
+            persistence: false
+          }, null, 2) + '\n'
+        },
+        Drivers: {
+          Display: {
+            'display.c': `/* Browser display adapter — never accesses the physical display directly. */
+int patos_display_attach(void) { return patos_runtime_has_dom() ? 0 : -1; }
+`,
+            'display.conf': 'backend=DOM\ncompositor=windowserver\nscaling=devicePixelRatio\n'
+          },
+          Audio: {
+            'audio.c': `/* Audio output adapter for the browser media runtime. */
+int patos_audio_available(void) { return patos_runtime_audio_allowed(); }
+`,
+            'audio.conf': 'backend=WebAudio\npermission=browser-managed\n'
+          },
+          Input: {
+            'input.c': `/* Keyboard, pointer and touch events are delivered by the browser. */
+int patos_input_register(void) { return patos_runtime_register_input(); }
+`,
+            'input.conf': 'keyboard=DOM-events\npointer=PointerEvents\ntouch=PointerEvents\n'
+          },
+          Network: {
+            'network.c': `/* Network status adapter; requests remain subject to browser policy. */
+int patos_network_online(void) { return patos_runtime_online(); }
+`,
+            'network.conf': 'backend=Fetch\nconnectivity=navigator.onLine\ncredentials=origin-policy\n'
+          },
+          Storage: {
+            'storage.c': `/* Storage adapter for PatOS virtual files and browser persistence. */
+int patos_storage_mount(void) { return patos_runtime_mount("PatOS"); }
+`,
+            'storage.conf': 'volume=PatOS\nmetadata=IndexedDB\npersistent-state=browser-storage\n'
+          }
+        },
+        Extensions: {
+          'com.patos.display.kext': {
+            Contents: {
+              'Info.plist': plist([pstr('CFBundleIdentifier', 'com.patos.display'), pstr('CFBundleName', 'PatOS Display Extension'), pstr('PatOSBackend', 'DOM compositor')]),
+              'Driver.c': `/* Display extension interface; rendered by the browser compositor. */
+int patos_display_extension_start(void) { return patos_runtime_has_dom() ? 0 : -1; }
+`
+            }
+          },
+          'com.patos.input.kext': {
+            Contents: {
+              'Info.plist': plist([pstr('CFBundleIdentifier', 'com.patos.input'), pstr('CFBundleName', 'PatOS Input Extension'), pstr('PatOSBackend', 'Browser input events')]),
+              'Driver.c': `/* Input extension interface; events are browser-delivered. */
+int patos_input_extension_start(void) { return patos_runtime_register_input(); }
+`
+            }
+          },
+          'com.patos.storage.kext': {
+            Contents: {
+              'Info.plist': plist([pstr('CFBundleIdentifier', 'com.patos.storage'), pstr('CFBundleName', 'PatOS Storage Extension'), pstr('PatOSBackend', 'Virtual filesystem')]),
+              'Driver.c': `/* Storage extension interface for the PatOS virtual volume. */
+int patos_storage_extension_start(void) { return patos_runtime_mount("PatOS"); }
+`
+            }
+          }
+        },
+        Modules: {
+          'patos-fs.module': 'name=patos-fs\\nrole=virtual-filesystem-bridge\\nrequired=true\\n',
+          'patos-ipc.module': 'name=patos-ipc\\nrole=internal-message-bus\\nrequired=true\\n',
+          'patos-process.module': 'name=patos-process\\nrole=process-accounting-and-lifecycle\\nrequired=true\\n',
+          'patos-device.module': 'name=patos-device\\nrole=browser-device-adapters\\nrequired=false\\n'
+        },
+        Tracing: {
+          'trace.conf': 'enabled-by-default=false\\nbuffer=runtime-managed\\ninclude=kernel,process,filesystem,boot\\n',
+          'syscalls.map': '0x01 patos_open\\n0x02 patos_read\\n0x03 patos_write\\n0x04 patos_close\\n0x10 patos_spawn\\n0x11 patos_signal\\n'
+        },
+        Security: {
+          'system-integrity.conf': 'enabled-by-default=true\nprotected-path=/System\nroot-required=true\nrecovery-override=csrutil\n',
+          'sandbox-policy.json': JSON.stringify({
+            hostFilesystem: 'not-accessible',
+            hostProcesses: 'not-accessible',
+            hardware: 'browser-permission-controlled',
+            systemFolder: 'PatOS virtual filesystem only'
+          }, null, 2) + '\n'
+        },
+        Diagnostics: {
+          'panic-format.txt': 'PatOS Kernel Panic\nKernel: patos-kernel\nFields: reason, timestamp, uptime, backtrace\nReport: stored in PatOS firmware state\n',
+          'kernel.log': '[boot] PatOS kernel reference image loaded\n[boot] virtual runtime detected\n[boot] waiting for launchd\n'
+        }
+      },
+
+      Boot: {
+        'boot.efi': 'PatOS firmware boot entry\nArchitecture: x86_64\nVolume: PatOS\nNext: /System/Kernel/patos-kernel\n',
+        'boot-manifest.json': JSON.stringify({
+          label: 'PatOS',
+          version,
+          kernel: '/System/Kernel/patos-kernel',
+          init: '/System/CoreServices/launchd',
+          login: '/System/CoreServices/loginwindow',
+          integrity: 'System Integrity Protection'
+        }, null, 2) + '\n',
+        'boot-args.conf': 'default=normal\nrecovery-key=R\nsafe-boot-key=Shift\nverbose-key=V\nstartup-picker-key=Alt\n',
+        Startup: {
+          'BootServices.plist': plist([
+            '<key>Services</key><array><string>launchd</string><string>windowserver</string><string>notifyd</string><string>loginwindow</string></array>',
+            '<key>VerifySystemVolume</key><true/>',
+            '<key>ShowBootProgress</key><true/>'
+          ]),
+          'StartupItems.json': JSON.stringify([
+            'mount-system-volume', 'verify-system-folder', 'load-kernel',
+            'start-launchd', 'start-windowserver', 'start-loginwindow'
+          ], null, 2) + '\n'
+        }
+      },
+
+      CoreServices: {
+        // Original CoreServices entries are retained for compatibility.
+        'boot.efi': 'PatOS boot loader\n',
+        'launchd': 'PatOS service manager\nRole: PID 1\nConfig: /System/Library/LaunchDaemons\n',
+        'windowserver': 'PatOS window and compositor service\nRole: PID 88\nFramework: /System/Library/Frameworks/Windows.framework\n',
+        'loginwindow': 'PatOS login window\n',
+        'loginwindow.conf': 'lock-screen=PatOS\npassword-provider=PatOS-settings\nsession-manager=PatOS-shell\n',
+        'SystemVersion.plist': plist([
+          pstr('ProductName', 'PatOS'),
+          pstr('ProductVersion', version),
+          pstr('BuildType', 'Browser Runtime'),
+          pstr('SystemRoot', '/System')
+        ]),
+        'SystemServices.plist': plist([
+          '<key>CoreServices</key><array><string>launchd</string><string>loginwindow</string><string>windowserver</string></array>',
+          '<key>RequiresKernel</key><true/>'
+        ])
+      },
+
+      Applications: {
+        'Finder.app': appBundle('Finder', 'com.patos.finder', 'js/apps/finder.js', 'PatOS file manager and virtual volume browser.'),
+        'Terminal.app': appBundle('Terminal', 'com.patos.terminal', 'js/apps/terminal.js', 'PatOS command-line interface with simulated system commands.'),
+        'Activity Monitor.app': appBundle('Activity Monitor', 'com.patos.activity', 'js/apps/activity.js', 'Process list, PID inspection, CPU tracking and Force Quit.'),
+        'System Settings.app': appBundle('System Settings', 'com.patos.settings', 'js/apps/settings.js', 'PatOS preferences, devices, security and system configuration.')
+      },
+
+      Library: {
+        Drivers: {
+          // Keep the four original driver files in their original locations.
+          'display.driver': '',
+          'audio.driver': '',
+          'input.driver': '',
+          'network.driver': '',
+          Display: { 'DisplayDriver.plist': plist([pstr('Driver', 'PatOS Display'), pstr('Backend', 'DOM compositor')]) },
+          Audio: { 'AudioDriver.plist': plist([pstr('Driver', 'PatOS Audio'), pstr('Backend', 'Web Audio')]) },
+          Input: { 'InputDriver.plist': plist([pstr('Driver', 'PatOS Input'), pstr('Backend', 'Browser events')]) },
+          Network: { 'NetworkDriver.plist': plist([pstr('Driver', 'PatOS Network'), pstr('Backend', 'Fetch API')]) },
+          Storage: { 'StorageDriver.plist': plist([pstr('Driver', 'PatOS Storage'), pstr('Backend', 'IndexedDB')]) }
+        },
+        Fonts: {
+          'PatOS Sans.font': '',
+          'PatOS Mono.font': 'Family=PatOS Mono\nRole=System monospace interface\n',
+          'FontCatalog.plist': plist([pstr('Default', 'PatOS Sans'), pstr('Monospace', 'PatOS Mono')])
+        },
+        Frameworks: {
+          'PatCore.framework': framework('PatCore', 'Core runtime interfaces and shared system primitives.', `export const PatCore = Object.freeze({
+  version: "${version}",
+  runtime: "PatOS",
+  storage: "virtual-filesystem",
+  events: "system-event-bus"
+});`),
+          'Windows.framework': framework('Windows', 'Window lifecycle, focus, panels and workspace coordination.', `export const WindowSystem = {
+  get windows() { return PatOS.wm.windows; },
+  get active() { return PatOS.wm.active; },
+  closeAll() { return PatOS.wm.closeAll(); }
+};`),
+          'LiquidGlass.framework': framework('LiquidGlass', 'PatOS visual materials, translucency and motion tokens.', `export const LiquidGlass = Object.freeze({
+  material: "liquid-glass",
+  motion: "system",
+  rendering: "browser-compositor"
+});`),
+          'Spotlight.framework': framework('Spotlight', 'System-wide indexing and search interfaces.', `export const Spotlight = {
+  show() { return PatOS.spotlight.show(); },
+  hide() { return PatOS.spotlight.hide(); },
+  toggle() { return PatOS.spotlight.toggle(); }
+};`),
+          'SharedSpaces.framework': framework('SharedSpaces', 'Shared workspaces and collaboration interfaces.', `export const SharedSpaces = {
+  provider: "PatOS",
+  persistence: "account-and-device",
+  transport: "permission-controlled"
+};`),
+          'UniversalActions.framework': framework('UniversalActions', 'Shared action registration and dispatch.', `export const UniversalActions = {
+  list() { return PatOS.actions ? PatOS.actions.list() : []; }
+};`)
+        },
+        PrivateFrameworks: {
+          'PatOSFirmware.framework': framework('PatOSFirmware', 'Startup, recovery, reinstall and simulated power management.', `export const Firmware = {
+  restart() { return PatOS.firmware.power("restart"); },
+  recovery() { return PatOS.firmware.recovery(); }
+};`),
+          'PatOSProcess.framework': framework('PatOSProcess', 'Process accounting, system PIDs and process lifecycle.', `export const ProcessRuntime = {
+  systemProcesses: ["launchd", "kernel_task", "windowserver", "spotlightd", "syncd", "pilld", "wallpaperd"]
+};`)
+        },
+        LaunchDaemons: {
+          'com.patos.launchd.plist': service('com.patos.launchd', '/System/CoreServices/launchd', 'launchd', 1),
+          'com.patos.windowserver.plist': service('com.patos.windowserver', '/System/CoreServices/windowserver', 'windowserver', 88),
+          'com.patos.spotlightd.plist': service('com.patos.spotlightd', '/System/Library/Services/spotlightd', 'spotlightd', 97),
+          'com.patos.syncd.plist': service('com.patos.syncd', '/System/Library/Services/syncd', 'syncd', 103),
+          'com.patos.pilld.plist': service('com.patos.pilld', '/System/Library/Services/pilld', 'pilld', 110),
+          'com.patos.wallpaperd.plist': service('com.patos.wallpaperd', '/System/Library/Services/wallpaperd', 'wallpaperd', 120),
+          'com.patos.notifyd.plist': service('com.patos.notifyd', '/System/Library/Services/notifyd', 'notifyd'),
+          'com.patos.timelined.plist': service('com.patos.timelined', '/System/Library/Services/timelined', 'timelined'),
+          'com.patos.backupd.plist': service('com.patos.backupd', '/System/Library/Services/backupd', 'backupd')
+        },
+        LaunchAgents: {
+          'com.patos.finder.plist': service('com.patos.finder', '/System/Applications/Finder.app', 'Finder'),
+          'com.patos.dock.plist': service('com.patos.dock', '/System/Library/Services/dock', 'Dock'),
+          'com.patos.menubar.plist': service('com.patos.menubar', '/System/Library/Services/menubar', 'MenuBar'),
+          'com.patos.patvoice.plist': service('com.patos.patvoice', '/System/Library/Services/patvoice', 'PatVoice')
+        },
+        Preferences: {
+          'SystemConfiguration.plist': plist([
+            pstr('ComputerName', 'PatOS'),
+            pstr('StartupVolume', 'PatOS'),
+            pstr('InterfaceStyle', 'Liquid Glass'),
+            '<key>AutomaticUpdates</key><true/>'
+          ]),
+          'Security.plist': plist([
+            '<key>SystemIntegrityProtection</key><true/>',
+            '<key>RequireRootForSystemChanges</key><true/>',
+            '<key>AllowRecoveryOverride</key><true/>'
+          ]),
+          'PowerManagement.plist': plist([
+            '<key>RestartSupported</key><true/>',
+            '<key>ShutdownSupported</key><true/>',
+            '<key>SleepManagedByBrowser</key><true/>'
+          ])
+        },
+        Services: {
+          'README.txt': 'Service entry points are managed by launchd. These descriptors document PatOS services; they are not host daemons.\n',
+          'spotlightd': 'PatOS search and indexing service\n',
+          'syncd': 'PatOS local-first synchronization service\n',
+          'pilld': 'PatOS Pill and Live Activities service\n',
+          'wallpaperd': 'PatOS wallpaper and desktop presentation service\n',
+          'notifyd': 'PatOS notification delivery service\n',
+          'timelined': 'PatOS timeline and activity history service\n',
+          'backupd': 'PatOS backup and snapshot service\n',
+          'dock': 'PatOS Dock and application launcher service\n',
+          'menubar': 'PatOS menu bar and system status service\n',
+          'patvoice': 'PatOS optional voice activation service\n'
+        }
+      },
+
+      Configuration: {
+        'SystemProfile.plist': plist([
+          pstr('ProductName', 'PatOS'),
+          pstr('ProductVersion', version),
+          pstr('ModelName', 'PatOS Browser Computer'),
+          pstr('BootVolume', 'PatOS'),
+          pstr('KernelPath', '/System/Kernel/patos-kernel')
+        ]),
+        Network: {
+          'networkd.conf': 'backend=browser-fetch\nonline-state=navigator.onLine\nproxy=browser-policy\n',
+          'interfaces.json': JSON.stringify({ interfaces: ['browser-network'], physicalInterfacesVisible: false }, null, 2) + '\n'
+        },
+        Security: {
+          'SIP.conf': 'SystemIntegrityProtection=enabled\nProtectedPaths=/System\nRootAccess=Terminal-sudo-or-Recovery\nStateOverride=localStorage:patos-fw\n',
+          'permissions.json': JSON.stringify({
+            systemFolder: 'root-only',
+            appIsolation: 'PatOS process and permission model',
+            hostOperatingSystem: 'unavailable'
+          }, null, 2) + '\n'
+        },
+        Storage: {
+          'volumes.conf': 'PatOS=virtual\nmetadata=IndexedDB\nsettings=localStorage\nrescue-volume=patos-rescue\n',
+          'mounts.json': JSON.stringify([{ name: 'PatOS', path: '/', type: 'virtual-volume' }], null, 2) + '\n'
+        }
+      },
+
+      Resources: {
+        'PatOS.icns': 'PatOS virtual system icon resource\n',
+        'BootLogo.txt': 'P\nPatOS startup mark\n',
+        'en.lproj': { 'System.strings': '"ProductName" = "PatOS";\n"Recovery" = "PatOS Recovery";\n' },
+        'fr.lproj': { 'System.strings': '"ProductName" = "PatOS";\n"Recovery" = "Récupération de PatOS";\n' }
+      },
+
+      Diagnostics: {
+        'README.txt': 'System diagnostics and reports generated by the PatOS firmware model.\n',
+        'boot.log': '[boot] firmware initialized\n[boot] System volume mounted\n[boot] kernel loaded\n[boot] launchd started\n',
+        'panic-reports': { 'README.txt': 'Kernel panic reports are generated when the simulated PatOS kernel stops.\n' },
+        'install.log': 'PatOS installer log\nInstall target: /System\n'
+      },
+
+      usr: {
+        bin: {
+          'patctl.manifest': 'command=patctl\npurpose=PatOS system information and service control\nbackend=PatOS Terminal\n',
+          'launchctl.manifest': 'command=launchctl\npurpose=Inspect and manage simulated launch services\nbackend=PatOS Terminal\n',
+          'fsck.patos.manifest': 'command=fsck.patos\npurpose=Check the PatOS virtual filesystem\nbackend=Recovery First Aid\n',
+          'system_profiler.manifest': 'command=system_profiler\npurpose=Display the PatOS virtual system profile\nbackend=PatOS system metadata\n'
+        },
+        sbin: {
+          'reboot.manifest': 'command=reboot\npurpose=Restart into normal, recovery, safe or verbose startup\n',
+          'shutdown.manifest': 'command=shutdown\npurpose=Simulated PatOS shutdown\n'
+        }
+      },
+
+      'README.txt': `PatOS System Volume
+==================
+
+Product: PatOS
+Version: ${version}
+Kernel: /System/Kernel/patos-kernel
+Boot loader: /System/Boot/boot.efi
+Service manager: /System/CoreServices/launchd
+
+This is PatOS's protected virtual System directory. It contains the kernel
+reference files, startup manifests, service definitions, framework interfaces,
+drivers, application manifests and system configuration.
+
+These files live inside PatOS's virtual filesystem. They are not files in the
+computer's real operating system, do not execute as host binaries, and do not
+provide direct access to physical hardware.
+
+System Integrity Protection protects this directory. Use the PatOS Recovery
+environment or the supported sudo workflow to make system-level changes.
+`
+    };
+  };
+
   function ensureSystem() {
-    if (fw().state === 'nosystem' || !PatOS.fs || PatOS.fs.exists('/System')) return;
+    if (fw().state === 'nosystem' || !PatOS.fs) return;
     PatOS.fs.asRoot(() => {
-      const make = (dir, tree) => Object.entries(tree).forEach(([name, val]) => { const p = dir + '/' + name; if (typeof val === 'string') PatOS.fs.write(p, val); else { PatOS.fs.mkdir(p); make(p, val); } });
-      PatOS.fs.mkdir('/System'); make('/System', SYSTEM());
+      if (!PatOS.fs.exists('/System')) PatOS.fs.mkdir('/System');
+      if (!PatOS.fs.isDir('/System')) return;
+
+      // Add missing entries to existing installs without overwriting user/system data.
+      // In particular, the original /System/Kernel/patos-kernel is left untouched.
+      const make = (dir, tree) => Object.entries(tree).forEach(([name, val]) => {
+        const path = dir + '/' + name;
+        if (typeof val === 'string') {
+          if (!PatOS.fs.exists(path)) PatOS.fs.write(path, val);
+          return;
+        }
+        if (!PatOS.fs.exists(path)) PatOS.fs.mkdir(path);
+        if (PatOS.fs.isDir(path)) make(path, val);
+      });
+      make('/System', SYSTEM());
     });
   }
   // the Terminal (or anything with sudo) removed /System: PatOS freezes, then restarts and can't find itself
