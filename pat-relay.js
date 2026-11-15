@@ -1,0 +1,141 @@
+/* Pat Intelligence's relay on the PatOS server (PatOS 4.2). Pat's model runs on the owner's Mac (pat-intelligence/server.js),
+   which has no open port: it connects OUT to here and waits for messages (long polling). This file passes each message
+   from a PatOS user to that Mac, and streams the answer back.
+
+   Who may ask Pat: anyone signed in to a PatOS account (the Firebase sign-in is checked here, against Google's keys, never
+   trusted from the page). Limits per account: 12 messages a minute and 400 a day; per address: 30 a minute. A message is at
+   most 24 KB with its recent history. Nothing is stored or logged: a message lives in memory until the Mac has answered it.
+   The Mac proves itself with PAT_AGENT_KEY (a secret of 24 characters or more, the same as "key" in its config.json).
+   Without PAT_AGENT_KEY, or when the Mac hasn't checked in for 45 seconds, Pat Intelligence is "offline" and PatOS uses
+   the classic Pat (its written commands) instead.
+
+   Routes:
+     GET  /api/pat/status            { online }                                   (anyone)
+     POST /api/pat/chat              Authorization: Bearer <Firebase ID token>     body { messages, ctx } -> text/event-stream
+     POST /api/pat/warm              Authorization: Bearer <Firebase ID token>     body { lang } -> 202 (Pat was opened: the Mac loads the model now)
+     GET  /api/pat/agent/next        Authorization: Bearer <PAT_AGENT_KEY>         -> a job, or 204 after ~25 s
+     POST /api/pat/agent/events      Authorization: Bearer <PAT_AGENT_KEY>         body { job, events } */
+'use strict';
+const crypto = require('crypto');
+const admin = require('./admin-server.js');
+
+const AGENT_KEY = () => (process.env.PAT_AGENT_KEY || '').trim();
+const send = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
+const sameKey = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+const bearer = (req) => (/^Bearer\s+(.+)$/i.exec(req.headers.authorization || '') || [])[1] || '';
+const ipOf = (req) => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+// (too big: the rest is read and dropped, then 413 is answered; cutting the connection would leave the page with no answer)
+const body = (req, max) => new Promise((ok, bad) => { let s = '', over = false; req.on('data', (d) => { if (over) return; s += d; if (s.length > max) { over = true; s = ''; } }); req.on('end', () => (over ? bad(Object.assign(new Error('Too big'), { status: 413 })) : ok(s))); req.on('error', bad); });
+
+/* ---------- state (memory only) ---------- */
+let agentSeen = 0;                 // when the Mac last asked for work
+const waiting = [];                // the Mac's open "next" requests: [{ res, timer }]
+const queue = [];                  // jobs no Mac has taken yet
+const jobs = new Map();            // id -> { id, res, done, timer, taken }
+const online = () => !!AGENT_KEY() && Date.now() - agentSeen < 45000;
+
+/* ---------- limits ---------- */
+const hits = new Map(); // key -> [times]
+function over(key, n, ms) { const now = Date.now(); const l = (hits.get(key) || []).filter((t) => now - t < ms); l.push(now); hits.set(key, l); if (hits.size > 20000) hits.clear(); return l.length > n; }
+
+/* ---------- what a message may contain ---------- */
+function clean(j) {
+  if (!j || !Array.isArray(j.messages) || !j.messages.length || j.messages.length > 40) return null;
+  const messages = [];
+  for (const m of j.messages) {
+    if (!m || !['user', 'assistant', 'tool'].includes(m.role)) return null;
+    const o = { role: m.role, content: String(m.content == null ? '' : m.content).slice(0, 6000) };
+    if (m.role === 'tool') o.tool_call_id = String(m.tool_call_id || '').slice(0, 80);
+    if (m.role === 'assistant' && Array.isArray(m.tool_calls)) o.tool_calls = m.tool_calls.slice(0, 4).map((c) => ({ id: String(c.id || '').slice(0, 80), type: 'function', function: { name: String(c.function && c.function.name || '').slice(0, 40), arguments: String(c.function && c.function.arguments || '{}').slice(0, 2000) } }));
+    messages.push(o);
+  }
+  const c = j.ctx || {};
+  const ctx = { lang: c.lang === 'fr' ? 'fr' : 'en', user: String(c.user || '').slice(0, 40), now: String(c.now || '').slice(0, 40), tz: String(c.tz || '').slice(0, 60), device: String(c.device || '').slice(0, 40) };
+  return { messages, ctx };
+}
+
+/* ---------- handing jobs to the Mac ---------- */
+function give() {
+  while (waiting.length && queue.length) {
+    const w = waiting.shift(); clearTimeout(w.timer); if (w.res.writableEnded) continue;
+    const job = queue.shift(); if (!jobs.has(job.id)) continue; jobs.get(job.id).taken = true;
+    if (job.warm) { jobs.delete(job.id); clearTimeout(job.timer); send(w.res, 200, { id: job.id, warm: true, ctx: job.ctx }); continue; }
+    send(w.res, 200, { id: job.id, messages: job.messages, ctx: job.ctx });
+  }
+}
+function end(job, ev) {
+  if (!job || job.done) return; job.done = true; clearTimeout(job.timer); jobs.delete(job.id);
+  const i = queue.findIndex((q) => q.id === job.id); if (i >= 0) queue.splice(i, 1);
+  if (!job.res) return; try { if (ev) job.res.write('data: ' + JSON.stringify(ev) + '\n\n'); job.res.end(); } catch (e) {}
+}
+
+async function handle(req, res, url) {
+  const p = url.pathname;
+  try {
+    if (p === '/api/pat/status' && req.method === 'GET') return send(res, 200, { online: online() });
+
+    /* ---------- the Mac ---------- */
+    if (p === '/api/pat/agent/next' || p === '/api/pat/agent/events') {
+      if (!AGENT_KEY() || AGENT_KEY().length < 24) return send(res, 503, { error: 'PAT_AGENT_KEY is not set on this server (24 characters or more).' });
+      if (!sameKey(bearer(req), AGENT_KEY())) return send(res, 401, { error: 'Wrong key' });
+      agentSeen = Date.now();
+      if (p === '/api/pat/agent/next' && req.method === 'GET') {
+        if (queue.length) { const w = { res, timer: null }; waiting.unshift(w); return give(); }
+        const w = { res, timer: setTimeout(() => { const i = waiting.indexOf(w); if (i >= 0) waiting.splice(i, 1); if (!res.writableEnded) { res.writeHead(204); res.end(); } }, 25000) };
+        waiting.push(w); req.on('close', () => { const i = waiting.indexOf(w); if (i >= 0) { waiting.splice(i, 1); clearTimeout(w.timer); } });
+        return;
+      }
+      if (p === '/api/pat/agent/events' && req.method === 'POST') {
+        let j; try { j = JSON.parse(await body(req, 200000)); } catch (e) { return send(res, 400, { error: 'Bad request' }); }
+        const job = jobs.get(String(j.job || '')); send(res, 200, { ok: true });
+        if (!job) return;
+        for (const ev of (Array.isArray(j.events) ? j.events : []).slice(0, 500)) {
+          if (!ev || typeof ev.type !== 'string') continue;
+          if (ev.type === 'done' || ev.type === 'error') return end(job, ev);
+          try { job.res.write('data: ' + JSON.stringify(ev) + '\n\n'); } catch (e) { return end(job); }
+        }
+        return;
+      }
+      return send(res, 405, { error: 'Method' });
+    }
+
+    /* ---------- Pat was opened (4.2): the Mac loads the model while the person types, so the answer starts sooner ---------- */
+    if (p === '/api/pat/warm' && req.method === 'POST') {
+      if (over('ip:' + ipOf(req), 30, 60000)) return send(res, 429, { error: 'busy' });
+      if (!online()) return send(res, 503, { error: 'offline' });
+      let claims; try { claims = await admin.verifyIdToken(bearer(req)); } catch (e) { return send(res, 401, { error: 'signin' }); }
+      let lang = 'en'; try { lang = JSON.parse(await body(req, 200)).lang === 'fr' ? 'fr' : 'en'; } catch (e) {}
+      if (over('w:' + claims.sub, 2, 60000) || queue.some((q) => q.warm)) return send(res, 202, { ok: true }); // (one is enough)
+      const job = { id: crypto.randomBytes(12).toString('hex'), res: null, warm: true, done: false, taken: false, ctx: { lang } };
+      job.timer = setTimeout(() => { jobs.delete(job.id); const i = queue.indexOf(job); if (i >= 0) queue.splice(i, 1); }, 20000);
+      jobs.set(job.id, job); queue.push(job); give();
+      return send(res, 202, { ok: true });
+    }
+
+    /* ---------- PatOS asking Pat ---------- */
+    if (p === '/api/pat/chat' && req.method === 'POST') {
+      if (over('ip:' + ipOf(req), 30, 60000)) return send(res, 429, { error: 'busy' });
+      if (!online()) return send(res, 503, { error: 'offline' });
+      const token = bearer(req); if (!token) return send(res, 401, { error: 'signin' });
+      let claims; try { claims = await admin.verifyIdToken(token); } catch (e) { return send(res, 401, { error: 'signin' }); }
+      const uid = claims.sub;
+      if (over('m:' + uid, 12, 60000) || over('d:' + uid, 400, 86400000)) return send(res, 429, { error: 'busy' });
+      let j; try { j = clean(JSON.parse(await body(req, 24000))); } catch (e) { return send(res, e.status === 413 ? 413 : 400, { error: 'Bad request' }); }
+      if (!j) return send(res, 400, { error: 'Bad request' });
+      if (queue.length >= 20) return send(res, 429, { error: 'busy' });
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', Connection: 'keep-alive' });
+      res.write(': pat\n\n');
+      const job = { id: crypto.randomBytes(12).toString('hex'), res, done: false, taken: false, messages: j.messages, ctx: j.ctx };
+      // the Mac must take it within 20 s, and the whole answer must come within 2 minutes
+      job.timer = setTimeout(() => end(job, { type: 'error', error: job.taken ? 'timeout' : 'offline' }), 120000);
+      setTimeout(() => { if (!job.taken && !job.done) end(job, { type: 'error', error: 'offline' }); }, 20000);
+      jobs.set(job.id, job); queue.push(job);
+      req.on('close', () => { if (!job.done) end(job); });
+      give();
+      return;
+    }
+    return send(res, 404, { error: 'Not found' });
+  } catch (e) { if (!res.headersSent) send(res, e.status || 500, { error: 'Server error' }); }
+}
+
+module.exports = { handle, _state: () => ({ queue: queue.length, waiting: waiting.length, jobs: jobs.size, online: online() }), _reset: () => { agentSeen = 0; queue.length = 0; waiting.length = 0; jobs.clear(); hits.clear(); } };

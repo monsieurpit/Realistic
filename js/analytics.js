@@ -93,6 +93,7 @@
     if (!patOn() || !x || !x.text) return;
     const li = lastIntel && Date.now() - lastIntel.t < 3000 ? lastIntel : null; lastIntel = null;
     const item = { said: S.patText(x.text), answer: x.answer == null ? '' : S.patText(x.answer), how: x.how === 'voice' ? 'voice' : 'typed', action: li ? li.id : '', status: li ? li.status : 'none', facts: li ? li.facts : null };
+    if (x.ai) { item.ai = true; item.spec = String(x.spec || ''); item.tools = (x.tools || []).slice(0, 8); } // (4.2: Pat Intelligence's answers, to train and improve its model)
     if (x.answer == null) { waiting = Object.assign(item, { t: Date.now() }); return; } // (an answer still on its way: pat:say brings it)
     keepPat(item);
   });

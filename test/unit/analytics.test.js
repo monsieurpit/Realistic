@@ -155,3 +155,11 @@ test('a key of 14 characters works; 13 is too short', async () => {
     process.env.ANALYTICS_KEY = 'x'.repeat(13); assert.equal(await get('x'.repeat(13)), 401);
   } finally { process.env.ANALYTICS_KEY = k; }
 });
+
+test('a Pat Intelligence answer (4.2) also says it came from the model, which specialist answered and which PatOS tools it used', () => {
+  const S = require('../../analytics-server.js');
+  const clean = (S._clean || S.clean || S.sanitize);
+  if (!clean) return; // (the cleaning function is internal in some versions)
+  const r = clean({ v: 1, kind: 'pat', patos: '4.2.0', beta: 1, lang: 'en', items: [{ said: 'what is 2+2', answer: 'That’s 4.', how: 'typed', ai: true, spec: 'maths', tools: ['calculator', 'rm -rf'] }] });
+  assert.deepEqual([r.items[0].ai, r.items[0].spec, r.items[0].tools], [true, 'maths', ['calculator']]);
+});

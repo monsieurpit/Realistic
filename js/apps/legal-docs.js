@@ -748,6 +748,66 @@ PatOS.legalDocs = {
 ]
 }
 },
+"svc-patai": {
+"en": {
+"title": "Pat Intelligence (beta)",
+"body": [
+[
+"What it is",
+"Pat Intelligence is Pat’s language model, in beta: it answers what Pat’s written commands can’t (questions, explanations, writing, code, conversation), in English and Québécois French. It runs on a computer run by the PatOS project, not at an AI company. It is made from Ministral 3 8B Instruct by Mistral AI (Apache License 2.0), not retrained, and named pat-intelligence-v1. It reads and makes no images."
+],
+[
+"Off unless you ask for it",
+"Settings › Pat Intelligence: you request it (it is approved by itself a few seconds later), and you can turn it off there at any time. It needs a PatOS account and the internet. Clear commands (open an app, a timer) are still done by PatOS on your device, without it."
+],
+[
+"What is sent",
+"A message Pat’s commands can’t answer, with the recent messages of that conversation (up to 12), your first name as set in PatOS, the time, your time zone, your language and whether you use a phone or a computer. It goes through the PatOS server (which checks your sign-in and limits each account to 12 messages a minute and 400 a day) to that computer. When you open Pat, PatOS asks it to get ready, without any message."
+],
+[
+"PatOS tools",
+"The model never does math, weather or actions itself: it asks PatOS, which runs its own Calculator, the weather service, its actions (they still ask you before anything big) or a Wikipedia lookup on your device, and sends back only the result. Your files, notes, calendar and passwords are never sent."
+],
+[
+"What is kept",
+"Nothing: a message stays in memory until its answer is written and is not written to logs. Only if you turn on Share Pat Conversations (Settings › Privacy & Security) are your conversations with Pat sent in a separate report, to help train and improve Pat Intelligence’s model; see Analytics."
+],
+[
+"Answers can be wrong",
+"Answers are written by a computer program from patterns in text. They can be wrong, incomplete or out of date, and Pat Intelligence does not give professional advice: check anything that matters. Pat never swears, and a reply with a swear word is rewritten before you see it."
+]
+]
+},
+"fr": {
+"title": "Pat Intelligence (bêta)",
+"body": [
+[
+"Ce que c’est",
+"Pat Intelligence est le modèle de langage de Pat, en bêta : il répond à ce que les commandes écrites de Pat ne savent pas traiter (questions, explications, textes, code, conversation), en anglais et en français québécois. Il roule sur un ordinateur géré par le projet PatOS, pas chez une entreprise d’intelligence artificielle. Il est fait à partir de Ministral 3 8B Instruct de Mistral AI (licence Apache 2.0), sans nouvel entraînement, et s’appelle pat-intelligence-v1. Il ne lit ni ne crée d’images."
+],
+[
+"Désactivé tant que vous ne le demandez pas",
+"Réglages › Pat Intelligence : vous le demandez (c’est approuvé tout seul quelques secondes plus tard), et vous pouvez le désactiver là en tout temps. Il faut un compte PatOS et Internet. Les commandes claires (ouvrir une app, un minuteur) sont encore faites par PatOS sur votre appareil, sans lui."
+],
+[
+"Ce qui est envoyé",
+"Un message auquel les commandes de Pat ne savent pas répondre, avec les messages récents de cette conversation (jusqu’à 12), votre prénom tel qu’il est réglé dans PatOS, l’heure, votre fuseau horaire, votre langue et si vous utilisez un téléphone ou un ordinateur. Il passe par le serveur de PatOS (qui vérifie votre connexion et limite chaque compte à 12 messages par minute et 400 par jour) jusqu’à cet ordinateur. Quand vous ouvrez Pat, PatOS lui demande de se préparer, sans aucun message."
+],
+[
+"Les outils de PatOS",
+"Le modèle ne fait jamais lui-même les maths, la météo ni les actions : il le demande à PatOS, qui utilise sur votre appareil sa Calculatrice, le service météo, ses actions (elles vous demandent encore avant tout changement important) ou une recherche dans Wikipédia, et ne renvoie que le résultat. Vos fichiers, notes, calendrier et mots de passe ne sont jamais envoyés."
+],
+[
+"Ce qui est conservé",
+"Rien : un message reste en mémoire jusqu’à ce que sa réponse soit écrite et n’est pas inscrit dans des journaux. Seulement si vous activez Partager les conversations avec Pat (Réglages › Confidentialité et sécurité), vos conversations avec Pat sont envoyées dans un rapport à part, pour aider à entraîner et à améliorer le modèle de Pat Intelligence; voir Statistiques."
+],
+[
+"Les réponses peuvent être fausses",
+"Les réponses sont écrites par un programme informatique à partir de régularités dans des textes. Elles peuvent être fausses, incomplètes ou dépassées, et Pat Intelligence ne donne pas de conseils professionnels : vérifiez ce qui compte. Pat ne sacre jamais, et une réponse avec un gros mot est réécrite avant que vous la voyiez."
+]
+]
+}
+},
 "svc-analytics": {
 "en": {
 "title": "Analytics",
@@ -766,7 +826,7 @@ PatOS.legalDocs = {
 ],
 [
 "What Pat Conversations hold",
-"Only with the second switch, up to 200 times a day: what you said or typed to Pat, Pat’s answer, the action Pat chose, and the data the answer was made from (for the weather: the temperature, feels-like, high and low the service gave). Your words are sent as written, except emails, web addresses and long numbers, which are replaced. What you say can contain personal things, such as a name in a reminder or your city in a weather answer. Positions are never sent. This is a separate report, with only your PatOS version and language beside it."
+"Only with the second switch, up to 200 times a day: what you said or typed to Pat, Pat’s answer, the action Pat chose, and the data the answer was made from (for the weather: the temperature, feels-like, high and low the service gave). Your words are sent as written, except emails, web addresses and long numbers, which are replaced. What you say can contain personal things, such as a name in a reminder or your city in a weather answer. Positions are never sent. This is a separate report, with only your PatOS version and language beside it. For Pat Intelligence’s answers, it also says which of its specialists answered and which PatOS tools it used. These conversations are used to make Pat more accurate and to help train and improve Pat Intelligence’s model."
 ],
 [
 "Designed not to identify you",
@@ -795,7 +855,7 @@ PatOS.legalDocs = {
 ],
 [
 "Ce que contiennent les conversations avec Pat",
-"Seulement avec le deuxième interrupteur, jusqu’à 200 fois par jour : ce que vous avez dit ou écrit à Pat, la réponse de Pat, l’action choisie par Pat, et les données d’où vient la réponse (pour la météo : la température, le ressenti, le maximum et le minimum donnés par le service). Vos mots sont envoyés tels qu’écrits, sauf les courriels, les adresses web et les longs nombres, qui sont remplacés. Ce que vous dites peut contenir des choses personnelles, comme un nom dans un rappel ou votre ville dans une réponse météo. Les positions ne sont jamais envoyées. C’est un rapport à part, avec seulement votre version de PatOS et votre langue."
+"Seulement avec le deuxième interrupteur, jusqu’à 200 fois par jour : ce que vous avez dit ou écrit à Pat, la réponse de Pat, l’action choisie par Pat, et les données d’où vient la réponse (pour la météo : la température, le ressenti, le maximum et le minimum donnés par le service). Vos mots sont envoyés tels qu’écrits, sauf les courriels, les adresses web et les longs nombres, qui sont remplacés. Ce que vous dites peut contenir des choses personnelles, comme un nom dans un rappel ou votre ville dans une réponse météo. Les positions ne sont jamais envoyées. C’est un rapport à part, avec seulement votre version de PatOS et votre langue. Pour les réponses de Pat Intelligence, il dit aussi lequel de ses spécialistes a répondu et quels outils de PatOS il a utilisés. Ces conversations servent à rendre Pat plus juste et à aider à entraîner et à améliorer le modèle de Pat Intelligence."
 ],
 [
 "Conçu pour ne pas vous identifier",

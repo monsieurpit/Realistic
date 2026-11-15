@@ -1,5 +1,36 @@
 [
   {
+    "version": "4.2.0",
+    "beta": 1,
+    "date": "2026-11-15",
+    "title": {
+      "en": "PatOS 4.2: Pat Intelligence",
+      "fr": "PatOS 4.2 : Pat Intelligence"
+    },
+    "notes": {
+      "en": [
+        "Pat Intelligence (beta): Pat now has a real language model. Ask it anything: explanations, homework help, writing, code, or just to chat, in English and Québécois French",
+        "To try it, go to Settings › Pat Intelligence and press Request Pat Intelligence: it’s approved in a few seconds",
+        "Pat Intelligence never does math in its head: the PatOS Calculator computes it. The weather comes from Weather, and timers, reminders, notes, apps and settings go through PatOS’s own actions, which still ask before anything big",
+        "Clear commands (open notes, timer 10 min) still answer instantly and work offline",
+        "Pat knows PatOS inside out (every app, setting and feature) and the PitCode language, and has a big library of general knowledge",
+        "Short, human answers, and Pat never swears",
+        "It runs on PatOS’s own computer, not a big tech company’s: your recent messages to Pat, your first name, the time and the language are sent to answer, and nothing is kept",
+        "PatOS starts a little faster: the kernel sources in /System/Kernel are read only when they’re written"
+      ],
+      "fr": [
+        "Pat Intelligence (bêta) : Pat a maintenant un vrai modèle de langage. Demandez-lui n’importe quoi : des explications, de l’aide pour les devoirs, des textes, du code, ou juste pour jaser, en anglais et en français québécois",
+        "Pour l’essayer, allez dans Réglages › Pat Intelligence et appuyez sur Demander Pat Intelligence : c’est approuvé en quelques secondes",
+        "Pat Intelligence ne calcule jamais dans sa tête : la Calculatrice de PatOS s’en charge. La météo vient de Météo, et les minuteurs, rappels, notes, apps et réglages passent par les actions de PatOS, qui demandent encore avant tout changement important",
+        "Les commandes claires (ouvre notes, minuteur 10 min) répondent encore tout de suite et marchent hors ligne",
+        "Pat connaît PatOS par cœur (chaque app, réglage et fonction) et le langage PitCode, et a une grande bibliothèque de connaissances générales",
+        "Des réponses courtes et humaines, et Pat ne sacre jamais",
+        "Ça roule sur l’ordinateur de PatOS, pas chez une grande entreprise : vos derniers messages à Pat, votre prénom, l’heure et la langue sont envoyés pour répondre, et rien n’est gardé",
+        "PatOS démarre un peu plus vite : les sources du noyau dans /System/Kernel ne sont lues que lorsqu’elles sont écrites"
+      ]
+    }
+  },
+  {
     "version": "4.1.0",
     "date": "2026-11-15",
     "title": {

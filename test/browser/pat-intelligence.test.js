@@ -1,0 +1,71 @@
+/* Pat Intelligence in PatOS (4.2, beta): asked for in Settings › Pat Intelligence (approved by itself after 5 seconds, with
+   a Beta tag), then Pat sends what its written commands can't answer to the model, runs the model's tools with PatOS's own
+   (the Calculator's engine for math) and streams the answer in. The PatOS server and the Mac are stood in for here. */
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const { startServer, browser, boot, skipNoBrowser } = require('../helpers');
+
+let srv, b;
+test.before(async () => { if (skipNoBrowser) return; srv = await startServer(); b = await browser(); });
+test.after(async () => { if (b) await b.close(); if (srv) srv.stop(); });
+
+test('Settings › Pat Intelligence: a Beta tag, a request, approved after 5 seconds, then on', { skip: skipNoBrowser }, async () => {
+  const page = await b.newPage({ viewport: { width: 1280, height: 800 } }); const errors = await boot(page, srv.base, { fresh: true });
+  await page.evaluate(() => PatOS.launch('settings', { pane: 'patai' })); await page.waitForSelector('.pai-req');
+  assert.match(await page.textContent('.st-main h1'), /Pat Intelligence\s*Beta/i, 'the Beta tag is next to the title');
+  assert.equal(await page.evaluate(() => !!PatOS.settings.patAIApproved), false);
+  await page.click('.pai-req'); await page.waitForSelector('.pai-wait');
+  assert.match(await page.textContent('.pai-wait'), /Approving/);
+  await page.waitForFunction(() => PatOS.settings.patAIApproved === true && PatOS.settings.patIntelligence === true, null, { timeout: 9000 });
+  await page.waitForSelector('.st-main .switch[data-key="patIntelligence"].on');
+  // the sidebar's category list shows it too, with its tag
+  await page.evaluate(() => { PatOS.wm.closeAll(); }); await page.waitForTimeout(300); await page.evaluate(() => PatOS.launch('settings', { cat: 'intel' })); await page.waitForTimeout(600);
+  assert.match(await page.evaluate(() => [...document.querySelectorAll('.st-main .st-link')].map((x) => x.textContent).join('|')), /Pat Intelligence\s*Beta/i);
+  assert.deepEqual(errors, []); await page.close();
+});
+
+test('Pat: commands stay instant; the rest goes to the model, whose math is done by the PatOS Calculator', { skip: skipNoBrowser }, async () => {
+  const page = await b.newPage({ viewport: { width: 1280, height: 800 } }); const errors = await boot(page, srv.base, { fresh: true });
+  const sent = [];
+  await page.route('**/api/pat/status', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"online":true}' }));
+  await page.route('**/api/pat/chat', async (r) => {
+    const body = JSON.parse(r.request().postData()); sent.push({ auth: r.request().headers().authorization, body });
+    const last = body.messages[body.messages.length - 1];
+    const ev = last.role === 'tool'
+      ? [{ type: 'delta', text: 'That comes to **' }, { type: 'delta', text: JSON.parse(last.content).result + '**.' }, { type: 'done', specialist: 'maths' }]
+      : [{ type: 'tools', calls: [{ id: 'c1', name: 'calculator', arguments: { expression: '487*23+19' } }], assistant: { role: 'assistant', content: '', tool_calls: [{ id: 'c1', type: 'function', function: { name: 'calculator', arguments: '{"expression":"487*23+19"}' } }] } }];
+    await r.fulfill({ status: 200, contentType: 'text/event-stream', body: ev.map((e) => 'data: ' + JSON.stringify(e) + '\n\n').join('') });
+  });
+  await page.evaluate(() => {
+    PatOS.setSetting('patAIApproved', true); PatOS.setSetting('patIntelligence', true);
+    // a signed-in account, stood in for (the token goes to the PatOS server, which checks it with Google)
+    PatOS.account.signedIn = () => true; PatOS.account.cloud = async () => ({ currentToken: async () => 'test-token' });
+    PatOS.pat.open();
+  });
+  await page.waitForFunction(() => PatOS.patAI && PatOS.patAI.online(), null, { timeout: 10000 });
+  // a command PatOS knows: no request to the model
+  await page.fill('.pat3-in', 'open notes'); await page.press('.pat3-in', 'Enter'); await page.waitForTimeout(900);
+  assert.equal(sent.length, 0, 'clear commands never reach the model'); assert.ok(await page.evaluate(() => PatOS.wm.isRunning('notes')));
+  // a question: the model asks for the calculator, PatOS computes, the answer streams in without markdown
+  await page.evaluate(() => PatOS.pat.open());
+  await page.fill('.pat3-in', 'What is 487 times 23 plus 19, roughly speaking?'); await page.press('.pat3-in', 'Enter');
+  await page.waitForFunction(() => /11220/.test((document.querySelector('.pat3-ai:last-of-type .pat3-text') || {}).textContent || ''), null, { timeout: 10000 });
+  assert.equal(sent.length, 2, 'one request, then one with the tool’s result');
+  assert.equal(sent[0].auth, 'Bearer test-token'); assert.equal(sent[0].body.ctx.lang, 'en');
+  const tool = sent[1].body.messages.find((m) => m.role === 'tool'); assert.equal(JSON.parse(tool.content).result, 11220, 'the Calculator’s engine did the math');
+  const shown = await page.textContent('.pat3-ai:last-of-type .pat3-text'); assert.doesNotMatch(shown, /\*\*/, 'no markdown on screen');
+  assert.match(await page.textContent('.pat3-ai:last-of-type'), /Calculator/, 'the Calculator’s card is under the answer');
+  assert.deepEqual(errors, []); await page.close();
+});
+
+test('Pat Intelligence off, or its computer offline: Pat answers the classic way', { skip: skipNoBrowser }, async () => {
+  const page = await b.newPage({ viewport: { width: 1280, height: 800 } }); const errors = await boot(page, srv.base, { fresh: true });
+  let asked = 0; await page.route('**/api/pat/chat', (r) => { asked++; r.fulfill({ status: 503, body: '{"error":"offline"}' }); });
+  await page.route('**/api/pat/status', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"online":false}' }));
+  await page.evaluate(() => { PatOS.setSetting('patAIApproved', true); PatOS.setSetting('patIntelligence', true); PatOS.pat.open(); }); // (not signed in, and the computer is off anyway)
+  await page.waitForFunction(() => !!PatOS.patAI, null, { timeout: 10000 }); await page.waitForTimeout(300);
+  await page.fill('.pat3-in', 'explain how volcanoes work'); await page.press('.pat3-in', 'Enter'); await page.waitForTimeout(1200);
+  assert.equal(asked, 0, 'offline: nothing is sent'); assert.ok(await page.evaluate(() => document.querySelectorAll('.pat3-pat').length >= 1), 'Pat still answers');
+  assert.deepEqual(errors.filter((e) => !/Failed to load|status of/.test(e)), []); await page.close();
+});

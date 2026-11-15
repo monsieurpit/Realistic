@@ -42,7 +42,7 @@ test('Settings search lists single settings; the new pages work and change real 
   const muted = await page.evaluate(() => { const before = document.querySelectorAll('.toast:not(.static)').length; PatOS.notify({ title: 'Muted?', body: 'x', icon: 'calendar' }); return { list: PatOS.settings.mutedApps, banner: document.querySelectorAll('.toast:not(.static)').length - before, kept: PatOS.notifications.list()[0].title }; });
   assert.deepEqual(muted, { list: ['calendar'], banner: 0, kept: 'Muted?' });
   // Pat & Intelligence: turning a kind off really stops it
-  await page.evaluate(() => PatOS.launch('settings', { pane: 'intelligence' })); await page.waitForSelector('.st-ws');
+  await page.evaluate(() => PatOS.launch('settings', { pane: 'intelligence' })); await page.waitForSelector('.pin-ws'); // (4.2: workspaces are short rows, edited in a sheet)
   await page.click('.st-main .st-row:has-text("Change settings") .switch');
   assert.equal(await page.evaluate(() => PatOS.intel.respond('turn on bold text').status), 'denied');
   assert.match(await page.textContent('.st-main'), /What you can ask[\s\S]*create a folder called Projects/);

@@ -29,6 +29,8 @@
       const group = (...rows) => h('div', { class: 'st-group' }, ...rows);
       const toggle = (key, after) => { const t = h('button', { class: 'switch' + (S()[key] ? ' on' : ''), 'data-key': key, role: 'switch', 'aria-checked': String(!!S()[key]) }); t.onclick = () => { PatOS.setSetting(key, !S()[key]); t.classList.toggle('on', S()[key]); t.setAttribute('aria-checked', String(!!S()[key])); after && after(); }; return t; };
       const range = (key, min, max, step, fmt) => { const v = h('span', { class: 'st-val' }); const r = h('input', { type: 'range', min, max, step: step || 1, value: S()[key], 'data-key': key }); const upd = () => (v.textContent = fmt ? fmt(+r.value) : r.value); r.oninput = () => { PatOS.setSetting(key, +r.value); upd(); }; upd(); return h('div', { class: 'st-range' }, r, v); };
+      const betaTag = () => h('span', { class: 'su-beta' }, T('Beta')); // (4.2: pages in beta, like Pat Intelligence)
+      const BETA = new Set(['patai']);
       const select = (key, opts) => { const s = h('select', { class: 'field', 'data-key': key }, ...opts.map(([v, l]) => h('option', { value: v, selected: S()[key] === v }, l))); s.onchange = () => PatOS.setSetting(key, s.value); return s; };
 
       const fold = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -106,43 +108,110 @@
             h('h3', {}, T('History')), hist, group(row(T('Clear the history'), h('button', { class: 'btn', onclick: () => { PatOS.notifications && PatOS.notifications.clear(); drawHist(); } }, T('Clear')))));
           return [out];
         },
+        /* ---------- Pat Intelligence (4.2, beta): Pat's language model. Asked for here; approved by itself after 5 seconds ---------- */
+        patai() {
+          const out = h('div', { class: 'pai' }); const AI = () => PatOS.patAI;
+          const paint = async () => {
+            out.innerHTML = '';
+            const req = S().patAIRequest || 0, approved = !!S().patAIApproved;
+            if (req && !approved && Date.now() - req >= 5000) { PatOS.setSetting('patAIApproved', true); PatOS.setSetting('patIntelligence', true); return paint(); }
+            out.appendChild(h('div', { class: 'st-hero' }, h('div', { class: 'st-hero-ic pai-ic', html: PatOS.sym ? PatOS.sym('sparkle') : '' }),
+              h('div', {}, h('h2', {}, 'Pat Intelligence ', betaTag()), h('p', { class: 'su-status' }, T('Pat, with a real language model: questions, explanations, writing, help with homework and code, in English and Québécois French.')))));
+            if (!approved) {
+              out.appendChild(group(row(T('What it does'), h('span'), T('Clear commands still work instantly, offline. Everything else goes to Pat Intelligence, which uses PatOS’s Calculator for math, Weather for the weather, and PatOS’s actions for the rest.')),
+                row(T('What is sent'), h('span'), T('Your recent messages to Pat, your first name, the time and the language, to PatOS’s computer (never your files, notes or passwords). Nothing is kept.')),
+                row(T('What you need'), h('span'), T('A PatOS account and the internet.'))));
+              if (req) {
+                const left = Math.max(1, Math.ceil((5000 - (Date.now() - req)) / 1000));
+                out.appendChild(h('div', { class: 'pai-wait', role: 'status' }, h('span', { class: 'pai-spin', 'aria-hidden': 'true' }), T('Request sent. Approving…') + ' ' + left + ' s'));
+                setTimeout(() => { if (out.isConnected) paint(); }, 1000);
+              } else {
+                const btn = h('button', { class: 'btn primary pai-req' }, T('Request Pat Intelligence'));
+                btn.onclick = () => { PatOS.setSetting('patAIRequest', Date.now()); paint(); };
+                out.appendChild(h('div', { class: 'pai-actions' }, btn, h('small', { class: 'st-note' }, T('Pat Intelligence is in beta. Answers can be wrong: check what matters.'))));
+              }
+              return;
+            }
+            // approved: on or off, and whether Pat's computer is reachable now
+            const st = h('span', { class: 'st-val' }, T('Checking…'));
+            out.appendChild(group(row(T('Use Pat Intelligence'), toggle('patIntelligence', () => paint()), T('Off: Pat answers with its written commands only, as before.')),
+              row(T('Status'), st, ''),
+              row(T('Try it'), h('button', { class: 'btn', onclick: () => { PatOS.pat && PatOS.pat.open && PatOS.pat.open(); } }, T('Ask Pat')), '')));
+            out.appendChild(h('p', { class: 'st-note' }, T('Pat Intelligence is in beta. Answers can be wrong: check what matters. Your recent messages to Pat, your first name, the time and the language are sent to PatOS’s computer to answer, and nothing is kept.')));
+            const show = (s) => { st.textContent = !(PatOS.account && PatOS.account.signedIn()) ? T('Sign in to your PatOS account to use it.') : navigator.onLine === false ? T('Offline') : s && s.online ? T('Ready') : T('Pat’s computer is off right now. Pat answers with its written commands until it’s back.'); };
+            if (!AI() && PatOS.loadPatAI) await PatOS.loadPatAI();
+            if (AI()) AI().check(true).then(show, () => show(null)); else show(null);
+          };
+          paint();
+          return [out];
+        },
         /* ---------- PatOS Intelligence ---------- */
         intelligence() {
-          const I = PatOS.intel; const out = h('div');
-          out.appendChild(h('p', { class: 'st-desc' }, T('Does what you ask in Pat, Spotlight and Shortcuts, on this device.')));
+          /* (4.2) one clear page: what PatOS Intelligence is, what it may do, workspaces and taught phrases in short lists
+             (editing opens a sheet), what you can ask (searchable) and the last things it did. Pat Intelligence (the model)
+             has its own page, linked at the top. */
+          const I = PatOS.intel; const out = h('div', { class: 'pin' });
+          const perms = I.perms(), allowed = perms.filter((p) => p.on).length, acts = I.list().filter((a) => a.examples.length), wss = I.workspaces();
+          const chip = (n, label) => h('span', { class: 'pin-chip' }, h('b', {}, String(n)), ' ', label);
+          out.appendChild(h('div', { class: 'st-hero pin-hero' }, h('div', { class: 'st-hero-ic pin-ic', html: PatOS.sym('sparkle') }),
+            h('div', {}, h('p', { class: 'su-status' }, T('Does what you ask in Pat, Spotlight and Shortcuts: instantly, on this device, even offline.')),
+              h('div', { class: 'pin-chips' }, chip(acts.length, T('things it understands')), chip(allowed + '/' + perms.length, T('kinds allowed')), chip(wss.length, T('workspaces'))))));
+          // Pat Intelligence, the model (beta), on its own page
+          const ai = S().patAIApproved && S().patIntelligence;
+          out.appendChild(h('button', { class: 'pin-ai', onclick: () => goPane('patai') }, h('span', { class: 'pin-ai-ic', html: PatOS.sym('sparkle') }),
+            h('span', { class: 'pin-ai-t' }, h('b', {}, 'Pat Intelligence ', betaTag()), h('small', {}, ai ? T('On: Pat also answers questions, writes and helps with code.') : T('Let Pat answer anything: questions, explanations, writing, code.'))),
+            h('span', { class: 'st-card-go', 'aria-hidden': 'true' }, '›')));
+          // what it may do
+          const PIC = { apps: 'apps|#ff9f0a', files: 'folder|#0a84ff', 'files.write': 'doc|#5e5ce6', settings: 'gear|#8e8e93', calendar: 'calendar|#ff3b30', reminders: 'list|#ff9500', notes: 'note|#ffcc00', shortcuts: 'bolt|#bf5af2', system: 'lock|#30d158' };
           out.appendChild(h('h3', {}, T('What it may do')));
-          out.appendChild(group(...I.perms().map((p) => { const t = h('button', { class: 'switch' + (p.on ? ' on' : ''), role: 'switch', 'aria-checked': String(p.on), 'aria-label': p.label }); t.onclick = () => { I.setPerm(p.key, !t.classList.contains('on')); t.classList.toggle('on'); t.setAttribute('aria-checked', String(t.classList.contains('on'))); }; return row(p.label, t); })));
-          out.appendChild(h('h3', {}, T('Code')));
-          { const t = h('button', { class: 'switch' + (S().codeSuggestions !== false ? ' on' : ''), role: 'switch', 'data-key': 'codeSuggestions', 'aria-checked': String(S().codeSuggestions !== false), 'aria-label': T('Code suggestions') }); t.onclick = () => { PatOS.setSetting('codeSuggestions', S().codeSuggestions === false); t.classList.toggle('on', S().codeSuggestions !== false); t.setAttribute('aria-checked', String(S().codeSuggestions !== false)); };
-            out.appendChild(group(row(T('Code suggestions'), t, T('Pat completes your code in PitCode Studio. Tab accepts, Ctrl+Space asks.')))); }
-          // workspaces: several actions at once ("start my study workspace")
+          out.appendChild(group(...perms.map((p) => { const t = h('button', { class: 'switch' + (p.on ? ' on' : ''), role: 'switch', 'aria-checked': String(p.on), 'aria-label': p.label }); t.onclick = () => { I.setPerm(p.key, !t.classList.contains('on')); t.classList.toggle('on'); t.setAttribute('aria-checked', String(t.classList.contains('on'))); };
+            return h('div', { class: 'st-row pin-perm' }, stIc(PIC[p.key] || 'check|#8e8e93'), h('span', { class: 'st-link-l' }, p.label), t); })));
+          out.appendChild(h('p', { class: 'st-note' }, T('Off: Pat, Spotlight and Shortcuts say it’s turned off instead of doing it. Big changes always ask first.')));
+          // code suggestions
+          { const t = h('button', { class: 'switch' + (S().codeSuggestions !== false ? ' on' : ''), role: 'switch', 'data-key': 'codeSuggestions', 'aria-checked': String(S().codeSuggestions !== false), 'aria-label': T('Code suggestions') });
+            t.onclick = () => { PatOS.setSetting('codeSuggestions', S().codeSuggestions === false); t.classList.toggle('on', S().codeSuggestions !== false); t.setAttribute('aria-checked', String(S().codeSuggestions !== false)); };
+            out.append(h('h3', {}, T('Suggestions')), group(row(T('Code suggestions'), t, T('Pat completes your code in PitCode Studio. Tab accepts, Ctrl+Space asks.')))); }
+          // workspaces: short rows; editing opens a sheet
           out.appendChild(h('h3', {}, T('Workspaces')));
-          const wsBox = h('div'); const drawWs = () => { wsBox.innerHTML = ''; I.workspaces().forEach((w, i) => {
-            const steps = h('textarea', { class: 'field st-ws-steps', rows: Math.max(2, w.steps.length), 'aria-label': T('Steps, one per line') }); steps.value = w.steps.join('\n');
+          const editWs = (i) => {
+            const all = I.workspaces().map((x) => Object.assign({}, x)); const w = i == null ? { id: 'w' + Date.now().toString(36), name: T('My workspace'), words: [], steps: ['open notes'] } : all[i];
             const name = h('input', { class: 'field', value: T(w.name), 'aria-label': T('Name') });
-            const save = () => { const all = I.workspaces().map((x) => Object.assign({}, x)); all[i] = Object.assign({}, w, { name: name.value.trim() || w.name, words: [fold(name.value.trim() || w.name)].concat(w.words || []), steps: steps.value.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 12) }); I.setWorkspaces(all); };
-            steps.onchange = save; name.onchange = save;
+            const steps = h('textarea', { class: 'field st-ws-steps', rows: 6, 'aria-label': T('Steps, one per line') }); steps.value = w.steps.join('\n');
             const test = h('small', { class: 'st-ws-check' }); const check = () => { const bad = steps.value.split('\n').map((x) => x.trim()).filter(Boolean).filter((x) => !I.parse(x)); test.textContent = bad.length ? '✗ ' + T('Not understood:') + ' ' + bad.join(', ') : '✓ ' + T('Every step is understood.'); test.className = 'st-ws-check ' + (bad.length ? 'bad' : 'ok'); };
             steps.addEventListener('input', check); check();
-            wsBox.appendChild(h('div', { class: 'st-group st-ws' }, row(T('Name'), name), h('div', { class: 'st-row st-col' }, h('span', {}, T('Steps, one per line (anything you could ask Pat)')), steps, test),
-              h('div', { class: 'st-row' }, h('small', {}, T('Say') + ' “' + T('start my') + ' ' + fold(T(w.name)) + ' ' + T('workspace') + '”'), h('div', { class: 'su-btns' }, h('button', { class: 'btn', onclick: () => { const r = I.runWorkspace(w.name); PatOS.alertBox(T(w.name), r.message, { icon: 'settings' }); } }, T('Start')), h('button', { class: 'btn', onclick: () => { const all = I.workspaces().filter((_, j) => j !== i); I.setWorkspaces(all.length ? all : []); drawWs(); } }, T('Remove'))))));
-          }); };
-          drawWs();
-          out.append(wsBox, group(row(T('New workspace'), h('button', { class: 'btn', onclick: () => { I.setWorkspaces(I.workspaces().concat([{ id: 'w' + Date.now().toString(36), name: T('My workspace'), words: [], steps: ['open notes'] }])); drawWs(); } }, T('Add')))));
-          // phrases you taught ("when I say …, …")
-          out.appendChild(h('h3', {}, T('Phrases you taught')));
+            PatOS.ui.sheet(win, { title: i == null ? T('New workspace') : T('Edit workspace'), body: h('div', { class: 'pin-ws-edit' }, h('label', {}, T('Name'), name), h('label', {}, T('Steps, one per line (anything you could ask Pat)'), steps), test),
+              actions: (close) => [i != null ? h('button', { class: 'btn danger', onclick: () => { I.setWorkspaces(I.workspaces().filter((_, k) => k !== i)); close(); renderMain(); } }, T('Delete')) : null, h('span', { style: { flex: 1 } }), h('button', { class: 'btn', onclick: close }, T('Cancel')),
+                h('button', { class: 'btn primary', onclick: () => { const nm = name.value.trim() || w.name; const next = Object.assign({}, w, { name: nm, words: [fold(nm)].concat((w.words || []).filter((x) => x !== fold(w.name))), steps: steps.value.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 12) }); const list = I.workspaces().map((x) => Object.assign({}, x)); if (i == null) list.push(next); else list[i] = next; I.setWorkspaces(list); close(); renderMain(); } }, T('Save'))].filter(Boolean) });
+            setTimeout(() => name.focus(), 60);
+          };
+          out.appendChild(group(...wss.map((w, i) => h('div', { class: 'st-row pin-ws' }, h('span', { class: 'st-link-l' }, T(w.name), h('small', {}, w.steps.length + ' ' + T(w.steps.length === 1 ? 'step' : 'steps') + ' · ' + T('Say') + ' “' + T('start my') + ' ' + fold(T(w.name)) + ' ' + T('workspace') + '”')),
+              h('button', { class: 'btn', onclick: () => { const r = I.runWorkspace(w.name); PatOS.alertBox(T(w.name), r.message, { icon: 'settings' }); } }, T('Start')), h('button', { class: 'btn', onclick: () => editWs(i) }, T('Edit')))),
+            h('div', { class: 'st-row' }, h('span', { class: 'st-link-l' }, h('small', {}, T('Several actions at once, with one sentence.'))), h('button', { class: 'btn', onclick: () => editWs(null) }, T('New Workspace…')))));
+          // phrases you taught
           const ph = S().intelPhrases || [];
-          out.appendChild(group(...(ph.length ? ph.map((x) => row('“' + x.phrase + '”', h('button', { class: 'btn', onclick: () => { PatOS.setSetting('intelPhrases', (S().intelPhrases || []).filter((y) => y.phrase !== x.phrase)); renderMain(); } }, T('Remove')), '→ ' + x.command)) : [h('div', { class: 'bk-empty' }, T('None yet. Tell Pat: “when I say homework time, start my study workspace”.'))])));
-          // what it understands
+          out.appendChild(h('h3', {}, T('Phrases you taught')));
+          out.appendChild(group(...(ph.length ? ph.map((x) => row('“' + x.phrase + '”', h('button', { class: 'btn', onclick: () => { PatOS.setSetting('intelPhrases', (S().intelPhrases || []).filter((y) => y.phrase !== x.phrase)); renderMain(); } }, T('Remove')), '→ ' + x.command))
+            : [h('div', { class: 'st-row' }, h('small', { class: 'st-link-l' }, T('None yet. Tell Pat: “when I say homework time, start my study workspace”.')))])));
+          // what you can ask: searchable, a few at a time
           out.appendChild(h('h3', {}, T('What you can ask')));
-          const acts = I.list().filter((a) => a.examples.length);
-          out.appendChild(group(...acts.map((a) => row(T(a.title), h('span'), a.examples.slice(0, 2).map((x) => '“' + x + '”').join('  ·  ') + (a.confirm ? '  ·  ' + T('asks first') : '') + (a.undo ? '' : '')))));
+          const q = h('input', { class: 'field st-search pin-q', type: 'search', placeholder: T('Search what Pat understands'), 'aria-label': T('Search what Pat understands') });
+          const list = h('div', { class: 'st-group' }); let all = false;
+          const more = h('button', { class: 'btn pin-more' });
+          const paint = () => { const f = fold(q.value.trim()); const hits = acts.filter((a) => !f || fold(T(a.title) + ' ' + a.examples.join(' ')).includes(f)); const shown = all || f ? hits.slice(0, 80) : hits.slice(0, 6); list.innerHTML = '';
+            shown.forEach((a) => list.appendChild(row(T(a.title), a.confirm ? h('small', { class: 'st-val' }, T('asks first')) : h('span'), a.examples.slice(0, 2).map((x) => '“' + x + '”').join('  ·  '))));
+            if (!hits.length) list.appendChild(h('div', { class: 'st-row' }, h('small', {}, T('Nothing matches.'))));
+            more.hidden = !!f || hits.length <= 6; more.textContent = all ? T('Show fewer') : T('Show all') + ' (' + hits.length + ')'; };
+          q.addEventListener('input', paint); more.onclick = () => { all = !all; paint(); }; paint();
+          out.append(q, list, more);
           // what it did
           out.appendChild(h('h3', {}, T('Recent actions')));
-          const hist = I.history().slice(-12).reverse();
-          out.appendChild(group(...(hist.length ? hist.map((x) => row((x.ok ? '✓ ' : x.status === 'denied' ? '⊘ ' : x.status === 'asked' ? '? ' : x.status === 'declined' ? '– ' : '✗ ') + T(x.title), h('small', { class: 'st-val' }, when(x.t)),
-              [x.message, x.params ? T('Understood') + ': ' + Object.entries(x.params).map(([k, v]) => k + ' = ' + (Array.isArray(v) ? v.join(', ') : v)).join(' · ') : '', ...(x.steps || []).map((st) => (st.ok ? '✓ ' : '✗ ') + st.text + (st.message ? ' — ' + st.message : ''))].filter(Boolean).join('\n'))) : [h('div', { class: 'bk-empty' }, T('Nothing yet. Ask Pat something.'))]),
-            row(T('Clear this list'), h('button', { class: 'btn', onclick: () => { I.clearHistory(); renderMain(); } }, T('Clear')), T('Kept on this device only.'))));
+          const histAll = I.history().slice(-30).reverse(); const histBox = h('div'); let histMore = false;
+          const drawHist = () => { histBox.innerHTML = ''; const hist = histMore ? histAll : histAll.slice(0, 5);
+            histBox.appendChild(group(...(hist.length ? hist.map((x) => row((x.ok ? '✓ ' : x.status === 'denied' ? '⊘ ' : x.status === 'asked' ? '? ' : x.status === 'declined' ? '– ' : '✗ ') + T(x.title), h('small', { class: 'st-val' }, when(x.t)),
+                [x.message, x.params ? T('Understood') + ': ' + Object.entries(x.params).map(([k, v]) => k + ' = ' + (Array.isArray(v) ? v.join(', ') : v)).join(' · ') : '', ...(x.steps || []).map((st) => (st.ok ? '✓ ' : '✗ ') + st.text + (st.message ? ': ' + st.message : ''))].filter(Boolean).join('\n'))) : [h('div', { class: 'st-row' }, h('small', {}, T('Nothing yet. Ask Pat something.')))]),
+              h('div', { class: 'st-row' }, h('small', { class: 'st-link-l' }, T('Kept on this device only.')), histAll.length > 5 ? h('button', { class: 'btn', onclick: () => { histMore = !histMore; drawHist(); } }, histMore ? T('Show fewer') : T('Show all') + ' (' + histAll.length + ')') : null,
+                histAll.length ? h('button', { class: 'btn', onclick: () => { I.clearHistory(); renderMain(); } }, T('Clear')) : null))); };
+          drawHist(); out.appendChild(histBox);
           out.appendChild(group(row(T('Shortcuts'), h('button', { class: 'btn', onclick: () => PatOS.launch('shortcuts') }, T('Open Shortcuts')), T('A shortcut step can be any command (“Do a command”).'))));
           return [out];
         },
@@ -401,7 +470,7 @@
               out.appendChild(h('h3', {}, T('Analytics')));
               out.appendChild(group(
                 row(T('Share Analytics with PatOS'), sw, T('Sends a report every 5 minutes while you use PatOS: errors, freezes and how fast apps open, with your PatOS and browser versions. Designed so it isn’t linked to you or your account.')),
-                row(T('Share Pat Conversations'), sw2, T('Also sends what you say to Pat, Pat’s answers and the data they came from, to make Pat more accurate. Your words are sent as written, except emails, links and long numbers.')),
+                row(T('Share Pat Conversations'), sw2, T('Also sends what you say to Pat, Pat’s answers (Pat Intelligence’s too) and the data they came from, to help train and improve Pat Intelligence’s model and make Pat more accurate. Your words are sent as written, except emails, links and long numbers.')),
                 row(T('See What’s Shared'), h('button', { class: 'btn', onclick: () => {
                   const pre = (o) => h('pre', { class: 'st-lr-pre', translate: 'no', style: { maxHeight: '32vh' } }, JSON.stringify(o, null, 2));
                   const pat = An.previewPat();
@@ -526,7 +595,7 @@
           const browser = () => { const u = navigator.userAgent; const b = /Edg\/(\d+)/.exec(u) ? 'Edge ' + /Edg\/(\d+)/.exec(u)[1] : /Firefox\/(\d+)/.exec(u) ? 'Firefox ' + /Firefox\/(\d+)/.exec(u)[1] : /Chrome\/(\d+)/.exec(u) ? 'Chrome ' + /Chrome\/(\d+)/.exec(u)[1] : /Version\/(\d+).*Safari/.exec(u) ? 'Safari ' + /Version\/(\d+)/.exec(u)[1] : T('a web browser');
             const os = /CrOS/.test(u) ? 'ChromeOS' : /iPhone|iPad|iPod/.test(u) ? 'iOS' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Mac OS X/.test(u) ? 'macOS' : /Linux/.test(u) ? 'Linux' : ''; return b + (os ? ' · ' + os : ''); };
           function list() {
-            out.innerHTML = ''; const b = PatOS.build || {}; const at = L.acceptedAt(); const svc = ['svc-account', 'svc-messages', 'svc-push', 'svc-social', 'svc-games', 'svc-web', 'svc-apps', 'svc-lookups', 'svc-analytics'];
+            out.innerHTML = ''; const b = PatOS.build || {}; const at = L.acceptedAt(); const svc = ['svc-account', 'svc-messages', 'svc-push', 'svc-social', 'svc-games', 'svc-web', 'svc-apps', 'svc-lookups', 'svc-analytics', 'svc-patai'];
             if (!D()) { out.append(h('p', { class: 'st-lr-note' }, T('These documents aren’t ready yet. Try again in a moment.'))); return; }
             out.append(...section('PatOS', [item(doc('notices').title, () => show('notices')), item(doc('license').title, () => show('license')), item(doc('warranty').title, () => show('warranty')), item(L.strings().title, () => show('terms')), item(doc('safety').title, () => show('safety'))]),
               ...section(T('PatOS Services'), svc.map((id) => item(doc(id).title, () => show(id)))),
@@ -869,11 +938,11 @@
         main.innerHTML = '';
         if (!pane) { // a group: the list of its settings
           const c = CATS.find((x) => x[0] === cat) || CATS[0];
-          main.append(h('h1', {}, PatOS.t(c[1])), h('div', { class: 'st-group' }, ...c[3].map((k) => { const p = PANES.find((x) => x[0] === k); return h('button', { class: 'st-row st-link', onclick: () => goPane(k) }, stIc(p[2]), h('span', { class: 'st-link-l' }, PatOS.t(p[1])), h('span', { class: 'st-card-go' }, '›')); })));
+          main.append(h('h1', {}, PatOS.t(c[1])), h('div', { class: 'st-group' }, ...c[3].map((k) => { const p = PANES.find((x) => x[0] === k); return h('button', { class: 'st-row st-link', onclick: () => goPane(k) }, stIc(p[2]), h('span', { class: 'st-link-l' }, PatOS.t(p[1]), BETA.has(k) ? betaTag() : null), h('span', { class: 'st-card-go' }, '›')); })));
           win.setTitle(c[1]); return;
         }
         const p = PANES.find((x) => x[0] === pane); const c = CATS.find((x) => x[0] === catOf(pane));
-        main.append(...[c && c[3].length > 1 && PatOS.t(c[1]) !== PatOS.t(p[1]) ? h('button', { class: 'st-back', onclick: () => goCat(c[0]) }, '‹ ' + PatOS.t(c[1])) : null, h('h1', {}, PatOS.t(p[1])), ...panes[pane]()].filter(Boolean)); // (append(null) would write "null")
+        main.append(...[c && c[3].length > 1 && PatOS.t(c[1]) !== PatOS.t(p[1]) ? h('button', { class: 'st-back', onclick: () => goCat(c[0]) }, '‹ ' + PatOS.t(c[1])) : null, h('h1', {}, PatOS.t(p[1]), BETA.has(pane) ? ' ' : null, BETA.has(pane) ? betaTag() : null), ...panes[pane]()].filter(Boolean)); // (append(null) would write "null")
         win.setTitle(p[1]);
         if (findKey) { const want = (PatOS.settingsCatalog || []).find((x) => x.key === findKey); findKey = '';
           if (want) setTimeout(() => { const lab = fold(T(want.label)); const tagged = main.querySelector('[data-key="' + want.key + '"]'); const rowEl = (tagged && tagged.closest('.st-row')) || [...main.querySelectorAll('.st-row')].find((r) => { const s2 = r.querySelector('.st-rl span, .st-rl'); return s2 && fold(s2.textContent).includes(lab); });

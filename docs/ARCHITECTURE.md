@@ -57,6 +57,7 @@ and pushes.
 | `intelligence.js`, `intel-*.js`, `pat.js`, `shortcuts.js` | The action registry, Pat, Shortcuts, Hey Pat ([INTELLIGENCE.md](INTELLIGENCE.md)) |
 | `fulltext.js`, `data.js`, `timeline.js` | Search inside everything, connections, the activity history |
 | `account.js`, `sync.js`, `backup.js`, `chat.js`, `spaces.js`, `link.js` | Accounts, Sync (what follows you: app data and Settings › General), backups, Messages, Shared Spaces, PatDrop |
+| `pat-intelligence.js` | Pat Intelligence's client: when to use the model, streaming, PatOS's tools (Calculator, Weather, actions, Wikipedia), warming up when Pat opens ([PAT-INTELLIGENCE.md](PAT-INTELLIGENCE.md)) |
 | `native.js` | The PatOS app for macOS and iOS (a `WKWebView`): links stay in PatOS or go to Safari ([NATIVE-APP.md](NATIVE-APP.md)) |
 | `analytics.js`, `analytics-scrub.js` | Share Analytics with PatOS and Pat Conversations, off unless turned on; the word allowlist shared with the server ([ANALYTICS.md](ANALYTICS.md)) |
 | `gamecenter.js` | Scores, achievements, leaderboards, the daily challenge ([GAMES.md](GAMES.md)) |
@@ -124,7 +125,8 @@ Every running app is a process with a PID (`js/process.js`).
 | `apps-server.js` | Community apps and their review | `PATOS_DATA/apps` |
 | `push-server.js` | Web Push for Messages | `PATOS_DATA/push` |
 | `analytics-server.js` | Analytics reports (designed not to identify), deleting them by their keys, and the summary (with a key from `ANALYTICS_KEYS`) | `PATOS_DATA/analytics` |
-| `admin-server.js` | Releasing a beta (the PatOS account only) | GitHub |
+| `admin-server.js` | Releasing a beta (the PatOS account only), freezing it in `releases/` in the same commit | GitHub |
+| `pat-relay.js` | Pat Intelligence: signed-in messages to the owner's Mac (which connects out) and the answers back ([PAT-INTELLIGENCE.md](PAT-INTELLIGENCE.md)) | memory only |
 | `proxy-server.js` | The Patoogle web proxy | none |
 | `cloud-browser.js` | Cloud Chrome | a running Chrome |
 | `yt.js`, `services.js` | YouTube, News, Books | none |

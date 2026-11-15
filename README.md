@@ -5,10 +5,10 @@ Linux, iPhone and Android. On a phone it turns into a phone OS.
 
 ![PatOS](assets/icon.svg)
 
-- **Released version:** 4.0.2 (frozen in `releases/4.0.2`).
-- **In beta:** 4.1, with Games, Orb Runner, a smoother desktop and Messages. People who turned on Beta updates get it.
+- **Released version:** 4.1.0 (frozen in `releases/4.1.0`): Messages, Games, Orb Runner and a smoother desktop.
+- **In beta:** 4.2, **Pat Intelligence**: Pat's own language model (Settings › Pat Intelligence). People who turned on Beta updates get it.
 - **Languages:** English and French, everywhere.
-- **No AI:** nothing in PatOS uses an AI model. Pat, search and the "smart" features are written rules you can read.
+- **AI only if you ask for it:** Pat, search and the "smart" features are written rules you can read. **Pat Intelligence** (4.2, beta, off unless you request it) adds a language model that runs on PatOS's own computer, not at an AI company. See [docs/PAT-INTELLIGENCE.md](docs/PAT-INTELLIGENCE.md).
 
 ---
 
@@ -526,9 +526,27 @@ Chat with people who have a PatOS account (`js/apps/messages.js`, `js/chat.js`).
 
 ## Pat, PatOS Intelligence, Shortcuts and Hey Pat
 
+### Pat Intelligence (4.2, beta)
+Pat's own language model, for everything Pat's written commands can't answer: questions, explanations, homework help,
+writing, code (PitCode too) and conversation, in **English and Québécois French**, in short answers, and it **never swears**.
+
+- **Turning it on:** Settings › Pat Intelligence (with a Beta tag) › Request Pat Intelligence; approved by itself after 5
+  seconds. Needs a PatOS account and the internet.
+- **Tools, not guesses:** math is done by the PatOS **Calculator**, the weather by **Weather**, and timers, reminders, notes,
+  apps and settings by PatOS's own **actions** (which still ask before anything big); Wikipedia for facts it's unsure of.
+- **It knows PatOS and PitCode:** every app, setting, document and version note, and the whole PitCode language, plus about
+  5,500 entries of general knowledge from Nexus AI and a 544-entry Québécois dictionary.
+- **The model:** `pat-intelligence-v1`, made from Ministral 3 8B (Apache 2.0), not retrained, text only, running with
+  llama.cpp on the owner's Mac. Loaded only when someone talks to Pat (or opens Pat, to answer sooner), unloaded after 60
+  seconds, under 8 GB while answering.
+- **Private by design:** off unless requested; only the conversation's last messages, your first name, the time and the
+  language are sent; nothing is kept. Share Pat Conversations (off unless turned on) helps train and improve the model.
+- **Clear commands still answer instantly and offline**, without the model.
+- **Everything about it:** [docs/PAT-INTELLIGENCE.md](docs/PAT-INTELLIGENCE.md).
+
 ### Pat
-The speech bubble in the top bar (on a phone, the Pat app). Type or say what you want. Pat is **not an AI**: it matches your
-words against written actions, and every action says what it did, or why it didn't.
+The speech bubble in the top bar (on a phone, the Pat app). Type or say what you want. Without Pat Intelligence, Pat is
+**not an AI**: it matches your words against written actions, and every action says what it did, or why it didn't.
 
 **What Pat can do:**
 - open, close and arrange apps;
@@ -786,7 +804,7 @@ Panes:
 - Storage
 - Backup & Restore
 - Sync
-- Pat & Intelligence (Pat Voice)
+- Pat & Intelligence (Pat Intelligence, with its Beta tag; PatOS Intelligence; Pat Voice)
 - Accessibility
 - PatOS Intelligence
 - Diagnostics
@@ -944,8 +962,8 @@ Settings › Privacy & Security › **Share Analytics with PatOS**, off unless y
   `python3 scripts/legal/gen.py` from `scripts/legal/`).
 - **Terms and Privacy Policy** (`js/legal.js`): accepted once per version, on each device. They describe what PatOS really
   does with data, but they are not legal advice.
-- **No third-party analytics, no tracking and no AI model** anywhere. PatOS's own analytics are designed not to identify
-  you, and are off unless you turn them on.
+- **No third-party analytics and no tracking.** PatOS's own analytics are designed not to identify you, and are off unless
+  you turn them on. **No AI model unless you request Pat Intelligence**, which runs on PatOS's own computer.
 
 ---
 
@@ -1013,6 +1031,7 @@ npm run build:firebase
 | `CHROME_PATH`, `CLOUD_BROWSER_KEY`, `CLOUD_MAX_TABS`, `CLOUD_IDLE_MIN`, `CLOUD_PARK_SEC`, `CLOUD_DAILY_MB`, `CLOUD_SOFT_MB`, `CLOUD_HARD_MB`, `CLOUD_UPLOAD_MB`, `CLOUD_DOWNLOAD_MB`, `CLOUD_VIDEO_FPS`, `CLOUD_JPEG`, `CLOUD_SOUND`, `CLOUD_AUDIO_KBPS`, `CLOUD_LANG`, `CLOUD_LEAN` | Cloud Chrome ([docs/CLOUD-CHROME.md](docs/CLOUD-CHROME.md)) |
 | `GOOGLE_CX` | A Google search engine id for Patoogle (optional) |
 | `ANALYTICS_KEYS`, `ANALYTICS_KEY` | The secret keys (14 characters or more; several separated by commas, remove one to withdraw it) that read the Share Analytics summary ([docs/ANALYTICS.md](docs/ANALYTICS.md)) |
+| `PAT_AGENT_KEY` | Pat Intelligence: the secret the owner's Mac uses to connect (24 characters or more; the same as `"key"` in `~/Documents/Projects/PatIntelligence.nosync/config.json`). Without it, Pat Intelligence is offline ([docs/PAT-INTELLIGENCE.md](docs/PAT-INTELLIGENCE.md)) |
 | `ANALYTICS_KEEP_DAYS`, `ANALYTICS_RATE` | How long analytics reports are kept (90 days), and reports allowed per address per hour (120) |
 
 Tests only: `FIREBASE_AUTH_EMULATOR_HOST`, `FIRESTORE_EMULATOR_HOST`, `PUSH_ALLOW_HOSTS` and `PROXY_TEST_HOSTS`. Never set
@@ -1031,6 +1050,7 @@ these on the real server.
 | `/api/apps/…`, `/apprequests` | Community apps and their review (`apps-server.js`) |
 | `/api/admin/status`, `/api/admin/release` | Releasing a beta (the PatOS account only, `admin-server.js`) |
 | `/api/push/key`, `/subscribe`, `/unsubscribe`, `/message` | Web Push for Messages (`push-server.js`) |
+| `/api/pat/status`, `/api/pat/chat`, `/api/pat/warm`, `/api/pat/agent/next`, `/api/pat/agent/events` | Pat Intelligence: signed-in messages to the owner's Mac and the answers back (`pat-relay.js`) |
 | `/api/analytics`, `/api/analytics/delete`, `/api/analytics/summary` | Share Analytics: daily reports in, deleting reports by their keys, the summary out with a key (`analytics-server.js`) |
 | `/api/proxy`, `/api/frameable` | The Patoogle proxy, and whether a site can be shown in a frame |
 | `/api/cloud/…` | Cloud Chrome (open, stream, input, audio, upload, download, status) |
@@ -1070,6 +1090,9 @@ js/chat.js              Messages (with Web Push)
 js/gamecenter.js        scores, achievements, leaderboards, the daily challenge
 js/intelligence.js, intel-*.js, pat.js, shortcuts.js   Pat and PatOS Intelligence
 js/sync.js, account.js, backup.js   Sync, accounts, backups
+js/pat-intelligence.js  Pat Intelligence in PatOS (tools, streaming)
+pat-intelligence/       Pat Intelligence on the owner's Mac: the service, the brain, the knowledge, install.sh
+pat-relay.js            Pat Intelligence's relay on the server
 js/apps/*.js            one file per app
 js/i18n.js              French
 server.js               the server, and the routes below
@@ -1096,6 +1119,7 @@ docs/                   the detailed documentation
 | [PATOS-4.0.md](docs/PATOS-4.0.md), [PATOS-4.0-REPORT.md](docs/PATOS-4.0-REPORT.md) | 4.0's architecture and report |
 | [GAMES.md](docs/GAMES.md) | The Games app, Game Center, Orb Runner |
 | [PUSH.md](docs/PUSH.md) | Device notifications and Web Push |
+| [PAT-INTELLIGENCE.md](docs/PAT-INTELLIGENCE.md) | Pat Intelligence: the model, the specialists, the tools, the knowledge, speed and memory, the connection, privacy, setup |
 | [ANALYTICS.md](docs/ANALYTICS.md) | Share Analytics with PatOS and Pat Conversations: what is collected, how it stays unlinked, deleting, reading it |
 | [FIREBASE.md](docs/FIREBASE.md) | Setting up Firebase, the database and the rules |
 | [SYSTEM-ACCOUNT.md](docs/SYSTEM-ACCOUNT.md) | The PatOS account and its powers |

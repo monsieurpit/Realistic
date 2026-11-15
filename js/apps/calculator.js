@@ -3,6 +3,23 @@
 (function () {
   'use strict';
   const { h } = PatOS;
+  /* (4.2) the Calculator's engine, outside its window: Pat Intelligence computes with it (it never does math itself).
+     evaluate("487*23+19") → 11220. Understands + - * / ^ ( ) %, !, π, e, sqrt, ln, log, sin/cos/tan (degrees when opts.deg). */
+  function engine(src, opts) {
+    opts = opts || {}; const deg = !!opts.deg, lastAns = opts.ans || 0;
+    let s = src.replace(/π/g, '(PI)').replace(/Ans/g, '(' + lastAns + ')').replace(/\be\b/g, '(E)').replace(/√\(/g, 'sqrt(').replace(/ln\(/g, 'LN(').replace(/log\(/g, 'LOG(')
+      .replace(/(\d+(?:\.\d+)?|\))!/g, 'fact($1)').replace(/(\d+(?:\.\d+)?)%/g, '($1/100)').replace(/\^/g, '**');
+    s = s.replace(/(\d|\))\s*(\(|[A-Za-z])/g, '$1*$2'); // 2π, 3(4)
+    if (/[^0-9+\-*/().\sA-Za-z]/.test(s.replace(/\*\*/g, ''))) throw new Error('bad');
+    if (/[A-Za-z]+/.test(s.replace(/\b(PI|E|sqrt|LN|LOG|sin|cos|tan|asin|acos|atan|abs|fact)\b/g, ''))) throw new Error('bad');
+    const open = (s.match(/\(/g) || []).length - (s.match(/\)/g) || []).length; s += ')'.repeat(Math.max(0, open));
+    const k = deg ? Math.PI / 180 : 1;
+    const fact = (n) => { if (n < 0 || n > 170 || n % 1) return NaN; let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; };
+    const r = Function('PI', 'E', 'sqrt', 'LN', 'LOG', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'abs', 'fact', '"use strict";return (' + s + ');')(Math.PI, Math.E, Math.sqrt, Math.log, Math.log10, (x) => Math.sin(x * k), (x) => Math.cos(x * k), (x) => Math.tan(x * k), (x) => Math.asin(x) / k, (x) => Math.acos(x) / k, (x) => Math.atan(x) / k, Math.abs, fact);
+    if (typeof r !== 'number' || !isFinite(r)) throw new Error('bad');
+    return Math.abs(r) < 1e-12 ? 0 : +r.toPrecision(12);
+  }
+  PatOS.calcEngine = { evaluate: (src, opts) => engine(String(src), opts) };
   PatOS.registerApp({
     id: 'calculator', name: 'Calculator', icon: 'calculator', width: 260, height: 430, resizable: false, titlebar: 'hidden', dark: true, category: 'Utilities', keywords: 'math calc scientific',
     launch(win) {
@@ -69,19 +86,7 @@
       /* ---------- scientific ---------- */
       const SCI = [['2nd', 'fx'], ['1/x', 'fx'], ['eˣ', 'fx'], ['10ˣ', 'fx'], ['|x|', 'fx'], ['(', 'fn'], [')', 'fn'], ['AC', 'fn'], ['⌫', 'fn'], ['÷', 'op'], ['sin', 'fx'], ['cos', 'fx'], ['tan', 'fx'], ['x²', 'fx'], ['×', 'op'], ['ln', 'fx'], ['log', 'fx'], ['√', 'fx'], ['xʸ', 'fx'], ['−', 'op'], ['7'], ['8'], ['9'], ['π', 'fx'], ['+', 'op'], ['4'], ['5'], ['6'], ['e', 'fx'], ['=', 'op eq'], ['1'], ['2'], ['3'], ['n!', 'fx'], ['Ans', 'fx'], ['0'], ['.'], ['%', 'fx'], ['Rad', 'fx']];
       const TOK = { '÷': '/', '×': '*', '−': '-', '+': '+', '(': '(', ')': ')', '.': '.', 'π': 'π', 'e': 'e', 'sin': 'sin(', 'cos': 'cos(', 'tan': 'tan(', 'ln': 'ln(', 'log': 'log(', '√': '√(', 'x²': '^2', 'xʸ': '^', '%': '%', 'n!': '!', 'Ans': 'Ans', '1/x': '^(-1)', 'sin⁻¹': 'asin(', 'cos⁻¹': 'acos(', 'tan⁻¹': 'atan(', 'eˣ': 'e^(', '10ˣ': '10^(', '|x|': 'abs(' };
-      function evaluate(src) {
-        let s = src.replace(/π/g, '(PI)').replace(/Ans/g, '(' + lastAns + ')').replace(/\be\b/g, '(E)').replace(/√\(/g, 'sqrt(').replace(/ln\(/g, 'LN(').replace(/log\(/g, 'LOG(')
-          .replace(/(\d+(?:\.\d+)?|\))!/g, 'fact($1)').replace(/(\d+(?:\.\d+)?)%/g, '($1/100)').replace(/\^/g, '**');
-        s = s.replace(/(\d|\))\s*(\(|[A-Za-z])/g, '$1*$2'); // 2π, 3(4)
-        if (/[^0-9+\-*/().\sA-Za-z]/.test(s.replace(/\*\*/g, ''))) throw new Error('bad');
-        if (/[A-Za-z]+/.test(s.replace(/\b(PI|E|sqrt|LN|LOG|sin|cos|tan|asin|acos|atan|abs|fact)\b/g, ''))) throw new Error('bad');
-        const open = (s.match(/\(/g) || []).length - (s.match(/\)/g) || []).length; s += ')'.repeat(Math.max(0, open));
-        const k = deg ? Math.PI / 180 : 1;
-        const fact = (n) => { if (n < 0 || n > 170 || n % 1) return NaN; let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; };
-        const r = Function('PI', 'E', 'sqrt', 'LN', 'LOG', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'abs', 'fact', '"use strict";return (' + s + ');')(Math.PI, Math.E, Math.sqrt, Math.log, Math.log10, (x) => Math.sin(x * k), (x) => Math.cos(x * k), (x) => Math.tan(x * k), (x) => Math.asin(x) / k, (x) => Math.acos(x) / k, (x) => Math.atan(x) / k, Math.abs, fact);
-        if (typeof r !== 'number' || !isFinite(r)) throw new Error('bad');
-        return Math.abs(r) < 1e-12 ? 0 : +r.toPrecision(12);
-      }
+      function evaluate(src) { return engine(src, { deg, ans: lastAns }); } // (the same engine Pat uses: PatOS.calcEngine below)
       function pressSci(k) {
         if (k === 'AC') { expr = ''; sub.textContent = ''; }
         else if (k === '⌫') expr = expr.replace(/(asin\(|acos\(|atan\(|abs\(|sin\(|cos\(|tan\(|ln\(|log\(|√\(|e\^\(|10\^\(|Ans|\^\(-1\)|.)$/, '');

@@ -1238,3 +1238,28 @@ html.perf-light .su-ink-glow { display: none; }
 .cm-av.sys { background: linear-gradient(135deg, #7d5cff, #ff4fa0); font-weight: 800; }
 .cm-mcount { display: block; }
 .cm-name .sys-badge, .cm-cname .sys-badge, .cm-sl .sys-badge, .cm-htxt h1 .sys-badge { vertical-align: -2px; }
+
+/* Settings › Pat Intelligence (4.2, beta) */
+.pai-ic { background: linear-gradient(135deg, #7d5cff, #ff4fa0) !important; color: #fff; display: grid; place-items: center; }
+.pai-ic svg { width: 30px; height: 30px; }
+.pai-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 14px; }
+.pai-req { height: 38px; padding: 0 22px; border-radius: 19px !important; font-size: 14px; }
+.pai-wait { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 14px; color: var(--text2); }
+.pai-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent) 30%, transparent); border-top-color: var(--accent); animation: paiSpin .8s linear infinite; }
+@keyframes paiSpin { to { transform: rotate(360deg); } }
+.st-link-l .su-beta, h1 .su-beta { margin-left: 8px; font-size: 10px; padding: 2px 6px; vertical-align: 3px; }
+/* Settings › PatOS Intelligence (4.2): a cleaner page */
+.pin-ic, .pin-ai-ic { background: linear-gradient(135deg, #5e5ce6, #bf5af2) !important; color: #fff; display: grid; place-items: center; }
+.pin-ic svg { width: 30px; height: 30px; }
+.pin-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pin-chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--card, rgba(127,127,127,.12)); color: var(--text2); box-shadow: inset 0 0 0 .5px var(--border2, rgba(127,127,127,.25)); }
+.pin-chip b { color: var(--text); font-weight: 650; }
+.pin-ai { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin: 4px 0 6px; padding: 12px 14px; border-radius: 14px; background: linear-gradient(135deg, color-mix(in srgb, #bf5af2 16%, var(--card, transparent)), color-mix(in srgb, #ff4fa0 10%, var(--card, transparent))); box-shadow: inset 0 0 0 .5px var(--border2, rgba(127,127,127,.25)); }
+.pin-ai:hover { filter: brightness(1.06); }
+.pin-ai-ic { width: 34px; height: 34px; border-radius: 10px; flex: none; background: linear-gradient(135deg, #7d5cff, #ff4fa0) !important; }
+.pin-ai-ic svg { width: 20px; height: 20px; }
+.pin-ai-t { flex: 1; display: flex; flex-direction: column; gap: 2px; } .pin-ai-t small { color: var(--text2); font-size: 12.5px; }
+.pin-perm { gap: 10px; } .pin-ws { gap: 8px; } .pin-ws .st-link-l small { display: block; margin-top: 2px; color: var(--text2); font-size: 12px; }
+.pin-q { margin: 0 0 8px; width: 100%; }
+.pin-more { margin-top: 8px; }
+.pin-ws-edit { display: flex; flex-direction: column; gap: 12px; min-width: min(460px, 80vw); } .pin-ws-edit label { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--text2); }

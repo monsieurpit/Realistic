@@ -492,11 +492,11 @@
         const wel = list.querySelector('.pat3-welcome'); if (wel) wel.remove();
         const time = m.t ? new Date(m.t).toLocaleString(PatOS.locale, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : null;
         const el = m.from === 'me' ? h('div', { class: 'pat3-me' + (anim ? ' in' : ''), title: time }, h('div', { class: 'pat3-mb' }, m.text))
-          : h('div', { class: 'pat3-pat' + (anim ? ' in' : ''), title: time }, ORB('po-av'), h('div', { class: 'pat3-pc' }, body(m.text), cardEl(m.card), acts(m.buttons),
+          : h('div', { class: 'pat3-pat' + (anim ? ' in' : '') + (m.ai ? ' pat3-ai' : ''), title: time }, ORB('po-av'), h('div', { class: 'pat3-pc' }, body(m.ai && PatOS.patAI ? PatOS.patAI.tidy(m.text) : m.text), cardEl(m.card), acts(m.buttons),
               // under each answer: copy it, hear it
               h('div', { class: 'pat3-tools' }, h('button', { class: 'pat3-tool', title: PatOS.t('Copy'), 'aria-label': PatOS.t('Copy'), html: SVG.copy, onclick: (e) => { try { navigator.clipboard.writeText(m.text); const b2 = e.currentTarget; b2.classList.add('done'); setTimeout(() => b2.classList.remove('done'), 1200); } catch (x) {} } }),
                 'speechSynthesis' in window ? h('button', { class: 'pat3-tool', title: PatOS.t('Read aloud'), 'aria-label': PatOS.t('Read aloud'), html: SVG.speak, onclick: () => { const u = new SpeechSynthesisUtterance(String(m.text).replace(/[•✓✗]/g, '')); u.lang = PatOS.lang === 'fr' ? 'fr-CA' : 'en-US'; speechSynthesis.cancel(); speechSynthesis.speak(u); } }) : null)));
-        list.appendChild(el); list.scrollTop = list.scrollHeight;
+        list.appendChild(el); list.scrollTop = list.scrollHeight; return el;
       }
       function render() { list.innerHTML = ''; if (!log.length) list.appendChild(welcome()); else log.slice(-80).forEach((m) => bubble(m)); }
       function addPat(text, how, r) {
@@ -514,6 +514,8 @@
         PatOS.sound.tone(1100, 0.08, { vol: 0.06, slide: 1500 });
         const think = h('div', { class: 'pat3-pat pat3-thinking' }, ORB('po-av'), h('div', { class: 'pat3-dots', 'aria-label': PatOS.t('Thinking…') }, h('i'), h('i'), h('i')));
         list.appendChild(think); list.scrollTop = list.scrollHeight; state('think');
+        // (4.2) Pat Intelligence, when it's on and PatOS has no written command for this (js/pat-intelligence.js)
+        if (PatOS.patAI && PatOS.patAI.wants(text)) { aiAnswer(text, how, think); return; }
         setTimeout(() => {
           think.remove();
           const out = PatOS.assistantReply ? PatOS.assistantReply(text) : reply(text);
@@ -524,6 +526,34 @@
           if (out === WAIT() || out === LOOK()) { state(out === LOOK() ? 'look' : 'think'); waiting = h('div', { class: 'pat3-pat pat3-thinking' }, ORB('po-av'), h('div', { class: 'pat3-dots', 'aria-label': out }, h('i'), h('i'), h('i')), out === LOOK() ? h('small', { class: 'pat3-look' }, out) : null); list.appendChild(waiting); list.scrollTop = list.scrollHeight; return; }
           addPat(out, how, takeRich());
         }, PatOS.settings.reduceMotion ? 0 : 160 + Math.random() * 140);
+      }
+      /* (4.2) an answer from Pat Intelligence: it streams in as it is written; cards from PatOS's tools show under it */
+      function aiAnswer(text, how, think) {
+        const hist = log.slice(0, -1).filter((x) => x && x.text && x.from).slice(-12).map((x) => ({ role: x.from === 'me' ? 'user' : 'assistant', content: String(x.text).slice(0, 2000) }));
+        const m = { from: 'pat', text: '', t: Date.now(), ai: true }; let el = null, raf = 0, finished = false; const used = [];
+        const paint = () => { raf = 0; if (finished) return; if (!m.text.trim()) return; if (!el) { think.remove(); el = bubble(m, true); } else { const old = el.querySelector('.pat3-text'); if (old) old.replaceWith(body(PatOS.patAI.tidy(m.text))); const c = el.querySelector('.pat3-ans'); if (!c && m.card) { const ce = cardEl(m.card); old && ce && el.querySelector('.pat3-text').after(ce); } } list.scrollTop = list.scrollHeight; };
+        const soon = () => { if (!raf) raf = requestAnimationFrame(paint); };
+        const fallback = () => { finished = true; if (el) el.remove(); think.remove(); const out = PatOS.assistantReply ? PatOS.assistantReply(text) : reply(text); if (out === WAIT() || out === LOOK()) return; addPat(out, how, takeRich()); };
+        lastHow = how;
+        PatOS.patAI.ask(text, hist, {
+          delta: (t) => { m.text += t; soon(); },
+          replace: (t) => { m.text = String(t || ''); soon(); },
+          tool: (name, out) => {
+            used.push(name);
+            if (out.card) m.card = out.card; if (out.buttons) m.buttons = out.buttons;
+            if (out.confirm) ctx.pending = { confirm: () => show(out.confirm.confirm()), decline: out.confirm.decline, t: Date.now() }; // (PatOS asks before something big: "yes" in the chat does it)
+            state(name === 'lookup' ? 'look' : 'think');
+          },
+          done: (meta) => {
+            meta = meta || {}; if (finished) return; finished = true; if (raf) cancelAnimationFrame(raf);
+            if (!m.text.trim()) { if (el) el.remove(); think.remove(); return fallback(); }
+            const fresh = bubble(m, false); if (el) el.replaceWith(fresh); else think.remove();
+            log.push(m); if (log.length > 200) log = log.slice(-200); PatOS.store.set('chatLog', log); drawChips(); state('');
+            if (how === 'voice' && PatOS.voice && PatOS.voice.speaks()) PatOS.voice.speak(PatOS.patAI.tidy(m.text).replace(/[•\n✓✗]+/g, '. '));
+            PatOS.sound.tone(700, 0.12, { vol: 0.06 }); PatOS.sound.tone(1050, 0.12, { vol: 0.05, delay: 0.08 });
+            PatOS.emit('pat:asked', { text, how: how || 'typed', answer: PatOS.patAI.tidy(m.text), ai: true, spec: meta.specialist || '', tools: used }); // (Share Pat Conversations, only if turned on: it helps train and improve Pat Intelligence)
+          }
+        }).catch(() => fallback()); // (Pat's computer off, not signed in, busy: Pat answers the classic way)
       }
       let lastHow = null, waiting = null;
       // up and down bring back what you typed before; Enter sends, Shift+Enter is a new line
@@ -543,6 +573,13 @@
       return { el: root, focus: () => { drawChips(); input.focus(); }, clear: clearAsk };
   }
 
+  /* (4.2) Pat Intelligence's client (js/pat-intelligence.js), read when first needed: it stays out of start-up */
+  let aiLoading = null;
+  PatOS.loadPatAI = function () {
+    if (PatOS.patAI) return Promise.resolve(PatOS.patAI);
+    if (!aiLoading) aiLoading = (async () => { const tag = document.querySelector('script[type="patos/patai"]'); const r = await fetch((tag && tag.getAttribute('src')) || 'js/pat-intelligence.js'); if (!r.ok) return null; const sc = document.createElement('script'); sc.text = await r.text(); document.head.appendChild(sc); return PatOS.patAI || null; })().catch(() => { aiLoading = null; return null; });
+    return aiLoading;
+  };
   /* ---------- the Pat button in the top bar (next to Control Center) and its panel ---------- */
   const bar = document.getElementById('mb-pat'), box = document.getElementById('pat-panel');
   let built = null;
@@ -556,6 +593,7 @@
       box.append(built.el);
     }
     box.classList.remove('hidden'); bar && bar.classList.add('on'); setTimeout(() => built.focus(), 60);
+    PatOS.loadPatAI().then((ai) => ai && ai.warm()); // (4.2: Pat Intelligence is read the first time the panel opens, and Pat's computer loads the model while you type)
   }
   function close() { if (box) box.classList.add('hidden'); if (bar) bar.classList.remove('on'); }
   const toggle = () => (isOpen() ? close() : open());

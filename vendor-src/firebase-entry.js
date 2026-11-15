@@ -218,6 +218,8 @@ const api = {
   clearAnnouncement: wrap(async () => { init(); await deleteDoc(doc(db, 'announcements', 'current')); }),
   verifiedList: wrap(async () => { init(); const s = await getDocs(collection(db, 'verified')); return s.docs.map((d) => d.id); }),
   verify: wrap(async (me, uid, on) => { init(); if (on) await setDoc(doc(db, 'verified', uid), { at: serverTimestamp(), by: me.uid }); else await deleteDoc(doc(db, 'verified', uid)); }),
+  /* (4.2) the signed-in person's current token, for PatOS's own server (Pat Intelligence): no password, refreshed by Firebase when old */
+  currentToken: wrap(async () => { init(); const u = auth.currentUser; if (!u) throw fail('wrong', 'Sign in first.'); return u.getIdToken(); }),
   /* a sign-in token for PatOS's own server (releasing a version); fresh: after asking the password again */
   idToken: wrap(async (username, password) => {
     init(); const u = auth.currentUser; if (!u) throw fail('wrong', 'Sign in first.');

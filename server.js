@@ -16,6 +16,7 @@ const cloudBrowser = require('./cloud-browser.js');
 const adminServer = require('./admin-server.js');
 const pushServer = require('./push-server.js');
 const analyticsServer = require('./analytics-server.js');
+const patRelay = require('./pat-relay.js');
 const { sendFile, sendJSON, sendPyodide } = require('./http-util.js');
 const updateManager = require('./update-manager.js');
 
@@ -50,6 +51,7 @@ const server = http.createServer((req, res) => {
   if (p === '/api/proxy') return proxyServer.handle(req, res, new URL(req.url, 'http://x')).catch(() => { if (!res.headersSent) { res.writeHead(502); res.end('Proxy error'); } else res.destroy(); }); // Patoogle (proxy-server.js)
   if (p === '/api/analytics' || p.startsWith('/api/analytics/')) return analyticsServer.handle(req, res, new URL(req.url, 'http://x')); // anonymous analytics (analytics-server.js)
   if (p.startsWith('/api/push/')) return pushServer.handle(req, res, new URL(req.url, 'http://x')); // Web Push for Messages (push-server.js)
+  if (p.startsWith('/api/pat/')) return patRelay.handle(req, res, new URL(req.url, 'http://x')); // Pat Intelligence: to the owner's Mac and back (pat-relay.js)
   if (p.startsWith('/api/admin/')) return adminServer.handle(req, res, new URL(req.url, 'http://x')); // the PatOS account's powers (admin-server.js)
   if (p === '/apprequests' || p === '/apprequests/') return appsServer.page(req, res);
   if (p.startsWith('/pyodide/')) return sendPyodide(req, res, p).then((ok) => { if (!ok) { res.writeHead(404); res.end('Not found'); } });

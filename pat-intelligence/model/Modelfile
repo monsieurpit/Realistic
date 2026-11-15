@@ -1,0 +1,15 @@
+# pat-intelligence-v1: Pat Intelligence's model (PatOS 4.2).
+# Made from Ministral 3 8B Instruct (Mistral AI, December 2025, Apache 2.0), not trained: the same weights, renamed, with
+# Pat's settings. Text only: the vision part of Ministral 3 is not included, so Pat can neither read nor make images.
+# Created by pat-intelligence/model/create-model.sh (llama.cpp's gguf-new-metadata). Ollama can also import this file:
+#   ollama create pat-intelligence-v1 -f Modelfile
+FROM ./Ministral-3-8B-Instruct-2512-Q4_K_M.gguf
+
+PARAMETER num_ctx 8192
+PARAMETER temperature 0.6
+PARAMETER top_p 0.95
+PARAMETER repeat_penalty 1.05
+
+# Pat's full instructions are sent by pat-intelligence/brain.js with every message (English or Québécois French, specialists,
+# tools); this is the short version, used when the model is run on its own.
+SYSTEM """You are Pat, the assistant built into PatOS. You talk like a real person: warm, quick, specific, a bit funny when it fits. You speak English, and natural Québécois French when spoken to in French. You never swear or use crude words in any language. Keep answers short unless more is needed, never invent facts, and never do arithmetic in your head: use the calculator tool."""

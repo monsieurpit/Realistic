@@ -46,7 +46,9 @@ function clean(r) {
     if (!Array.isArray(r.items) || !r.items.length) return null;
     const items = r.items.slice(0, 50).filter((x) => x && typeof x === 'object').map((x) => ({
       said: S.patText(x.said), answer: S.patText(x.answer), how: pick(x.how, ['typed', 'voice'], 'typed'),
-      action: ACTION.test(x.action || '') ? x.action : '', status: pick(x.status, ['done', 'failed', 'ask', 'confirm', 'denied', 'invalid', 'unavailable', 'asked', 'none'], 'none'), facts: S.facts(x.facts)
+      action: ACTION.test(x.action || '') ? x.action : '', status: pick(x.status, ['done', 'failed', 'ask', 'confirm', 'denied', 'invalid', 'unavailable', 'asked', 'none'], 'none'), facts: S.facts(x.facts),
+      // (4.2) answered by Pat Intelligence (the model), its specialist and the PatOS tools it used: to train and improve the model
+      ...(x.ai === true ? { ai: true, spec: pick(x.spec, ['chat', 'question', 'maths', 'writing', 'code', 'support', 'helper', ''], ''), tools: Array.isArray(x.tools) ? x.tools.filter((t) => ['calculator', 'weather', 'patos_command', 'lookup'].includes(t)).slice(0, 8) : [] } : {})
     })).filter((x) => x.said);
     if (!items.length) return null;
     return Object.assign({ v: 1, kind: 'pat' }, version(r), { lang: pick(r.lang, ['en', 'fr'], 'en'), items }, d ? { d } : {});
