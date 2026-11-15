@@ -60,17 +60,23 @@ test('releasing turns the beta into the finished version, and only the beta that
   assert.deepEqual(out[0], { version: '3.1.0', date: '2026-11-12', notes: {} }); assert.equal(all[0].beta, 14, 'the original is untouched');
   assert.throws(() => admin.finish(all, { version: '3.1.0', beta: 13 }, 'x'), /changed since you looked/);
   assert.throws(() => admin.finish(out, { version: '3.1.0', beta: 14 }, 'x'), /no beta/);
+  // (4.1) the finished version's title no longer says beta
+  const t = admin.finish([{ version: '4.1.0', beta: 12, title: { en: 'PatOS 4.1 beta: Messages', fr: 'PatOS 4.1 bêta : Messages' } }], { version: '4.1.0', beta: 12 }, 'd')[0].title;
+  assert.deepEqual(t, { en: 'PatOS 4.1: Messages', fr: 'PatOS 4.1 : Messages' });
   const v = require('../../update-manager.js').versionJS(out); assert.match(v, /PatOS\.version = "3\.1\.0"/); assert.match(v, /"channel":"stable"/);
 });
 
-test('the release commit on GitHub: updates.json and js/version.js, on each branch, never forced', async () => {
+test('the release commit on GitHub: updates.json and js/version.js, the version frozen in releases/, on each branch, never forced', async () => {
   process.env.PATOS_SYSTEM_UID = 'GOD'; process.env.GITHUB_TOKEN = 'test-token'; process.env.GITHUB_BRANCHES = 'main,dev';
   const calls = []; const real = globalThis.fetch;
   const updates = Buffer.from(JSON.stringify([{ version: '3.1.0', beta: 14, date: '2026-11-11' }, { version: '3.0.0', date: '2026-11-10' }])).toString('base64');
+  // the repository: public files, private ones, a shared one and an older frozen version
+  const HTML = '<script type="patos/js" src="js/core.js"></script>';
+  const TREE = ['index.html', 'js/core.js', 'js/version.js', 'css/a.css', 'server.js', 'updates.json', 'sw.js', 'test/x.test.js', 'releases/3.0.0/index.html', '.github/w.yml'].map((p, i) => ({ path: p, mode: '100644', type: 'blob', sha: 'b' + i })).concat([{ path: 'js', type: 'tree', sha: 't' }]);
   globalThis.fetch = async (url, o) => {
     if (!String(url).startsWith('https://api.github.com')) return real(url, o);
     const m = (o && o.method) || 'GET', p = String(url).slice(22), body = o && o.body ? JSON.parse(o.body) : null; calls.push([m, p, body, o.headers.Authorization]);
-    const j = /\/git\/ref\/heads\//.test(p) ? { object: { sha: 'head-' + p.split('/').pop() } } : /\/git\/commits\/head/.test(p) ? { tree: { sha: 'tree0' } } : /contents\/updates\.json/.test(p) ? { content: updates } : /\/git\/trees$/.test(p) ? { sha: 'tree1' } : /\/git\/commits$/.test(p) ? { sha: 'commit1' } : {};
+    const j = /\/git\/ref\/heads\//.test(p) ? { object: { sha: 'head-' + p.split('/').pop() } } : /\/git\/commits\/head/.test(p) ? { tree: { sha: 'tree0' } } : /contents\/updates\.json/.test(p) ? { content: updates } : /\/git\/trees\/tree0\?recursive=1$/.test(p) ? { truncated: false, tree: TREE } : /\/git\/blobs\//.test(p) ? { content: Buffer.from(HTML).toString('base64') } : /\/git\/trees$/.test(p) ? { sha: 'tree1' } : /\/git\/commits$/.test(p) ? { sha: 'commit1' } : {};
     return new Response(JSON.stringify(j), { status: 200, headers: { 'Content-Type': 'application/json' } });
   };
   const srv = http.createServer((req, res) => admin.handle(req, res, new URL(req.url, 'http://x'))); await new Promise((r) => srv.listen(0, r));
@@ -80,6 +86,11 @@ test('the release commit on GitHub: updates.json and js/version.js, on each bran
     const trees = calls.filter((c) => /\/git\/trees$/.test(c[1])); assert.equal(trees.length, 2);
     const files = Object.fromEntries(trees[0][2].tree.map((f) => [f.path, f.content]));
     assert.equal(JSON.parse(files['updates.json'])[0].beta, undefined); assert.match(files['js/version.js'], /"channel":"stable","version":"3\.1\.0"/);
+    // frozen in the same commit: the public files by their git id, the changed ones with their new text, and the manifest
+    const fz = trees[0][2].tree.filter((f) => f.path.startsWith('releases/3.1.0/')); const by = Object.fromEntries(fz.map((f) => [f.path.slice(15), f]));
+    assert.deepEqual(Object.keys(by).sort(), ['css/a.css', 'index.html', 'js/core.js', 'js/version.js', 'patos-release.json']);
+    assert.equal(by['index.html'].sha, 'b0'); assert.equal(by['js/core.js'].sha, 'b1'); assert.match(by['js/version.js'].content, /"version":"3\.1\.0"/);
+    const man = JSON.parse(by['patos-release.json'].content); assert.equal(man.version, '3.1.0'); assert.ok(man.files.some((f) => f.p === 'js/core.js' && /^[0-9a-f]{64}$/.test(f.h)));
     const pushes = calls.filter((c) => c[0] === 'PATCH'); assert.deepEqual(pushes.map((c) => [c[1].split('/').pop(), c[2].force]), [['main', false], ['dev', false]]);
     assert.ok(calls.every((c) => c[3] === 'Bearer test-token'));
   } finally { globalThis.fetch = real; srv.close(); delete process.env.PATOS_SYSTEM_UID; delete process.env.GITHUB_TOKEN; delete process.env.GITHUB_BRANCHES; }

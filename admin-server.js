@@ -6,13 +6,16 @@
      Firebase project, not expired, and from a sign-in made in the last 5 minutes (PatOS asks the password again just before)
    - the account in it must be the system account: the uid in config/system (which only the Firebase console can write),
      or PATOS_SYSTEM_UID when that is set on the server
-   How: the release is a commit to the repository on GitHub (updates.json without the beta number, and js/version.js), made
+   How: the release is a commit to the repository on GitHub (updates.json without the beta number, js/version.js, and the
+   version frozen in releases/<version>/, so devices that stay on it keep its files once the next beta starts), made
    with GITHUB_TOKEN (a token that can only write this repository's contents). Railway then deploys it, like any other change.
    Settings (Railway › Variables): GITHUB_TOKEN (needed), GITHUB_REPO (owner/name, default monsieurpit/Realistic),
    GITHUB_BRANCHES (comma-separated, default the repository's default branch), FIREBASE_PROJECT_ID (default patos-92a43). */
 'use strict';
 const crypto = require('crypto');
-const { versionJS, notesJS } = require('./update-manager.js');
+const path = require('path');
+const fs = require('fs');
+const { versionJS, notesJS, allowed, SHARED, filesOfHtml, sha256 } = require('./update-manager.js');
 
 const PROJECT = () => (process.env.FIREBASE_PROJECT_ID || 'patos-92a43').trim();
 const CERTS_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
@@ -70,7 +73,40 @@ function finish(all, want, today) {
   const i = all.findIndex((r) => r.beta); if (i < 0) throw fail(409, 'There is no beta to release.');
   const b = all[i]; if (b.version !== want.version || b.beta !== want.beta) throw fail(409, 'The beta changed since you looked (it is now ' + b.version + ' beta ' + b.beta + '). Look again.');
   const done = Object.assign({}, b); delete done.beta; done.date = today;
+  // (4.1) a finished version's title no longer says it is a beta ("PatOS 4.1 beta: …" became "PatOS 4.1: …")
+  if (done.title && typeof done.title === 'object') { const t = {}; Object.keys(done.title).forEach((k) => { t[k] = String(done.title[k]).replace(/\s+b[eê]ta(?=\s*:|\b)/i, ''); }); done.title = t; }
+  else if (typeof done.title === 'string') done.title = done.title.replace(/\s+b[eê]ta(?=\s*:|\b)/i, '');
   const out = all.slice(); out[i] = done; return out;
+}
+
+/* (4.1) freezing the released version in the same commit: releases/<version>/ gets every public file of it, like
+   node scripts/freeze-release.js does, so devices that stay on it keep exactly these files once the next beta starts.
+   The files are already in the repository: each one is added under releases/<version>/ by its git id, nothing is uploaded.
+   patos-release.json lists the offline files with their SHA-256: read from this server's own copy when it is the same file
+   (its git id matches), or downloaded from GitHub when it is not. overrides: files this commit changes (path -> text). */
+const ROOT = __dirname;
+const gitId = (buf) => crypto.createHash('sha1').update('blob ' + buf.length + '\0').update(buf).digest('hex');
+const freezable = (rel) => allowed(rel.split('/').join(path.sep)) && !SHARED(rel) && !rel.startsWith('releases/');
+async function freezeEntries(repo, treeSha, version, overrides, today) {
+  const t = await gh('GET', '/repos/' + repo + '/git/trees/' + treeSha + '?recursive=1');
+  if (t.truncated) throw fail(502, 'The repository is too big to freeze from here. Run node scripts/freeze-release.js ' + version + '.');
+  const pre = 'releases/' + version + '/';
+  if (t.tree.some((e) => e.path.startsWith(pre))) return []; // already frozen: a finished version never changes
+  const blobs = new Map(t.tree.filter((e) => e.type === 'blob').map((e) => [e.path, e]));
+  const bytes = async (rel) => {
+    if (overrides[rel] != null) return Buffer.from(overrides[rel]);
+    const e = blobs.get(rel); if (!e) return null;
+    let buf = null; try { buf = fs.readFileSync(path.join(ROOT, rel)); } catch (err) {}
+    if (!buf || gitId(buf) !== e.sha) buf = Buffer.from((await gh('GET', '/repos/' + repo + '/git/blobs/' + e.sha)).content, 'base64');
+    return buf;
+  };
+  const entries = [];
+  blobs.forEach((e, rel) => { if (!freezable(rel)) return; entries.push(overrides[rel] != null ? { path: pre + rel, mode: e.mode, type: 'blob', content: overrides[rel] } : { path: pre + rel, mode: e.mode, type: 'blob', sha: e.sha }); });
+  const html = await bytes('index.html'); if (!html) throw fail(409, 'index.html is missing.');
+  const files = [];
+  for (const p of filesOfHtml(html.toString('utf8')).filter((x) => x !== './')) { const buf = await bytes(p); if (buf) files.push({ p, h: sha256(buf), s: buf.length }); }
+  entries.push({ path: pre + 'patos-release.json', mode: '100644', type: 'blob', content: JSON.stringify({ version, frozen: today, files }, null, 1) + '\n' });
+  return entries;
 }
 async function release(want, who) {
   const repo = (process.env.GITHUB_REPO || 'monsieurpit/Realistic').trim();
@@ -83,11 +119,10 @@ async function release(want, who) {
     const commit = await gh('GET', '/repos/' + repo + '/git/commits/' + ref.object.sha);
     const file = await gh('GET', '/repos/' + repo + '/contents/updates.json?ref=' + ref.object.sha);
     const all = finish(JSON.parse(Buffer.from(file.content, 'base64').toString('utf8')), want, today);
-    const tree = await gh('POST', '/repos/' + repo + '/git/trees', { base_tree: commit.tree.sha, tree: [
-      { path: 'updates.json', mode: '100644', type: 'blob', content: JSON.stringify(all, null, 2) + '\n' },
-      { path: 'js/version.js', mode: '100644', type: 'blob', content: versionJS(all) },
-      { path: 'js/release-notes.js', mode: '100644', type: 'blob', content: notesJS(all) }] });
-    const c = await gh('POST', '/repos/' + repo + '/git/commits', { message: 'PatOS ' + want.version + ' released as a finished version (from the PatOS account)\n\nBeta ' + want.beta + ' becomes ' + want.version + '. Released by ' + who + ' in Settings › Software Update.', tree: tree.sha, parents: [ref.object.sha] });
+    const changed = { 'updates.json': JSON.stringify(all, null, 2) + '\n', 'js/version.js': versionJS(all), 'js/release-notes.js': notesJS(all) };
+    const frozen = await freezeEntries(repo, commit.tree.sha, want.version, changed, today);
+    const tree = await gh('POST', '/repos/' + repo + '/git/trees', { base_tree: commit.tree.sha, tree: Object.keys(changed).map((p) => ({ path: p, mode: '100644', type: 'blob', content: changed[p] })).concat(frozen) });
+    const c = await gh('POST', '/repos/' + repo + '/git/commits', { message: 'PatOS ' + want.version + ' released as a finished version (from the PatOS account)\n\nBeta ' + want.beta + ' becomes ' + want.version + ', frozen in releases/' + want.version + '/. Released by ' + who + ' in Settings › Software Update.', tree: tree.sha, parents: [ref.object.sha] });
     await gh('PATCH', '/repos/' + repo + '/git/refs/heads/' + encodeURIComponent(br), { sha: c.sha, force: false });
     done.push(br);
   }
@@ -123,4 +158,4 @@ async function handle(req, res, url) {
   } catch (e) { return send(res, e.status || 500, { error: e.status ? e.message : 'Server error' }); }
 }
 
-module.exports = { handle, verifyIdToken, systemUid, finish, _setKeys: (keys) => { certs = { at: Date.now(), ttl: 3600e3, keys }; } };
+module.exports = { handle, verifyIdToken, systemUid, finish, freezeEntries, gitId, _setKeys: (keys) => { certs = { at: Date.now(), ttl: 3600e3, keys }; } };
