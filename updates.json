@@ -1,8 +1,8 @@
 [
   {
     "version": "4.1.0",
-    "beta": 11,
-    "date": "2026-11-14",
+    "beta": 12,
+    "date": "2026-11-15",
     "title": {
       "en": "PatOS 4.1 beta: Messages, Games and a smoother desktop",
       "fr": "PatOS 4.1 bêta : Messages, Jeux et un bureau plus fluide"
@@ -39,7 +39,10 @@
         "The app switcher on a phone shows each app's icon and name with a close button, and Close All closes every app at once",
         "On a phone, the PatOS Pill no longer covers the app's title: it shows only while something is going on, under the title bar",
         "Piles fixes: Fixed a bug where Piles would crash on opening when 3 other apps where opened.",
-        "Phone fixes: Piles, Radio and PatOS Studio scroll all the way down, apps keep clear of the notch when the phone is sideways, Calculator, Tic-Tac-Toe, Grapher and Scanner fit a phone turned sideways, menus never run past the screen, and full-screen buttons are hidden where Safari can't do full screen"
+        "Phone fixes: Piles, Radio and PatOS Studio scroll all the way down, apps keep clear of the notch when the phone is sideways, Calculator, Tic-Tac-Toe, Grapher and Scanner fit a phone turned sideways, menus never run past the screen, and full-screen buttons are hidden where Safari can't do full screen",
+        "/System/Kernel now holds the kernel sources: boot, memory, scheduler, system calls, file system, IPC, drivers and security, in real C code",
+        "The folders of PatOS on GitHub (css, js, docs, assets, ...) sit beside Kernel in /System, with the real code of every file, and the files that are not in a folder sit directly in /System. They update on their own when GitHub changes",
+        "Fixed PatOS not starting after a broken settings line in core.js"
       ],
       "fr": [
         "Messages, refait : les messages groupés par personne, des actions quand tu pointes un message, et une façon plus claire d’écrire",
@@ -72,7 +75,10 @@
         "Le sélecteur d’apps sur un téléphone montre l’icône et le nom de chaque app avec un bouton pour la fermer, et Tout fermer ferme toutes les apps d’un coup",
         "Sur un téléphone, la Pilule PatOS ne cache plus le titre de l’app : elle n’apparaît que lorsqu’il se passe quelque chose, sous la barre de titre",
         "Correction Piles : Corriger un bug que Piles pouvait crash si Piles et 3 autres applications étaient ouvertes.",
-        "Corrections sur téléphone : Piles, Radio et PatOS Studio défilent jusqu’en bas, les apps évitent l’encoche quand le téléphone est à l’horizontale, Calculatrice, Tic-tac-toe, Grapheur et Scanner tiennent sur un téléphone à l’horizontale, les menus ne dépassent plus de l’écran, et les boutons plein écran sont cachés là où Safari ne peut pas passer en plein écran"
+        "Corrections sur téléphone : Piles, Radio et PatOS Studio défilent jusqu’en bas, les apps évitent l’encoche quand le téléphone est à l’horizontale, Calculatrice, Tic-tac-toe, Grapheur et Scanner tiennent sur un téléphone à l’horizontale, les menus ne dépassent plus de l’écran, et les boutons plein écran sont cachés là où Safari ne peut pas passer en plein écran",
+        "/System/Kernel contient maintenant les sources du noyau : démarrage, mémoire, ordonnanceur, appels système, système de fichiers, IPC, pilotes et sécurité, en vrai code C",
+        "Les dossiers de PatOS sur GitHub (css, js, docs, assets, ...) sont à côté de Kernel dans /System, avec le vrai code de chaque fichier, et les fichiers qui ne sont dans aucun dossier sont directement dans /System. Ils se mettent à jour tout seuls quand GitHub change",
+        "Correction : PatOS ne démarrait plus à cause d’une ligne de réglages cassée dans core.js"
       ]
     }
   },

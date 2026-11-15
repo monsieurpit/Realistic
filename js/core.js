@@ -276,7 +276,7 @@
     quietOn: false, quietFrom: '22:00', quietTo: '07:00', notifKeepDays: 7, notifRules: {}, // (3.3) quiet hours, history, a rule per app
     windowMagnets: true,
     pillOn: true,            // the PatOS Pill at the top of the screen (js/pill.js)
-    pillNotifs: true, pillHover: true, pillHistory: true, pillBubble: true, pillBars: true, pillFlash: 'normal', pillFs: 'important', pillAutoCollapse: true, pillWeather: true, audioOutput: 'default,     // windows click to edges and to each other (js/wm-pro.js)
+    pillNotifs: true, pillHover: true, pillHistory: true, pillBubble: true, pillBars: true, pillFlash: 'normal', pillFs: 'important', pillAutoCollapse: true, pillWeather: true, audioOutput: 'default',     // windows click to edges and to each other (js/wm-pro.js)
     cmdHidden: [],           // Command Center sections you hid
     soundTheme: 'glass', uiVolume: 0.8, // (3.3) the interface sounds: js/sounds.js
     intelPerms: {},          // Settings › Pat & Intelligence: kinds of action turned off (js/intelligence.js)
@@ -1080,4 +1080,123 @@
     };
     return s;
   };
+})();
+
+/* ---------- PatOS.repoMirror: the live GitHub copy inside /System ----------
+   The folders of the Realistic repository (css, js, docs, assets, test, scripts, ...) sit beside /System/Kernel, and the files
+   that are not in a folder in the repository sit directly in /System, in no folder. Every file holds the real code from GitHub.
+   How it stays current: one request lists the repository's files (a conditional request, so GitHub counts it only when
+   something changed); a file is downloaded again only when its git hash changed; files deleted on GitHub are deleted here.
+   It runs a few seconds after start, every 5 minutes, and when the tab becomes visible or the network comes back.
+   Skipped on purpose: releases/, dist/, vendor/ and lock files (archives and generated code), images and other binaries
+   (a short note with their address is kept instead), files over 400 KB. js/firmware.js starts it. */
+(function () {
+  const PatOS = window.PatOS;
+  const REPO = { owner: 'monsieurpit', name: 'Realistic', ref: 'HEAD' };
+  const API = 'https://api.github.com/repos/' + REPO.owner + '/' + REPO.name + '/git/trees/' + REPO.ref + '?recursive=1';
+  const RAW = 'https://raw.githubusercontent.com/' + REPO.owner + '/' + REPO.name + '/';
+  const SKIP_DIR = /^(releases|dist|vendor|node_modules|\.git)(\/|$)/;
+  const SKIP_FILE = /(^|\/)(package-lock\.json|\.DS_Store)$/;
+  const BINARY = /\.(png|jpe?g|gif|webp|bmp|ico|icns|woff2?|ttf|otf|mp3|wav|ogg|mp4|webm|zip|gz|pdf|wasm)$/i;
+  const MAX_BYTES = 400 * 1024, EVERY = 5 * 60 * 1000, KEY = 'patos-repo';
+  const st = { running: false, last: 0, files: 0, updated: 0, removed: 0, error: null, commit: '' };
+  let timer = null, started = false;
+
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+  const save = (o) => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} };
+  const fsx = () => PatOS.fs;
+  
+  function wanted(e) {
+    if (e.type !== 'blob' && e.type !== 'tree') return false;
+    if (SKIP_DIR.test(e.path) || SKIP_FILE.test(e.path)) return false;
+    return !e.path.split('/').some((seg) => seg === '.git');
+  }
+
+  // a file that is not text (or too big) gets a short note instead of its bytes
+  const note = (e, commit) => '(not mirrored as text)\nrepository: ' + REPO.owner + '/' + REPO.name + '\npath: ' + e.path + '\nsize: ' + (e.size || 0) + ' bytes\nsha: ' + e.sha + '\nurl: ' + RAW + commit + '/' + e.path + '\n';
+
+  async function mapLimit(items, n, fn) {
+    let i = 0;
+    await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const it = items[i++]; await fn(it); } }));
+  }
+
+  function ensureDir(p) {
+    const f = fsx(); if (f.exists(p)) return f.isDir(p);
+    const parent = f.dirname(p); if (parent !== '/' && !ensureDir(parent)) return false;
+    f.mkdir(p); return true;
+  }
+
+  async function sync(force) {
+    if (st.running || !fsx() || !navigator.onLine) return st;
+    if (PatOS.firmware && PatOS.firmware.state && PatOS.firmware.state().state === 'nosystem') return st;
+    if (!fsx().isDir('/System')) return st;
+    st.running = true; st.error = null;
+    try {
+      const meta = load();
+      const headers = { Accept: 'application/vnd.github+json' };
+      if (meta.etag && !force) headers['If-None-Match'] = meta.etag;
+      const res = await fetch(API, { headers, cache: 'no-store' });
+      // 304: nothing changed on GitHub. Still repair files that were removed here (a restored /System, for instance).
+      if (res.status === 304 && meta.index) { await apply(meta.index, meta.commit, meta); st.last = Date.now(); return st; }
+      if (!res.ok) throw new Error('GitHub answered ' + res.status);
+      const data = await res.json();
+      const entries = (data.tree || []).filter(wanted);
+      const index = entries.map((e) => ({ path: e.path, type: e.type, sha: e.sha, size: e.size || 0 }));
+      meta.etag = res.headers.get('ETag') || ''; meta.index = index; meta.commit = data.sha || REPO.ref;
+      await apply(index, meta.commit, meta);
+      save(meta); st.last = Date.now(); st.commit = meta.commit;
+    } catch (e) { st.error = String(e && e.message || e); }
+    finally { st.running = false; if (PatOS.emit) PatOS.emit('repoMirror', Object.assign({}, st)); }
+    return st;
+  }
+
+  async function apply(index, commit) {
+    const f = fsx(); let updated = 0, removed = 0;
+    const wantedPaths = new Set(index.map((e) => '/System/' + e.path));
+    const todo = [];
+    f.asRoot(() => {
+      index.filter((e) => e.type === 'tree').forEach((e) => { const p = '/System/' + e.path; if (!f.exists(p)) ensureDir(p); });
+      index.filter((e) => e.type === 'blob').forEach((e) => {
+        const p = '/System/' + e.path; const n = f.exists(p) ? f.get(p) : null;
+        if (n && n.type === 'dir') return;             // a folder of the system keeps its name
+        if (n && n.ghSha === e.sha) return;            // already current
+        if (n && !n.ghSha) return;                     // a PatOS system file with the same name is never overwritten
+        todo.push(e);
+      });
+    });
+    st.files = index.filter((e) => e.type === 'blob').length;
+    await mapLimit(todo, 6, async (e) => {
+      const p = '/System/' + e.path;
+      let text;
+      if (BINARY.test(e.path) || e.size > MAX_BYTES) text = note(e, commit);
+      else {
+        let r = await fetch(RAW + commit + '/' + e.path.split('/').map(encodeURIComponent).join('/'), { cache: 'no-store' });
+        if (!r.ok) r = await fetch(RAW + REPO.ref + '/' + e.path.split('/').map(encodeURIComponent).join('/'), { cache: 'reload' });
+        if (!r.ok) return;
+        text = await r.text();
+      }
+      f.asRoot(() => { ensureDir(f.dirname(p)); f.write(p, text, { ghSha: e.sha }); });
+      updated++;
+    });
+    // remove what was deleted on GitHub (only files this mirror wrote, found by their ghSha; dotfiles included)
+    f.asRoot(() => {
+      const walk = (dir) => { const d = f.get(dir); Object.keys((d && d.children) || {}).forEach((name) => {
+        const c = d.children[name], p = dir + '/' + name;
+        if (c.type === 'dir') { walk(p); return; }
+        if (c.ghSha && !wantedPaths.has(p)) { f.remove(p, true); removed++; }
+      }); };
+      walk('/System');
+    });
+    st.updated = updated; st.removed = removed;
+  }
+
+  function start() {
+    if (started) return; started = true;
+    setTimeout(() => sync(false), 4000);
+    timer = setInterval(() => sync(false), EVERY);
+    addEventListener('online', () => sync(false));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - st.last > EVERY) sync(false); });
+  }
+
+  PatOS.repoMirror = { start, sync: (force) => sync(force !== false), status: () => Object.assign({}, st, { repo: REPO.owner + '/' + REPO.name }), repo: REPO };
 })();
