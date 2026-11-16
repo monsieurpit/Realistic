@@ -378,8 +378,10 @@ downloaded. Everything goes in `~/Documents/Projects/PatIntelligence.nosync`, no
 3. **The models:** Ministral 3 8B (5.2 GB) and bge-m3 (0.6 GB), then **pat-intelligence-v1** made from Ministral (the
    `gguf` tools go in `~/Documents/Projects/PatIntelligence.nosync/venv`).
 4. **`config.json`** with the PatOS server address and a new secret key (an existing key is kept).
-5. **A LaunchAgent** (`~/Library/LaunchAgents/ca.patos.pat-intelligence.plist`): Pat Intelligence starts when you log in
-   and restarts if it stops. It loads the model only when someone talks to Pat.
+5. **Starting at login:** a LaunchAgent (`~/Library/LaunchAgents/ca.patos.pat-intelligence.plist`) when that folder can be
+   written; otherwise (a standard, non-administrator account, or a LaunchAgents folder owned by another account) a small
+   **Pat Intelligence app** in the PatIntelligence folder, added to Login Items, which starts `run.sh` silently. Either way
+   Pat Intelligence restarts if it stops, and loads the model only when someone talks to Pat.
 
 At the end it prints the key to put in Railway as `PAT_AGENT_KEY`.
 

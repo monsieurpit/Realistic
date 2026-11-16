@@ -110,35 +110,59 @@
         },
         /* ---------- Pat Intelligence (4.2, beta): Pat's language model. Asked for here; approved by itself after 5 seconds ---------- */
         patai() {
+          /* (4.2, beta) laid out like an operating system's assistant page: a card that says what it is, short groups of rows
+             with their value on the right and a note under each group, and "Turn Off" at the bottom. Only real controls. */
           const out = h('div', { class: 'pai' }); const AI = () => PatOS.patAI;
+          const learn = () => { goPane('legal'); setTimeout(() => win._legal && win._legal.show('svc-patai'), 300); };
+          const link = (label, fn) => h('button', { class: 'pai-link', onclick: fn }, label);
+          const note = (...kids) => h('p', { class: 'pai-note' }, ...kids);
+          const vrow = (label, value, fn) => h(fn ? 'button' : 'div', { class: 'st-row pai-row' + (fn ? ' pai-go' : ''), onclick: fn || null }, h('span', { class: 'pai-l' }, label), h('span', { class: 'pai-v' }, value), fn ? h('span', { class: 'pai-chev', 'aria-hidden': 'true' }, '›') : null);
+          const pick = (key, opts, def) => { const sel = h('select', { class: 'pai-sel', 'aria-label': key }, ...opts.map(([v, l]) => h('option', { value: v, selected: (S()[key] || def) === v }, l))); sel.onchange = () => PatOS.setSetting(key, sel.value); return sel; };
+          const card = (approved) => h('div', { class: 'pai-card' },
+            h('div', { class: 'pai-icon' }, h('div', { class: 'pai-ic', html: PatOS.sym ? PatOS.sym('sparkle') : '' }), h('span', { class: 'pai-badge' }, T('Beta'))),
+            h('div', { class: 'pai-ct' }, h('b', {}, 'Pat Intelligence'),
+              h('p', {}, T('Powered by pat-intelligence-v1, PatOS’s own AI. Ask Pat anything, get help writing and coding, and let it do things in PatOS for you, in English and Québécois French.'), ' ', link(T('Learn more…'), learn))));
           const paint = async () => {
             out.innerHTML = '';
             const req = S().patAIRequest || 0, approved = !!S().patAIApproved;
             if (req && !approved && Date.now() - req >= 5000) { PatOS.setSetting('patAIApproved', true); PatOS.setSetting('patIntelligence', true); return paint(); }
-            out.appendChild(h('div', { class: 'st-hero' }, h('div', { class: 'st-hero-ic pai-ic', html: PatOS.sym ? PatOS.sym('sparkle') : '' }),
-              h('div', {}, h('h2', {}, 'Pat Intelligence ', betaTag()), h('p', { class: 'su-status' }, T('Pat, with a real language model: questions, explanations, writing, help with homework and code, in English and Québécois French.')))));
+            out.appendChild(card(approved));
             if (!approved) {
-              out.appendChild(group(row(T('What it does'), h('span'), T('Clear commands still work instantly, offline. Everything else goes to Pat Intelligence, which uses PatOS’s Calculator for math, Weather for the weather, and PatOS’s actions for the rest.')),
-                row(T('What is sent'), h('span'), T('Your recent messages to Pat, your first name, the time and the language, to PatOS’s computer (never your files, notes or passwords). Nothing is kept.')),
-                row(T('What you need'), h('span'), T('A PatOS account and the internet.'))));
+              out.appendChild(h('div', { class: 'st-group' }, vrow(T('Clear commands'), T('Still instant, on this device')), vrow(T('Math, weather, actions'), T('Done by PatOS’s own apps')), vrow(T('Needs'), T('A PatOS account and the internet'))));
+              out.appendChild(note(T('Your recent messages to Pat, your first name, the time and the language are sent to PatOS’s computer to answer, never your files, notes or passwords, and nothing is kept.'), ' ', link(T('About Pat Intelligence & Privacy…'), learn)));
               if (req) {
                 const left = Math.max(1, Math.ceil((5000 - (Date.now() - req)) / 1000));
-                out.appendChild(h('div', { class: 'pai-wait', role: 'status' }, h('span', { class: 'pai-spin', 'aria-hidden': 'true' }), T('Request sent. Approving…') + ' ' + left + ' s'));
+                out.appendChild(h('div', { class: 'st-group' }, h('div', { class: 'st-row pai-row', role: 'status' }, h('span', { class: 'pai-spin', 'aria-hidden': 'true' }), h('span', { class: 'pai-l' }, T('Request sent. Approving…')), h('span', { class: 'pai-v' }, left + ' s'))));
                 setTimeout(() => { if (out.isConnected) paint(); }, 1000);
               } else {
-                const btn = h('button', { class: 'btn primary pai-req' }, T('Request Pat Intelligence'));
-                btn.onclick = () => { PatOS.setSetting('patAIRequest', Date.now()); paint(); };
-                out.appendChild(h('div', { class: 'pai-actions' }, btn, h('small', { class: 'st-note' }, T('Pat Intelligence is in beta. Answers can be wrong: check what matters.'))));
+                out.appendChild(h('div', { class: 'st-group' }, h('button', { class: 'st-row pai-row pai-action pai-req', onclick: () => { PatOS.setSetting('patAIRequest', Date.now()); paint(); } }, T('Request Pat Intelligence'))));
+                out.appendChild(note(T('Pat Intelligence is in beta. Answers can be wrong: check what matters.')));
               }
               return;
             }
-            // approved: on or off, and whether Pat's computer is reachable now
-            const st = h('span', { class: 'st-val' }, T('Checking…'));
-            out.appendChild(group(row(T('Use Pat Intelligence'), toggle('patIntelligence', () => paint()), T('Off: Pat answers with its written commands only, as before.')),
-              row(T('Status'), st, ''),
-              row(T('Try it'), h('button', { class: 'btn', onclick: () => { PatOS.pat && PatOS.pat.open && PatOS.pat.open(); } }, T('Ask Pat')), '')));
-            out.appendChild(h('p', { class: 'st-note' }, T('Pat Intelligence is in beta. Answers can be wrong: check what matters. Your recent messages to Pat, your first name, the time and the language are sent to PatOS’s computer to answer, and nothing is kept.')));
-            const show = (s) => { st.textContent = !(PatOS.account && PatOS.account.signedIn()) ? T('Sign in to your PatOS account to use it.') : navigator.onLine === false ? T('Offline') : s && s.online ? T('Ready') : T('Pat’s computer is off right now. Pat answers with its written commands until it’s back.'); };
+            const on = !!S().patIntelligence;
+            // requests and answers
+            const st = h('span', { class: 'pai-v' }, T('Checking…'));
+            out.appendChild(h('div', { class: 'st-group' },
+              h('div', { class: 'st-row pai-row' }, h('span', { class: 'pai-l' }, T('Use Pat Intelligence')), toggle('patIntelligence', () => paint())),
+              vrow(T('Language'), T('English and Québécois French')),
+              h('div', { class: 'st-row pai-row' }, h('span', { class: 'pai-l' }, T('Responses')), pick('patAILength', [['short', T('Short')], ['detailed', T('Detailed')]], 'short')),
+              h('div', { class: 'st-row pai-row' }, h('span', { class: 'pai-l' }, T('Pat’s computer')), st)));
+            out.appendChild(note(T('Questions are answered on PatOS’s own computer, not at an AI company. Clear commands still run instantly on this device.'), ' ', link(T('About Pat Intelligence & Privacy…'), learn)));
+            // the Pat app
+            out.appendChild(h('h3', { class: 'pai-h' }, T('Pat App')));
+            out.appendChild(h('div', { class: 'st-group' },
+              h('div', { class: 'st-row pai-row' }, h('span', { class: 'pai-l' }, T('Keep Conversations')), pick('patKeep', [['forever', T('Forever')], ['week', T('A week')], ['day', T('A day')]], 'forever')),
+              vrow(T('Open Pat'), T('Ask Pat'), () => { PatOS.pat && PatOS.pat.open && PatOS.pat.open(); })));
+            out.appendChild(note(T('Opening Pat gets Pat Intelligence ready, so its first answer comes sooner.')));
+            // helping improve it
+            const An = PatOS.analytics; const shares = !!(An && An.patOn && An.patOn());
+            out.appendChild(h('h3', { class: 'pai-h' }, T('Improve Pat Intelligence')));
+            out.appendChild(h('div', { class: 'st-group' }, vrow(T('Share Pat Conversations'), shares ? T('On') : T('Off'), () => goPane('privacy'))));
+            out.appendChild(note(T('Sends your conversations with Pat, without emails, links or long numbers, to help train and improve Pat Intelligence’s model. Off unless you turn it on.')));
+            // on or off
+            out.appendChild(h('div', { class: 'st-group pai-last' }, h('button', { class: 'st-row pai-row pai-action ' + (on ? 'pai-off' : 'pai-req'), onclick: () => { PatOS.setSetting('patIntelligence', !on); paint(); } }, on ? T('Turn Off Pat Intelligence') : T('Turn On Pat Intelligence'))));
+            const show = (s) => { st.textContent = !(PatOS.account && PatOS.account.signedIn()) ? T('Sign in first') : navigator.onLine === false ? T('Offline') : !on ? T('Off') : s && s.online ? T('Ready') : T('Off right now'); st.classList.toggle('ok', !!(s && s.online && on)); };
             if (!AI() && PatOS.loadPatAI) await PatOS.loadPatAI();
             if (AI()) AI().check(true).then(show, () => show(null)); else show(null);
           };

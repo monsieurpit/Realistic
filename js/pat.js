@@ -437,6 +437,9 @@
   const ORB = (cls) => h('div', { class: 'pat-orb ' + (cls || ''), 'aria-hidden': 'true' }, h('span', { class: 'po-b po-1' }), h('span', { class: 'po-b po-2' }), h('span', { class: 'po-b po-3' }), h('span', { class: 'po-gloss' }));
   function patHelper() {
       let log = PatOS.store.get('chatLog', null) || [];
+      // (4.2) Settings › Pat Intelligence › Keep Conversations: older messages are let go when Pat opens
+      const prune = () => { const k = PatOS.settings.patKeep; const ms = k === 'day' ? 864e5 : k === 'week' ? 7 * 864e5 : 0; if (!ms) return; const cut = Date.now() - ms; const kept = log.filter((m) => !m.t || m.t >= cut); if (kept.length !== log.length) { log = kept; PatOS.store.set('chatLog', log); } };
+      prune();
       const list = h('div', { class: 'pat3-list', role: 'log', 'aria-live': 'polite', 'aria-label': PatOS.t('Conversation with Pat') });
       const input = h('textarea', { class: 'pat3-in', rows: 1, placeholder: PatOS.t('Ask Pat') + '…', spellcheck: 'true', autocomplete: 'off', enterkeyhint: 'send', 'aria-label': PatOS.t('Message Pat') });
       const send = h('button', { class: 'pat3-send', 'aria-label': PatOS.t('Send'), html: SVG.send, disabled: true });
@@ -570,7 +573,7 @@
       // something Pat finished later (a web answer, an app that did not open, a shortcut that stopped) is said here
       PatOS.on('pat:say', (x) => { if (!root.isConnected && !document.body.contains(root)) return; if (waiting) { waiting.remove(); waiting = null; } const o = typeof x === 'object' && x ? x : { text: x }; addPat(o.text, lastHow, o.rich || null); });
       render(); drawChips(); state('');
-      return { el: root, focus: () => { drawChips(); input.focus(); }, clear: clearAsk };
+      return { el: root, focus: () => { const n = log.length; prune(); if (log.length !== n) render(); drawChips(); input.focus(); }, clear: clearAsk };
   }
 
   /* (4.2) Pat Intelligence's client (js/pat-intelligence.js), read when first needed: it stays out of start-up */

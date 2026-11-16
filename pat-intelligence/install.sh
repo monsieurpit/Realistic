@@ -6,7 +6,8 @@
 #   2. llama.cpp (the folder you give, or the latest macOS arm64 release)
 #   3. the models: Ministral 3 8B (Q4_K_M, 5.2 GB) and bge-m3 (0.6 GB), then pat-intelligence-v1 made from Ministral
 #   4. config.json: the PatOS server address and a new secret key (put the same key in Railway as PAT_AGENT_KEY)
-#   5. a LaunchAgent, so Pat Intelligence starts when you log in (it loads the model only when someone talks to Pat)
+#   5. it starts when you log in: a LaunchAgent, or (when ~/Library/LaunchAgents cannot be written, on a standard account)
+#      a small "Pat Intelligence" app in your Login Items. Either way it loads the model only when someone talks to Pat
 set -e
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 H="${PAT_HOME:-$HOME/Documents/Projects/PatIntelligence.nosync}"  # (".nosync": iCloud never uploads or removes it)
@@ -46,6 +47,12 @@ if [ ! -f "$H/models/pat-intelligence-v1.gguf" ]; then
   PAT_HOME="$H" sh "$REPO/pat-intelligence/model/create-model.sh"
 fi
 
+# 3b. PitCode (its own checker: Pat checks the PitCode he writes before it's trusted)
+if [ ! -f "$H/sources/PitCode/release/pitcode-cli.js" ]; then
+  echo "· PitCode (for checking the code Pat writes)"; mkdir -p "$H/sources/PitCode"
+  curl -fsSL https://codeload.github.com/monsieurpit/PitCode/tar.gz/refs/heads/main | tar xz -C "$H/sources/PitCode" --strip-components 1 || echo "  (skipped: PitCode answers just won't be checked)"
+fi
+
 # 4. config.json (an existing key is kept)
 if [ ! -f "$H/config.json" ] || ! grep -q '"key"' "$H/config.json"; then
   KEY=$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 40)
@@ -54,9 +61,23 @@ fi
 KEY=$(sed -n 's/.*"key": *"\([^"]*\)".*/\1/p' "$H/config.json")
 
 # 5. start at login
+# A keep-alive script: runs the service and starts it again if it ever stops (one copy at a time)
+mkdir -p "$H/logs"
+cat > "$H/run.sh" <<RUN
+#!/bin/sh
+# Pat Intelligence: keeps pat-intelligence/server.js running (made by install.sh)
+pgrep -f "pat-intelligence/server.js" >/dev/null && exit 0
+export PAT_HOME="$H"
+while true; do
+  "$H/node/bin/node" "$REPO/pat-intelligence/server.js" >> "$H/logs/pat-intelligence.log" 2>&1
+  sleep 5
+done
+RUN
+chmod +x "$H/run.sh"
 PL="$HOME/Library/LaunchAgents/ca.patos.pat-intelligence.plist"
-mkdir -p "$HOME/Library/LaunchAgents" "$H/logs"
-cat > "$PL" <<PLIST
+if mkdir -p "$HOME/Library/LaunchAgents" 2>/dev/null && [ -w "$HOME/Library/LaunchAgents" ]; then
+  # a LaunchAgent, when this account may write its LaunchAgents folder
+  cat > "$PL" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -70,8 +91,23 @@ cat > "$PL" <<PLIST
   <key>StandardErrorPath</key><string>$H/logs/pat-intelligence.log</string>
 </dict></plist>
 PLIST
-launchctl bootout "gui/$(id -u)" "$PL" 2>/dev/null || true
-launchctl bootstrap "gui/$(id -u)" "$PL"
+  launchctl bootout "gui/$(id -u)" "$PL" 2>/dev/null || true
+  launchctl bootstrap "gui/$(id -u)" "$PL"
+else
+  # the LaunchAgents folder can't be written (it belongs to another account, and this one isn't an administrator):
+  # a small "Pat Intelligence" app that starts run.sh silently, added to this account's Login Items
+  APP="$H/Pat Intelligence.app"
+  rm -rf "$APP"
+  osacompile -o "$APP" -e "do shell script \"nohup '$H/run.sh' >/dev/null 2>&1 &\"" >/dev/null
+  /usr/libexec/PlistBuddy -c "Add :LSUIElement bool true" "$APP/Contents/Info.plist" 2>/dev/null || true
+  if osascript -e "tell application \"System Events\" to if not (exists login item \"Pat Intelligence\") then make login item at end with properties {path:\"$APP\", hidden:true}" >/dev/null 2>&1; then
+    echo "· Added to Login Items (System Settings › General › Login Items): it starts when you log in."
+  else
+    echo "· Couldn't add it to Login Items by itself. Add it once: System Settings › General › Login Items › + › $APP"
+  fi
+  nohup "$H/run.sh" >/dev/null 2>&1 &
+fi
+sleep 3
 echo
 echo "Pat Intelligence is running (it loads the model only when someone talks to Pat)."
 echo "Last step, on Railway › your PatOS service › Variables, add:"

@@ -50,7 +50,7 @@ function clean(j) {
     messages.push(o);
   }
   const c = j.ctx || {};
-  const ctx = { lang: c.lang === 'fr' ? 'fr' : 'en', user: String(c.user || '').slice(0, 40), now: String(c.now || '').slice(0, 40), tz: String(c.tz || '').slice(0, 60), device: String(c.device || '').slice(0, 40) };
+  const ctx = { lang: c.lang === 'fr' ? 'fr' : 'en', user: String(c.user || '').slice(0, 40), now: String(c.now || '').slice(0, 40), tz: String(c.tz || '').slice(0, 60), device: String(c.device || '').slice(0, 40), length: c.length === 'detailed' ? 'detailed' : 'short' };
   return { messages, ctx };
 }
 

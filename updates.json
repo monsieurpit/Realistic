@@ -1,8 +1,8 @@
 [
   {
     "version": "4.2.0",
-    "beta": 1,
-    "date": "2026-11-15",
+    "beta": 2,
+    "date": "2026-11-16",
     "title": {
       "en": "PatOS 4.2: Pat Intelligence",
       "fr": "PatOS 4.2 : Pat Intelligence"
@@ -16,7 +16,13 @@
         "Pat knows PatOS inside out (every app, setting and feature) and the PitCode language, and has a big library of general knowledge",
         "Short, human answers, and Pat never swears",
         "It runs on PatOS’s own computer, not a big tech company’s: your recent messages to Pat, your first name, the time and the language are sent to answer, and nothing is kept",
-        "PatOS starts a little faster: the kernel sources in /System/Kernel are read only when they’re written"
+        "PatOS starts a little faster: the kernel sources in /System/Kernel are read only when they’re written",
+        "Pat Intelligence's settings now look like a real assistant's: Responses (short or detailed), Keep Conversations, Share Pat Conversations and a Turn Off button",
+        "Pat Intelligence no longer mistakes English for Québécois French (\"I'm fine\" after a joke is just \"I'm fine\"), and never uses emoji",
+        "Better answers about PatOS: French questions find the English documents, current features come before old release notes, and asking about a version gives that version's notes",
+        "PitCode answers are checked by PitCode itself; if there's a mistake, Pat fixes it before you see it",
+        "Pat never shows a tool call as text, never reveals its instructions, and doesn't search Wikipedia for PatOS questions",
+        "New: a 72-question benchmark and the tools to fine-tune Pat's model (pat-intelligence/Training)"
       ],
       "fr": [
         "Pat Intelligence (bêta) : Pat a maintenant un vrai modèle de langage. Demandez-lui n’importe quoi : des explications, de l’aide pour les devoirs, des textes, du code, ou juste pour jaser, en anglais et en français québécois",
@@ -26,7 +32,13 @@
         "Pat connaît PatOS par cœur (chaque app, réglage et fonction) et le langage PitCode, et a une grande bibliothèque de connaissances générales",
         "Des réponses courtes et humaines, et Pat ne sacre jamais",
         "Ça roule sur l’ordinateur de PatOS, pas chez une grande entreprise : vos derniers messages à Pat, votre prénom, l’heure et la langue sont envoyés pour répondre, et rien n’est gardé",
-        "PatOS démarre un peu plus vite : les sources du noyau dans /System/Kernel ne sont lues que lorsqu’elles sont écrites"
+        "PatOS démarre un peu plus vite : les sources du noyau dans /System/Kernel ne sont lues que lorsqu’elles sont écrites",
+        "Les réglages de Pat Intelligence ressemblent maintenant à ceux d'un vrai assistant : Réponses (courtes ou détaillées), Garder les conversations, Partager les conversations avec Pat et un bouton Désactiver",
+        "Pat Intelligence ne confond plus l'anglais avec le français québécois (« I'm fine » après une blague, c'est juste « I'm fine »), et n'utilise jamais d'émojis",
+        "De meilleures réponses sur PatOS : les questions en français trouvent les documents en anglais, les fonctions actuelles passent avant les vieilles notes de version, et une question sur une version donne les notes de cette version",
+        "Les réponses en PitCode sont vérifiées par PitCode lui-même; s'il y a une erreur, Pat la corrige avant que tu la voies",
+        "Pat n'affiche jamais un appel d'outil en texte, ne révèle jamais ses instructions et ne cherche pas PatOS sur Wikipédia",
+        "Nouveau : un banc d'essai de 72 questions et les outils pour affiner le modèle de Pat (pat-intelligence/Training)"
       ]
     }
   },

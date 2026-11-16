@@ -85,7 +85,7 @@
 
   /* text → Pat's answer. ui: { delta(text), replace(text), tool(name, out), done(meta) }. history: [{ role, content }] */
   async function ask(text, history, ui, signal) {
-    const ctx = { lang: PatOS.lang, user: PatOS.settings.userName || '', now: new Date().toISOString(), tz: (Intl.DateTimeFormat().resolvedOptions() || {}).timeZone || '', device: PatOS.isMobile ? 'phone' : 'computer' };
+    const ctx = { lang: PatOS.lang, user: PatOS.settings.userName || '', now: new Date().toISOString(), tz: (Intl.DateTimeFormat().resolvedOptions() || {}).timeZone || '', device: PatOS.isMobile ? 'phone' : 'computer', length: PatOS.settings.patAILength === 'detailed' ? 'detailed' : 'short' }; // (Settings › Pat Intelligence › Responses)
     const msgs = (history || []).slice(-12).concat([{ role: 'user', content: String(text).slice(0, 4000) }]);
     let meta = null;
     for (let round = 0; round < 4; round++) {
