@@ -416,7 +416,7 @@
       function setPane(k) { PANES.forEach(([n]) => win.el.classList.toggle('ps-pane-' + n, n === k)); [...tabs.children].forEach((b) => b.classList.toggle('on', b.dataset.pane === k)); }
       setPane('code');
 
-      const say = (text, err) => { const l = h('div', { class: 'ps-line' + (err ? ' err' : '') }, text); cons.appendChild(l); while (cons.childElementCount > 300) cons.firstChild.remove(); cons.scrollTop = cons.scrollHeight; };
+      const say = (text, err, level) => { const l = h('div', { class: 'ps-line' + (err ? ' err' : level === 'warn' ? ' warn' : '') }, text); cons.appendChild(l); while (cons.childElementCount > 300) cons.firstChild.remove(); cons.scrollTop = cons.scrollHeight; };
       const optsFor = (name) => (/\.pitx$/.test(name) ? { jsx: true } : /\.pitoss$/.test(name) ? { css: true } : /\.pit$/.test(name) ? {} : null);
 
       function saveFile() { if (!proj || !cur || proj.files[cur] == null) return; try { fsx().write(pdir(proj.name) + '/' + cur, proj.files[cur]); } catch (e) {} }
@@ -547,11 +547,12 @@
          written, and the problems go back to Pat), check the code, run the app and read its console, change its permissions
          (adding one always asks the person), and PatOS's own commands for tests (with their usual permission checks). */
       const agentTasks = h('div', { class: 'ps-agent-tasks', hidden: true });
+      const agentRevert = h('button', { class: 'ps-link ps-revert', hidden: true, title: T('Put every file back as it was before this request'), onclick: () => revertAll() }, '↺ ' + T('Revert all'));
       const agentLog = h('div', { class: 'ps-agent-log', role: 'log', 'aria-live': 'polite', 'data-empty': T('Tell Pat what to build or change. Pat writes PitCode, checks it, runs the app and fixes what fails. New permissions always ask you first.') });
       const agentIn = h('textarea', { class: 'field ps-agent-in', rows: '3', placeholder: T('What should Pat build or change? (e.g. a to-do list that remembers its items)') });
       const agentGo = h('button', { class: 'btn primary' }, T('Start')), agentStop = h('button', { class: 'btn', disabled: true }, T('Stop'));
       const agentBox = h('div', { class: 'ps-agent' },
-        h('div', { class: 'ps-agent-head' }, h('b', {}, '✦ ' + T('Code with Pat')), h('span', { class: 'ps-agent-beta' }, T('Beta')), h('button', { class: 'tbtn', title: T('Close'), 'aria-label': T('Close'), onclick: () => win.el.classList.remove('ps-show-agent') }, '×')),
+        h('div', { class: 'ps-agent-head' }, h('b', {}, '✦ ' + T('Code with Pat')), h('span', { class: 'ps-agent-beta' }, T('Beta')), agentRevert, h('button', { class: 'tbtn', title: T('Close'), 'aria-label': T('Close'), onclick: () => win.el.classList.remove('ps-show-agent') }, '×')),
         agentTasks, agentLog, h('div', { class: 'ps-agent-foot' }, agentIn, h('div', { class: 'ps-row' }, agentGo, agentStop)));
       main.appendChild(agentBox);
       const bPat = h('button', { class: 'btn ps-patbtn', title: T('Code with Pat') }, '✦ ' + T('Pat'));
@@ -567,10 +568,10 @@
         write_file: (a) => {
           const n = String(a.name || ''); if (!/^[\w.-]{1,60}$/.test(n) || !EXT_OK.test(n) || n === META) return { error: 'That file name is not allowed: use letters, numbers, dots and dashes, ending with .pitx, .pit, .pitoss, .html, .css, .js, .json, .txt or .md.' };
           const isNew = proj.files[n] == null; const fixed = []; const code = repair(n, String(a.content || ''), fixed);
-          proj.files[n] = code; fsx().write(pdir(proj.name) + '/' + n, code); cur = n; view = 'code'; drawAll();
-          (isNew ? changes.created : changes.changed).add(n); changes.deleted.delete(n); tested = { run: false, build: false };
+          const before = isNew ? null : String(proj.files[n]); proj.files[n] = code; fsx().write(pdir(proj.name) + '/' + n, code); cur = n; view = 'code'; drawAll();
+          (isNew ? changes.created : changes.changed).add(n); changes.deleted.delete(n); tested = { run: false, build: false, ui: false };
           const problems = problemsOf(n); const errs = problems.filter((p) => p.severity === 'error').length;
-          step(isNew ? '＋' : '✎', (isNew ? T('Created') : T('Rewrote')) + ' ' + n + ' · ' + code.split('\n').length + ' ' + T('lines') + (errs ? ' · ' + errs + ' ' + T('errors') : ''), errs ? 'act warn' : 'act');
+          stepTools(step(isNew ? '＋' : '✎', (isNew ? T('Created') : T('Rewrote')) + ' ' + n + ' · ' + code.split('\n').length + ' ' + T('lines') + (errs ? ' · ' + errs + ' ' + T('errors') : ''), errs ? 'act warn' : 'act'), n, before, code);
           return { saved: n, fixedByPitCode: fixed, problems, note: problems.length ? 'Fix every error (edit_file, one block at a time).' : 'No problems.' };
         },
         edit_file: (a) => {
@@ -578,28 +579,40 @@
           const src = String(proj.files[n]), old = String(a.old_text || ''); if (!old) return { error: 'old_text is empty: copy the exact block to replace from the file.' };
           const at = src.indexOf(old); if (at < 0) return { error: 'old_text was not found in ' + n + ': read_file and copy the block exactly (spaces included).' };
           if (src.indexOf(old, at + 1) >= 0) return { error: 'old_text appears more than once in ' + n + ': include a few more lines so it is unique.' };
-          const fixed = []; const code = repair(n, src.slice(0, at) + String(a.new_text || '') + src.slice(at + old.length), fixed);
+          const fixed = []; const code = repair(n, src.slice(0, at) + String(a.new_text || '') + src.slice(at + old.length), fixed); const before = src;
           proj.files[n] = code; fsx().write(pdir(proj.name) + '/' + n, code); cur = n; view = 'code'; drawAll();
-          if (!changes.created.has(n)) changes.changed.add(n); tested = { run: false, build: false };
+          if (!changes.created.has(n)) changes.changed.add(n); tested = { run: false, build: false, ui: false };
           const line = src.slice(0, at).split('\n').length; const problems = problemsOf(n); const errs = problems.filter((p) => p.severity === 'error').length;
-          step('✎', T('Edited') + ' ' + n + ' · ' + T('line') + ' ' + line + ' (−' + old.split('\n').length + ' +' + String(a.new_text || '').split('\n').length + ')' + (errs ? ' · ' + errs + ' ' + T('errors') : ''), errs ? 'act warn' : 'act');
+          stepTools(step('✎', T('Edited') + ' ' + n + ' · ' + T('line') + ' ' + line + ' (−' + old.split('\n').length + ' +' + String(a.new_text || '').split('\n').length + ')' + (errs ? ' · ' + errs + ' ' + T('errors') : ''), errs ? 'act warn' : 'act'), n, before, code);
           return { edited: n, line, fixedByPitCode: fixed, problems, note: problems.length ? 'Fix every error.' : 'No problems.' };
         },
         delete_file: (a) => {
           const n = String(a.name || ''); if (proj.files[n] == null) return { error: 'No file named ' + n + '.' }; if (n === proj.meta.entry) return { error: n + ' is the start file: it cannot be deleted.' };
-          fsx().remove(pdir(proj.name) + '/' + n); delete proj.files[n]; if (cur === n) cur = proj.meta.entry; drawAll();
-          if (changes.created.has(n)) changes.created.delete(n); else changes.deleted.add(n); changes.changed.delete(n); tested = { run: false, build: false };
-          step('🗑', T('Deleted') + ' ' + n + ' (' + T('in the Trash') + ')', 'act'); return { deleted: n };
+          const before = String(proj.files[n]); fsx().remove(pdir(proj.name) + '/' + n); delete proj.files[n]; if (cur === n) cur = proj.meta.entry; drawAll();
+          if (changes.created.has(n)) changes.created.delete(n); else changes.deleted.add(n); changes.changed.delete(n); tested = { run: false, build: false, ui: false };
+          stepTools(step('🗑', T('Deleted') + ' ' + n + ' (' + T('in the Trash') + ')', 'act'), n, before, null); return { deleted: n };
         },
         set_tasks: (a) => { tasks = (a.tasks || []).slice(0, 12).map((t) => ({ text: String(t), done: false })); drawTasks(); return { tasks: tasks.map((t, i) => (i + 1) + '. ' + t.text) }; },
         complete_task: (a) => { const t = tasks[(a.task || 1) - 1]; if (!t) return { error: 'No task ' + a.task + '.' }; t.done = true; drawTasks(); const next = tasks.findIndex((x) => !x.done); return { done: a.task, next: next >= 0 ? (next + 1) + '. ' + tasks[next].text : 'All tasks done: test everything (check_code, run_app, build_app), then finish.' }; },
         check_code: (a) => { if (proj.files[a.name] == null) return { error: 'No file named ' + a.name + '.' }; const p = problemsOf(a.name); step('✓', T('Checked') + ' ' + a.name + (p.length ? ' · ' + p.length + ' ' + T('problems') : ' · ' + T('no problems')), p.length ? 'act warn' : 'act'); return { name: a.name, problems: p }; },
         run_app: async () => {
           const before = cons.childElementCount; step('▶', T('Running the app'), 'act'); await doRun(); await new Promise((r) => setTimeout(r, 3500));
-          const lines = [...cons.children].slice(before).map((l) => (l.classList.contains('err') ? 'ERROR: ' : '') + l.textContent).slice(-30);
-          const errors = lines.filter((l) => l.startsWith('ERROR')); tested.run = !errors.length && !!run;
-          step(errors.length ? '!' : '✓', errors.length ? errors.length + ' ' + T('errors in the console') : T('The app runs with no errors'), errors.length ? 'act warn' : 'act ok2');
-          return { console: lines, errors: errors.length, running: !!run, note: errors.length ? 'Fix the errors, then run it again.' : 'It runs with no errors. Build it (build_app) if you haven’t since the last change.' };
+          const lines = consoleSince(before); const errors = lines.filter((l) => l.startsWith('ERROR')), warnings = lines.filter((l) => l.startsWith('WARNING'));
+          const checker = Object.keys(proj.files).flatMap((f) => problemsOf(f).filter((p) => p.severity !== 'error').map((p) => f + ':' + p.line + ' ' + p.message)).slice(0, 10);
+          tested.run = !errors.length && !!run;
+          step(errors.length ? '!' : '✓', errors.length ? errors.length + ' ' + T('errors in the console') : T('The app runs with no errors') + (warnings.length + checker.length ? ' · ' + (warnings.length + checker.length) + ' ' + T('warnings') : ''), errors.length ? 'act warn' : 'act ok2');
+          return { console: lines, errors: errors.length, warnings: warnings.length, checkerWarnings: checker, running: !!run, note: errors.length ? 'Fix the errors, then run it again.' : (warnings.length || checker.length ? 'It runs. Fix the warnings if they matter. ' : 'It runs with no errors. ') + 'Then test it like a person would (test_app) and build it (build_app).' };
+        },
+        test_app: async (a) => {
+          if (!run) { await doRun(); await new Promise((r) => setTimeout(r, 1500)); }
+          if (!run || !run.test) return { error: 'The app is not running: run_app first and fix its errors.' };
+          const before = cons.childElementCount; const r = await run.test(a.steps || []); await new Promise((x) => setTimeout(x, 300));
+          const lines = consoleSince(before); const errors = lines.filter((l) => l.startsWith('ERROR')).length, warnings = lines.filter((l) => l.startsWith('WARNING')).length;
+          const screen = (r && r.screen) || { text: '', controls: [] }; const want = a.expect ? String(a.expect) : '';
+          const passed = want ? screen.text.toLowerCase().includes(want.toLowerCase()) : undefined;
+          if (!r.error && passed !== false && !errors) tested.ui = true;
+          step('🧪', T('Tested') + ': ' + ((r.steps || []).join(', ') || T('looked at the screen')) + (want ? (passed ? ' · ✓ “' + want + '”' : ' · ✗ “' + want + '” ' + T('not on screen')) : '') + (errors ? ' · ' + errors + ' ' + T('errors') : ''), r.error || passed === false || errors ? 'act warn' : 'act ok2');
+          return { error: r.error, steps: r.steps, screen, expect: want || undefined, passed, console: lines, errors, warnings, note: r.error ? r.error : passed === false ? 'The screen does not show what you expected: fix the app (or the test), then test again.' : errors ? 'Errors appeared while testing: fix them.' : 'The test passed.' };
         },
         build_app: () => {
           let app; try { app = toApp(proj); } catch (e) { tested.build = false; step('!', T('Build failed') + ': ' + (e.message || e), 'act warn'); return { ok: false, error: String(e.message || e) }; }
@@ -617,19 +630,54 @@
         patos_command: async (a) => { step('⌘', String(a.command || ''), 'act'); const t = PatOS.patAI.tools.patos_command; return t ? (await t(a)).result : { error: 'Not available.' }; },
         finish: (a) => {
           const touched = changes.created.size + changes.changed.size + changes.deleted.size;
-          if (touched && !(tested.run && tested.build)) return { error: 'Not finished yet: since your last change, ' + [!tested.run ? 'run_app' : '', !tested.build ? 'build_app' : ''].filter(Boolean).join(' and ') + ' must come back with no errors. Test, fix, then finish.' };
+          if (touched && !(tested.run && tested.build && tested.ui)) return { error: 'Not finished yet: since your last change, ' + [!tested.run ? 'run_app' : '', !tested.ui ? 'test_app (a real click or typing, with what the screen should show in expect)' : '', !tested.build ? 'build_app' : ''].filter(Boolean).join(', ') + ' must come back clean. Test, fix, then finish.' };
           return { done: true, summary: String(a.summary || '') };
         }
       };
+      const consoleSince = (n) => [...cons.children].slice(n).map((l) => (l.classList.contains('err') ? 'ERROR: ' : l.classList.contains('warn') ? 'WARNING: ' : '') + l.textContent).slice(-30);
+      /* each change: Diff (the lines removed and added; a click opens the file at that line) and Undo (that file as it was before) */
+      function lineDiff(a, b) {
+        const A = String(a || '').split('\n'), B = String(b || '').split('\n');
+        if (A.length * B.length > 250000) return null;
+        const L = Array.from({ length: A.length + 1 }, () => new Uint16Array(B.length + 1));
+        for (let i = A.length - 1; i >= 0; i--) for (let j = B.length - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+        const out = []; let i = 0, j = 0;
+        while (i < A.length || j < B.length) { if (i < A.length && j < B.length && A[i] === B[j]) { out.push([' ', A[i], j + 1]); i++; j++; } else if (j < B.length && (i >= A.length || L[i][j + 1] >= L[i + 1][j])) { out.push(['+', B[j], j + 1]); j++; } else { out.push(['-', A[i], j + 1]); i++; } }
+        return out;
+      }
+      function stepTools(el, name, before, after) {
+        const box = h('div', { class: 'ps-diff', hidden: true }); const bar = h('span', { class: 'ps-steptools' });
+        const bDiff = h('button', { class: 'ps-link', onclick: () => {
+          if (!box.hidden) { box.hidden = true; return; } box.innerHTML = ''; const d = lineDiff(before, after);
+          if (!d) box.appendChild(h('div', {}, T('Too big to show.')));
+          else { const keep = new Set(); d.forEach((x, k) => { if (x[0] !== ' ') for (let q = Math.max(0, k - 2); q <= Math.min(d.length - 1, k + 2); q++) keep.add(q); }); let gap = false;
+            d.forEach((x, k) => { if (!keep.has(k)) { if (!gap) box.appendChild(h('div', { class: 'ps-dl gap' }, '⋯')); gap = true; return; } gap = false; box.appendChild(h('div', { class: 'ps-dl ' + (x[0] === '+' ? 'add' : x[0] === '-' ? 'del' : ''), onclick: () => { if (proj.files[name] == null) return; cur = name; view = 'code'; drawAll(); ed.goto(x[2], 1); } }, h('span', { class: 'ps-dn' }, x[0] === '-' ? '' : String(x[2])), (x[0] === ' ' ? '  ' : x[0] + ' ') + x[1])); }); }
+          box.hidden = false; } }, T('Diff'));
+        const bUndo = h('button', { class: 'ps-link', onclick: () => {
+          if (before == null) { if (proj.files[name] != null && name !== proj.meta.entry) { fsx().remove(pdir(proj.name) + '/' + name); delete proj.files[name]; } } else { proj.files[name] = before; fsx().write(pdir(proj.name) + '/' + name, before); }
+          if (cur === name && proj.files[name] == null) cur = proj.meta.entry; drawAll(); bUndo.disabled = true; bUndo.textContent = T('Undone'); el.classList.add('undone');
+        } }, T('Undo'));
+        bar.append(bDiff, bUndo); el.lastChild.appendChild(bar); el.appendChild(box); return el;
+      }
+      let checkpoint = null;
+      function revertAll() {
+        if (!checkpoint) return;
+        Object.keys(proj.files).forEach((f) => { if (checkpoint.files[f] == null) { fsx().remove(pdir(proj.name) + '/' + f); delete proj.files[f]; } });
+        Object.entries(checkpoint.files).forEach(([f, c]) => { proj.files[f] = c; fsx().write(pdir(proj.name) + '/' + f, c); });
+        proj.meta = JSON.parse(checkpoint.meta); saveMeta(); cur = proj.meta.entry; drawAll(); step('↺', T('Reverted every change Pat made for this request.'), 'act'); agentRevert.hidden = true;
+      }
       // PitCode repairs what it is sure about, and two things it can't (a function or a variable declared the JavaScript way)
       function repair(name, code, fixed) {
         const o = optsFor(name); if (!o) return code;
         if (window.PitCode && window.PitCode.fixAll) { try { const f = window.PitCode.fixAll(code, o); if (f && f.changes && f.changes.length) { code = f.source; f.changes.slice(0, 8).forEach((c) => fixed.push(c.message || c.title || String(c))); } } catch (e) {} }
         if (!o.css) code = code.replace(/^(\s*)(?:let|const|var|list|array|int|integer|string|str|num|number|dict|map|set|float|double|bool|boolean|auto)\s+([A-Za-z_]\w*)\s*=(?!=)/gm, (m, sp, nm) => { fixed.push('pit ' + nm + ' ='); return sp + 'pit ' + nm + ' ='; })
-          .replace(/^(\s*)pit\s+([A-Za-z_]\w*)\s*\(([^)\n]*)\)\s*=>/gm, (m, sp, nm, args) => { fixed.push(nm + '(...) =>'); return sp + nm + '(' + args + ') =>'; });
+          .replace(/^(\s*)pit\s+([A-Za-z_]\w*)\s*\(([^)\n]*)\)\s*=>/gm, (m, sp, nm, args) => { fixed.push(nm + '(...) =>'); return sp + nm + '(' + args + ') =>'; })
+          .replace(/([=+\-*\/(,]\s*|\bsay\s+|\bback\s+)pit\s+(?=[A-Za-z_])/g, '$1');
+        if (o.jsx) { const before = code; code = code.replace(/(\(\s*[\w,\s]*\)\s*=>\s*)(?!\{)([A-Za-z_][\w.\[\]\"']*\s*(?:[+\-*\/]?=)(?!=)[^{}\n]*?)\}/g, '$1{ $2 }}'); if (code !== before) fixed.push('an assignment inside the markup needs { }'); }
+        if (!o.css) { const undo = (c) => { const seen = new Set(); return c.split('\n').map((l) => { const m = /^(\s*)pit\s+([A-Za-z_]\w*)\s*=(?!=)/.exec(l); if (!m) return l; if (seen.has(m[2])) return l.replace(/^(\s*)pit\s+/, '$1'); seen.add(m[2]); return l; }).join('\n'); }; const before = code; code = undo(code); if (code !== before) fixed.push('a name declared twice is just changed'); }
         return code;
       }
-      let tasks = [], changes = null, tested = { run: false, build: false };
+      let tasks = [], changes = null, tested = { run: false, build: false, ui: false };
       function drawTasks() {
         agentTasks.innerHTML = ''; agentTasks.hidden = !tasks.length; if (!tasks.length) return;
         const cur = tasks.findIndex((t) => !t.done);
@@ -643,7 +691,8 @@
         if (!PatOS.account.signedIn()) { step('ℹ', T('Sign in to your PatOS account to use Pat Intelligence.'), 'warn'); return; }
         if (window.PitCode == null && PatOS.loadPitCode) { try { await PatOS.loadPitCode(); } catch (e) {} }
         const fr = (PatOS.settings.language || '').startsWith('fr'); const msgs = [{ role: 'user', content: goal }];
-        tasks = []; drawTasks(); changes = { created: new Set(), changed: new Set(), deleted: new Set(), perms: false }; tested = { run: false, build: false };
+        checkpoint = { files: Object.assign({}, proj.files), meta: JSON.stringify(proj.meta) }; agentRevert.hidden = false;
+        tasks = []; drawTasks(); changes = { created: new Set(), changed: new Set(), deleted: new Set(), perms: false }; tested = { run: false, build: false, ui: false };
         step('›', goal, 'me'); agentGo.disabled = true; agentStop.disabled = false; agentIn.value = '';
         const ac = new AbortController(); agentAbort = ac; let finished = null;
         try {
@@ -651,6 +700,7 @@
             // "Thinking…" until the first words; then the bubble is Pat saying what it's doing
             const bubble = step('', '', 'pat thinking'); bubble.lastChild.innerHTML = '<span class="ps-dots">' + PatOS.esc(T('Thinking')) + '<i>.</i><i>.</i><i>.</i></span>'; let text = '';
             const end = await PatOS.patAI.stream({ messages: recent(msgs), ctx: { lang: fr ? 'fr' : 'en', mode: 'studio', project: outline() } }, (ev) => {
+              if (ev.type === 'status' && ev.text) step('📖', String(ev.text).slice(0, 160), 'act');
               if (ev.type === 'delta' || ev.type === 'replace') { text = ev.type === 'delta' ? text + ev.text : ev.text; bubble.classList.remove('thinking'); bubble.lastChild.textContent = text.trim(); agentLog.scrollTop = agentLog.scrollHeight; }
             }, ac.signal);
             if (!text.trim()) bubble.remove();
@@ -660,6 +710,8 @@
                 const fn = AGENT_TOOLS[c.name]; let out;
                 try { out = fn ? await fn(c.arguments || {}) : { error: 'Unknown tool.' }; } catch (e) { out = { error: String(e.message || e) }; }
                 if (c.name === 'finish' && out.done) finished = out.summary || T('Done.');
+                // the plan stays in view: after real work, which task is in progress and what's left (so tasks get checked off)
+                if (tasks.length && /^(write_file|edit_file|delete_file|run_app|test_app|build_app)$/.test(c.name) && out && !out.error) { const left = tasks.map((t, i) => t.done ? null : (i + 1) + '. ' + t.text).filter(Boolean); if (left.length) { out.tasks_left = left; out.reminder = 'Task ' + left[0] + ' is in progress: call complete_task as soon as it is done, then go to the next one.'; } }
                 msgs.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(out).slice(0, 11500) });
               }
             } else break;

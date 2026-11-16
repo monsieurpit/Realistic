@@ -159,7 +159,7 @@ const TOOLS = [
   { type: 'function', function: { name: 'patos_command', description: 'Do something in PatOS with its action engine: open or close an app, set a timer or an alarm, add a reminder, a note or a calendar event, change a setting (dark mode, volume, wallpaper), find or open files, directions or places, convert currency, translate a phrase. Write the command in short plain English, like "set a timer for 10 minutes", "remind me to call Sam tomorrow at 5pm", "open notes", "convert 20 USD to CAD".', parameters: { type: 'object', properties: { command: { type: 'string' } }, required: ['command'] } } },
   { type: 'function', function: { name: 'lookup', description: 'Look up a topic on Wikipedia for a reliable short summary (people, places, events, things). Use it when you are not sure of a fact or it may be recent.', parameters: { type: 'object', properties: { topic: { type: 'string' }, lang: { type: 'string', enum: ['en', 'fr'] } }, required: ['topic'] } } }
 ];
-const TOOL_NAMES = new Set(TOOLS.map((t) => t.function.name).concat(['list_files', 'read_file', 'write_file', 'edit_file', 'delete_file', 'set_tasks', 'complete_task', 'build_app', 'check_code', 'run_app', 'set_permissions', 'finish']));
+const TOOL_NAMES = new Set(TOOLS.map((t) => t.function.name).concat(['list_files', 'read_file', 'write_file', 'edit_file', 'delete_file', 'set_tasks', 'complete_task', 'build_app', 'search_docs', 'test_app', 'check_code', 'run_app', 'set_permissions', 'finish']));
 
 /* ---------- knowledge: Nexus's corpus (filtered) with its bge-m3 vectors, and the Québécois dictionary ---------- */
 const DATA = path.join(__dirname, 'data');
@@ -244,7 +244,8 @@ HOW YOU WORK (like a careful developer, one step at a time):
 - A change to an existing file: edit_file, ONE block per call (old_text copied exactly from the file, appearing once; new_text replacing it). Several changes = several edit_file calls. Rewrite a whole file only if most of it changes.
 - delete_file only for a file the app no longer needs.
 - After each PitCode file you write or edit, read the problems in the result and fix every error.
-- Before finishing, test everything: check_code on every PitCode file, run_app with no errors, build_app with no errors. Fix and test again until all three are clean.
+- Not sure of a PitCode word, function or pattern (a timer, a list, a text box, storage)? search_docs first, never guess a name.
+- Before finishing, test everything like a person would: check_code on every PitCode file; run_app (read its errors AND warnings); test_app with real clicks or typing and, in expect, what the screen should then show; build_app. Fix and test again until all are clean.
 - Then finish, with a short summary of what the app does now. Never say it works unless the checks, the run and the build were clean.
 - Permissions: only what the app needs, with set_permissions. Adding one asks the person first.
 - Small and clean: a small app is one main.pitx, its styles in styles.pitoss. Keep what the person already made unless they ask to change it.
@@ -259,7 +260,8 @@ COMMENT TU TRAVAILLES (comme un développeur minutieux, une étape à la fois) :
 - Un changement dans un fichier existant : edit_file, UN bloc par appel (old_text copié exactement du fichier, qui apparaît une seule fois; new_text qui le remplace). Plusieurs changements = plusieurs appels edit_file. Réécris un fichier au complet seulement si presque tout change.
 - delete_file seulement pour un fichier dont l'app a plus besoin.
 - Après chaque fichier PitCode écrit ou modifié, lis les problèmes dans le résultat et corrige chaque erreur.
-- Avant de finir, teste tout : check_code sur chaque fichier PitCode, run_app sans erreur, build_app sans erreur. Corrige et reteste jusqu'à ce que les trois soient propres.
+- Pas sûr d'un mot, d'une fonction ou d'une façon de faire en PitCode (un minuteur, une liste, une zone de texte, la mémoire)? search_docs d'abord, devine jamais un nom.
+- Avant de finir, teste tout comme une personne le ferait : check_code sur chaque fichier PitCode; run_app (lis ses erreurs ET ses avertissements); test_app avec de vrais clics ou du texte tapé et, dans expect, ce que l'écran devrait montrer ensuite; build_app. Corrige et reteste jusqu'à ce que tout soit propre.
 - Ensuite finish, avec un court résumé de ce que l'app fait maintenant. Dis jamais que ça marche si les vérifications, le lancement et la construction étaient pas propres.
 - Permissions : seulement ce que l'app a besoin, avec set_permissions. En ajouter une demande d'abord à la personne.
 - Petit et propre : une petite app, c'est un main.pitx, son style dans styles.pitoss. Garde ce que la personne a déjà fait, sauf si elle demande de le changer.
@@ -310,6 +312,8 @@ const STUDIO_TOOLS = [
   { type: 'function', function: { name: 'delete_file', description: 'Delete a project file the app no longer needs (it goes to the Trash).', parameters: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] } } },
   { type: 'function', function: { name: 'set_tasks', description: 'The plan: the list of tasks for this request, short and in order (shown to the person as a checklist).', parameters: { type: 'object', properties: { tasks: { type: 'array', items: { type: 'string' } } }, required: ['tasks'] } } },
   { type: 'function', function: { name: 'complete_task', description: 'Mark a task done (its number in the list, from 1).', parameters: { type: 'object', properties: { task: { type: 'number' } }, required: ['task'] } } },
+  { type: 'function', function: { name: 'search_docs', description: 'Search the PitCode documentation and the PatOS App SDK (words, functions, examples, how-tos). Use it instead of guessing a name.', parameters: { type: 'object', properties: { query: { type: 'string', description: 'like "random whole number", "timer every second", "text box value"' } }, required: ['query'] } } },
+  { type: 'function', function: { name: 'test_app', description: 'Use the running app like a person: steps are clicks ({"click": "button text"}), typing ({"type": "milk", "into": "field placeholder"}) or keys ({"key": "Enter"}); expect is text the screen should show after them. Returns what the screen shows, its buttons and fields, and the console (errors and warnings).', parameters: { type: 'object', properties: { steps: { type: 'array', items: { type: 'object' } }, expect: { type: 'string' } } } } },
   { type: 'function', function: { name: 'build_app', description: 'Build the app file (.patapp) the way Build does: it must have no errors before you finish.', parameters: { type: 'object', properties: {} } } },
   { type: 'function', function: { name: 'check_code', description: 'Check a PitCode file with the PitCode checker: errors and warnings with their line.', parameters: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] } } },
   { type: 'function', function: { name: 'run_app', description: 'Run the app in PatCode\'s preview for a few seconds and return its console (what it said, and every error).', parameters: { type: 'object', properties: {} } } },
@@ -317,7 +321,7 @@ const STUDIO_TOOLS = [
   { type: 'function', function: { name: 'patos_command', description: 'Do something in PatOS to test the app (open an app, a setting, a timer...): a short plain-English command.', parameters: { type: 'object', properties: { command: { type: 'string' } }, required: ['command'] } } },
   { type: 'function', function: { name: 'finish', description: 'The work is done (every PitCode file checked, run_app and build_app clean): a short summary for the person of what the app does now.', parameters: { type: 'object', properties: { summary: { type: 'string' } }, required: ['summary'] } } }
 ];
-const STUDIO_ARGS = { list_files: {}, read_file: { name: 60 }, write_file: { name: 60, content: 12000 }, edit_file: { name: 60, old_text: 6000, new_text: 8000 }, delete_file: { name: 60 }, set_tasks: {}, complete_task: {}, build_app: {}, check_code: { name: 60 }, run_app: {}, set_permissions: {}, finish: { summary: 900 } };
+const STUDIO_ARGS = { list_files: {}, read_file: { name: 60 }, write_file: { name: 60, content: 12000 }, edit_file: { name: 60, old_text: 6000, new_text: 8000 }, delete_file: { name: 60 }, search_docs: { query: 200 }, test_app: { expect: 200 }, set_tasks: {}, complete_task: {}, build_app: {}, check_code: { name: 60 }, run_app: {}, set_permissions: {}, finish: { summary: 900 } };
 function projectNote(p, fr) {
   if (!p) return '';
   const files = (p.files || []).map((f) => f.name + ' (' + f.size + ')').join(', ');
@@ -371,7 +375,7 @@ function build(history, ctx, extra) {
   notes.push((fr ? 'Maintenant : ' : 'Now: ') + now.toLocaleString(fr ? 'fr-CA' : 'en-CA', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: ctx.tz || undefined }) + (ctx.tz ? ' (' + ctx.tz + ')' : ''));
   if (ctx.user) notes.push((fr ? 'La personne s’appelle ' : 'Their name is ') + String(ctx.user).slice(0, 40) + '.');
   if (ctx.device) notes.push((fr ? 'Appareil : ' : 'Device: ') + String(ctx.device).slice(0, 40) + '.');
-  if (extra.facts && extra.facts.length) notes.push((fr ? 'FAITS (servent seulement s’ils parlent de la question) :\n' : 'FACTS (use only if they are about the question):\n') + extra.facts.map((f) => '- ' + (f.kind === 'history' ? (fr ? '[notes d’une version] ' : '[a version’s notes] ') : '') + f.entry.t + ': ' + f.entry.x.replace(/[ \t]+/g, ' ').slice(0, f.entry.c === 'PatOS' || f.entry.c === 'PitCode' ? 1100 : 700)).join('\n'));
+  if (extra.facts && extra.facts.length) notes.push((fr ? 'FAITS (servent seulement s’ils parlent de la question; sinon, ignore-les et réponds avec ce que tu sais, sans parler des faits) :\n' : 'FACTS (use only if they are about the question; if none is, ignore them and answer from what you know, without mentioning them):\n') + extra.facts.map((f) => '- ' + (f.kind === 'history' ? (fr ? '[notes d’une version] ' : '[a version’s notes] ') : '') + f.entry.t + ': ' + f.entry.x.replace(/[ \t]+/g, ' ').slice(0, f.entry.c === 'PatOS' || f.entry.c === 'PitCode' ? 1100 : 700)).join('\n'));
   if (extra.facts && extra.facts.some((f) => f.kind === 'history') && KB && KB.newest) notes.push((fr ? 'La version la plus récente de PatOS : ' : 'The newest PatOS version: ') + KB.newest.t.replace(/^What’s new in /, '') + '.');
   if (extra.badShortcuts && extra.badShortcuts.length) notes.push(fr ? 'IMPORTANT : ces raccourcis sont pas dans les FAITS : ' + extra.badShortcuts.join(', ') + '. Nomme jamais un raccourci qui est pas dans les FAITS; dis plutôt où chercher (Réglages, Spotlight).' : 'IMPORTANT: these shortcuts are not in the FACTS: ' + extra.badShortcuts.join(', ') + '. Never name a shortcut that is not in the FACTS; say where to look instead (Settings, Spotlight).');
   if (extra.pitError) notes.push((fr ? 'IMPORTANT : le vérificateur de PitCode a trouvé cette erreur dans ton code : ' : 'IMPORTANT: the PitCode checker found this mistake in your code: ') + String(extra.pitError).slice(0, 400) + (fr ? '\nRéécris ta réponse avec le code corrigé, comme si c’était ta première réponse (la personne a pas vu l’autre : parle pas d’erreur ni de correction).' : '\nWrite your answer again with the code fixed, as if it were your first answer (they never saw the other one: don’t mention an error or a fix).'));
@@ -381,7 +385,13 @@ function build(history, ctx, extra) {
   if (ctx.length === 'detailed') notes.push(fr ? 'La personne a choisi des réponses détaillées (Réglages) : tu peux aller jusqu’à 4 ou 5 phrases quand c’est utile, toujours sans remplissage.' : 'They chose detailed answers (Settings): you may use up to 4 or 5 sentences when it helps, still with no filler.');
   notes.push((fr ? 'Réponds en français québécois.' : 'Reply in English.') + ' ' + (fr ? spec.jobFr : spec.job));
   let system = fr ? IDENTITY_FR : IDENTITY_EN;
-  if (studio) { system = fr ? STUDIO_FR : STUDIO_EN; notes.length = 0; notes.push(projectNote(ctx.project, fr), STUDIO_REF); if (extra.pitError) notes.push('PitCode checker: ' + extra.pitError); }
+  if (studio) {
+    system = fr ? STUDIO_FR : STUDIO_EN; notes.length = 0; notes.push(projectNote(ctx.project, fr), STUDIO_REF); if (extra.pitError) notes.push('PitCode checker: ' + extra.pitError);
+    // the errors in the latest results, with how to fix each one (PitCode's errors guide)
+    const recentTools = history.slice(-4).filter((m) => m.role === 'tool').map((m) => String(m.content || ''));
+    const msgs = []; recentTools.forEach((c) => { for (const m of c.matchAll(/"message"\s*:\s*"((?:[^"\\]|\\.){4,200})"/g)) msgs.push(m[1]); for (const m of c.matchAll(/ERROR: ([^"\\]{4,200})/g)) msgs.push(m[1]); for (const m of c.matchAll(/error [A-Za-z]+Error: ([^"\\]{4,200})/g)) msgs.push(m[1]); });
+    const fixes = errorFixes(msgs); if (fixes.length) notes.push((fr ? 'COMMENT CORRIGER CES ERREURS (guide des erreurs de PitCode) :\n' : 'HOW TO FIX THESE ERRORS (PitCode\'s errors guide):\n') + fixes.map((f) => '- ' + f).join('\n'));
+  }
   // the notes go in the last user turn (the system prompt stays byte-identical, so the model reuses its cache)
   const msgs = [{ role: 'system', content: system }];
   // compaction (4.2 beta 3): the history kept within a token budget, newest first; a tool's call and its result stay
@@ -465,6 +475,7 @@ function safeArgs(name, args) {
   if (STUDIO_ARGS[name]) {
     const out = {}; for (const [k, max] of Object.entries(STUDIO_ARGS[name])) if (args && args[k] != null) out[k] = String(args[k]).replace(MARKERS, ' ').slice(0, max);
     if (out.name != null && !/^[\w.-]{1,60}$/.test(out.name)) return null; // (a project file name, nothing else)
+    if (name === 'test_app' && Array.isArray(args && args.steps)) out.steps = args.steps.slice(0, 12).map((st) => { const o = {}; ['click', 'type', 'into', 'key'].forEach((k) => { if (st && st[k] != null) o[k] = String(st[k]).replace(MARKERS, ' ').slice(0, 200); }); if (st && st.wait != null) o.wait = Math.max(0, Math.min(3000, +st.wait || 0)); return o; }).filter((o) => Object.keys(o).length);
     if (name === 'set_tasks' && Array.isArray(args && args.tasks)) out.tasks = args.tasks.slice(0, 12).map((t) => String(t).replace(MARKERS, ' ').slice(0, 140)).filter(Boolean);
     if (name === 'complete_task') out.task = Math.max(1, Math.min(12, Math.round(+(args && args.task) || 1)));
     if (name === 'set_permissions') ['add', 'remove'].forEach((k) => { if (Array.isArray(args && args[k])) out[k] = args[k].slice(0, 8).map((x) => String(x).toLowerCase().replace(/[^a-z]/g, '').slice(0, 20)).filter(Boolean); });
@@ -485,4 +496,50 @@ function rangeTrap(question, code) {
   return null;
 }
 
-module.exports = { rangeTrap, STUDIO_TOOLS, safeArgs, clean, compact, personalAnswer, quebecize, unknownShortcuts, dropSentences, shorten, isQuestionOnly, leaks, KEEP_IT, toolFromText, TOOL_TEXT_START, pitBlocks, versionOf, stripEmoji, aboutPatOS, IDENTITY_EN, IDENTITY_FR, SPECIALISTS, route, detectLang, hasSwear, cleanSwears, TOOLS, TOOL_NAMES, build, search, loadKnowledge, unloadKnowledge, quebecoisHints, tokens };
+/* rules for models that skip their tools (Gemma 4 does, Ministral sometimes): a request for an action, or numbers to
+   compute, that came back without a tool call is asked again with the tool required */
+const ACTION = /^\s*(?:please\s+|stp\s+|svp\s+|hey pat,?\s+|pat,?\s+)?(?:(?:can|could|would) you\s+|peux-tu\s+|pourrais-tu\s+|tu peux\s+)?(?:open|close|set|start|stop|turn|add|remind|launch|play|show me|find|search|look up|create|make (?:a|an|me a) (?:note|reminder|timer|alarm|event)|ouvre|ouvrir|ferme|fermer|mets|mettre|ajoute|ajouter|rappelle|lance|lancer|active|activer|désactive|cherche|chercher|trouve|trouver|montre|crée|créer|démarre|arrête|programme)\b/i;
+const wantsAction = (q) => ACTION.test(String(q || ''));
+const CALC_WORDS = /(\btimes\b|\bplus\b|\bminus\b|divid|\bsplit\b|percent|%|\bfois\b|\bmoins\b|divis|pour ?cent|sépar|partag|\bsqrt\b|square root|racine|squared|au carré|\d\s*[x×*\/+\-^]\s*\d|\bsum of\b|\btotal of\b|\baverage\b|moyenne)/i;
+const needsCalculator = (q) => (String(q || '').match(/\d+(?:[.,]\d+)?/g) || []).length >= 2 && CALC_WORDS.test(String(q || '')) && !/\bpit(code)?\b|```/i.test(String(q || ''));
+/* PitCode written without a code fence: fenced, so it is checked and run like any other */
+function fenceCode(text) {
+  const t = String(text || ''); if (/```/.test(t)) return t;
+  const lines = t.split('\n'); const isCode = (l) => /^\s*(pit |lock |say |loop |when |orwhen |other\b|kind |back |attempt |rescue |[A-Za-z_]\w*\([^)]*\)\s*=>|}|style )/.test(l);
+  const first = lines.findIndex(isCode); if (first < 0) return t; let last = first; for (let i = first; i < lines.length; i++) if (isCode(lines[i]) || /^\s+\S/.test(lines[i])) last = i; else if (lines[i].trim()) break;
+  if (last === first && !/[{}]/.test(lines[first])) return t;
+  return lines.slice(0, first).concat(['```pit'], lines.slice(first, last + 1), ['```'], lines.slice(last + 1)).join('\n').trim();
+}
+
+/* PitCode: a name declared again (pit total = total + i, inside a loop) is just changed: total = total + i */
+const undoRedeclare = (c) => { const seen = new Set(); return c.split('\n').map((l) => { const m = /^(\s*)pit\s+([A-Za-z_]\w*)\s*=(?!=)/.exec(l); if (!m) return l; if (seen.has(m[2])) return l.replace(/^(\s*)pit\s+/, '$1'); seen.add(m[2]); return l; }).join('\n'); };
+
+/* PitCode's errors guide (docs/errors.md): the fix for each error the latest tool results report, put in Pat's notes.
+   Plus the fixes for errors Pat met that the guide doesn't list */
+let ERR_GUIDE = null;
+function loadErrorsGuide(file) {
+  try { ERR_GUIDE = fs.readFileSync(file, 'utf8').split('\n').filter((l) => /^\| `/.test(l)).map((l) => { const c = l.split('|').map((x) => x.trim()); return { msg: c[1].replace(/`/g, ''), fix: c[3].replace(/`/g, ''), what: c[2].replace(/`/g, '') }; }); } catch (e) { ERR_GUIDE = []; }
+}
+const EXTRA_FIXES = [
+  [/Unexpected '=' inside \{\}/i, "A change to state can't be written inside the markup: put it in a function, like add() => { state.count = state.count + 1 }, and write onClick={() => add()}"],
+  [/body of kind|kind App|Expected '\{' to start the body of kind/i, 'Components are functions, not kinds: App() => <main>...</main>'],
+  [/math module has no/i, 'Text to number: num(t) or t.num(); a random whole number: math.random(low, high)'],
+  [/'pit' is a PitCode keyword/i, 'pit only starts a NEW variable (pit x = 1); to change it, write x = x + 1, and never pit inside an expression'],
+  [/already exists here/i, 'Remove the second pit: write name = ... to change it']
+];
+const words = (t) => String(t || '').toLowerCase().replace(/'[^']*'/g, ' ').match(/[a-z]{3,}/g) || [];
+function errorFixes(texts) {
+  const out = []; const seen = new Set();
+  for (const msg of texts) {
+    const extra = EXTRA_FIXES.find(([re]) => re.test(msg)); if (extra && !seen.has(extra[1])) { seen.add(extra[1]); out.push(msg.slice(0, 120) + ' → ' + extra[1]); continue; }
+    if (!ERR_GUIDE) continue; const mw = new Set(words(msg)); let best = null, score = 0;
+    for (const e of ERR_GUIDE) { const ew = words(e.msg); if (!ew.length) continue; const hit = ew.filter((w) => mw.has(w)).length / ew.length; if (hit > score) { score = hit; best = e; } }
+    if (best && score >= 0.6 && !seen.has(best.fix)) { seen.add(best.fix); out.push(msg.slice(0, 120) + ' → ' + best.what + ': ' + best.fix); }
+  }
+  return out.slice(0, 5);
+}
+
+/* .pitx: an assignment as an arrow's body inside markup (onClick={() => state.n = 1}) needs braces around it */
+const wrapMarkupAssign = (c) => String(c || '').replace(/(\(\s*[\w,\s]*\)\s*=>\s*)(?!\{)([A-Za-z_][\w.\[\]\"']*\s*(?:[+\-*\/]?=)(?!=)[^{}\n]*?)\}/g, '$1{ $2 }}');
+
+module.exports = { wrapMarkupAssign, loadErrorsGuide, errorFixes, undoRedeclare, wantsAction, needsCalculator, fenceCode, rangeTrap, STUDIO_TOOLS, safeArgs, clean, compact, personalAnswer, quebecize, unknownShortcuts, dropSentences, shorten, isQuestionOnly, leaks, KEEP_IT, toolFromText, TOOL_TEXT_START, pitBlocks, versionOf, stripEmoji, aboutPatOS, IDENTITY_EN, IDENTITY_FR, SPECIALISTS, route, detectLang, hasSwear, cleanSwears, TOOLS, TOOL_NAMES, build, search, loadKnowledge, unloadKnowledge, quebecoisHints, tokens };

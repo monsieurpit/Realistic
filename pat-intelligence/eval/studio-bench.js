@@ -31,7 +31,7 @@ function problems(files, name) {
 function autofix(code, name) {
   if (!/\.(pitx?|pitoss)$/.test(name)) return code;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'patcode-')); const f = path.join(dir, name); fs.writeFileSync(f, code);
-  try { pit(['fix', '--all', f]); let out = fs.readFileSync(f, 'utf8'); if (!/\.pitoss$/.test(name)) out = out.replace(/^(\s*)pit\s+([A-Za-z_]\w*)\s*\(([^)\n]*)\)\s*=>/gm, '$1$2($3) =>').replace(/^(\\s*)(?:let|const|var|list|array|int|integer|string|str|num|number|dict|map|set|float|double|bool|boolean|auto)\\s+([A-Za-z_]\\w*)\\s*=(?!=)/gm, '$1pit $2 ='); return out; } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  try { pit(['fix', '--all', f]); let out = fs.readFileSync(f, 'utf8'); if (/\.pitx$/.test(name)) out = require('../brain.js').wrapMarkupAssign(out); if (!/\.pitoss$/.test(name)) out = require('../brain.js').undoRedeclare(out.replace(/([=+\-*\/(,]\s*|\bsay\s+|\bback\s+)pit\s+(?=[A-Za-z_])/g, '$1')).replace(/^(\s*)pit\s+([A-Za-z_]\w*)\s*\(([^)\n]*)\)\s*=>/gm, '$1$2($3) =>').replace(/^(\\s*)(?:let|const|var|list|array|int|integer|string|str|num|number|dict|map|set|float|double|bool|boolean|auto)\\s+([A-Za-z_]\\w*)\\s*=(?!=)/gm, '$1pit $2 ='); return out; } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
 function build(files, entry) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'patcode-')); Object.entries(files).forEach(([n, c]) => fs.writeFileSync(path.join(dir, n), c));
@@ -53,6 +53,7 @@ async function runTask(task) {
     delete_file: (a) => { if (files[a.name] == null || a.name === 'main.pitx') return { error: 'Cannot delete ' + a.name }; delete files[a.name]; tested = { run: false, build: false }; return { deleted: a.name }; },
     set_tasks: (a) => { tasks = (a.tasks || []).map((t) => ({ text: t, done: false })); return { tasks: tasks.map((t, i) => (i + 1) + '. ' + t.text) }; },
     complete_task: (a) => { const t = tasks[(a.task || 1) - 1]; if (!t) return { error: 'No task ' + a.task }; t.done = true; return { done: a.task }; },
+    test_app: () => ({ note: 'The benchmark has no screen to click on: the run and the build stand in for this test.', passed: true }), // (PatCode itself really clicks and types)
     build_app: () => { const errs = build(files, 'main.pitx'); const all = Object.keys(files).flatMap((n) => problems(files, n).filter((l) => /error/i.test(l))); tested.build = !errs && !all.length; return tested.build ? { ok: true } : { ok: false, errors: (errs || []).concat(all).slice(0, 10) }; },
     check_code: (a) => files[a.name] == null ? { error: 'No file named ' + a.name } : { name: a.name, problems: problems(files, a.name) },
     run_app: () => { const errs = build(files, 'main.pitx'); const all = Object.keys(files).flatMap((n) => problems(files, n).filter((l) => /error/i.test(l))); const n = (errs ? errs.length : 0) + all.length; tested.run = !n; return { console: errs ? errs.map((l) => 'ERROR: ' + l) : ['Started Test app'], errors: n, checker: all, note: n ? 'Fix the errors, then run it again.' : 'It runs with no errors: call finish now, unless something the person asked for is still missing.' }; },
@@ -68,7 +69,7 @@ async function runTask(task) {
     if (!tools) { steps.push('text: ' + evs.filter((e) => e.type === 'delta').map((e) => e.text).join('').slice(0, 120)); break; }
     msgs.push(tools.assistant);
     if (tools.calls.length === 1) oneAtATime++;
-    for (const c of tools.calls) { const out = (TOOLS[c.name] || (() => ({ error: 'Unknown tool' })))(c.arguments || {}); if (c.name === 'finish') finished = out.summary; steps.push(c.name + (c.arguments && c.arguments.name ? ' ' + c.arguments.name : '') + (out.problems && out.problems.length ? ' (' + out.problems.length + ' problems)' : '')); msgs.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(out).slice(0, 11500) }); }
+    for (const c of tools.calls) { const out = (TOOLS[c.name] || (() => ({ error: 'Unknown tool' })))(c.arguments || {}); if (tasks.length && /^(write_file|edit_file|delete_file|run_app|build_app)$/.test(c.name) && !out.error) { const left = tasks.map((t, i) => t.done ? null : (i + 1) + '. ' + t.text).filter(Boolean); if (left.length) { out.tasks_left = left; out.reminder = 'Task ' + left[0] + ' is in progress: call complete_task as soon as it is done, then go to the next one.'; } } if (c.name === 'finish') finished = out.summary; steps.push(c.name + (c.arguments && c.arguments.name ? ' ' + c.arguments.name : '') + (out.problems && out.problems.length ? ' (' + out.problems.length + ' problems)' : '')); msgs.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(out).slice(0, 11500) }); }
   }
   const pitFiles = Object.keys(files).filter((n) => /\.(pitx?|pitoss)$/.test(n) && files[n]);
   const errors = pitFiles.flatMap((n) => problems(files, n).filter((l) => /error/i.test(l)));

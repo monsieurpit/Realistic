@@ -16,7 +16,7 @@ test('Code with Pat: tasks, one file then one block at a time, checks, asks befo
   const page = await b.newPage({ viewport: { width: 1280, height: 800 } }); const errors = await boot(page, srv.base, { fresh: true });
   const sent = [];
   const call = (say, name, args) => [...(say ? [{ type: 'delta', text: say }] : []), { type: 'tools', calls: [{ id: 'c' + sent.length, name, arguments: args }], assistant: { role: 'assistant', content: say || '', tool_calls: [{ id: 'c' + sent.length, type: 'function', function: { name, arguments: JSON.stringify(args) } }] } }];
-  const CODE = 'pit state = store({count: 0})\nadd() => {\n  state.count = state.count + 1\n}\nApp() => <main>\n  <h1>{state.count}</h1>\n  <button onClick={() => add()}>+1</button>\n</main>\ndraw(App)\n';
+  const CODE = 'pit state = store({count: 0})\njs.console.warn("count starts at 0")\nadd() => {\n  state.count = state.count + 1\n}\nApp() => <main>\n  <h1>{state.count}</h1>\n  <button onClick={() => add()}>+1</button>\n</main>\ndraw(App)\n';
   const STEPS = [
     () => call('Planning the work.', 'set_tasks', { tasks: ['Make the counter', 'Test it'] }),
     () => call('Writing main.pitx.', 'write_file', { name: 'main.pitx', content: 'let greeting = "hi"\n' + CODE }),
@@ -24,7 +24,8 @@ test('Code with Pat: tasks, one file then one block at a time, checks, asks befo
     () => call('', 'complete_task', { task: 1 }),
     () => call('Asking for notifications.', 'set_permissions', { add: ['notifications', 'teleport'] }),
     () => call('Running it.', 'run_app', {}),
-    () => call('', 'finish', { summary: 'too early' }), // (not built yet: refused)
+    () => call('', 'finish', { summary: 'too early' }), // (not tested or built yet: refused)
+    () => call('Clicking Add one twice.', 'test_app', { steps: [{ click: 'Add one' }, { click: 'Add one' }], expect: '2' }),
     () => call('Building it.', 'build_app', {}),
     () => call('', 'complete_task', { task: 2 }),
     () => call('', 'finish', { summary: 'A counter with an Add one button.' })
@@ -49,6 +50,9 @@ test('Code with Pat: tasks, one file then one block at a time, checks, asks befo
   assert.equal(sent[0].ctx.mode, 'studio'); assert.equal(sent[0].ctx.project.name, 'Agent');
   // Pat says what it's doing; the tasks are a checklist, both done
   assert.match(await page.textContent('.ps-agent-log'), /Planning the work\.[\s\S]*Writing main\.pitx\.[\s\S]*Renaming the button\./);
+  // each change can be seen (Diff) and undone; Revert all is there
+  await page.click('.ps-step.act .ps-steptools .ps-link >> nth=0'); assert.ok(await page.locator('.ps-dl.add').count() > 0, 'the diff shows added lines');
+  assert.equal(await page.isVisible('.ps-revert'), true);
   assert.match(await page.textContent('.ps-agent-tasks'), /2\/2/); assert.equal(await page.locator('.ps-task.done').count(), 2);
   // the mistake was repaired by PitCode (or reported back); the block edit landed
   assert.ok(tool(2).fixedByPitCode.length > 0 || tool(2).problems.some((p) => p.severity === 'error'), JSON.stringify(tool(2)));
@@ -57,7 +61,11 @@ test('Code with Pat: tasks, one file then one block at a time, checks, asks befo
   assert.ok((await page.evaluate(() => window.__asked)).some((t) => /add permissions/i.test(t)));
   assert.deepEqual(await page.evaluate(() => PatOS.studio.loadProject('Agent').meta.permissions), ['notifications']);
   // finishing before a build is refused; after the run and the build it's accepted
-  assert.match(tool(7).error, /build_app/); assert.equal(tool(6).errors, 0, JSON.stringify(tool(6).console)); assert.equal(tool(8).ok, true);
+  assert.match(tool(7).error, /test_app[\s\S]*build_app/); assert.equal(tool(6).errors, 0, JSON.stringify(tool(6).console));
+  assert.ok(tool(6).warnings >= 1 && tool(6).console.some((l) => /^WARNING: count starts at 0/.test(l)), 'the app’s console.warn reached Pat: ' + JSON.stringify(tool(6).console));
+  // the test: two real clicks inside the app's box, and the screen shows 2
+  assert.equal(tool(8).passed, true, JSON.stringify(tool(8))); assert.match(tool(8).steps.join(' '), /clicked "Add one"[\s\S]*clicked "Add one"/); assert.match(tool(8).screen.text, /\b2\b/);
+  assert.equal(tool(9).ok, true);
   // the file, and the summary of what changed
   assert.match(await page.evaluate(() => PatOS.studio.loadProject('Agent').files['main.pitx']), /Add one<\/button>/);
   const done = await page.textContent('.ps-step.ok'); assert.match(done, /A counter with an Add one button\.[\s\S]*Changed: main\.pitx[\s\S]*Permissions: notifications/);

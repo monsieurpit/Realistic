@@ -1,8 +1,8 @@
 [
   {
     "version": "4.2.0",
-    "beta": 3,
-    "date": "2026-11-16",
+    "beta": 4,
+    "date": "2026-11-17",
     "title": {
       "en": "PatOS 4.2: Pat Intelligence",
       "fr": "PatOS 4.2 : Pat Intelligence"
@@ -28,7 +28,11 @@
         "Pat checks its own answers: shortcuts must come from PatOS's documents, PitCode is checked and run before you see it, and questions about you (your age, your address) get an honest answer instead of a guess",
         "Safer: text that tries to pose as Pat's instructions is removed, tool results are treated as data only, and every action Pat asks for is checked before PatOS runs it",
         "Long conversations stay sharp: older messages are summed up instead of overflowing, and Pat Intelligence's memory use no longer grows over time",
-        "Pat says who made him: Patrick Houle"
+        "Pat says who made him: Patrick Houle",
+        "Code with Pat now tests apps like a person: it clicks buttons and types into fields in the running app, checks what the screen shows, and only says it's done once a test passes and the app runs and builds cleanly",
+        "Pat sees your app's errors and warnings (console messages, crashes), looks words up in the PitCode documentation, and gets the fix for each PitCode error",
+        "Every change Pat makes has Diff and Undo, and Revert all puts the project back as it was before your request",
+        "PatOS apps: their console messages, warnings and errors now show in PatCode's console"
       ],
       "fr": [
         "Pat Intelligence (bêta) : Pat a maintenant un vrai modèle de langage. Demandez-lui n’importe quoi : des explications, de l’aide pour les devoirs, des textes, du code, ou juste pour jaser, en anglais et en français québécois",
@@ -50,7 +54,11 @@
         "Pat vérifie ses propres réponses : les raccourcis doivent venir des documents de PatOS, le PitCode est vérifié et lancé avant que tu le voies, et les questions sur toi (ton âge, ton adresse) reçoivent une réponse honnête au lieu d’une devinette",
         "Plus sûr : un texte qui essaie de se faire passer pour les instructions de Pat est retiré, les résultats des outils sont traités comme des données seulement, et chaque action que Pat demande est vérifiée avant que PatOS la fasse",
         "Les longues conversations restent claires : les vieux messages sont résumés au lieu de déborder, et la mémoire utilisée par Pat Intelligence n’augmente plus avec le temps",
-        "Pat dit qui l’a créé : Patrick Houle"
+        "Pat dit qui l’a créé : Patrick Houle",
+        "Coder avec Pat teste maintenant les apps comme une personne : il clique sur les boutons et tape dans les champs de l’app en marche, vérifie ce que l’écran montre, et dit que c’est fini seulement quand un test passe et que l’app roule et se construit sans erreur",
+        "Pat voit les erreurs et les avertissements de ton app (messages de console, plantages), cherche les mots dans la documentation de PitCode et reçoit la solution pour chaque erreur PitCode",
+        "Chaque changement fait par Pat a Différences et Annuler, et Tout annuler remet le projet comme avant ta demande",
+        "Apps PatOS : leurs messages de console, avertissements et erreurs s’affichent maintenant dans la console de PatCode"
       ]
     }
   },

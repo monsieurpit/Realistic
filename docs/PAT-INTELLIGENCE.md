@@ -563,8 +563,30 @@ watch, with tools that stay inside the project:
 | `run_app` | Runs the app in the preview for a few seconds and returns its console (every error) |
 | `set_permissions` | Adds or removes permissions; **adding one always asks you**, and only PatOS's real permissions exist |
 | `patos_command` | PatOS's own commands, for tests, with their usual permission checks |
-| `finish` | Pat's summary, once it works |
+| `edit_file` | Changes one block of a file per call (the block must appear exactly once) |
+| `delete_file` | Sends a file to the Trash (never the start file) |
+| `set_tasks`, `complete_task` | The plan, shown as a checklist, checked off as it goes |
+| `search_docs` | Searches PitCode's documentation and the PatOS App SDK (answered on the Mac, from the same index as Pat's knowledge) instead of guessing a name |
+| `test_app` | Uses the running app like a person: clicks, typing, keys inside its locked box, then returns what the screen shows (text, buttons, fields), whether the expected text is there, and the console |
+| `build_app` | Builds the .patapp the way Build does |
+| `finish` | Pat's summary, once it works: PatCode refuses it until `run_app`, `test_app` (passing) and `build_app` are clean since the last change |
 
+**Errors and warnings.** The app's own `console.log`, `console.warn` and `console.error`, uncaught errors and unhandled
+promise rejections all reach PatCode's console (warnings in orange) and Pat, as `ERROR:` and `WARNING:` lines, with the
+PitCode checker's warnings. Each error in the latest results comes with its fix from PitCode's errors guide
+(`docs/errors.md`), plus the fixes for mistakes Pat made in tests that the guide doesn't list.
+
+**Undo.** A checkpoint is taken before each request: **↺ Revert all** puts every file and setting back. Each change has
+**Diff** (the lines removed and added; a click opens the file at that line) and **Undo** (that file as it was before).
+
+It works one step at a time, like a coding agent: one tool call per step (`parallel_tool_calls: false`), a sentence
+before each action saying what it's doing (with a "Thinking…" bubble until it starts), a task list it checks off
+(`set_tasks`, `complete_task`; after each change the result reminds it which task is in progress), whole new files one
+at a time, and `edit_file` for changes, one block per call (the block must appear exactly once). `delete_file` sends a
+file to the Trash. Before it may `finish`, `run_app` and `build_app` must be clean since its last change (PatCode
+refuses otherwise), and the end shows its summary plus exactly what was created, changed and deleted, from PatCode's own
+record. Every PitCode file it writes is repaired first (PitCode's `fixAll`, plus `let x =` → `pit x =`, a function or a
+name declared twice with `pit`, and `pit` inside an expression).
 Pat is told never to say it works unless the checker and the run show no errors. On the Mac, studio mode has its own
 instructions, a PitCode reference made from PitCode's guide and the PatOS App SDK, a larger history budget, and up to
 2,000 tokens per step (a whole file takes about a minute and a half at 19 tokens/second).
@@ -594,3 +616,20 @@ v1 file never changed and the adapter converted to GGUF and checked against MLX:
 So Pat Intelligence stays **pat-intelligence-v1**, improved by rules, retrieval and tools. If fine-tuning is ever tried
 again, only for PitCode, it must beat v1 + rules on both the development set and the sealed final set, in PitCode and in
 everything else.
+
+### Which model: Ministral 3 8B or Gemma 4 E4B (2026-11-16)
+
+Both were measured on this Mac with the same rules (after Gemma-specific rules were added: a tool required when an action
+is asked for without one, the Calculator required for numbers to compute, unfenced code fenced, off-topic facts ignored):
+
+| | Ministral 3 8B (kept) | Gemma 4 E4B |
+| --- | --- | --- |
+| Sealed final set (25, never tuned against) | **23/25** | 21/25 |
+| Development set (92) | **86/92** | 85/92 |
+| PatCode, 6 apps | **5/6** | 4/6 |
+| Speed · first words | 19 tok/s · 2.1 s | **30 tok/s · 1.2 s** |
+| Memory (peak, with bge-m3) | ≈ 7.4 GB | **≈ 6.1 GB** |
+
+Ministral stays: ahead on all three quality measures, most on the sealed set, where Gemma misread Québécois ("j'ai la
+chienne"), gave a weather answer without the temperature and missed a PatOS shortcut. Gemma is kept in
+`models/candidates`; switching is a config change (`"model"` in config.json).

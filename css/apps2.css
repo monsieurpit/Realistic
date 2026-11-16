@@ -631,3 +631,17 @@
 .ps-task.done .ps-task-ic { color: var(--green, #30d158); text-decoration: none; }
 .ps-task.now { font-weight: 600; }
 .ps-changes { margin-top: 6px; font-weight: 400; color: var(--text, inherit); font-size: 12px; opacity: .9; display: flex; flex-direction: column; gap: 2px; }
+/* Code with Pat: warnings in the console, Diff / Undo on each change, Revert all */
+.ps-line.warn { color: var(--orange, #ff9f0a); }
+.ps-steptools { display: inline-flex; gap: 8px; margin-left: 8px; }
+.ps-link { background: none; border: 0; padding: 0; color: var(--accent, #0a84ff); font: inherit; font-size: 12px; cursor: pointer; }
+.ps-link:disabled { color: inherit; opacity: .5; cursor: default; }
+.ps-revert { margin-left: auto; margin-right: 6px; }
+.ps-step.undone > span:not(.ps-step-ic) { text-decoration: line-through; opacity: .6; }
+.ps-diff { margin: 4px 0 2px 24px; border: 1px solid var(--border, rgba(127,127,127,.25)); border-radius: 8px; overflow: auto; max-height: 260px; font: 11.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.ps-diff[hidden] { display: none; }
+.ps-dl { white-space: pre; padding: 0 8px; cursor: pointer; }
+.ps-dl.add { background: rgba(48,209,88,.16); }
+.ps-dl.del { background: rgba(255,69,58,.16); }
+.ps-dl.gap { opacity: .5; cursor: default; }
+.ps-dn { display: inline-block; width: 30px; opacity: .45; user-select: none; }

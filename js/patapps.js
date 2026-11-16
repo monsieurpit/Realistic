@@ -57,6 +57,17 @@ location:{get:function(){return call('location.get');}},
 log:function(t,e){return call('console',{text:t,err:!!e});},
 window:{setTitle:function(t){return call('window.setTitle',{t:t});},close:function(){return call('window.close');}},
 actions:{register:function(l){return call('actions.register',{list:l});},handle:function(f){ev.action=[function(d){Promise.resolve().then(function(){return f(d.id,d.params||{});}).then(function(m){call('actions.done',{rid:d.rid,ok:true,message:String(m==null?'':m)});},function(e){call('actions.done',{rid:d.rid,ok:false,message:String(e&&e.message||e)});});}];},run:function(id,p){return call('actions.run',{id:id,params:p||{}});}}};
+var CL=0;function cs(l,args){if(CL++>400)return;var t=[].map.call(args,function(x){try{return typeof x==='string'?x:(x&&x.stack)?String(x.stack):JSON.stringify(x);}catch(e){return String(x);}}).join(' ');call('console',{text:t,err:l==='error',level:l}).catch(function(){});}
+['log','info','warn','error'].forEach(function(k){var o=console[k];console[k]=function(){cs(k==='info'?'log':k,arguments);try{o.apply(console,arguments);}catch(e){}};});
+window.addEventListener('error',function(e){cs('error',[(e.message||'Error')+(e.lineno?' (line '+e.lineno+')':'')]);});
+window.addEventListener('unhandledrejection',function(e){var r=e.reason;cs('error',['Unhandled promise rejection: '+((r&&r.message)||r)]);});
+function vis(el){var s=getComputedStyle(el);return s.display!=='none'&&s.visibility!=='hidden';}
+function ctrls(){return [].slice.call(document.querySelectorAll('button,input,textarea,select,a,[onclick],[role=button]')).filter(vis).slice(0,40);}
+function lab(el){return String(el.innerText||el.value||el.placeholder||el.getAttribute('aria-label')||el.name||el.tagName).trim().slice(0,60);}
+function fnd(t,fields){var c=ctrls();if(typeof t==='number')return c[t];t=String(t==null?'':t);var el=null;if(t&&/^[#.a-z\[]/i.test(t)){try{el=document.querySelector(t);}catch(e){}}if(el)return el;var lt=t.toLowerCase(),pool=fields?c.filter(function(x){return /INPUT|TEXTAREA|SELECT/.test(x.tagName);}):c;if(!t)return pool[0];return pool.filter(function(x){return lab(x).toLowerCase()===lt;})[0]||pool.filter(function(x){return lab(x).toLowerCase().indexOf(lt)>=0;})[0];}
+function vtext(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode:function(n){var p=n.parentElement;if(!p||/^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT)$/.test(p.tagName)||!n.nodeValue.trim())return NodeFilter.FILTER_REJECT;return vis(p)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;}}),o=[],x;while((x=w.nextNode()))o.push(x.nodeValue.trim());return o.join('\\n');}
+function snap(){return {text:vtext().slice(0,2500),controls:ctrls().map(function(x,i){return i+': '+x.tagName.toLowerCase()+(x.type&&x.tagName!=='BUTTON'?'['+x.type+']':'')+' "'+lab(x)+'"'+(/INPUT|TEXTAREA|SELECT/.test(x.tagName)?' value="'+String(x.value).slice(0,40)+'"':'');})};}
+ev.__test=[function(d){var out=[],st=d.steps||[],i=0;function next(){if(i>=st.length){call('test.result',{rid:d.rid,steps:out,screen:snap()}).catch(function(){});return;}var s=st[i++]||{};try{if(s.click!=null){var el=fnd(s.click);if(!el)out.push('not found: '+s.click);else{el.click();out.push('clicked "'+lab(el)+'"');}}else if(s.type!=null){var f=fnd(s.into,true);if(!f)out.push('no text field: '+(s.into||''));else{f.focus();f.value=String(s.type);f.dispatchEvent(new Event('input',{bubbles:true}));f.dispatchEvent(new Event('change',{bubbles:true}));out.push('typed "'+String(s.type).slice(0,40)+'" into "'+lab(f)+'"');}}else if(s.key){var a=document.activeElement||document.body;['keydown','keypress','keyup'].forEach(function(n){a.dispatchEvent(new KeyboardEvent(n,{key:s.key,bubbles:true}));});if(s.key==='Enter'&&a.form&&a.form.requestSubmit)a.form.requestSubmit();out.push('pressed '+s.key);}}catch(e){out.push('error: '+e.message);}setTimeout(next,Math.min(+s.wait||300,3000));}next();}];
 call('hello').then(function(t){theme(t);});})();`;
   function themeNow() {
     const th = PatOS.settings.theme; const dark = th === 'dark' || (th === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -140,7 +151,9 @@ call('hello').then(function(t){theme(t);});})();`;
         finally { s.getTracks().forEach((t) => t.stop()); }
       }
       case 'location.get': await allow(rec, 'location'); log(rec, 'location', 'used'); return await new Promise((res, rej) => navigator.geolocation.getCurrentPosition((p) => res({ lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy }), () => rej(new Error('Your location is not available.')), { timeout: 15000 }));
-      case 'console': if (ctx.onConsole) ctx.onConsole(String(a.text == null ? '' : a.text).slice(0, 4000), !!a.err); return true;
+      case 'console': if (ctx.onConsole) ctx.onConsole(String(a.text == null ? '' : a.text).slice(0, 4000), !!a.err, a.level === 'warn' ? 'warn' : a.err ? 'error' : 'log'); return true;
+      /* PatCode's tests (Code with Pat): what the app showed after the clicks and typing PatCode asked for */
+      case 'test.result': { const w = ctx.tests && ctx.tests.get(a.rid); if (w) { ctx.tests.delete(a.rid); w({ steps: Array.isArray(a.steps) ? a.steps.slice(0, 20).map((x) => String(x).slice(0, 200)) : [], screen: a.screen && typeof a.screen === 'object' ? { text: String(a.screen.text || '').slice(0, 2500), controls: Array.isArray(a.screen.controls) ? a.screen.controls.slice(0, 40).map((x) => String(x).slice(0, 160)) : [] } : null }); } return true; }
       /* PatOS Intelligence: this app's own actions (said by the person, run by the app), and the few system ones apps may use */
       case 'actions.register': { const l = Array.isArray(a.list) ? a.list.slice(0, 10) : []; const k = get('patAppActions', {}); k[id] = l.map((d) => ({ id: String(d.id || '').slice(0, 30), title: String(d.title || '').slice(0, 60), description: String(d.description || '').slice(0, 200), phrases: (Array.isArray(d.phrases) ? d.phrases : []).slice(0, 10).map((x) => String(x).slice(0, 80)) })); set('patAppActions', k); exposeActions(id); return PatOS.intel ? PatOS.intel.list({ owner: 'app:' + id }).length : 0; }
       case 'actions.done': { const w = pendingActions.get(a.rid); if (w && w.app === id) { pendingActions.delete(a.rid); w.done({ ok: a.ok !== false, message: String(a.message || '').slice(0, 500) }); } return true; }
@@ -200,7 +213,15 @@ call('hello').then(function(t){theme(t);});})();`;
     const ctx = { rec: app, win, frame, onConsole: opts.onConsole }; live.set(frame.contentWindow, ctx);
     frame.addEventListener('load', () => { if (frame.contentWindow) live.set(frame.contentWindow, ctx); });
     const stop = () => { live.forEach((c, k) => { if (c === ctx) live.delete(k); }); frame.remove(); };
-    return { frame, stop };
+    // a test (PatCode): steps (click, type, key) run inside the app's box, which answers with what it shows
+    let tn = 0;
+    const test = (steps) => new Promise((res) => {
+      const rid = 't' + (++tn) + Date.now(); ctx.tests = ctx.tests || new Map();
+      const timer = setTimeout(() => { ctx.tests.delete(rid); res({ error: 'The app did not answer (is it still running?).' }); }, 15000);
+      ctx.tests.set(rid, (r) => { clearTimeout(timer); res(r); });
+      try { frame.contentWindow.postMessage({ patos: 2, event: '__test', data: { rid, steps: (steps || []).slice(0, 12) } }, '*'); } catch (e) { clearTimeout(timer); res({ error: 'The app is not running.' }); }
+    });
+    return { frame, stop, test };
   }
   async function launchApp(win, app) {
     const rec = recOf(app.id) || app; win.setTitle(app.name);
