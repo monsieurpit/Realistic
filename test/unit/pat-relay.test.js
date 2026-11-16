@@ -76,3 +76,16 @@ test('opening Pat asks the Mac to load the model now (signed in, once is enough)
   assert.equal(relay._state().jobs, 0, 'nothing waits for its answer');
   assert.equal((await warm()).status, 202); assert.equal((await warm()).status, 202); assert.ok(relay._state().queue <= 1, 'repeated opens are folded into one');
 });
+
+test('PatCode (studio mode): whole files fit (64 KB), the project outline reaches the Mac, normal chat stays at 24 KB', async () => {
+  const next = agentNext(); await new Promise((r) => setTimeout(r, 30));
+  const file = 'say "hi"\n'.repeat(1300); // (about 12 KB of code in a tool result)
+  const body = { messages: [{ role: 'user', content: 'Make a counter' }, { role: 'assistant', content: '', tool_calls: [{ id: 'c1', type: 'function', function: { name: 'read_file', arguments: '{"name":"main.pitx"}' } }] }, { role: 'tool', tool_call_id: 'c1', content: file }, { role: 'user', content: 'x'.repeat(20000) }],
+    ctx: { lang: 'en', mode: 'studio', project: { name: 'Counter', language: 'pitcode', entry: 'main.pitx', files: [{ name: 'main.pitx', size: 120 }], permissions: ['notifications'], secret: 'dropped' } } };
+  const asking = chat(body); const job = await (await next).json();
+  assert.equal(job.ctx.mode, 'studio'); assert.equal(job.ctx.project.name, 'Counter'); assert.equal(job.ctx.project.secret, undefined);
+  assert.equal(job.messages[2].content.length, file.length, 'the whole file came through');
+  await agentSend(job.id, [{ type: 'done' }]); await asking;
+  assert.equal((await chat({ messages: [{ role: 'user', content: 'x'.repeat(30000) }] })).status, 413, 'normal chat: still 24 KB');
+  relay._reset();
+});

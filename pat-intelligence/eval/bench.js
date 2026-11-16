@@ -4,14 +4,15 @@
      node pat-intelligence/eval/bench.js --name v2 --lora path/to/adapter.gguf  the same model with a LoRA adapter
      node pat-intelligence/eval/bench.js --name gemma --model path/to/other.gguf
      node pat-intelligence/eval/bench.js --compare a.json b.json ...           one report comparing earlier runs
-   Options: --args "llama-server options for this model" · --only cat1,cat2 · --ids id1,id2 · --seed 7 · --port 11450 · --out folder (default: train/reports in PAT_HOME,
+   Options: --attach (use the running service: the model in config.json, its live rules) · --questions file (default questions.js) · --args "llama-server options for this model" · --only cat1,cat2 · --ids id1,id2 · --seed 7 · --port 11450 · --out folder (default: train/reports in PAT_HOME,
    outside the repo: reports are never committed).
    A second copy of server.js runs beside the real one (its own ports, no PatOS server connection), so the website's Pat keeps
    working; but both loaded at once use twice the memory, so run it when no one is talking to Pat. */
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), { spawn, execFileSync } = require('child_process');
 const brain = require('../brain.js');
-const QUESTIONS = require('./questions.js');
+const qi = process.argv.indexOf('--questions'); // (another set, e.g. the sealed final one, kept outside the repo)
+const QUESTIONS = require(qi > 0 ? path.resolve(process.argv[qi + 1].replace(/^~/, os.homedir())) : './questions.js');
 
 const HOME = process.env.PAT_HOME || [path.join(os.homedir(), 'Documents', 'Projects', 'PatIntelligence.nosync'), path.join(os.homedir(), 'PatIntelligence')].find((d) => fs.existsSync(d));
 const PITCODE = process.env.PITCODE || path.join(HOME, 'sources', 'PitCode', 'release', 'pitcode-cli.js');
@@ -118,7 +119,7 @@ function grade(item, r) {
 
 /* ---------- a run ---------- */
 async function run() {
-  const name = arg('name', 'model'), port = +arg('port', 11450), seed = arg('seed', '7');
+  const name = arg('name', 'model'), seed = arg('seed', '7'); let port = +arg('port', 11450);
   const only = arg('only') ? arg('only').split(',') : null, ids = arg('ids') ? arg('ids').split(',') : null;
   const items = QUESTIONS.filter((q) => (!only || only.includes(q.cat)) && (!ids || ids.includes(q.id)));
   const env = Object.assign({}, process.env, { PAT_HOME: HOME, PAT_PORT: String(port), PAT_NO_RELAY: '1', PAT_IDLE: '900', PAT_SEED: seed, PAT_DEBUG: '1', PAT_MODEL_NAME: name });
@@ -126,7 +127,10 @@ async function run() {
   if (arg('args')) env.PAT_LLAMA_ARGS = arg('args');
   if (arg('lora') !== undefined) env.PAT_LORA = arg('lora') ? path.resolve(arg('lora')) : '';
   const base = vm(); const swap0 = base.swapMB;
-  const child = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  // --attach: use the running Pat Intelligence service (its test API on 11435) instead of a second copy: one model in
+  // memory, not two (people using Pat meanwhile just wait their turn)
+  const attach = process.argv.includes('--attach'); if (attach) port = 11435;
+  const child = attach ? { stdout: { on() {} }, stderr: { on() {} }, kill() {} } : spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = ''; child.stdout.on('data', (d) => { log += d; }); child.stderr.on('data', (d) => { log += d; });
   const stop = () => { try { child.kill('SIGTERM'); } catch (e) {} };
   process.on('SIGINT', () => { stop(); process.exit(1); });

@@ -18,7 +18,7 @@ const VERSION = '1.0.0';
 /* ---------- settings ---------- */
 // (the owner keeps it in Documents › Projects; ".nosync" keeps iCloud from uploading the 10 GB of models or removing them)
 const HOME = process.env.PAT_HOME || [path.join(os.homedir(), 'Documents', 'Projects', 'PatIntelligence.nosync'), path.join(os.homedir(), 'PatIntelligence')].find((d) => fs.existsSync(d)) || path.join(os.homedir(), 'Documents', 'Projects', 'PatIntelligence.nosync');
-const DEFAULTS = { relay: '', key: '', port: 11435, chatPort: 11436, embedPort: 11437, idleSeconds: 60, ctx: 8192, threads: 4, maxPer10Min: 60,
+const DEFAULTS = { relay: '', key: '', port: 11435, chatPort: 11436, embedPort: 11437, idleSeconds: 60, ctx: 10240, threads: 4, maxPer10Min: 60,
   llama: path.join(HOME, 'llama', 'llama-server'), model: path.join(HOME, 'models', 'pat-intelligence-v1.gguf'), embedModel: path.join(HOME, 'models', 'bge-m3-q8_0.gguf') };
 /* config.json may also name the model ("model", "modelName") and a LoRA adapter laid over it ("lora": a GGUF adapter file,
    see docs/PAT-INTELLIGENCE.md › Fine-tuning). Rollback: remove "lora" (and "modelName"), and pat-intelligence-v1 is back.
@@ -69,7 +69,9 @@ class Model {
 }
 const common = ['-ngl', '99', '-t', String(CFG.threads), '--no-webui'];
 // two slots of 4,096 tokens (the same memory as one of 8,192): after a switch of language, both languages stay read
-const chat = new Model(CFG.modelName || 'pat-intelligence-v1', ['-m', CFG.model, '-c', String(CFG.ctx), '-np', '2', '-fa', 'on', '--cache-type-k', 'q8_0', '--cache-type-v', 'q8_0', '--jinja'].concat(CFG.lora ? ['--lora', CFG.lora] : [], CFG.llamaArgs || [], common), CFG.chatPort);
+// --cache-ram 256: llama.cpp keeps old prompts in RAM to reuse them, up to 8 GB by default; it grew the model from ~5.5 GB
+// to 11 GB and pushed the Mac into swap. 256 MB still keeps Pat's instructions (both languages) ready.
+const chat = new Model(CFG.modelName || 'pat-intelligence-v1', ['-m', CFG.model, '-c', String(CFG.ctx), '-np', '2', '-fa', 'on', '--cache-type-k', 'q8_0', '--cache-type-v', 'q8_0', '--jinja', '--cache-ram', '256'].concat(CFG.lora ? ['--lora', CFG.lora] : [], CFG.llamaArgs || [], common), CFG.chatPort);
 const embed = new Model('bge-m3', ['-m', CFG.embedModel, '--embedding', '--pooling', 'cls', '-c', '1024', '-ub', '1024', '-np', '1'].concat(common), CFG.embedPort);
 let kbTimer = null; const kbIdle = () => { clearTimeout(kbTimer); kbTimer = setTimeout(() => brain.unloadKnowledge(), CFG.idleSeconds * 1000); };
 
@@ -95,8 +97,29 @@ const pitcode = {
       }
       return null;
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  },
+  // PitCode repairs what it is sure about (pitcode fix --all), and one thing it can't: a function declared with pit
+  fixAll(code) {
+    const { execFileSync } = require('child_process'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pat-pit-'));
+    try { const f = path.join(dir, 'answer.pit'); fs.writeFileSync(f, code); try { execFileSync(process.execPath, [this.cli, 'fix', '--all', f], { timeout: 8000, stdio: 'pipe' }); } catch (e) {}
+      return fs.readFileSync(f, 'utf8').replace(/^(\s*)pit\s+([A-Za-z_]\w*)\s*\(([^)\n]*)\)\s*=>/gm, '$1$2($3) =>').replace(/^(\\s*)(?:let|const|var|list|array|int|integer|string|str|num|number|dict|map|set|float|double|bool|boolean|auto)\\s+([A-Za-z_]\\w*)\\s*=(?!=)/gm, '$1pit $2 ='); } // (and let/const/list x = is pit x =)
+    catch (e) { return code; } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  },
+  // what a program prints (not one that reads input, files or the network: those aren't run)
+  run(code) {
+    if (/\bask\s*\(|\bwait\b|fetch|file|read|write|args|serve|socket/i.test(code)) return null;
+    const { execFileSync } = require('child_process'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pat-pit-'));
+    try { const f = path.join(dir, 'answer.pit'); fs.writeFileSync(f, code); return execFileSync(process.execPath, [this.cli, f], { timeout: 3000, stdio: 'pipe', encoding: 'utf8' }).trim(); }
+    catch (e) { return null; } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   }
 };
+/* does what a program printed do what was asked? (a short yes/no from the model, at temperature 0) */
+async function judge(request, printed) {
+  try {
+    const r = await fetch(chat.url('/v1/chat/completions'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000), body: JSON.stringify({ temperature: 0, max_tokens: 3, cache_prompt: true, messages: [{ role: 'system', content: 'You check programs. Answer only YES or NO.' }, { role: 'user', content: 'Request: ' + String(request).slice(0, 400) + '\nThe program printed exactly:\n' + printed.slice(0, 400) + '\nIs that the output the request asks for? YES or NO.' }] }) });
+    const j = await r.json(); return !/^\s*no/i.test(((j.choices || [])[0] || {}).message ? j.choices[0].message.content : 'yes');
+  } catch (e) { return true; } // (no answer: the code stays as it was)
+}
 
 /* ---------- one answer ---------- */
 /* job: { messages: [{ role, content, tool_calls?, tool_call_id? }], ctx: { lang, user, now, tz, device } }. emit(event): the
@@ -111,9 +134,14 @@ async function answer(job, emit) {
     try { await warm(fr ? brain.IDENTITY_FR : brain.IDENTITY_EN); } finally { chat.release(); } // (one language: the GPU stays free for the question)
     emit({ type: 'done', warm: true, ms: Date.now() - t0 }); return;
   }
-  const history = Array.isArray(job.messages) ? job.messages.slice(-24) : [];
+  const all = Array.isArray(job.messages) ? job.messages : [];
+  let history = all.slice(-24); // (brain.build compacts further; the person's latest request always stays, even in a long PatCode session)
+  if (!history.some((m) => m && m.role === 'user')) { const u = [...all].reverse().find((m) => m && m.role === 'user'); if (u) history = [u].concat(history); }
   if (!history.some((m) => m && m.role === 'user')) throw new Error('No message');
   let b = brain.build(history, job.ctx || {});
+  // a question about the person themselves: answered honestly here, never guessed by the model (4.2 beta 3)
+  const personal = !b.studio && !history.some((m) => m.role === 'tool') && brain.personalAnswer(b.query, b.lang, job.ctx && job.ctx.user);
+  if (personal) { emit({ type: 'delta', text: personal }); emit({ type: 'done', specialist: 'personal', lang: b.lang, ms: Date.now() - t0 }); return; }
   const fresh = !history.some((m) => m.role === 'tool'); // (after a tool, the facts were already given)
   // loaded at the same time as the knowledge search, not after it
   const loading = chat.ensure().catch(() => {});
@@ -123,21 +151,50 @@ async function answer(job, emit) {
   }
   await loading; await chat.ensure(); chat.hold();
   try {
-    const out = await generate(b, emit, true);
+    let out = await generate(b, emit, true);
+    // nothing usable came back (a tool call that failed its checks, say): asked again without tools, never an empty answer
+    if (!out.tools && !out.leaked && !out.swore && !String(out.text || '').trim()) out = await generate(b, emit, false);
     if (out.tools) { emit({ type: 'tools', calls: out.tools, assistant: { role: 'assistant', content: out.text || '', tool_calls: out.raw } }); }
     else if (out.leaked) emit({ type: 'replace', text: brain.KEEP_IT[b.lang === 'fr' ? 'fr' : 'en'] });
-    else if (b.specialist === 'code' && brain.pitBlocks(out.text).length && pitcode.available()) {
-      // PitCode answers are checked by PitCode itself; a mistake: asked once more, with the checker's words
-      const err = pitcode.firstError(brain.pitBlocks(out.text));
-      if (err) { log('PitCode check found a mistake: asking again'); const again = await generate(brain.build(history, job.ctx || {}, { specialist: b.specialist, facts: b.facts, pitError: err }), null, false); if (!again.leaked && !brain.hasSwear(again.text)) emit({ type: 'replace', text: brain.stripEmoji(again.text).trim() }); }
-      else if (out.cut) emit({ type: 'replace', text: brain.stripEmoji(out.text).trim() });
-    }
-    else if (out.cut) emit({ type: 'replace', text: brain.stripEmoji(out.text).trim() });
     else if (out.swore) {
       // the model swore: it is asked again, told why; if it still does, each word becomes a polite one
       const again = await generate(brain.build(history, job.ctx || {}, { retry: true, specialist: b.specialist }), null, false);
       const text = brain.hasSwear(again.text) ? brain.cleanSwears(again.text, b.lang) : again.text;
       emit({ type: 'replace', text: brain.stripEmoji(text).trim() });
+    }
+    else if (b.studio) { if (out.cut) emit({ type: 'replace', text: out.text.trim() }); } // (PatCode checks its own code with its tools)
+    else {
+      // rule checks on the finished answer (4.2 beta 3); a failed check asks the model once more, told exactly why
+      let text = out.text, changed = !!out.cut; const fr = b.lang === 'fr';
+      const redo = async (extra) => { const again = await generate(brain.build(history, job.ctx || {}, Object.assign({ specialist: b.specialist, facts: b.facts }, extra)), null, false); return again.leaked || again.swore || brain.hasSwear(again.text) ? null : again.text; };
+      if (b.specialist === 'code' && brain.pitBlocks(text).length && pitcode.available()) {
+        // PitCode: its own checker first, then what the program really prints, judged against what was asked
+        // up to two fixes: the checker, PitCode's most common trap (a..b leaves out b), then what the program prints
+        const problem = (t) => {
+          const blocks = brain.pitBlocks(t); if (!blocks.length) return null;
+          const err = pitcode.firstError(blocks); if (err) return Promise.resolve(err);
+          const range = brain.rangeTrap(b.query, blocks.join('\n')); if (range) return Promise.resolve(range);
+          const printed = pitcode.run(blocks[blocks.length - 1]);
+          return printed == null ? Promise.resolve(null) : judge(b.query, printed).then((ok) => ok ? null : 'when run, the program printed:\n' + printed.slice(0, 300) + '\nand that is not what was asked');
+        };
+        const repaired = text.replace(/```(pit|pitcode)?\n([\s\S]*?)```/g, (m, lang, code) => '```' + (lang || 'pit') + '\n' + pitcode.fixAll(code).replace(/\n?$/, '\n') + '```');
+        if (repaired !== text) { text = repaired; changed = true; }
+        let note = await problem(text);
+        for (let tries = 0; note && tries < 2; tries++) { log('PitCode check: asking again'); let t = await redo({ pitError: note }); if (!t) break; t = t.replace(/```(pit|pitcode)?\n([\s\S]*?)```/g, (m, lang, code) => '```' + (lang || 'pit') + '\n' + pitcode.fixAll(code).replace(/\n?$/, '\n') + '```'); text = t; changed = true; note = await problem(t); }
+      } else if (brain.aboutPatOS(b.query) || b.specialist === 'helper') {
+        // PatOS: every shortcut named must be in the facts (or in their own message)
+        const allowed = (b.facts || []).map((f) => f.entry.x).join('\n') + '\n' + b.query;
+        const bad = brain.unknownShortcuts(text, allowed);
+        if (bad.length) {
+          log('shortcut not in the facts: asking again');
+          const t = await redo({ badShortcuts: bad });
+          text = t && !brain.unknownShortcuts(t, allowed).length ? t : (brain.dropSentences(text, bad) || (fr ? 'Je vois pas de raccourci pour ça dans ce que j’ai. Cherche dans Spotlight ou dans Réglages.' : 'I don’t see a shortcut for that in what I have. Try Spotlight or Settings.'));
+          changed = true;
+        }
+      }
+      if (b.specialist === 'chat') { const t = brain.shorten(text, 35); if (t !== text) { text = t; changed = true; } }
+      if (fr) { const t = brain.quebecize(text); if (t !== text) { text = t; changed = true; } } // (no France expressions)
+      if (changed) emit({ type: 'replace', text: brain.stripEmoji(text).trim() });
     }
     const st = out.stats || {}; // (how fast it went: for the benchmark and the log, never what was said)
     emit({ type: 'done', specialist: b.specialist, lang: b.lang, ms: Date.now() - t0, model: chat.name, tokens: st.predicted_n, tps: st.predicted_per_second && Math.round(st.predicted_per_second * 10) / 10, readTokens: st.prompt_n, readMs: st.prompt_ms && Math.round(st.prompt_ms) });
@@ -151,8 +208,9 @@ async function warm(system) {
 async function generate(b, emit, tools) {
   const body = { messages: b.messages, temperature: b.spec.temperature, top_p: 0.95, max_tokens: b.spec.maxTokens, stream: true, cache_prompt: true };
   if (CFG.seed != null) body.seed = CFG.seed;
-  if (tools) { body.tools = brain.aboutPatOS(b.query) || b.specialist === 'helper' ? brain.TOOLS.filter((t) => t.function.name !== 'lookup') : brain.TOOLS; body.tool_choice = 'auto'; } // (PatOS isn't on Wikipedia)
-  const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), 90000);
+  if (tools && b.studio) { body.tools = brain.STUDIO_TOOLS; body.tool_choice = 'auto'; body.parallel_tool_calls = false; } // (PatCode: one step at a time)
+  else if (tools) { body.tools = brain.TOOLS.filter((t) => !((brain.aboutPatOS(b.query) || b.specialist === 'helper') && t.function.name === 'lookup') && !(brain.isQuestionOnly(b.query) && t.function.name === 'patos_command')); body.tool_choice = 'auto'; } // (PatOS isn't on Wikipedia)
+  const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), b.studio ? 300000 : 90000); // (a whole file can take a few minutes)
   const r = await fetch(chat.url('/v1/chat/completions'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ac.signal });
   if (!r.ok) { clearTimeout(timer); throw new Error('model ' + r.status + ' ' + (await r.text()).slice(0, 200)); }
   let text = '', shown = '', pending = '', swore = false, leaked = false, finish = '', stats = null; const calls = [];
@@ -188,8 +246,9 @@ async function generate(b, emit, tools) {
   const asText = !calls.length && brain.toolFromText(text); // ("calculator[ARGS]{...}" as words: it's still that call)
   if (asText && brain.TOOL_NAMES.has(asText.name)) { calls.push({ id: 'call_t0', type: 'function', function: { name: asText.name, arguments: JSON.stringify(asText.arguments) } }); text = ''; }
   else if (!swore) { if (brain.hasSwear(text)) swore = true; else flush(true); }
-  const good = calls.filter((c) => c && brain.TOOL_NAMES.has(c.function.name));
-  if (good.length) return { text, raw: good, stats, tools: good.map((c) => { let a = {}; try { a = JSON.parse(c.function.arguments || '{}'); } catch (e) {} return { id: c.id, name: c.function.name, arguments: a }; }) };
+  // tool calls: known tools only, their arguments checked (brain.safeArgs) before PatOS runs anything
+  const good = calls.filter((c) => c && brain.TOOL_NAMES.has(c.function.name)).map((c) => { let a = {}; try { a = JSON.parse(c.function.arguments || '{}'); } catch (e) {} const safe = brain.safeArgs(c.function.name, a); return safe && Object.assign({}, c, { args: safe, function: Object.assign({}, c.function, { arguments: JSON.stringify(safe) }) }); }).filter(Boolean);
+  if (good.length) return { text, raw: good.map(({ args, ...c }) => c), stats, tools: good.map((c) => ({ id: c.id, name: c.function.name, arguments: c.args })) };
   // stopped by the length limit: back to the end of the last whole sentence (never half a sentence)
   if (finish === 'length' && !swore) { const m = /^[\s\S]*[.!?…»)](?=\s|$)/.exec(text); if (m && m[0].trim().length >= 12 && m[0].length < text.length) return { text: m[0].trim(), swore, cut: true, stats }; }
   return { text, swore, stats };
@@ -200,7 +259,7 @@ const queue = []; let running = false; const recent = [];
 function enqueue(job, emit) {
   return new Promise((resolve) => {
     const now = Date.now(); while (recent.length && now - recent[0] > 600000) recent.shift();
-    if (!job.warm && recent.length >= CFG.maxPer10Min) { emit({ type: 'error', error: 'busy' }); return resolve(); }
+    if (!job.warm && !job.local && recent.length >= CFG.maxPer10Min) { /* (the Mac's own test API, used by the benchmark, isn't counted) */ emit({ type: 'error', error: 'busy' }); return resolve(); }
     if (queue.length >= 8) { emit({ type: 'error', error: 'busy' }); return resolve(); }
     if (job.warm && (chat.loaded || chat.starting)) { emit({ type: 'done', warm: true }); return resolve(); } // (already there)
     // a fine-tuning run is using this Mac's memory (train/TRAINING exists): the model isn't loaded, PatOS answers the classic way
@@ -209,7 +268,7 @@ function enqueue(job, emit) {
   });
 }
 async function pump() {
-  if (running) return; const it = queue.shift(); if (!it) return; running = true; if (!it.job.warm) recent.push(Date.now());
+  if (running) return; const it = queue.shift(); if (!it) return; running = true; if (!it.job.warm && !it.job.local) recent.push(Date.now());
   try { await answer(it.job, it.emit); } catch (e) { log('answer failed:', e.message); it.emit({ type: 'error', error: 'failed' }); }
   finally { running = false; it.resolve(); pump(); }
 }
@@ -245,7 +304,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && req.url === '/v1/pat') {
     let s = ''; req.on('data', (d) => { s += d; if (s.length > 200000) req.destroy(); });
     req.on('end', async () => {
-      let job; try { job = JSON.parse(s); } catch (e) { res.writeHead(400); return res.end(); }
+      let job; try { job = JSON.parse(s); job.local = true; } catch (e) { res.writeHead(400); return res.end(); }
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
       await enqueue(job, (ev) => res.write('data: ' + JSON.stringify(ev) + '\n\n')); res.end();
     });

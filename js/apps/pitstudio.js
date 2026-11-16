@@ -376,7 +376,7 @@
 
   /* ---------- the app ---------- */
   PatOS.registerApp({
-    id: 'pitstudio', name: 'PitCode Studio', icon: 'pitstudio', width: 1080, height: 680, minWidth: 360, minHeight: 320, category: 'Developer', keywords: 'studio xcode pitcode code develop app sdk patapp make build ide programming developer code',
+    id: 'pitstudio', name: 'PatCode', icon: 'pitstudio', width: 1080, height: 680, minWidth: 360, minHeight: 320, category: 'Developer', keywords: 'patcode pitcode studio xcode code develop app sdk patapp make build ide programming developer code',
     about: 'Make your own PatOS apps in PitCode or HTML and JavaScript, run them, and share them.',
     launch(win, args) {
       win.el.classList.add('has-toolbar', 'ps-win', 'ps-pane-code', 'ps-home');
@@ -542,6 +542,141 @@
       bPrev.onclick = () => win.el.classList.toggle('ps-show-prev'); bFiles.onclick = () => win.el.classList.toggle('ps-show-side');
       win.el.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); doRun(); } else if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); saveFile(); } });
 
+      /* ---------- Code with Pat (4.2 beta 3): Pat Intelligence builds or changes the project, step by step ----------
+         Pat works with tools that stay inside this project: list/read/write its files (PitCode files are checked as they are
+         written, and the problems go back to Pat), check the code, run the app and read its console, change its permissions
+         (adding one always asks the person), and PatOS's own commands for tests (with their usual permission checks). */
+      const agentTasks = h('div', { class: 'ps-agent-tasks', hidden: true });
+      const agentLog = h('div', { class: 'ps-agent-log', role: 'log', 'aria-live': 'polite', 'data-empty': T('Tell Pat what to build or change. Pat writes PitCode, checks it, runs the app and fixes what fails. New permissions always ask you first.') });
+      const agentIn = h('textarea', { class: 'field ps-agent-in', rows: '3', placeholder: T('What should Pat build or change? (e.g. a to-do list that remembers its items)') });
+      const agentGo = h('button', { class: 'btn primary' }, T('Start')), agentStop = h('button', { class: 'btn', disabled: true }, T('Stop'));
+      const agentBox = h('div', { class: 'ps-agent' },
+        h('div', { class: 'ps-agent-head' }, h('b', {}, '✦ ' + T('Code with Pat')), h('span', { class: 'ps-agent-beta' }, T('Beta')), h('button', { class: 'tbtn', title: T('Close'), 'aria-label': T('Close'), onclick: () => win.el.classList.remove('ps-show-agent') }, '×')),
+        agentTasks, agentLog, h('div', { class: 'ps-agent-foot' }, agentIn, h('div', { class: 'ps-row' }, agentGo, agentStop)));
+      main.appendChild(agentBox);
+      const bPat = h('button', { class: 'btn ps-patbtn', title: T('Code with Pat') }, '✦ ' + T('Pat'));
+      win.toolbar.insertBefore(bPat, bRun);
+      bPat.onclick = () => { win.el.classList.toggle('ps-show-agent'); if (win.el.classList.contains('ps-show-agent')) agentIn.focus(); };
+      let agentAbort = null;
+      const step = (icon, text, kind) => { const l = h('div', { class: 'ps-step' + (kind ? ' ' + kind : '') }, h('span', { class: 'ps-step-ic' }, icon), h('span', {}, text)); agentLog.appendChild(l); agentLog.scrollTop = agentLog.scrollHeight; return l; };
+      const problemsOf = (name) => { const o = optsFor(name); if (!o || !window.PitCode || proj.files[name] == null) return []; try { return window.PitCode.check(proj.files[name], o).slice(0, 12).map((p) => ({ severity: p.severity, line: p.line, col: p.col, message: p.message })); } catch (e) { return [{ severity: 'error', line: 1, col: 1, message: String(e.message || e) }]; } };
+      const outline = () => ({ name: proj.name, language: proj.meta.language, entry: proj.meta.entry, files: Object.keys(proj.files).map((f) => ({ name: f, size: String(proj.files[f] || '').length })), permissions: proj.meta.permissions.slice() });
+      const AGENT_TOOLS = {
+        list_files: () => outline(),
+        read_file: (a) => { if (proj.files[a.name] == null) return { error: 'No file named ' + a.name + '.' }; step('👁', T('Read') + ' ' + a.name, 'act'); return { name: a.name, content: String(proj.files[a.name]).slice(0, 11000) }; },
+        write_file: (a) => {
+          const n = String(a.name || ''); if (!/^[\w.-]{1,60}$/.test(n) || !EXT_OK.test(n) || n === META) return { error: 'That file name is not allowed: use letters, numbers, dots and dashes, ending with .pitx, .pit, .pitoss, .html, .css, .js, .json, .txt or .md.' };
+          const isNew = proj.files[n] == null; const fixed = []; const code = repair(n, String(a.content || ''), fixed);
+          proj.files[n] = code; fsx().write(pdir(proj.name) + '/' + n, code); cur = n; view = 'code'; drawAll();
+          (isNew ? changes.created : changes.changed).add(n); changes.deleted.delete(n); tested = { run: false, build: false };
+          const problems = problemsOf(n); const errs = problems.filter((p) => p.severity === 'error').length;
+          step(isNew ? '＋' : '✎', (isNew ? T('Created') : T('Rewrote')) + ' ' + n + ' · ' + code.split('\n').length + ' ' + T('lines') + (errs ? ' · ' + errs + ' ' + T('errors') : ''), errs ? 'act warn' : 'act');
+          return { saved: n, fixedByPitCode: fixed, problems, note: problems.length ? 'Fix every error (edit_file, one block at a time).' : 'No problems.' };
+        },
+        edit_file: (a) => {
+          const n = String(a.name || ''); if (proj.files[n] == null) return { error: 'No file named ' + n + '. Use write_file for a new file.' };
+          const src = String(proj.files[n]), old = String(a.old_text || ''); if (!old) return { error: 'old_text is empty: copy the exact block to replace from the file.' };
+          const at = src.indexOf(old); if (at < 0) return { error: 'old_text was not found in ' + n + ': read_file and copy the block exactly (spaces included).' };
+          if (src.indexOf(old, at + 1) >= 0) return { error: 'old_text appears more than once in ' + n + ': include a few more lines so it is unique.' };
+          const fixed = []; const code = repair(n, src.slice(0, at) + String(a.new_text || '') + src.slice(at + old.length), fixed);
+          proj.files[n] = code; fsx().write(pdir(proj.name) + '/' + n, code); cur = n; view = 'code'; drawAll();
+          if (!changes.created.has(n)) changes.changed.add(n); tested = { run: false, build: false };
+          const line = src.slice(0, at).split('\n').length; const problems = problemsOf(n); const errs = problems.filter((p) => p.severity === 'error').length;
+          step('✎', T('Edited') + ' ' + n + ' · ' + T('line') + ' ' + line + ' (−' + old.split('\n').length + ' +' + String(a.new_text || '').split('\n').length + ')' + (errs ? ' · ' + errs + ' ' + T('errors') : ''), errs ? 'act warn' : 'act');
+          return { edited: n, line, fixedByPitCode: fixed, problems, note: problems.length ? 'Fix every error.' : 'No problems.' };
+        },
+        delete_file: (a) => {
+          const n = String(a.name || ''); if (proj.files[n] == null) return { error: 'No file named ' + n + '.' }; if (n === proj.meta.entry) return { error: n + ' is the start file: it cannot be deleted.' };
+          fsx().remove(pdir(proj.name) + '/' + n); delete proj.files[n]; if (cur === n) cur = proj.meta.entry; drawAll();
+          if (changes.created.has(n)) changes.created.delete(n); else changes.deleted.add(n); changes.changed.delete(n); tested = { run: false, build: false };
+          step('🗑', T('Deleted') + ' ' + n + ' (' + T('in the Trash') + ')', 'act'); return { deleted: n };
+        },
+        set_tasks: (a) => { tasks = (a.tasks || []).slice(0, 12).map((t) => ({ text: String(t), done: false })); drawTasks(); return { tasks: tasks.map((t, i) => (i + 1) + '. ' + t.text) }; },
+        complete_task: (a) => { const t = tasks[(a.task || 1) - 1]; if (!t) return { error: 'No task ' + a.task + '.' }; t.done = true; drawTasks(); const next = tasks.findIndex((x) => !x.done); return { done: a.task, next: next >= 0 ? (next + 1) + '. ' + tasks[next].text : 'All tasks done: test everything (check_code, run_app, build_app), then finish.' }; },
+        check_code: (a) => { if (proj.files[a.name] == null) return { error: 'No file named ' + a.name + '.' }; const p = problemsOf(a.name); step('✓', T('Checked') + ' ' + a.name + (p.length ? ' · ' + p.length + ' ' + T('problems') : ' · ' + T('no problems')), p.length ? 'act warn' : 'act'); return { name: a.name, problems: p }; },
+        run_app: async () => {
+          const before = cons.childElementCount; step('▶', T('Running the app'), 'act'); await doRun(); await new Promise((r) => setTimeout(r, 3500));
+          const lines = [...cons.children].slice(before).map((l) => (l.classList.contains('err') ? 'ERROR: ' : '') + l.textContent).slice(-30);
+          const errors = lines.filter((l) => l.startsWith('ERROR')); tested.run = !errors.length && !!run;
+          step(errors.length ? '!' : '✓', errors.length ? errors.length + ' ' + T('errors in the console') : T('The app runs with no errors'), errors.length ? 'act warn' : 'act ok2');
+          return { console: lines, errors: errors.length, running: !!run, note: errors.length ? 'Fix the errors, then run it again.' : 'It runs with no errors. Build it (build_app) if you haven’t since the last change.' };
+        },
+        build_app: () => {
+          let app; try { app = toApp(proj); } catch (e) { tested.build = false; step('!', T('Build failed') + ': ' + (e.message || e), 'act warn'); return { ok: false, error: String(e.message || e) }; }
+          const errs = Object.keys(proj.files).flatMap((f) => problemsOf(f).filter((p) => p.severity === 'error').map((p) => f + ':' + p.line + ' ' + p.message));
+          tested.build = !errs.length; step(errs.length ? '!' : '📦', errs.length ? T('Build has errors') + ': ' + errs.length : T('Built') + ' ' + app.id + ' ' + app.version + ' · ' + Math.round(JSON.stringify(app).length / 1024) + ' KB', errs.length ? 'act warn' : 'act ok2');
+          return errs.length ? { ok: false, errors: errs.slice(0, 10) } : { ok: true, id: app.id, version: app.version, size: JSON.stringify(app).length };
+        },
+        set_permissions: async (a) => {
+          const add = (a.add || []).filter((p) => PERMS.includes(p) && !proj.meta.permissions.includes(p)), remove = (a.remove || []).filter((p) => proj.meta.permissions.includes(p));
+          const allowed = add.length ? await PatOS.confirmBox(T('Pat wants to add permissions'), add.map((p) => P.permInfo(p)[0]).join(', ') + '. ' + T('Allow it for this app?'), { ok: T('Allow'), icon: 'pitstudio' }) : true;
+          const added = allowed ? add : []; proj.meta.permissions = PERMS.filter((q) => (proj.meta.permissions.includes(q) || added.includes(q)) && !remove.includes(q)); saveMeta(); if (view === 'settings') drawSettings();
+          if (added.length || remove.length) { step('🔒', T('Permissions') + ': ' + (proj.meta.permissions.join(', ') || T('none')), 'act'); changes.perms = true; }
+          return { permissions: proj.meta.permissions, refused: allowed ? [] : add, unknown: (a.add || []).filter((p) => !PERMS.includes(p)) };
+        },
+        patos_command: async (a) => { step('⌘', String(a.command || ''), 'act'); const t = PatOS.patAI.tools.patos_command; return t ? (await t(a)).result : { error: 'Not available.' }; },
+        finish: (a) => {
+          const touched = changes.created.size + changes.changed.size + changes.deleted.size;
+          if (touched && !(tested.run && tested.build)) return { error: 'Not finished yet: since your last change, ' + [!tested.run ? 'run_app' : '', !tested.build ? 'build_app' : ''].filter(Boolean).join(' and ') + ' must come back with no errors. Test, fix, then finish.' };
+          return { done: true, summary: String(a.summary || '') };
+        }
+      };
+      // PitCode repairs what it is sure about, and two things it can't (a function or a variable declared the JavaScript way)
+      function repair(name, code, fixed) {
+        const o = optsFor(name); if (!o) return code;
+        if (window.PitCode && window.PitCode.fixAll) { try { const f = window.PitCode.fixAll(code, o); if (f && f.changes && f.changes.length) { code = f.source; f.changes.slice(0, 8).forEach((c) => fixed.push(c.message || c.title || String(c))); } } catch (e) {} }
+        if (!o.css) code = code.replace(/^(\s*)(?:let|const|var|list|array|int|integer|string|str|num|number|dict|map|set|float|double|bool|boolean|auto)\s+([A-Za-z_]\w*)\s*=(?!=)/gm, (m, sp, nm) => { fixed.push('pit ' + nm + ' ='); return sp + 'pit ' + nm + ' ='; })
+          .replace(/^(\s*)pit\s+([A-Za-z_]\w*)\s*\(([^)\n]*)\)\s*=>/gm, (m, sp, nm, args) => { fixed.push(nm + '(...) =>'); return sp + nm + '(' + args + ') =>'; });
+        return code;
+      }
+      let tasks = [], changes = null, tested = { run: false, build: false };
+      function drawTasks() {
+        agentTasks.innerHTML = ''; agentTasks.hidden = !tasks.length; if (!tasks.length) return;
+        const cur = tasks.findIndex((t) => !t.done);
+        agentTasks.append(h('b', {}, T('Tasks') + ' · ' + tasks.filter((t) => t.done).length + '/' + tasks.length), ...tasks.map((t, i) => h('div', { class: 'ps-task' + (t.done ? ' done' : i === cur ? ' now' : '') }, h('span', { class: 'ps-task-ic' }, t.done ? '✓' : i === cur ? '◐' : '○'), h('span', {}, t.text))));
+      }
+      // what's sent: the request itself, always, then the latest steps (starting on a whole tool call), within the relay's 40
+      const recent = (m) => { if (m.length <= 36) return m; let i = m.length - 34; while (i < m.length && m[i].role !== 'assistant') i++; return [m[0]].concat(m.slice(i)); };
+      async function codeWithPat(goal) {
+        if (!PatOS.patAI && PatOS.loadPatAI) { try { await PatOS.loadPatAI(); } catch (e) {} } // (Pat Intelligence's code, loaded the first time)
+        if (!PatOS.patAI || !PatOS.patAI.usable()) { step('ℹ', T('Turn on Pat Intelligence first: Settings › Pat Intelligence.'), 'warn'); PatOS.launch('settings', { pane: 'patai' }); return; }
+        if (!PatOS.account.signedIn()) { step('ℹ', T('Sign in to your PatOS account to use Pat Intelligence.'), 'warn'); return; }
+        if (window.PitCode == null && PatOS.loadPitCode) { try { await PatOS.loadPitCode(); } catch (e) {} }
+        const fr = (PatOS.settings.language || '').startsWith('fr'); const msgs = [{ role: 'user', content: goal }];
+        tasks = []; drawTasks(); changes = { created: new Set(), changed: new Set(), deleted: new Set(), perms: false }; tested = { run: false, build: false };
+        step('›', goal, 'me'); agentGo.disabled = true; agentStop.disabled = false; agentIn.value = '';
+        const ac = new AbortController(); agentAbort = ac; let finished = null;
+        try {
+          for (let round = 0; round < 40 && !finished; round++) {
+            // "Thinking…" until the first words; then the bubble is Pat saying what it's doing
+            const bubble = step('', '', 'pat thinking'); bubble.lastChild.innerHTML = '<span class="ps-dots">' + PatOS.esc(T('Thinking')) + '<i>.</i><i>.</i><i>.</i></span>'; let text = '';
+            const end = await PatOS.patAI.stream({ messages: recent(msgs), ctx: { lang: fr ? 'fr' : 'en', mode: 'studio', project: outline() } }, (ev) => {
+              if (ev.type === 'delta' || ev.type === 'replace') { text = ev.type === 'delta' ? text + ev.text : ev.text; bubble.classList.remove('thinking'); bubble.lastChild.textContent = text.trim(); agentLog.scrollTop = agentLog.scrollHeight; }
+            }, ac.signal);
+            if (!text.trim()) bubble.remove();
+            if (end && end.type === 'tools') {
+              msgs.push(end.assistant);
+              for (const c of end.calls) {
+                const fn = AGENT_TOOLS[c.name]; let out;
+                try { out = fn ? await fn(c.arguments || {}) : { error: 'Unknown tool.' }; } catch (e) { out = { error: String(e.message || e) }; }
+                if (c.name === 'finish' && out.done) finished = out.summary || T('Done.');
+                msgs.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(out).slice(0, 11500) });
+              }
+            } else break;
+          }
+          if (finished) {
+            // the summary: Pat's words, then exactly what changed (from PatCode's own record, never from memory)
+            const list = (label, set) => set.size ? label + ': ' + [...set].join(', ') : null;
+            const lines = [list(T('Created'), changes.created), list(T('Changed'), changes.changed), list(T('Deleted'), changes.deleted), changes.perms ? T('Permissions') + ': ' + (proj.meta.permissions.join(', ') || T('none')) : null].filter(Boolean);
+            const done = step('✓', finished, 'ok'); if (lines.length) done.lastChild.appendChild(h('div', { class: 'ps-changes' }, ...lines.map((l) => h('div', {}, l))));
+          } else if (!agentLog.querySelector('.ps-step.ok')) step('ℹ', T('Pat stopped before finishing. Ask again to keep going.'));
+        } catch (e) { agentLog.querySelectorAll('.ps-step.thinking').forEach((x) => x.remove()); step('!', e.name === 'AbortError' ? T('Stopped.') : (e.code === 'offline' ? T('Pat Intelligence is offline right now.') : T('That didn’t work') + ': ' + (e.message || e)), 'warn'); }
+        finally { agentAbort = null; agentGo.disabled = false; agentStop.disabled = true; saveFile(); saveMeta(); checkNow(); }
+      }
+      agentGo.onclick = () => { const g = agentIn.value.trim(); if (g && proj) codeWithPat(g); };
+      agentIn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); agentGo.click(); } });
+      agentStop.onclick = () => { if (agentAbort) agentAbort.abort(); };
+
       /* showing things */
       function drawAll() {
         drawSide(); title.textContent = proj.name;
@@ -553,9 +688,9 @@
       }
       function open(name) {
         const p = loadProject(name); if (!p) return fail(new Error(T('That project could not be opened.')));
-        stopRun(); proj = p; cur = null; view = 'code'; pubState = null; win.setTitle('PitCode Studio'); drawProject(); drawAll(); refreshPub();
+        stopRun(); proj = p; cur = null; view = 'code'; pubState = null; win.setTitle('PatCode'); drawProject(); drawAll(); refreshPub();
       }
-      function drawProject() { win.el.classList.remove('ps-home'); root.innerHTML = ''; root.append(main, tabs); setPane('code'); bRun.style.display = bStop.style.display = bBuild.style.display = bPrev.style.display = ''; bFiles.style.display = ''; }
+      function drawProject() { win.el.classList.remove('ps-home'); root.innerHTML = ''; root.append(main, tabs); setPane('code'); bRun.style.display = bStop.style.display = bBuild.style.display = bPrev.style.display = bPat.style.display = ''; bFiles.style.display = ''; }
       function closeProject() { saveFile(); stopRun(); proj = null; cur = null; welcome(); }
       bProjects.onclick = () => { if (proj) closeProject(); else welcome(); };
 
@@ -589,7 +724,7 @@
       }
       /* the first screen: new project or open one */
       function welcome() {
-        win.el.classList.add('ps-home'); root.innerHTML = ''; title.textContent = ''; bRun.style.display = bStop.style.display = bBuild.style.display = bPrev.style.display = 'none'; bFiles.style.display = 'none';
+        win.el.classList.add('ps-home'); root.innerHTML = ''; title.textContent = ''; bRun.style.display = bStop.style.display = bBuild.style.display = bPrev.style.display = bPat.style.display = 'none'; win.el.classList.remove('ps-show-agent'); bFiles.style.display = 'none';
         let lang = 'pitcode', tpl = 'blank'; const nameIn = h('input', { class: 'field', value: T('My App'), maxlength: '40', 'aria-label': T('App name') });
         const langRow = h('div', { class: 'ps-seg' }); const tplRow = h('div', { class: 'ps-tpls' });
         const drawTpl = () => {
@@ -603,7 +738,7 @@
         const mine = h('div', { class: 'ps-projects' }, ...(list.length ? list.map((p) => { const b = h('button', { class: 'ps-proj', onclick: () => open(p.name) }, h('div', { class: 'as-ic', html: '<div class="icon-tile" style="background:linear-gradient(160deg,rgba(255,255,255,.28),rgba(0,0,0,.22)),' + PatOS.esc(p.meta.color || '#0a84ff') + '"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><text x="32" y="44" font-size="34" font-family="system-ui,sans-serif" text-anchor="middle" fill="#fff">' + PatOS.esc(p.meta.icon || '?') + '</text></svg></div>' }), h('div', {}, h('b', {}, p.name), h('small', {}, (p.meta.language === 'pitcode' ? 'PitCode' : 'HTML + JavaScript') + ' · ' + p.meta.version))); return b; }) : [h('p', { class: 'ps-note' }, T('No projects yet.'))]));
         drawTpl();
         root.appendChild(h('div', { class: 'ps-welcome' },
-          h('div', { class: 'ps-wcol' }, h('h1', {}, 'PitCode Studio'), h('p', { class: 'ps-note' }, ''),
+          h('div', { class: 'ps-wcol' }, h('h1', {}, 'PatCode'), h('p', { class: 'ps-note' }, T('Make PatOS apps in PitCode. Pat can write them with you.')),
             h('label', { class: 'ps-field' }, h('span', {}, T('App name')), nameIn), h('div', { class: 'ps-field' }, h('span', {}, T('Language')), langRow), h('div', { class: 'ps-field' }, h('span', {}, T('Start from')), tplRow), h('div', { class: 'ps-row' }, make, imp, pasteBtn),
             h('p', { class: 'ps-note' }, '')),
           h('div', { class: 'ps-wcol' }, h('h2', {}, T('Your projects')), mine)));

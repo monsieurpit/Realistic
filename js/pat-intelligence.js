@@ -124,6 +124,6 @@
   /* answers never show markdown: **bold**, # titles and *actions* become plain text */
   const tidy = (s) => String(s || '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').replace(/^#{1,6}\s+/gm, '').replace(/(^|\s)\*([^*\n]{1,60})\*(?=\s|$|[.,!?])/g, '$1$2').replace(/^\s*[-*]\s+/gm, '• ').replace(/`([^`\n]+)`/g, '$1');
 
-  PatOS.patAI = { check, warm, wants, ask, tidy, usable, online: () => status.online, tools: TOOLS };
+  PatOS.patAI = { check, warm, wants, ask, tidy, usable, stream, online: () => status.online, tools: TOOLS }; // (stream: PatCode's coding assistant uses it with its own tools)
   check();
 })();

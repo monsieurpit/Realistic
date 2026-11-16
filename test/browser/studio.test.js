@@ -48,7 +48,7 @@ test('the Studio window: make a project, edit, see mistakes, run, read the conso
   const { page, errors } = await setup();
   await page.evaluate(() => { PatOS.launch('pitstudio'); });
   await page.waitForSelector('.ps-welcome', { timeout: 8000 });
-  assert.match(await page.innerText('.ps-welcome'), /PitCode Studio[\s\S]*Create Project[\s\S]*No projects yet/);
+  assert.match(await page.innerText('.ps-welcome'), /PatCode[\s\S]*Create Project[\s\S]*No projects yet/);
   await page.fill('.ps-welcome input.field', 'Reef Timer'); await page.click('.ps-welcome .btn.primary >> text=Create Project');
   await page.waitForSelector('.ps-ed', { timeout: 8000 });
   assert.deepEqual(await page.evaluate(() => [PatOS.fs.exists('/Documents/Studio/Reef Timer/project.patproj'), PatOS.fs.exists('/Documents/Studio/Reef Timer/main.pitx'), PatOS.fs.exists('/Documents/Studio/Reef Timer/styles.pitoss')]), [true, true, true]);

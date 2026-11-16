@@ -67,7 +67,7 @@ shasum -a 256 "$T/data/"*.jsonl > "$RUN/dataset-sha256.txt"
 
 # 3. the marker, removed whatever happens from here on
 PID=""
-cleanup() { [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null && { kill -INT "$PID"; sleep 5; kill -KILL "$PID" 2>/dev/null; }; rm -f "$T/TRAINING"; }
+cleanup() { [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null && { kill -TERM "$PID"; sleep 5; kill -KILL "$PID" 2>/dev/null; }; rm -f "$T/TRAINING"; }
 trap cleanup EXIT
 trap 'echo "interrupted"; exit 130' INT TERM HUP
 touch "$T/TRAINING"
@@ -81,12 +81,15 @@ swap() { sysctl -n vm.swapusage | sed -n 's/.*used = \([0-9.]*\)M.*/\1/p'; }
 freep() { memory_pressure 2>/dev/null | sed -n 's/.*free percentage: \([0-9]*\)%.*/\1/p'; }
 S0=$(swap); echo "time,swap_mb,free_pct" > "$RUN/memory.csv"; echo "iter,val_loss" > "$RUN/evals.csv"
 echo "Training $NAME: $ITERS iterations = $UPD updates (warm-up $WARM), validation every $EVAL · log: $RUN/log.txt"
-"$T/venv/bin/python" -m mlx_lm lora -c "$RUN/config.yaml" "$@" > "$RUN/log.txt" 2>&1 &
+# -u: the log is written as it happens (buffered, it lagged up to an hour behind and early stopping read old numbers)
+# set -m: a job started with & in a script ignores SIGINT; with job control it doesn't (and stop() sends SIGTERM anyway)
+set -m
+PYTHONUNBUFFERED=1 "$T/venv/bin/python" -u -m mlx_lm lora -c "$RUN/config.yaml" "$@" > "$RUN/log.txt" 2>&1 &
 PID=$!
 
 # 5. the watchdog: one stop at most, then wait for MLX to finish by itself
 STOP=""; STOPAT=0; WORSE=0; BEST=""
-stop() { [ -n "$STOP" ] && return; STOP="$1"; STOPAT=$(date +%s); echo "STOPPING: $1" | tee -a "$RUN/log.txt"; kill -INT "$PID" 2>/dev/null; }
+stop() { [ -n "$STOP" ] && return; STOP="$1"; STOPAT=$(date +%s); echo "STOPPING: $1" | tee -a "$RUN/log.txt"; kill -TERM "$PID" 2>/dev/null; } # (checkpoints already on disk are kept)
 while kill -0 "$PID" 2>/dev/null; do
   S=$(swap); F=$(freep); echo "$(date +%H:%M:%S),$S,$F" >> "$RUN/memory.csv"
   if [ -z "$STOP" ]; then
@@ -100,7 +103,7 @@ while kill -0 "$PID" 2>/dev/null; do
       [ "$WORSE" -ge 2 ] && stop "early stop: validation loss worse twice in a row (best $BEST, now $L)"
     fi
   elif [ $(( $(date +%s) - STOPAT )) -gt 120 ]; then
-    echo "MLX did not exit 2 minutes after being asked: forcing it" | tee -a "$RUN/log.txt"; kill -TERM "$PID"; sleep 10; kill -KILL "$PID" 2>/dev/null
+    echo "MLX did not exit 2 minutes after being asked: forcing it" | tee -a "$RUN/log.txt"; kill -KILL "$PID" 2>/dev/null
   fi
   sleep 10
 done

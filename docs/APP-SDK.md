@@ -11,7 +11,7 @@ Everything about making, running, sharing and publishing a PatOS app. Jump to:
 7. [Limits (all of them)](#limits-all-of-them)
 8. [Errors and what they mean](#errors-and-what-they-mean)
 9. [Write apps in PitCode](#write-apps-in-pitcode)
-10. [PitCode Studio](#pitcode-studio)
+10. [PatCode (formerly PitCode Studio)](#patcode)
 11. [The Develop tab (App Store)](#the-develop-tab-app-store)
 12. [Installing, updating and removing apps](#installing-updating-and-removing-apps)
 13. [Publishing, updating and the review](#publishing-updating-and-the-review)
@@ -84,7 +84,7 @@ You can open a `.patapp` file by double-clicking it in Finder, with **Open a .pa
 
 ## The `.patappproject` file
 
-A **project** in one JSON file: the settings and **every file with its code**. PitCode Studio exports and imports it. (A `.patapp` is the finished, built app; a `.patappproject` is the source you work on.)
+A **project** in one JSON file: the settings and **every file with its code**. PatCode exports and imports it. (A `.patapp` is the finished, built app; a `.patappproject` is the source you work on.)
 
 ```json
 {
@@ -160,7 +160,7 @@ Every call returns a Promise. A rejected Promise has a readable `message` (see [
 patos.app             // { id, name, version, network }   (network = true when the internet permission was allowed)
 await patos.info()    // { dark, bg, text, accent, language, mobile, app: { id, name, version } }
 patos.on('theme', (t) => {})   // t = { dark, bg, text, accent }; the CSS variables already update by themselves
-patos.log('text', isError)     // writes to the console in PitCode Studio (see Console)
+patos.log('text', isError)     // writes to the console in PatCode (see Console)
 ```
 
 `patos.info()` fields: `dark` (boolean), `bg`, `text`, `accent` (colors, as `#rrggbb`), `language` (`"en"` or `"fr"`), `mobile` (true on a phone layout), and `app`.
@@ -257,7 +257,7 @@ patos.log('oops', true)   // an error line
 console.log('also works') // console.log, console.error and uncaught errors go to the same place
 ```
 
-The console is in **PitCode Studio**, under the preview, while you Run an app. For an installed app it goes nowhere (there is no output to read). Text is cut at 4,000 characters per line.
+The console is in **PatCode**, under the preview, while you Run an app. For an installed app it goes nowhere (there is no output to read). Text is cut at 4,000 characters per line.
 
 ## Permissions and Settings › Privacy
 
@@ -326,7 +326,7 @@ js.patos.notify({title: "Hi"})
 say "Hello from {js.patos.app.name}!"
 ```
 
-`say` prints to the Studio console. **PitCode Studio** writes the page that starts your files for you (it puts every source file in the app file as JSON and calls `PitCode.run` on the start file, after turning each `.pitoss` into a stylesheet), so you only write PitCode.
+`say` prints to the Studio console. **PatCode** writes the page that starts your files for you (it puts every source file in the app file as JSON and calls `PitCode.run` on the start file, after turning each `.pitoss` into a stylesheet), so you only write PitCode.
 
 The **Counter** starting project in Studio (`main.pitx`, then `styles.pitoss`) is a complete small app: a counter that remembers its number.
 
@@ -387,9 +387,12 @@ style button {
 }
 ```
 
-## PitCode Studio
+## PatCode
 
-Open **PitCode Studio** from the Launchpad. A project is a folder in **Documents › Studio** (so Backup and Sync keep it safe) with your files and a `project.patproj` (the settings, the same fields as `meta` in a `.patappproject`).
+PatCode was called PitCode Studio before PatOS 4.2 beta 3 (the app id is still `pitstudio`). In a project, the **✦ Pat** button opens **Code with Pat**: Pat Intelligence writes and changes the project in PitCode, checks every file with PitCode's checker, runs the app, reads the console and fixes what fails. Adding a permission always asks you first. See [docs/PAT-INTELLIGENCE.md › PatCode](PAT-INTELLIGENCE.md#25-patcode-code-with-pat).
+
+
+Open **PatCode** from the Launchpad. A project is a folder in **Documents › Studio** (so Backup and Sync keep it safe) with your files and a `project.patproj` (the settings, the same fields as `meta` in a `.patappproject`).
 
 **The first screen**
 

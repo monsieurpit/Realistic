@@ -368,7 +368,7 @@ Device style.
 | App | What it does |
 | --- | --- |
 | **Code Studio** | HTML, CSS and JavaScript with live preview and a console, and real Python (Pyodide) |
-| **PitCode Studio** | Make your own PatOS apps (see [Making apps](#making-apps-and-widgets)) |
+| **PatCode** | Make your own PatOS apps, alone or with Pat Intelligence's **Code with Pat** (see [Making apps](#making-apps-and-widgets)) |
 | **Terminal** | A shell (see below) |
 | **3D Studio** | Build a 3D scene with shapes and materials (three.js) |
 | **PatOS Studio** | Design your desktop (see [your environment](#patos-studio)) |
@@ -768,7 +768,7 @@ Settings › Backup & Restore.
   - **Sensitive things:** camera, microphone, location, files, clipboard, notifications and internet must each be declared.
     They're shown before installing, asked again at first use, and visible and revocable in Settings › Privacy.
   - **Offline and Sync:** apps work offline and follow you with Sync. Permissions don't: each device asks for itself.
-- **PitCode Studio:** makes apps in [PitCode](https://github.com/monsieurpit/PitCode) or in HTML and JavaScript.
+- **PatCode** (formerly PitCode Studio): makes apps in [PitCode](https://github.com/monsieurpit/PitCode) or in HTML and JavaScript. Its **✦ Pat** button lets Pat Intelligence write the app with you: it writes PitCode, checks it, runs the app and fixes what fails, and asks you before adding a permission.
   - Run, a console, project settings and Build.
   - Projects live in Documents › Studio.
 - **Publishing:** App Store › Develop sends an app for review.

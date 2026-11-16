@@ -41,16 +41,25 @@ function over(key, n, ms) { const now = Date.now(); const l = (hits.get(key) || 
 /* ---------- what a message may contain ---------- */
 function clean(j) {
   if (!j || !Array.isArray(j.messages) || !j.messages.length || j.messages.length > 40) return null;
+  const studio = !!(j.ctx && j.ctx.mode === 'studio'); const MAX = studio ? 12000 : 6000; // (PatCode sends whole files)
   const messages = [];
   for (const m of j.messages) {
     if (!m || !['user', 'assistant', 'tool'].includes(m.role)) return null;
-    const o = { role: m.role, content: String(m.content == null ? '' : m.content).slice(0, 6000) };
+    const o = { role: m.role, content: String(m.content == null ? '' : m.content).slice(0, MAX) };
     if (m.role === 'tool') o.tool_call_id = String(m.tool_call_id || '').slice(0, 80);
-    if (m.role === 'assistant' && Array.isArray(m.tool_calls)) o.tool_calls = m.tool_calls.slice(0, 4).map((c) => ({ id: String(c.id || '').slice(0, 80), type: 'function', function: { name: String(c.function && c.function.name || '').slice(0, 40), arguments: String(c.function && c.function.arguments || '{}').slice(0, 2000) } }));
+    if (m.role === 'assistant' && Array.isArray(m.tool_calls)) o.tool_calls = m.tool_calls.slice(0, 4).map((c) => ({ id: String(c.id || '').slice(0, 80), type: 'function', function: { name: String(c.function && c.function.name || '').slice(0, 40), arguments: String(c.function && c.function.arguments || '{}').slice(0, studio ? 13000 : 2000) } }));
     messages.push(o);
   }
   const c = j.ctx || {};
   const ctx = { lang: c.lang === 'fr' ? 'fr' : 'en', user: String(c.user || '').slice(0, 40), now: String(c.now || '').slice(0, 40), tz: String(c.tz || '').slice(0, 60), device: String(c.device || '').slice(0, 40), length: c.length === 'detailed' ? 'detailed' : 'short' };
+  if (studio) {
+    // PatCode: the project's outline only (names, sizes, permissions); files themselves come through its tools
+    const p = c.project || {};
+    ctx.mode = 'studio';
+    ctx.project = { name: String(p.name || '').slice(0, 40), language: p.language === 'web' ? 'web' : 'pitcode', entry: String(p.entry || '').slice(0, 60),
+      files: (Array.isArray(p.files) ? p.files : []).slice(0, 40).map((f) => ({ name: String(f && f.name || '').slice(0, 60), size: Math.max(0, Math.min(1e7, +(f && f.size) || 0)) })),
+      permissions: (Array.isArray(p.permissions) ? p.permissions : []).slice(0, 12).map((x) => String(x).slice(0, 20)) };
+  }
   return { messages, ctx };
 }
 
@@ -120,7 +129,7 @@ async function handle(req, res, url) {
       let claims; try { claims = await admin.verifyIdToken(token); } catch (e) { return send(res, 401, { error: 'signin' }); }
       const uid = claims.sub;
       if (over('m:' + uid, 12, 60000) || over('d:' + uid, 400, 86400000)) return send(res, 429, { error: 'busy' });
-      let j; try { j = clean(JSON.parse(await body(req, 24000))); } catch (e) { return send(res, e.status === 413 ? 413 : 400, { error: 'Bad request' }); }
+      let j; try { const raw = await body(req, 64000); const parsed = JSON.parse(raw); if (raw.length > 24000 && !(parsed && parsed.ctx && parsed.ctx.mode === 'studio')) throw Object.assign(new Error('big'), { status: 413 }); j = clean(parsed); } /* (64 KB for PatCode's files, 24 KB otherwise) */ catch (e) { return send(res, e.status === 413 ? 413 : 400, { error: 'Bad request' }); }
       if (!j) return send(res, 400, { error: 'Bad request' });
       if (queue.length >= 20) return send(res, 429, { error: 'busy' });
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', Connection: 'keep-alive' });

@@ -61,8 +61,8 @@ function tools() {
   // calculator
   const EN = [['What is {a} times {b}?', '{a}*{b}'], ['{a} plus {b}?', '{a}+{b}'], ["What's {a} minus {b}?", '{a}-{b}'], ['Divide {a} by {b}', '{a}/{b}'], ["What's {p}% of {a}?", '{p}/100*{a}'], ['How much is {a} x {b}', '{a}*{b}'], ['{a} * {b} + {c}', '{a}*{b}+{c}'], ['Square root of {sq}?', 'sqrt({sq})'], ['{a} squared?', '{a}^2'], ['If I split {a} dollars between {k} people, how much each?', '{a}/{k}'], ['A {a} dollar item is {p}% off. What do I pay?', '{a}-{a}*{p}/100'], ['Tip of {p}% on {a} dollars?', '{a}*{p}/100'], ['What is ({a} + {b}) * {k}?', '({a}+{b})*{k}'], ['{a} to the power of {k}', '{a}^{k}'], ['Quick: {a} + {b} + {c}?', '{a}+{b}+{c}'], ['I make {a} an hour for {k} hours. Total?', '{a}*{k}']];
   const FR = [['Combien font {a} fois {b}?', '{a}*{b}'], ['{a} plus {b}?', '{a}+{b}'], ['{a} moins {b}, ça donne quoi?', '{a}-{b}'], ['Divise {a} par {b}', '{a}/{b}'], ["C'est combien {p} % de {a}?", '{p}/100*{a}'], ['{a} x {b} + {c}?', '{a}*{b}+{c}'], ['La racine carrée de {sq}?', 'sqrt({sq})'], ['{a} au carré?', '{a}^2'], ['On sépare {a} $ entre {k} personnes, ça fait combien chacun?', '{a}/{k}'], ['Un item à {a} $ est à {p} % de rabais. Je paye combien?', '{a}-{a}*{p}/100'], ['Le pourboire de {p} % sur {a} $?', '{a}*{p}/100'], ['({a} + {b}) fois {k}?', '({a}+{b})*{k}'], ['{a} exposant {k}', '{a}^{k}'], ['Vite de même : {a} + {b} + {c}?', '{a}+{b}+{c}'], ["Je fais {a} $ de l'heure pendant {k} heures. Ça fait combien?", '{a}*{k}']];
-  const ANS_EN = ['That’s {r}.', '{r}.', 'It comes to {r}.', 'You get {r}.', 'That makes {r}.', '{r}, according to the Calculator.'];
-  const ANS_FR = ['Ça donne {r}.', '{r}.', 'Ça fait {r}.', 'Le résultat : {r}.', 'Ça arrive à {r}.', '{r}, selon la Calculatrice.'];
+  const ANS_EN = ['That’s {r}.', 'It comes to {r}.', 'You get {r}.', 'That makes {r}.', '{r}, according to the Calculator.'];
+  const ANS_FR = ['Ça donne {r}.', 'Ça fait {r}.', 'Le résultat : {r}.', 'Ça arrive à {r}.', '{r}, selon la Calculatrice.'];
   for (let i = 0; i < 110; i++) {
     const fr = i % 2 === 1; const [qt, et] = pick(fr ? FR : EN);
     const v = { a: int(2, 999), b: int(2, 99), c: int(1, 500), p: pick([5, 10, 12, 15, 18, 20, 25, 30, 40, 50]), k: int(2, 6), sq: pick([16, 25, 49, 81, 144, 169, 225, 400, 625, 1024, 2025]) };
@@ -151,7 +151,7 @@ function patos() {
   global.PatOS = {}; global.window = global; require(path.join(ROOT, 'js', 'settings-catalog.js'));
   const P = global.PatOS; const page = Object.fromEntries(P.settingsPages.map(([k, l]) => [k, l]));
   const settingsEntry = kb.entries.filter((e) => /settings/i.test(e.t) && e.c === 'PatOS');
-  const cat = (P.settingsCatalog || []).filter((s) => s.label && page[s.pane]);
+  const cat = (P.settingsCatalog || []).filter((s) => s.label && page[s.pane] && s.key !== 'theme'); // (dark mode is a benchmark question)
   cat.forEach((s, i) => {
     const fr = i % 2 === 1; const where = 'Settings › ' + page[s.pane] + (s.label !== page[s.pane] ? ' › ' + s.label : '');
     const ent = kb.entries.find((e) => e.c === 'PatOS' && e.x.includes(s.label) && /settings/i.test(e.t)) || settingsEntry[0];
@@ -162,29 +162,50 @@ function patos() {
     const a = fr ? 'Dans Réglages › ' + page[s.pane] + (s.label !== page[s.pane] ? ', sous « ' + s.label + ' »' : '') + '. Tu peux aussi le chercher dans Spotlight.' : 'In ' + where + '. You can also type it in Spotlight.';
     out.push(example('patos-settings', fr ? 'fr' : 'en', [{ role: 'user', content: q }], say(a), { facts }));
   });
-  // keyboard shortcuts: from the README's table, with the entry the search gives
+  // keyboard shortcuts: from the README's table, with the entry the search gives, answered in a full sentence
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8'); const sec = readme.split('## Keyboard shortcuts')[1].split('\n---')[0];
   const rows = sec.split('\n').filter((l) => /^\| [^-]/.test(l) && !/Keys \|/.test(l)).map((l) => l.split('|').map((x) => x.trim()).filter(Boolean));
   const kEntry = kb.entries.find((e) => /Keyboard shortcuts/.test(e.t) && e.c === 'PatOS');
   rows.forEach(([keys, what]) => {
-    if (!keys || !what || /\//.test(what)) return;
-    const facts = kEntry ? factsFor(kb, [kEntry.id], 1) : [];
-    out.push(example('patos-shortcut', 'en', [{ role: 'user', content: pick(["What's the shortcut for {w}?", 'How do I open {w} with the keyboard?', 'Keyboard shortcut: {w}?']).replace('{w}', what.toLowerCase()) }], say(keys + (/(^| )or /.test(keys) ? '.' : '.') + (rnd() < 0.5 ? '' : ' (PatOS uses Alt because Chromebooks keep most Ctrl shortcuts.)')), { facts }));
-    out.push(example('patos-shortcut', 'fr', [{ role: 'user', content: pick(['C’est quoi le raccourci pour {w}?', 'Comment j’ouvre {w} au clavier?']).replace('{w}', what.toLowerCase()) }], say('C’est ' + keys.replace(/ or /g, ' ou ') + '.'), { facts }));
+    if (!keys || !what || /\//.test(what) || /Hold R/.test(keys)) return;
+    const facts = kEntry ? factsFor(kb, [kEntry.id], 1) : []; const w = what.charAt(0).toLowerCase() + what.slice(1);
+    out.push(example('patos-shortcut', 'en', [{ role: 'user', content: pick(["What's the shortcut for {w}?", 'How do I open {w} with the keyboard?', 'Is there a keyboard shortcut for {w}?']).replace('{w}', w) }], say(pick(['In PatOS, ' + keys + ' opens ' + w + '.', 'Press ' + keys + ' for ' + w + '.', keys + ' does it: that’s the shortcut for ' + w + '.'])), { facts }));
+    out.push(example('patos-shortcut', 'fr', [{ role: 'user', content: pick(['C’est quoi le raccourci pour {w}?', 'Y a-tu un raccourci clavier pour {w}?']).replace('{w}', w) }], say('Dans PatOS, c’est ' + keys.replace(/ or /g, ' ou ') + '.'), { facts }));
   });
-  // apps: what each one is, from its own entry
-  const apps = kb.entries.filter((e) => /^PatOS app: /.test(e.t));
-  shuffle(apps.slice()).slice(0, 70).forEach((e, i) => {
-    const name = e.t.replace('PatOS app: ', ''); const fr = i % 3 === 2;
-    const desc = (/\| \*\*[^|]+\*\* \| ([^|]+) \|/.exec(e.x) || [])[1] || e.x.split(/(?<=\.)\s/)[0];
-    if (!desc || desc.length > 260) return;
-    const clean = desc.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[*`]/g, '').trim().replace(/\.?$/, '.');
-    if (fr) return; // (the app descriptions are in English: French questions about apps are hand-written in the seed)
-    out.push(example('patos-app', 'en', [{ role: 'user', content: pick(['What is {a} in PatOS?', 'What does the {a} app do?', 'What’s {a} for?']).replace(/\{a\}/g, name) }], say(name + ': ' + clean.charAt(0).toLowerCase() + clean.slice(1)), { facts: factsFor(kb, [e.id], 1) }));
+  // apps: from the README's app tables (their real descriptions), with the app's own knowledge entry as the facts
+  readme.split('\n').filter((l) => /^\| \*\*[^*]+\*\* \| /.test(l)).forEach((l) => {
+    const m = /^\| \*\*([^*]+)\*\* \| ([^|]+) \|/.exec(l); if (!m) return;
+    const name = m[1].trim(); const desc = m[2].replace(/\(see [^)]*\)/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[*`]/g, '').replace(/\s+/g, ' ').trim().replace(/[.;,]?$/, '');
+    if (!desc || desc.length > 220 || desc.split(' ').length < 3) return;
+    const ent = kb.entries.find((e) => e.t === 'PatOS app: ' + name); if (!ent) return;
+    const d = desc.charAt(0).toLowerCase() + desc.slice(1);
+    out.push(example('patos-app', 'en', [{ role: 'user', content: pick(['What is {a} in PatOS?', 'What does the {a} app do?', 'What’s {a} for?']).replace(/\{a\}/g, name) }], say(pick([name + ' is PatOS’s app for ' + d + '.', 'In PatOS, ' + name + ' does this: ' + d + '.', name + ': ' + d + '. You’ll find it in Launchpad.'])), { facts: factsFor(kb, [ent.id], 1) }));
   });
-  // the answer isn't in the facts: say so and say where to look, never invent a shortcut, menu or feature
-  const NOT = [['en', 'What’s the shortcut to take a screenshot?', 'There’s no screenshot shortcut in what I have. Use the Screen Recorder app: it takes pictures of the screen too.'], ['en', 'How do I change the font of the menu bar?', 'I don’t see a setting for that. Look in Settings › Appearance, or search “font” in Spotlight.'], ['fr', 'C’est quoi le raccourci pour verrouiller l’écran?', 'Je le vois pas dans ce que j’ai. Regarde dans Réglages › Écran de verrouillage, ou cherche « verrouiller » dans Spotlight.'], ['en', 'Can PatOS run Windows apps?', 'Not that I know of: PatOS runs in the browser, with its own apps. Check Launchpad for what’s there.'], ['fr', 'Comment j’installe Photoshop dans PatOS?', 'PatOS a pas Photoshop : il roule dans le navigateur avec ses propres apps. Regarde dans le Launchpad pour une app de photos.'], ['en', 'Where is the Bluetooth setting?', 'I don’t see a Bluetooth setting in PatOS: it runs in the browser, so Bluetooth is your computer’s. Check your device’s own settings.'], ['fr', 'Où sont les réglages Bluetooth?', 'Je vois pas de réglage Bluetooth dans PatOS : il roule dans le navigateur, faque c’est dans les réglages de ton appareil.'], ['en', 'How do I split the screen in three with a shortcut?', 'Ctrl+Alt+← or → halves a window; press it again for thirds and two thirds.'], ['en', 'Who is the CEO of PatOS?', 'I don’t have that info. PatOS is made by a small team in Québec, that’s what I know.'], ['fr', 'Combien de personnes utilisent PatOS?', 'J’ai pas ce chiffre-là, et je veux pas en inventer un.'], ['en', 'Is there a PatOS app for Android?', 'On Android, open the PatOS website and choose Install: it runs full screen like an app. The native app is for Mac and iPhone.'], ['en', 'How do I record my screen with sound?', 'Open Screen Recorder: it records the screen with the microphone, system sound and a camera bubble, and saves to Videos.']];
-  NOT.forEach(([l, q, a]) => { const hits = kb.entries.map((e, i) => i).filter((i) => kb.kind[i] === 1); const facts = factsFor(kb, [], 2); void hits; out.push(example('patos-unknown', l, [{ role: 'user', content: q }], say(a), { facts })); });
+  // the answer isn't in the facts: say so and say where to look, never invent a shortcut, menu, folder or feature
+  const NOT = [
+    ['en', 'How do I change the font of the menu bar?', 'I don’t see a setting for that. Look in Settings › Appearance, or search “font” in Spotlight.'],
+    ['fr', 'C’est quoi le raccourci pour verrouiller l’écran?', 'Je le vois pas dans ce que j’ai. Regarde dans Réglages › Écran de verrouillage, ou cherche « verrouiller » dans Spotlight.'],
+    ['en', 'Can PatOS run Windows apps?', 'Not that I know of: PatOS runs in the browser, with its own apps. Check Launchpad for what’s there.'],
+    ['fr', 'Comment j’installe Photoshop dans PatOS?', 'PatOS a pas Photoshop : il roule dans le navigateur avec ses propres apps. Regarde dans le Launchpad pour une app de photos.'],
+    ['en', 'Where is the Bluetooth setting?', 'I don’t see a Bluetooth setting in PatOS: it runs in the browser, so Bluetooth is your computer’s. Check your device’s own settings.'],
+    ['fr', 'Où sont les réglages Bluetooth?', 'Je vois pas de réglage Bluetooth dans PatOS : il roule dans le navigateur, faque c’est dans les réglages de ton appareil.'],
+    ['en', 'Who is the CEO of PatOS?', 'I don’t have that info. PatOS is made by a small team in Québec, that’s what I know.'],
+    ['fr', 'Combien de personnes utilisent PatOS?', 'J’ai pas ce chiffre-là, et je veux pas en inventer un.'],
+    ['en', 'What’s the shortcut to empty the trash?', 'I don’t see one in what I have. You can empty it from the Trash itself, or search “trash” in Spotlight.'],
+    ['fr', 'Comment je change la couleur de la souris?', 'Je vois pas ce réglage-là dans ce que j’ai. Regarde dans Réglages › Accessibilité, ou cherche « pointeur » dans Spotlight.'],
+    ['en', 'Where does PatOS save my downloads?', 'I don’t have that detail. Open Piles and look for a Downloads folder, or search the file’s name in Spotlight.'],
+    ['fr', 'Dans quel dossier vont mes photos?', 'J’ai pas ce détail-là. Ouvre Piles ou l’app Photos, ou cherche le nom de la photo dans Spotlight.'],
+    ['en', 'Is there a shortcut to restart PatOS?', 'Not that I can see. You can restart from the menu bar’s system menu, or ask me which setting you’re after.'],
+    ['en', 'Can I change the boot sound?', 'I don’t see a setting for that in what I have. Check Settings › Sound, or search “sound” in Spotlight.'],
+    ['fr', 'Comment j’enlève la barre du haut?', 'Je vois pas de réglage pour ça dans ce que j’ai. Regarde dans Réglages › Bureau et multitâche, ou cherche « barre » dans Spotlight.'],
+    ['en', 'What’s the PatOS keyboard shortcut for copy?', 'Copy works like in your browser: Ctrl+C on a Chromebook or Windows, Cmd+C on a Mac. I don’t see a PatOS-specific one.'],
+    ['fr', 'C’est quoi le raccourci pour faire une capture de fenêtre?', 'J’en vois pas dans ce que j’ai. L’app Enregistreur d’écran fait des captures, ou cherche « capture » dans Spotlight.'],
+    ['en', 'How much storage does PatOS give me?', 'I don’t have that number. Settings › Storage shows what you’re using.'],
+    ['fr', 'Est-ce que PatOS marche sur une montre?', 'Pas à ma connaissance. PatOS roule dans un navigateur, sur ordinateur, Chromebook et téléphone.'],
+    ['en', 'Who designed the PatOS logo?', 'I don’t know that, and I don’t want to make it up.'],
+    ['en', 'Is there a PatOS app for Android?', 'On Android, open the PatOS website and choose Install: it runs full screen like an app. The native app is for Mac and iPhone.']
+  ];
+  NOT.forEach(([l, q, a]) => { out.push(example('patos-unknown', l, [{ role: 'user', content: q }], say(a), { facts: factsFor(kb, [], 2) })); });
   return out;
 }
 
@@ -238,7 +259,20 @@ function pitcode() {
     ['Loop over a map in PitCode', 'Parcours une map en PitCode', 'pit ages = { "Ann": 30, "Bob": 25 }\nloop name, age in ages {\n  say "{name}: {age}"\n}', 'Ann: 30\nBob: 25', 'loop key, value in map gives both.', 'loop clé, valeur in map donne les deux.'],
     ['Double every number in a list with PitCode', 'Double chaque nombre d’une liste en PitCode', 'pit nums = [1, 2, 3]\nsay nums.map((x) => x * 2)', '[2, 4, 6]', 'map makes a new list.', 'map fait une nouvelle liste.'],
     ['Stop a PitCode loop at the first number over 3', 'Arrête une boucle PitCode au premier nombre plus grand que 3', 'loop n in 1..=10 {\n  when n > 3 {\n    stop\n  }\n  say n\n}', '1\n2\n3', 'stop is break; skip is continue.', 'stop, c’est break; skip, c’est continue.'],
-    ['Make text uppercase in PitCode', 'Mets un texte en majuscules en PitCode', 'pit word = "patos"\nsay word.upper()', 'PATOS', 'upper() returns a new text.', 'upper() donne un nouveau texte.']
+    ['Make text uppercase in PitCode', 'Mets un texte en majuscules en PitCode', 'pit word = "patos"\nsay word.upper()', 'PATOS', 'upper() returns a new text.', 'upper() donne un nouveau texte.'],
+    ['Print 2 to 6 in PitCode', 'Affiche 2 à 6 en PitCode', 'loop n in 2..=6 {\n  say n\n}', '2\n3\n4\n5\n6', 'Use ..= to include 6: 2..6 would stop at 5.', 'On met ..= pour inclure 6 : 2..6 arrêterait à 5.'],
+    ['In PitCode, print 0, 1 and 2', 'En PitCode, affiche 0, 1 et 2', 'loop n in 0..3 {\n  say n\n}', '0\n1\n2', '.. leaves out the end, so 0..3 gives 0, 1 and 2.', '.. laisse faire la fin, donc 0..3 donne 0, 1 et 2.'],
+    ['Print the even numbers up to 10 in PitCode', 'Affiche les nombres pairs jusqu’à 10 en PitCode', 'loop n in 2..=10 by 2 {\n  say n\n}', '2\n4\n6\n8\n10', 'by sets the step of a range.', 'by donne le pas de la plage.'],
+    ['Sum a list of numbers in PitCode', 'Additionne une liste de nombres en PitCode', 'pit prices = [4, 10, 6]\nsay prices.sum()', '20', '.sum() adds up a list.', '.sum() additionne une liste.'],
+    ['PitCode: add the numbers 1 to 5 with a loop', 'PitCode : additionne 1 à 5 avec une boucle', 'pit total = 0\nloop n in 1..=5 {\n  total = total + n\n}\nsay total', '15', 'pit declares total once; after that, total = total + n changes it.', 'pit déclare total une fois; ensuite, total = total + n le change.'],
+    ['Make a list of three animals in PitCode and print the first one', 'Fais une liste de trois animaux en PitCode et affiche le premier', 'pit animals = ["cat", "dog", "fox"]\nsay animals[0]', 'cat', 'Lists start at 0.', 'Les listes commencent à 0.'],
+    ['Add an item to a list in PitCode', 'Ajoute un élément à une liste en PitCode', 'pit todo = ["milk"]\ntodo.add("eggs")\nsay todo', '["milk", "eggs"]', 'add puts an item at the end.', 'add met un élément à la fin.'],
+    ['PitCode: print each letter of a word', 'PitCode : affiche chaque lettre d’un mot', 'loop letter in "pat" {\n  say letter\n}', 'p\na\nt', 'A loop can go over the letters of a text.', 'Une boucle peut parcourir les lettres d’un texte.'],
+    ['Write a PitCode function that says hello to a name', 'Écris une fonction PitCode qui dit bonjour à un nom', 'hello(name) => "Hello {name}!"\nsay hello("Sam")', 'Hello Sam!', 'A function returns the value after =>.', 'Une fonction donne la valeur après =>.'],
+    ['PitCode: check if a list is empty', 'PitCode : vérifie si une liste est vide', 'pit items = []\nwhen items.isEmpty {\n  say "empty"\n} other {\n  say "not empty"\n}', 'empty', 'isEmpty is true for an empty list.', 'isEmpty est vrai pour une liste vide.'],
+    ['Find the biggest of two numbers in PitCode', 'Trouve le plus grand de deux nombres en PitCode', 'pit a = 7\npit b = 12\nwhen a > b {\n  say a\n} other {\n  say b\n}', '12', 'when / other picks one branch.', 'when / other choisit une branche.'],
+    ['Repeat a word 3 times on one line in PitCode', 'Répète un mot 3 fois sur une ligne en PitCode', 'pit out = ""\nloop 3 times {\n  out = out + "go "\n}\nsay out.trim()', 'go go go', 'Text joins with +.', 'Les textes se collent avec +.'],
+    ['Skip the number 3 in a PitCode loop from 1 to 5', 'Saute le 3 dans une boucle PitCode de 1 à 5', 'loop n in 1..=5 {\n  when n == 3 {\n    skip\n  }\n  say n\n}', '1\n2\n4\n5', 'skip goes to the next turn of the loop.', 'skip passe au tour suivant de la boucle.']
   ];
   TASKS.forEach(([en, fr, code, expect, noteEn, noteFr]) => {
     if (!pitOk(code, expect)) { dropped.push('task: ' + en); return; }
@@ -288,6 +322,7 @@ function check(ex) {
   if (tooClose(ex.q)) return 'too close to a benchmark question';
   if (answer && !t.tool_calls && !/```/.test(answer) && answer.length > 25 && brain.detectLang(answer, ex.lang) !== ex.lang) return 'wrong language';
   if (/\*\*|^#+ /m.test(answer)) return 'markdown';
+  if (/\b(mec|meuf|kiff\w*|ouf|chelou|bagnole|fringues|relou|zarbi|vachement|ouais|nickel|mon pote)\b/i.test(answer)) return 'France slang';
   return null;
 }
 
@@ -300,6 +335,25 @@ function main() {
   // no two examples with the same question and answer
   const seen = new Set(); const uniq = keep.filter((ex) => { const k = ex.q + '\u0000' + JSON.stringify(ex.messages[ex.messages.length - 1]); if (seen.has(k)) return false; seen.add(k); return true; });
   removed.duplicate = keep.length - uniq.length;
+  // the mix (v2, second try): 55 % what v1 gets wrong, 30 % personality, 15 % keeping what already works
+  const GROUP = (k) => /^(weak-|pitcode|patos-(shortcut|app|settings|unknown)|honesty|safety|reasoning|patos-command-fail|calculator-error|weather-error|lookup)/.test(k) ? 'weak' : k === 'personality' ? 'personality' : 'preserve';
+  const SHARE = { weak: 0.55, personality: 0.30, preserve: 0.15 };
+  const groups = { weak: [], personality: [], preserve: [] }; uniq.forEach((ex) => groups[GROUP(ex.kind)].push(ex));
+  const N = Math.floor(Math.min(...Object.keys(SHARE).map((g) => groups[g].length / SHARE[g])));
+  const mixed = [];
+  for (const g of Object.keys(SHARE)) {
+    // round-robin over the kinds in the group, so no one kind (the calculator, say) fills it
+    // (a tool's call and its answer count as one kind; the core weaknesses go in whole, first)
+    const PRIORITY = new Set(['weak-quebecois', 'weak-reasoning', 'weak-style', 'pitcode-task', 'pitcode-fix', 'patos-unknown', 'honesty', 'safety', 'patos-command-fail']);
+    const base = (k) => k.replace(/-(call|answer)$/, '');
+    const byKind = {}; shuffle(groups[g]).forEach((ex) => { (byKind[base(ex.kind)] = byKind[base(ex.kind)] || []).push(ex); });
+    const want = Math.round(N * SHARE[g]); let taken = 0;
+    for (const [k, l] of Object.entries(byKind)) if (PRIORITY.has(k)) while (l.length && taken < want) { mixed.push(l.pop()); taken++; }
+    const lists = Object.values(byKind);
+    while (taken < want && lists.some((l) => l.length)) for (const l of lists) { if (taken >= want) break; if (l.length) { mixed.push(l.pop()); taken++; } }
+  }
+  removed['left out by the mix'] = uniq.length - mixed.length;
+  uniq.length = 0; uniq.push(...mixed);
   shuffle(uniq);
   // split: 90% train, 6% valid (during training), 4% test (held out: only looked at once, at the end)
   const nV = Math.round(uniq.length * 0.06), nT = Math.round(uniq.length * 0.04);
@@ -307,7 +361,8 @@ function main() {
   fs.mkdirSync(OUT, { recursive: true });
   for (const [k, v] of Object.entries(split)) fs.writeFileSync(path.join(OUT, k + '.jsonl'), v.map((ex) => JSON.stringify({ messages: ex.messages, tools: ex.tools })).join('\n') + '\n');
   const kinds = {}; uniq.forEach((ex) => { const k = ex.kind.replace(/-(call|answer)$/, ''); kinds[k] = kinds[k] || { en: 0, fr: 0 }; kinds[k][ex.lang]++; });
-  const manifest = { built: new Date().toISOString(), total: uniq.length, split: Object.fromEntries(Object.entries(split).map(([k, v]) => [k, v.length])), kinds, removed, pitcodeDropped: pc.dropped.length, sources: ['seed/*.txt (hand-written)', 'tools (generated here)', 'js/settings-catalog.js', 'README.md (shortcuts)', 'pat-intelligence/data/patos.* (app entries, facts)', 'PitCode docs and examples (checked by PitCode)'], conversationsUsed: 0 };
+  const mix = {}; uniq.forEach((ex) => { const g = GROUP(ex.kind); mix[g] = (mix[g] || 0) + 1; });
+  const manifest = { built: new Date().toISOString(), total: uniq.length, mix, split: Object.fromEntries(Object.entries(split).map(([k, v]) => [k, v.length])), kinds, removed, pitcodeDropped: pc.dropped.length, sources: ['seed/*.txt (hand-written)', 'tools (generated here)', 'js/settings-catalog.js', 'README.md (shortcuts)', 'pat-intelligence/data/patos.* (app entries, facts)', 'PitCode docs and examples (checked by PitCode)'], conversationsUsed: 0 };
   fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify(manifest, null, 1));
   console.log(JSON.stringify(manifest, null, 1));
 }
