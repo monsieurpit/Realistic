@@ -594,7 +594,6 @@ html.lg-on :is(#dock, .mh-dock, .asw-row)::after {
 html.reduce-transparency.lg-on :is(#dock, .mh-dock, .asw-row)::after { display: none; }
 /* no outline around the glass: the edge is the lens bending what is behind it, never a drawn white line (the hairline ring,
    the 1px top lip and the colored line along the bottom are gone; the bevel, the light pooling inside and the shadow stay) */
-html.lg-on :is(.asw-row, .lp-search, .lg-clear, .widget, .cc-tile, .toast:not(.static), .seg, .mw, .dock-label, .lg, .menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated, #m-switcher .msw)::before { display: none !important; }
 html.lg-on { --pg-lip: transparent !important; --pg-prism: transparent !important; --g-rim-in: transparent !important; --g-edge: transparent !important; }
 
 /* ---------- 4.2 beta 8: the Dock is a slab of clear glass ----------
@@ -621,3 +620,27 @@ html.lg-on #dock::before, html.lg-on .mh-dock::before {
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
+
+/* ---------- 4.2 beta 8: every glass surface is cut glass, like the Dock ----------
+   Widgets, Control Center, notifications, menus, Spotlight, dialogs, Pat's panel and the rest: the lens's slab mode (no
+   white light screened around the edge), no white light pool or reflection band inside, the edge a touch lighter toward
+   the light and deeper away from it, and the light catching only two corners (softer than the Dock's, they are smaller). */
+html.lg-on :is(.asw-row, .lp-search, .lg-clear, .widget, .cc-tile, .toast:not(.static), .seg, .mw, .dock-label, .lg, .menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated, #m-switcher .msw) { --g-slab: 1; }
+html.lg-on { --pg-pool: transparent !important; --pg-refl: transparent !important; }
+html.lg-on:not(#_) :is(.asw-row, .lp-search, .lg-clear, .widget, .cc-tile, .toast:not(.static), .seg, .mw, .dock-label, .lg, #m-switcher .msw) {
+  box-shadow: inset 10px 10px 16px -13px rgba(255,255,255,.14), inset -10px -12px 18px -13px rgba(0,0,0,.3), inset 0 0 0 1px rgba(255,255,255,.02), var(--pg-elev2) !important;
+}
+html.lg-on:not(#_) :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) {
+  box-shadow: inset 10px 10px 16px -13px rgba(255,255,255,.12), inset -10px -12px 18px -13px rgba(0,0,0,.3), inset 0 0 0 1px rgba(255,255,255,.02), var(--pg-elev3) !important;
+}
+html.lg-on:not(#_) :is(.asw-row, .lp-search, .lg-clear, .widget, .cc-tile, .toast:not(.static), .mw, .lg, .menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated)::before {
+  display: block !important; content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
+  padding: 1.5px !important; filter: none !important;
+  background: radial-gradient(min(150px, 55%) min(50px, 45%) at 8% 0%, rgba(255,255,255,.7), rgba(255,255,255,.22) 45%, rgba(255,255,255,0) 75%),
+              radial-gradient(min(50px, 30%) min(60px, 45%) at 0% 30%, rgba(255,255,255,.4), rgba(255,255,255,0) 72%),
+              radial-gradient(min(150px, 55%) min(50px, 45%) at 92% 100%, rgba(255,255,255,.48), rgba(255,255,255,.14) 45%, rgba(255,255,255,0) 75%),
+              radial-gradient(min(50px, 30%) min(60px, 45%) at 100% 70%, rgba(255,255,255,.24), rgba(255,255,255,0) 72%) !important;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+html.reduce-transparency.lg-on :is(.asw-row, .lp-search, .lg-clear, .widget, .cc-tile, .toast, .mw, .lg, .menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated)::before { display: none !important; }

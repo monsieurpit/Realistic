@@ -1,7 +1,7 @@
 [
   {
     "version": "4.2.0",
-    "beta": 8,
+    "beta": 9,
     "date": "2026-11-17",
     "title": {
       "en": "PatOS 4.2: Pat Intelligence",
@@ -39,7 +39,9 @@
         "New app icons, redrawn one by one: each app is now a small real object (a pencil on a sheet for TextEdit, a calculator with its display, a clock with a metal bezel, a palette with domes of paint, a gold key for Passwords), all lit by the same light with real depth, and no more white glare, glows or gloss",
         "Light icons put each app on a white tile or its own color; dark icons put it on graphite in its color. Docs, Sheets, Slides and Forms are now PatOS's own paper pages",
         "One Liquid Glass everywhere, built like Control Center's: the Dock, widgets, notifications and the app switcher get the same thick, bending glass, with no white outline around it",
-        "The Dock is a slab of clear glass: a clear face, the wallpaper bending through its thick edge, light catching its top-left and bottom-right corners, and a soft shadow under it"
+        "The Dock is a slab of clear glass: a clear face, the wallpaper bending through its thick edge, light catching its top-left and bottom-right corners, and a soft shadow under it",
+        "Every Liquid Glass surface is now cut glass like the Dock: widgets, Control Center, notifications, menus, Spotlight and Pat's panel lose the white glow around their edges, and keep the bending edge, its shading and a soft glint on two corners",
+        "No more blue box around the place you type (Spotlight, Pat, Settings, search boxes): the cursor shows where you are. Buttons keep their keyboard focus ring, and Settings › Accessibility › Show focus brings it back everywhere"
       ],
       "fr": [
         "Pat Intelligence (bêta) : Pat a maintenant un vrai modèle de langage. Demandez-lui n’importe quoi : des explications, de l’aide pour les devoirs, des textes, du code, ou juste pour jaser, en anglais et en français québécois",
@@ -72,7 +74,9 @@
         "De nouvelles icônes d’apps, redessinées une à une : chaque app est maintenant un petit objet réel (un crayon sur une feuille pour TextEdit, une calculatrice avec son écran, une horloge au boîtier de métal, une palette avec des gouttes de peinture, une clé en or pour Mots de passe), toutes éclairées par la même lumière avec une vraie profondeur, et fini les reflets blancs, les lueurs et le lustré",
         "Les icônes claires mettent chaque app sur une tuile blanche ou de sa couleur; les icônes sombres la mettent sur du graphite, dans sa couleur. Documents, Feuilles, Présentations et Formulaires sont maintenant des pages de papier propres à PatOS",
         "Un seul Liquid Glass partout, fait comme celui du Centre de contrôle : le Dock, les widgets, les notifications et le sélecteur d’apps ont le même verre épais qui plie la lumière, sans contour blanc autour",
-        "Le Dock est une plaque de verre clair : le dessus est transparent, le fond d’écran se plie dans son bord épais, la lumière accroche ses coins en haut à gauche et en bas à droite, et une ombre douce se pose dessous"
+        "Le Dock est une plaque de verre clair : le dessus est transparent, le fond d’écran se plie dans son bord épais, la lumière accroche ses coins en haut à gauche et en bas à droite, et une ombre douce se pose dessous",
+        "Toutes les surfaces Liquid Glass sont maintenant du verre taillé comme le Dock : les widgets, le Centre de contrôle, les notifications, les menus, Spotlight et le panneau de Pat perdent la lueur blanche autour de leurs bords, et gardent le bord qui plie la lumière, son ombrage et un reflet doux sur deux coins",
+        "Fini la boîte bleue autour de l’endroit où tu écris (Spotlight, Pat, Réglages, champs de recherche) : le curseur montre où tu es. Les boutons gardent leur contour de focus au clavier, et Réglages › Accessibilité › Afficher le focus le remet partout"
       ]
     }
   },
