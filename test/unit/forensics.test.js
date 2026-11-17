@@ -84,6 +84,7 @@ test('the investigation plays to the end, scheduled for 10 to 12.2 minutes, and 
   const plain = out.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/\x1b[78]/g, '');
   for (const s of ['OPERATION NORTHERN TRACE', 'Louka Chromebook', '13:51:07', 'mathematics teacher', 'connecting to Louka Chromebook', '[ CONNECTED ]', 'Unenrolled Chromebook', 'TKN-000492', 'serving cell site', 'CELL SITE AREA ONLY', 'IDENTITY:            NOT DETERMINED', 'Owner', 'not identified', 'INVESTIGATION COMPLETE', 'EVIDENCE STATUS:     CORRELATED', 'training environment · fictional case data', r.data.ip])
     assert.ok(plain.includes(s), 'shows ' + s);
+  assert.ok(plain.indexOf('opening the forensic link in a worker window') < plain.indexOf('[ CONNECTED ] Louka Chromebook'), 'the link window comes before the connection');
   const iCB = plain.indexOf('[ CONNECTED ] Louka Chromebook'), iOL = plain.indexOf('[ CONNECTED ] Outlook'), iEv = plain.indexOf('parsing local event history');
   assert.ok(iCB > 0 && iCB < iOL && iOL < iEv, 'connects to Louka Chromebook, then to the Outlook account, before any evidence');
   assert.doesNotMatch(plain, /MacBook|macOS|Apple M4|NaN|undefined/);

@@ -42,7 +42,7 @@ test('sudo hack find needs root, plays to the end, and makes no network request'
   assert.match(t, /203\.0\.113\.\d+/);
   assert.doesNotMatch(t, /NaN|undefined/);
   assert.deepEqual(await page.evaluate(() => window.__net), [], 'no network request from the investigation');
-  assert.equal(await page.evaluate(() => window.__opened), 3, 'three worker windows (tokens, fingerprints, cell site)');
+  assert.equal(await page.evaluate(() => window.__opened), 4, 'four worker windows (link, tokens, fingerprints, cell site)');
   assert.equal(await page.evaluate(() => document.querySelectorAll('.tm-xterm').length), 1, 'and they all closed');
   // the Terminal is given back
   assert.equal(await page.evaluate(() => window.__w.terminal.run('echo back')), 'back');

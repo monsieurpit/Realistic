@@ -385,12 +385,33 @@
 
       // ---------- 03 · the Chromebook ----------
       await head(2, 'DEVICE ACQUISITION · LOUKA CHROMEBOOK', 'connect · verify · acquire · open the Outlook account (read-only)');
-      await line(K.CY + '  ▸ connecting to Louka Chromebook' + K.x, 900);
-      await spin('locating the device in the school fleet', 2800, K.GR + '✓' + K.x + ' fleet record ' + cbx.deviceId + K.dim + ' · ' + cbx.enrollment + ' · last check-in 15:10:47 on EDU-NET' + K.x);
-      await spin('opening forensic link · USB-C · write-blocker WB-' + cbx.serial.slice(-4), 3200, K.GR + '✓' + K.x + ' link up' + K.dim + ' · 5 Gb/s · write-blocker engaged · device storage read-only' + K.x);
-      await spin('verifying device identity', 3000, K.GR + '✓' + K.x + ' serial ' + cbx.serial + ' matches the fleet record' + K.dim + ' · verified boot: normal mode · TPM quote valid · developer mode off' + K.x);
+      await line(K.CY + '  ▸ connecting to Louka Chromebook' + K.x, 700);
+      await line('   ' + K.cyan + '↗' + K.x + ' opening the forensic link in a worker window' + K.dim + ' (link-agent)' + K.x, 900);
+      await sideWindow('FORENSIC LINK · LOUKA CHROMEBOOK', async (P2) => {
+        const stages = [
+          ['locating device in the school fleet', () => 'candidate  CB-' + HX(4) + '-' + HX(4) + '-' + HX(4), () => '✓ fleet record ' + cbx.deviceId + ' · ' + cbx.name],
+          ['negotiating USB-C link · write-blocker', () => 'lane ' + (1 + Math.floor(g() * 2)) + ' · ' + (5 * (1 + Math.floor(g() * 2))) + ' Gb/s · training ' + roll(6), () => '✓ link up · 5 Gb/s · write-blocker WB-' + cbx.serial.slice(-4) + ' engaged'],
+          ['key exchange · forensic agent 5.2', () => 'x25519 ' + roll(32), () => '✓ channel encrypted · TLS 1.3 · session ACQ-' + cbx.serial.slice(3, 7)],
+          ['device attestation · TPM quote', () => 'PCR[' + Math.floor(g() * 24) + '] ' + roll(40), () => '✓ verified boot: normal · TPM quote valid · serial ' + cbx.serial]
+        ];
+        const done = [];
+        for (const [k, [name, live, ok]] of stages.entries()) {
+          const frames = 16 + ((k * 7) % 9);
+          for (let f = 0; f < frames; f++) {
+            const pc = Math.min(99, Math.round(f / frames * 100));
+            P2.tone = done.map(() => '\x1b[32m').concat(['\x1b[1;97m', '\x1b[90m', '\x1b[32m']);
+            P2.lines = done.concat(['  ▸ ' + name + '   [' + (k + 1) + '/' + stages.length + ']', '    ' + live(), '    ' + meter(pc, 32) + ' ' + String(pc).padStart(3) + '%']);
+            await sleep(90);
+          }
+          done.push('  ' + ok());
+        }
+        P2.tone = done.map(() => '\x1b[32m').concat(['', '\x1b[1;92m']); P2.lines = done.concat(['', '  ✓ LINK READY · read-only · hash-on-read']); await sleep(2200);
+      });
+      await spin('locating the device in the school fleet', 700, K.GR + '✓' + K.x + ' fleet record ' + cbx.deviceId + K.dim + ' · ' + cbx.enrollment + ' · last check-in 15:10:47 on EDU-NET' + K.x);
+      await spin('opening forensic link · USB-C · write-blocker WB-' + cbx.serial.slice(-4), 700, K.GR + '✓' + K.x + ' link up' + K.dim + ' · 5 Gb/s · write-blocker engaged · device storage read-only' + K.x);
+      await spin('verifying device identity', 700, K.GR + '✓' + K.x + ' serial ' + cbx.serial + ' matches the fleet record' + K.dim + ' · verified boot: normal mode · TPM quote valid · developer mode off' + K.x);
       await line('   ' + K.YE + '⚠' + K.x + ' ' + K.yel + 'device is locked (user session ended 15:10:11) · acquisition limited to logs, profile metadata and session store' + K.x, 1600);
-      await spin('negotiating acquisition channel', 2600, K.GR + '✓' + K.x + ' channel encrypted' + K.dim + ' · forensic agent 5.2 · session ACQ-' + cbx.serial.slice(3, 7) + '-' + C.caseNo.slice(-4) + K.x);
+      await spin('negotiating acquisition channel', 600, K.GR + '✓' + K.x + ' channel encrypted' + K.dim + ' · forensic agent 5.2 · session ACQ-' + cbx.serial.slice(3, 7) + '-' + C.caseNo.slice(-4) + K.x);
       await line('   ' + K.GR + '[ CONNECTED ]' + K.x + ' ' + K.white + 'Louka Chromebook' + K.x + K.dim + ' · read-only · hash-on-read' + K.x, 1500);
       await bar('   acquiring logical image', 9000, K.cyan, ['MB', 1640 + (C.seed % 400)]);
       await decode('raw sector sample · partition table and stateful partition header', 8, 80);
