@@ -60,17 +60,25 @@ mount -t tmpfs -o mode=1777 tmpfs /tmp 2>/dev/null; mount -t tmpfs tmpfs /run 2>
 hostname -F /etc/hostname 2>/dev/null; ip link set lo up 2>/dev/null
 [ -x /etc/patos-boot.sh ] && /etc/patos-boot.sh
 cd /root
-# the terminal's size: from the kernel's command line the first time (patos.size=COLSxROWS), then from PatOS each time it
-# comes back (it sends "rows R cols C" as one line, not echoed)
-SIZE=$(sed -n 's/.*patos\.size=\([0-9]*\)x\([0-9]*\).*/rows \2 cols \1/p' /proc/cmdline)
-cat /etc/motd > /dev/ttyS0
-while true; do
-  [ -n "$SIZE" ] && stty -F /dev/ttyS0 $SIZE 2>/dev/null
-  printf '\033]777;patos-linux;ready\007' > /dev/ttyS0
-  setsid -c /bin/bash -l < /dev/ttyS0 > /dev/ttyS0 2>&1
-  printf '\033]777;patos-linux;exit\007' > /dev/ttyS0
-  stty -F /dev/ttyS0 -echo 2>/dev/null; read -r SIZE < /dev/ttyS0; stty -F /dev/ttyS0 echo 2>/dev/null
-done
+# Four serial lines (ttyS0-3), so up to four Terminal tabs can each have a Linux shell at the same time. On each line: say
+# "up", wait for PatOS to send the tab's size (one line, not echoed), start bash, and when bash ends, write everything out
+# (PatOS saves Linux's files then) and say "exit"; then wait for the next tab.
+serve() {
+  T=/dev/$1; FIRST=1
+  while true; do
+    stty -F $T -echo 2>/dev/null
+    printf '\033]777;patos-linux;up\007' > $T
+    read -r SIZE < $T
+    stty -F $T $SIZE echo 2>/dev/null
+    [ $FIRST = 1 ] && cat /etc/motd > $T; FIRST=0
+    printf '\033]777;patos-linux;ready\007' > $T
+    setsid -c /bin/bash -l < $T > $T 2>&1
+    sync
+    printf '\033]777;patos-linux;exit\007' > $T
+  done
+}
+for p in ttyS1 ttyS2 ttyS3; do serve $p & done
+serve ttyS0
 '''
 INITRAMFS_INIT = r'''#!/bin/busybox sh
 /bin/busybox mkdir -p /proc /dev /newroot
@@ -130,8 +138,9 @@ def build():
     # parents before children (v86's fs2json walks the tar in order)
     names = sorted(entries, key=lambda n: (n.count('/'), n))
     # ---- v86's basefs: fs.json + flat/<hash>.bin ----
-    if os.path.exists(OUT): shutil.rmtree(OUT)
-    os.makedirs(os.path.join(OUT, 'flat'))
+    # (flat/ keeps the files of earlier builds: they are named by their content, and Linux files saved on a device may still
+    #  point at them after an update)
+    os.makedirs(os.path.join(OUT, 'flat'), exist_ok=True)
     S_IFLNK, S_IFREG, S_IFDIR = 0xA000, 0x8000, 0x4000
     root = []; by_path = {'': root}; total = 0; files = 0
     for n in names:

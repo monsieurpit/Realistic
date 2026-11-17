@@ -675,8 +675,8 @@
   alias('bash', 'sh'); alias('zsh', 'sh'); alias('patsh', 'sh');
 
   /* ================= Linux (js/term/linux.js) ================= */
-  def('linux', 'linux [--stop|--status|--mem N]', 'a real Linux shell (Alpine Linux, in your browser)', 'dev', async (ctx) => PatOS.patosLinux.run(ctx),
-    'Boots Alpine Linux 3.21 (x86) in your browser with v86 and gives this tab its shell: bash, apk, and the real Linux commands. exit comes back to PatOS; Linux keeps running in the background. For verified PatOS accounts.');
+  def('linux', 'linux [--stop|--status|--reset|--mem N]', 'a real Linux shell (Alpine Linux, in your browser)', 'dev', async (ctx) => PatOS.patosLinux.run(ctx),
+    'Boots Alpine Linux 3.21 (x86) in your browser with v86 and gives this tab its shell: bash, apk, and the real Linux commands. exit comes back to PatOS; Linux keeps running in the background. What you make or install in Linux stays on this device (linux --reset erases it). Up to 4 Terminal tabs can be in Linux at the same time.');
 
   /* ================= internet ================= */
   async function httpGet(ctx, url, init) {

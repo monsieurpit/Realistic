@@ -1,7 +1,7 @@
 [
   {
     "version": "4.3.0",
-    "beta": 4,
+    "beta": 5,
     "date": "2026-11-17",
     "title": {
       "en": "PatOS 4.3: Terminal",
@@ -17,8 +17,11 @@
         "Terminal: pasting or typing a command over several lines (a for loop, an if, a quote that continues) now waits with a > prompt until it is complete, then runs it as one command, like bash and zsh",
         "PatOS is smoother again: the desktop widgets' big shadow made the glass redraw on every frame of any animation since 4.2 beta 8 (moving across the Dock cost 7 times more); it's back to 4.2 beta 7's speed",
         "Terminal: pasting a long script now runs all of it (it stopped at the first blank line and left an empty prompt), and output that only changes colors no longer leaves a stray % mark",
-        "Linux in Terminal (verified accounts): type linux and the tab becomes a real Linux shell, Alpine Linux 3.21 with a real 6.12 kernel, running entirely in your browser (no server, nothing sent). exit comes back to PatOS and Linux keeps running, so linux again is instant; Ctrl+C, Tab and pasting work the Linux way",
-        "The first start downloads about 10 MB, then Linux works offline. For now its files last until linux --stop or until PatOS closes, and it has no internet yet (both are next)"
+        "Linux in Terminal: type linux and the tab becomes a real Linux shell, Alpine Linux 3.21 with a real 6.12 kernel, running entirely in your browser (no server, nothing sent). exit comes back to PatOS and Linux keeps running, so linux again is instant; Ctrl+C, Tab and pasting work the Linux way",
+        "The first start downloads about 10 MB, then Linux works offline. It has no internet yet (that's next)",
+        "Linux is now for everyone, and up to four Terminal tabs can each have their own Linux shell at the same time (one Linux, the same files)",
+        "Linux's files stay on your device: what you make or install is saved and comes back at the next start (linux --reset erases it)",
+        "Fixed: closing a tab that was in Linux made Linux say it was open in another tab; now the tab lets it go, and the next linux picks its shell up again"
       ],
       "fr": [
         "Fini Cloud Chrome : le vrai Chrome qui tournait sur le serveur de PatOS est retiré, alors le serveur utilise moins de mémoire et démarre plus vite. Patoogle affiche encore les sites par le proxy de PatOS, et les sites qui demandent une connexion s’ouvrent dans leur propre fenêtre",
@@ -29,8 +32,11 @@
         "Terminal : coller ou taper une commande sur plusieurs lignes (une boucle for, un if, un guillemet qui continue) attend maintenant avec une invite > qu’elle soit complète, puis l’exécute d’un coup, comme bash et zsh",
         "PatOS est de nouveau plus fluide : la grande ombre des widgets du bureau faisait redessiner le verre à chaque image de n’importe quelle animation depuis la 4.2 bêta 8 (passer sur le Dock coûtait 7 fois plus); c’est revenu à la vitesse de la 4.2 bêta 7",
         "Terminal : coller un long script l’exécute maintenant au complet (ça s’arrêtait à la première ligne vide et laissait une invite vide), et une sortie qui ne fait que changer les couleurs ne laisse plus de % de trop",
-        "Linux dans le Terminal (comptes vérifiés) : tape linux et l’onglet devient un vrai shell Linux, Alpine Linux 3.21 avec un vrai noyau 6.12, qui roule au complet dans ton navigateur (aucun serveur, rien n’est envoyé). exit revient à PatOS et Linux continue de rouler, alors linux encore une fois est instantané; Ctrl+C, Tab et coller marchent comme dans Linux",
-        "Le premier démarrage télécharge environ 10 Mo, puis Linux marche hors ligne. Pour l’instant, ses fichiers durent jusqu’à linux --stop ou jusqu’à la fermeture de PatOS, et il n’a pas encore Internet (les deux s’en viennent)"
+        "Linux dans le Terminal : tape linux et l’onglet devient un vrai shell Linux, Alpine Linux 3.21 avec un vrai noyau 6.12, qui roule au complet dans ton navigateur (aucun serveur, rien n’est envoyé). exit revient à PatOS et Linux continue de rouler, alors linux encore une fois est instantané; Ctrl+C, Tab et coller marchent comme dans Linux",
+        "Le premier démarrage télécharge environ 10 Mo, puis Linux marche hors ligne. Il n’a pas encore Internet (ça s’en vient)",
+        "Linux est maintenant pour tout le monde, et jusqu’à quatre onglets du Terminal peuvent avoir chacun leur shell Linux en même temps (un seul Linux, les mêmes fichiers)",
+        "Les fichiers de Linux restent sur ton appareil : ce que tu crées ou installes est sauvegardé et revient au prochain démarrage (linux --reset efface tout)",
+        "Corrigé : fermer un onglet qui était dans Linux faisait dire à Linux qu’il était ouvert dans un autre onglet; maintenant l’onglet le libère, et le prochain linux reprend son shell"
       ]
     }
   },

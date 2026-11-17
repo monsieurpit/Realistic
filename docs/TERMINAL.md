@@ -142,8 +142,9 @@ Tests:
 BusyBox. `exit` (or Ctrl+D) comes back to patsh, and Linux keeps running, so `linux` again is instant.
 
 **Commands**
-- `linux --stop` turns Linux off.
-- `linux --status` says whether it's running.
+- `linux --stop` turns Linux off; its files stay on the device.
+- `linux --reset` erases what you made or installed in Linux (it asks first).
+- `linux --status` says whether it's running, and how many tabs use it.
 - `linux --mem N` sets the memory for the next start (128–1024 MB, 256 by default).
 
 **How it works**
@@ -160,18 +161,22 @@ BusyBox. `exit` (or Ctrl+D) comes back to patsh, and Linux keeps running, so `li
 
 **Downloads:** the first start downloads about 10 MB from PatOS's own server (the kernel, the first stage, and the files Linux reads while starting). The service worker keeps them (`patos-data-linux`), so later starts work offline. It boots in a few seconds on a recent computer.
 
-**Who:** verified PatOS accounts (the badge), and PatOS's own system account. Everything runs on the device; no server runs Linux.
+**Who:** everyone. Everything runs on the device; no server runs Linux, and the only cost to PatOS's server is the first download.
+
+**Several tabs:** up to four Terminal tabs can each have a Linux shell at the same time, all in the same Linux. The Linux
+machine has four serial lines (ttyS0 to ttyS3), and `patos-init` keeps a shell ready on each. Closing a tab lets its line
+go: its shell keeps running, and the next `linux` picks it up where it was (Ctrl+L redraws its prompt).
 
 **For now**
-- Files written in Linux live in its memory: they last until `linux --stop` or until PatOS closes.
+- Linux's files stay on the device: the changed ones are saved in IndexedDB (`patos-linux`) when a shell comes back to PatOS, every minute, when PatOS goes to the background and before `linux --stop`. `linux --reset` erases them.
 - There's no network yet, so `apk add` doesn't work.
 - It's 32-bit x86, so x86-64 programs downloaded from the internet won't run. Programs from Alpine's packages, or compiled inside, will.
 
-Test: `test/browser/linux.test.js` (boot, real commands, Ctrl+C, exit and back, verified accounts only).
+Test: `test/browser/linux.test.js` (boot, real commands, Ctrl+C, exit and back, files kept across a full restart and erased by `--reset`, two tabs at once, a closed tab letting its line go).
 
 ## Coming next in 4.3
 - `nano` and `vi`, `less`, and a live `top`.
 - `git` for PatOS folders, and `pkg` for packages.
 - Pat in the Terminal: `pat explain`, and `# describe what you want`.
 - A download relay for `curl` and `wget`.
-- For Linux: files that stay (saved on this device), the internet (`apk add`, `curl`, `git clone`), and llama.cpp models running on the device.
+- For Linux: the internet (`apk add`, `curl`, `git clone`), and llama.cpp models running on the device.

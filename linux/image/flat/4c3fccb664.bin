@@ -1,0 +1,30 @@
+#!/bin/sh
+# PatOS Linux: PID 1. Mounts the usual file systems, then keeps a bash on the serial line that PatOS Terminal shows.
+# When bash exits (`exit` in Linux), PatOS is told (an escape sequence it watches for) and gets its own shell back; Linux keeps
+# running in the background until PatOS sends a line again (`linux` once more), so re-entering is instant.
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root TERM=xterm-256color LANG=C.UTF-8
+mount -t proc proc /proc 2>/dev/null; mount -t sysfs sysfs /sys 2>/dev/null; mount -t devtmpfs devtmpfs /dev 2>/dev/null
+mkdir -p /dev/pts /dev/shm; mount -t devpts devpts /dev/pts 2>/dev/null; mount -t tmpfs tmpfs /dev/shm 2>/dev/null
+mount -t tmpfs -o mode=1777 tmpfs /tmp 2>/dev/null; mount -t tmpfs tmpfs /run 2>/dev/null
+hostname -F /etc/hostname 2>/dev/null; ip link set lo up 2>/dev/null
+[ -x /etc/patos-boot.sh ] && /etc/patos-boot.sh
+cd /root
+# Four serial lines (ttyS0-3), so up to four Terminal tabs can each have a Linux shell at the same time. On each line: say
+# "up", wait for PatOS to send the tab's size (one line, not echoed), start bash, and when bash ends, write everything out
+# (PatOS saves Linux's files then) and say "exit"; then wait for the next tab.
+serve() {
+  T=/dev/$1; FIRST=1
+  while true; do
+    stty -F $T -echo 2>/dev/null
+    printf '\033]777;patos-linux;up\007' > $T
+    read -r SIZE < $T
+    stty -F $T $SIZE echo 2>/dev/null
+    [ $FIRST = 1 ] && cat /etc/motd > $T; FIRST=0
+    printf '\033]777;patos-linux;ready\007' > $T
+    setsid -c /bin/bash -l < $T > $T 2>&1
+    sync
+    printf '\033]777;patos-linux;exit\007' > $T
+  done
+}
+for p in ttyS1 ttyS2 ttyS3; do serve $p & done
+serve ttyS0

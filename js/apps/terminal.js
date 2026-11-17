@@ -75,7 +75,7 @@
           readLine: (prompt, o) => new Promise((res) => { reading = { res, secret: !!(o && o.secret) }; mode = 'input'; buf = ''; cur = 0; startPrompt(String(prompt || ''), () => { if (P.answers && P.answers.length) { const a = P.answers.shift(); buf = String(a); submit(); } else replay(); }); }),
           matrix: () => matrix(P),
           // a program that takes the whole terminal (Linux): every key goes to it until it lets go
-          raw: (fn) => { P.raw = fn; }, unraw: () => { P.raw = null; }
+          raw: (fn, onClose) => { P.raw = fn; P.rawClose = onClose || null; }, unraw: () => { P.raw = null; P.rawClose = null; }
         };
         const vars = Object.assign({ TERM: 'xterm-256color', LANG: (PatOS.lang === 'fr' ? 'fr_CA' : 'en_CA') + '.UTF-8', EDITOR: 'nano', PAGER: 'less', COLORTERM: 'truecolor' }, PatOS.store.get('termVars', {}));
         const aliases = Object.assign({ ll: 'ls -l', la: 'ls -A', l: 'ls -CF', '..': 'cd ..' }, PatOS.store.get('termAlias', {}));
@@ -276,7 +276,8 @@
         P.refit = () => { try { if (el.offsetWidth && el.offsetHeight) fit.fit(); } catch (e) {} };
         new ResizeObserver(PatOS.debounce(() => { const before = term.cols; P.refit(); if (term.cols !== before && mode !== 'running' && !P.closed) { const b = term.buffer.active; startAbs = Math.min(startAbs, b.baseY + b.cursorY); } }, 60)).observe(el);
         P.start = async () => { await P.ready; P.title = S.display(S.cwd); startPrompt(prompt()); };
-        P.dispose = () => { P.closed = true; try { S.interrupt(); } catch (e) {} if (P.matrixStop) P.matrixStop(); term.dispose(); };
+        P.dispose = () => { if (P.rawClose) { const f = P.rawClose; P.raw = null; P.rawClose = null; try { f(); } catch (e) {} } // (a program that had the tab (Linux) lets go of it)
+          P.closed = true; try { S.interrupt(); } catch (e) {} if (P.matrixStop) P.matrixStop(); term.dispose(); };
         P.text = () => { const b = term.buffer.active; const l = []; for (let i = 0; i < b.length; i++) { const r = b.getLine(i); if (r) l.push(r.translateToString(true)); } return l.join('\n').replace(/\n+$/, ''); };
         P.focus = () => term.focus();
         return P;

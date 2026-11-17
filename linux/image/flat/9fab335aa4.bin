@@ -1,0 +1,23 @@
+#!/bin/sh
+# PatOS Linux: PID 1. Mounts the usual file systems, then keeps a bash on the serial line that PatOS Terminal shows.
+# When bash exits (`exit` in Linux), PatOS is told (an escape sequence it watches for) and gets its own shell back; Linux keeps
+# running in the background until PatOS sends a line again (`linux` once more), so re-entering is instant.
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root TERM=xterm-256color LANG=C.UTF-8
+mount -t proc proc /proc 2>/dev/null; mount -t sysfs sysfs /sys 2>/dev/null; mount -t devtmpfs devtmpfs /dev 2>/dev/null
+mkdir -p /dev/pts /dev/shm; mount -t devpts devpts /dev/pts 2>/dev/null; mount -t tmpfs tmpfs /dev/shm 2>/dev/null
+mount -t tmpfs -o mode=1777 tmpfs /tmp 2>/dev/null; mount -t tmpfs tmpfs /run 2>/dev/null
+hostname -F /etc/hostname 2>/dev/null; ip link set lo up 2>/dev/null
+[ -x /etc/patos-boot.sh ] && /etc/patos-boot.sh
+cd /root
+# the terminal's size: from the kernel's command line the first time (patos.size=COLSxROWS), then from PatOS each time it
+# comes back (it sends "rows R cols C" as one line, not echoed)
+SIZE=$(sed -n 's/.*patos\.size=\([0-9]*\)x\([0-9]*\).*/rows \2 cols \1/p' /proc/cmdline)
+cat /etc/motd > /dev/ttyS0
+while true; do
+  [ -n "$SIZE" ] && stty -F /dev/ttyS0 $SIZE 2>/dev/null
+  printf '\033]777;patos-linux;ready\007' > /dev/ttyS0
+  setsid -c /bin/bash -l < /dev/ttyS0 > /dev/ttyS0 2>&1
+  sync  # (PatOS saves Linux's files when it gets the shell back: everything must be written first)
+  printf '\033]777;patos-linux;exit\007' > /dev/ttyS0
+  stty -F /dev/ttyS0 -echo 2>/dev/null; read -r SIZE < /dev/ttyS0; stty -F /dev/ttyS0 echo 2>/dev/null
+done

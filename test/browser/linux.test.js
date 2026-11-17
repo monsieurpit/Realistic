@@ -1,6 +1,6 @@
 /* PatOS Linux (4.3): `linux` in Terminal boots a real Alpine Linux in v86 and gives the pane its shell; exit comes back to
-   patsh and Linux keeps running, so `linux` again is instant. Ctrl+C reaches Linux (it's a real tty). Only verified PatOS
-   accounts may start it. (The first boot downloads about 10 MB from this test server and takes a few seconds.) */
+   patsh and Linux keeps running, so `linux` again is instant. Ctrl+C reaches Linux (it's a real tty). For everyone. Its files stay on the device (stop and start again), and linux --reset erases them. Up to four tabs can
+   be in Linux at once, and closing a tab lets its Linux shell go (the next tab picks it up). (The first boot downloads about 10 MB from this test server and takes a few seconds.) */
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -13,17 +13,9 @@ test.after(async () => { if (b) await b.close(); if (srv) srv.stop(); });
 const until = (page, re, ms) => page.waitForFunction((src) => new RegExp(src, 'm').test(window.__w.terminal.text()), re.source, { timeout: ms || 20000, polling: 200 })
   .catch(async (e) => { throw new Error('waited for ' + re + ', the terminal shows:\n' + (await page.evaluate(() => window.__w.terminal.text().split('\n').slice(-12).join('\n')))); });
 
-test('not for accounts that are not verified', { skip: skipNoBrowser }, async () => {
-  const page = await b.newPage(); const errors = await boot(page, srv.base, { fresh: true });
-  const out = await page.evaluate(async () => { const w = PatOS.launch('terminal'); await w.terminal.ready; return w.terminal.run('linux'); });
-  assert.match(out, /for verified PatOS accounts/);
-  assert.deepEqual(errors, []); await page.close();
-});
-
 test('linux boots Alpine, runs real commands, Ctrl+C reaches it, exit comes back and linux again is instant', { skip: skipNoBrowser, timeout: 240000 }, async () => {
   const page = await b.newPage({ viewport: { width: 1200, height: 800 } }); const errors = await boot(page, srv.base, { fresh: true });
   await page.evaluate(async () => {
-    PatOS.store.set('accountInfo', { uid: 'u-test', username: 'tester' }); PatOS.store.set('verifiedUids', ['u-test']);
     const w = PatOS.launch('terminal'); await w.terminal.ready; window.__w = w; await new Promise((r) => setTimeout(r, 300));
     w.terminal.key('linux\r');
   });
@@ -47,5 +39,39 @@ test('linux boots Alpine, runs real commands, Ctrl+C reaches it, exit comes back
   assert.ok(Date.now() - t0 < 15000, 'coming back is quick');
   const status = await page.evaluate(() => PatOS.patosLinux.state());
   assert.equal(status, 'on');
+  // files stay on this device: stop Linux completely, start it again (a full boot), the file is still there
+  await page.evaluate(() => window.__w.terminal.key('exit\r')); await until(page, /@patos ~ % $(?![\s\S])/);
+  await page.evaluate(() => window.__w.terminal.key('linux --stop\r')); await until(page, /its files are kept on this device/);
+  await page.evaluate(() => window.__w.terminal.key('linux\r')); await until(page, /^root@linux ~ # $(?![\s\S])/, 120000);
+  await page.evaluate(() => window.__w.terminal.key('cat /root/note\r')); await until(page, /^kept\n[\s\S]*root@linux ~ # $(?![\s\S])/);
+  // linux --reset erases them: the next boot is fresh
+  await page.evaluate(() => window.__w.terminal.key('exit\r')); await until(page, /@patos ~ % $(?![\s\S])/);
+  await page.evaluate(() => window.__w.terminal.key('linux --reset -y\r')); await until(page, /starts fresh next time/);
+  await page.evaluate(() => window.__w.terminal.key('linux\r')); await until(page, /^root@linux ~ # $(?![\s\S])/, 120000);
+  await page.evaluate(() => window.__w.terminal.key('cat /root/note\r')); await until(page, /No such file or directory/);
+  assert.deepEqual(errors, []); await page.close();
+});
+
+test('two tabs in Linux at once (each its own line), and closing a tab lets its Linux shell go', { skip: skipNoBrowser, timeout: 240000 }, async () => {
+  const page = await b.newPage({ viewport: { width: 1200, height: 800 } }); const errors = await boot(page, srv.base, { fresh: true });
+  await page.evaluate(async () => { const w = PatOS.launch('terminal'); await w.terminal.ready; window.__w = w; await new Promise((r) => setTimeout(r, 300)); w.terminal.key('linux\r'); });
+  await until(page, /^root@linux ~ # $(?![\s\S])/, 180000);
+  await page.evaluate(() => window.__w.terminal.key('tty\r')); await until(page, /^\/dev\/ttyS\d$/);
+  const first = (await page.evaluate(() => window.__w.terminal.text())).match(/\/dev\/ttyS\d/)[0];
+  // a second tab: Linux there too, on another line
+  await page.evaluate(async () => { window.__w._term.newTab(); await new Promise((r) => setTimeout(r, 600)); window.__w.terminal.key('linux\r'); });
+  await until(page, /^root@linux ~ # $(?![\s\S])/);
+  await page.evaluate(() => window.__w.terminal.key('tty\r')); await until(page, /^\/dev\/ttyS\d$/);
+  const second = (await page.evaluate(() => window.__w.terminal.text())).match(/\/dev\/ttyS\d/)[0];
+  assert.notEqual(first, second, 'each tab has its own line');
+  assert.equal(await page.evaluate(() => window.__w.terminal.tabs()), 2);
+  // close that tab while it is in Linux; a new tab's linux works (it is not "open in another tab") and picks the shell up
+  await page.evaluate(() => window.__w._term.closeActive()); await page.waitForTimeout(400);
+  assert.equal(await page.evaluate(() => PatOS.patosLinux.lines().filter((l) => l.open).length), 1, 'the closed tab let its line go');
+  await page.evaluate(async () => { window.__w._term.newTab(); await new Promise((r) => setTimeout(r, 600)); window.__w.terminal.key('linux\r'); });
+  await until(page, /root@linux ~ # $(?![\s\S])/);
+  assert.doesNotMatch(await page.evaluate(() => window.__w.terminal.text()), /already open/);
+  await page.evaluate(() => window.__w.terminal.key('tty\r')); await until(page, /^\/dev\/ttyS\d$/);
+  assert.equal((await page.evaluate(() => window.__w.terminal.text())).match(/\/dev\/ttyS\d/)[0], second, 'the shell of the closed tab was picked up');
   assert.deepEqual(errors, []); await page.close();
 });
