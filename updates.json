@@ -1,7 +1,7 @@
 [
   {
     "version": "4.3.0",
-    "beta": 9,
+    "beta": 10,
     "date": "2026-11-17",
     "title": {
       "en": "PatOS 4.3: Terminal",
@@ -29,7 +29,8 @@
         "AI in Linux: ollama run llama3.2:1b, llama-cli and llama-server work, with real llama.cpp running on your device (not in a server), even without internet for Linux. Models come from Hugging Face (smollm2, qwen2.5, qwen3, llama3.2, gemma3, or any GGUF), and ones too big for your device are refused instead of crashing",
         "Linux: big installs (apk add git cmake make g++) no longer break: Linux's files are now saved a little at a time instead of all at once every minute, a dropped connection comes back by itself (downloads that were cut fail right away instead of hanging), and PatOS's server holds back data Linux can't take yet. linux --net says whether the internet works and why not",
         "Linux: apt install works (it uses apk, Alpine's package manager), and so does sudo",
-        "Terminal: sudo hack"
+        "Terminal: sudo hack",
+        "Terminal: sudo hack find, Operation Northern Trace, a 12-minute digital-forensics investigation of a fictional case: a Chromebook, an Outlook audit history, a 13:51 email, tokens, device fingerprints, network metadata, and a map of northern Québec City at the end"
       ],
       "fr": [
         "Fini Cloud Chrome : le vrai Chrome qui tournait sur le serveur de PatOS est retiré, alors le serveur utilise moins de mémoire et démarre plus vite. Patoogle affiche encore les sites par le proxy de PatOS, et les sites qui demandent une connexion s’ouvrent dans leur propre fenêtre",
@@ -52,7 +53,8 @@
         "L’IA dans Linux : ollama run llama3.2:1b, llama-cli et llama-server marchent, avec le vrai llama.cpp qui roule sur ton appareil (pas sur un serveur), même sans Internet pour Linux. Les modèles viennent de Hugging Face (smollm2, qwen2.5, qwen3, llama3.2, gemma3, ou n’importe quel GGUF), et ceux trop gros pour ton appareil sont refusés au lieu de tout planter",
         "Linux : les grosses installations (apk add git cmake make g++) ne cassent plus : les fichiers de Linux sont maintenant sauvegardés petit à petit au lieu de tout d’un coup chaque minute, une connexion coupée revient toute seule (les téléchargements coupés échouent tout de suite au lieu de figer), et le serveur de PatOS retient ce que Linux ne peut pas encore prendre. linux --net dit si Internet marche et sinon pourquoi",
         "Linux : apt install marche (il utilise apk, le gestionnaire de paquets d’Alpine), et sudo aussi",
-        "Terminal : sudo hack"
+        "Terminal : sudo hack",
+        "Terminal : sudo hack find, l’opération Northern Trace, une enquête de forensique numérique de 12 minutes sur un cas fictif : un Chromebook, un historique d’audit Outlook, un courriel de 13 h 51, des jetons, des empreintes d’appareils, des métadonnées réseau, et une carte du nord de la ville de Québec à la fin"
       ]
     }
   },

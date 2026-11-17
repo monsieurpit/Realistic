@@ -209,6 +209,20 @@ set): `js/term/linux.js` answers connections to 192.168.86.1 itself, so this wor
 warnings, a second Terminal window cracking a token over a matrix rain, then a HACKED screen). Everything in it is made up
 and nothing touches a network; the legal notice says so. Needs root (`sudo`). Test: `test/browser/terminal-hack.test.js`.
 
+## `sudo hack find` (Operation Northern Trace)
+`js/term/forensics.js` (lazy, `PatOS.patshForensics`): a ~12-minute digital-forensics walkthrough of a fictional case (an
+email sent at 13:51 from Louka's school account to the mathematics teacher while Louka's Chromebook was asleep), in 12 phases:
+console, subsystems, the Chromebook, the Outlook archive, the audit log (650+ records in passes), token metadata, device
+fingerprints (→ a MacBook Pro M4), network metadata (→ a fictional IP), timeline, correlation, the report, and a stylized
+map of northern Québec City with a randomly placed marker. A status bar (phase, records, live elapsed time) stays at the
+bottom with a scroll region; Ctrl+C stops it and gives the Terminal back.
+- `makeCase(seed)` builds the case as plain data: the story is fixed, every identifier is generated; IPs only from the
+  documentation ranges (RFC 5737), hosts in `.example`, tokens `DUMMY-xxxx-****-xxxx`, no message body anywhere.
+- `play(io, {speed, signal})` paces it (quick lines and analysis pauses are scaled apart: `paceShort`, `paceLong`).
+- It never uses the network, storage or devices; a discreet line says it's a fictional local training case.
+- Tests: `test/unit/forensics.test.js` (story, nothing real, map marker inside the drawing, 10-12 min scheduled, Ctrl+C) and
+  `test/browser/terminal-forensics.test.js` (real Terminal, end screen, no network request traced to it, Ctrl+C).
+
 ## Editors and the pager (`nano`, `vi`, `less`)
 `js/term/editors.js` (lazy, `PatOS.patshEditors`) has three full-screen programs. They take the pane through the raw mode
 (`io.raw(keys, onClose, onResize)`), draw on the alternate screen, and read and write through patsh's file system.
