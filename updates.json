@@ -1,7 +1,7 @@
 [
   {
     "version": "4.3.0",
-    "beta": 1,
+    "beta": 2,
     "date": "2026-11-17",
     "title": {
       "en": "PatOS 4.3: Terminal",
@@ -13,14 +13,18 @@
         "A brand-new Terminal: a real terminal (xterm.js) with a real shell, patsh 2, that behaves like bash and zsh: quotes, globs like *.txt, $(…), pipes that stream, redirects, if/for/while/case, functions, scripts (./script.sh, curl … | sh), exit codes, background jobs and Ctrl+C",
         "Over 100 commands with their real flags: ls -lah, grep -rn, find -exec, sed, awk, sort -k, jq, sha256sum, curl -o, wget and more, each with a man page",
         "Tabs (Alt+T) and split panes (Alt+D), themes (PatOS Dark and Light, Solarized, Dracula, Nord, Matrix), a Liquid Glass background, and editing like zsh: suggestions from your history, Tab completion, Ctrl+R search, and colors that show if a command exists",
-        "Your PatOS files are your home folder (/Users/you), /tmp lives in memory, and rm still moves things to the Trash"
+        "Your PatOS files are your home folder (/Users/you), /tmp lives in memory, and rm still moves things to the Trash",
+        "Terminal: pasting or typing a command over several lines (a for loop, an if, a quote that continues) now waits with a > prompt until it is complete, then runs it as one command, like bash and zsh",
+        "PatOS is smoother again: the desktop widgets' big shadow made the glass redraw on every frame of any animation since 4.2 beta 8 (moving across the Dock cost 7 times more); it's back to 4.2 beta 7's speed"
       ],
       "fr": [
         "Fini Cloud Chrome : le vrai Chrome qui tournait sur le serveur de PatOS est retiré, alors le serveur utilise moins de mémoire et démarre plus vite. Patoogle affiche encore les sites par le proxy de PatOS, et les sites qui demandent une connexion s’ouvrent dans leur propre fenêtre",
         "Un tout nouveau Terminal : un vrai terminal (xterm.js) avec un vrai shell, patsh 2, qui se comporte comme bash et zsh : guillemets, motifs comme *.txt, $(…), tubes qui coulent en continu, redirections, if/for/while/case, fonctions, scripts (./script.sh, curl … | sh), codes de sortie, tâches en arrière-plan et Ctrl+C",
         "Plus de 100 commandes avec leurs vraies options : ls -lah, grep -rn, find -exec, sed, awk, sort -k, jq, sha256sum, curl -o, wget et plus, chacune avec sa page man",
         "Des onglets (Alt+T) et des volets divisés (Alt+D), des thèmes (PatOS sombre et clair, Solarized, Dracula, Nord, Matrix), un fond Liquid Glass, et une édition comme zsh : suggestions tirées de ton historique, complétion avec Tab, recherche Ctrl+R, et des couleurs qui montrent si une commande existe",
-        "Tes fichiers PatOS sont ton dossier personnel (/Users/toi), /tmp vit en mémoire, et rm met encore les choses à la Corbeille"
+        "Tes fichiers PatOS sont ton dossier personnel (/Users/toi), /tmp vit en mémoire, et rm met encore les choses à la Corbeille",
+        "Terminal : coller ou taper une commande sur plusieurs lignes (une boucle for, un if, un guillemet qui continue) attend maintenant avec une invite > qu’elle soit complète, puis l’exécute d’un coup, comme bash et zsh",
+        "PatOS est de nouveau plus fluide : la grande ombre des widgets du bureau faisait redessiner le verre à chaque image de n’importe quelle animation depuis la 4.2 bêta 8 (passer sur le Dock coûtait 7 fois plus); c’est revenu à la vitesse de la 4.2 bêta 7"
       ]
     }
   },

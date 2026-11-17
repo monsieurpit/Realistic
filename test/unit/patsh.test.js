@@ -98,3 +98,13 @@ test('patsh: sha256sum and md5sum match the real ones', async () => {
   assert.equal((await run('sha256sum Documents/a.txt')).out, crypto.createHash('sha256').update(t).digest('hex') + '  Documents/a.txt\n');
   assert.equal((await run('md5sum Documents/a.txt')).out, crypto.createHash('md5').update(t).digest('hex') + '  Documents/a.txt\n');
 });
+test('patsh: unfinished input (an open do/then/{/quote/$(/here-document or a trailing |) asks for more lines; finished or wrong input does not', () => {
+  const I = PatOS.patsh.incomplete;
+  for (const s of ['for i in 1 2 3; do', 'for i in 1; do\n  if [ 1 ]; then', 'echo "abc', 'echo $(ls', 'echo a |', 'echo a &&', 'cat <<EOF\nhi', 'f() {', 'echo a\\', '[[ a == b', 'case x in', 'while true', '(cd /tmp']) assert.equal(I(s), true, JSON.stringify(s));
+  for (const s of ['for i in 1; do\n echo a\ndone', 'cat <<EOF\nhi\nEOF', 'if true; then echo a; fi', 'echo )', 'else', 'fi', 'echo done', '', 'echo "a\nb"']) assert.equal(I(s), false, JSON.stringify(s));
+});
+test('patsh: a pasted multi-line loop runs as one command', async () => {
+  const { run } = shell();
+  const { out } = await run('for i in 1 2 3 4 5; do\n  if [ "$i" -eq 3 ]; then\n    echo "Found the magic number: $i"\n  else\n    echo "Checking $i..."\n  fi\ndone');
+  assert.equal(out, 'Checking 1...\nChecking 2...\nFound the magic number: 3\nChecking 4...\nChecking 5...\n');
+});

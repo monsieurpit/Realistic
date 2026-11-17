@@ -67,7 +67,7 @@
         const out = (s) => { s = String(s); if (!s) return; gen++; lastNL = s.endsWith('\n'); term.write(s.replace(/\r?\n/g, '\r\n')); if (P.capture) P.capture.push(s); };
         const ufs = PatOS.patsh.unixFS(PatOS.fs, { home: HOME, commands: () => PatOS.patshCommands });
         // the line editor's state
-        let gen = 0, buf = '', cur = 0, hi = hist.length, saved = '', promptStr = '', promptLen = 0, startAbs = 0, mode = 'idle', reading = null, tabCount = 0, search = null, typeahead = '';
+        let gen = 0, pending = '', buf = '', cur = 0, hi = hist.length, saved = '', promptStr = '', promptLen = 0, startAbs = 0, mode = 'idle', reading = null, tabCount = 0, search = null, typeahead = '';
         const io = {
           write: out, writeErr: out, cols: () => term.cols, rows: () => term.rows,
           clear: () => { term.clear(); term.write('\x1b[H\x1b[2J'); },
@@ -100,7 +100,7 @@
           const b = term.buffer.active; startAbs = b.baseY + b.cursorY; render();
         }
         const highlight = (s) => {
-          if (mode !== 'idle' || !s) return s;
+          if ((mode !== 'idle' && mode !== 'cont') || !s) return s;
           const m = /^(\s*)(\S+)([\s\S]*)$/.exec(s); if (!m) return s;
           const word = m[2]; const isAssign = /^\w+=/.test(word);
           const ok = isAssign || S.isCommand(word) || /^\.?\.?\//.test(word) && !!ufs.stat(S.resolve(word));
@@ -132,7 +132,13 @@
           term.write((up > 0 ? '\x1b[' + up + 'A' : '') + '\r\x1b[J' + promptStr + (reading && reading.secret ? '' : highlight(wasSearch ? buf : line)) + '\r\n');
           lastNL = true;
           if (mode === 'input') { const r = reading; reading = null; mode = 'running'; buf = ''; cur = 0; r.res(line); return; }
-          execute(wasSearch ? buf : line);
+          const text = (pending ? pending + '\n' : '') + (wasSearch ? buf : line);
+          if (PatOS.patsh.incomplete(text)) { // (an open do/then/{/quote/$( or a trailing |: more lines are coming)
+            pending = text; mode = 'cont'; buf = ''; cur = 0; startPrompt('\x1b[90m>\x1b[0m ');
+            if (typeahead) { const t = typeahead; typeahead = ''; onData(t); }
+            return;
+          }
+          pending = ''; mode = 'idle'; execute(text);
         }
         async function execute(line) {
           buf = ''; cur = 0; tabCount = 0;
@@ -208,8 +214,8 @@
             case '\x1b[3~': if (cur < buf.length) setBuf(buf.slice(0, cur) + buf.slice(cur + 1), cur); return;
             case '\x1b[D': if (cur > 0) { cur--; render(); } return;
             case '\x1b[C': if (cur < buf.length) { cur++; render(); } else { const s = suggestion(); if (s) setBuf(buf + s); } return;
-            case '\x1b[A': case '\x10': if (mode === 'idle' && hi > 0) { if (hi === hist.length) saved = buf; hi--; setBuf(hist[hi]); } return;
-            case '\x1b[B': case '\x0e': if (mode === 'idle' && hi < hist.length) { hi++; setBuf(hi === hist.length ? saved : hist[hi]); } return;
+            case '\x1b[A': case '\x10': if (mode === 'idle' && hi > 0) { if (hi === hist.length) saved = buf; hi--; setBuf(oneLine(hist[hi])); } return;
+            case '\x1b[B': case '\x0e': if (mode === 'idle' && hi < hist.length) { hi++; setBuf(hi === hist.length ? saved : oneLine(hist[hi])); } return;
             case '\x1b[H': case '\x1bOH': case '\x01': cur = 0; render(); return;
             case '\x1b[F': case '\x1bOF': case '\x05': if (cur === buf.length) { const s = suggestion(); if (s) { setBuf(buf + s); return; } } cur = buf.length; render(); return;
             case '\x0b': setBuf(buf.slice(0, cur), cur); return;
@@ -219,11 +225,11 @@
             case '\x1bf': case '\x1b[1;3C': case '\x1b[1;5C': cur = wordRight(); render(); return;
             case '\x1b\x7f': { const i = wordLeft(); setBuf(buf.slice(0, i) + buf.slice(cur), i); return; }
             case '\x0c': term.clear(); term.write('\x1b[H\x1b[2J'); startAbs = 0; { const b = term.buffer.active; startAbs = b.baseY + b.cursorY; } render(); return;
-            case '\x03': if (mode === 'input') { const r = reading; reading = null; mode = 'running'; term.write('^C\r\n'); S.interrupt(); r.res(null); return; } term.write('^C\r\n'); buf = ''; cur = 0; hi = hist.length; startPrompt(prompt()); return;
-            case '\x04': if (mode === 'input' && !buf) { const r = reading; reading = null; mode = 'running'; term.write('\r\n'); r.res(null); return; } if (!buf) { term.write('\r\n'); closePane(P); return; } if (cur < buf.length) setBuf(buf.slice(0, cur) + buf.slice(cur + 1), cur); return;
+            case '\x03': if (mode === 'cont') { pending = ''; mode = 'idle'; } if (mode === 'input') { const r = reading; reading = null; mode = 'running'; term.write('^C\r\n'); S.interrupt(); r.res(null); return; } term.write('^C\r\n'); buf = ''; cur = 0; hi = hist.length; startPrompt(prompt()); return;
+            case '\x04': if (mode === 'cont' && !buf) { term.write('\r\n'); out('patsh: syntax error: unexpected end of file\n'); pending = ''; mode = 'idle'; S.status = 2; startPrompt(prompt()); return; } if (mode === 'input' && !buf) { const r = reading; reading = null; mode = 'running'; term.write('\r\n'); r.res(null); return; } if (!buf) { term.write('\r\n'); closePane(P); return; } if (cur < buf.length) setBuf(buf.slice(0, cur) + buf.slice(cur + 1), cur); return;
             case '\x12': if (mode === 'idle') { search = { q: '', match: '', at: hist.length }; render(); } return;
             case '\t': {
-              if (mode !== 'idle') return; const r = complete(buf, cur); tabCount++;
+              if (mode !== 'idle' && mode !== 'cont') return; const r = complete(buf, cur); tabCount++;
               if (r.list.length) { if (tabCount >= 2 || r.list.length <= 40) showList(r.list); } else { buf = r.text; cur = r.pos; render(); }
               return;
             }
@@ -240,6 +246,8 @@
           const clean = text.replace(/[\x00-\x1f]/g, ''); if (!clean) return;
           setBuf(buf.slice(0, cur) + clean + buf.slice(cur), cur + clean.length);
         }
+        // a command typed on several lines, as one line (newlines after do/then/else/{/|/&&/; are just spaces, the others are ;)
+        function oneLine(c) { if (!c.includes('\n') || /<</.test(c)) return c; const L = c.split('\n').map((x) => x.trim()).filter(Boolean); let o = L[0] || ''; for (let i = 1; i < L.length; i++) o += (/(\bdo|\bthen|\belse|\{|\||&&|;|\(|\bin)$/.test(o) || /^(\)|;;)/.test(L[i]) ? ' ' : '; ') + L[i]; return o; }
         function findHist(q, from) { for (let i = Math.min(from, hist.length - 1); i >= 0; i--) if (hist[i].includes(q)) { search.match = hist[i]; search.at = i; return; } if (!q) search.match = ''; }
         term.onData(onData);
         P.onData = onData;

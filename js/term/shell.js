@@ -55,7 +55,7 @@
   /* ---------------- the lexer ---------------- */
   const OPS = ['2>&1', '2>>', '&&', '||', ';;', '>>', '<<-', '<<', '&>', '>&', '2>', '|', '&', ';', '(', ')', '<', '>'];
   function lex(src) {
-    const toks = []; let i = 0; const n = src.length; const heredocs = [];
+    const toks = []; let i = 0; const n = src.length; const heredocs = []; const open = () => { toks.open = true; };
     const readHeredocs = () => {
       while (heredocs.length) {
         const h = heredocs.shift(); const lines = [];
@@ -64,9 +64,10 @@
           let j = src.indexOf('\n', i); if (j < 0) j = n;
           let line = src.slice(i, j); i = j + 1;
           if (h.strip) line = line.replace(/^\t+/, '');
-          if (line === h.delim) break;
+          if (line === h.delim) { h.closed = true; break; }
           lines.push(line);
         }
+        if (!h.closed) open();
         h.tok.body = lines.join('\n') + (lines.length ? '\n' : '');
       }
     };
@@ -80,6 +81,7 @@
       if (src.startsWith('[[', i) && /[\s]/.test(src[i + 2] || ' ')) {
         let j = i + 2, q = null;
         for (; j < n; j++) { const d = src[j]; if (q) { if (d === q) q = null; else if (d === '\\') j++; continue; } if (d === '"' || d === "'") { q = d; continue; } if (src.startsWith(']]', j) && /[\s;&|)]|$/.test(src[j + 2] || '')) break; }
+        if (j >= n) open();
         toks.push({ w: src.slice(i, j + 2), dtest: true }); i = j + 2; continue;
       }
       let op = null;
@@ -100,16 +102,17 @@
       const skipQuoted = (k) => { // k at the opening ' or " or `; returns the index after the closing one
         const q = src[k]; k++;
         while (k < n && src[k] !== q) { if (src[k] === '\\' && q !== "'") k++; else if (q === '"' && src[k] === '$' && src[k + 1] === '(') { k = skipParen(k + 1); continue; } k++; }
+        if (k >= n) open();
         return k + 1;
       };
       const skipParen = (k) => { // k at "("; returns the index after the matching ")"
         let depth = 0;
         for (; k < n; k++) { const d = src[k]; if (d === "'" || d === '"' || d === '`') { k = skipQuoted(k) - 1; continue; } if (d === '\\') { k++; continue; } if (d === '(') depth++; else if (d === ')') { depth--; if (!depth) return k + 1; } }
-        return n;
+        open(); return n;
       };
       while (j < n) {
         const d = src[j];
-        if (d === '\\') { j += 2; continue; }
+        if (d === '\\') { if (j + 1 >= n) open(); j += 2; continue; }
         if (d === "'" || d === '"' || d === '`') { j = skipQuoted(j); continue; }
         if (d === '$' && src[j + 1] === '(') { j = skipParen(j + 1); continue; }
         if (d === '$' && src[j + 1] === '{') { const k = src.indexOf('}', j); j = k < 0 ? n : k + 1; continue; }
@@ -125,14 +128,14 @@
   /* ---------------- the parser ---------------- */
   const RESERVED = new Set(['if', 'then', 'elif', 'else', 'fi', 'while', 'until', 'do', 'done', 'for', 'in', 'case', 'esac', '{', '}', '!', 'function']);
   const STOP = new Set(['then', 'elif', 'else', 'fi', 'do', 'done', 'esac', '}']);
-  class SyntaxErr extends Error {}
+  class SyntaxErr extends Error { constructor(m, eof) { super(m); this.eof = !!eof; } } // (eof: the text just isn't finished yet, like an open "do")
   function parse(src) {
     const t = lex(src); let p = 0;
     const peek = () => t[p], next = () => t[p++];
     const isOp = (o) => t[p] && t[p].op === o;
     const isWord = (w) => t[p] && t[p].w === w && !t[p].heredoc;
     const skipNL = () => { while (t[p] && (t[p].op === '\n')) p++; };
-    const expectWord = (w) => { skipNL(); if (!isWord(w)) throw new SyntaxErr("syntax error: expected '" + w + "'" + (t[p] ? " near '" + (t[p].w || t[p].op) + "'" : ' at the end')); p++; };
+    const expectWord = (w) => { skipNL(); if (!isWord(w)) throw new SyntaxErr("syntax error: expected '" + w + "'" + (t[p] ? " near '" + (t[p].w || t[p].op) + "'" : ' at the end'), !t[p]); p++; };
     function list(stops) {
       const items = []; skipNL();
       while (p < t.length) {
@@ -162,13 +165,13 @@
         if (k.op === '2>&1') { node.redirs.push({ op: '2>&1' }); continue; }
         if (k.op === '>&') { const w = next(); node.redirs.push({ op: '>&', target: w && w.w }); continue; }
         if (k.op === '<<' || k.op === '<<-') { const w = next(); node.redirs.push({ op: '<<', body: w.body, quoted: w.quoted }); continue; }
-        const w = next(); if (!w || !w.w) throw new SyntaxErr("syntax error near '" + k.op + "'");
+        const w = next(); if (!w || !w.w) throw new SyntaxErr("syntax error near '" + k.op + "'", !w);
         node.redirs.push({ op: k.op, target: w.w });
       }
       return node;
     }
     function command() {
-      skipNL(); const k = peek(); if (!k) throw new SyntaxErr('syntax error: unexpected end');
+      skipNL(); const k = peek(); if (!k) throw new SyntaxErr('syntax error: unexpected end', true);
       if (k.op === '(') {
         p++;
         if (isOp('(')) { // (( arithmetic ))
@@ -176,7 +179,7 @@
           while (p < t.length) { const x = next(); if (x.op === ')' && !depth) { if (isOp(')')) p++; break; } if (x.op === '(') depth++; if (x.op === ')') depth--; expr += (x.w || x.op) + ' '; }
           return redirs({ type: 'arith', expr });
         }
-        const body = list(); if (!isOp(')')) throw new SyntaxErr("syntax error: expected ')'"); p++; return redirs({ type: 'subshell', body });
+        const body = list(); if (!isOp(')')) throw new SyntaxErr("syntax error: expected ')'", p >= t.length); p++; return redirs({ type: 'subshell', body });
       }
       if (k.op) throw new SyntaxErr("syntax error near unexpected token '" + (k.op === '\n' ? 'newline' : k.op) + "'");
       const w = k.w;
@@ -944,6 +947,8 @@
     return F;
   }
 
-  const api = { createSession, unixFS, parse, lex, globRe, braces, Pipe, reader, Interrupt, version: '2.0' };
+  /* is this text an unfinished command (an open do/then/{/quote/$( or a trailing |)? The terminal then asks for more lines */
+  function incomplete(src) { try { if (lex(src).open) return true; parse(src); return false; } catch (e) { return !!(e && e.eof); } }
+  const api = { createSession, unixFS, parse, lex, incomplete, globRe, braces, Pipe, reader, Interrupt, version: '2.0' };
   G.patsh = api;
 })(typeof PatOS !== 'undefined' ? PatOS : module.exports);
