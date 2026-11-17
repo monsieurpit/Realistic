@@ -27,7 +27,7 @@ const PRIVATE_DIRS = new Set(['test', 'node_modules', 'data', 'sync-data', 'vend
 const PRIVATE = new Set(['server.js', 'linux-net.js', 'yt.js', 'services.js', 'http-util.js', 'sync-server.js', 'apps-server.js', 'link-server.js', 'admin-server.js', 'pat-relay.js', 'update-manager.js', 'apprequests.html', 'firestore.rules', 'firebase.json', 'package.json', 'package-lock.json', 'build.js', 'updates.json']);
 // the same for every version, so they are not copied into releases/<version>/: the service worker itself (it must never differ
 // between versions, or the browser would swap versions by itself), the PDF tools and the single-file builds
-const SHARED = (rel) => rel === 'sw.js' || rel.startsWith('vendor/pdf/') || rel.startsWith('dist/') || rel.startsWith('linux/') || rel.startsWith('vendor/v86/'); // (4.3: Linux's image and v86 are big and the same for every version: one copy, never frozen per version)
+const SHARED = (rel) => rel === 'sw.js' || rel.startsWith('vendor/pdf/') || rel.startsWith('dist/') || rel.startsWith('linux/') || rel.startsWith('vendor/v86/') || rel.startsWith('vendor/wllama/'); // (4.3: Linux's image and v86 are big and the same for every version: one copy, never frozen per version)
 const FIXED_ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'assets/icon.svg', 'assets/icon-180.png', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-maskable-512.png'];
 
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');

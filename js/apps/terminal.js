@@ -399,7 +399,14 @@
         complete(text) { const p = activePane(); return p.complete(text, text.length).text; },
         text: () => { const p = activePane(); return p ? p.text() : ''; },
         panes: () => (curTab ? panesOf(curTab.root).length : 0), tabs: () => tabs.length,
-        key: (d) => { const p = activePane(); if (p) p.onData(d); }
+        key: (d) => { const p = activePane(); if (p) p.onData(d); },
+        // a program draws the whole window (keys are ignored); the window closes when fn's promise ends (used by `hack`)
+        async takeover(fn) {
+          await win.terminal.ready; const p = activePane(); await p.ready; p.raw = () => {};
+          const t = p.term; t.write('\x1b[?1049h\x1b[?25l\x1b[H\x1b[2J');
+          const io = { write: (s) => t.write(String(s).replace(/\r?\n/g, '\r\n')), cols: () => t.cols, rows: () => t.rows, title: (s) => { p.title = s; renderTabs(); } };
+          try { return await fn(io); } finally { win.close(); }
+        }
       };
       win.terminal.ready = loadXterm().then(() => { loading.remove(); applyLook(); newTab(args && (args.cwd || args.path) ? { cwd: String(args.cwd || args.path).startsWith('/System') ? String(args.cwd || args.path) : (HOME + String(args.cwd || args.path)).replace(/\/+$/, '') } : null); }).catch((e) => { loading.textContent = e.message; });
       win.on('focus', () => setTimeout(() => { const p = activePane(); if (p) p.focus(); }, 0));

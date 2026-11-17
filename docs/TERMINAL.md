@@ -183,6 +183,32 @@ go: its shell keeps running, and the next `linux` picks it up where it was (Ctrl
 
 Test: `test/browser/linux.test.js` (boot, real commands, Ctrl+C, exit and back, files kept across a full restart and erased by `--reset`, two tabs at once, a closed tab letting its line go; with `LINUX_NET_E2E=1`, `wget`, `apk add curl` and https through the relay) and `test/unit/linux-net.test.js` (tickets, private addresses and ports refused, the off switch).
 
+## Local AI in Linux (`ollama`, `llama-cli`, `llama-server`)
+Linux can't run llama.cpp fast itself (it's an emulated 32-bit PC), so PatOS runs it next to Linux: `js/term/llm.js` (lazy,
+`PatOS.patosLLM`) uses wllama (`vendor/wllama`, llama.cpp built for WebAssembly, MIT) and answers Ollama's and OpenAI's API.
+Linux reaches it at `http://192.168.86.1:11434` (`patos` and `ollama` in /etc/hosts; `OLLAMA_HOST` and `OPENAI_BASE_URL` are
+set): `js/term/linux.js` answers connections to 192.168.86.1 itself, so this works without an account or internet for Linux.
+- In Linux: `ollama run|pull|list|ps|rm|show`, `llama-cli -m <model> -p "…"` (or `-hf <user>/<repo>`), `llama-server`
+  (already running), and anything that speaks those APIs (curl, Python's `openai`). Script: `linux/ollama.sh` (bash `/dev/tcp`).
+- Models: `smollm2:135m|360m|1.7b`, `qwen2.5:0.5b|1.5b`, `qwen2.5-coder:0.5b`, `qwen3:0.6b|1.7b`, `llama3.2:1b|3b`, `gemma3:1b`,
+  any `hf.co/<user>/<repo>[:quant]` or `https://…/*.gguf`, and `pat` (Pat Intelligence, when it's on). Downloaded by the
+  browser straight from Hugging Face into its storage (OPFS); too big for the device's memory → refused with a reason.
+- Test: `LINUX_AI_E2E=1` in `test/browser/linux.test.js` (downloads a 145 MB model).
+
+## More in Linux
+- `apt`/`apt-get` pass the usual commands to `apk`; `sudo` runs the command (you're root). `linux --net` says whether the
+  internet works and why not.
+- The network: PatOS manages the relay's WebSocket itself. When it drops, connections in progress end at once (programs get an
+  error instead of hanging) and it reconnects with a fresh ticket. The relay pauses a site when the browser reads slower
+  (backpressure), so big downloads never pile up in the server's memory.
+- Saving: only the files changed since the last save are written (IndexedDB 'data', one entry per file, plus 'state' for
+  the files' details), so a 300 MB `apk add` is saved once.
+
+## `sudo hack`
+`js/term/hack.js` (lazy, `PatOS.patshHack`): an animation of about 3½ minutes (scans, GATT reads, a port scan, payloads,
+warnings, a second Terminal window cracking a token over a matrix rain, then a HACKED screen). Everything in it is made up
+and nothing touches a network; the legal notice says so. Needs root (`sudo`). Test: `test/browser/terminal-hack.test.js`.
+
 ## Editors and the pager (`nano`, `vi`, `less`)
 `js/term/editors.js` (lazy, `PatOS.patshEditors`) has three full-screen programs. They take the pane through the raw mode
 (`io.raw(keys, onClose, onResize)`), draw on the alternate screen, and read and write through patsh's file system.
@@ -199,4 +225,3 @@ Test: `test/browser/terminal-editors.test.js`.
 - `git` for PatOS folders, and `pkg` for packages.
 - Pat in the Terminal: `pat explain`, and `# describe what you want`.
 - A download relay for `curl` and `wget`.
-- For Linux: llama.cpp models running on the device.

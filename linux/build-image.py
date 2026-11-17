@@ -103,9 +103,37 @@ BASHRC = r'''# PatOS Linux
 PS1='\[\e[1;32m\]\u@linux\[\e[0m\] \[\e[1;34m\]\w\[\e[0m\] \$ '
 alias ls='ls --color=auto' ll='ls -l' la='ls -A'
 export EDITOR=vi PAGER=less
+export OLLAMA_HOST=http://192.168.86.1:11434 OPENAI_BASE_URL=http://192.168.86.1:11434/v1 OPENAI_API_KEY=patos
+'''
+APT = r'''#!/bin/sh
+# apt, for people used to Debian and Ubuntu: Alpine's package manager is apk, and this passes the usual commands to it.
+cmd=$1; [ $# -gt 0 ] && shift
+y=""; set -- $(for a in "$@"; do case "$a" in -y|--yes|--assume-yes|-q|--quiet|--no-install-recommends) ;; *) printf '%s ' "$a" ;; esac; done)
+case "$cmd" in
+  update) exec apk update ;;
+  upgrade|full-upgrade|dist-upgrade) exec apk upgrade ;;
+  install) [ $# -eq 0 ] && { echo "apt install <package>…" >&2; exit 1; }; echo "(Alpine Linux: apk add $*)"; exec apk add "$@" ;;
+  remove|purge|autoremove) [ $# -eq 0 ] && exit 0; exec apk del "$@" ;;
+  search) exec apk search "$@" ;;
+  show|info|policy) exec apk info -a "$@" ;;
+  list) [ "$1" = "--installed" ] && exec apk info; exec apk list "$@" ;;
+  ''|-h|--help|help) echo "apt (PatOS Linux is Alpine Linux, whose package manager is apk):"; echo "  apt update | upgrade | install <pkg> | remove <pkg> | search <word> | show <pkg> | list --installed"; echo "Some Debian names differ on Alpine: build-essential is build-base, python3-pip is py3-pip." ;;
+  *) echo "apt: '$cmd' isn't known here; apk is Alpine's package manager (apk --help)" >&2; exit 1 ;;
+esac
+'''
+SUDO = r'''#!/bin/sh
+# sudo: you are already root in PatOS Linux, so it just runs the command (accepting sudo's usual options).
+while [ $# -gt 0 ]; do case "$1" in -E|-H|-S|-n|-k|-i|-s|--preserve-env|--preserve-env=*) shift ;; -u) shift 2 ;; --) shift; break ;; *) break ;; esac; done
+[ $# -eq 0 ] && exec /bin/bash -l
+exec "$@"
+'''
+HOSTS = '''127.0.0.1\tlocalhost linux
+::1\t\tlocalhost
+192.168.86.1\tpatos host.patos ollama
 '''
 MOTD = '''Welcome to Linux in PatOS: Alpine Linux 3.21 (x86, 32-bit), running in your browser.
-  apk add <package>   install software (nano, git, python3, gcc, curl...)
+  apk add <package>   install software (nano, git, python3, gcc, curl...; apt works too)
+  ollama run llama3.2:1b   AI models with llama.cpp, on this device (also llama-cli, llama-server)
   exit                back to PatOS's shell (Linux keeps running)
 '''
 
@@ -138,8 +166,11 @@ def build():
             for m in t.getmembers(): add(m, t.extractfile(m).read() if m.isfile() else None)
     for path, data, mode in [('sbin/patos-init', PATOS_INIT.encode(), 0o755), ('root/.bashrc', BASHRC.encode(), 0o644),
                              ('root/.bash_profile', b'[ -f ~/.bashrc ] && . ~/.bashrc\n', 0o644), ('etc/motd', MOTD.encode(), 0o644),
-                             ('etc/hostname', b'linux\n', 0o644)]:
+                             ('etc/hostname', b'linux\n', 0o644), ('etc/hosts', HOSTS.encode(), 0o644),
+                             ('usr/local/bin/ollama', open(os.path.join(HERE, 'ollama.sh'), 'rb').read(), 0o755),
+                             ('usr/local/bin/apt', APT.encode(), 0o755), ('usr/local/bin/apt-get', APT.encode(), 0o755), ('usr/local/bin/sudo', SUDO.encode(), 0o755)]:
         add(tarinfo(path, data, mode), data)
+    for ln in ['llama-cli', 'llama-server', 'llama']: add(tarinfo('usr/local/bin/' + ln, kind=tarfile.SYMTYPE, mode=0o777, link='ollama'), None)
     # bash as root's shell
     if 'etc/passwd' in entries:
         ti, data = entries['etc/passwd']; data = data.replace(b'root:x:0:0:root:/root:/bin/sh', b'root:x:0:0:root:/root:/bin/bash'); ti.size = len(data); entries['etc/passwd'] = (ti, data)

@@ -1,0 +1,4 @@
+Welcome to Linux in PatOS: Alpine Linux 3.21 (x86, 32-bit), running in your browser.
+  apk add <package>   install software (nano, git, python3, gcc, curl...; apt works too)
+  ollama run llama3.2:1b   AI models with llama.cpp, on this device (also llama-cli, llama-server)
+  exit                back to PatOS's shell (Linux keeps running)

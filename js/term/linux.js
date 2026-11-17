@@ -15,7 +15,7 @@
      goes to the background and before `linux --stop`, and put back before the next boot. `linux --reset` erases it. */
 (function (G) {
   'use strict';
-  const VER = '3.21.9-5'; // (bump when linux/image changes: the service worker keeps the files under their address with ?v=)
+  const VER = '3.21.9-6'; // (bump when linux/image changes: the service worker keeps the files under their address with ?v=)
   const IMG = 'linux/image/', LIB = 'vendor/v86/', LINES = 4;
   const MARK = /\x1b\]777;patos-linux;(up|ready|exit)\x07/;
   let vm = null, booting = null, state = 'off', mem = 256, saveTimer = null, lastSave = 0, saving = null;
@@ -25,16 +25,51 @@
   resetLines();
 
   /* ---------- Linux's files, kept on this device (IndexedDB) ---------- */
-  const db = () => new Promise((res, rej) => { const r = indexedDB.open('patos-linux', 1); r.onupgradeneeded = () => r.result.createObjectStore('state'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-  const idb = async (mode, fn) => { const d = await db(); try { return await new Promise((res, rej) => { const tx = d.transaction('state', mode); const st = tx.objectStore('state'); const r = fn(st); tx.oncomplete = () => res(r && r.result); tx.onerror = tx.onabort = () => rej(tx.error || new Error('storage')); }); } finally { d.close(); } };
-  const loadFiles = () => idb('readonly', (st) => st.get('fs')).catch(() => null);
-  // v86's file system as it stands: every file's details, and the contents of the files that changed (the image's own files stay
-  // referenced by their hash). (Lock regions and mounts aren't kept: a fresh boot has none.)
-  function snapshot() { const st = vm.fs9p.get_state(); return { ver: VER, at: Date.now(), state: [st[0].map((x) => { const s = x.get_state(); s[2] = []; return s; }), st[1], st[2], st[3], st[4]] }; }
+  // Two stores: 'state' holds every file's details ('fs2'), 'data' holds the contents of the files that changed, one entry per file
+  // (key: its inode number). Only the files changed since the last save are written, so a big `apk add` is saved once, not
+  // again every minute. (Before 4.3 beta 9 everything was one entry, 'fs', rewritten whole each time: it's moved over once.)
+  const db = () => new Promise((res, rej) => { const r = indexedDB.open('patos-linux', 2); r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('state')) d.createObjectStore('state'); if (!d.objectStoreNames.contains('data')) d.createObjectStore('data'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const idb = async (mode, fn) => { const d = await db(); try { return await new Promise((res, rej) => { const tx = d.transaction(['state', 'data'], mode); const r = fn(tx); tx.oncomplete = () => res(r && r.result); tx.onerror = tx.onabort = () => rej(tx.error || new Error('storage')); }); } finally { d.close(); } };
+  const loadFiles = () => idb('readonly', (tx) => {
+    const out = { meta: null, old: null, data: [] };
+    tx.objectStore('state').get('fs2').onsuccess = (e) => { out.meta = e.target.result || null; };
+    tx.objectStore('state').get('fs').onsuccess = (e) => { out.old = e.target.result || null; };
+    tx.objectStore('data').openCursor().onsuccess = (e) => { const c = e.target.result; if (c) { out.data.push([c.key, c.value]); c.continue(); } };
+    return { get result() { return out; } };
+  }).catch(() => null);
+  const dirty = new Set(); let allDirty = false;
+  // which files change: v86 writes every file's contents through set_data, and erases them with DeleteData
+  function track(fs) {
+    const sd = fs.set_data.bind(fs), dd = fs.DeleteData.bind(fs);
+    fs.set_data = (idx, buf) => { dirty.add(String(idx)); return sd(idx, buf); };
+    fs.DeleteData = (idx) => { dirty.add(String(idx)); return dd(idx); };
+  }
+  function restore(saved) {
+    if (!saved) return;
+    if (saved.meta) { const m = saved.meta; vm.fs9p.set_state([m.inodes, m.qid, saved.data, m.total, m.used]); }
+    else if (saved.old && saved.old.state) { vm.fs9p.set_state(saved.old.state); allDirty = true; } // (the old format: written again the new way)
+  }
   function save() {
     if (!vm || !vm.fs9p || state !== 'on') return Promise.resolve();
     if (saving) return saving;
-    saving = (async () => { try { const snap = snapshot(); await idb('readwrite', (st) => st.put(snap, 'fs')); lastSave = Date.now(); } catch (e) { console.warn('PatOS Linux: its files could not be saved', e); } finally { saving = null; } })();
+    saving = (async () => {
+      try {
+        const fs = vm.fs9p; const ids = allDirty ? Object.keys(fs.inodedata) : [...dirty]; dirty.clear(); const wasAll = allDirty; allDirty = false;
+        const meta = { ver: VER, at: Date.now(), inodes: fs.inodes.map((x) => { const s = x.get_state(); s[2] = []; return s; }), qid: fs.qidcounter.last_qidnumber, total: fs.total_size, used: fs.used_size };
+        try {
+          await idb('readwrite', (tx) => {
+            const st = tx.objectStore('state'), data = tx.objectStore('data');
+            if (wasAll) { data.clear(); st.delete('fs'); }
+            for (const id of ids) {
+              const ino = fs.inodes[id], buf = fs.inodedata[id];
+              if (buf && ino && !(ino.mode & 0x4000)) data.put(buf.byteLength > ino.size ? buf.slice(0, ino.size) : buf, id); else data.delete(id);
+            }
+            st.put(meta, 'fs2');
+          });
+        } catch (e) { ids.forEach((id) => dirty.add(id)); if (wasAll) allDirty = true; throw e; }
+        lastSave = Date.now();
+      } catch (e) { console.warn('PatOS Linux: its files could not be saved', e); } finally { saving = null; }
+    })();
     return saving;
   }
   if (typeof document !== 'undefined') {
@@ -78,11 +113,88 @@
     } catch (e) { return { note: 'Linux has no internet right now: PatOS’s server can’t be reached.' }; }
   }
   let netNote = '';
+
+  /* ---------- the network card ----------
+     Linux always has one. Its connections go to PatOS's relay over one WebSocket, which this file manages (instead of v86's):
+     when it drops, the connections in progress end right away (programs get an error instead of waiting forever), and it
+     reconnects with a fresh ticket, waiting a bit longer each time. Connections to 192.168.86.1 (the router, "patos" in
+     /etc/hosts) never leave the device: PatOS answers them itself (LOCAL: port → a small HTTP service). */
+  const ROUTER = '192.168.86.1';
+  const LOCAL = {
+    11434: (req, res) => { if (!PatOS.patosLLM) throw new Error('PatOS’s local AI could not load.'); return PatOS.patosLLM.handle(req, res); } // Ollama / OpenAI API (js/term/llm.js)
+  };
+  const net = { state: 'off', drops: 0, since: 0, why: '' };
+  function wireNet(firstUrl) {
+    const na = vm && vm.network_adapter; if (!na) return;
+    if (na.wispws) { na.wispws.onclose = null; na.wispws.onmessage = null; try { na.wispws.close(); } catch (e) {} na.wispws = null; }
+    na.register_ws = () => {};
+    const local = new Map(); let waiting = [], backoff = 1000, timer = 0;
+    const endAll = () => { for (const id of Object.keys(na.connections)) { if (id === '0') continue; const c = na.connections[id]; delete na.connections[id]; try { c.close_callback && c.close_callback(3); } catch (e) {} } na.connections[0] = { congestion: 0 }; na.congested_buffer.length = 0; };
+    const open = (url) => {
+      clearTimeout(timer);
+      if (!url || !vm) { net.state = 'off'; waiting.splice(0).forEach((f) => f(false)); return; }
+      const ws = new WebSocket(url.replace(/^wisp:/, 'ws:').replace(/^wisps:/, 'wss:')); ws.binaryType = 'arraybuffer'; na.wispws = ws; net.state = 'connecting';
+      ws.onopen = () => { net.state = 'on'; net.since = Date.now(); net.why = ''; backoff = 1000; waiting.splice(0).forEach((f) => f(true)); };
+      ws.onmessage = (e) => { try { na.process_incoming_wisp_frame(new Uint8Array(e.data)); } catch (x) {} };
+      ws.onclose = (e) => {
+        if (na.wispws !== ws) return; na.wispws = null; const was = net.state; net.state = 'reconnecting'; if (was === 'on') net.drops++;
+        net.why = e.code === 1006 ? 'the connection to PatOS’s server was cut' : 'PatOS’s server closed it (' + e.code + ')'; endAll(); waiting.splice(0).forEach((f) => f(false));
+        timer = setTimeout(async () => { const r = await relay(); netNote = r.note || ''; if (!r.url) { net.state = 'off'; net.why = r.note || ''; } open(r.url); }, backoff); backoff = Math.min(30000, backoff * 2);
+      };
+    };
+    const send = na.send_wisp_frame.bind(na);
+    na.send_wisp_frame = (f) => {
+      const L = local.get(f.stream_id);
+      if (L) { if (f.type === 'DATA') L.data(f.data); else if (f.type === 'CLOSE') L.close(); return; }
+      if (f.type === 'CONNECT' && f.hostname === ROUTER) { serveLocal(f, local); return; }
+      if (na.wispws && na.wispws.readyState === 1) return send(f);
+      if (f.type === 'CONNECT') { // (no relay right now: wait for it a little, or fail at once so the program says why)
+        if (net.state === 'connecting' || net.state === 'reconnecting') { waiting.push((ok) => { if (ok) send(f); else f.close_callback && f.close_callback(3); }); return; }
+        setTimeout(() => f.close_callback && f.close_callback(3), 0);
+      }
+    };
+    open(firstUrl);
+  }
+  /* a connection from Linux to 192.168.86.1:<port>, answered here: a tiny HTTP/1.1 server (one request per connection) */
+  function serveLocal(f, local) {
+    const svc = LOCAL[f.port]; const id = f.stream_id;
+    if (!svc) { setTimeout(() => f.close_callback && f.close_callback(2), 0); return; } // (nothing listens there: refused)
+    let buf = new Uint8Array(0), started = false, closed = false; const enc = new TextEncoder();
+    const out = (s) => { if (closed) return; const b = typeof s === 'string' ? enc.encode(s) : s; for (let i = 0; i < b.length; i += 16384) f.data_callback(b.subarray(i, i + 16384)); };
+    const STATUS = { 200: 'OK', 400: 'Bad Request', 403: 'Forbidden', 404: 'Not Found', 500: 'Internal Server Error', 507: 'Insufficient Storage' };
+    const res = {
+      closed: false, started: false, onClose: null,
+      head(code, type) { if (res.started) return; res.started = true; out('HTTP/1.1 ' + code + ' ' + (STATUS[code] || 'OK') + '\r\nContent-Type: ' + type + '\r\nCache-Control: no-cache\r\nConnection: close\r\nServer: PatOS\r\n\r\n'); },
+      write(s) { if (!res.started) res.head(200, 'text/plain'); out(s); },
+      end() { if (closed) return; closed = true; res.closed = true; local.delete(id); setTimeout(() => f.close_callback && f.close_callback(2), 0); }
+    };
+    const conn = {
+      data(d) {
+        if (started) return; const nb = new Uint8Array(buf.length + d.length); nb.set(buf); nb.set(d, buf.length); buf = nb;
+        let he = -1; for (let i = 3; i < buf.length; i++) if (buf[i] === 10 && buf[i - 1] === 13 && buf[i - 2] === 10 && buf[i - 3] === 13) { he = i + 1; break; }
+        if (he < 0) { if (buf.length > 65536) res.end(); return; }
+        const head = new TextDecoder().decode(buf.subarray(0, he)).split('\r\n'); const [method, target] = head[0].split(' ');
+        const headers = {}; head.slice(1).forEach((l) => { const i = l.indexOf(':'); if (i > 0) headers[l.slice(0, i).trim().toLowerCase()] = l.slice(i + 1).trim(); });
+        const len = +headers['content-length'] || 0; if (buf.length - he < len) return;
+        started = true; const u = new URL(target || '/', 'http://' + ROUTER);
+        Promise.resolve().then(() => svc({ method: method || 'GET', path: u.pathname, query: u.searchParams, headers, body: buf.subarray(he, he + len) }, res))
+          .catch((e) => { if (!res.started) { res.head(500, 'application/json'); out(JSON.stringify({ error: String(e && e.message || e) })); } }).finally(() => res.end());
+      },
+      close() { if (closed) return; closed = true; res.closed = true; local.delete(id); if (res.onClose) try { res.onClose(); } catch (e) {} }
+    };
+    local.set(id, conn);
+  }
+
   function boot(progress) {
     if (booting) return booting;
     booting = (async () => {
       await loadLib(); state = 'booting'; resetLines();
-      const net = await relay(); netNote = net.note || '';
+      const r0 = await relay(); netNote = r0.note || '';
+      // (v86 opens its own WebSocket for the card as it starts; that one is a stand-in that goes nowhere, and wireNet takes over)
+      const RealWS = window.WebSocket;
+      window.WebSocket = new Proxy(RealWS, { construct: (T, args) => (String(args[0]).startsWith('ws://' + ROUTER + '/') ? { binaryType: '', readyState: 3, send() {}, close() {} } : new T(...args)) });
+      const unstub = () => { if (window.WebSocket !== RealWS) window.WebSocket = RealWS; };
+      setTimeout(unstub, 30000);
       vm = new window.V86({
         wasm_path: LIB + 'v86.wasm', memory_size: mem * 1024 * 1024, vga_memory_size: 2 * 1024 * 1024,
         bios: { url: LIB + 'seabios.bin' }, vga_bios: { url: LIB + 'vgabios.bin' },
@@ -90,11 +202,12 @@
         cmdline: 'console=ttyS0 rw tsc=reliable mitigations=off random.trust_cpu=on quiet',
         filesystem: { basefs: IMG + 'fs.json?v=' + VER, baseurl: IMG + 'flat/' },
         uart1: true, uart2: true, uart3: true,
-        net_device: net.url ? { type: 'virtio', relay_url: net.url } : undefined,
+        net_device: { type: 'virtio', relay_url: 'wisp://' + ROUTER + '/' }, // (always a card; wireNet below decides where it goes)
         autostart: false, disable_keyboard: true, disable_mouse: true, disable_speaker: true
       });
+      net.why = r0.note || '';
       const saved = await loadFiles();
-      vm.add_listener('emulator-loaded', () => { if (saved && saved.state) { try { vm.fs9p.set_state(saved.state); } catch (e) { console.warn('PatOS Linux: its saved files could not be put back', e); } } vm.run(); });
+      vm.add_listener('emulator-loaded', () => { unstub(); try { wireNet(r0.url); } catch (e) { console.warn('PatOS Linux: no network card', e); } try { restore(saved); } catch (e) { console.warn('PatOS Linux: its saved files could not be put back', e); } track(vm.fs9p); vm.run(); });
       lines.forEach((L) => vm.add_listener('serial' + L.i + '-output-byte', (b) => { L.bytes.push(b); if (!L.timer) L.timer = (window.requestAnimationFrame ? requestAnimationFrame : setTimeout)(() => flush(L)); }));
       if (progress) vm.add_listener('download-progress', (e) => progress(e));
       await Promise.race([until(lines[0], 'waiting'), new Promise((_, rej) => setTimeout(() => rej(new Error('Linux took too long to start.')), 180000))]);
@@ -112,13 +225,22 @@
   /* the `linux` command: ctx is a patsh command context; its io is the tab (write, cols, rows, raw(keys, onClose), unraw()) */
   async function run(ctx) {
     const a = ctx.args;
-    if (a[0] === '--help' || a[0] === '-h') { ctx.print('linux            open a real Linux shell here (Alpine Linux 3.21, x86, in your browser)\nlinux --stop     turn Linux off (its files stay on this device)\nlinux --reset    erase what you made or installed in Linux\nlinux --status   is it running, and how many tabs use it\nlinux --mem N    memory in MB for the next start (128-1024, now ' + mem + ')\nIn Linux: exit (or Ctrl+D) comes back here; Linux keeps running. Up to 4 tabs can be in Linux at once.'); return 0; }
+    if (a[0] === '--help' || a[0] === '-h') { ctx.print('linux            open a real Linux shell here (Alpine Linux 3.21, x86, in your browser)\nlinux --stop     turn Linux off (its files stay on this device)\nlinux --reset    erase what you made or installed in Linux\nlinux --status   is it running, and how many tabs use it\nlinux --mem N    memory in MB for the next start (128-1024, now ' + mem + ')\nlinux --net      is Linux’s internet working, and why not\nIn Linux: exit (or Ctrl+D) comes back here; Linux keeps running. Up to 4 tabs can be in Linux at once.'); return 0; }
     if (a[0] === '--status') { const used = lines.filter((L) => L.tab).length; ctx.print(state === 'off' ? 'Linux is off.' : state === 'booting' ? 'Linux is starting.' : 'Linux is running: ' + used + ' of ' + LINES + ' shells open in Terminal tabs.'); return 0; }
     if (a[0] === '--stop') { if (state === 'off') { ctx.print('Linux is not running.'); return 0; } await save(); stop(); ctx.print('Linux was turned off (its files are kept on this device).'); return 0; }
     if (a[0] === '--reset') {
       const ok = a[1] === '-y' || /^y/i.test((await ctx.io.readLine('Erase everything you made or installed in Linux on this device? [y/N] ')) || '');
       if (!ok) { ctx.print('Nothing was erased.'); return 1; }
-      stop(); await idb('readwrite', (st) => st.delete('fs')).catch(() => {}); ctx.print('Linux was reset: it starts fresh next time.'); return 0;
+      stop(); await idb('readwrite', (tx) => { tx.objectStore('state').clear(); tx.objectStore('data').clear(); }).catch(() => {}); dirty.clear(); allDirty = false; ctx.print('Linux was reset: it starts fresh next time.'); return 0;
+    }
+    if (a[0] === '--net') {
+      const st = { off: 'off', connecting: 'connecting…', reconnecting: 'reconnecting…', on: 'on' }[net.state];
+      ctx.print('Internet: ' + (state === 'off' ? 'Linux is not running' : st) + (net.state === 'on' && net.since ? ' (for ' + Math.round((Date.now() - net.since) / 60000) + ' min)' : ''));
+      if (net.why && net.state !== 'on') ctx.print('  ' + net.why);
+      if (net.drops) ctx.print('  the connection dropped ' + net.drops + ' time' + (net.drops > 1 ? 's' : '') + ' (it comes back by itself; a download that was cut has to be started again)');
+      try { const r = await fetch('/api/linux/status', { cache: 'no-store' }); const j = await r.json(); ctx.print('PatOS’s server: ' + (j.on ? 'relay on' : 'relay turned off') + ', ' + j.usedMB + ' of ' + j.capMB + ' MB used today by everyone'); } catch (e) { ctx.print('PatOS’s server can’t be reached.'); }
+      ctx.print('On this device (no internet needed): http://' + ROUTER + ':11434, the local AI (ollama, llama-cli)');
+      return 0;
     }
     if (a[0] === '--mem') { const n = +a[1]; if (!(n >= 128 && n <= 1024)) { ctx.error('memory: 128 to 1024 (MB)'); return 1; } mem = n; ctx.print('Linux will start with ' + n + ' MB' + (state === 'off' ? '.' : ' after linux --stop.')); return 0; }
     if (a.length) { ctx.error("unknown option '" + a[0] + "' (linux --help)"); return 2; }

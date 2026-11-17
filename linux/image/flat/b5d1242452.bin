@@ -1,0 +1,15 @@
+#!/bin/sh
+# apt, for people used to Debian and Ubuntu: Alpine's package manager is apk, and this passes the usual commands to it.
+cmd=$1; [ $# -gt 0 ] && shift
+y=""; set -- $(for a in "$@"; do case "$a" in -y|--yes|--assume-yes|-q|--quiet|--no-install-recommends) ;; *) printf '%s ' "$a" ;; esac; done)
+case "$cmd" in
+  update) exec apk update ;;
+  upgrade|full-upgrade|dist-upgrade) exec apk upgrade ;;
+  install) [ $# -eq 0 ] && { echo "apt install <package>…" >&2; exit 1; }; echo "(Alpine Linux: apk add $*)"; exec apk add "$@" ;;
+  remove|purge|autoremove) [ $# -eq 0 ] && exit 0; exec apk del "$@" ;;
+  search) exec apk search "$@" ;;
+  show|info|policy) exec apk info -a "$@" ;;
+  list) [ "$1" = "--installed" ] && exec apk info; exec apk list "$@" ;;
+  ''|-h|--help|help) echo "apt (PatOS Linux is Alpine Linux, whose package manager is apk):"; echo "  apt update | upgrade | install <pkg> | remove <pkg> | search <word> | show <pkg> | list --installed"; echo "Some Debian names differ on Alpine: build-essential is build-base, python3-pip is py3-pip." ;;
+  *) echo "apt: '$cmd' isn't known here; apk is Alpine's package manager (apk --help)" >&2; exit 1 ;;
+esac

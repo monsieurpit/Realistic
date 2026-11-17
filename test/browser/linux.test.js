@@ -95,3 +95,23 @@ test('signed in, Linux has the internet: wget, apk add, https', { skip: skipNoBr
     assert.match(t, /<title>Example Domain<\/title>/); assert.match(t, /^200$/m);
   } finally { await page.close(); s2.stop(); }
 });
+
+// Linux's local AI (js/term/llm.js, llama.cpp in wasm, answered at 192.168.86.1:11434): ollama and llama-cli inside Linux,
+// without an account or internet for Linux. Downloads a 145 MB model from Hugging Face, so only with LINUX_AI_E2E=1.
+test('ollama and llama-cli in Linux run a model on the device', { skip: skipNoBrowser || process.env.LINUX_AI_E2E !== '1', timeout: 900000 }, async () => {
+  const page = await b.newPage({ viewport: { width: 1200, height: 800 } }); await boot(page, srv.base, { fresh: true });
+  try {
+    await page.evaluate(async () => { const w = PatOS.launch('terminal'); await w.terminal.ready; window.__w = w; await new Promise((r) => setTimeout(r, 300)); w.terminal.key('linux\r'); });
+    await until(page, /^root@linux ~ # $/, 180000);
+    const run = async (c, end, ms) => { await page.evaluate((x) => window.__w.terminal.key(x + '\r'), c); await until(page, end, ms); return page.evaluate(() => window.__w.terminal.text()); };
+    let t = await run('ollama pull smollm2:135m && echo P-$((1+1))', /^P-2$/, 600000); assert.match(t, /success/);
+    t = await run('ollama run smollm2:135m "Reply with one word: hello"; echo R-$((1+2))', /^R-3$/, 180000);
+    assert.match(t.split('Reply with one word: hello"; echo R-$((1+2))').pop(), /\w+[\s\S]*\nR-3/); assert.doesNotMatch(t, /Error:/);
+    t = await run('ollama list; echo L-$((2+2))', /^L-4$/); assert.match(t, /^smollm2:135m\s+144\.\d MB/m);
+    t = await run('llama-cli -m smollm2:135m -p "Say hi" -n 8; echo C-$((2+3))', /^C-5$/, 120000); assert.doesNotMatch(t, /usage|Error/);
+    // interactive: >>> prompt, an answer, /bye
+    await page.evaluate(() => window.__w.terminal.key('ollama run smollm2:135m\r')); await until(page, /^>>> $/, 60000);
+    await page.evaluate(() => window.__w.terminal.key('Name a color.\r')); await until(page, /^>>> $/, 120000);
+    t = await run('/bye', /^root@linux ~ # $/); assert.match(t, />>> Name a color\.\n.+\S/);
+  } finally { await page.close(); }
+});

@@ -1,0 +1,5 @@
+#!/bin/sh
+# sudo: you are already root in PatOS Linux, so it just runs the command (accepting sudo's usual options).
+while [ $# -gt 0 ]; do case "$1" in -E|-H|-S|-n|-k|-i|-s|--preserve-env|--preserve-env=*) shift ;; -u) shift 2 ;; --) shift; break ;; *) break ;; esac; done
+[ $# -eq 0 ] && exec /bin/bash -l
+exec "$@"

@@ -1,7 +1,7 @@
 [
   {
     "version": "4.3.0",
-    "beta": 8,
+    "beta": 9,
     "date": "2026-11-17",
     "title": {
       "en": "PatOS 4.3: Terminal",
@@ -25,7 +25,11 @@
         "Terminal: pasting several lines now runs them as one input, like zsh: the lines show after > and the output follows, with no prompt between each line",
         "Terminal: only exported variables (export NAME=value) are kept between sessions now; a pasted script's variables no longer stay forever",
         "Linux has the internet when you're signed in to your PatOS account: apk add installs real software (nano, git, python3, gcc, curl…), and wget and curl download from websites. PatOS's server opens the connections for Linux (public websites only, with a daily limit) and keeps no record of them; https stays encrypted between Linux and the site",
-        "Terminal has real text editors: nano (^O saves, ^X exits) and vi/vim (i to type, Esc, :wq), and less to read long texts a page at a time (ls -l | less)"
+        "Terminal has real text editors: nano (^O saves, ^X exits) and vi/vim (i to type, Esc, :wq), and less to read long texts a page at a time (ls -l | less)",
+        "AI in Linux: ollama run llama3.2:1b, llama-cli and llama-server work, with real llama.cpp running on your device (not in a server), even without internet for Linux. Models come from Hugging Face (smollm2, qwen2.5, qwen3, llama3.2, gemma3, or any GGUF), and ones too big for your device are refused instead of crashing",
+        "Linux: big installs (apk add git cmake make g++) no longer break: Linux's files are now saved a little at a time instead of all at once every minute, a dropped connection comes back by itself (downloads that were cut fail right away instead of hanging), and PatOS's server holds back data Linux can't take yet. linux --net says whether the internet works and why not",
+        "Linux: apt install works (it uses apk, Alpine's package manager), and so does sudo",
+        "Terminal: sudo hack"
       ],
       "fr": [
         "Fini Cloud Chrome : le vrai Chrome qui tournait sur le serveur de PatOS est retiré, alors le serveur utilise moins de mémoire et démarre plus vite. Patoogle affiche encore les sites par le proxy de PatOS, et les sites qui demandent une connexion s’ouvrent dans leur propre fenêtre",
@@ -44,7 +48,11 @@
         "Terminal : coller plusieurs lignes les exécute maintenant d’un coup, comme zsh : les lignes s’affichent après > et la sortie suit, sans invite entre chaque ligne",
         "Terminal : seules les variables exportées (export NOM=valeur) sont gardées d’une session à l’autre; les variables d’un script collé ne restent plus pour toujours",
         "Linux a Internet quand tu es connecté à ton compte PatOS : apk add installe de vrais logiciels (nano, git, python3, gcc, curl…), et wget et curl téléchargent des sites web. Le serveur de PatOS ouvre les connexions pour Linux (sites publics seulement, avec une limite par jour) et n’en garde aucune trace; le https reste chiffré entre Linux et le site",
-        "Le Terminal a de vrais éditeurs de texte : nano (^O enregistre, ^X quitte) et vi/vim (i pour écrire, Échap, :wq), et less pour lire un long texte une page à la fois (ls -l | less)"
+        "Le Terminal a de vrais éditeurs de texte : nano (^O enregistre, ^X quitte) et vi/vim (i pour écrire, Échap, :wq), et less pour lire un long texte une page à la fois (ls -l | less)",
+        "L’IA dans Linux : ollama run llama3.2:1b, llama-cli et llama-server marchent, avec le vrai llama.cpp qui roule sur ton appareil (pas sur un serveur), même sans Internet pour Linux. Les modèles viennent de Hugging Face (smollm2, qwen2.5, qwen3, llama3.2, gemma3, ou n’importe quel GGUF), et ceux trop gros pour ton appareil sont refusés au lieu de tout planter",
+        "Linux : les grosses installations (apk add git cmake make g++) ne cassent plus : les fichiers de Linux sont maintenant sauvegardés petit à petit au lieu de tout d’un coup chaque minute, une connexion coupée revient toute seule (les téléchargements coupés échouent tout de suite au lieu de figer), et le serveur de PatOS retient ce que Linux ne peut pas encore prendre. linux --net dit si Internet marche et sinon pourquoi",
+        "Linux : apt install marche (il utilise apk, le gestionnaire de paquets d’Alpine), et sudo aussi",
+        "Terminal : sudo hack"
       ]
     }
   },

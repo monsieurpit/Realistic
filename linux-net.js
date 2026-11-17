@@ -92,9 +92,14 @@ function upgrade(req, sock) {
   if (OFF() || !t || t.until < Date.now()) { sock.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n'); return; }
   t.until = Date.now() + TICKET_MS;
   if (!wsAccept(req, sock)) { sock.destroy(); return; }
-  const uid = t.uid; const streams = new Map(); let closed = false;
+  const uid = t.uid; const streams = new Map(); let closed = false, paused = false;
   sock.setNoDelay(true);
-  const sendWisp = (type, id, payload) => { if (closed) return; const h = Buffer.alloc(5); h[0] = type; h.writeUInt32LE(id, 1); sock.write(wsFrame(0x2, payload ? Buffer.concat([h, payload]) : h)); };
+  // backpressure: when the browser reads slower than the sites send (Linux in an emulator often does), the sites' sockets are
+  // paused until the WebSocket drains, so a big download never piles up in this server's memory
+  const HIGH = 1 << 20;
+  const pauseAll = () => { if (paused) return; paused = true; for (const s of streams.values()) s.sock.pause(); };
+  sock.on('drain', () => { if (!paused) return; paused = false; for (const s of streams.values()) s.sock.resume(); });
+  const sendWisp = (type, id, payload) => { if (closed) return; const h = Buffer.alloc(5); h[0] = type; h.writeUInt32LE(id, 1); sock.write(wsFrame(0x2, payload ? Buffer.concat([h, payload]) : h)); if (sock.writableLength > HIGH) pauseAll(); };
   const cont = (id) => { const b = Buffer.alloc(4); b.writeUInt32LE(BUF, 0); sendWisp(3, id, b); };
   const closeStream = (id, reason) => { const s = streams.get(id); if (s) { streams.delete(id); try { s.sock.destroy(); } catch (e) {} } sendWisp(4, id, Buffer.from([reason])); };
   const limit = () => { if (!over(uid)) return false; for (const id of [...streams.keys()]) closeStream(id, 0x48); return true; };
@@ -107,7 +112,7 @@ function upgrade(req, sock) {
     catch (e) { return sendWisp(4, id, Buffer.from([0x48])); }
     if (closed) return;
     const s = { sock: net.connect({ host: ip, port, timeout: 15000 }), recv: 0 };
-    streams.set(id, s);
+    streams.set(id, s); if (paused) s.sock.pause();
     s.sock.setTimeout(IDLE_MS);
     s.sock.on('connect', () => cont(id));
     s.sock.on('data', (d) => { count(uid, d.length); if (limit()) return; for (let i = 0; i < d.length; i += 65536) sendWisp(2, id, d.subarray(i, i + 65536)); });

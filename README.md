@@ -417,7 +417,7 @@ in [docs/TERMINAL.md](docs/TERMINAL.md).
   search, and colors that show whether a command exists.
 - **Programs:** `python` runs real Python (Pyodide); `node` runs JavaScript in the browser (not Node.js: no `require`, no npm).
 - **Linux:** `linux` gives the pane a real Linux (Alpine Linux 3.21 in v86, in the browser): bash, BusyBox and a real 6.12
-  kernel; `exit` comes back to PatOS. For everyone, up to four tabs at once; its files stay on the device; signed in, it has the internet (`apk add`, `wget`, `curl`, through `linux-net.js`). See [docs/TERMINAL.md](docs/TERMINAL.md#linux-linux).
+  kernel; `exit` comes back to PatOS. For everyone, up to four tabs at once; its files stay on the device; signed in, it has the internet (`apk add`, `wget`, `curl`, through `linux-net.js`). AI models run on the device with `ollama run llama3.2:1b` or `llama-cli` (llama.cpp in WebAssembly, wllama). See [docs/TERMINAL.md](docs/TERMINAL.md#linux-linux).
 
 **`sudo`:** it's the only way to touch `/System` (see [firmware](#firmware-pretend-but-real-feeling)).
 

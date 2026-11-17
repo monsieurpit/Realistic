@@ -29,7 +29,7 @@ test('Legal & Regulatory: every document, the licenses, the card, both languages
   const apache = fs.readFileSync(path.join(ROOT, 'vendor/pdf/pdfjs.LICENSE'), 'utf8'); const mit = fs.readFileSync(path.join(ROOT, 'vendor/three.LICENSE'), 'utf8');
   const oss = await ev(() => PatOS.legalDocs.oss.map((o) => [o.name, o.license, o.text]));
   assert.equal(oss.find((o) => o[0] === 'pdf.js')[2], apache); assert.equal(oss.find((o) => o[0] === 'three.js')[2], mit);
-  assert.deepEqual(oss.map((o) => o[1]), ['MIT', 'Apache-2.0', 'MIT', 'MIT', 'MIT', 'BSD-2-Clause', 'LGPL-3.0', 'GPL-2.0 and others', 'Apache-2.0', 'MPL-2.0']);
+  assert.deepEqual(oss.map((o) => o[1]), ['MIT', 'Apache-2.0', 'MIT', 'MIT', 'MIT', 'BSD-2-Clause', 'LGPL-3.0', 'GPL-2.0 and others', 'MIT', 'Apache-2.0', 'MPL-2.0']);
   assert.equal(oss.find((o) => /^xterm\.js/.test(o[0]))[2], fs.readFileSync(path.join(ROOT, 'vendor/xterm/LICENSE'), 'utf8'), 'xterm.js (the Terminal, 4.3)');
   // honest about Messages
   await page.click('.st-lr-row:has-text("Messages")');
