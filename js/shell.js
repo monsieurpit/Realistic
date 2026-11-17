@@ -1472,9 +1472,9 @@
       x.putImageData(d, 0, 0); x2.putImageData(d2, 0, 0); x3.putImageData(d3, 0, 0); x4.putImageData(d4, 0, 0); x5.putImageData(d5, 0, 0);
       return { url: c.toDataURL(), rim: c2.toDataURL(), spec: c3.toDataURL(), frost: c4.toDataURL(), inner: c5.toDataURL(), scale: Math.round(scale) };
     }
-    function filterFor(w, hh, r, rimW, plain) {
+    function filterFor(w, hh, r, rimW, plain, slab) {
       const disp0 = PatOS.settings.glassDispersion !== false && !plain;
-      const key = w + 'x' + hh + 'x' + r + 'x' + rimW + (disp0 ? 'd' : '') + 'p3'; if (maps.has(key)) return maps.get(key);
+      const key = w + 'x' + hh + 'x' + r + 'x' + rimW + (disp0 ? 'd' : '') + (slab ? 's' : '') + 'p3'; if (maps.has(key)) return maps.get(key);
       if (!svg) { svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.setAttribute('aria-hidden', 'true'); svg.style.position = 'absolute'; document.body.appendChild(svg); }
       if (maps.size > 40) prune(); // (never removes a filter a surface still uses: that made the glass draw black)
       const id = 'lg-lens-' + (++n), bezel = Math.round(Math.min(rimW, Math.min(w, hh) * 0.3)); // the same band as the CSS bevel ring (--g-rim-w, at most 30%)
@@ -1510,10 +1510,12 @@
         // own color (bent × (.85 + .3 × shade)); the shade under the map is 128 (no change) where the picture is missing.
         '<feFlood flood-color="rgb(128,128,128)" result="even"/>' + img(m.rim, 'shadeImg') +
         '<feComposite in="shadeImg" in2="even" operator="over" result="shade"/>' +
-        '<feComposite in="lit" in2="shade" operator="arithmetic" k1=".3" k2=".85" k3="0" k4="0" result="shaded"/>' +
+        '<feComposite in="lit" in2="shade" operator="arithmetic" k1="' + (slab ? '.7' : '.3') + '" k2="' + (slab ? '.65' : '.85') + '" k3="0" k4="0" result="shaded"/>' +
         // the light on the rim, added on top (where its picture is missing, nothing is added)
         // (4.2 beta 7) screened on: an arithmetic "add" darkened the whole surface in Chromium (the desktop widgets turned grey)
-        img(m.spec, 'specImg') + '<feBlend in="shaded" in2="specImg" mode="screen"/></filter>');
+        (slab ? '' : img(m.spec, 'specImg') + '<feBlend in="shaded" in2="specImg" mode="screen"/>') + '</filter>');
+      /* (4.2 beta 8) slab (--g-slab: 1, the Dock): cut glass, no light screened around the edge; its bevel is shaded by the
+         light instead, lighter toward the upper left and deeper toward the lower right, and the corners' glints come from CSS */
       maps.set(key, id); return id;
     }
     /* drop the maps no surface uses any more (sizes come and go as windows, menus and notifications change) */
@@ -1533,7 +1535,7 @@
       // desktop widgets and panels: the same bend and bevel, without the rainbow edge. The rainbow is three bends (one per color),
       // drawn by the processor on every frame where anything on screen changes; on four or more widgets that made all of PatOS
       // lag (4.0 beta 9), even with no app open. The Dock, menus and notifications keep it.
-      el.style.setProperty('--lg-lens', 'url(#' + filterFor(w, hh, r, rimW, !!el.closest('#desk-widgets, #desk-panels')) + ')');
+      el.style.setProperty('--lg-lens', 'url(#' + filterFor(w, hh, r, rimW, !!el.closest('#desk-widgets, #desk-panels'), cs.getPropertyValue('--g-slab').trim() === '1') + ')');
     }
     const pending = new Set(); const flush = PatOS.debounce(() => { pending.forEach((el) => el.isConnected && fit(el)); pending.clear(); }, 160);
     const settle = (els) => { els.forEach((el) => { if (!el.style.getPropertyValue('--lg-lens')) fit(el); else pending.add(el); }); flush(); };

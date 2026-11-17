@@ -561,3 +561,63 @@ html.lg-on[data-wp-busy] :is(.toast, .widget, .mw, .cc-tile, .dock-label) { text
 html.reduce-transparency.lg-on :is(.widget, .cc-tile, .toast, .mw, .lg, .menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated)::after { display: none !important; }
 @media (prefers-reduced-transparency: reduce) { html.lg-on :is(.widget, .cc-tile, .toast, .mw, .lg, .menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated)::after { display: none !important; } }
 html.perf-light.lg-on :is(#dock, .widget, .cc-tile, .toast, .menu, .sp-box, .dlg, .nc-list, #pat-panel) { --pg-cast: 0 0 0 transparent; }
+
+/* ---------- 4.2 beta 8: premium app icons ----------
+   The drawings carry their own light now (js/icons.js: one key light from above, top-edge highlights, contact shadows), so the
+   tile adds no reflection of its own: no glossy dome (::after), no sweeping sheen, and only a hairline of light on its top
+   edge. What stays is the physical part: a fine edge, a soft shadow under the tile, the lift and the press. */
+html.lg-on .icon-tile.gi::after { display: none; }
+html.lg-on :is(.dock-icon, .lp-item, .mh-app, .desk-icon, .asw-ic) .icon-tile.gi::before { display: none; }
+html.lg-on .icon-tile.gi:not(.flat),
+html.lg-on:not(.reduce-transparency) #dock .dock-icon .icon-tile.gi:not(.flat) {
+  box-shadow: inset 0 .5px 0 rgba(255,255,255,.16), inset 0 0 0 .5px rgba(255,255,255,.06), 0 0 0 .5px rgba(0,0,0,.28), 0 1px 1.5px rgba(0,0,0,.22), 0 5px 12px -5px rgba(0,0,0,.34);
+}
+
+
+/* ---------- 4.2 beta 8: one glass, Control Center's ----------
+   Control Center's tiles are the reference: a faint smoky tint, a 16px bevel where the lens bends hardest, light pooling
+   inside the top edge and color gathering inside the bottom one, the curved reflection across the top and a lifted shadow.
+   The Dock, the app switcher, Launchpad's search, the desktop's widgets, notifications, the phone's widgets and the other
+   clear surfaces now use exactly the same recipe (they used to be clearer and flatter, the Dock with no reflection at all). */
+html.lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear, .widget, .seg, .mw, .dock-label, .lg, .toast:not(.static), #m-switcher .msw) {
+  --g-t: rgba(18,18,24,.07) !important; --g-s: 1.3 !important; --g-l: 1.04 !important; --g-rim-w: 16px !important;
+}
+:root[data-theme="light"].lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear, .widget, .seg, .mw, .dock-label, .lg),
+html[data-wp-tone="light"].lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear, .widget, .seg, .mw, .dock-label, .lg) { --g-t: rgba(255,255,255,.1) !important; }
+html.lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear, .widget, .seg, .mw, .lg) {
+  box-shadow: inset 0 1px 0 var(--pg-lip), inset 0 14px 20px -16px var(--pg-pool), inset 0 -14px 20px -16px var(--pg-shade), inset 0 -1px 0 var(--pg-prism), 0 0 0 .5px var(--g-edge), var(--pg-elev2), var(--pg-cast) !important;
+}
+html.lg-on :is(#dock, .mh-dock, .asw-row)::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1; display: block;
+  background: radial-gradient(140% 70% at calc(100% - var(--gpx, 30%)) calc(-40% + var(--gpy, 0%) * .3), var(--pg-refl), transparent 62%) !important;
+}
+html.reduce-transparency.lg-on :is(#dock, .mh-dock, .asw-row)::after { display: none; }
+/* no outline around the glass: the edge is the lens bending what is behind it, never a drawn white line (the hairline ring,
+   the 1px top lip and the colored line along the bottom are gone; the bevel, the light pooling inside and the shadow stay) */
+html.lg-on :is(.asw-row, .lp-search, .lg-clear, .widget, .cc-tile, .toast:not(.static), .seg, .mw, .dock-label, .lg, .menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated, #m-switcher .msw)::before { display: none !important; }
+html.lg-on { --pg-lip: transparent !important; --pg-prism: transparent !important; --g-rim-in: transparent !important; --g-edge: transparent !important; }
+
+/* ---------- 4.2 beta 8: the Dock is a slab of clear glass ----------
+   Like a thick piece of cut glass lying on the desktop: the face is clear (no tint, no frost, no reflection band), all the
+   depth is in its edge. The lens bends the wallpaper through a wide bevel; inside, the edge is a touch lighter toward the
+   light (upper left) and deeper on the far side (lower right), the thickness you see through glass; the light catches only
+   the two corners facing and opposite it (a glint, not a ring around it); and the slab casts a soft shadow down and right. */
+html.lg-on #dock, html.lg-on .mh-dock { --g-slab: 1; --g-t: rgba(255,255,255,.012) !important; --g-s: 1.06 !important; --g-l: 1 !important; --g-rim-w: 22px !important; }
+html.lg-on #dock, html.lg-on .mh-dock {
+  box-shadow:
+    inset 12px 12px 18px -14px rgba(255,255,255,.16),
+    inset -12px -14px 20px -14px rgba(0,0,0,.32),
+    inset 0 0 0 1px rgba(255,255,255,.025),
+    12px 16px 24px -12px rgba(0,0,0,.42), 3px 5px 8px -3px rgba(0,0,0,.22) !important;
+}
+html.lg-on #dock::after, html.lg-on .mh-dock::after { display: none !important; }
+html.lg-on #dock::before, html.lg-on .mh-dock::before {
+  display: block !important; content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
+  padding: 1.75px !important; filter: none !important;
+  background: radial-gradient(170px 56px at 7% 0%, rgba(255,255,255,.95), rgba(255,255,255,.35) 45%, rgba(255,255,255,0) 75%),
+              radial-gradient(60px 70px at 0% 35%, rgba(255,255,255,.6), rgba(255,255,255,0) 72%),
+              radial-gradient(170px 56px at 93% 100%, rgba(255,255,255,.7), rgba(255,255,255,.22) 45%, rgba(255,255,255,0) 75%),
+              radial-gradient(60px 70px at 100% 65%, rgba(255,255,255,.38), rgba(255,255,255,0) 72%) !important;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
