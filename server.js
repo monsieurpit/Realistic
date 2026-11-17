@@ -16,6 +16,7 @@ const adminServer = require('./admin-server.js');
 const pushServer = require('./push-server.js');
 const analyticsServer = require('./analytics-server.js');
 const patRelay = require('./pat-relay.js');
+const linuxNet = require('./linux-net.js');
 const { sendFile, sendJSON, sendPyodide } = require('./http-util.js');
 const updateManager = require('./update-manager.js');
 
@@ -49,6 +50,7 @@ const server = http.createServer((req, res) => {
   if (p.startsWith('/api/sync/')) return syncServer.handle(req, res, new URL(req.url, 'http://x'));
   if (p.startsWith('/api/link/')) return linkServer.handle(req, res, new URL(req.url, 'http://x'));
   if (p.startsWith('/api/apps/')) return appsServer.handle(req, res, new URL(req.url, 'http://x'));
+  if (p.startsWith('/api/linux/')) return linuxNet.handle(req, res, new URL(req.url, 'http://x')).catch(() => { if (!res.headersSent) { res.writeHead(500); res.end(); } }); // Linux's internet (linux-net.js)
   // Cloud Chrome was removed in 4.3 (it is gone from the server): older versions still ask, and are told it isn't available
   if (p.startsWith('/api/cloud/')) { if (p === '/api/cloud/status') return sendJSON(req, res, 200, { available: false, removed: true }); res.writeHead(410, { 'Content-Type': 'application/json' }); return res.end('{"error":"Cloud Chrome was removed from PatOS"}'); }
   if (p === '/api/proxy') return proxyServer.handle(req, res, new URL(req.url, 'http://x')).catch(() => { if (!res.headersSent) { res.writeHead(502); res.end('Proxy error'); } else res.destroy(); }); // Patoogle (proxy-server.js)
@@ -96,7 +98,7 @@ const server = http.createServer((req, res) => {
   if (!file) { res.writeHead(404); return res.end('Not found'); }
   sendFile(req, res, file, TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', { Vary: 'Accept-Encoding, Cookie' }).then((ok) => { if (!ok) { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('Not found'); } }).catch(() => { res.writeHead(500); res.end('Server error'); });
 });
-// (no WebSocket upgrades: Cloud Chrome's live connection was removed in 4.3)
-server.on('upgrade', (req, sock) => sock.destroy());
+// WebSockets: only Linux's internet relay (linux-net.js); Cloud Chrome's live connection was removed in 4.3
+server.on('upgrade', (req, sock) => { if (String(req.url).startsWith('/api/linux/wisp')) linuxNet.upgrade(req, sock); else sock.destroy(); });
 server.keepAliveTimeout = 65000; server.headersTimeout = 70000;
 server.listen(PORT, () => { console.log('PatOS running on port ' + PORT); try { yt.warm(); } catch (e) {} });

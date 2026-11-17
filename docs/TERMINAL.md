@@ -161,7 +161,17 @@ BusyBox. `exit` (or Ctrl+D) comes back to patsh, and Linux keeps running, so `li
 
 **Downloads:** the first start downloads about 10 MB from PatOS's own server (the kernel, the first stage, and the files Linux reads while starting). The service worker keeps them (`patos-data-linux`), so later starts work offline. It boots in a few seconds on a recent computer.
 
-**Who:** everyone. Everything runs on the device; no server runs Linux, and the only cost to PatOS's server is the first download.
+**Who:** everyone. Everything runs on the device; no server runs Linux.
+
+**The internet (signed-in accounts):** Linux gets a network card (virtio-net, `192.168.86.100`, set by `patos-init`). Its
+connections go to PatOS's server over one WebSocket (the Wisp protocol), and `linux-net.js` opens the real ones:
+- `POST /api/linux/ticket` with the Firebase ID token gives a ticket (24 h); `wss://…/api/linux/wisp?ticket=…` is the relay.
+- TCP only, to public addresses only (private, loopback, link-local, CGNAT and cloud-metadata ranges are refused, after
+  name resolution too), on `LINUX_NET_PORTS` (80,443 by default).
+- Limits: `LINUX_NET_USER_MB` per account per day (150), `LINUX_NET_DAILY_MB` for everyone (500), 24 connections at once.
+  `LINUX_NET_OFF=1` turns it off. Nothing is logged; https stays encrypted end to end.
+- DNS never reaches the server: v86 answers it in the browser with DNS over HTTPS (Cloudflare).
+- Without an account (or the server), Linux says why and works offline. Signing in later: `linux --stop`, then `linux`.
 
 **Several tabs:** up to four Terminal tabs can each have a Linux shell at the same time, all in the same Linux. The Linux
 machine has four serial lines (ttyS0 to ttyS3), and `patos-init` keeps a shell ready on each. Closing a tab lets its line
@@ -169,14 +179,13 @@ go: its shell keeps running, and the next `linux` picks it up where it was (Ctrl
 
 **For now**
 - Linux's files stay on the device: the changed ones are saved in IndexedDB (`patos-linux`) when a shell comes back to PatOS, every minute, when PatOS goes to the background and before `linux --stop`. `linux --reset` erases them.
-- There's no network yet, so `apk add` doesn't work.
 - It's 32-bit x86, so x86-64 programs downloaded from the internet won't run. Programs from Alpine's packages, or compiled inside, will.
 
-Test: `test/browser/linux.test.js` (boot, real commands, Ctrl+C, exit and back, files kept across a full restart and erased by `--reset`, two tabs at once, a closed tab letting its line go).
+Test: `test/browser/linux.test.js` (boot, real commands, Ctrl+C, exit and back, files kept across a full restart and erased by `--reset`, two tabs at once, a closed tab letting its line go; with `LINUX_NET_E2E=1`, `wget`, `apk add curl` and https through the relay) and `test/unit/linux-net.test.js` (tickets, private addresses and ports refused, the off switch).
 
 ## Coming next in 4.3
 - `nano` and `vi`, `less`, and a live `top`.
 - `git` for PatOS folders, and `pkg` for packages.
 - Pat in the Terminal: `pat explain`, and `# describe what you want`.
 - A download relay for `curl` and `wget`.
-- For Linux: the internet (`apk add`, `curl`, `git clone`), and llama.cpp models running on the device.
+- For Linux: llama.cpp models running on the device.

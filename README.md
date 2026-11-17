@@ -417,7 +417,7 @@ in [docs/TERMINAL.md](docs/TERMINAL.md).
   search, and colors that show whether a command exists.
 - **Programs:** `python` runs real Python (Pyodide); `node` runs JavaScript in the browser (not Node.js: no `require`, no npm).
 - **Linux:** `linux` gives the pane a real Linux (Alpine Linux 3.21 in v86, in the browser): bash, BusyBox and a real 6.12
-  kernel; `exit` comes back to PatOS. For everyone, up to four tabs at once; its files stay on the device. See [docs/TERMINAL.md](docs/TERMINAL.md#linux-linux).
+  kernel; `exit` comes back to PatOS. For everyone, up to four tabs at once; its files stay on the device; signed in, it has the internet (`apk add`, `wget`, `curl`, through `linux-net.js`). See [docs/TERMINAL.md](docs/TERMINAL.md#linux-linux).
 
 **`sudo`:** it's the only way to touch `/System` (see [firmware](#firmware-pretend-but-real-feeling)).
 
@@ -1034,6 +1034,7 @@ npm run build:firebase
 | `GOOGLE_CX` | A Google search engine id for Patoogle (optional) |
 | `ANALYTICS_KEYS`, `ANALYTICS_KEY` | The secret keys (14 characters or more; several separated by commas, remove one to withdraw it) that read the Share Analytics summary ([docs/ANALYTICS.md](docs/ANALYTICS.md)) |
 | `PAT_AGENT_KEY` | Pat Intelligence: the secret the owner's Mac uses to connect (24 characters or more; the same as `"key"` in `~/Documents/Projects/PatIntelligence.nosync/config.json`). Without it, Pat Intelligence is offline ([docs/PAT-INTELLIGENCE.md](docs/PAT-INTELLIGENCE.md)) |
+| `LINUX_NET_OFF`, `LINUX_NET_USER_MB`, `LINUX_NET_DAILY_MB`, `LINUX_NET_PORTS` | Linux's internet relay (`linux-net.js`): `1` turns it off; MB per account per day (150) and for everyone (500); allowed ports (`80,443`). Never set `LINUX_NET_TEST_TOKEN` on a real server (tests only) |
 | `ANALYTICS_KEEP_DAYS`, `ANALYTICS_RATE` | How long analytics reports are kept (90 days), and reports allowed per address per hour (120) |
 
 Tests only: `FIREBASE_AUTH_EMULATOR_HOST`, `FIRESTORE_EMULATOR_HOST`, `PUSH_ALLOW_HOSTS` and `PROXY_TEST_HOSTS`. Never set

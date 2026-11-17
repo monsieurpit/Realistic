@@ -11,7 +11,7 @@ What it makes, in linux/image/:
   SOURCES.txt    where every binary came from (Alpine's packages, with their versions), for the GPL and the other licenses
 
 The root file system is Alpine's minirootfs plus bash (and readline/ncurses) and PatOS's start-up script. Everything else is
-installed from inside, with `apk add`, once Linux has the internet. Files are taken from tar archives as they are (never
+installed from inside, with `apk add` (Linux's internet goes through PatOS's server: linux-net.js). Files are taken from tar archives as they are (never
 extracted on this computer), so owners, modes and device files stay right.
 """
 import gzip, hashlib, io, json, os, shutil, sys, tarfile, time, urllib.request
@@ -21,7 +21,8 @@ ARCH = 'x86'
 MINIROOTFS = 'alpine-minirootfs-3.21.9-x86.tar.gz'
 KERNEL_PKG = 'linux-virt'
 PACKAGES = ['busybox-static', 'bash', 'readline', 'ncurses-terminfo-base', 'libncursesw']
-MODULES = ['kernel/fs/netfs/netfs.ko.gz', 'kernel/net/9p/9pnet.ko.gz', 'kernel/net/9p/9pnet_virtio.ko.gz', 'kernel/fs/9p/9p.ko.gz']
+MODULES = ['kernel/fs/netfs/netfs.ko.gz', 'kernel/net/9p/9pnet.ko.gz', 'kernel/net/9p/9pnet_virtio.ko.gz', 'kernel/fs/9p/9p.ko.gz',
+           'kernel/net/core/failover.ko.gz', 'kernel/drivers/net/net_failover.ko.gz', 'kernel/drivers/net/virtio_net.ko.gz']  # (the last three: the network card)
 HASH_LENGTH = 10  # (v86's tools/fs2json.py: file names are the first 10 hex digits of the sha256)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -58,6 +59,12 @@ mount -t proc proc /proc 2>/dev/null; mount -t sysfs sysfs /sys 2>/dev/null; mou
 mkdir -p /dev/pts /dev/shm; mount -t devpts devpts /dev/pts 2>/dev/null; mount -t tmpfs tmpfs /dev/shm 2>/dev/null
 mount -t tmpfs -o mode=1777 tmpfs /tmp 2>/dev/null; mount -t tmpfs tmpfs /run 2>/dev/null
 hostname -F /etc/hostname 2>/dev/null; ip link set lo up 2>/dev/null
+# the internet, when PatOS gives Linux a network card: v86's network always gives 192.168.86.100, with its router and DNS
+# (answered in the browser) at .1, so the address is set directly (instant; DHCP would also need the af_packet module)
+if ip link set eth0 up 2>/dev/null; then
+  ip addr add 192.168.86.100/24 dev eth0 2>/dev/null; ip route add default via 192.168.86.1 2>/dev/null
+  grep -q '^nameserver' /etc/resolv.conf 2>/dev/null || echo 'nameserver 192.168.86.1' > /etc/resolv.conf
+fi
 [ -x /etc/patos-boot.sh ] && /etc/patos-boot.sh
 cd /root
 # Four serial lines (ttyS0-3), so up to four Terminal tabs can each have a Linux shell at the same time. On each line: say
@@ -85,6 +92,7 @@ INITRAMFS_INIT = r'''#!/bin/busybox sh
 /bin/busybox mount -t proc proc /proc
 /bin/busybox mount -t devtmpfs devtmpfs /dev
 for m in netfs 9pnet 9pnet_virtio 9p; do /bin/busybox insmod /lib/modules/$m.ko || echo "patos: could not load $m"; done
+for m in failover net_failover virtio_net; do /bin/busybox insmod /lib/modules/$m.ko 2>&1 | /bin/busybox grep -v "File exists"; done  # (no network card when PatOS gives none: fine)
 if ! /bin/busybox mount -t 9p host9p /newroot -o trans=virtio,version=9p2000.L,cache=loose,msize=512000; then
   echo "patos: the root file system could not be mounted"; exec /bin/busybox sh
 fi
@@ -97,7 +105,7 @@ alias ls='ls --color=auto' ll='ls -l' la='ls -A'
 export EDITOR=vi PAGER=less
 '''
 MOTD = '''Welcome to Linux in PatOS: Alpine Linux 3.21 (x86, 32-bit), running in your browser.
-  apk add <package>   install software (once Linux has the internet)
+  apk add <package>   install software (nano, git, python3, gcc, curl...)
   exit                back to PatOS's shell (Linux keeps running)
 '''
 

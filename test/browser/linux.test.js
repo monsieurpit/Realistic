@@ -24,6 +24,7 @@ test('linux boots Alpine, runs real commands, Ctrl+C reaches it, exit comes back
   await until(page, /^42$/);
   const t = await page.evaluate(() => window.__w.terminal.text());
   assert.match(t, /^Linux$/m); assert.match(t, /^3\.21\.\d+$/m);
+  assert.match(t, /Linux has no internet: sign in to your PatOS account/, 'without an account, Linux says why it is offline');
   // a real tty: Ctrl+C stops a program inside Linux
   await page.evaluate(() => window.__w.terminal.key('sleep 100\r')); await page.waitForTimeout(800);
   await page.evaluate(() => window.__w.terminal.key('\x03')); await page.waitForTimeout(400);
@@ -74,4 +75,23 @@ test('two tabs in Linux at once (each its own line), and closing a tab lets its 
   await page.evaluate(() => window.__w.terminal.key('tty\r')); await until(page, /^\/dev\/ttyS\d$/);
   assert.equal((await page.evaluate(() => window.__w.terminal.text())).match(/\/dev\/ttyS\d/)[0], second, 'the shell of the closed tab was picked up');
   assert.deepEqual(errors, []); await page.close();
+});
+
+// Linux's internet through linux-net.js: needs the real internet, so only with LINUX_NET_E2E=1 (the server accepts a test token)
+test('signed in, Linux has the internet: wget, apk add, https', { skip: skipNoBrowser || process.env.LINUX_NET_E2E !== '1', timeout: 420000 }, async () => {
+  process.env.LINUX_NET_TEST_TOKEN = 'linux-e2e-token'; const s2 = await startServer(); delete process.env.LINUX_NET_TEST_TOKEN;
+  const page = await b.newPage({ viewport: { width: 1200, height: 800 } }); await boot(page, s2.base, { fresh: true });
+  try {
+    await page.evaluate(async () => {
+      PatOS.account.signedIn = () => true; PatOS.account.cloud = async () => ({ currentToken: async () => 'linux-e2e-token' });
+      const w = PatOS.launch('terminal'); await w.terminal.ready; window.__w = w; await new Promise((r) => setTimeout(r, 300)); w.terminal.key('linux\r');
+    });
+    await until(page, /^root@linux ~ # $/, 180000);
+    await page.evaluate(() => window.__w.terminal.key('wget -qO- http://example.com | grep -o "<title>.*</title>"; echo W-$((1+1))\r'));
+    await until(page, /^W-2$/, 60000);
+    await page.evaluate(() => window.__w.terminal.key('apk add -q curl >/dev/null 2>&1; curl -so /dev/null -w "%{http_code}\\n" https://www.alpinelinux.org/; echo C-$((1+2))\r'));
+    await until(page, /^C-3$/, 240000);
+    const t = await page.evaluate(() => window.__w.terminal.text());
+    assert.match(t, /<title>Example Domain<\/title>/); assert.match(t, /^200$/m);
+  } finally { await page.close(); s2.stop(); }
 });

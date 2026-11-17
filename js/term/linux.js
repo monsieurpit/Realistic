@@ -6,13 +6,16 @@
      /sbin/patos-init (linux/build-image.py) keeps a shell ready on each. A tab takes a free line; closing the tab lets the
      line go (its shell keeps running, and the next `linux` picks it up again where it was).
    - The image (linux/image) is downloaded the first time (about 10 MB), then kept by the service worker.
+   - The internet, for signed-in PatOS accounts: Linux gets a network card whose connections PatOS's server makes for it
+     (linux-net.js, a Wisp relay: public addresses on ports 80 and 443, a daily limit). DHCP is answered by v86 and names are
+     resolved in the browser (DNS over HTTPS). Without an account, or without the server, Linux works offline.
    - While Linux has the tab, every key goes to it (Ctrl+C included) and its output comes straight back: it's a real tty.
    - Linux's files stay on this device: what changed (new, edited and deleted files; never the image's own) is saved in the
      browser's storage (IndexedDB "patos-linux") when a shell comes back to PatOS, every minute while Linux runs, when PatOS
      goes to the background and before `linux --stop`, and put back before the next boot. `linux --reset` erases it. */
 (function (G) {
   'use strict';
-  const VER = '3.21.9-3'; // (bump when linux/image changes: the service worker keeps the files under their address with ?v=)
+  const VER = '3.21.9-5'; // (bump when linux/image changes: the service worker keeps the files under their address with ?v=)
   const IMG = 'linux/image/', LIB = 'vendor/v86/', LINES = 4;
   const MARK = /\x1b\]777;patos-linux;(up|ready|exit)\x07/;
   let vm = null, booting = null, state = 'off', mem = 256, saveTimer = null, lastSave = 0, saving = null;
@@ -64,10 +67,22 @@
   }
   const until = (L, what) => new Promise((res) => { if (L.st === what) return res(); const f = (x) => ((what === 'waiting' ? x === 'up' : x === what) ? res() : L.wait.push(f)); L.wait.push(f); });
   const send = (L, s) => { if (!vm) return; if (L.i === 0) vm.serial0_send(s); else vm.serial_send_bytes(L.i, new TextEncoder().encode(s)); };
+  // the internet: a ticket for PatOS's relay (linux-net.js), with the signed-in account; null (and why) when there's none
+  async function relay() {
+    try {
+      if (!PatOS.account || !PatOS.account.signedIn()) return { note: 'Linux has no internet: sign in to your PatOS account to give it some.' };
+      const F = await PatOS.account.cloud(); const tok = await F.currentToken();
+      const r = await fetch('/api/linux/ticket', { method: 'POST', headers: { Authorization: 'Bearer ' + tok } }); const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ticket) return { note: 'Linux has no internet: ' + (j.error || 'PatOS’s server said no (' + r.status + ').') };
+      return { url: (location.protocol === 'https:' ? 'wisps://' : 'wisp://') + location.host + '/api/linux/wisp?ticket=' + encodeURIComponent(j.ticket) };
+    } catch (e) { return { note: 'Linux has no internet right now: PatOS’s server can’t be reached.' }; }
+  }
+  let netNote = '';
   function boot(progress) {
     if (booting) return booting;
     booting = (async () => {
       await loadLib(); state = 'booting'; resetLines();
+      const net = await relay(); netNote = net.note || '';
       vm = new window.V86({
         wasm_path: LIB + 'v86.wasm', memory_size: mem * 1024 * 1024, vga_memory_size: 2 * 1024 * 1024,
         bios: { url: LIB + 'seabios.bin' }, vga_bios: { url: LIB + 'vgabios.bin' },
@@ -75,6 +90,7 @@
         cmdline: 'console=ttyS0 rw tsc=reliable mitigations=off random.trust_cpu=on quiet',
         filesystem: { basefs: IMG + 'fs.json?v=' + VER, baseurl: IMG + 'flat/' },
         uart1: true, uart2: true, uart3: true,
+        net_device: net.url ? { type: 'virtio', relay_url: net.url } : undefined,
         autostart: false, disable_keyboard: true, disable_mouse: true, disable_speaker: true
       });
       const saved = await loadFiles();
@@ -121,6 +137,7 @@
           const pct = Math.floor(got / tot * 100); if (pct !== shown && tot > 1e6) { shown = pct; progressLine = true; io.write('\r\x1b[2K\x1b[90mDownloading Linux… ' + pct + '%  (' + (got / 1048576).toFixed(1) + ' MB)\x1b[0m'); }
         });
       } catch (e) { ctx.error(e.message || String(e)); return 1; }
+      if (netNote) tab.write('\x1b[90m' + netNote + '\x1b[0m\n');
     }
     // a free line: one whose shell is still running from a closed tab comes first (it's picked up where it was), then a waiting one
     const L = lines.find((x) => !x.tab && x.st === 'on') || lines.find((x) => !x.tab && x.st === 'waiting') || lines.find((x) => !x.tab);
