@@ -30,7 +30,7 @@ const text = (page) => page.evaluate(() => window.__w.terminal.text());
 test('sudo hack find needs root, plays to the end, and makes no network request', { skip: skipNoBrowser, timeout: 180000 }, async () => {
   const { page, errors } = await open();
   assert.match(await page.evaluate(() => window.__w.terminal.run('hack find')), /Operation not permitted.*sudo hack find/);
-  await page.evaluate(() => { PatOS.patshForensics.speed = 0.004; window.__w.terminal.key('sudo hack find\r'); });
+  await page.evaluate(() => { const L = PatOS.launch; window.__opened = 0; PatOS.launch = function (id) { if (id === 'terminal') window.__opened++; return L.apply(this, arguments); }; PatOS.patshForensics.speed = 0.004; window.__w.terminal.key('sudo hack find\r'); });
   await page.waitForFunction(() => /Password:/.test(window.__w.terminal.text()), null, { timeout: 10000 });
   await page.evaluate(() => window.__w.terminal.key('\r'));
   await page.waitForFunction(() => /PHASE \d\d\/12/.test(window.__w.terminal.text()), null, { timeout: 20000 });
@@ -42,6 +42,8 @@ test('sudo hack find needs root, plays to the end, and makes no network request'
   assert.match(t, /203\.0\.113\.\d+/);
   assert.doesNotMatch(t, /NaN|undefined/);
   assert.deepEqual(await page.evaluate(() => window.__net), [], 'no network request from the investigation');
+  assert.equal(await page.evaluate(() => window.__opened), 3, 'three worker windows (tokens, fingerprints, cell site)');
+  assert.equal(await page.evaluate(() => document.querySelectorAll('.tm-xterm').length), 1, 'and they all closed');
   // the Terminal is given back
   assert.equal(await page.evaluate(() => window.__w.terminal.run('echo back')), 'back');
   assert.deepEqual(errors, []); await page.close();

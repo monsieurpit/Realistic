@@ -249,7 +249,7 @@
     const W = (s) => io.write(s);
     const stopErr = () => Object.assign(new Error('stop'), { stop: true });
     if (signal) signal.addEventListener('abort', () => { stopped = true; }, { once: true });
-    const PS = opts.paceShort || 1.6, PL = opts.paceLong || 1.72; const eff = (ms) => (ms < 200 ? ms * PS : ms * PL); // (quick log lines and longer analysis pauses are paced apart)
+    const PS = opts.paceShort || 1.3, PL = opts.paceLong || 1.6; const eff = (ms) => (ms < 200 ? ms * PS : ms * PL); // (quick log lines and longer analysis pauses are paced apart)
     const sleep = (ms) => { ms = eff(ms); planned += ms; if (stopped) return Promise.reject(stopErr()); return new Promise((res, rej) => { const t = setTimeout(() => (stopped ? rej(stopErr()) : res()), ms * speed); if (signal) signal.addEventListener('abort', () => { clearTimeout(t); rej(stopErr()); }, { once: true }); }); };
     const elapsed = () => { const s = Math.floor((Date.now() - t0) / 1000); return pad(Math.floor(s / 60)) + ':' + pad(s % 60); };
     const clock = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); };
@@ -310,6 +310,40 @@
       for (let i = 0; i < R.length; i += 2) await line('   ' + K.dim + '│ ' + K.x + K.cyan + R[i] + K.x + ' ' + K.gray + HX(4) + ' ' + HX(4) + ' ' + HX(4) + ' ' + HX(4) + K.x + '    ' + K.cyan + R[i + 1] + K.x + ' ' + K.gray + HX(4) + ' ' + HX(4) + ' ' + HX(4) + ' ' + HX(4) + K.x, ms || 110);
       await line('   ' + K.dim + '└─ snapshot ' + HX(3) + '·' + HX(2) + '·' + HX(3) + ' · ' + R.length + ' registers' + K.x, 400);
     };
+    /* a second Terminal window: a quiet matrix rain behind a panel the step writes to; it closes when the step ends.
+       Without a desktop (tests), the same step runs on an invisible screen, so the timeline is the same. */
+    const sideWindow = async (title, step) => {
+      const body = async (io2) => {
+        const chars = '01アイウエオカキクケコサシスセソタチツテトﾊﾋﾌﾍﾎ01';
+        let Wd = io2.cols(), Hd = io2.rows(), drops = Array.from({ length: Wd }, () => -Math.floor(g() * Hd));
+        const P2 = { lines: [], tone: [], title }; let alive = true;
+        const frame = () => {
+          if (io2.cols() !== Wd || io2.rows() !== Hd) { Wd = io2.cols(); Hd = io2.rows(); drops = Array.from({ length: Wd }, () => -Math.floor(g() * Hd)); io2.write('\x1b[2J'); }
+          let o = '';
+          for (let x = 0; x < Wd; x++) {
+            if (g() < 0.45) continue; const y = drops[x];
+            if (y >= 0 && y < Hd) o += '\x1b[' + (y + 1) + ';' + (x + 1) + 'H\x1b[38;5;120m' + chars[Math.floor(g() * chars.length)];
+            if (y - 1 >= 0 && y - 1 < Hd) o += '\x1b[' + y + ';' + (x + 1) + 'H\x1b[38;5;28m' + chars[Math.floor(g() * chars.length)];
+            if (y - 10 >= 0 && y - 10 < Hd) o += '\x1b[' + (y - 9) + ';' + (x + 1) + 'H ';
+            drops[x] = y > Hd + 10 && g() > 0.9 ? -Math.floor(g() * 8) : y + 1;
+          }
+          const bw = Math.min(Wd - 4, 66), bx = Math.floor((Wd - bw) / 2) + 1, n = Math.max(6, P2.lines.length), by = Math.max(1, Math.floor((Hd - n - 2) / 2));
+          const row = (i, txt, tone) => { const vis = strip(txt); o += '\x1b[' + (by + i) + ';' + bx + 'H\x1b[0m\x1b[38;5;30m║\x1b[0m\x1b[48;5;233m' + (tone || '\x1b[37m') + txt + K.x + '\x1b[48;5;233m' + ' '.repeat(Math.max(0, bw - 2 - vis.length)) + '\x1b[0m\x1b[38;5;30m║'; };
+          o += '\x1b[' + by + ';' + bx + 'H\x1b[0m\x1b[38;5;30m╔' + '═'.repeat(bw - 2) + '╗';
+          row(1, '  ' + P2.title, '\x1b[1;96m'); row(2, '');
+          for (let i = 0; i < n; i++) row(3 + i, P2.lines[i] || '', P2.tone[i]);
+          o += '\x1b[' + (by + 3 + n) + ';' + bx + 'H\x1b[0m\x1b[38;5;30m╚' + '═'.repeat(bw - 2) + '╝\x1b[0m';
+          io2.write(o);
+        };
+        io2.write('\x1b[2J\x1b[?25l');
+        const loop = (async () => { while (alive && !stopped) { frame(); await new Promise((res) => setTimeout(res, 80 * speed)); } })();
+        try { await step(P2); } finally { alive = false; await loop; }
+      };
+      if (opts.openWindow) return opts.openWindow(title, body);
+      return body({ write() {}, cols: () => 100, rows: () => 30 });
+    };
+    const roll = (n) => HX(n).toLowerCase(); const pick2 = (a) => a[Math.floor(g() * a.length)];
+    const meter = (pct, w) => '█'.repeat(Math.round(pct / 100 * w)) + '░'.repeat(w - Math.round(pct / 100 * w));
     const auditLine = (x, hi) => {
       const c = CATCOL[x.cat]; const st = x.status >= 400 ? K.RE + x.status + K.x : x.status === 250 ? K.YE + x.status + K.x : K.dim + x.status + K.x;
       const body = hi ? (hi === 'red' ? K.RE : K.YE) + x.text + K.x : K.gray + x.text + K.x;
@@ -439,6 +473,25 @@
 
       // ---------- 06 · tokens ----------
       await head(5, 'TOKEN METADATA ANALYSIS', C.tokens.length + ' records · values are dummy, masked artifacts');
+      await line('   ' + K.cyan + '↗' + K.x + ' token lineage recovery runs in a worker window' + K.dim + ' (gpu-worker-1)' + K.x, 900);
+      const sess = C.tokens.filter((t) => t.kind === 'SESSION METADATA');
+      await sideWindow('TOKEN LINEAGE RECOVERY · ' + C.account.id, async (P2) => {
+        let found = 0;
+        for (const [k, t] of sess.entries()) {
+          const key = t.id === 'TKN-000492', len = key ? 4200 : 1500 + ((k * 397) % 900), t1 = Date.now(); let pc = 0;
+          P2.tone = ['\x1b[1;97m', '\x1b[90m', '\x1b[37m', '\x1b[32m', '', '\x1b[90m'];
+          for (let f = 0; f < len / 90; f++) {
+            pc = Math.min(99, Math.round(f * 90 / len * 100));
+            P2.lines = ['  ▸ ' + t.id + '   ' + t.kind + '   ' + hms(t.issued) + '        [' + (k + 1) + '/' + sess.length + ']', '    session ' + t.session + ' · account ' + t.account, '    digest  ' + roll(32), '    ' + meter(pc, 30) + ' ' + String(pc).padStart(3) + '%  · ' + (30 + Math.floor(g() * 15)) + '.' + Math.floor(g() * 10) + ' k blocks/s', '', '    value   ' + t.value];
+            await sleep(90);
+          }
+          void t1;
+          if (key) { P2.tone[4] = '\x1b[1;91m'; P2.lines[2] = '    digest  ' + t.digest.slice(0, 32); P2.lines[3] = '    ' + meter(100, 30) + ' 100%'; P2.lines[4] = '  ✗ LINEAGE BREAK · presented by ' + t.fingerprint + ' (not Louka Chromebook)'; await sleep(2600); }
+          else { found++; P2.tone[4] = '\x1b[1;92m'; P2.lines[2] = '    digest  ' + t.digest.slice(0, 32); P2.lines[3] = '    ' + meter(100, 30) + ' 100%'; P2.lines[4] = '  ✓ lineage OK · ' + t.fingerprint + ' (Louka Chromebook)'; await sleep(700); }
+        }
+        P2.tone = ['\x1b[1;92m', '\x1b[1;91m', '\x1b[90m']; P2.lines = ['  ✓ ' + found + ' session tokens recovered from the Chromebook lineage', '  ✗ 1 lineage break: TKN-000492 at 13:48:12', '  handing results back to the analyst console…']; await sleep(2200);
+      });
+      await line('   ' + K.GR + '✓' + K.x + ' worker finished · ' + sess.length + ' session tokens · ' + K.RE + '1 lineage break' + K.x, 1200);
       for (const [i, t] of C.tokens.entries()) {
         const key = t.id === 'TKN-000492';
         if (key) await sleep(1500);
@@ -466,7 +519,23 @@
         await spin('signal: ' + sig, 1700, K.GR + '✓' + K.x + ' ' + K.cyan + sig.padEnd(22) + K.x + K.white + String(val).padEnd(34) + K.x + K.dim + '→ ' + res + K.x);
       }
       await hexgrid('canvas render · pixel buffer hash input', 12, 40);
-      await bar('   matching against fingerprint library', 7000, K.mag, ['profiles', 1412]);
+      await line('   ' + K.cyan + '↗' + K.x + ' matching against the fingerprint library' + K.dim + ' (gpu-worker-2)' + K.x, 800);
+      await sideWindow('FINGERPRINT LIBRARY MATCH · ' + M.fingerprint, async (P2) => {
+        const lib = ['consumer Chromebook · board dedede', 'education Chromebook · board nissa (fleet)', 'Chromebox · board brask', 'consumer Chromebook · board corsola', 'Chromebook Plus · board brya', 'Linux desktop · Chrome 130', 'Windows 11 · Chrome 130', 'consumer Chromebook · board ' + M.model.split('"')[1]];
+        let n = 0;
+        for (const [k, cand] of lib.entries()) {
+          const last = k === lib.length - 1;
+          for (let f = 0; f < (last ? 30 : 14); f++) {
+            n += 7 + Math.floor(g() * 30); const sc = last ? Math.min(97, 40 + f * 2) : 20 + Math.floor(g() * 45);
+            P2.tone = ['\x1b[1;97m', '\x1b[37m', '\x1b[90m', '\x1b[32m', ''];
+            P2.lines = ['  profiles compared  ' + Math.min(1412, n).toLocaleString('en-US') + ' / 1,412', '  candidate  ' + cand, '  canvas ' + roll(16) + '  fonts ' + roll(12), '  ' + meter(sc, 34) + ' ' + String(sc).padStart(3) + '% match', ''];
+            await sleep(85);
+          }
+          if (last) { P2.tone[4] = '\x1b[1;92m'; P2.lines[3] = '  ' + meter(97, 34) + '  97% match'; P2.lines[4] = '  ✓ MATCH · unenrolled consumer Chromebook (' + M.cpu.split(' (')[0] + ')'; await sleep(2400); }
+          else { P2.tone[4] = '\x1b[91m'; P2.lines[4] = '  ✗ rejected · ' + pick2(['screen', 'GPU string', 'canvas hash', 'platform build', 'device policy']) + ' mismatch'; await sleep(500); }
+        }
+      });
+      await line('   ' + K.GR + '✓' + K.x + ' 1,412 profiles compared · best match 97 %', 1000);
       await sleep(1000);
       await line('');
       await line('   ' + K.RE + '● DEVICE' + K.x + '  ' + K.B + K.white + 'Unenrolled Chromebook (second ChromeOS device)' + K.x, 1600);
@@ -499,6 +568,22 @@
       for (const [ipx, v] of Object.entries(srcs).sort((a, b) => b[1].mac - a[1].mac || b[1].n - a[1].n).slice(0, 6)) await line('   ' + (v.mac ? K.YE : K.gray) + ipx.padEnd(16) + K.x + K.dim + '  flows ' + String(v.n).padStart(3) + '  on ' + C.sessionX + ': ' + K.x + (v.mac ? K.YE + v.mac + K.x : K.dim + '0' + K.x), 800);
       await spin('scoring: session match × time overlap × fingerprint agreement', 5600, K.GR + '✓' + K.x + ' primary network indicator selected (flow NET-01047, 1 s before 13:51:07)');
       await line('');
+      await line('   ' + K.cyan + '↗' + K.x + ' resolving the serving cell site from the carrier record' + K.dim + ' (worker-3)' + K.x, 800);
+      await sideWindow('CELL SITE RESOLUTION · ' + C.ip, async (P2) => {
+        const tries = 6 + (C.seed % 3);
+        for (let k = 1; k <= tries; k++) {
+          const last = k === tries;
+          for (let f = 0; f < (last ? 34 : 18); f++) {
+            const cand = last && f > 26 ? CELL.id : 'QC-N-' + String(1000 + Math.floor(g() * 8999));
+            P2.tone = ['\x1b[1;97m', '\x1b[37m', '\x1b[37m', '\x1b[32m', ''];
+            P2.lines = ['  attempt ' + k + '/' + tries + ' · CGNAT session table · ' + C.ip, '  candidate site  ' + cand + ' · sector ' + (1 + Math.floor(g() * 3)), '  timing advance ' + Math.floor(g() * 30) + ' · RSRP −' + (70 + Math.floor(g() * 40)) + ' dBm · ' + CELL.band, '  ' + meter(Math.min(99, f * 3), 34) + ' ' + String(Math.min(99, f * 3)).padStart(3) + '%', ''];
+            await sleep(85);
+          }
+          if (last) { P2.tone[4] = '\x1b[1;92m'; P2.lines[1] = '  serving site  ' + CELL.id + ' · sector ' + CELL.sector + ' · azimuth ' + CELL.azimuth + '°'; P2.lines[3] = '  ' + meter(100, 34) + ' 100%'; P2.lines[4] = '  ✓ CELL SITE FOUND · coverage ≈' + CELL.radius + ' km · not a precise location'; await sleep(2600); }
+          else { P2.tone[4] = '\x1b[91m'; P2.lines[4] = '  ✗ no session at 13:51:06 on this site'; await sleep(600); }
+        }
+      });
+      await line('   ' + K.GR + '✓' + K.x + ' serving cell site ' + CELL.id + ' found', 1000);
       await line('   ' + K.B + 'what the address can tell' + K.x + K.dim + ' (from the collected carrier record)' + K.x, 600);
       await kv([['Address', C.ip], ['Network', CELL.carrier], ['Type', 'mobile data · carrier-grade NAT (hundreds of devices share it)'], ['Serving cell site', CELL.id + ' · sector ' + CELL.sector + ' · azimuth ' + CELL.azimuth + '° · ' + CELL.band], ['Coverage', '≈' + CELL.radius + ' km around the site'], ['Precision', 'cell site area only: not a building, not a person', K.YE]], 650);
       await line('   ' + K.dim + 'a mobile connection is located by the antenna that served it, never more precisely than its coverage' + K.x, 2600);
@@ -580,7 +665,14 @@
     if (!ctx.isTTY || !io || !io.write) { ctx.error('hack find: needs a terminal'); return 1; }
     const p = typeof PatOS !== 'undefined' ? PatOS : null;
     if (!(p && p.fs && p.fs.isRoot && p.fs.isRoot())) { ctx.error('hack: Operation not permitted (are you root? try: sudo hack find)'); return 1; }
-    const r = await play(io, { speed: api.speed || 1, signal: ctx.signal });
+    const openWindow = async (title, body) => {
+      const w = p.launch && p.launch('terminal'); if (!w || !w.terminal || !w.terminal.takeover) return body({ write() {}, cols: () => 100, rows: () => 30 });
+      try { const r0 = w.el && w.el.getBoundingClientRect ? w.el.getBoundingClientRect() : null; if (r0) { w.el.style.left = (r0.left + 70) + 'px'; w.el.style.top = (r0.top + 50) + 'px'; } } catch (e) {}
+      const abort = () => { try { w.close(); } catch (e) {} }; if (ctx.signal) ctx.signal.addEventListener('abort', abort, { once: true });
+      try { return await w.terminal.takeover(async (io2) => { if (io2.title) io2.title(title.split(' · ')[0].toLowerCase()); return body(io2); }); }
+      finally { if (ctx.signal) ctx.signal.removeEventListener('abort', abort); }
+    };
+    const r = await play(io, { speed: api.speed || 1, signal: ctx.signal, openWindow });
     return r.code;
   }
 
