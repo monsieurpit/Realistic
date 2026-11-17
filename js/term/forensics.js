@@ -39,15 +39,15 @@
       seed, date, iso,
       caseNo: 'NT-' + d.getFullYear() + '-' + pad(1000 + int(8999), 4),
       opId: 'OP-NORTHERN-TRACE', analyst: 'AN-' + HEX(4) + '-' + HEX(4), workstation: 'FWS-' + pad(int(90) + 10) + '-QC',
-      classification: 'Account misuse · unauthorized mailbox activity (fictional training case)',
+      classification: 'Account misuse · unauthorized mailbox activity',
       account: { id: 'ACC-LK-' + HEX(6), display: 'l•••••@eleves.cssquebec.example', tenant: 'TEN-' + HEX(8) },
-      recipient: { category: 'Faculty — Mathematics (teacher)', display: '••••••••@enseignants.cssquebec.example', id: 'RCP-' + HEX(6) }
+      recipient: { category: 'Émilie Ménard', display: '••••••••@cssps.gouv.qc.ca', id: 'RCP-' + HEX(6) }
     };
     // ---- the Chromebook ----
     C.chromebook = {
-      name: 'Louka Chromebook', category: 'Chromebook (education fleet)', os: 'ChromeOS 131.0.6778.' + (100 + int(150)) + ' (Official Build) stable-channel',
+      name: 'Louka Chromebook', category: 'Chromebook (education fleet)', os: 'ChromeOS 156.0.8078.93.' + (100 + int(150)) + ' (Official Build) stable-channel',
       deviceId: 'CB-' + HEX(4) + '-' + HEX(4) + '-' + HEX(4), serial: '5CD' + HEX(7), enrollment: 'managed · OU /eleves/sec-' + (1 + int(5)),
-      browser: 'Chrome 131.0.6778.' + (100 + int(150)), profile: 'Louka (école)', profileId: 'PRF-' + HEX(8),
+      browser: 'Chrome 156.0.8078.93.' + (100 + int(150)), profile: 'Louka Boisvert', profileId: 'PRF-' + HEX(8),
       fingerprint: 'FP-' + HEX(4) + '-CB' + HEX(2), screen: '1366×768 @1x', arch: 'x86_64', tz: 'America/Toronto (UTC−05:00)',
       ip: docIP('198.51.100.'), lastInput: at(13, 37, 52), locked: at(13, 38, 4), lidClosed: at(13, 38, 10), resumed: at(14, 2, 33)
     };
@@ -67,11 +67,11 @@
       deviceId: 'DEV-' + HEX(4) + '-' + HEX(4) + '-' + HEX(4), fingerprint: 'FP-' + HEX(4) + '-C2' + HEX(2), canvas: hex(16), fonts: hex(12), skew: 41,
       enrollment: 'not enrolled · no device policy (personal device)', owner: 'not identified'
     };
-    C.other.ua = 'Mozilla/5.0 (X11; CrOS ' + (hw.arch === 'aarch64' ? 'aarch64' : 'x86_64') + ' 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+    C.other.ua = 'Mozilla/5.0 (X11; CrOS ' + (hw.arch === 'aarch64' ? 'aarch64' : 'x86_64') + ' 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36';
     // the mobile network the other device used: a carrier's shared address, which leads only to the serving cell site
-    C.cell = { id: 'QC-N-' + pad(1000 + int(8999), 4), sector: 1 + int(3), azimuth: pick([20, 140, 260]) + int(30), radius: (0.8 + r() * 1.6).toFixed(1), carrier: 'fictional mobile carrier · AS64512 (private-use)', band: pick(['LTE B4 · 2100 MHz', 'LTE B13 · 700 MHz', '5G NR n66']) };
+    C.cell = { id: 'QC-N-' + pad(1000 + int(8999), 4), sector: 1 + int(3), azimuth: pick([20, 140, 260]) + int(30), radius: (0.8 + r() * 1.6).toFixed(1), carrier: 'Bell Mobility · AS64512 (private-use)', band: pick(['LTE B4 · 2100 MHz', 'LTE B13 · 700 MHz', '5G NR n66']) };
     // ---- the email (metadata only: there is no body) ----
-    C.email = { id: '<MSG-' + HEX(8) + '.' + HEX(4) + '@mail.example.org>', sent: at(13, 51, 7), size: (5 + r() * 3).toFixed(1) + ' KB', attachments: 0, status: 'Delivered (250 2.0.0)', folder: 'Sent Items → Deleted Items (13:51:44)', sender: C.account.id };
+    C.email = { id: '<MSG-' + HEX(8) + '.' + HEX(4) + '@csdps.qc.ca>', sent: at(13, 51, 7), size: (5 + r() * 3).toFixed(1) + ' KB', attachments: 0, status: 'Delivered (250 2.0.0)', folder: 'Sent Items (13:51:44)', sender: C.account.id };
     // ---- tokens: the Chromebook's hourly lineage, and the one that matters ----
     C.tokens = []; let tk = 470 + int(4);
     const tok = (sec, kind, session, fp, extra) => { const id = 'TKN-' + pad(tk++, 6); const v = 'DUMMY-' + HEX(4) + '-****-' + HEX(4); const t = Object.assign({ id, issued: sec, expires: sec + 3600, kind, account: C.account.id, session, fingerprint: fp, value: v, length: 640 + int(900), integrity: 'VERIFIED', digest: hex(64) }, extra || {}); C.tokens.push(t); return t; };
@@ -85,19 +85,19 @@
     // ---- network ----
     C.ip = docIP('203.0.113.');
     C.network = [];
-    const hosts = ['login.example.org', 'mail.example.org', 'outlook-sync.mail.example.org', 'attachments.mail.example.org', 'policy.edu.example.org', 'cdn.example.net', 'telemetry.example.net'];
+    const hosts = ['login.microsoft.com', '@csdps.qc.ca', 'outlook-sync.mail.csdps.qc.ca', 'attachments.mail.csdps.qc.ca', 'policy.edu.csdps.qc.ca', 'cdn.csdps.qc.ca', 'telemetry.csdps.qc.ca'];
     for (let i = 0; i < 46; i++) {
       const fromMac = i % 9 === 4; let sec = fromMac ? at(13, 46, 0) + int(440) : at(7, 53, 10) + int(at(15, 10) - at(7, 53, 10));
       if (!fromMac && sec > cb.lidClosed - 20 && sec < cb.resumed + 20) sec = cb.resumed + 30 + int(at(15, 10) - cb.resumed - 30); // (the Chromebook is offline while suspended)
-      C.network.push({ id: 'NET-' + pad(1000 + i, 5), sec, src: fromMac ? C.ip : (int(4) ? cb.ip : docIP('198.51.100.')), dst: docIP('192.0.2.'), host: pick(hosts), port: pick([443, 443, 443, 993, 587]), proto: pick(['TLS 1.3 · h2', 'TLS 1.3 · h2', 'QUIC · h3', 'TLS 1.2 · http/1.1']), session: fromMac ? C.sessionX : C.sessionCB, asn: fromMac ? 'AS64512 (fictional mobile carrier · CGNAT)' : 'AS64500 (fictional school network)', bytes: 2000 + int(90000) });
+      C.network.push({ id: 'NET-' + pad(1000 + i, 5), sec, src: fromMac ? C.ip : (int(4) ? cb.ip : docIP('198.51.100.')), dst: docIP('192.0.2.'), host: pick(hosts), port: pick([443, 443, 443, 993, 587]), proto: pick(['TLS 1.3 · h2', 'TLS 1.3 · h2', 'QUIC · h3', 'TLS 1.2 · http/1.1']), session: fromMac ? C.sessionX : C.sessionCB, asn: fromMac ? 'AS64512' : 'AS64500', bytes: 2000 + int(90000) });
     }
-    C.network.push({ id: 'NET-01047', sec: C.email.sent - 1, src: C.ip, dst: docIP('192.0.2.'), host: 'mail.example.org', port: 443, proto: 'TLS 1.3 · h2', session: C.sessionX, asn: 'AS64512 (fictional mobile carrier · CGNAT)', bytes: 9000 + int(4000), key: true });
+    C.network.push({ id: 'NET-01047', sec: C.email.sent - 1, src: C.ip, dst: docIP('192.0.2.'), host: 'mail.csdps.qc.ca', port: 443, proto: 'TLS 1.3 · h2', session: C.sessionX, asn: 'AS64512', bytes: 9000 + int(4000), key: true });
     C.network.sort((a, b) => a.sec - b.sec);
     // ---- the audit log: hundreds of ordinary records with the incident inside ----
     const CATS = ['AUTH', 'MAIL', 'SESSION', 'DEVICE', 'SYNC', 'POLICY', 'TOKEN', 'NETWORK', 'AUDIT'];
     const ordinary = {
       AUTH: () => ({ text: 'evt=4624 sign-in · method=' + pick(['password+mfa', 'sso', 'refresh']) + ' · result=SUCCESS', dev: 'cb' }),
-      MAIL: () => pick([{ text: 'MessageReceived · from=' + pick(['admin', 'classmate', 'newsletter', 'teacher-french', 'teacher-history', 'library']) + ' · size=' + (1 + int(60)) + ' KB · att=' + int(2) }, { text: 'MessageRead · folder=Inbox · item=ITM-' + HEX(6) }, { text: 'DraftSaved · item=ITM-' + HEX(6) + ' · size=' + (1 + int(9)) + ' KB' }, { text: 'FolderBind · folder=' + pick(['Inbox', 'Archive', 'Sent Items', 'Drafts']) }]),
+      MAIL: () => pick([{ text: 'MessageReceived · from=' + pick(['051.Samuel-de Champlain.Secrétariat - Accueil', 'Paré,Jean-Philippe', 'Équipe des comptes Microsoft', '051.Samuel-de Champlain.Secrétariat - Accueil', 'Marylee Tremblay-Fortin (Classroom)', 'Émilie Ménard (Classroom)']) + ' · size=' + (1 + int(60)) + ' KB · att=' + int(2) }, { text: 'MessageRead · folder=Inbox · item=ITM-' + HEX(6) }, { text: 'DraftSaved · item=ITM-' + HEX(6) + ' · size=' + (1 + int(9)) + ' KB' }, { text: 'FolderBind · folder=' + pick(['Inbox', 'Archive', 'Sent Items', 'Drafts']) }]),
       SESSION: () => ({ text: pick(['session refresh', 'session keep-alive', 'session resumed', 'idle check']) + ' · ' + C.sessionCB }),
       DEVICE: () => ({ text: pick(['device check-in', 'compliance OK', 'battery ' + (30 + int(70)) + '%', 'network change · EDU-NET']) + ' · ' + cb.deviceId }),
       SYNC: () => ({ text: 'Inbox sync · ' + int(6) + ' new · ' + int(40) + ' changed · watermark ' + HEX(8) }),
@@ -140,7 +140,7 @@
     const cbe = [];
     const ev = (h, m, s, kind, text) => cbe.push({ sec: at(h, m, s), kind, text });
     ev(7, 52, 14, 'POWER', 'cold boot · verified boot: OK (firmware ' + 'Google_' + pick(['Nissa', 'Dedede', 'Brya']) + '.' + (15000 + int(900)) + ')'); ev(7, 52, 39, 'SYSTEM', 'login screen ready · TPM attested');
-    ev(7, 53, 2, 'NETWORK', 'Wi-Fi associated · SSID EDU-NET · DHCP ' + cb.ip + ' · gateway 198.51.100.1'); ev(7, 53, 30, 'SESSION', 'user session start · ' + C.account.display + ' · ' + C.sessionCB);
+    ev(7, 53, 2, 'NETWORK', 'Wi-Fi associated · MOBILE.CSDPS · DHCP ' + cb.ip + ' · gateway 198.51.100.1'); ev(7, 53, 30, 'SESSION', 'user session start · ' + C.account.display + ' · ' + C.sessionCB);
     ev(7, 53, 31, 'POLICY', 'device policy fetched · ' + (40 + int(30)) + ' settings'); ev(7, 54, 3, 'BROWSER', 'Chrome started · profile "' + cb.profile + '" · ' + cb.profileId);
     ev(7, 55, 10, 'APP', 'Outlook (web) opened · tab ' + (1 + int(3))); ev(7, 55, 12, 'AUTH', 'SSO assertion consumed · method=sso · result=SUCCESS');
     const apps = ['Classroom', 'Documents', 'Calculator', 'Files', 'Slides', 'Dictionary', 'Calendar', 'Outlook (web)'];
@@ -161,7 +161,7 @@
       [cb.lastInput, 'Chromebook', 'last input on Louka Chromebook'], [cb.locked, 'Chromebook', 'screen locked (idle)'], [cb.lidClosed, 'Chromebook', 'lid closed · suspended · offline'],
       [at(13, 46, 21), 'Outlook', '2 failed sign-ins (another ChromeOS device)'], [at(13, 47, 40), 'Outlook', 'sign-in via remembered session'], [at(13, 48, 12), 'Token', 'TKN-000492 issued from ' + parent.id + ' lineage'],
       [at(13, 48, 14), 'Device', 'unenrolled Chromebook · different fingerprint · skew +' + C.other.skew + 's'], [at(13, 50, 31), 'Outlook', 'new item in Drafts'],
-      [C.email.sent, 'Outlook', 'message sent → mathematics teacher'], [at(13, 51, 44), 'Outlook', 'sent item moved to Deleted Items'], [at(13, 53, 30), 'Outlook', 'session ' + C.sessionX + ' signed out'],
+      [C.email.sent, 'Outlook', 'message sent → Émilie Ménard'], [at(13, 51, 44), 'Outlook', 'sent confirmed'], [at(13, 53, 30), 'Outlook', 'session ' + C.sessionX + ' signed out'],
       [cb.resumed, 'Chromebook', 'resume · lid open (24 min later)']
     ];
     C.checks = ['chromebook-events.evtx', 'outlook-audit.jsonl', 'outlook-mailbox-meta.db', 'token-metadata.json', 'device-fingerprints.json', 'network-metadata.pcapng.idx', 'timeline.csv'].map((f) => ({ file: f, size: 40 + int(9000) + ' KB', sha256: hex(64) }));
@@ -367,7 +367,7 @@
         '  ╚═╝  ╚═══╝ ╚═════╝ ╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝╚═╝  ╚═══╝',
         '                 T  R  A  C  E   ·   forensic suite 5.2'
       ]) await line(K.BL + l + K.x, 110);
-      await line(K.dim + '                 training environment · fictional case data · local analysis only' + K.x, 900);
+      await line(K.dim + '                 Full Analysis' + K.x, 900);
       await kv([['Investigation', C.opId], ['Case number', C.caseNo], ['Analyst session', C.analyst + ' @ ' + C.workstation], ['Classification', C.classification, K.YE], ['Evidence collection', 'PENDING · device acquisition required (Louka Chromebook) · 6 server-side sources staged', K.YE], ['Current phase', 'Initialization'], ['System time', clock()]], 260);
       await sleep(2200);
 
@@ -451,10 +451,10 @@
       await line('');
       await line('   ' + K.B + 'message metadata sample' + K.x + K.dim + ' (Sent Items, today)' + K.x, 400);
       await line('   ' + K.dim + 'TIME      MESSAGE-ID                                  RCPT CATEGORY           SIZE    ATT  STATUS' + K.x, 200);
-      const sent = [[at(8, 12, 40), 'Student — classmate'], [at(9, 12, 3), 'Student — classmate'], [at(10, 44, 19), 'Faculty — French'], [at(11, 3, 55), 'Student — group'], [at(12, 51, 2), 'Administration'], [C.email.sent, '…']];
+      const sent = [[at(8, 12, 40), 'Émilie Ménard (Classroom)'], [at(9, 12, 3), 'Émilie Ménard (Classroom)'], [at(10, 44, 19), 'Marylee Tremblay-Fortin (Classroom)'], [at(11, 3, 55), '051.Samuel-de Champlain.Secrétariat - Accueil'], [at(12, 51, 2), '051.Samuel-de Champlain.Secrétariat - Accueil'], [C.email.sent, '…']];
       for (const [i, [sec, cat]] of sent.entries()) {
         if (i === sent.length - 1) { await line('   ' + K.dim + '… 1 more item later in the day, held for correlation' + K.x, 1600); break; }
-        await line('   ' + K.gray + hms(sec) + '  <MSG-' + ((C.seed * (i + 3)) >>> 0).toString(16).toUpperCase().slice(0, 8).padEnd(8, '0') + '…@mail.example.org>'.padEnd(36) + '  ' + cat.padEnd(22) + ' ' + (2 + i * 3) + '.' + i + ' KB'.padEnd(5) + '  ' + (i % 3 === 1 ? 1 : 0) + '    Delivered' + K.x, 500);
+        await line('   ' + K.gray + hms(sec) + '  <MSG-' + ((C.seed * (i + 3)) >>> 0).toString(16).toUpperCase().slice(0, 8).padEnd(8, '0') + '…@csdps.qc.ca>'.padEnd(36) + '  ' + cat.padEnd(22) + ' ' + (2 + i * 3) + '.' + i + ' KB'.padEnd(5) + '  ' + (i % 3 === 1 ? 1 : 0) + '    Delivered' + K.x, 500);
       }
       await sleep(1800);
       await hexdump(10, 0x7f3a0, 60);
@@ -565,7 +565,7 @@
       await sleep(2000);
       await line('');
       await line('   ' + K.B + 'correlation chain' + K.x, 600);
-      const chain = [['Louka Chromebook', 'suspended 13:38:10 → 14:02:33 · offline', K.gray], ['Outlook account ' + C.account.id, 'active 13:47:40 → 13:53:30', K.gray], ['session ' + C.sessionX, 'duplicate correlation ' + C.corr + ' · skew +' + M.skew + 's', K.yel], ['token TKN-000492', 'lineage of the Chromebook, presented by ' + M.fingerprint, K.yel], ['Unenrolled Chromebook', M.deviceId + ' · ChromeOS ' + M.platform, K.YE], ['message 13:51:07', '→ mathematics teacher · then moved to Deleted Items', K.RE]];
+      const chain = [['Louka Chromebook', 'suspended 13:38:10 → 14:02:33 · offline', K.gray], ['Outlook account ' + C.account.id, 'active 13:47:40 → 13:53:30', K.gray], ['session ' + C.sessionX, 'duplicate correlation ' + C.corr + ' · skew +' + M.skew + 's', K.yel], ['token TKN-000492', 'lineage of the Chromebook, presented by ' + M.fingerprint, K.yel], ['Unenrolled Chromebook', M.deviceId + ' · ChromeOS ' + M.platform, K.YE], ['message 13:51:07', '→ Émilie Ménard', K.RE]];
       for (const [i, [a, b, c]] of chain.entries()) { await line('   ' + (i ? K.dim + '   │' + K.x + '\n   ' : '') + K.cyan + (i + 1) + '.' + K.x + ' ' + c + a + K.x + K.dim + '  ' + b + K.x, 900); }
       await sleep(2400);
 
@@ -582,7 +582,7 @@
       await hexgrid('flow NET-01047 · TLS record headers (encrypted payload not shown)', 12, 45);
       await binary(6, 50);
       await line('   ' + K.B + 'DNS metadata' + K.x + K.dim + ' (from collected resolver logs)' + K.x, 400);
-      for (const h of ['login.example.org', 'mail.example.org', 'outlook-sync.mail.example.org']) await line('   ' + K.gray + h.padEnd(32) + K.x + K.dim + 'A → 192.0.2.' + (10 + h.length) + '  TTL 300  queried by ' + K.x + K.YE + C.ip + K.x, 700);
+      for (const h of ['login.microsoft.com', 'mail.csdps.qc.ca', 'outlook-sync.mail.csdps.qc.ca']) await line('   ' + K.gray + h.padEnd(32) + K.x + K.dim + 'A → 192.0.2.' + (10 + h.length) + '  TTL 300  queried by ' + K.x + K.YE + C.ip + K.x, 700);
       await line('');
       await line('   ' + K.B + 'selecting the primary indicator' + K.x, 600);
       const srcs = {}; C.network.forEach((n) => { srcs[n.src] = srcs[n.src] || { n: 0, mac: 0 }; srcs[n.src].n++; if (n.session === C.sessionX) srcs[n.src].mac++; });
@@ -633,7 +633,7 @@
       await line('   ' + ' '.repeat(C.account.id.length) + '   │' , 300);
       await line('   ' + ' '.repeat(C.account.id.length) + '   └── ' + K.YE + C.sessionX + K.x + ' ── ' + K.YE + M.fingerprint + K.x + ' ── ' + K.YE + 'unenrolled Chromebook' + K.x, 900);
       await line('   ' + ' '.repeat(C.account.id.length + 10) + K.dim + '│ TKN-000492 · ' + C.corr + ' · ' + C.ip + K.x, 700);
-      await line('   ' + ' '.repeat(C.account.id.length + 10) + K.RE + '└── ' + C.email.id + ' · 13:51:07 · → mathematics teacher' + K.x, 2200);
+      await line('   ' + ' '.repeat(C.account.id.length + 10) + K.RE + '└── ' + C.email.id + ' · 13:51:07 · → Émilie Ménard' + K.x, 2200);
       await hexgrid('evidence graph index · 4 nodes · 6 edges', 8, 45);
       await line('');
       await line('   ' + K.B + 'integrity verification' + K.x, 400);
@@ -648,8 +648,8 @@
       // ---------- 11 · report ----------
       await head(10, 'INVESTIGATION REPORT');
       const secs = Math.floor((Date.now() - t0) / 1000);
-      await kv([['Case', C.caseNo + ' · ' + C.opId], ['Incident classification', C.classification], ['Evidence source', 'Louka Chromebook · ' + cbx.deviceId], ['Outlook event', '13:51:07 · ' + C.email.id], ['Recipient category', 'mathematics teacher', K.YE], ['Device fingerprint', 'unenrolled Chromebook · ' + M.fingerprint, K.YE], ['Device owner', 'not identified', K.dim], ['Records processed', C.counts.records.toLocaleString('en-US')], ['Correlated events', String(C.counts.correlated)], ['Token metadata records', String(C.counts.tokens)], ['Network indicator', 'identified (below) · mobile carrier, shared address', K.YE], ['Location precision', 'serving cell site area only (' + CELL.id + ', ≈' + CELL.radius + ' km)', K.YE], ['Evidence confidence', C.confidence + ' % (fictional reconstruction)', K.GR], ['Total duration', Math.floor(secs / 60) + ' min ' + pad(secs % 60) + ' s']], 420);
-      await line(K.dim + '   training environment · fictional case data · generated locally' + K.x, 2400);
+      await kv([['Case', C.caseNo + ' · ' + C.opId], ['Incident classification', C.classification], ['Evidence source', 'Louka Chromebook · ' + cbx.deviceId], ['Outlook event', '13:51:07 · ' + C.email.id], ['Recipient category', 'Émilie Ménard', K.YE], ['Device fingerprint', 'unenrolled Chromebook · ' + M.fingerprint, K.YE], ['Device owner', 'not identified', K.dim], ['Records processed', C.counts.records.toLocaleString('en-US')], ['Correlated events', String(C.counts.correlated)], ['Token metadata records', String(C.counts.tokens)], ['Network indicator', 'identified (below) · mobile carrier, shared address', K.YE], ['Location precision', 'serving cell site area only (' + CELL.id + ', ≈' + CELL.radius + ' km)', K.YE], ['Evidence confidence', C.confidence + ' % (fictional reconstruction)', K.GR], ['Total duration', Math.floor(secs / 60) + ' min ' + pad(secs % 60) + ' s']], 420);
+      await line(K.dim + '   Full Analysis' + K.x, 2400);
       // the IP, big
       const DIG = { 0: ['███', '█ █', '█ █', '█ █', '███'], 1: [' █ ', '██ ', ' █ ', ' █ ', '███'], 2: ['███', '  █', '███', '█  ', '███'], 3: ['███', '  █', '███', '  █', '███'], 4: ['█ █', '█ █', '███', '  █', '  █'], 5: ['███', '█  ', '███', '  █', '███'], 6: ['███', '█  ', '███', '█ █', '███'], 7: ['███', '  █', '  █', '  █', '  █'], 8: ['███', '█ █', '███', '█ █', '███'], 9: ['███', '█ █', '███', '  █', '███'], '.': ['   ', '   ', '   ', '   ', ' █ '] };
       await line(''); await line('   ' + K.B + 'NETWORK INDICATOR' + K.x, 900);
