@@ -675,6 +675,13 @@
   alias('bash', 'sh'); alias('zsh', 'sh'); alias('patsh', 'sh');
 
   /* ================= Linux (js/term/linux.js) ================= */
+  // full-screen programs (js/term/editors.js, loaded the first time one runs)
+  const ED = () => P().patshEditors;
+  def('nano', 'nano [+LINE] [file]', 'edit a text file (^O save, ^X exit)', 'text', (ctx) => ED().nano(ctx));
+  def('vi', 'vi [+LINE] [file]', 'the vi editor (i type, Esc, :wq save and quit)', 'text', (ctx) => ED().vi(ctx));
+  alias('vim', 'vi');
+  def('less', 'less [-N] [file]', 'read a long text a page at a time (q quits)', 'text', (ctx) => ED().less(ctx));
+  alias('more', 'less');
   def('linux', 'linux [--stop|--status|--reset|--mem N]', 'a real Linux shell (Alpine Linux, in your browser)', 'dev', async (ctx) => PatOS.patosLinux.run(ctx),
     'Boots Alpine Linux 3.21 (x86) in your browser with v86 and gives this tab its shell: bash, apk, and the real Linux commands. exit comes back to PatOS; Linux keeps running in the background. What you make or install in Linux stays on this device (linux --reset erases it). Up to 4 Terminal tabs can be in Linux at the same time.');
 

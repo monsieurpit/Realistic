@@ -183,8 +183,19 @@ go: its shell keeps running, and the next `linux` picks it up where it was (Ctrl
 
 Test: `test/browser/linux.test.js` (boot, real commands, Ctrl+C, exit and back, files kept across a full restart and erased by `--reset`, two tabs at once, a closed tab letting its line go; with `LINUX_NET_E2E=1`, `wget`, `apk add curl` and https through the relay) and `test/unit/linux-net.test.js` (tickets, private addresses and ports refused, the off switch).
 
+## Editors and the pager (`nano`, `vi`, `less`)
+`js/term/editors.js` (lazy, `PatOS.patshEditors`) has three full-screen programs. They take the pane through the raw mode
+(`io.raw(keys, onClose, onResize)`), draw on the alternate screen, and read and write through patsh's file system.
+- `nano [+LINE] file`: ^O write out, ^S save, ^X exit (asks to save), ^K/^U cut and paste lines, ^W search, ^\ replace,
+  ^_ go to line, ^C position, ^G help, M-U/M-E undo and redo.
+- `vi`/`vim [+LINE] file`: normal mode (hjkl, w b e, 0 ^ $, gg G, counts, x X r ~ J, dd yy p P, d/c/y + a motion, u ^R,
+  / ? n N *, ^F ^B ^D ^U), insert and replace modes, and `:w :q :q! :wq :x :N :e :set nu :s/a/b/g :%s/a/b/g`.
+- `less`/`more [-N] [file]`: space/b, j/k, d/u, g/G, /pattern ?pattern n N, q. In a pipe with no terminal it copies like cat.
+
+Test: `test/browser/terminal-editors.test.js`.
+
 ## Coming next in 4.3
-- `nano` and `vi`, `less`, and a live `top`.
+- a live `top`.
 - `git` for PatOS folders, and `pkg` for packages.
 - Pat in the Terminal: `pat explain`, and `# describe what you want`.
 - A download relay for `curl` and `wget`.

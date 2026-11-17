@@ -75,7 +75,7 @@
           readLine: (prompt, o) => new Promise((res) => { reading = { res, secret: !!(o && o.secret) }; mode = 'input'; buf = ''; cur = 0; startPrompt(String(prompt || ''), () => { if (P.answers && P.answers.length) { const a = P.answers.shift(); buf = String(a); submit(); } else replay(); }); }),
           matrix: () => matrix(P),
           // a program that takes the whole terminal (Linux): every key goes to it until it lets go
-          raw: (fn, onClose) => { P.raw = fn; P.rawClose = onClose || null; }, unraw: () => { P.raw = null; P.rawClose = null; }
+          raw: (fn, onClose, onResize) => { P.raw = fn; P.rawClose = onClose || null; P.rawResize = onResize || null; }, unraw: () => { P.raw = null; P.rawClose = null; P.rawResize = null; }
         };
         const vars = Object.assign({ TERM: 'xterm-256color', LANG: (PatOS.lang === 'fr' ? 'fr_CA' : 'en_CA') + '.UTF-8', EDITOR: 'nano', PAGER: 'less', COLORTERM: 'truecolor' }, PatOS.store.get('termEnv', {}));
         // (only exported variables are kept between sessions, like a shell's profile; before 4.3 beta 6 every variable was, and
@@ -291,7 +291,7 @@
         host.addEventListener('mousedown', () => focusPane(P));
         P.applyLook = () => { const s = settings(); term.options.theme = xtermTheme(s); term.options.fontSize = s.fontSize; term.options.cursorStyle = s.cursor; term.options.cursorBlink = s.blink; P.refit(); };
         P.refit = () => { try { if (el.offsetWidth && el.offsetHeight) fit.fit(); } catch (e) {} };
-        new ResizeObserver(PatOS.debounce(() => { const before = term.cols; P.refit(); if (term.cols !== before && mode !== 'running' && !P.closed) { const b = term.buffer.active; startAbs = Math.min(startAbs, b.baseY + b.cursorY); } }, 60)).observe(el);
+        new ResizeObserver(PatOS.debounce(() => { const before = term.cols, rowsBefore = term.rows; P.refit(); if (P.rawResize && (term.cols !== before || term.rows !== rowsBefore)) { try { P.rawResize(term.cols, term.rows); } catch (e) {} } if (term.cols !== before && mode !== 'running' && !P.closed) { const b = term.buffer.active; startAbs = Math.min(startAbs, b.baseY + b.cursorY); } }, 60)).observe(el);
         P.start = async () => { await P.ready; P.title = S.display(S.cwd); startPrompt(prompt()); };
         P.dispose = () => { if (P.rawClose) { const f = P.rawClose; P.raw = null; P.rawClose = null; try { f(); } catch (e) {} } // (a program that had the tab (Linux) lets go of it)
           P.closed = true; try { S.interrupt(); } catch (e) {} if (P.matrixStop) P.matrixStop(); term.dispose(); };
