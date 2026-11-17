@@ -72,7 +72,7 @@
           write: out, writeErr: out, cols: () => term.cols, rows: () => term.rows,
           clear: () => { term.clear(); term.write('\x1b[H\x1b[2J'); },
           exit: () => closePane(P),
-          readLine: (prompt, o) => new Promise((res) => { reading = { res, secret: !!(o && o.secret) }; mode = 'input'; buf = ''; cur = 0; startPrompt(String(prompt || '')); if (P.answers && P.answers.length) { const a = P.answers.shift(); buf = String(a); submit(); } }),
+          readLine: (prompt, o) => new Promise((res) => { reading = { res, secret: !!(o && o.secret) }; mode = 'input'; buf = ''; cur = 0; startPrompt(String(prompt || ''), () => { if (P.answers && P.answers.length) { const a = P.answers.shift(); buf = String(a); submit(); } else replay(); }); }),
           matrix: () => matrix(P)
         };
         const vars = Object.assign({ TERM: 'xterm-256color', LANG: (PatOS.lang === 'fr' ? 'fr_CA' : 'en_CA') + '.UTF-8', EDITOR: 'nano', PAGER: 'less', COLORTERM: 'truecolor' }, PatOS.store.get('termVars', {}));
@@ -94,10 +94,15 @@
           const st = S.status; const root = PatOS.fs.isRoot && PatOS.fs.isRoot();
           return '\x1b[1;32m' + user + '@patos\x1b[0m \x1b[1;34m' + S.display(S.cwd) + '\x1b[0m ' + (st ? '\x1b[31m' : '') + (root ? '#' : '%') + (st ? '\x1b[0m' : '') + ' ';
         };
-        function startPrompt(p) {
-          if (!lastNL) { term.write('\x1b[7m%\x1b[0m\r\n'); lastNL = true; }
-          promptStr = p; promptLen = vlen(p);
-          const b = term.buffer.active; startAbs = b.baseY + b.cursorY; render();
+        // a new prompt, once everything written so far is on screen: if the last output didn't end its line (the cursor isn't
+        // at the start of one), a reversed % marks it and the prompt starts on a new line, like zsh. then() runs after (the rest
+        // of a paste, an answer given ahead)
+        let promptToken = 0, promptReady = false;
+        const replay = () => { if (typeahead) { const t = typeahead; typeahead = ''; onData(t); } };
+        function startPrompt(p, then) {
+          promptStr = p; promptLen = vlen(p); const token = ++promptToken; lastNL = true; promptReady = false;
+          const go = () => { if (token !== promptToken) return; const b = term.buffer.active; startAbs = b.baseY + b.cursorY; promptReady = true; render(); (then || replay)(); };
+          term.write('', () => { if (token !== promptToken) return; if (term.buffer.active.cursorX !== 0) term.write('\x1b[7m%\x1b[0m\r\n', go); else go(); });
         }
         const highlight = (s) => {
           if ((mode !== 'idle' && mode !== 'cont') || !s) return s;
@@ -134,30 +139,31 @@
           if (mode === 'input') { const r = reading; reading = null; mode = 'running'; buf = ''; cur = 0; r.res(line); return; }
           const text = (pending ? pending + '\n' : '') + (wasSearch ? buf : line);
           if (PatOS.patsh.incomplete(text)) { // (an open do/then/{/quote/$( or a trailing |: more lines are coming)
-            pending = text; mode = 'cont'; buf = ''; cur = 0; startPrompt('\x1b[90m>\x1b[0m ');
-            if (typeahead) { const t = typeahead; typeahead = ''; onData(t); }
+            pending = text; mode = 'cont'; buf = ''; cur = 0;
+            startPrompt('\x1b[90m>\x1b[0m ');
             return;
           }
           pending = ''; mode = 'idle'; execute(text);
         }
+        // back to the prompt, then whatever was typed or pasted meanwhile (the rest of a pasted script)
+        function nextPrompt() { startPrompt(prompt()); }
         async function execute(line) {
           buf = ''; cur = 0; tabCount = 0;
           let cmd = line;
-          if (/^\s*!!/.test(cmd)) { if (!hist.length) { out('patsh: no previous command\n'); return startPrompt(prompt()); } cmd = cmd.replace(/^\s*!!/, hist[hist.length - 1]); out(cmd + '\n'); }
-          else if (/^\s*!-?\d+\s*$/.test(cmd)) { const n = +cmd.trim().slice(1); const h2 = n < 0 ? hist[hist.length + n] : hist[n - 1]; if (!h2) { out('patsh: ' + cmd.trim() + ': event not found\n'); return startPrompt(prompt()); } cmd = h2; out(cmd + '\n'); }
+          if (/^\s*!!/.test(cmd)) { if (!hist.length) { out('patsh: no previous command\n'); return nextPrompt(); } cmd = cmd.replace(/^\s*!!/, hist[hist.length - 1]); out(cmd + '\n'); }
+          else if (/^\s*!-?\d+\s*$/.test(cmd)) { const n = +cmd.trim().slice(1); const h2 = n < 0 ? hist[hist.length + n] : hist[n - 1]; if (!h2) { out('patsh: ' + cmd.trim() + ': event not found\n'); return nextPrompt(); } cmd = h2; out(cmd + '\n'); }
           if (cmd.trim()) { if (hist[hist.length - 1] !== cmd && !/^\s/.test(cmd)) hist.push(cmd); hi = hist.length; saveHist(); }
-          if (!cmd.trim()) { startPrompt(prompt()); return; }
+          if (!cmd.trim()) { nextPrompt(); return; }
           mode = 'running'; P.busy = true; P.runningCmd = cmd.trim().split(/\s+/)[0]; renderTabs();
           try { await S.run(cmd); } catch (e) { out('patsh: ' + (e && e.message || e) + '\n'); }
           P.busy = false; P.runningCmd = null; mode = 'idle'; renderTabs();
           S.reapJobs().forEach((j) => out('[' + j.id + ']  + ' + (j.status ? 'exit ' + j.status : 'done') + '       ' + j.text + '\n'));
           if (P.closed) return;
           if (P.onIdle) { const f = P.onIdle; P.onIdle = null; f(); }
-          startPrompt(prompt());
-          if (typeahead) { const t = typeahead; typeahead = ''; onData(t); }
+          nextPrompt();
         }
         P.execute = execute;
-        P.typeLine = (line) => { buf = line; cur = line.length; submit(); };
+        P.typeLine = (line) => onData(line.replace(/\n/g, '\r') + '\r');
         /* ----- Tab completion ----- */
         function complete(text, pos) {
           const before = text.slice(0, pos); const m = /(?:^|[\s|;&(])([^\s|;&()]*)$/.exec(before); const word = m ? m[1] : '';
@@ -193,6 +199,7 @@
         const wordRight = () => { let i = cur; while (i < buf.length && /\s/.test(buf[i])) i++; while (i < buf.length && !/[\s/]/.test(buf[i])) i++; return i; };
         function onData(d) {
           if (P.matrixStop) { P.matrixStop(); return; }
+          if (mode !== 'running' && !promptReady && !P.matrixStop) { if (d === '\x03') { typeahead = ''; } else { typeahead += d; return; } }
           if (mode === 'running') {
             if (d === '\x03') { out('^C\n'); S.interrupt(); typeahead = ''; return; }
             if (d === '\x1a') { out('^Z\n'); S.interrupt(); return; } // (no real suspend: Ctrl+Z stops it)
