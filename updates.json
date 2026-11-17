@@ -1,7 +1,7 @@
 [
   {
     "version": "4.3.0",
-    "beta": 5,
+    "beta": 6,
     "date": "2026-11-17",
     "title": {
       "en": "PatOS 4.3: Terminal",
@@ -21,7 +21,9 @@
         "The first start downloads about 10 MB, then Linux works offline. It has no internet yet (that's next)",
         "Linux is now for everyone, and up to four Terminal tabs can each have their own Linux shell at the same time (one Linux, the same files)",
         "Linux's files stay on your device: what you make or install is saved and comes back at the next start (linux --reset erases it)",
-        "Fixed: closing a tab that was in Linux made Linux say it was open in another tab; now the tab lets it go, and the next linux picks its shell up again"
+        "Fixed: closing a tab that was in Linux made Linux say it was open in another tab; now the tab lets it go, and the next linux picks its shell up again",
+        "Terminal: pasting several lines now runs them as one input, like zsh: the lines show after > and the output follows, with no prompt between each line",
+        "Terminal: only exported variables (export NAME=value) are kept between sessions now; a pasted script's variables no longer stay forever"
       ],
       "fr": [
         "Fini Cloud Chrome : le vrai Chrome qui tournait sur le serveur de PatOS est retiré, alors le serveur utilise moins de mémoire et démarre plus vite. Patoogle affiche encore les sites par le proxy de PatOS, et les sites qui demandent une connexion s’ouvrent dans leur propre fenêtre",
@@ -36,7 +38,9 @@
         "Le premier démarrage télécharge environ 10 Mo, puis Linux marche hors ligne. Il n’a pas encore Internet (ça s’en vient)",
         "Linux est maintenant pour tout le monde, et jusqu’à quatre onglets du Terminal peuvent avoir chacun leur shell Linux en même temps (un seul Linux, les mêmes fichiers)",
         "Les fichiers de Linux restent sur ton appareil : ce que tu crées ou installes est sauvegardé et revient au prochain démarrage (linux --reset efface tout)",
-        "Corrigé : fermer un onglet qui était dans Linux faisait dire à Linux qu’il était ouvert dans un autre onglet; maintenant l’onglet le libère, et le prochain linux reprend son shell"
+        "Corrigé : fermer un onglet qui était dans Linux faisait dire à Linux qu’il était ouvert dans un autre onglet; maintenant l’onglet le libère, et le prochain linux reprend son shell",
+        "Terminal : coller plusieurs lignes les exécute maintenant d’un coup, comme zsh : les lignes s’affichent après > et la sortie suit, sans invite entre chaque ligne",
+        "Terminal : seules les variables exportées (export NOM=valeur) sont gardées d’une session à l’autre; les variables d’un script collé ne restent plus pour toujours"
       ]
     }
   },

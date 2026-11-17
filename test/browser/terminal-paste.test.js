@@ -1,5 +1,6 @@
-/* Terminal (4.3): pasting a whole script (blank lines, comments, functions over several lines, loops) runs all of it, line
-   after line, like bash; the old Terminal stopped at the first blank line and showed an empty prompt. */
+/* Terminal (4.3): pasting a whole script (blank lines, comments, functions over several lines, loops) runs all of it as one
+   input, like zsh: its lines are shown after "> ", then the output, with no prompt in between. (Before beta 3 it stopped at the
+   first blank line; before beta 6 every line ran as its own command, each with a prompt.) */
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -36,6 +37,9 @@ test('a pasted script with blank lines and functions runs to the end', { skip: s
   const text = await page.evaluate(() => window.__w.terminal.text());
   assert.match(text, /\[ {2}OK {2}\] step 1\n[\s\S]*\[ {2}OK {2}\] step 2/);
   assert.doesNotMatch(text, /syntax error/);
+  // one input, like zsh: the pasted lines are shown after "> ", then the output, with no prompt in between
+  assert.equal((text.match(/@patos ~ % /g) || []).length, 2, 'one prompt before the paste, one after: ' + text);
+  assert.match(text, /\n> GREEN=/);
   assert.doesNotMatch(text, /^%$/m, 'no stray % marker after output that only changed colors');
   assert.deepEqual(errors, []); await page.close();
 });

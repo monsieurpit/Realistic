@@ -77,14 +77,17 @@
           // a program that takes the whole terminal (Linux): every key goes to it until it lets go
           raw: (fn, onClose) => { P.raw = fn; P.rawClose = onClose || null; }, unraw: () => { P.raw = null; P.rawClose = null; }
         };
-        const vars = Object.assign({ TERM: 'xterm-256color', LANG: (PatOS.lang === 'fr' ? 'fr_CA' : 'en_CA') + '.UTF-8', EDITOR: 'nano', PAGER: 'less', COLORTERM: 'truecolor' }, PatOS.store.get('termVars', {}));
+        const vars = Object.assign({ TERM: 'xterm-256color', LANG: (PatOS.lang === 'fr' ? 'fr_CA' : 'en_CA') + '.UTF-8', EDITOR: 'nano', PAGER: 'less', COLORTERM: 'truecolor' }, PatOS.store.get('termEnv', {}));
+        // (only exported variables are kept between sessions, like a shell's profile; before 4.3 beta 6 every variable was, and
+        //  a pasted script's IFS or colors stayed forever: that old list is dropped)
+        if (PatOS.store.get('termVars', null) != null) PatOS.store.remove('termVars');
         const aliases = Object.assign({ ll: 'ls -l', la: 'ls -A', l: 'ls -CF', '..': 'cd ..' }, PatOS.store.get('termAlias', {}));
         const S = PatOS.patsh.createSession({
           fs: ufs, io, home: HOME, cwd: startDir && ufs.isDir(startDir) ? startDir : HOME, user, host: 'patos', env: vars, aliases, history: hist, pid: 4000 + id,
           os: { findInPath: (n) => { const p = HOME + '/.local/bin/' + n; return ufs.stat(p) ? p : null; } },
           onCwd: (p) => { P.title = S.display(p); renderTabs(); },
           onExit: () => { setTimeout(() => closePane(P), 0); },
-          onSave: () => { const v = {}; Object.keys(S.vars).forEach((k) => { if (!['HOME', 'USER', 'PWD', 'OLDPWD', 'SHELL', 'PATH', 'IFS', 'TERM', 'LANG', 'EDITOR', 'PAGER', 'COLORTERM', 'REPLY'].includes(k) && !/^__/.test(k)) v[k] = S.vars[k]; }); PatOS.store.set('termVars', v); const a = Object.assign({}, S.aliases); ['ll', 'la', 'l', '..'].forEach((k) => { if (a[k] === ({ ll: 'ls -l', la: 'ls -A', l: 'ls -CF', '..': 'cd ..' })[k]) delete a[k]; }); PatOS.store.set('termAlias', a); saveHist(); }
+          onSave: () => { const v = {}; Object.keys(S.vars).forEach((k) => { if (S.exported.has(k) && !['HOME', 'USER', 'PWD', 'OLDPWD', 'SHELL', 'PATH', 'IFS', 'TERM', 'LANG', 'EDITOR', 'PAGER', 'COLORTERM', 'REPLY'].includes(k) && !/^__/.test(k)) v[k] = S.vars[k]; }); PatOS.store.set('termEnv', v); const a = Object.assign({}, S.aliases); ['ll', 'la', 'l', '..'].forEach((k) => { if (a[k] === ({ ll: 'ls -l', la: 'ls -A', l: 'ls -CF', '..': 'cd ..' })[k]) delete a[k]; }); PatOS.store.set('termAlias', a); saveHist(); }
         });
         P.session = S;
         // ~/.patshrc runs when a shell starts
@@ -247,7 +250,21 @@
           if (d.startsWith('\x1b')) return; // (other keys we don't use)
           // typing or pasting: several lines run one after the other
           const text = d.replace(/\r\n?/g, '\n');
-          if (text.includes('\n')) {
+          if (text.includes('\n') && (mode === 'idle' || mode === 'cont') && !search) {
+            // a paste of several lines is one input, like zsh: its lines are shown after "> " and run together as one script
+            // (no prompt between them); what follows the last new line stays in the line, for you to finish
+            const parts = text.split('\n'); const after = parts.pop();
+            const block = buf.slice(0, cur) + parts.join('\n'); const keep = after + buf.slice(cur);
+            const L = block.split('\n');
+            gen++; const b = term.buffer.active; const up = (b.baseY + b.cursorY) - startAbs;
+            term.write((up > 0 ? '\x1b[' + up + 'A' : '') + '\r\x1b[J' + promptStr + highlight(L[0]) + '\r\n' + L.slice(1).map((l) => '\x1b[90m>\x1b[0m ' + l + '\r\n').join(''));
+            lastNL = true; buf = ''; cur = 0; hi = hist.length;
+            const all = (pending ? pending + '\n' : '') + block;
+            if (keep) typeahead = keep + typeahead;
+            if (PatOS.patsh.incomplete(all)) { pending = all; mode = 'cont'; startPrompt('\x1b[90m>\x1b[0m '); return; }
+            pending = ''; mode = 'idle'; execute(all); return;
+          }
+          if (text.includes('\n')) { // (an answer to a program that asks, typed or pasted: one line at a time)
             const parts = text.split('\n'); const first = parts.shift();
             buf = buf.slice(0, cur) + first + buf.slice(cur); cur += first.length;
             const rest = parts.join('\n'); if (rest) typeahead = rest.replace(/\n/g, '\r') + typeahead;
