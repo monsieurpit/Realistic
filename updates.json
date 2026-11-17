@@ -1,7 +1,7 @@
 [
   {
     "version": "4.2.0",
-    "beta": 6,
+    "beta": 7,
     "date": "2026-11-17",
     "title": {
       "en": "PatOS 4.2: Pat Intelligence",
@@ -34,7 +34,8 @@
         "Every change Pat makes has Diff and Undo, and Revert all puts the project back as it was before your request",
         "PatOS apps: their console messages, warnings and errors now show in PatCode's console",
         "New Liquid Glass, closer to macOS: the glass is clear in the middle, so your wallpaper shows right through it, and light bends only at its rounded edges, with a quiet bright edge on top. No more shiny rings, rainbow Dock or glossy icons, and it's still 3D: tiles lean toward the pointer and sink when pressed",
-        "Code with Pat is much more reliable on real apps: its edits land even when it gets the spacing wrong, JavaScript habits (&&, ||, ===) are fixed by themselves, its tests check what's really on screen, and longer requests no longer run out of room"
+        "Code with Pat is much more reliable on real apps: its edits land even when it gets the spacing wrong, JavaScript habits (&&, ||, ===) are fixed by themselves, its tests check what's really on screen, and longer requests no longer run out of room",
+        "Prism Glass, PatOS's own Liquid Glass: clearer than ever (your wallpaper shows right through, with frost and color only at the edges), and truly 3D: thick glass with light pooling in its curves, reflections inside it, a bright rim, and a soft glow of your accent color cast under the Dock, widgets and panels"
       ],
       "fr": [
         "Pat Intelligence (bêta) : Pat a maintenant un vrai modèle de langage. Demandez-lui n’importe quoi : des explications, de l’aide pour les devoirs, des textes, du code, ou juste pour jaser, en anglais et en français québécois",
@@ -62,7 +63,8 @@
         "Chaque changement fait par Pat a Différences et Annuler, et Tout annuler remet le projet comme avant ta demande",
         "Apps PatOS : leurs messages de console, avertissements et erreurs s’affichent maintenant dans la console de PatCode",
         "Nouveau Liquid Glass, plus proche de macOS : le verre est clair au milieu, faque ton fond d’écran se voit à travers, et la lumière se plie seulement sur ses bords arrondis, avec un bord lumineux discret en haut. Fini les anneaux brillants, le Dock arc-en-ciel et les icônes trop lustrées, et c’est toujours en 3D : les tuiles penchent vers le pointeur et s’enfoncent quand on appuie",
-        "Coder avec Pat est beaucoup plus fiable sur de vraies apps : ses modifications marchent même quand il se trompe d’espaces, les habitudes de JavaScript (&&, ||, ===) se corrigent toutes seules, ses tests vérifient ce qui est vraiment à l’écran, et les longues demandes ne manquent plus de place"
+        "Coder avec Pat est beaucoup plus fiable sur de vraies apps : ses modifications marchent même quand il se trompe d’espaces, les habitudes de JavaScript (&&, ||, ===) se corrigent toutes seules, ses tests vérifient ce qui est vraiment à l’écran, et les longues demandes ne manquent plus de place",
+        "Prism Glass, le Liquid Glass de PatOS : plus clair que jamais (ton fond d’écran se voit à travers, avec du givre et de la couleur seulement sur les bords), et vraiment en 3D : un verre épais avec la lumière dans ses courbes, des reflets à l’intérieur, un bord lumineux et une douce lueur de ta couleur d’accent sous le Dock, les widgets et les panneaux"
       ]
     }
   },

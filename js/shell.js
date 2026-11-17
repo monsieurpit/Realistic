@@ -1422,6 +1422,12 @@
       // and, weaker, bounced back at the bottom right. Added on top of what is behind (black = nothing added).
       const c3 = document.createElement('canvas'); c3.width = w; c3.height = hh;
       const x3 = c3.getContext('2d'); const d3 = x3.createImageData(w, hh); const a3 = d3.data;
+      // (4.2 beta 7, Prism Glass) fourth picture: how frosted each point is (white, alpha = how much): the face stays sharp,
+      // the frost (a blurred, more saturated copy, whose colors bleed inward) takes over toward the edge.
+      // Fifth: where light bouncing inside the slab shows (a band inside the bottom edge, fading up)
+      const c4 = document.createElement('canvas'); c4.width = w; c4.height = hh; const x4 = c4.getContext('2d'); const d4 = x4.createImageData(w, hh); const a4 = d4.data;
+      const c5 = document.createElement('canvas'); c5.width = w; c5.height = hh; const x5 = c5.getContext('2d'); const d5 = x5.createImageData(w, hh); const a5 = d5.data;
+      const frostBand = bezel * 2.2, reflBand = bezel * 1.4;
 
       for (let j = 0; j < hh; j++) {
         for (let i = 0; i < w; i++) {
@@ -1456,19 +1462,24 @@
           const lit = Math.max(0, -0.55 * nx - 0.83 * ny) + 0.45 * Math.max(0, 0.55 * nx + 0.83 * ny);
           const sp = Math.round(255 * Math.min(1, fres * lit * 0.9));
           // (its alpha is also the rim band: where the rainbow edge is allowed. Real glass splits colors only where it bends hard.)
-          a3[o] = a3[o + 1] = a3[o + 2] = sp; a3[o + 3] = Math.round(255 * Math.pow(om, 1.5));
+          a3[o] = a3[o + 1] = a3[o + 2] = 255; a3[o + 3] = sp; // (4.2 beta 7: white whose alpha is the light: screened on, it only ever brightens, and is nothing where there is no light)
+          const fe = dist <= 0 ? 1 : Math.max(0, 1 - dist / frostBand); const fs = fe * fe * (3 - 2 * fe); // (smoothstep)
+          a4[o] = a4[o + 1] = a4[o + 2] = 255; a4[o + 3] = Math.round(255 * (0.1 + 0.9 * fs));
+          const rb = dist <= 0 ? 0 : Math.max(0, 1 - dist / reflBand) * Math.max(0, ny) * Math.min(1, dist * q / 2);
+          a5[o] = a5[o + 1] = a5[o + 2] = 255; a5[o + 3] = Math.round(255 * Math.min(1, rb * 1.1));
         }
       }
-      x.putImageData(d, 0, 0); x2.putImageData(d2, 0, 0); x3.putImageData(d3, 0, 0);
-      return { url: c.toDataURL(), rim: c2.toDataURL(), spec: c3.toDataURL(), scale: Math.round(scale) };
+      x.putImageData(d, 0, 0); x2.putImageData(d2, 0, 0); x3.putImageData(d3, 0, 0); x4.putImageData(d4, 0, 0); x5.putImageData(d5, 0, 0);
+      return { url: c.toDataURL(), rim: c2.toDataURL(), spec: c3.toDataURL(), frost: c4.toDataURL(), inner: c5.toDataURL(), scale: Math.round(scale) };
     }
     function filterFor(w, hh, r, rimW, plain) {
       const disp0 = PatOS.settings.glassDispersion !== false && !plain;
-      const key = w + 'x' + hh + 'x' + r + 'x' + rimW + (disp0 ? 'd' : ''); if (maps.has(key)) return maps.get(key);
+      const key = w + 'x' + hh + 'x' + r + 'x' + rimW + (disp0 ? 'd' : '') + 'p3'; if (maps.has(key)) return maps.get(key);
       if (!svg) { svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.setAttribute('aria-hidden', 'true'); svg.style.position = 'absolute'; document.body.appendChild(svg); }
       if (maps.size > 40) prune(); // (never removes a filter a surface still uses: that made the glass draw black)
       const id = 'lg-lens-' + (++n), bezel = Math.round(Math.min(rimW, Math.min(w, hh) * 0.3)); // the same band as the CSS bevel ring (--g-rim-w, at most 30%)
       const m = domeMap(w, hh, r, bezel);
+      const frost = Math.max(3, Math.min(9, bezel * 0.5)).toFixed(1), refl = Math.round(Math.max(3, bezel * 0.45)); // (the frost's softness and how far the inner reflection is nudged, by the bezel's width)
       const img = (href, res) => '<feImage href="' + href + '" x="0" y="0" width="' + w + '" height="' + hh + '" preserveAspectRatio="none" result="' + res + '"/>';
       // the bend: one displacement, or (rainbow edges) one per color, each by its own index of refraction (red bends least)
       const disp = (sc, res) => '<feDisplacementMap in="SourceGraphic" in2="map" scale="' + Math.round(sc) + '" xChannelSelector="R" yChannelSelector="G" result="' + res + '"/>';
@@ -1488,15 +1499,21 @@
         // missing map reads as 0, which shifts that strip sideways and flashes a bar along the edge.
         '<feFlood flood-color="rgb(128,128,128)" result="still"/>' + img(m.url, 'img') +
         '<feComposite in="img" in2="still" operator="over" result="map"/>' + bend +
+        // (4.2 beta 7, Prism Glass) the frost: a blurred, more saturated copy of the bent picture (its colors bleed), shown
+        // through the frost map: sharp face, frosted edge. Then light bouncing inside the slab: the picture, softened and
+        // nudged up, added along the bottom inner edge
+        '<feGaussianBlur in="bent" stdDeviation="' + frost + '" result="soft"/><feColorMatrix in="soft" type="saturate" values="1.7" result="bleed"/>' + img(m.frost, 'frostMask') +
+        '<feComposite in="bleed" in2="frostMask" operator="in" result="frosted"/><feComposite in="frosted" in2="bent" operator="over" result="glassy"/>' +
+        '<feGaussianBlur in="bent" stdDeviation="3" result="r0"/><feOffset in="r0" dy="' + (-refl) + '" result="r1"/>' + img(m.inner, 'innerMask') +
+        '<feComposite in="r1" in2="innerMask" operator="in" result="r2"/><feComposite in="glassy" in2="r2" operator="arithmetic" k2="1" k3=".32" result="lit"/>' +
         // the bevel, lit from above: a little deeper at the bottom and sides, a little lighter at the top, always in the background's
         // own color (bent × (.85 + .3 × shade)); the shade under the map is 128 (no change) where the picture is missing.
         '<feFlood flood-color="rgb(128,128,128)" result="even"/>' + img(m.rim, 'shadeImg') +
         '<feComposite in="shadeImg" in2="even" operator="over" result="shade"/>' +
-        '<feComposite in="bent" in2="shade" operator="arithmetic" k1=".3" k2=".85" k3="0" k4="0" result="shaded"/>' +
+        '<feComposite in="lit" in2="shade" operator="arithmetic" k1=".3" k2=".85" k3="0" k4="0" result="shaded"/>' +
         // the light on the rim, added on top (where its picture is missing, nothing is added)
-        '<feFlood flood-color="#000" result="dark"/>' + img(m.spec, 'specImg') +
-        '<feComposite in="specImg" in2="dark" operator="over" result="spec"/>' +
-        '<feComposite in="shaded" in2="spec" operator="arithmetic" k2="1" k3=".5" k4="0"/></filter>');
+        // (4.2 beta 7) screened on: an arithmetic "add" darkened the whole surface in Chromium (the desktop widgets turned grey)
+        img(m.spec, 'specImg') + '<feBlend in="shaded" in2="specImg" mode="screen"/></filter>');
       maps.set(key, id); return id;
     }
     /* drop the maps no surface uses any more (sizes come and go as windows, menus and notifications change) */
@@ -1546,7 +1563,7 @@
 
   /* Liquid Glass light follows the pointer */
   const TILT_SEL = '.cc-tile, #desk-widgets .widget'; let tilted = null;
-  const untilt = () => { if (tilted) { tilted.style.removeProperty('--rx'); tilted.style.removeProperty('--ry'); tilted = null; } };
+  const untilt = () => { if (tilted) { ['--rx', '--ry', '--gpx', '--gpy'].forEach((k) => tilted.style.removeProperty(k)); tilted = null; } };
   /* (3.2 beta 8: this used to write the pointer's position (--mx, --my) on whatever glass it was over, windows included, on every
      mouse event. Nothing drew with those values, but each write made the browser restyle the whole window under the pointer:
      thousands of elements, many times a frame. Now only the small tilting tiles are touched, once a frame.) */
@@ -1557,7 +1574,7 @@
     if (tilted && tilted !== t) untilt();
     if (!t || document.documentElement.classList.contains('reduce-motion')) return;
     const r = t.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
-    t.style.setProperty('--rx', ((0.5 - fy) * 10).toFixed(2) + 'deg'); t.style.setProperty('--ry', ((fx - 0.5) * 10).toFixed(2) + 'deg'); tilted = t;
+    t.style.setProperty('--rx', ((0.5 - fy) * 10).toFixed(2) + 'deg'); t.style.setProperty('--ry', ((fx - 0.5) * 10).toFixed(2) + 'deg'); t.style.setProperty('--gpx', (fx * 100).toFixed(1) + '%'); t.style.setProperty('--gpy', (fy * 100).toFixed(1) + '%'); tilted = t; // (--gpx/--gpy: the reflection's parallax, css/glass.css)
   };
   document.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch' || !document.documentElement.classList.contains('lg-on')) return;

@@ -488,3 +488,76 @@ html.lg-on, html.lg-on .force-dark, html.lg-on :is(.ph-nav, .wx-unit, .wx-search
   html.lg-on :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) { --g-t: rgba(34,34,40,.95) !important; }
   :root[data-theme="light"].lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear, .widget, .cc-tile, .toast:not(.static), .seg, .mw, .dock-label, #m-switcher .msw, .lg, .menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) { --g-t: rgba(250,250,252,.92) !important; }
 }
+
+/* ================= 4.2 beta 7: Prism Glass =================
+   PatOS's own glass: a thick, clear slab you can see straight through, built in layers like the real thing.
+     transparency  the face is sharp and almost untinted; the lens filter (js/shell.js, Chromium) frosts only toward the edge,
+                   with a blurred copy of the background saturated ×1.7, so its colors bleed into the rim (background-aware).
+                   So there is no CSS blur on top where the lens is on, except under text (menus, dialogs: a light frost)
+     volume        the squircle bevel bends the background (lens); light pools inside the top curve and shade gathers inside
+                   the bottom one (inset light), and light bouncing inside the slab shows along the bottom inner edge (lens)
+     light         a sharp rim brighter on top, the rim light and a hot glint at the upper-left (lens), and a faint curved
+                   reflection that moves with the pointer on tiles that tilt (--gpx/--gpy)
+     prism         PatOS's signature: light passing through the glass takes the accent color, a thin line inside the bottom
+                   edge and a soft glow it casts on what is under it
+     elevation     three heights: on the desktop (Dock, widgets), floating (Control Center, notifications), above all (menus,
+                   Spotlight, dialogs, Pat), each with its own layered shadow
+   Reduce transparency, Tinted, Speed mode (no lens), browsers without blur, forced colors and phones keep their rules. */
+:root {
+  --pg-elev1: 0 1px 1px rgba(0,0,0,.16), 0 3px 8px -2px rgba(0,0,0,.18), 0 14px 30px -14px rgba(0,0,0,.42);
+  --pg-elev2: 0 1px 2px rgba(0,0,0,.16), 0 6px 14px -4px rgba(0,0,0,.2), 0 22px 46px -16px rgba(0,0,0,.48);
+  --pg-elev3: 0 2px 3px rgba(0,0,0,.16), 0 10px 22px -6px rgba(0,0,0,.24), 0 34px 80px -24px rgba(0,0,0,.58);
+  --pg-prism: color-mix(in srgb, var(--accent, #0a84ff) 55%, rgba(255,255,255,.25));
+  --pg-cast: 0 22px 44px -26px color-mix(in srgb, var(--accent, #0a84ff) 55%, transparent);
+  --pg-pool: rgba(255,255,255,.2); --pg-shade: rgba(0,0,0,.26); --pg-lip: rgba(255,255,255,.42); --pg-refl: rgba(255,255,255,.07);
+}
+html[data-wp-tone="light"], :root[data-theme="light"]:not([data-wp-tone]) { --pg-pool: rgba(255,255,255,.55); --pg-shade: rgba(0,0,0,.08); --pg-lip: rgba(255,255,255,.95); --pg-refl: rgba(255,255,255,.22); }
+/* transparency: almost no tint, and no CSS blur on top of the lens (the lens frosts the edge itself) */
+html.lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear) { --g-t: rgba(255,255,255,.02) !important; --g-s: 1.25 !important; --g-l: 1.04 !important; }
+html.lg-on :is(.widget, .seg, .mw, .dock-label, #m-switcher .msw, .lg) { --g-t: rgba(18,18,24,.04) !important; --g-s: 1.25 !important; }
+html.lg-on:not(.lg-tinted) :is(.cc-tile, .toast:not(.static)) { --g-t: rgba(18,18,24,.07) !important; --g-s: 1.3 !important; }
+html.lg-on :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) { --g-t: rgba(22,22,28,.22) !important; --g-s: 1.6 !important; }
+:root[data-theme="light"].lg-on :is(.cc-tile, .toast:not(.static), #m-switcher .msw) { --g-t: rgba(255,255,255,.1) !important; }
+:root[data-theme="light"].lg-on :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) { --g-t: rgba(248,248,250,.36) !important; }
+html[data-wp-tone="light"].lg-on :is(.widget, .seg, .mw, .dock-label, .lg) { --g-t: rgba(255,255,255,.06) !important; }
+html.lg-on.lg-refract :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear, .widget, .cc-tile, .toast:not(.static), .seg, .mw, .dock-label, #m-switcher .msw, .lg) { --g-b: 0px !important; }
+html.lg-on.lg-refract :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) { --g-b: 9px !important; }
+/* without the lens (other browsers, Speed mode): a real frost stands in for the lens's frosted edge */
+html.lg-on:not(.lg-refract) :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear) { --g-b: 5px !important; --g-t: rgba(255,255,255,.06) !important; }
+html.lg-on:not(.lg-refract) :is(.widget, .cc-tile, .toast:not(.static), .seg, .mw, .dock-label, #m-switcher .msw, .lg) { --g-b: 9px !important; --g-t: rgba(18,18,24,.1) !important; }
+html.lg-on:not(.lg-refract) :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) { --g-b: 18px !important; }
+/* volume, prism and elevation (the order: inner lip, top light pool, bottom inner shade, prism line, hairline, shadows, cast) */
+html.lg-on :where(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear, .widget, .seg, .mw, .lg) {
+  box-shadow: inset 0 1px 0 var(--pg-lip), inset 0 14px 20px -16px var(--pg-pool), inset 0 -14px 20px -16px var(--pg-shade), inset 0 -1px 0 var(--pg-prism), 0 0 0 .5px var(--g-edge), var(--pg-elev1), var(--pg-cast) !important;
+}
+html.lg-on :where(.cc-tile, .toast:not(.static), .dock-label, #m-switcher .msw) {
+  box-shadow: inset 0 1px 0 var(--pg-lip), inset 0 14px 20px -16px var(--pg-pool), inset 0 -14px 20px -16px var(--pg-shade), inset 0 -1px 0 var(--pg-prism), 0 0 0 .5px var(--g-edge), var(--pg-elev2), var(--pg-cast) !important;
+}
+html.lg-on :where(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) {
+  box-shadow: inset 0 1px 0 var(--pg-lip), inset 0 16px 24px -18px var(--pg-pool), inset 0 -16px 24px -18px var(--pg-shade), inset 0 -1px 0 var(--pg-prism), 0 0 0 .5px var(--g-edge), var(--pg-elev3), var(--pg-cast) !important;
+}
+html.lg-on #dock, html.lg-on .mh-dock { box-shadow: inset 0 1px 0 var(--pg-lip), inset 0 14px 20px -16px var(--pg-pool), inset 0 -14px 20px -16px var(--pg-shade), inset 0 -1px 0 var(--pg-prism), 0 0 0 .5px var(--g-edge), var(--pg-elev1), var(--pg-cast) !important; }
+/* the reflection: a faint curved band across the top, like a window reflected on a convex slab; on tiles that tilt it moves
+   with the pointer (--gpx/--gpy, written once a frame for the tile under it only) */
+html.lg-on :is(.widget, .cc-tile, .toast:not(.static), .mw, .lg, .menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated)::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1; display: block;
+  background: radial-gradient(140% 70% at calc(100% - var(--gpx, 30%)) calc(-40% + var(--gpy, 0%) * .3), var(--pg-refl), transparent 62%) !important;
+}
+/* the glass casts its own light and shadow, so things on it read in front: words and icons get a little lift */
+html.lg-on :is(.widget, .cc-tile, .toast:not(.static)) :is(svg.sym, .icon-tile) { filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.3)); }
+/* windows: physical glass frames (the rim, the inner light and the elevation of things above the desktop) around the opaque
+   body, and a clearer titlebar whose colors come from what is behind (frost and saturation: color bleeding) */
+html.lg-on:not(.mobile) .window:not(.maximized) { box-shadow: inset 0 1px 0 var(--pg-lip), 0 0 0 .5px rgba(255,255,255,.14), 0 0 0 1px rgba(0,0,0,.22), var(--pg-elev3), var(--pg-cast); }
+html.lg-on:not(.mobile) .window:not(.tb-hidden) > .titlebar {
+  background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,0) 70%), color-mix(in srgb, var(--toolbar) 38%, transparent);
+  -webkit-backdrop-filter: blur(26px) saturate(1.9) brightness(1.05); backdrop-filter: blur(26px) saturate(1.9) brightness(1.05);
+}
+html.lg-tinted.lg-on:not(.mobile) .window:not(.tb-hidden) > .titlebar { background: color-mix(in srgb, var(--toolbar) 86%, transparent); }
+/* readability on clear glass: words over the glass's own shadow (vibrancy's job), stronger over busy wallpapers */
+html.lg-on :is(.toast, .widget, .mw, .cc-tile, .dock-label) { text-shadow: 0 1px 2px rgba(0,0,0,.5), 0 0 1px rgba(0,0,0,.35); }
+html.lg-on[data-wp-busy] :is(.toast, .widget, .mw, .cc-tile, .dock-label) { text-shadow: 0 1px 3px rgba(0,0,0,.65), 0 0 2px rgba(0,0,0,.5); }
+:root[data-theme="light"].lg-on :is(.toast, .cc-tile), html[data-wp-tone="light"].lg-on :is(.widget, .mw, .dock-label) { text-shadow: 0 0 3px rgba(255,255,255,.9), 0 0 1px rgba(255,255,255,.8); }
+/* the solid, quiet and plain versions stay exactly as they were */
+html.reduce-transparency.lg-on :is(.widget, .cc-tile, .toast, .mw, .lg, .menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated)::after { display: none !important; }
+@media (prefers-reduced-transparency: reduce) { html.lg-on :is(.widget, .cc-tile, .toast, .mw, .lg, .menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated)::after { display: none !important; } }
+html.perf-light.lg-on :is(#dock, .widget, .cc-tile, .toast, .menu, .sp-box, .dlg, .nc-list, #pat-panel) { --pg-cast: 0 0 0 transparent; }

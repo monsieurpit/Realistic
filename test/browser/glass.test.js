@@ -26,8 +26,8 @@ test('the glass is see-through, the Dock bends at its edges, and only titlebars 
   await page.evaluate(() => PatOS.launch('textedit')); await page.waitForSelector('.window .titlebar'); await page.waitForTimeout(400);
   const g = await look(page);
   assert.match(g.cls, /\blg-on\b/); assert.match(g.cls, /\blg-refract\b/, 'Chromium gets the lens');
-  assert.match(g.dock, /blur\(0\.5px\)/, 'the Dock is the clear tier (a blur you can almost not see): ' + g.dock);
-  assert.match(g.dock, /saturate\(1\.15\) brightness\(1\.05\)/, 'the clear tier\'s own look wins over the shared rule: ' + g.dock);
+  assert.match(g.dock, /blur\(0px\)/, 'the Dock is the clear tier (no blur on top: the lens frosts only its edge): ' + g.dock);
+  assert.match(g.dock, /saturate\(1\.25\) brightness\(1\.04\)/, 'the clear tier\'s own look wins over the shared rule: ' + g.dock);
   assert.match(g.dock, /url\("?#lg-lens-\d+"?\)/, 'the Dock uses a lens made for its size: ' + g.dock);
   const filterOk = await page.evaluate((id) => { const f = document.getElementById(id); return !!(f && f.querySelector('feImage') && f.querySelector('feDisplacementMap')); }, g.lens.replace(/^url\(#|\)$/g, ''));
   assert.ok(filterOk, 'the lens filter exists: ' + g.lens);
@@ -79,19 +79,21 @@ test('every glass surface is a thick pane: Control Center tiles and menus get a 
   const page = await b.newPage({ viewport: { width: 1280, height: 800 } }); const errors = await boot(page, srv.base, { fresh: true });
   await page.click('#mb-cc'); await page.waitForSelector('#control-center:not(.hidden) .cc-tile'); await page.waitForTimeout(400);
   const tile = await page.evaluate(() => { const t = document.querySelector('#control-center .cc-tile'); const id = t.style.getPropertyValue('--lg-lens').replace(/^url\(#|\)$/g, ''); const f = document.getElementById(id);
-    return { lens: t.style.getPropertyValue('--lg-lens'), bf: getComputedStyle(t).backdropFilter, boost: f ? Array.from(f.querySelectorAll('feColorMatrix')).filter((m) => !['1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0', '0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0', '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0'].includes(m.getAttribute('values'))).length : -1, split: f ? f.querySelectorAll('feColorMatrix').length : 0, shadeStep: f ? Array.from(f.querySelectorAll('feComposite[operator="arithmetic"]')).map((e) => [e.getAttribute('k1'), e.getAttribute('k2')].join('/')) : [],
-      masks: f ? f.querySelectorAll('feImage').length : 0, flood: f && f.querySelector('feFlood').getAttribute('flood-color'), after: getComputedStyle(t, '::after').content }; });
+    return { lens: t.style.getPropertyValue('--lg-lens'), bf: getComputedStyle(t).backdropFilter, boost: f ? Array.from(f.querySelectorAll('feColorMatrix')).filter((m) => m.getAttribute('result') !== 'bleed').filter((m) => !['1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0', '0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0', '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0'].includes(m.getAttribute('values'))).length : -1, split: f ? [...f.querySelectorAll('feColorMatrix')].filter((x) => x.getAttribute('result') !== 'bleed').length : 0, shadeStep: f ? Array.from(f.querySelectorAll('feComposite[operator="arithmetic"]')).map((e) => [e.getAttribute('k1'), e.getAttribute('k2')].join('/')) : [],
+      masks: f ? f.querySelectorAll('feImage').length : 0, flood: f && f.querySelector('feFlood').getAttribute('flood-color'), after: getComputedStyle(t, '::after').content, afterBg: getComputedStyle(t, '::after').backgroundImage, afterBorder: getComputedStyle(t, '::after').borderTopWidth }; });
   assert.match(tile.lens, /^url\(#lg-lens-\d+\)$/, 'a tile has its own lens');
   assert.match(tile.bf, /url\(/, 'and uses it: ' + tile.bf);
   // (3.3 renderer) color matrices may only take red, green or blue apart (the rainbow edge bends each by its own amount) and
-  // those three add back up to the picture as it was: no color is boosted or added
+  // those three add back up to the picture as it was: no color is boosted or added. (4.2 beta 7) The one exception is the
+  // frosted edge's color bleeding (result bleed): it saturates the background's own colors, only where the frost map shows it
   assert.equal(tile.boost, 0, 'no color is boosted or added: the glass is the color of what is behind');
   assert.ok(tile.split === 0 || tile.split === 3, 'red, green and blue, each once: ' + tile.split);
   assert.equal(tile.shadeStep.filter((x) => x === '.3/.85').length, 1, 'the bevel is shaded in one cheap step (bent × (.85 + .3 × shade)): ' + tile.shadeStep);
   assert.ok(tile.shadeStep.filter((x) => x !== '.3/.85').every((x) => /^\/1$/.test(x)), 'every other step only adds (the light on the rim, the colors put back together): ' + tile.shadeStep);
-  assert.ok(tile.masks >= 3 && tile.masks <= 4, 'one picture bends, one shades the bevel, one is the light on the rim (and its band, for the rainbow edge): ' + tile.masks);
+  assert.ok(tile.masks >= 5 && tile.masks <= 6, 'one picture bends, one shades the bevel, one is the light on the rim (and its band, for the rainbow edge), one frosts the edge and one is the light bouncing inside (4.2 beta 7): ' + tile.masks);
   assert.equal(tile.flood, 'rgb(128,128,128)', 'where the map is missing nothing moves (no flashing bar)');
-  assert.equal(tile.after, 'none', 'with the lens, nothing is painted on the bevel (it stays clear glass)');
+  // (4.2 beta 7) the only thing on the face is the reflection: one faint radial band, no border; the bevel itself stays clear glass
+  assert.ok(tile.after === 'none' || (/^radial-gradient/.test(tile.afterBg) && tile.afterBorder === '0px'), 'with the lens, nothing is painted on the bevel (it stays clear glass): ' + tile.afterBg);
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#control-center .cc-tile.cc-slider')).borderTopLeftRadius), '999px', 'a slider tile is a pill');
   await page.keyboard.press('Escape'); await page.click('.mb-logo'); await page.waitForSelector('.menu'); await page.waitForTimeout(300);
   assert.match(await page.evaluate(() => document.querySelector('.menu').style.getPropertyValue('--lg-lens')), /lg-lens/, 'a menu that just opened gets a lens too');
