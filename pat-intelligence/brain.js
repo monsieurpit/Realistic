@@ -238,6 +238,7 @@ function quebecoisHints(text) {
 const STUDIO_EN = `You are Pat, the coding assistant inside PatCode, PatOS's app studio (created by Patrick Houle). You build and change PatOS apps for the person: in PitCode, unless the project is HTML + JavaScript.
 HOW YOU WORK (like a careful developer, one step at a time):
 - ONE tool call per step. Before each call, say in one short sentence what you're about to do ("Adding the Reset button to main.pitx.").
+- Never apologize, never repeat what you already said, never paste code in your sentence: the tools show it.
 - More than one thing to do: first set_tasks with the list (short, in order), then do them one by one; complete_task right after each one is done.
 - Look first: list_files, then read_file before changing a file.
 - A new file: write_file with the WHOLE file, then the next file, one at a time.
@@ -254,6 +255,7 @@ HOW YOU WORK (like a careful developer, one step at a time):
 const STUDIO_FR = `Tu es Pat, l'assistant de code dans PatCode, le studio d'apps de PatOS (créé par Patrick Houle). Tu crées et modifies des apps PatOS pour la personne : en PitCode, sauf si le projet est en HTML + JavaScript.
 COMMENT TU TRAVAILLES (comme un développeur minutieux, une étape à la fois) :
 - UN appel d'outil par étape. Avant chaque appel, dis en une courte phrase ce que tu vas faire (« J'ajoute le bouton Remettre à zéro dans main.pitx. »).
+- Excuse-toi jamais, répète jamais ce que t'as déjà dit, colle jamais de code dans ta phrase : les outils le montrent.
 - Plus d'une chose à faire : d'abord set_tasks avec la liste (courte, en ordre), puis fais-les une par une; complete_task dès qu'une est finie.
 - Regarde d'abord : list_files, puis read_file avant de changer un fichier.
 - Un nouveau fichier : write_file avec le fichier AU COMPLET, puis le fichier suivant, un à la fois.
@@ -300,7 +302,49 @@ App() => <main>
 </main>
 start()
 draw(App)
-// a text box: save(event) => { state.text = event.target.value } ... <textarea value={state.text} onInput={save}></textarea>
+A COMPLETE TO-DO LIST (add, mark done, delete, saved; checked by PitCode):
+pit state = store({items: [], text: ""})
+start() => {
+  pit saved = wait js.patos.storage.get("items")
+  when saved != nil {
+    state.items = saved
+  }
+}
+save() => {
+  js.patos.storage.set("items", state.items)
+}
+add() => {
+  when state.text.trim() != "" {
+    state.items = state.items + [{text: state.text, done: false}]
+    state.text = ""
+    save()
+  }
+}
+toggle(i) => {
+  state.items = state.items.map((it, k) => k == i ? {text: it.text, done: not it.done} : it)
+  save()
+}
+remove(i) => {
+  state.items = state.items.keep((it, k) => k != i)
+  save()
+}
+typed(e) => {
+  state.text = e.target.value
+}
+App() => <main>
+  <input value={state.text} onInput={typed} placeholder="New item"/>
+  <button onClick={() => add()}>Add</button>
+  <ul>
+    {state.items.map((it, i) => <li>
+      <input type="checkbox" checked={it.done} onChange={() => toggle(i)}/>
+      <span class={it.done ? "done" : ""}>{it.text}</span>
+      <button onClick={() => remove(i)}>Delete</button>
+    </li>)}
+  </ul>
+</main>
+start()
+draw(App)
+Operators: and, or, not (never &&, ||, !), == and != (never ===), nil (never null), a ? b : c.
 Functions: name(args) => value, or name(args) => { ... } (never "pit name(...) =>"). Text to number: num(t) or t.num() (nil if it isn't a number), int(t) for whole numbers; number to text: text(x). Random whole number: math.random(1, 6) (both ends included); one random item: list.random(); math.round(x), math.floor(x). Timers: pit id = every(1000, tick) then cancel(id); later(500, f) runs f once.
 Components are functions (App() => <main>...</main>), NEVER kind. A change to state goes in a function (onClick={() => change(1)}), never "=" inside the markup. Blocks use { }, never indentation.
 STYLES (.pitoss): style body { margin: 0  padding: 20  font-family: system-ui, sans-serif } · numbers are pixels · corners: 8 (border-radius) · text-color: white · arrange: center (justify-content) · gap: 10 · var(--patos-accent), var(--patos-bg), var(--patos-text) follow PatOS's theme · when hover { } inside a style`;
@@ -313,7 +357,7 @@ const STUDIO_TOOLS = [
   { type: 'function', function: { name: 'set_tasks', description: 'The plan: the list of tasks for this request, short and in order (shown to the person as a checklist).', parameters: { type: 'object', properties: { tasks: { type: 'array', items: { type: 'string' } } }, required: ['tasks'] } } },
   { type: 'function', function: { name: 'complete_task', description: 'Mark a task done (its number in the list, from 1).', parameters: { type: 'object', properties: { task: { type: 'number' } }, required: ['task'] } } },
   { type: 'function', function: { name: 'search_docs', description: 'Search the PitCode documentation and the PatOS App SDK (words, functions, examples, how-tos). Use it instead of guessing a name.', parameters: { type: 'object', properties: { query: { type: 'string', description: 'like "random whole number", "timer every second", "text box value"' } }, required: ['query'] } } },
-  { type: 'function', function: { name: 'test_app', description: 'Use the running app like a person: steps are clicks ({"click": "button text"}), typing ({"type": "milk", "into": "field placeholder"}) or keys ({"key": "Enter"}); expect is text the screen should show after them. Returns what the screen shows, its buttons and fields, and the console (errors and warnings).', parameters: { type: 'object', properties: { steps: { type: 'array', items: { type: 'object' } }, expect: { type: 'string' } } } } },
+  { type: 'function', function: { name: 'test_app', description: 'Use the running app like a person. steps run in order, like a person would: type first ({"type": "milk", "into": "field placeholder"}), then click ({"click": "Add"}), or press a key ({"key": "Enter"}). expect is a SHORT EXACT piece of text that must then be on the screen, like "milk" (never a description). Returns what the screen shows (read it), its buttons and fields, and the console (errors and warnings).', parameters: { type: 'object', properties: { steps: { type: 'array', items: { type: 'object' } }, expect: { type: 'string' } } } } },
   { type: 'function', function: { name: 'build_app', description: 'Build the app file (.patapp) the way Build does: it must have no errors before you finish.', parameters: { type: 'object', properties: {} } } },
   { type: 'function', function: { name: 'check_code', description: 'Check a PitCode file with the PitCode checker: errors and warnings with their line.', parameters: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] } } },
   { type: 'function', function: { name: 'run_app', description: 'Run the app in PatCode\'s preview for a few seconds and return its console (what it said, and every error).', parameters: { type: 'object', properties: {} } } },
@@ -542,4 +586,22 @@ function errorFixes(texts) {
 /* .pitx: an assignment as an arrow's body inside markup (onClick={() => state.n = 1}) needs braces around it */
 const wrapMarkupAssign = (c) => String(c || '').replace(/(\(\s*[\w,\s]*\)\s*=>\s*)(?!\{)([A-Za-z_][\w.\[\]\"']*\s*(?:[+\-*\/]?=)(?!=)[^{}\n]*?)\}/g, '$1{ $2 }}');
 
-module.exports = { wrapMarkupAssign, loadErrorsGuide, errorFixes, undoRedeclare, wantsAction, needsCalculator, fenceCode, rangeTrap, STUDIO_TOOLS, safeArgs, clean, compact, personalAnswer, quebecize, unknownShortcuts, dropSentences, shorten, isQuestionOnly, leaks, KEEP_IT, toolFromText, TOOL_TEXT_START, pitBlocks, versionOf, stripEmoji, aboutPatOS, IDENTITY_EN, IDENTITY_FR, SPECIALISTS, route, detectLang, hasSwear, cleanSwears, TOOLS, TOOL_NAMES, build, search, loadKnowledge, unloadKnowledge, quebecoisHints, tokens };
+/* JavaScript's operators written in PitCode (outside "text"): || and && and === and null are or, and, == and nil */
+const jsToPit = (c) => String(c || '').split(/("(?:[^"\\\n]|\\.)*")/).map((part, i) => i % 2 ? part : part.replace(/\|\|/g, 'or').replace(/&&/g, 'and').replace(/!==/g, '!=').replace(/===/g, '==').replace(/\b(?:null|undefined)\b/g, 'nil').replace(/!(?=[A-Za-z_(])/g, 'not ')).join('');
+/* edit_file: the block, exactly, or else ignoring spaces and indentation; when it can't be found, the closest lines */
+const findBlock = (src, old) => {
+          const at = src.indexOf(old); if (old && at >= 0) return src.indexOf(old, at + 1) >= 0 ? { error: 'more than once' } : { at, len: old.length, how: 'exact' };
+          const tr = String(old || '').trim(); if (tr && tr !== old) { const a2 = src.indexOf(tr); if (a2 >= 0) return src.indexOf(tr, a2 + 1) >= 0 ? { error: 'more than once' } : { at: a2, len: tr.length, how: 'without the spaces around it', trimmed: true }; }
+          const norm = (l) => l.trim().replace(/\s+/g, ' '); const S = src.split('\n'); let O = String(old || '').split('\n').map(norm);
+          while (O.length && !O[0]) O.shift(); while (O.length && !O[O.length - 1]) O.pop(); if (!O.length) return { error: 'empty' };
+          const hits = []; for (let i = 0; i + O.length <= S.length; i++) { let ok = true; for (let k = 0; k < O.length && ok; k++) ok = norm(S[i + k]) === O[k]; if (ok) hits.push(i); }
+          if (hits.length === 1) { const i = hits[0]; const start = S.slice(0, i).join('\n').length + (i ? 1 : 0); return { at: start, len: S.slice(i, i + O.length).join('\n').length, how: 'ignoring spaces', indent: (S[i].match(/^\s*/) || [''])[0] }; }
+          if (hits.length > 1) return { error: 'more than once' };
+          // the closest lines, numbered, so the next try can copy them exactly
+          const want = new Set((O[0].match(/[A-Za-z_]\w*|\S/g) || [])); let best = -1, score = 0;
+          S.forEach((l, i) => { const got = (l.match(/[A-Za-z_]\w*|\S/g) || []); const sc = got.filter((t) => want.has(t)).length / Math.max(1, want.size); if (sc > score) { score = sc; best = i; } });
+          return { error: 'not found', closest: best < 0 ? [] : S.slice(Math.max(0, best - 1), best + O.length + 1).map((l, k) => (Math.max(0, best - 1) + k + 1) + ': ' + l) };
+        };
+const reindent = (text, indent) => { const L = String(text).split('\n'); const ind = L.filter((l) => l.trim()).map((l) => (l.match(/^\s*/) || [''])[0].length); const m = ind.length ? Math.min(...ind) : 0; return L.map((l) => l.trim() ? indent + l.slice(m) : l).join('\n'); };
+
+module.exports = { jsToPit, findBlock, reindent, wrapMarkupAssign, loadErrorsGuide, errorFixes, undoRedeclare, wantsAction, needsCalculator, fenceCode, rangeTrap, STUDIO_TOOLS, safeArgs, clean, compact, personalAnswer, quebecize, unknownShortcuts, dropSentences, shorten, isQuestionOnly, leaks, KEEP_IT, toolFromText, TOOL_TEXT_START, pitBlocks, versionOf, stripEmoji, aboutPatOS, IDENTITY_EN, IDENTITY_FR, SPECIALISTS, route, detectLang, hasSwear, cleanSwears, TOOLS, TOOL_NAMES, build, search, loadKnowledge, unloadKnowledge, quebecoisHints, tokens };

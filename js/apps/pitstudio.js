@@ -576,15 +576,18 @@
         },
         edit_file: (a) => {
           const n = String(a.name || ''); if (proj.files[n] == null) return { error: 'No file named ' + n + '. Use write_file for a new file.' };
-          const src = String(proj.files[n]), old = String(a.old_text || ''); if (!old) return { error: 'old_text is empty: copy the exact block to replace from the file.' };
-          const at = src.indexOf(old); if (at < 0) return { error: 'old_text was not found in ' + n + ': read_file and copy the block exactly (spaces included).' };
-          if (src.indexOf(old, at + 1) >= 0) return { error: 'old_text appears more than once in ' + n + ': include a few more lines so it is unique.' };
-          const fixed = []; const code = repair(n, src.slice(0, at) + String(a.new_text || '') + src.slice(at + old.length), fixed); const before = src;
+          const src = String(proj.files[n]), old = String(a.old_text || ''); if (!old.trim()) return { error: 'old_text is empty: copy the block to replace from the file.' };
+          // the block, exactly; or else ignoring spaces and indentation (the model often gets the spaces wrong)
+          const f = findBlock(src, old);
+          if (f.error === 'more than once') return { error: 'old_text appears more than once in ' + n + ': include a line before or after it so it is unique.' };
+          if (f.error) return { error: 'old_text is not in ' + n + '. Copy it from these lines (without the numbers), or use write_file to rewrite the file:', closest: f.closest || [] };
+          let nt = String(a.new_text || ''); if (f.indent != null) nt = reindent(nt, f.indent); else if (f.trimmed) nt = nt.trim();
+          const fixed = []; const code = repair(n, src.slice(0, f.at) + nt + src.slice(f.at + f.len), fixed); const before = src; const at = f.at;
           proj.files[n] = code; fsx().write(pdir(proj.name) + '/' + n, code); cur = n; view = 'code'; drawAll();
           if (!changes.created.has(n)) changes.changed.add(n); tested = { run: false, build: false, ui: false };
           const line = src.slice(0, at).split('\n').length; const problems = problemsOf(n); const errs = problems.filter((p) => p.severity === 'error').length;
           stepTools(step('✎', T('Edited') + ' ' + n + ' · ' + T('line') + ' ' + line + ' (−' + old.split('\n').length + ' +' + String(a.new_text || '').split('\n').length + ')' + (errs ? ' · ' + errs + ' ' + T('errors') : ''), errs ? 'act warn' : 'act'), n, before, code);
-          return { edited: n, line, fixedByPitCode: fixed, problems, note: problems.length ? 'Fix every error.' : 'No problems.' };
+          return { edited: n, line, matched: f.how, fixedByPitCode: fixed, problems, note: problems.length ? 'Fix every error.' : 'No problems.' };
         },
         delete_file: (a) => {
           const n = String(a.name || ''); if (proj.files[n] == null) return { error: 'No file named ' + n + '.' }; if (n === proj.meta.entry) return { error: n + ' is the start file: it cannot be deleted.' };
@@ -609,10 +612,14 @@
           const before = cons.childElementCount; const r = await run.test(a.steps || []); await new Promise((x) => setTimeout(x, 300));
           const lines = consoleSince(before); const errors = lines.filter((l) => l.startsWith('ERROR')).length, warnings = lines.filter((l) => l.startsWith('WARNING')).length;
           const screen = (r && r.screen) || { text: '', controls: [] }; const want = a.expect ? String(a.expect) : '';
-          const passed = want ? screen.text.toLowerCase().includes(want.toLowerCase()) : undefined;
+          // expect should be exact text from the screen; a description ("the item should appear...") is checked by the words it quotes
+          const quoted = (want.match(/["“'‘]([^"”'’]{1,60})["”'’]/g) || []).map((q) => q.slice(1, -1));
+          const vague = !quoted.length && (want.length > 40 || want.split(/\s+/).length > 6);
+          const scr = (screen.text + '\n' + (screen.controls || []).join('\n')).toLowerCase(); // (placeholders, field values and button words count too)
+          const passed = !want || vague ? undefined : quoted.length ? quoted.every((q) => scr.includes(q.toLowerCase())) : scr.includes(want.toLowerCase());
           if (!r.error && passed !== false && !errors) tested.ui = true;
           step('🧪', T('Tested') + ': ' + ((r.steps || []).join(', ') || T('looked at the screen')) + (want ? (passed ? ' · ✓ “' + want + '”' : ' · ✗ “' + want + '” ' + T('not on screen')) : '') + (errors ? ' · ' + errors + ' ' + T('errors') : ''), r.error || passed === false || errors ? 'act warn' : 'act ok2');
-          return { error: r.error, steps: r.steps, screen, expect: want || undefined, passed, console: lines, errors, warnings, note: r.error ? r.error : passed === false ? 'The screen does not show what you expected: fix the app (or the test), then test again.' : errors ? 'Errors appeared while testing: fix them.' : 'The test passed.' };
+          return { error: r.error, steps: r.steps, screen, expect: want || undefined, passed, console: lines, errors, warnings, note: r.error ? r.error : vague ? 'expect must be a short exact text from the screen (like "milk"), not a description: read screen.text above, then test again with one.' : passed === false ? 'The screen does not show ' + (quoted.length ? quoted.join(', ') : want) + '. Read screen.text: if the app is right, your test was wrong; otherwise fix the app.' : errors ? 'Errors appeared while testing: fix them.' : 'The test passed.' };
         },
         build_app: () => {
           let app; try { app = toApp(proj); } catch (e) { tested.build = false; step('!', T('Build failed') + ': ' + (e.message || e), 'act warn'); return { ok: false, error: String(e.message || e) }; }
@@ -666,6 +673,21 @@
         Object.entries(checkpoint.files).forEach(([f, c]) => { proj.files[f] = c; fsx().write(pdir(proj.name) + '/' + f, c); });
         proj.meta = JSON.parse(checkpoint.meta); saveMeta(); cur = proj.meta.entry; drawAll(); step('↺', T('Reverted every change Pat made for this request.'), 'act'); agentRevert.hidden = true;
       }
+      const findBlock = (src, old) => {
+        const at = src.indexOf(old); if (old && at >= 0) return src.indexOf(old, at + 1) >= 0 ? { error: 'more than once' } : { at, len: old.length, how: 'exact' };
+        const tr = String(old || '').trim(); if (tr && tr !== old) { const a2 = src.indexOf(tr); if (a2 >= 0) return src.indexOf(tr, a2 + 1) >= 0 ? { error: 'more than once' } : { at: a2, len: tr.length, how: 'without the spaces around it', trimmed: true }; }
+        const norm = (l) => l.trim().replace(/\s+/g, ' '); const S = src.split('\n'); let O = String(old || '').split('\n').map(norm);
+        while (O.length && !O[0]) O.shift(); while (O.length && !O[O.length - 1]) O.pop(); if (!O.length) return { error: 'empty' };
+        const hits = []; for (let i = 0; i + O.length <= S.length; i++) { let ok = true; for (let k = 0; k < O.length && ok; k++) ok = norm(S[i + k]) === O[k]; if (ok) hits.push(i); }
+        if (hits.length === 1) { const i = hits[0]; const start = S.slice(0, i).join('\n').length + (i ? 1 : 0); return { at: start, len: S.slice(i, i + O.length).join('\n').length, how: 'ignoring spaces', indent: (S[i].match(/^\s*/) || [''])[0] }; }
+        if (hits.length > 1) return { error: 'more than once' };
+        // the closest lines, numbered, so the next try can copy them exactly
+        const want = new Set((O[0].match(/[A-Za-z_]\w*|\S/g) || [])); let best = -1, score = 0;
+        S.forEach((l, i) => { const got = (l.match(/[A-Za-z_]\w*|\S/g) || []); const sc = got.filter((t) => want.has(t)).length / Math.max(1, want.size); if (sc > score) { score = sc; best = i; } });
+        return { error: 'not found', closest: best < 0 ? [] : S.slice(Math.max(0, best - 1), best + O.length + 1).map((l, k) => (Math.max(0, best - 1) + k + 1) + ': ' + l) };
+      };
+      const reindent = (text, indent) => { const L = String(text).split('\n'); const ind = L.filter((l) => l.trim()).map((l) => (l.match(/^\s*/) || [''])[0].length); const m = ind.length ? Math.min(...ind) : 0; return L.map((l) => l.trim() ? indent + l.slice(m) : l).join('\n'); };
+      const jsToPit = (c) => String(c || '').split(/("(?:[^"\\\n]|\\.)*")/).map((part, i) => i % 2 ? part : part.replace(/\|\|/g, 'or').replace(/&&/g, 'and').replace(/!==/g, '!=').replace(/===/g, '==').replace(/\b(?:null|undefined)\b/g, 'nil').replace(/!(?=[A-Za-z_(])/g, 'not ')).join('');
       // PitCode repairs what it is sure about, and two things it can't (a function or a variable declared the JavaScript way)
       function repair(name, code, fixed) {
         const o = optsFor(name); if (!o) return code;
@@ -673,6 +695,7 @@
         if (!o.css) code = code.replace(/^(\s*)(?:let|const|var|list|array|int|integer|string|str|num|number|dict|map|set|float|double|bool|boolean|auto)\s+([A-Za-z_]\w*)\s*=(?!=)/gm, (m, sp, nm) => { fixed.push('pit ' + nm + ' ='); return sp + 'pit ' + nm + ' ='; })
           .replace(/^(\s*)pit\s+([A-Za-z_]\w*)\s*\(([^)\n]*)\)\s*=>/gm, (m, sp, nm, args) => { fixed.push(nm + '(...) =>'); return sp + nm + '(' + args + ') =>'; })
           .replace(/([=+\-*\/(,]\s*|\bsay\s+|\bback\s+)pit\s+(?=[A-Za-z_])/g, '$1');
+        if (!o.css) { const before = code; code = jsToPit(code); if (code !== before) fixed.push('JavaScript operators written in PitCode (and, or, not, ==, nil)'); }
         if (o.jsx) { const before = code; code = code.replace(/(\(\s*[\w,\s]*\)\s*=>\s*)(?!\{)([A-Za-z_][\w.\[\]\"']*\s*(?:[+\-*\/]?=)(?!=)[^{}\n]*?)\}/g, '$1{ $2 }}'); if (code !== before) fixed.push('an assignment inside the markup needs { }'); }
         if (!o.css) { const undo = (c) => { const seen = new Set(); return c.split('\n').map((l) => { const m = /^(\s*)pit\s+([A-Za-z_]\w*)\s*=(?!=)/.exec(l); if (!m) return l; if (seen.has(m[2])) return l.replace(/^(\s*)pit\s+/, '$1'); seen.add(m[2]); return l; }).join('\n'); }; const before = code; code = undo(code); if (code !== before) fixed.push('a name declared twice is just changed'); }
         return code;
