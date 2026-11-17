@@ -39,8 +39,8 @@
       caseNo: 'NT-' + d.getFullYear() + '-' + pad(1000 + int(8999), 4),
       opId: 'OP-NORTHERN-TRACE', analyst: 'AN-' + HEX(4) + '-' + HEX(4), workstation: 'FWS-' + pad(int(90) + 10) + '-QC',
       classification: 'Account misuse · unauthorized mailbox activity (fictional training case)',
-      account: { id: 'ACC-LK-' + HEX(6), display: 'l•••••@eleves.example.org', tenant: 'TEN-' + HEX(8) },
-      recipient: { category: 'Faculty — Mathematics (teacher)', display: 'm•••••••@ecole.example.org', id: 'RCP-' + HEX(6) }
+      account: { id: 'ACC-LK-' + HEX(6), display: 'l•••••@eleves.cssquebec.example', tenant: 'TEN-' + HEX(8) },
+      recipient: { category: 'Faculty — Mathematics (teacher)', display: '••••••••@enseignants.cssquebec.example', id: 'RCP-' + HEX(6) }
     };
     // ---- the Chromebook ----
     C.chromebook = {
@@ -248,7 +248,7 @@
     const W = (s) => io.write(s);
     const stopErr = () => Object.assign(new Error('stop'), { stop: true });
     if (signal) signal.addEventListener('abort', () => { stopped = true; }, { once: true });
-    const PS = opts.paceShort || 1.6, PL = opts.paceLong || 1.8; const eff = (ms) => (ms < 200 ? ms * PS : ms * PL); // (quick log lines and longer analysis pauses are paced apart)
+    const PS = opts.paceShort || 1.6, PL = opts.paceLong || 1.72; const eff = (ms) => (ms < 200 ? ms * PS : ms * PL); // (quick log lines and longer analysis pauses are paced apart)
     const sleep = (ms) => { ms = eff(ms); planned += ms; if (stopped) return Promise.reject(stopErr()); return new Promise((res, rej) => { const t = setTimeout(() => (stopped ? rej(stopErr()) : res()), ms * speed); if (signal) signal.addEventListener('abort', () => { clearTimeout(t); rej(stopErr()); }, { once: true }); }); };
     const elapsed = () => { const s = Math.floor((Date.now() - t0) / 1000); return pad(Math.floor(s / 60)) + ':' + pad(s % 60); };
     const clock = () => { const d = new Date(); return C.date + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); };
@@ -281,6 +281,34 @@
     const kv = async (rowsKV, ms) => { const kw = Math.max(...rowsKV.map((x) => x[0].length)) + 2; for (const [k, v, c] of rowsKV) await line('   ' + K.cyan + k.padEnd(kw) + K.x + (c || K.white) + v + K.x, ms == null ? 120 : ms); };
     const hexdump = async (n, base, ms) => { let h = (base * 2654435761) >>> 0; for (let i = 0; i < n; i++) { const bytes = []; for (let j = 0; j < 16; j++) { h = (h * 1103515245 + 12345) >>> 0; bytes.push(pad(((h >>> 16) & 255).toString(16), 2)); } const asc = bytes.map((b) => { const c = parseInt(b, 16); return c > 32 && c < 127 ? String.fromCharCode(c) : '.'; }).join(''); await line('   ' + K.dim + (base + i * 16).toString(16).padStart(8, '0') + K.x + '  ' + K.gray + bytes.slice(0, 8).join(' ') + '  ' + bytes.slice(8).join(' ') + K.x + '  ' + K.dim + '│' + asc + '│' + K.x, ms || 30); } };
     const binary = async (n, ms) => { let h = 2166136261; for (let i = 0; i < n; i++) { let s = '   '; const groups = Math.max(4, Math.floor((cols() - 6) / 9)); for (let g = 0; g < groups; g++) { let b = ''; for (let k = 0; k < 8; k++) { h = (h ^ (i * 31 + g * 7 + k)) * 16777619 >>> 0; b += (h >>> 13) & 1; } s += b + ' '; } await line(K.dim + s + K.x, ms || 35); } };
+    // more raw data views: hex groups of mixed widths ("24A 93 76B …"), binary → hex → text decoding, and register dumps
+    let gseed = (C.seed * 2654435761) >>> 0; const g = () => { gseed = (gseed * 1664525 + 1013904223) >>> 0; return gseed / 4294967296; };
+    const HX = (n) => { let o = ''; for (let k = 0; k < n; k++) o += '0123456789ABCDEF'[Math.floor(g() * 16)]; return o; };
+    const hexgrid = async (label, n, ms, base) => {
+      if (label) await line('   ' + K.dim + '┌─ ' + label + K.x, 500);
+      let addr = base || (0x24a00 + Math.floor(g() * 0x4000));
+      for (let i = 0; i < n; i++) {
+        let s2 = '   ' + K.dim + '│ 0x' + addr.toString(16).toUpperCase().padStart(6, '0') + K.x + '  '; let w = 14, parts = 0;
+        while (w < cols() - 12) { const len = g() < 0.45 ? 2 : g() < 0.75 ? 3 : 4; const v = HX(len); const c = g(); s2 += (c < 0.07 ? K.YE : c < 0.22 ? K.cyan : c < 0.3 ? K.green : K.gray) + v + K.x + ' '; w += len + 1; parts++; }
+        await line(s2, ms || 45); addr += parts * 2;
+      }
+      if (label) await line('   ' + K.dim + '└─ ' + n * 12 + ' frames · checksum ' + HX(8) + K.x, 400);
+    };
+    const decode = async (label, n, ms) => {
+      if (label) await line('   ' + K.dim + '┌─ ' + label + K.x, 500);
+      for (let i = 0; i < n; i++) {
+        let bin = '', hx2 = '', txt = ''; const k = Math.max(3, Math.min(8, Math.floor((cols() - 30) / 14)));
+        for (let j = 0; j < k; j++) { const b = 32 + Math.floor(g() * 94); bin += b.toString(2).padStart(8, '0') + ' '; hx2 += b.toString(16).toUpperCase().padStart(2, '0') + ' '; txt += g() < 0.3 ? '·' : String.fromCharCode(b); }
+        await line('   ' + K.dim + '│ ' + K.x + K.green + bin + K.x + K.dim + '→ ' + K.x + K.cyan + hx2 + K.x + K.dim + '→ ' + K.x + K.gray + txt + K.x, ms || 70);
+      }
+      if (label) await line('   ' + K.dim + '└─ ' + n * 8 + ' bytes decoded' + K.x, 400);
+    };
+    const regs = async (label, ms) => {
+      await line('   ' + K.dim + '┌─ ' + label + K.x, 400);
+      const R = ['RAX', 'RBX', 'RCX', 'RDX', 'RSI', 'RDI', 'RBP', 'RSP', 'R8 ', 'R9 ', 'R10', 'R11', 'RIP', 'FLG'];
+      for (let i = 0; i < R.length; i += 2) await line('   ' + K.dim + '│ ' + K.x + K.cyan + R[i] + K.x + ' ' + K.gray + HX(4) + ' ' + HX(4) + ' ' + HX(4) + ' ' + HX(4) + K.x + '    ' + K.cyan + R[i + 1] + K.x + ' ' + K.gray + HX(4) + ' ' + HX(4) + ' ' + HX(4) + ' ' + HX(4) + K.x, ms || 110);
+      await line('   ' + K.dim + '└─ snapshot ' + HX(3) + '·' + HX(2) + '·' + HX(3) + ' · ' + R.length + ' registers' + K.x, 400);
+    };
     const auditLine = (x, hi) => {
       const c = CATCOL[x.cat]; const st = x.status >= 400 ? K.RE + x.status + K.x : x.status === 250 ? K.YE + x.status + K.x : K.dim + x.status + K.x;
       const body = hi ? (hi === 'red' ? K.RE : K.YE) + x.text + K.x : K.gray + x.text + K.x;
@@ -317,6 +345,7 @@
         if (name.startsWith('Token')) await line('   ' + K.dim + '  key material: none loaded · values masked at ingest' + K.x, 600);
       }
       await bar('   loading evidence bundles', 6500, K.cyan); shown = 312;
+      await hexgrid('memory map · evidence loader', 10, 40);
       await line('   ' + K.GR + '✓' + K.x + ' 6 server-side sources staged read-only · 1 device to acquire (Louka Chromebook)', 1400);
 
       // ---------- 03 · the Chromebook ----------
@@ -329,6 +358,8 @@
       await spin('negotiating acquisition channel', 2600, K.GR + '✓' + K.x + ' channel encrypted' + K.dim + ' · forensic agent 5.2 · session ACQ-' + cbx.serial.slice(3, 7) + '-' + C.caseNo.slice(-4) + K.x);
       await line('   ' + K.GR + '[ CONNECTED ]' + K.x + ' ' + K.white + 'Louka Chromebook' + K.x + K.dim + ' · read-only · hash-on-read' + K.x, 1500);
       await bar('   acquiring logical image', 9000, K.cyan, ['MB', 1640 + (C.seed % 400)]);
+      await decode('raw sector sample · partition table and stateful partition header', 8, 80);
+      await hexgrid(null, 6, 35);
       await line('   ' + K.GR + '✓' + K.x + ' image hash sha256 ' + K.dim + C.checks[0].sha256 + K.x + ' · verified twice', 1400);
       await line('   ' + K.dim + 'source 1 of 7 · chromebook-events.evtx · browser-profile-meta · session-store' + K.x, 1200);
       await line('');
@@ -336,6 +367,7 @@
       await spin('reading the account from the acquired profile', 2600, K.GR + '✓' + K.x + ' account ' + C.account.display + K.dim + ' · ' + C.account.id + ' · tenant ' + C.account.tenant + K.x);
       await spin('requesting mailbox audit access for case ' + C.caseNo, 3200, K.GR + '✓' + K.x + ' audit scope granted' + K.dim + ' · metadata only · message bodies and attachments excluded' + K.x);
       await spin('connecting to mailbox (read-only)', 2800, K.GR + '✓' + K.x + ' mailbox opened' + K.dim + ' · store v15.20 · ' + C.outlookTotals.folders + ' folders · audit log retention 90 days' + K.x);
+      await hexgrid('mailbox handshake · session store frames (values masked)', 8, 50);
       await line('   ' + K.GR + '[ CONNECTED ]' + K.x + ' ' + K.white + 'Outlook · ' + C.account.display + K.x + K.dim + ' · read-only · audit scope' + K.x, 1600);
       await line('   ' + K.dim + 'sources 2-7 of 7 · outlook-audit · mailbox-meta · token-metadata · fingerprints · network-metadata · timeline' + K.x, 1400);
       await line('');
@@ -355,7 +387,7 @@
 
       // ---------- 04 · the Outlook archive ----------
       await head(3, 'OUTLOOK EVIDENCE ARCHIVE', 'source 2 of 7 · collected mailbox metadata (no message bodies)');
-      await kv([['Archive', 'outlook-mailbox-meta.db · outlook-audit.jsonl'], ['Mailbox', C.account.display + ' · ' + C.account.id], ['Tenant', C.account.tenant + ' (eleves.example.org)'], ['Items', C.outlookTotals.items.toLocaleString('en-US') + ' in ' + C.outlookTotals.folders + ' folders'], ['Content policy', 'metadata only · bodies and attachments not collected', K.GR]], 260);
+      await kv([['Archive', 'outlook-mailbox-meta.db · outlook-audit.jsonl'], ['Mailbox', C.account.display + ' · ' + C.account.id], ['Tenant', C.account.tenant + ' (eleves.cssquebec.example)'], ['Items', C.outlookTotals.items.toLocaleString('en-US') + ' in ' + C.outlookTotals.folders + ' folders'], ['Content policy', 'metadata only · bodies and attachments not collected', K.GR]], 260);
       await bar('   indexing mailbox events', 9000, K.cyan, ['events', C.outlookTotals.events]); shown += C.outlookTotals.events;
       const ol = [['MAILBOX', 'mailbox initialized · store v15.20 · quota 2 GB · used ' + (180 + (C.seed % 300)) + ' MB'], ['SYNC', 'Inbox synchronization history · ' + (90 + (C.seed % 60)) + ' cycles today · avg 4.8 s'], ['FOLDERS', 'Sent Items indexed · ' + C.outlookTotals.sent + ' items · Drafts ' + C.outlookTotals.drafts], ['AUTH', 'authentication events · ' + (14 + (C.seed % 9)) + ' today'], ['SESSION', 'mailbox sessions · 3 distinct session references'], ['ATTACH', 'attachment metadata · ' + (60 + (C.seed % 40)) + ' entries · hashes only'], ['ACCESS', 'mailbox access timestamps · first 07:55:10 · last 15:09:58'], ['DELIVERY', 'message delivery records · ' + (40 + (C.seed % 30)) + ' outbound today'], ['AUDIT', 'mailbox audit · owner/delegate/admin actions retained 90 days']];
       for (const [k, v] of ol) await line('   ' + K.cyan + k.padEnd(9) + K.x + K.gray + v + K.x, 700);
@@ -384,6 +416,7 @@
       await spin('pass 2 · comparing against baseline', 4600, K.GR + '✓' + K.x + ' pass 2 · ' + midday.length + ' records · ' + K.YE + '2 minor anomalies' + K.x);
       await line('   ' + K.YE + '⚠' + K.x + ' ' + K.yel + 'session expired during sleep (12:44:27) → renewed · expected for suspend/resume' + K.x + K.dim + '  [informational]' + K.x, 1800);
       await line('   ' + K.YE + '⚠' + K.x + ' ' + K.yel + 'sync gap 11:58 → 12:44 · matches lid closed' + K.x + K.dim + '  [informational]' + K.x, 2200);
+      await hexgrid('correlation buffer · pass 2 → pass 3', 12, 40);
       await line(K.CY + '  ▸ pass 3 · 14:05 → 15:09' + K.x, 600); await batch(after, 18);
       await spin('pass 3 · afternoon', 3600, K.GR + '✓' + K.x + ' pass 3 · ' + after.length + ' records · nothing unusual');
       await sleep(1500);
@@ -395,6 +428,7 @@
       await batch(focus, 160, (x) => (x.mark === 'send' ? 'red' : x.mark && x.mark !== 'lock' ? 'yel' : null));
       await sleep(2000);
       await line('');
+      await regs('analyzer state at match · EEA 7.0', 120);
       await line('   ' + K.RE + '● FINDING' + K.x + '  ' + K.white + 'message sent at ' + K.RE + '13:51:07' + K.x + K.white + ' while Louka Chromebook was suspended and offline' + K.x, 1800);
       await kv([['Message identifier', C.email.id], ['Sent timestamp', C.iso(C.email.sent, 412)], ['Recipient category', C.recipient.category, K.YE], ['Recipient', C.recipient.display + ' · ' + C.recipient.id], ['Sender account', C.account.id + ' (' + C.account.display + ')'], ['Delivery status', C.email.status, K.GR], ['Message size', C.email.size], ['Attachments', '0'], ['Folder history', C.email.folder, K.YE], ['Content', 'not collected · not shown', K.dim]], 380);
       await sleep(2600);
@@ -419,6 +453,7 @@
       await line('   ' + K.B + 'lineage' + K.x, 500);
       const lin = C.tokens.filter((t) => t.kind === 'SESSION METADATA');
       for (const t of lin) await line('   ' + (t.session === C.sessionX ? K.RE + '└─▶ ' : K.dim + '├── ') + K.x + t.id + K.dim + ' ' + hms(t.issued) + ' ' + K.x + (t.session === C.sessionX ? K.YE + t.fingerprint + ' (not the Chromebook)' + K.x : K.gray + t.fingerprint + K.x), 450);
+      await decode('token metadata envelope · header fields (values masked)', 10, 70);
       await spin('verifying token metadata signatures', 5200, K.GR + '✓' + K.x + ' ' + C.tokens.length + ' records verified · 1 lineage break: ' + K.RE + 'TKN-000492' + K.x);
 
       // ---------- 07 · fingerprints ----------
@@ -429,6 +464,7 @@
       for (const [sig, val, res] of [['client hints · platform', 'ChromeOS ' + M.platform, 'consumer build · Louka Chromebook runs ' + cbx.os.split(' ')[1]], ['WebGL renderer', M.gpu, M.cpu.split(' (')[0] + ' class hardware'], ['screen', M.screen, cbx.screen === M.screen.split(' ')[0] + ' @1x' ? 'same panel class' : 'not Louka Chromebook\'s panel (' + cbx.screen + ')'], ['hardware concurrency', String(M.cores), M.cores + ' logical cores'], ['canvas hash', M.canvas, 'matches 52 consumer Chromebook profiles · not ' + cbx.fingerprint], ['fonts hash', M.fonts, 'ChromeOS system font set'], ['language / time zone', M.lang + ' · ' + M.tz, 'local'], ['device policy', 'none', 'not enrolled in the school fleet'], ['clock skew', '+' + M.skew + ' s', 'manual time setting or drift']]) {
         await spin('signal: ' + sig, 1700, K.GR + '✓' + K.x + ' ' + K.cyan + sig.padEnd(22) + K.x + K.white + String(val).padEnd(34) + K.x + K.dim + '→ ' + res + K.x);
       }
+      await hexgrid('canvas render · pixel buffer hash input', 12, 40);
       await bar('   matching against fingerprint library', 7000, K.mag, ['profiles', 1412]);
       await sleep(1000);
       await line('');
@@ -452,6 +488,8 @@
       }
       await sleep(1400);
       await line('');
+      await hexgrid('flow NET-01047 · TLS record headers (encrypted payload not shown)', 12, 45);
+      await binary(6, 50);
       await line('   ' + K.B + 'DNS metadata' + K.x + K.dim + ' (from collected resolver logs)' + K.x, 400);
       for (const h of ['login.example.org', 'mail.example.org', 'outlook-sync.mail.example.org']) await line('   ' + K.gray + h.padEnd(32) + K.x + K.dim + 'A → 192.0.2.' + (10 + h.length) + '  TTL 300  queried by ' + K.x + K.YE + C.ip + K.x, 700);
       await line('');
@@ -489,6 +527,7 @@
       await line('   ' + ' '.repeat(C.account.id.length) + '   └── ' + K.YE + C.sessionX + K.x + ' ── ' + K.YE + M.fingerprint + K.x + ' ── ' + K.YE + 'unenrolled Chromebook' + K.x, 900);
       await line('   ' + ' '.repeat(C.account.id.length + 10) + K.dim + '│ TKN-000492 · ' + C.corr + ' · ' + C.ip + K.x, 700);
       await line('   ' + ' '.repeat(C.account.id.length + 10) + K.RE + '└── ' + C.email.id + ' · 13:51:07 · → mathematics teacher' + K.x, 2200);
+      await hexgrid('evidence graph index · 4 nodes · 6 edges', 8, 45);
       await line('');
       await line('   ' + K.B + 'integrity verification' + K.x, 400);
       for (const c of C.checks) await spin(c.file, 1200, K.GR + '✓ VERIFIED' + K.x + '  ' + K.gray + c.file.padEnd(30) + K.x + K.dim + c.size.padStart(9) + '  sha256 ' + c.sha256 + K.x);

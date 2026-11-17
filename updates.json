@@ -1,7 +1,7 @@
 [
   {
     "version": "4.3.0",
-    "beta": 11,
+    "beta": 12,
     "date": "2026-11-17",
     "title": {
       "en": "PatOS 4.3: Terminal",
@@ -30,7 +30,8 @@
         "Linux: big installs (apk add git cmake make g++) no longer break: Linux's files are now saved a little at a time instead of all at once every minute, a dropped connection comes back by itself (downloads that were cut fail right away instead of hanging), and PatOS's server holds back data Linux can't take yet. linux --net says whether the internet works and why not",
         "Linux: apt install works (it uses apk, Alpine's package manager), and so does sudo",
         "Terminal: sudo hack",
-        "Terminal: sudo hack find, Operation Northern Trace, a 12-minute digital-forensics investigation of a fictional case: it connects to Louka's Chromebook, then to his Outlook account, then goes through the audit history, a 13:51 email, tokens, device fingerprints (another Chromebook, whose owner stays unknown) and network metadata, and ends on a map of northern Québec City showing the cell tower that served the connection, the most a mobile address can tell"
+        "Terminal: sudo hack find, Operation Northern Trace, a 12-minute digital-forensics investigation of a fictional case: it connects to Louka's Chromebook, then to his Outlook account, then goes through the audit history, a 13:51 email, tokens, device fingerprints (another Chromebook, whose owner stays unknown) and network metadata, and ends on a map of northern Québec City showing the cell tower that served the connection, the most a mobile address can tell",
+        "sudo hack find: more raw data on screen (hex streams, binary decoding, register dumps), and the teacher's address stays fully masked"
       ],
       "fr": [
         "Fini Cloud Chrome : le vrai Chrome qui tournait sur le serveur de PatOS est retiré, alors le serveur utilise moins de mémoire et démarre plus vite. Patoogle affiche encore les sites par le proxy de PatOS, et les sites qui demandent une connexion s’ouvrent dans leur propre fenêtre",
@@ -54,7 +55,8 @@
         "Linux : les grosses installations (apk add git cmake make g++) ne cassent plus : les fichiers de Linux sont maintenant sauvegardés petit à petit au lieu de tout d’un coup chaque minute, une connexion coupée revient toute seule (les téléchargements coupés échouent tout de suite au lieu de figer), et le serveur de PatOS retient ce que Linux ne peut pas encore prendre. linux --net dit si Internet marche et sinon pourquoi",
         "Linux : apt install marche (il utilise apk, le gestionnaire de paquets d’Alpine), et sudo aussi",
         "Terminal : sudo hack",
-        "Terminal : sudo hack find, l’opération Northern Trace, une enquête de forensique numérique de 12 minutes sur un cas fictif : elle se connecte au Chromebook de Louka, puis à son compte Outlook, puis passe par l’historique d’audit, un courriel de 13 h 51, des jetons, des empreintes d’appareils (un autre Chromebook, dont le propriétaire reste inconnu) et des métadonnées réseau, et finit sur une carte du nord de la ville de Québec qui montre l’antenne cellulaire qui a servi la connexion, le plus qu’une adresse mobile peut dire"
+        "Terminal : sudo hack find, l’opération Northern Trace, une enquête de forensique numérique de 12 minutes sur un cas fictif : elle se connecte au Chromebook de Louka, puis à son compte Outlook, puis passe par l’historique d’audit, un courriel de 13 h 51, des jetons, des empreintes d’appareils (un autre Chromebook, dont le propriétaire reste inconnu) et des métadonnées réseau, et finit sur une carte du nord de la ville de Québec qui montre l’antenne cellulaire qui a servi la connexion, le plus qu’une adresse mobile peut dire",
+        "sudo hack find : plus de données brutes à l’écran (flux hexadécimaux, décodage binaire, registres), et l’adresse de l’enseignant reste complètement masquée"
       ]
     }
   },

@@ -44,7 +44,7 @@ test('nothing real: documentation IPs, dummy masked tokens, .example hosts, no m
     const k = C.tokens.find((t) => t.id === 'TKN-000492'); assert.equal(k.issued, 13 * 3600 + 48 * 60 + 12); assert.equal(k.expires, k.issued + 3600); assert.equal(k.fingerprint, C.other.fingerprint);
     const json = JSON.stringify(C);
     assert.doesNotMatch(json, /"(body|content|subject|password|cookie)"\s*:/i, 'no message content or credential fields');
-    assert.match(C.account.display, /@eleves\.example\.org$/); assert.match(C.recipient.display, /@ecole\.example\.org$/);
+    assert.match(C.account.display, /@eleves\.cssquebec\.example$/); assert.match(C.recipient.display, /^•+@enseignants\.cssquebec\.example$/, 'nothing of the teacher\'s address before the @');
     // every IPv4-looking string in the case is in a documentation range
     for (const ip of json.replace(/(Chrome\/|ChromeOS |Chrome |CrOS \S+ )[\d.]+/g, '').match(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/g) || []) assert.ok(F.isDocIP(ip) || /^(192\.0\.2|198\.51\.100|203\.0\.113)\.1$/.test(ip), ip);
   }
