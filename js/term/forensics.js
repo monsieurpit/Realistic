@@ -24,9 +24,10 @@
   const hms = (s) => pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s / 60) % 60) + ':' + pad(s % 60);
   const at = (h, m, s) => h * 3600 + (m || 0) * 60 + (s || 0);
 
+  const CASE_SEED = 20261117; // the one case everyone sees: same case number, IDs, addresses, tokens, cell site and map position
   function makeCase(seed, now) {
-    if (seed == null) seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) & 0x7fffffff;
-    const r = rng(seed); const d = now || new Date();
+    if (seed == null) seed = CASE_SEED; // (the same case on every run, on every device)
+    const r = rng(seed); const d = now || new Date(2026, 10, 17);
     const int = (n) => Math.floor(r() * n), pick = (a) => a[int(a.length)];
     const hex = (n) => { let s = ''; for (let i = 0; i < n; i++) s += '0123456789abcdef'[int(16)]; return s; };
     const HEX = (n) => hex(n).toUpperCase();
@@ -251,7 +252,7 @@
     const PS = opts.paceShort || 1.6, PL = opts.paceLong || 1.72; const eff = (ms) => (ms < 200 ? ms * PS : ms * PL); // (quick log lines and longer analysis pauses are paced apart)
     const sleep = (ms) => { ms = eff(ms); planned += ms; if (stopped) return Promise.reject(stopErr()); return new Promise((res, rej) => { const t = setTimeout(() => (stopped ? rej(stopErr()) : res()), ms * speed); if (signal) signal.addEventListener('abort', () => { clearTimeout(t); rej(stopErr()); }, { once: true }); }); };
     const elapsed = () => { const s = Math.floor((Date.now() - t0) / 1000); return pad(Math.floor(s / 60)) + ':' + pad(s % 60); };
-    const clock = () => { const d = new Date(); return C.date + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); };
+    const clock = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); };
     // the status bar: the last two rows, outside the scroll region
     const status = () => {
       if (stopped) return; const h = rows(), w = cols();

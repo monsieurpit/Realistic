@@ -34,6 +34,14 @@ test('the story is fixed, the identifiers are generated (same seed → same case
   }
 });
 
+test('every run shows the same case (no seed: the fixed one, on any day)', () => {
+  const a = F.makeCase(), b = F.makeCase();
+  assert.equal(JSON.stringify(a), JSON.stringify(b));
+  assert.equal(a.date, '2026-11-17');
+  const m1 = F.drawMap(110, 24, a.marker, a.ip, a.cell.id), m2 = F.drawMap(110, 24, b.marker, b.ip, b.cell.id);
+  assert.deepEqual(m1.marker, m2.marker);
+});
+
 test('nothing real: documentation IPs, dummy masked tokens, .example hosts, no message body', () => {
   for (let s = 1; s <= 30; s++) {
     const C = F.makeCase(s);
