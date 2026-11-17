@@ -210,11 +210,13 @@ warnings, a second Terminal window cracking a token over a matrix rain, then a H
 and nothing touches a network; the legal notice says so. Needs root (`sudo`). Test: `test/browser/terminal-hack.test.js`.
 
 ## `sudo hack find` (Operation Northern Trace)
-`js/term/forensics.js` (lazy, `PatOS.patshForensics`): a ~12-minute digital-forensics walkthrough of a fictional case (an
-email sent at 13:51 from Louka's school account to the mathematics teacher while Louka's Chromebook was asleep), in 12 phases:
-console, subsystems, the Chromebook, the Outlook archive, the audit log (650+ records in passes), token metadata, device
-fingerprints (→ a MacBook Pro M4), network metadata (→ a fictional IP), timeline, correlation, the report, and a stylized
-map of northern Québec City with a randomly placed marker. A status bar (phase, records, live elapsed time) stays at the
+`js/term/forensics.js` (lazy, `PatOS.patshForensics`): a ~12-minute (at most 12.2) digital-forensics walkthrough of a
+fictional case (an email sent at 13:51 from Louka's school account to the mathematics teacher while Louka's Chromebook was
+asleep), in 12 phases: console, subsystems, connecting to Louka's Chromebook then to his Outlook account (read-only), the
+Chromebook's evidence, the Outlook archive, the audit log (650+ records in passes), token metadata, device fingerprints
+(→ a second, unenrolled Chromebook; its owner is never identified), network metadata (→ a fictional IP on a mobile carrier),
+timeline, correlation, the report, and a stylized map of northern Québec City showing the serving cell site and its coverage
+(a mobile address leads to an antenna's area, never to a person or a house). A status bar (phase, records, live elapsed time) stays at the
 bottom with a scroll region; Ctrl+C stops it and gives the Terminal back.
 - `makeCase(seed)` builds the case as plain data: the story is fixed, every identifier is generated; IPs only from the
   documentation ranges (RFC 5737), hosts in `.example`, tokens `DUMMY-xxxx-****-xxxx`, no message body anywhere.

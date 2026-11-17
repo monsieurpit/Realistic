@@ -1,8 +1,9 @@
 /* Terminal (4.3): `sudo hack find` — Operation Northern Trace, a ~11-minute digital-forensics walkthrough.
    A fictional account-misuse case: an email was sent from Louka's school account at 13:51 to the mathematics teacher while
    Louka's Chromebook was asleep. The walkthrough goes Chromebook evidence → Outlook audit history → the 13:51 event → log
-   analysis → token metadata → a MacBook Pro M4 fingerprint → network metadata → a fictional IP → a map in the style of
-   northern Québec City with a randomly placed marker.
+   analysis → token metadata → a second, unenrolled Chromebook → network metadata → a fictional IP on a mobile carrier → the
+   cell site serving it, on a map in the style of northern Québec City (a cell site, not a person's location). The device's
+   owner is never identified: the analysis stops at a device and an area.
    Everything is made up here, on the device:
    - makeCase(seed) builds the whole case as plain data (no PatOS, no DOM, no network): every account, device, token, session,
      address and checksum is generated. Tokens are "DUMMY-…" strings that authenticate nothing; IP addresses come only from
@@ -52,14 +53,22 @@
     const cb = C.chromebook;
     C.sessionCB = 'SES-' + HEX(4) + '-' + HEX(4); C.sessionX = 'SES-' + HEX(4) + '-' + HEX(4); C.corr = 'CORR-' + HEX(8);
     // ---- the other device ----
-    C.mac = {
-      manufacturer: 'Apple', model: 'MacBook Pro (14-inch, 2024)', cpu: 'Apple M4 (10-core CPU · 10-core GPU)', category: 'Laptop',
-      os: 'macOS 15.' + (1 + int(2)) + ' (Sequoia)', browser: 'Safari', browserVersion: '18.' + (1 + int(2)) + ' (WebKit 620.' + (1 + int(3)) + '.' + int(20) + ')',
-      ua: '',
-      screen: '3024×1964 @2x (1512×982 CSS px)', gpu: 'Apple M4 (WebGL renderer string)', lang: 'fr-CA', tz: 'America/Toronto (UTC−05:00)',
-      deviceId: 'DEV-' + HEX(4) + '-' + HEX(4) + '-' + HEX(4), fingerprint: 'FP-' + HEX(4) + '-M4' + HEX(2), canvas: hex(16), fonts: hex(12), skew: 41
+    const hw = pick([
+      { cpu: 'Intel N100 (4 cores)', gpu: 'Mesa Intel(R) Graphics (ADL-N)', cores: 4, arch: 'x86_64', board: 'nissa' },
+      { cpu: 'Intel N200 (8 threads)', gpu: 'Mesa Intel(R) Graphics (ADL-N)', cores: 8, arch: 'x86_64', board: 'nissa' },
+      { cpu: 'Intel Celeron N4500 (2 cores)', gpu: 'Mesa Intel(R) UHD Graphics (JSL)', cores: 2, arch: 'x86_64', board: 'dedede' },
+      { cpu: 'MediaTek Kompanio 520 (8 cores)', gpu: 'Mali-G52 MC2 (Panfrost)', cores: 8, arch: 'aarch64', board: 'corsola' }]);
+    const build = 130 + '.0.6723.' + (60 + int(80));
+    C.other = {
+      manufacturer: 'not reported by the device', model: 'Chromebook · board "' + hw.board + '" (consumer model)', cpu: hw.cpu, arch: hw.arch, category: 'Laptop (Chromebook)',
+      os: 'ChromeOS ' + build + ' (consumer stable channel)', platform: (16000 + int(40)) + '.' + (40 + int(40)) + '.0', browser: 'Chrome', browserVersion: build,
+      screen: pick(['1920×1080 @1.25 (1536×864 CSS px)', '1366×768 @1x', '1920×1200 @1.5 (1280×800 CSS px)']), gpu: hw.gpu, cores: hw.cores, lang: 'fr-CA', tz: 'America/Toronto (UTC−05:00)',
+      deviceId: 'DEV-' + HEX(4) + '-' + HEX(4) + '-' + HEX(4), fingerprint: 'FP-' + HEX(4) + '-C2' + HEX(2), canvas: hex(16), fonts: hex(12), skew: 41,
+      enrollment: 'not enrolled · no device policy (personal device)', owner: 'not identified'
     };
-    C.mac.ua = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/' + C.mac.browserVersion.split(' ')[0] + ' Safari/605.1.15';
+    C.other.ua = 'Mozilla/5.0 (X11; CrOS ' + (hw.arch === 'aarch64' ? 'aarch64' : 'x86_64') + ' 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+    // the mobile network the other device used: a carrier's shared address, which leads only to the serving cell site
+    C.cell = { id: 'QC-N-' + pad(1000 + int(8999), 4), sector: 1 + int(3), azimuth: pick([20, 140, 260]) + int(30), radius: (0.8 + r() * 1.6).toFixed(1), carrier: 'fictional mobile carrier · AS64512 (private-use)', band: pick(['LTE B4 · 2100 MHz', 'LTE B13 · 700 MHz', '5G NR n66']) };
     // ---- the email (metadata only: there is no body) ----
     C.email = { id: '<MSG-' + HEX(8) + '.' + HEX(4) + '@mail.example.org>', sent: at(13, 51, 7), size: (5 + r() * 3).toFixed(1) + ' KB', attachments: 0, status: 'Delivered (250 2.0.0)', folder: 'Sent Items → Deleted Items (13:51:44)', sender: C.account.id };
     // ---- tokens: the Chromebook's hourly lineage, and the one that matters ----
@@ -67,9 +76,9 @@
     const tok = (sec, kind, session, fp, extra) => { const id = 'TKN-' + pad(tk++, 6); const v = 'DUMMY-' + HEX(4) + '-****-' + HEX(4); const t = Object.assign({ id, issued: sec, expires: sec + 3600, kind, account: C.account.id, session, fingerprint: fp, value: v, length: 640 + int(900), integrity: 'VERIFIED', digest: hex(64) }, extra || {}); C.tokens.push(t); return t; };
     for (const s of [at(7, 53, 31), at(8, 53, 30), at(9, 53, 29), at(10, 31, 2), at(11, 31, 1), at(12, 44, 27), at(13, 5, 9)]) { tok(s, 'SESSION METADATA', C.sessionCB, cb.fingerprint); tok(s + 1, 'ACCESS METADATA', C.sessionCB, cb.fingerprint); }
     const parent = C.tokens[C.tokens.length - 2];
-    C.keyToken = tok(at(13, 48, 12), 'SESSION METADATA', C.sessionX, C.mac.fingerprint, { parent: parent.id, note: 'derived from ' + parent.id + ' lineage · presented by a different fingerprint' });
+    C.keyToken = tok(at(13, 48, 12), 'SESSION METADATA', C.sessionX, C.other.fingerprint, { parent: parent.id, note: 'derived from ' + parent.id + ' lineage · presented by a different fingerprint' });
     C.keyToken.id = 'TKN-000492'; tk = 493;
-    tok(at(13, 48, 13), 'ACCESS METADATA', C.sessionX, C.mac.fingerprint, { parent: 'TKN-000492' });
+    tok(at(13, 48, 13), 'ACCESS METADATA', C.sessionX, C.other.fingerprint, { parent: 'TKN-000492' });
     tok(at(14, 2, 52), 'SESSION METADATA', C.sessionCB, cb.fingerprint); tok(at(14, 2, 53), 'ACCESS METADATA', C.sessionCB, cb.fingerprint);
     C.tokens.forEach((t) => { if (t.kind === 'ACCESS METADATA') t.expires = t.issued + 3600; if (int(9) === 0 && t !== C.keyToken) t.integrity = 'VERIFIED (re-signed)'; });
     // ---- network ----
@@ -79,9 +88,9 @@
     for (let i = 0; i < 46; i++) {
       const fromMac = i % 9 === 4; let sec = fromMac ? at(13, 46, 0) + int(440) : at(7, 53, 10) + int(at(15, 10) - at(7, 53, 10));
       if (!fromMac && sec > cb.lidClosed - 20 && sec < cb.resumed + 20) sec = cb.resumed + 30 + int(at(15, 10) - cb.resumed - 30); // (the Chromebook is offline while suspended)
-      C.network.push({ id: 'NET-' + pad(1000 + i, 5), sec, src: fromMac ? C.ip : (int(4) ? cb.ip : docIP('198.51.100.')), dst: docIP('192.0.2.'), host: pick(hosts), port: pick([443, 443, 443, 993, 587]), proto: pick(['TLS 1.3 · h2', 'TLS 1.3 · h2', 'QUIC · h3', 'TLS 1.2 · http/1.1']), session: fromMac ? C.sessionX : C.sessionCB, asn: fromMac ? 'AS64512 (private-use, fictional ISP)' : 'AS64500 (fictional school network)', bytes: 2000 + int(90000) });
+      C.network.push({ id: 'NET-' + pad(1000 + i, 5), sec, src: fromMac ? C.ip : (int(4) ? cb.ip : docIP('198.51.100.')), dst: docIP('192.0.2.'), host: pick(hosts), port: pick([443, 443, 443, 993, 587]), proto: pick(['TLS 1.3 · h2', 'TLS 1.3 · h2', 'QUIC · h3', 'TLS 1.2 · http/1.1']), session: fromMac ? C.sessionX : C.sessionCB, asn: fromMac ? 'AS64512 (fictional mobile carrier · CGNAT)' : 'AS64500 (fictional school network)', bytes: 2000 + int(90000) });
     }
-    C.network.push({ id: 'NET-01047', sec: C.email.sent - 1, src: C.ip, dst: docIP('192.0.2.'), host: 'mail.example.org', port: 443, proto: 'TLS 1.3 · h2', session: C.sessionX, asn: 'AS64512 (private-use, fictional ISP)', bytes: 9000 + int(4000), key: true });
+    C.network.push({ id: 'NET-01047', sec: C.email.sent - 1, src: C.ip, dst: docIP('192.0.2.'), host: 'mail.example.org', port: 443, proto: 'TLS 1.3 · h2', session: C.sessionX, asn: 'AS64512 (fictional mobile carrier · CGNAT)', bytes: 9000 + int(4000), key: true });
     C.network.sort((a, b) => a.sec - b.sec);
     // ---- the audit log: hundreds of ordinary records with the incident inside ----
     const CATS = ['AUTH', 'MAIL', 'SESSION', 'DEVICE', 'SYNC', 'POLICY', 'TOKEN', 'NETWORK', 'AUDIT'];
@@ -105,13 +114,13 @@
       recs.push(rec);
     }
     const key = [
-      [at(13, 46, 21), 'AUTH', 'evt=4625 sign-in · method=password · result=FAILURE (bad credential) · ua=Safari/macOS', 401, 'x', 'failed'],
-      [at(13, 46, 58), 'AUTH', 'evt=4625 sign-in · method=password · result=FAILURE (bad credential) · ua=Safari/macOS', 401, 'x', 'failed'],
-      [at(13, 47, 40), 'AUTH', 'evt=4624 sign-in · method=remembered-session · result=SUCCESS · ua=Safari/macOS', 200, 'x', 'switch'],
-      [at(13, 47, 59), 'SESSION', 'account switch · profile picker → ' + C.account.id + ' · device=' + C.mac.deviceId, 200, 'x', 'switch'],
-      [at(13, 48, 12), 'TOKEN', 'TKN-000492 issued · kind=session-metadata · parent=' + parent.id + ' · fp=' + C.mac.fingerprint, 200, 'x', 'token'],
+      [at(13, 46, 21), 'AUTH', 'evt=4625 sign-in · method=password · result=FAILURE (bad credential) · ua=Chrome/ChromeOS', 401, 'x', 'failed'],
+      [at(13, 46, 58), 'AUTH', 'evt=4625 sign-in · method=password · result=FAILURE (bad credential) · ua=Chrome/ChromeOS', 401, 'x', 'failed'],
+      [at(13, 47, 40), 'AUTH', 'evt=4624 sign-in · method=remembered-session · result=SUCCESS · ua=Chrome/ChromeOS', 200, 'x', 'switch'],
+      [at(13, 47, 59), 'SESSION', 'account switch · profile picker → ' + C.account.id + ' · device=' + C.other.deviceId, 200, 'x', 'switch'],
+      [at(13, 48, 12), 'TOKEN', 'TKN-000492 issued · kind=session-metadata · parent=' + parent.id + ' · fp=' + C.other.fingerprint, 200, 'x', 'token'],
       [at(13, 48, 13), 'SESSION', 'session created ' + C.sessionX + ' · correlation=' + C.corr + ' (also seen on ' + C.sessionCB + ')', 200, 'x', 'dup'],
-      [at(13, 48, 14), 'DEVICE', 'new device · ' + C.mac.deviceId + ' · not enrolled · clock skew +' + C.mac.skew + 's', 200, 'x', 'skew'],
+      [at(13, 48, 14), 'DEVICE', 'new device · ' + C.other.deviceId + ' · not enrolled · clock skew +' + C.other.skew + 's', 200, 'x', 'skew'],
       [at(13, 49, 2), 'MAIL', 'FolderBind · folder=Drafts · session=' + C.sessionX, 200, 'x', 'mail'],
       [at(13, 50, 31), 'MAIL', 'Create · item=ITM-' + HEX(6) + ' · folder=Drafts · session=' + C.sessionX, 200, 'x', 'mail'],
       [C.email.sent, 'MAIL', 'Send · ' + C.email.id + ' · rcpt=' + C.recipient.category + ' · size=' + C.email.size + ' · att=0', 250, 'x', 'send'],
@@ -149,8 +158,8 @@
     // ---- reconstruction, checks, classification ----
     C.timeline = [
       [cb.lastInput, 'Chromebook', 'last input on Louka Chromebook'], [cb.locked, 'Chromebook', 'screen locked (idle)'], [cb.lidClosed, 'Chromebook', 'lid closed · suspended · offline'],
-      [at(13, 46, 21), 'Outlook', '2 failed sign-ins (macOS · Safari)'], [at(13, 47, 40), 'Outlook', 'sign-in via remembered session'], [at(13, 48, 12), 'Token', 'TKN-000492 issued from ' + parent.id + ' lineage'],
-      [at(13, 48, 14), 'Device', 'unenrolled device · Apple M4 fingerprint · skew +' + C.mac.skew + 's'], [at(13, 50, 31), 'Outlook', 'new item in Drafts'],
+      [at(13, 46, 21), 'Outlook', '2 failed sign-ins (another ChromeOS device)'], [at(13, 47, 40), 'Outlook', 'sign-in via remembered session'], [at(13, 48, 12), 'Token', 'TKN-000492 issued from ' + parent.id + ' lineage'],
+      [at(13, 48, 14), 'Device', 'unenrolled Chromebook · different fingerprint · skew +' + C.other.skew + 's'], [at(13, 50, 31), 'Outlook', 'new item in Drafts'],
       [C.email.sent, 'Outlook', 'message sent → mathematics teacher'], [at(13, 51, 44), 'Outlook', 'sent item moved to Deleted Items'], [at(13, 53, 30), 'Outlook', 'session ' + C.sessionX + ' signed out'],
       [cb.resumed, 'Chromebook', 'resume · lid open (24 min later)']
     ];
@@ -165,9 +174,9 @@
   }
 
   /* ================= the map (a stylized drawing inspired by northern Québec City; not to scale, no coordinates) ================= */
-  function drawMap(W, H, marker, ip) {
+  function drawMap(W, H, marker, ip, site) {
     const cells = Array.from({ length: H }, () => Array.from({ length: W }, () => ({ ch: ' ', fg: 238, bg: 234, kind: 'land' })));
-    const set = (x, y, ch, fg, kind, bg) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const c = cells[y][x]; const rank = { land: 0, street: 1, water: 2, road: 3, label: 4, marker: 5 }; if (rank[kind] < rank[c.kind]) return; c.ch = ch; c.fg = fg; c.kind = kind; if (bg != null) c.bg = bg; };
+    const set = (x, y, ch, fg, kind, bg) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const c = cells[y][x]; const rank = { land: 0, street: 1, ring: 2, water: 3, road: 4, label: 5, marker: 6 }; if (rank[kind] < rank[c.kind]) return; c.ch = ch; c.fg = fg; c.kind = kind; if (bg != null) c.bg = bg; };
     const P = (u, v) => [Math.round(u * (W - 1)), Math.round(v * (H - 1))];
     // the river (St. Lawrence) along the bottom, wider to the east
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = x / (W - 1), v = y / (H - 1); if (v > 0.86 - 0.12 * u + 0.015 * Math.sin(u * 9)) set(x, y, (x + y) % 3 ? '≈' : '~', 25, 'water', 17); }
@@ -203,18 +212,25 @@
     // the marker (moved off water/labels if needed), and the IP beside it
     let [mx, my] = P(marker.u, marker.v); mx = Math.min(W - 3, Math.max(2, mx)); my = Math.min(H - 3, Math.max(1, my));
     const quiet = (x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const c = cells[y + dy] && cells[y + dy][x + dx]; if (!c || c.kind === 'water' || c.kind === 'label' || c.kind === 'road') return false; } return true; };
-    const tagLen = ip.length + 2; const spanOK = (x0, y) => { if (x0 < 0 || x0 + tagLen > W) return false; for (let i = 0; i < tagLen; i++) { const k = cells[y][x0 + i].kind; if (k === 'label' || k === 'water') return false; } return true; };
+    const tagText = ' ' + (site ? 'CELL ' + site + ' · ' : '') + ip + ' '; let tagLen = tagText.length; const spanOK = (x0, y) => { if (x0 < 0 || x0 + tagLen > W) return false; for (let i = 0; i < tagLen; i++) { const k = cells[y][x0 + i].kind; if (k === 'label' || k === 'water') return false; } return true; };
     const tagFits = (x, y) => spanOK(x + 3, y) || spanOK(x - 3 - tagLen, y);
-    let best = null; for (let rr = 0; rr < Math.max(W, H) && !best; rr++) for (let dy = -rr; dy <= rr && !best; dy++) for (let dx = -rr * 2; dx <= rr * 2 && !best; dx++) { const x = mx + dx, y = my + dy; if (x >= 2 && x < W - 2 && y >= 1 && y < H - 2 && quiet(x, y) && tagFits(x, y)) best = [x, y]; }
+    const RX = Math.max(6, Math.round(W / 12)), RY = Math.max(3, Math.round(H / 6)); let mX = RX, mY = RY; // (room for the coverage ring)
+    let tagText2 = tagText; const find = () => { let best = null; for (let rr = 0; rr < Math.max(W, H) && !best; rr++) for (let dy = -rr; dy <= rr && !best; dy++) for (let dx = -rr * 2; dx <= rr * 2 && !best; dx++) { const x = mx + dx, y = my + dy; if (x >= mX && x < W - mX && y >= mY && y < H - mY - 1 && quiet(x, y) && tagFits(x, y)) best = [x, y]; } return best; };
+    let best = find(); if (!best && site) { tagText2 = ' ' + ip + ' '; tagLen = tagText2.length; best = find(); } // (a small map: the cell site's name stays in the legend)
+    if (!best) { mX = 2; mY = 1; best = find(); }
     if (best) [mx, my] = best;
-    set(mx, my, '◉', 196, 'marker'); set(mx - 1, my, '─', 203, 'marker'); set(mx + 1, my, '─', 203, 'marker'); set(mx, my - 1, '│', 203, 'marker'); set(mx, my + 1, '│', 203, 'marker');
-    const tag = ' ' + ip + ' ';
+    // the coverage area: an approximate ring around the cell site (a cell covers a whole neighbourhood, not an address)
+    const rx = RX, ry = RY;
+    for (let a = 0; a < 360; a += 4) { const x = Math.round(mx + rx * Math.cos(a * Math.PI / 180)), y = Math.round(my + ry * Math.sin(a * Math.PI / 180)); set(x, y, '·', 170, 'ring'); }
+    for (let a = 0; a < 360; a += 9) { const x = Math.round(mx + rx * 0.55 * Math.cos(a * Math.PI / 180)), y = Math.round(my + ry * 0.55 * Math.sin(a * Math.PI / 180)); set(x, y, '·', 133, 'ring'); }
+    set(mx, my, 'Ψ', 201, 'marker'); set(mx, my + 1, '┴', 177, 'marker');
+    const tag = tagText2;
     const clear = (x0) => { if (x0 < 0 || x0 + tag.length > W) return false; for (let i = 0; i < tag.length; i++) { const k = cells[my][x0 + i].kind; if (k === 'label' || k === 'water') return false; } return true; };
-    const tx = clear(mx + 3) ? mx + 3 : clear(mx - 3 - tag.length) ? mx - 3 - tag.length : (mx + 3 + tag.length < W ? mx + 3 : mx - 3 - tag.length);
-    for (let i = 0; i < tag.length; i++) set(tx + i, my, tag[i], 231, 'marker', 160);
+    const tx = clear(mx + 3) ? mx + 3 : clear(mx - 3 - tag.length) ? mx - 3 - tag.length : (mx + 3 + tag.length <= W ? mx + 3 : Math.max(0, mx - 3 - tag.length));
+    for (let i = 0; i < tag.length; i++) set(tx + i, my, tag[i], 231, 'marker', 90);
     // to text
     const rows = cells.map((row) => { let s = '', last = ''; row.forEach((c) => { const k = c.fg + '/' + c.bg + (c.kind === 'marker' || c.kind === 'label' ? 'b' : ''); if (k !== last) { s += '\x1b[0m\x1b[38;5;' + c.fg + ';48;5;' + c.bg + 'm' + (c.kind === 'marker' ? '\x1b[1m' : ''); last = k; } s += c.ch; }); return s + '\x1b[0m'; });
-    return { rows, marker: { x: mx, y: my }, W, H };
+    return { rows, marker: { x: mx, y: my }, ring: { rx, ry }, W, H };
   }
 
   /* ================= the player ================= */
@@ -232,7 +248,7 @@
     const W = (s) => io.write(s);
     const stopErr = () => Object.assign(new Error('stop'), { stop: true });
     if (signal) signal.addEventListener('abort', () => { stopped = true; }, { once: true });
-    const PS = opts.paceShort || 1.6, PL = opts.paceLong || 2.2; const eff = (ms) => (ms < 200 ? ms * PS : ms * PL); // (quick log lines and longer analysis pauses are paced apart)
+    const PS = opts.paceShort || 1.6, PL = opts.paceLong || 1.8; const eff = (ms) => (ms < 200 ? ms * PS : ms * PL); // (quick log lines and longer analysis pauses are paced apart)
     const sleep = (ms) => { ms = eff(ms); planned += ms; if (stopped) return Promise.reject(stopErr()); return new Promise((res, rej) => { const t = setTimeout(() => (stopped ? rej(stopErr()) : res()), ms * speed); if (signal) signal.addEventListener('abort', () => { clearTimeout(t); rej(stopErr()); }, { once: true }); }); };
     const elapsed = () => { const s = Math.floor((Date.now() - t0) / 1000); return pad(Math.floor(s / 60)) + ':' + pad(s % 60); };
     const clock = () => { const d = new Date(); return C.date + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); };
@@ -271,7 +287,7 @@
       return ' ' + K.dim + '#' + pad(x.idx, 5) + K.x + ' ' + ts(x.sec, x.ms) + ' ' + c + x.cat.padEnd(7) + K.x + ' ' + K.dim + x.id + K.x + ' ' + st + ' ' + body;
     };
     const cleanup = () => { if (timer) clearInterval(timer); timer = null; W('\x1b[r\x1b[' + rows() + ';1H\x1b[2K\x1b[' + (rows() - 1) + ';1H\x1b[2K\x1b[' + rows() + ';1H\x1b[0m\x1b[?25h'); };
-    const aud = C.audit, cbx = C.chromebook, M = C.mac;
+    const aud = C.audit, cbx = C.chromebook, M = C.other, CELL = C.cell;
 
     try {
       W('\x1b[2J\x1b[H\x1b[?25l'); rowsNow = 0; status(); W('\x1b[1;1H');
@@ -289,7 +305,7 @@
         '                 T  R  A  C  E   ·   forensic suite 5.2'
       ]) await line(K.BL + l + K.x, 110);
       await line(K.dim + '                 training environment · fictional case data · local analysis only' + K.x, 900);
-      await kv([['Investigation', C.opId], ['Case number', C.caseNo], ['Analyst session', C.analyst + ' @ ' + C.workstation], ['Classification', C.classification, K.YE], ['Evidence collection', 'COMPLETE · 7 sources · write-blocked', K.GR], ['Current phase', 'Initialization'], ['System time', clock()]], 260);
+      await kv([['Investigation', C.opId], ['Case number', C.caseNo], ['Analyst session', C.analyst + ' @ ' + C.workstation], ['Classification', C.classification, K.YE], ['Evidence collection', 'PENDING · device acquisition required (Louka Chromebook) · 6 server-side sources staged', K.YE], ['Current phase', 'Initialization'], ['System time', clock()]], 260);
       await sleep(2200);
 
       // ---------- 02 · subsystems ----------
@@ -301,10 +317,28 @@
         if (name.startsWith('Token')) await line('   ' + K.dim + '  key material: none loaded · values masked at ingest' + K.x, 600);
       }
       await bar('   loading evidence bundles', 6500, K.cyan); shown = 312;
-      await line('   ' + K.GR + '✓' + K.x + ' 7 evidence sources mounted read-only', 1400);
+      await line('   ' + K.GR + '✓' + K.x + ' 6 server-side sources staged read-only · 1 device to acquire (Louka Chromebook)', 1400);
 
       // ---------- 03 · the Chromebook ----------
-      await head(2, 'DEVICE EVIDENCE · LOUKA CHROMEBOOK', 'source 1 of 7 · chromebook-events.evtx');
+      await head(2, 'DEVICE ACQUISITION · LOUKA CHROMEBOOK', 'connect · verify · acquire · open the Outlook account (read-only)');
+      await line(K.CY + '  ▸ connecting to Louka Chromebook' + K.x, 900);
+      await spin('locating the device in the school fleet', 2800, K.GR + '✓' + K.x + ' fleet record ' + cbx.deviceId + K.dim + ' · ' + cbx.enrollment + ' · last check-in 15:10:47 on EDU-NET' + K.x);
+      await spin('opening forensic link · USB-C · write-blocker WB-' + cbx.serial.slice(-4), 3200, K.GR + '✓' + K.x + ' link up' + K.dim + ' · 5 Gb/s · write-blocker engaged · device storage read-only' + K.x);
+      await spin('verifying device identity', 3000, K.GR + '✓' + K.x + ' serial ' + cbx.serial + ' matches the fleet record' + K.dim + ' · verified boot: normal mode · TPM quote valid · developer mode off' + K.x);
+      await line('   ' + K.YE + '⚠' + K.x + ' ' + K.yel + 'device is locked (user session ended 15:10:11) · acquisition limited to logs, profile metadata and session store' + K.x, 1600);
+      await spin('negotiating acquisition channel', 2600, K.GR + '✓' + K.x + ' channel encrypted' + K.dim + ' · forensic agent 5.2 · session ACQ-' + cbx.serial.slice(3, 7) + '-' + C.caseNo.slice(-4) + K.x);
+      await line('   ' + K.GR + '[ CONNECTED ]' + K.x + ' ' + K.white + 'Louka Chromebook' + K.x + K.dim + ' · read-only · hash-on-read' + K.x, 1500);
+      await bar('   acquiring logical image', 9000, K.cyan, ['MB', 1640 + (C.seed % 400)]);
+      await line('   ' + K.GR + '✓' + K.x + ' image hash sha256 ' + K.dim + C.checks[0].sha256 + K.x + ' · verified twice', 1400);
+      await line('   ' + K.dim + 'source 1 of 7 · chromebook-events.evtx · browser-profile-meta · session-store' + K.x, 1200);
+      await line('');
+      await line(K.CY + '  ▸ connecting to Louka\'s Outlook account' + K.x, 900);
+      await spin('reading the account from the acquired profile', 2600, K.GR + '✓' + K.x + ' account ' + C.account.display + K.dim + ' · ' + C.account.id + ' · tenant ' + C.account.tenant + K.x);
+      await spin('requesting mailbox audit access for case ' + C.caseNo, 3200, K.GR + '✓' + K.x + ' audit scope granted' + K.dim + ' · metadata only · message bodies and attachments excluded' + K.x);
+      await spin('connecting to mailbox (read-only)', 2800, K.GR + '✓' + K.x + ' mailbox opened' + K.dim + ' · store v15.20 · ' + C.outlookTotals.folders + ' folders · audit log retention 90 days' + K.x);
+      await line('   ' + K.GR + '[ CONNECTED ]' + K.x + ' ' + K.white + 'Outlook · ' + C.account.display + K.x + K.dim + ' · read-only · audit scope' + K.x, 1600);
+      await line('   ' + K.dim + 'sources 2-7 of 7 · outlook-audit · mailbox-meta · token-metadata · fingerprints · network-metadata · timeline' + K.x, 1400);
+      await line('');
       await kv([['Device name', cbx.name], ['Category', cbx.category], ['Operating system', cbx.os], ['Device identifier', cbx.deviceId + '  (serial ' + cbx.serial + ')'], ['Enrollment', cbx.enrollment], ['Browser', cbx.browser + ' · profile "' + cbx.profile + '" ' + cbx.profileId], ['Signed-in account', C.account.display + ' · ' + C.account.id], ['Fingerprint', cbx.fingerprint + ' · ' + cbx.screen + ' · ' + cbx.arch], ['Time zone', cbx.tz], ['Local address', cbx.ip + ' (school network, NAT)'], ['Last recorded activity', hms(cbx.lastInput) + ' (input) · ' + hms(cbx.resumed) + ' (resume)']], 230);
       await sleep(1800);
       await spin('parsing local event history', 3200, K.GR + '✓' + K.x + ' ' + C.cbEvents.length + ' local events · 07:52 → 15:10');
@@ -391,19 +425,20 @@
       await head(6, 'DEVICE FINGERPRINT CORRELATION');
       await line('   ' + K.dim + 'session ' + C.sessionX + ' user agent:' + K.x, 400);
       await line('   ' + K.gray + M.ua + K.x, 1600);
-      await line('   ' + K.yel + '“Intel Mac OS X 10_15_7” is frozen in Safari\'s user agent on every Mac; resolving with secondary signals…' + K.x, 2400);
-      for (const [sig, val, res] of [['WebGL renderer', 'Apple M4', 'Apple silicon · M4 family'], ['screen', '3024×1964 · devicePixelRatio 2', '14-inch MacBook Pro panel'], ['hardware concurrency', '10', '10-core CPU'], ['canvas hash', M.canvas, 'matches 37 known Apple M4 / Safari 18 profiles'], ['fonts hash', M.fonts, 'macOS 15 system font set'], ['language / time zone', M.lang + ' · ' + M.tz, 'local'], ['clock skew', '+' + M.skew + ' s', 'manual time setting or drift']]) {
+      await line('   ' + K.yel + 'a ChromeOS device, like Louka\'s, but Chrome\'s reduced user agent freezes the platform (14541.0.0) and the version; resolving with client hints and secondary signals…' + K.x, 2600);
+      for (const [sig, val, res] of [['client hints · platform', 'ChromeOS ' + M.platform, 'consumer build · Louka Chromebook runs ' + cbx.os.split(' ')[1]], ['WebGL renderer', M.gpu, M.cpu.split(' (')[0] + ' class hardware'], ['screen', M.screen, cbx.screen === M.screen.split(' ')[0] + ' @1x' ? 'same panel class' : 'not Louka Chromebook\'s panel (' + cbx.screen + ')'], ['hardware concurrency', String(M.cores), M.cores + ' logical cores'], ['canvas hash', M.canvas, 'matches 52 consumer Chromebook profiles · not ' + cbx.fingerprint], ['fonts hash', M.fonts, 'ChromeOS system font set'], ['language / time zone', M.lang + ' · ' + M.tz, 'local'], ['device policy', 'none', 'not enrolled in the school fleet'], ['clock skew', '+' + M.skew + ' s', 'manual time setting or drift']]) {
         await spin('signal: ' + sig, 1700, K.GR + '✓' + K.x + ' ' + K.cyan + sig.padEnd(22) + K.x + K.white + String(val).padEnd(34) + K.x + K.dim + '→ ' + res + K.x);
       }
       await bar('   matching against fingerprint library', 7000, K.mag, ['profiles', 1412]);
       await sleep(1000);
       await line('');
-      await line('   ' + K.RE + '● DEVICE' + K.x + '  ' + K.B + K.white + 'Apple MacBook Pro M4' + K.x, 1600);
-      await kv([['Manufacturer', M.manufacturer], ['Model', M.model], ['Processor', M.cpu], ['Device category', M.category], ['Operating system', M.os], ['Browser', M.browser + ' ' + M.browserVersion], ['Screen', M.screen], ['Device identifier', M.deviceId], ['Fingerprint', M.fingerprint, K.YE], ['Session', C.sessionX + ' · 13:47:40 → 13:53:30'], ['Enrollment', 'not enrolled in the school fleet', K.YE]], 330);
+      await line('   ' + K.RE + '● DEVICE' + K.x + '  ' + K.B + K.white + 'Unenrolled Chromebook (second ChromeOS device)' + K.x, 1600);
+      await kv([['Manufacturer', M.manufacturer], ['Model', M.model], ['Processor', M.cpu + ' · ' + M.arch], ['Device category', M.category], ['Operating system', M.os], ['Browser', M.browser + ' ' + M.browserVersion], ['Screen', M.screen], ['Device identifier', M.deviceId], ['Fingerprint', M.fingerprint, K.YE], ['Session', C.sessionX + ' · 13:47:40 → 13:53:30'], ['Enrollment', M.enrollment, K.YE], ['Owner', M.owner + ' (personal account not visible to this analysis)', K.dim]], 330);
+      await line('   ' + K.dim + 'this correlates a device, not a person' + K.x, 1600);
       await sleep(2000);
       await line('');
       await line('   ' + K.B + 'correlation chain' + K.x, 600);
-      const chain = [['Louka Chromebook', 'suspended 13:38:10 → 14:02:33 · offline', K.gray], ['Outlook account ' + C.account.id, 'active 13:47:40 → 13:53:30', K.gray], ['session ' + C.sessionX, 'duplicate correlation ' + C.corr + ' · skew +' + M.skew + 's', K.yel], ['token TKN-000492', 'lineage of the Chromebook, presented by ' + M.fingerprint, K.yel], ['Apple MacBook Pro M4', M.deviceId + ' · Safari ' + M.browserVersion.split(' ')[0], K.YE], ['message 13:51:07', '→ mathematics teacher · then moved to Deleted Items', K.RE]];
+      const chain = [['Louka Chromebook', 'suspended 13:38:10 → 14:02:33 · offline', K.gray], ['Outlook account ' + C.account.id, 'active 13:47:40 → 13:53:30', K.gray], ['session ' + C.sessionX, 'duplicate correlation ' + C.corr + ' · skew +' + M.skew + 's', K.yel], ['token TKN-000492', 'lineage of the Chromebook, presented by ' + M.fingerprint, K.yel], ['Unenrolled Chromebook', M.deviceId + ' · ChromeOS ' + M.platform, K.YE], ['message 13:51:07', '→ mathematics teacher · then moved to Deleted Items', K.RE]];
       for (const [i, [a, b, c]] of chain.entries()) { await line('   ' + (i ? K.dim + '   │' + K.x + '\n   ' : '') + K.cyan + (i + 1) + '.' + K.x + ' ' + c + a + K.x + K.dim + '  ' + b + K.x, 900); }
       await sleep(2400);
 
@@ -424,6 +459,10 @@
       const srcs = {}; C.network.forEach((n) => { srcs[n.src] = srcs[n.src] || { n: 0, mac: 0 }; srcs[n.src].n++; if (n.session === C.sessionX) srcs[n.src].mac++; });
       for (const [ipx, v] of Object.entries(srcs).sort((a, b) => b[1].mac - a[1].mac || b[1].n - a[1].n).slice(0, 6)) await line('   ' + (v.mac ? K.YE : K.gray) + ipx.padEnd(16) + K.x + K.dim + '  flows ' + String(v.n).padStart(3) + '  on ' + C.sessionX + ': ' + K.x + (v.mac ? K.YE + v.mac + K.x : K.dim + '0' + K.x), 800);
       await spin('scoring: session match × time overlap × fingerprint agreement', 5600, K.GR + '✓' + K.x + ' primary network indicator selected (flow NET-01047, 1 s before 13:51:07)');
+      await line('');
+      await line('   ' + K.B + 'what the address can tell' + K.x + K.dim + ' (from the collected carrier record)' + K.x, 600);
+      await kv([['Address', C.ip], ['Network', CELL.carrier], ['Type', 'mobile data · carrier-grade NAT (hundreds of devices share it)'], ['Serving cell site', CELL.id + ' · sector ' + CELL.sector + ' · azimuth ' + CELL.azimuth + '° · ' + CELL.band], ['Coverage', '≈' + CELL.radius + ' km around the site'], ['Precision', 'cell site area only: not a building, not a person', K.YE]], 650);
+      await line('   ' + K.dim + 'a mobile connection is located by the antenna that served it, never more precisely than its coverage' + K.x, 2600);
 
       // ---------- 09 · timeline, sessions, anomalies, integrity ----------
       await head(8, 'TIMELINE RECONSTRUCTION');
@@ -435,11 +474,11 @@
       await line('');
       await line('   ' + K.B + 'session reconstruction' + K.x, 500);
       await line('   ' + K.gray + C.sessionCB + K.x + '  ' + K.green + '█████████████████████' + K.dim + '░░░░░░░' + K.green + '██████████' + K.x + K.dim + '  Chromebook · gap = suspend' + K.x, 900);
-      await line('   ' + K.gray + C.sessionX + K.x + '  ' + K.dim + '                     ' + K.RE + '▓▓▓' + K.dim + '                ' + K.x + K.dim + '  MacBook Pro M4 · 13:47 → 13:53' + K.x, 900);
+      await line('   ' + K.gray + C.sessionX + K.x + '  ' + K.dim + '                     ' + K.RE + '▓▓▓' + K.dim + '                ' + K.x + K.dim + '  unenrolled Chromebook · 13:47 → 13:53' + K.x, 900);
       await line('   ' + K.dim + '                    07:53            13:38  13:53     14:02                 15:10' + K.x, 2200);
       await line('');
       await line('   ' + K.B + 'anomaly detection' + K.x, 500);
-      for (const [sev, txt] of [['low', 'session renewed after suspend (12:44:27)'], ['low', 'sync gap during lunch (lid closed)'], ['low', 'one token re-signed by the service (routine key rotation)'], ['medium', 'two failed sign-ins from macOS · Safari (13:46)'], ['medium', 'clock skew +' + M.skew + 's on ' + C.sessionX], ['medium', 'duplicate correlation id across sessions'], ['high', 'mail sent from the account while its only enrolled device was offline']]) {
+      for (const [sev, txt] of [['low', 'session renewed after suspend (12:44:27)'], ['low', 'sync gap during lunch (lid closed)'], ['low', 'one token re-signed by the service (routine key rotation)'], ['medium', 'two failed sign-ins from another ChromeOS device (13:46)'], ['medium', 'clock skew +' + M.skew + 's on ' + C.sessionX], ['medium', 'duplicate correlation id across sessions'], ['high', 'mail sent from the account while its only enrolled device was offline']]) {
         await line('   ' + (sev === 'high' ? K.RE + '■ HIGH  ' : sev === 'medium' ? K.YE + '■ MED   ' : K.dim + '■ LOW   ') + K.x + (sev === 'high' ? K.white : K.gray) + txt + K.x, sev === 'high' ? 2200 : 900);
       }
 
@@ -447,7 +486,7 @@
       await head(9, 'EVIDENCE CORRELATION');
       await line('   ' + K.cyan + C.account.id + K.x + ' ──┬── ' + K.gray + C.sessionCB + K.x + ' ── ' + K.gray + cbx.fingerprint + K.x + ' ── ' + K.gray + 'Louka Chromebook' + K.x, 800);
       await line('   ' + ' '.repeat(C.account.id.length) + '   │' , 300);
-      await line('   ' + ' '.repeat(C.account.id.length) + '   └── ' + K.YE + C.sessionX + K.x + ' ── ' + K.YE + M.fingerprint + K.x + ' ── ' + K.YE + 'MacBook Pro M4' + K.x, 900);
+      await line('   ' + ' '.repeat(C.account.id.length) + '   └── ' + K.YE + C.sessionX + K.x + ' ── ' + K.YE + M.fingerprint + K.x + ' ── ' + K.YE + 'unenrolled Chromebook' + K.x, 900);
       await line('   ' + ' '.repeat(C.account.id.length + 10) + K.dim + '│ TKN-000492 · ' + C.corr + ' · ' + C.ip + K.x, 700);
       await line('   ' + ' '.repeat(C.account.id.length + 10) + K.RE + '└── ' + C.email.id + ' · 13:51:07 · → mathematics teacher' + K.x, 2200);
       await line('');
@@ -463,28 +502,28 @@
       // ---------- 11 · report ----------
       await head(10, 'INVESTIGATION REPORT');
       const secs = Math.floor((Date.now() - t0) / 1000);
-      await kv([['Case', C.caseNo + ' · ' + C.opId], ['Incident classification', C.classification], ['Evidence source', 'Louka Chromebook · ' + cbx.deviceId], ['Outlook event', '13:51:07 · ' + C.email.id], ['Recipient category', 'mathematics teacher', K.YE], ['Device fingerprint', 'Apple MacBook Pro M4 · ' + M.fingerprint, K.YE], ['Records processed', C.counts.records.toLocaleString('en-US')], ['Correlated events', String(C.counts.correlated)], ['Token metadata records', String(C.counts.tokens)], ['Network indicator', 'identified (below)', K.YE], ['Evidence confidence', C.confidence + ' % (fictional reconstruction)', K.GR], ['Total duration', Math.floor(secs / 60) + ' min ' + pad(secs % 60) + ' s']], 420);
+      await kv([['Case', C.caseNo + ' · ' + C.opId], ['Incident classification', C.classification], ['Evidence source', 'Louka Chromebook · ' + cbx.deviceId], ['Outlook event', '13:51:07 · ' + C.email.id], ['Recipient category', 'mathematics teacher', K.YE], ['Device fingerprint', 'unenrolled Chromebook · ' + M.fingerprint, K.YE], ['Device owner', 'not identified', K.dim], ['Records processed', C.counts.records.toLocaleString('en-US')], ['Correlated events', String(C.counts.correlated)], ['Token metadata records', String(C.counts.tokens)], ['Network indicator', 'identified (below) · mobile carrier, shared address', K.YE], ['Location precision', 'serving cell site area only (' + CELL.id + ', ≈' + CELL.radius + ' km)', K.YE], ['Evidence confidence', C.confidence + ' % (fictional reconstruction)', K.GR], ['Total duration', Math.floor(secs / 60) + ' min ' + pad(secs % 60) + ' s']], 420);
       await line(K.dim + '   training environment · fictional case data · generated locally' + K.x, 2400);
       // the IP, big
       const DIG = { 0: ['███', '█ █', '█ █', '█ █', '███'], 1: [' █ ', '██ ', ' █ ', ' █ ', '███'], 2: ['███', '  █', '███', '█  ', '███'], 3: ['███', '  █', '███', '  █', '███'], 4: ['█ █', '█ █', '███', '  █', '  █'], 5: ['███', '█  ', '███', '  █', '███'], 6: ['███', '█  ', '███', '█ █', '███'], 7: ['███', '  █', '  █', '  █', '  █'], 8: ['███', '█ █', '███', '█ █', '███'], 9: ['███', '█ █', '███', '  █', '███'], '.': ['   ', '   ', '   ', '   ', ' █ '] };
       await line(''); await line('   ' + K.B + 'NETWORK INDICATOR' + K.x, 900);
       for (let rI = 0; rI < 5; rI++) await line('   ' + K.RE + C.ip.split('').map((ch) => DIG[ch][rI]).join(' ') + K.x, 220);
-      await line('   ' + K.dim + 'documentation range (RFC 5737) · not geolocated · no lookup performed' + K.x, 3000);
+      await line('   ' + K.dim + 'documentation range (RFC 5737) · mobile carrier pool · resolves to a cell site, not a location · no lookup performed' + K.x, 3000);
 
       // ---------- 12 · the map ----------
       phase = 11; status();
       const mw = Math.min(cols() - 4, 110), mh = Math.max(14, Math.min(24, rows() - 8));
-      const map = drawMap(mw, mh, C.marker, C.ip);
-      await line(''); await line('   ' + K.CY + 'GEO VIEW · QUÉBEC (NORTH) · stylized' + K.x + K.dim + '   marker placed at random · not a location' + K.x, 900);
+      const map = drawMap(mw, mh, C.marker, C.ip, CELL.id);
+      await line(''); await line('   ' + K.CY + 'GEO VIEW · QUÉBEC (NORTH) · stylized' + K.x + K.dim + '   serving cell site and its approximate coverage · not a person\'s location' + K.x, 900);
       for (const r2 of map.rows) await line('  ' + r2, 70);
-      await line('   ' + K.dim + '━ main roads   ≈ water   ◉ indicator   grid ref ' + String.fromCharCode(65 + Math.floor(map.marker.x / 8)) + '-' + pad(map.marker.y) + K.x, 300);
+      await line('   ' + K.dim + '━ main roads   ≈ water   Ψ cell site ' + CELL.id + '   · coverage ≈' + CELL.radius + ' km   grid ref ' + String.fromCharCode(65 + Math.floor(map.marker.x / 8)) + '-' + pad(map.marker.y) + K.x, 300);
       // the marker pulses (the map's rows are above the cursor; drawn in place)
       const up = 1 + (map.H - map.marker.y); const colm = 3 + map.marker.x;
-      for (let i = 0; i < 16; i++) { W('\x1b7\x1b[' + up + 'A\x1b[' + colm + 'G\x1b[1m\x1b[48;5;234m' + ['\x1b[38;5;196m◉', '\x1b[38;5;203m○', '\x1b[38;5;196m●', '\x1b[38;5;209m◎'][i % 4] + '\x1b[0m\x1b8'); await sleep(320); }
-      W('\x1b7\x1b[' + up + 'A\x1b[' + colm + 'G\x1b[1;38;5;196;48;5;234m◉\x1b[0m\x1b8');
+      for (let i = 0; i < 16; i++) { W('\x1b7\x1b[' + up + 'A\x1b[' + colm + 'G\x1b[1m\x1b[48;5;234m' + ['\x1b[38;5;201mΨ', '\x1b[38;5;177mΨ', '\x1b[38;5;213mΨ', '\x1b[38;5;97mΨ'][i % 4] + '\x1b[0m\x1b8'); await sleep(320); }
+      W('\x1b7\x1b[' + up + 'A\x1b[' + colm + 'G\x1b[1;38;5;201;48;5;234mΨ\x1b[0m\x1b8');
       await sleep(1200);
       // the end
-      const fin = [['OPERATION NORTHERN TRACE', K.BL], ['INVESTIGATION COMPLETE', K.GR], ['', ''], ['DEVICE CORRELATION:  APPLE MACBOOK PRO M4', K.white], ['EMAIL EVENT:         13:51', K.white], ['NETWORK INDICATOR:   IDENTIFIED', K.white], ['EVIDENCE STATUS:     CORRELATED', K.GR]];
+      const fin = [['OPERATION NORTHERN TRACE', K.BL], ['INVESTIGATION COMPLETE', K.GR], ['', ''], ['DEVICE CORRELATION:  UNENROLLED CHROMEBOOK', K.white], ['EMAIL EVENT:         13:51', K.white], ['NETWORK INDICATOR:   IDENTIFIED', K.white], ['LOCATION:            CELL SITE AREA ONLY', K.white], ['IDENTITY:            NOT DETERMINED', K.white], ['EVIDENCE STATUS:     CORRELATED', K.GR]];
       const fw = 52; await line('');
       await line('   ' + K.BL + '╔' + '═'.repeat(fw) + '╗' + K.x, 150);
       for (const [txt, c] of fin) { const l = Math.floor((fw - txt.length) / 2); await line('   ' + K.BL + '║' + K.x + ' '.repeat(l) + c + K.B + txt + K.x + ' '.repeat(fw - l - txt.length) + K.BL + '║' + K.x, 350); }

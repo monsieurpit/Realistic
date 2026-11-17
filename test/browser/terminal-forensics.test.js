@@ -37,7 +37,7 @@ test('sudo hack find needs root, plays to the end, and makes no network request'
   await page.waitForFunction(() => /EVIDENCE STATUS:\s+CORRELATED/.test(window.__w.terminal.text()), null, { timeout: 150000, polling: 500 });
   await page.waitForTimeout(500);
   const t = await text(page);
-  for (const s of ['OPERATION NORTHERN TRACE', 'Louka Chromebook', '13:51:07', 'Apple MacBook Pro M4', 'TKN-000492', 'GEO VIEW', 'INVESTIGATION COMPLETE', 'LIMOILOU'])
+  for (const s of ['OPERATION NORTHERN TRACE', 'Louka Chromebook', '13:51:07', '[ CONNECTED ]', 'Unenrolled Chromebook', 'TKN-000492', 'GEO VIEW', 'CELL SITE AREA ONLY', 'NOT DETERMINED', 'INVESTIGATION COMPLETE', 'LIMOILOU'])
     assert.ok(t.includes(s), 'shows ' + s);
   assert.match(t, /203\.0\.113\.\d+/);
   assert.doesNotMatch(t, /NaN|undefined/);

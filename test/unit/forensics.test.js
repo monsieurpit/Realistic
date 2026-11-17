@@ -1,7 +1,7 @@
 /* `sudo hack find` (js/term/forensics.js): the fictional case it builds, and the timeline it plays.
-   The case must keep its story (Louka's Chromebook, 13:51 to the mathematics teacher, a MacBook Pro M4) while every
+   The case must keep its story (Louka's Chromebook, 13:51 to the mathematics teacher, a second unenrolled Chromebook, a cell site) while every
    identifier is generated; nothing in it may look like a real credential, a real address or a message body; and the whole
-   investigation must be scheduled for 10 to 12 minutes. */
+   investigation must be scheduled for 10 to 12.2 minutes. */
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -15,7 +15,10 @@ test('the story is fixed, the identifiers are generated (same seed → same case
     assert.equal(C.chromebook.name, 'Louka Chromebook'); assert.match(C.chromebook.os, /^ChromeOS/);
     assert.equal(C.email.sent, 13 * 3600 + 51 * 60 + 7);
     assert.match(C.recipient.category, /Mathematics/);
-    assert.equal(C.mac.manufacturer, 'Apple'); assert.match(C.mac.model, /MacBook Pro/); assert.match(C.mac.cpu, /^Apple M4/); assert.match(C.mac.os, /^macOS/);
+    assert.match(C.other.category, /Chromebook/); assert.match(C.other.os, /^ChromeOS/); assert.match(C.other.ua, /CrOS/); assert.match(C.other.enrollment, /not enrolled/);
+    assert.notEqual(C.other.deviceId, C.chromebook.deviceId); assert.notEqual(C.other.fingerprint, C.chromebook.fingerprint);
+    assert.equal(C.other.owner, 'not identified', 'the device is never tied to a person');
+    assert.match(C.cell.id, /^QC-N-\d{4}$/); assert.ok(+C.cell.radius >= 0.8, 'a cell covers an area, not an address');
     const send = C.audit.filter((x) => x.mark === 'send'); assert.equal(send.length, 1); assert.equal(send[0].sec, C.email.sent);
     // the email happens while the Chromebook is suspended, and no client action of the Chromebook is logged then
     assert.ok(C.email.sent > C.chromebook.lidClosed && C.email.sent < C.chromebook.resumed);
@@ -38,12 +41,12 @@ test('nothing real: documentation IPs, dummy masked tokens, .example hosts, no m
     for (const n of C.network) { assert.ok(F.isDocIP(n.src) && F.isDocIP(n.dst), n.src + ' ' + n.dst); assert.match(n.host, /\.example\.(org|net|com)$/); }
     for (const t of C.tokens) assert.match(t.value, /^DUMMY-[0-9A-F]{4}-\*\*\*\*-[0-9A-F]{4}$/);
     assert.equal(C.tokens.filter((t) => t.id === 'TKN-000492').length, 1);
-    const k = C.tokens.find((t) => t.id === 'TKN-000492'); assert.equal(k.issued, 13 * 3600 + 48 * 60 + 12); assert.equal(k.expires, k.issued + 3600); assert.equal(k.fingerprint, C.mac.fingerprint);
+    const k = C.tokens.find((t) => t.id === 'TKN-000492'); assert.equal(k.issued, 13 * 3600 + 48 * 60 + 12); assert.equal(k.expires, k.issued + 3600); assert.equal(k.fingerprint, C.other.fingerprint);
     const json = JSON.stringify(C);
     assert.doesNotMatch(json, /"(body|content|subject|password|cookie)"\s*:/i, 'no message content or credential fields');
     assert.match(C.account.display, /@eleves\.example\.org$/); assert.match(C.recipient.display, /@ecole\.example\.org$/);
     // every IPv4-looking string in the case is in a documentation range
-    for (const ip of json.match(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/g) || []) assert.ok(F.isDocIP(ip) || /^(192\.0\.2|198\.51\.100|203\.0\.113)\.1$/.test(ip), ip);
+    for (const ip of json.replace(/(Chrome\/|ChromeOS |Chrome |CrOS \S+ )[\d.]+/g, '').match(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/g) || []) assert.ok(F.isDocIP(ip) || /^(192\.0\.2|198\.51\.100|203\.0\.113)\.1$/.test(ip), ip);
   }
 });
 
@@ -51,26 +54,31 @@ test('the map marker always lands inside the drawing, on land, with the IP besid
   for (let s = 1; s <= 200; s++) {
     const C = F.makeCase(s);
     for (const [w, h] of [[110, 24], [76, 16], [60, 14]]) {
-      const m = F.drawMap(w, h, C.marker, C.ip);
+      const m = F.drawMap(w, h, C.marker, C.ip, C.cell.id);
       assert.ok(m.marker.x >= 1 && m.marker.x < w - 1 && m.marker.y >= 1 && m.marker.y < h - 1, s + ' ' + JSON.stringify(m.marker));
       assert.equal(m.rows.length, h);
       const plain = m.rows.map((r) => r.replace(/\x1b\[[0-9;]*m/g, ''));
       plain.forEach((r) => assert.equal([...r].length, w, 'each row is exactly the map width'));
-      assert.equal([...plain[m.marker.y]][m.marker.x], '◉');
+      assert.equal([...plain[m.marker.y]][m.marker.x], 'Ψ', 'the marker is a cell site');
+      if (w >= 76) assert.ok(plain[m.marker.y].includes('CELL ' + C.cell.id), 'labelled as a cell site');
+      if (w >= 76) assert.ok(plain.join('').split('·').length > 20, 'with its coverage ring'); // (a very narrow Terminal has little room for it)
       assert.ok(plain[m.marker.y].includes(C.ip));
       for (const name of ['LORETTEVILLE', 'NEUFCHÂTEL', 'LEBOURGNEUF', 'CHARLESBOURG', 'LIMOILOU', 'BEAUPORT']) assert.ok(plain.some((r) => r.includes(name)), 'label ' + name + ' intact (seed ' + s + ', ' + w + ')');
     }
   }
 });
 
-test('the investigation plays to the end, scheduled for 10 to 12 minutes, and stops cleanly', async () => {
+test('the investigation plays to the end, scheduled for 10 to 12.2 minutes, and stops cleanly', async () => {
   let out = ''; const io = { write: (s) => { out += s; }, cols: () => 120, rows: () => 40 };
   const r = await F.play(io, { speed: 0, seed: 7 });
   assert.equal(r.code, 0);
-  assert.ok(r.planned >= 600000 && r.planned <= 720000, 'scheduled ' + (r.planned / 60000).toFixed(2) + ' min');
+  assert.ok(r.planned >= 600000 && r.planned <= 732000, 'scheduled ' + (r.planned / 60000).toFixed(2) + ' min');
   const plain = out.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/\x1b[78]/g, '');
-  for (const s of ['OPERATION NORTHERN TRACE', 'Louka Chromebook', '13:51:07', 'mathematics teacher', 'Apple MacBook Pro M4', 'TKN-000492', 'INVESTIGATION COMPLETE', 'EVIDENCE STATUS:     CORRELATED', 'training environment · fictional case data', r.data.ip])
+  for (const s of ['OPERATION NORTHERN TRACE', 'Louka Chromebook', '13:51:07', 'mathematics teacher', 'connecting to Louka Chromebook', '[ CONNECTED ]', 'Unenrolled Chromebook', 'TKN-000492', 'serving cell site', 'CELL SITE AREA ONLY', 'IDENTITY:            NOT DETERMINED', 'Owner', 'not identified', 'INVESTIGATION COMPLETE', 'EVIDENCE STATUS:     CORRELATED', 'training environment · fictional case data', r.data.ip])
     assert.ok(plain.includes(s), 'shows ' + s);
+  const iCB = plain.indexOf('[ CONNECTED ] Louka Chromebook'), iOL = plain.indexOf('[ CONNECTED ] Outlook'), iEv = plain.indexOf('parsing local event history');
+  assert.ok(iCB > 0 && iCB < iOL && iOL < iEv, 'connects to Louka Chromebook, then to the Outlook account, before any evidence');
+  assert.doesNotMatch(plain, /MacBook|macOS|Apple M4|NaN|undefined/);
   for (const p of F.PHASES) assert.ok(plain.includes('/' + F.PHASES.length + ' ' + p), 'status bar shows phase ' + p);
   assert.match(out, /\x1b\[1;38r/, 'a scroll region keeps the status bar'); assert.ok(out.endsWith('\x1b[?25h'), 'the cursor and the whole screen are given back');
   // Ctrl+C: an abort stops it, and it says so
