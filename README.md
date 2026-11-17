@@ -416,6 +416,8 @@ in [docs/TERMINAL.md](docs/TERMINAL.md).
   Nord, Matrix), a Liquid Glass background, zsh-like editing with suggestions from history (→), Tab completion, Ctrl+R
   search, and colors that show whether a command exists.
 - **Programs:** `python` runs real Python (Pyodide); `node` runs JavaScript in the browser (not Node.js: no `require`, no npm).
+- **Linux:** `linux` gives the pane a real Linux (Alpine Linux 3.21 in v86, in the browser): bash, BusyBox and a real 6.12
+  kernel; `exit` comes back to PatOS. For verified accounts. See [docs/TERMINAL.md](docs/TERMINAL.md#linux-linux).
 
 **`sudo`:** it's the only way to touch `/System` (see [firmware](#firmware-pretend-but-real-feeling)).
 

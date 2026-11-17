@@ -906,6 +906,27 @@ PatOS.legalDocs = {
 "text": "Copyright (c) 2017-2019, The xterm.js authors (https://github.com/xtermjs/xterm.js)\nCopyright (c) 2014-2016, SourceLair Private Company (https://www.sourcelair.com)\nCopyright (c) 2012-2013, Christopher Jeffrey (https://github.com/chjj/)\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in\nall copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\nTHE SOFTWARE.\n"
 },
 {
+"name": "v86",
+"version": "0.5.473",
+"license": "BSD-2-Clause",
+"url": "https://github.com/copy/v86",
+"text": "Copyright (c) 2012, The v86 contributors\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\" AND\nANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED\nWARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR\nANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES\n(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;\nLOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND\nON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT\n(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS\nSOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n"
+},
+{
+"name": "SeaBIOS and SeaVGABIOS (in v86)",
+"version": "",
+"license": "LGPL-3.0",
+"url": "https://www.seabios.org",
+"text": "The PC firmware Linux starts from in PatOS Terminal (vendor/v86/seabios.bin, vgabios.bin), unchanged from the v86 project. Licensed under the GNU Lesser General Public License, version 3: https://www.gnu.org/licenses/lgpl-3.0.html . Source code: https://www.seabios.org/Download"
+},
+{
+"name": "Alpine Linux (Linux in PatOS Terminal)",
+"version": "3.21",
+"license": "GPL-2.0 and others",
+"url": "https://alpinelinux.org",
+"text": "PatOS Linux (built by linux/build-image.py) is made of these Alpine Linux v3.21 (x86) files, unchanged:\n  minirootfs alpine-minirootfs-3.21.9-x86.tar.gz\n  busybox-static 1.37.0-r14\n  bash 5.2.37-r0\n  readline 8.2.13-r0\n  ncurses-terminfo-base 6.5_p20241006-r3\n  libncursesw 6.5_p20241006-r3\n  linux-virt 6.12.117-r0\nTheir source code: https://gitlab.alpinelinux.org/alpine/aports (the v3.21-stable branch). Each package keeps its own license\n(the kernel and busybox: GPL-2.0; bash and readline: GPL-3.0; musl: MIT; ncurses: MIT-style).\n"
+},
+{
 "name": "Firebase JavaScript SDK",
 "version": "13.2.0",
 "license": "Apache-2.0",

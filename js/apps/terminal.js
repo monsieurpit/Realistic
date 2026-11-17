@@ -73,7 +73,9 @@
           clear: () => { term.clear(); term.write('\x1b[H\x1b[2J'); },
           exit: () => closePane(P),
           readLine: (prompt, o) => new Promise((res) => { reading = { res, secret: !!(o && o.secret) }; mode = 'input'; buf = ''; cur = 0; startPrompt(String(prompt || ''), () => { if (P.answers && P.answers.length) { const a = P.answers.shift(); buf = String(a); submit(); } else replay(); }); }),
-          matrix: () => matrix(P)
+          matrix: () => matrix(P),
+          // a program that takes the whole terminal (Linux): every key goes to it until it lets go
+          raw: (fn) => { P.raw = fn; }, unraw: () => { P.raw = null; }
         };
         const vars = Object.assign({ TERM: 'xterm-256color', LANG: (PatOS.lang === 'fr' ? 'fr_CA' : 'en_CA') + '.UTF-8', EDITOR: 'nano', PAGER: 'less', COLORTERM: 'truecolor' }, PatOS.store.get('termVars', {}));
         const aliases = Object.assign({ ll: 'ls -l', la: 'ls -A', l: 'ls -CF', '..': 'cd ..' }, PatOS.store.get('termAlias', {}));
@@ -198,6 +200,7 @@
         const wordLeft = () => { let i = cur; while (i > 0 && /\s/.test(buf[i - 1])) i--; while (i > 0 && !/[\s/]/.test(buf[i - 1])) i--; return i; };
         const wordRight = () => { let i = cur; while (i < buf.length && /\s/.test(buf[i])) i++; while (i < buf.length && !/[\s/]/.test(buf[i])) i++; return i; };
         function onData(d) {
+          if (P.raw) { P.raw(d); return; }
           if (P.matrixStop) { P.matrixStop(); return; }
           if (mode !== 'running' && !promptReady && !P.matrixStop) { if (d === '\x03') { typeahead = ''; } else { typeahead += d; return; } }
           if (mode === 'running') {

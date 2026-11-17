@@ -1,0 +1,4 @@
+# PatOS Linux
+PS1='\[\e[1;32m\]\u@linux\[\e[0m\] \[\e[1;34m\]\w\[\e[0m\] \$ '
+alias ls='ls --color=auto' ll='ls -l' la='ls -A'
+export EDITOR=vi PAGER=less

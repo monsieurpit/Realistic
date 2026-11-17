@@ -1,0 +1,3 @@
+Welcome to Linux in PatOS: Alpine Linux 3.21 (x86, 32-bit), running in your browser.
+  apk add <package>   install software (once Linux has the internet)
+  exit                back to PatOS's shell (Linux keeps running)

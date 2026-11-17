@@ -1,0 +1,10 @@
+PatOS Linux (built by linux/build-image.py) is made of these Alpine Linux v3.21 (x86) files, unchanged:
+  minirootfs alpine-minirootfs-3.21.9-x86.tar.gz
+  busybox-static 1.37.0-r14
+  bash 5.2.37-r0
+  readline 8.2.13-r0
+  ncurses-terminfo-base 6.5_p20241006-r3
+  libncursesw 6.5_p20241006-r3
+  linux-virt 6.12.117-r0
+Their source code: https://gitlab.alpinelinux.org/alpine/aports (the v3.21-stable branch). Each package keeps its own license
+(the kernel and busybox: GPL-2.0; bash and readline: GPL-3.0; musl: MIT; ncurses: MIT-style).

@@ -256,6 +256,13 @@ self.addEventListener('fetch', (e) => {
   }
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/_v/') || url.pathname === '/apprequests' || url.pathname === '/apprequests/') return; // (the review page is not a part of PatOS)
   // Python's files never change for a given version, so they are kept apart and survive PatOS updates
+  // Linux in Terminal (4.3): its image and v86 are kept apart too. Its files are named by their content (flat/), the others carry
+  // the image's version in ?v=, so a cache entry is never stale
+  if (url.pathname.startsWith('/linux/image/') || url.pathname.startsWith('/vendor/v86/')) {
+    const flat = url.pathname.startsWith('/linux/image/flat/');
+    e.respondWith(caches.open('patos-data-linux').then((c) => c.match(e.request, { ignoreSearch: flat }).then((m) => m || fetch(e.request).then((r) => { if (r.ok && r.status === 200) c.put(e.request, r.clone()); return r; }))));
+    return;
+  }
   if (url.pathname.startsWith('/pyodide/') || url.pathname.startsWith('/vendor/pdf/')) {
     // the PDF tools are fetched the first time a PDF is opened; the cache name carries their version
     e.respondWith(caches.open(url.pathname.startsWith('/pyodide/') ? 'patos-data-pyodide' : 'patos-data-pdf-3.11.174').then((c) => c.match(e.request, { ignoreSearch: true }).then((m) => m || fetch(e.request).then((r) => { if (r.ok && r.status === 200) c.put(e.request, r.clone()); return r; }))));

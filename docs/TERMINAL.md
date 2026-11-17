@@ -136,9 +136,42 @@ Tests:
 - `test/unit/patsh.test.js` runs about 85 command lines against an in-memory file system, with bash's output and exit codes.
 - `test/browser/utilities.test.js`, `terminal-kill.test.js`, `firmware.test.js` and `security.test.js` drive the real window.
 
+## Linux (`linux`)
+`linux` gives the pane a real Linux shell: Alpine Linux 3.21 for x86 (32-bit), booted by
+[v86](https://github.com/copy/v86) (BSD-2-Clause) in the browser. The kernel is a real Linux 6.12, and so are bash and
+BusyBox. `exit` (or Ctrl+D) comes back to patsh, and Linux keeps running, so `linux` again is instant.
+
+**Commands**
+- `linux --stop` turns Linux off.
+- `linux --status` says whether it's running.
+- `linux --mem N` sets the memory for the next start (128–1024 MB, 256 by default).
+
+**How it works**
+| File | What it does |
+| --- | --- |
+| `js/term/linux.js` | `PatOS.patosLinux`, loaded the first time `linux` runs. It starts v86, decodes its serial line (UTF-8) into the pane, and sends every key to Linux while it has the pane. That's the Terminal's raw mode (`io.raw`/`io.unraw`), so Ctrl+C, Tab and arrows work inside Linux. |
+| `vendor/v86/` | `libv86.js`, `v86.wasm`, and the SeaBIOS/VGABIOS firmware (LGPL-3.0) |
+| `linux/image/` | Made by `python3 linux/build-image.py`: the kernel (`vmlinuz`, Alpine's linux-virt), a tiny first stage (`initramfs.img`: busybox-static and the 9p modules), and the root file system as v86's `fs.json` plus `flat/` (one file per content hash, fetched only when Linux reads it). `SOURCES.txt` lists the Alpine packages, for their licenses. |
+
+**Starting up**
+- The first stage mounts the root file system that v86 shares over virtio-9p and hands over to `/sbin/patos-init`.
+- `patos-init` keeps a bash on the serial line. It tells PatOS when the shell is ready, and when it exits, with escape sequences PatOS watches for (`OSC 777;patos-linux;…`).
+- The terminal's size reaches Linux on the kernel command line at the first start (`patos.size=COLSxROWS`). After that, PatOS sends it as one line, which isn't echoed, each time `linux` comes back.
+
+**Downloads:** the first start downloads about 10 MB from PatOS's own server (the kernel, the first stage, and the files Linux reads while starting). The service worker keeps them (`patos-data-linux`), so later starts work offline. It boots in a few seconds on a recent computer.
+
+**Who:** verified PatOS accounts (the badge), and PatOS's own system account. Everything runs on the device; no server runs Linux.
+
+**For now**
+- Files written in Linux live in its memory: they last until `linux --stop` or until PatOS closes.
+- There's no network yet, so `apk add` doesn't work.
+- It's 32-bit x86, so x86-64 programs downloaded from the internet won't run. Programs from Alpine's packages, or compiled inside, will.
+
+Test: `test/browser/linux.test.js` (boot, real commands, Ctrl+C, exit and back, verified accounts only).
+
 ## Coming next in 4.3
 - `nano` and `vi`, `less`, and a live `top`.
 - `git` for PatOS folders, and `pkg` for packages.
 - Pat in the Terminal: `pat explain`, and `# describe what you want`.
 - A download relay for `curl` and `wget`.
-- `linux`: a real Linux (v86, Alpine) inside the same window. The plan is in the 4.3 roadmap.
+- For Linux: files that stay (saved on this device), the internet (`apk add`, `curl`, `git clone`), and llama.cpp models running on the device.

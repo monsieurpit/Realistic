@@ -674,6 +674,10 @@
   });
   alias('bash', 'sh'); alias('zsh', 'sh'); alias('patsh', 'sh');
 
+  /* ================= Linux (js/term/linux.js) ================= */
+  def('linux', 'linux [--stop|--status|--mem N]', 'a real Linux shell (Alpine Linux, in your browser)', 'dev', async (ctx) => PatOS.patosLinux.run(ctx),
+    'Boots Alpine Linux 3.21 (x86) in your browser with v86 and gives this tab its shell: bash, apk, and the real Linux commands. exit comes back to PatOS; Linux keeps running in the background. For verified PatOS accounts.');
+
   /* ================= internet ================= */
   async function httpGet(ctx, url, init) {
     try { return await fetch(url, init); }

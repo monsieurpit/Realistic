@@ -36,6 +36,7 @@ npm i -D playwright && npx playwright install chromium
 | `browser/cloud-removed.test.js` | 4.3: Cloud Chrome is gone: no button or menu item in Patoogle, sites still open, an old device forgets the Cloud Chrome password |
 | `unit/patsh.test.js` | The Terminal's shell (patsh 2) without a browser: about 85 command lines against an in-memory file system, with bash's output and exit codes; Ctrl+C, jobs, the Trash, syntax errors, real hashes |
 | `browser/terminal-paste.test.js` | Pasting a whole script into the Terminal (blank lines, comments, functions, loops) runs all of it |
+| `browser/linux.test.js` | Linux in Terminal: `linux` boots Alpine in v86, real commands, Ctrl+C inside Linux, exit and back (instant, files kept), only for verified accounts |
 | `unit/budget.test.js` | size budgets from the quality baseline: start-up JavaScript (raw and gzipped), CSS, and big libraries kept out of start-up |
 | `browser/widgets40`, `studio40`, `profiles40`, `world40`, `data40`, `gallery40`, `ai40`, `launchpad40` | PatOS 4.0: widgets, Studio, profiles, World, Data, Gallery, the new Pat actions (no model), and Launchpad showing every app (see docs/PATOS-4.0.md) |
 | `cloud/live`, `cloud/live-app`, `cloud/commons`, `cloud/commons-app` | PatOS Live and Commons against the real rules in the emulator; the apps with two people, a real WebRTC call |
