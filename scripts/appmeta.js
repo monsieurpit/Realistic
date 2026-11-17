@@ -44,7 +44,7 @@ const clean = (v) => { try { if (util.types.isProxy(v) || typeof v === 'function
 
 function analyze() {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  const files = [...html.matchAll(/<script type="patos\/(?:js|lazy)" src="(js\/apps\/[^"]+)"><\/script>/g)].map((m) => m[1]);
+  const files = [...html.matchAll(/<script type="patos\/(?:js|lazy)" src="(js\/(?:apps|term)\/[^"]+)"><\/script>/g)].map((m) => m[1]);
   const out = { lazy: [], eager: [], meta: [], order: [], icons: {}, exports: {}, lazyBytes: 0 };
   for (const f of files) {
     const r = sandbox(f); let why = r.threw ? 'throws when loaded (' + String(r.threw.message).slice(0, 60) + ')' : r.effects[0] || '';
@@ -79,7 +79,7 @@ function generate(apply) {
   if (apply) {
     fs.writeFileSync(path.join(ROOT, 'js', 'appmeta.js'), text);
     let html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'); const lazy = new Set(a.lazy);
-    html = html.replace(/<script type="patos\/(?:js|lazy)" src="(js\/apps\/[^"]+)"><\/script>/g, (m, f) => `<script type="patos/${lazy.has(f) ? 'lazy' : 'js'}" src="${f}"></script>`);
+    html = html.replace(/<script type="patos\/(?:js|lazy)" src="(js\/(?:apps|term)\/[^"]+)"><\/script>/g, (m, f) => `<script type="patos/${lazy.has(f) ? 'lazy' : 'js'}" src="${f}"></script>`);
     if (!html.includes('js/appmeta.js')) html = html.replace('  <script type="patos/js" src="js/pat.js"></script>', '  <script type="patos/js" src="js/pat.js"></script>\n  <script type="patos/js" src="js/appmeta.js"></script>');
     fs.writeFileSync(path.join(ROOT, 'index.html'), html);
   }

@@ -29,7 +29,7 @@ Linux, iPhone and Android. On a phone it turns into a phone OS.
 13. [Accounts, Sync, Backups](#accounts-sync-backups)
 14. [Working with other people](#working-with-other-people)
 15. [Notifications](#notifications)
-16. [The web: Patoogle, the proxy, Cloud Chrome](#the-web-patoogle-the-proxy-cloud-chrome)
+16. [The web: Patoogle and the proxy](#the-web-patoogle-and-the-proxy)
 17. [Making apps and widgets](#making-apps-and-widgets)
 18. [Settings](#settings)
 19. [Keyboard shortcuts](#keyboard-shortcuts)
@@ -312,7 +312,7 @@ Device style.
 | App | What it does |
 | --- | --- |
 | **Piles** (files) | Icon and list views, sorting, path bar, multi-select, color tags, info panel, Quick Look (Space), keyboard navigation, Trash, import from your computer, real files and folders on the Chromebook, a queue for big copies and moves, version history for text files, duplicate finder (nothing is deleted without a yes), Send with PatDrop |
-| **Patoogle** | Web browser with tabs, bookmarks, site icons and history. Sites open inside PatOS through the proxy or Cloud Chrome (see [the web](#the-web-patoogle-the-proxy-cloud-chrome)). YouTube links open in the YouTube app |
+| **Patoogle** | Web browser with tabs, bookmarks, site icons and history. Sites open inside PatOS through the proxy (see [the web](#the-web-patoogle-and-the-proxy)). YouTube links open in the YouTube app |
 | **Messages** | Chat with PatOS accounts (see [Messages](#messages)) |
 | **Calendar** | Day, week, month and year views, repeating events, alerts, colors, notes, .ics import and export |
 | **Notes** | Folders, pinned notes, #tags, checklists, drawings, pictures, tables, Recently Deleted, export to text or Write |
@@ -398,21 +398,24 @@ Device style.
 | **About PatOS** | Version and this device |
 
 ### Terminal
-**Commands:**
-- **Files and text:** `ls` (with `-l`), `cd`, `pwd`, `cat`, `cp`, `mv`, `rm`, `mkdir`, `rmdir`, `touch`, `tree`, `find`, `grep`,
-  `sed`, `cut`, `tr`, `sort`, `uniq`, `wc`, `head`, `tail`, `nl`, `rev`, `diff`, `tee`, `stat`, `du`, `basename`, `dirname`,
-  `seq`, `echo`, `yes`.
-- **Shell:** `alias`, `unalias`, `export`, `env`, `unset`, `history`, `which`, `sleep`, `clear`, `exit`.
-- **System:** `date`, `uptime`, `uname`, `hostname`, `whoami`, `ps`, `top`, `kill`, `killall`, `free`, `dmesg`, `errors`,
-  `nvram`, `csrutil`, `reboot` (`--recovery`, `--safe`, `--verbose`), `shutdown`.
-- **PatOS:** `open`, `apps`, `theme`, `wallpaper`, `todo`, `weather`.
-- **Network:** `curl`, `ping`.
-- **Fun:** `calc`, `fortune`, `cowsay`, `neofetch`, `matrix`.
-- **Programs:**
-  - `python` runs real Python (Pyodide).
-  - `node` runs JavaScript in the browser. It isn't Node.js: there's no `require` and no npm.
+A real terminal emulator (xterm.js) running **patsh 2**, PatOS's own shell, which behaves like bash/zsh. The details are
+in [docs/TERMINAL.md](docs/TERMINAL.md).
 
-**Shell features:** pipes (`|`), `&&`, `>` and `>>` redirects, `if`, `for` and `while`.
+- **The shell:** quotes and escapes, globs (`*.txt`, `**`), `{a,b}` and `{1..9}`, `$VAR`, `${VAR:-x}`, `$(…)`, `$((…))`,
+  pipes that stream (`yes | head` ends), `;` `&&` `||`, redirects (`>` `>>` `<` `2>` `2>&1` `&>`, here-documents),
+  `if`/`for`/`while`/`until`/`case`, functions, scripts (`sh file.sh`, `./file.sh` with `#!`, `curl … | sh`), exit codes,
+  `set -e`/`-x`, background jobs (`&`, `jobs`, `fg`, `wait`) and Ctrl+C.
+- **Commands** (with their real flags; `man <command>` for each): files (`ls -lahRt`, `cp -r`, `mv`, `rm -rf`, `mkdir -p`,
+  `find … -exec`, `du -sh`, `chmod`, `tree`, `stat`, `file`), text (`grep -rniEvc`, `sed`, `awk`, `cut`, `tr`, `sort -k`,
+  `uniq -c`, `wc`, `head`/`tail -f`, `diff -u`, `jq`, `xargs`, `base64`, `sha256sum`, `md5sum`), system (`date +FMT`, `cal`,
+  `ps`, `top`, `kill`, `env`, `uname -a`, `watch`, `time`), PatOS (`open`, `apps`, `theme`, `wallpaper`, `neofetch`,
+  `sudo`, `reboot`), internet (`curl`, `wget`, `ping`) and programs (`python`, `node`, `sh`).
+- **Files:** your PatOS files are your home, `/Users/<you>`; `/System` is PatOS's system folder; `/tmp` lives in memory.
+  `rm` moves things to the Trash (`rm -P` deletes for good).
+- **The window:** tabs (Alt+T) and split panes (Alt+D, Alt+Shift+D), themes (PatOS Dark and Light, Solarized, Dracula,
+  Nord, Matrix), a Liquid Glass background, zsh-like editing with suggestions from history (→), Tab completion, Ctrl+R
+  search, and colors that show whether a command exists.
+- **Programs:** `python` runs real Python (Pyodide); `node` runs JavaScript in the browser (not Node.js: no `require`, no npm).
 
 **`sudo`:** it's the only way to touch `/System` (see [firmware](#firmware-pretend-but-real-feeling)).
 
@@ -748,15 +751,13 @@ Settings › Backup & Restore.
 
 ---
 
-## The web: Patoogle, the proxy, Cloud Chrome
+## The web: Patoogle and the proxy
 
-- **Patoogle** shows sites inside PatOS in two ways:
-  - **The proxy** (`proxy-server.js`, [docs/PATOOGLE-PROXY.md](docs/PATOOGLE-PROXY.md)) fetches public sites and rewrites them
-    to show in a frame. It never visits private or local network addresses, re-checked after every redirect.
-  - **Cloud Chrome** (`cloud-browser.js`, [docs/CLOUD-CHROME.md](docs/CLOUD-CHROME.md)) is a real Chrome on the server,
-    streamed into Patoogle, for sites the proxy can't show.
-    - **What works:** sound, uploads, downloads and dropping files, with smoother video while something plays.
-    - **Limits:** a per-day data limit, and idle tabs are parked.
+- **Patoogle** shows sites inside PatOS through **the proxy** (`proxy-server.js`, [docs/PATOOGLE-PROXY.md](docs/PATOOGLE-PROXY.md)),
+  which fetches public sites and rewrites them to show in a frame. It never visits private or local network addresses,
+  re-checked after every redirect. Sites that need a sign-in open in their own window.
+- **Cloud Chrome** (a real Chrome on the server) was removed in 4.3 to free the server's memory; `/api/cloud/status` now
+  answers `available: false` for older versions.
 - **Google:** Patoogle's start page has Classroom, Gmail, Docs, Drive and more. Google's own apps open in their own window, signed in as usual.
 
 ---
@@ -1028,7 +1029,6 @@ npm run build:firebase
 | `SYNC_QUOTA_MB`, `SYNC_MAX_ACCOUNTS`, `SYNC_RATE` | Sync limits (300 MB, 200 accounts, 240 requests a minute) |
 | `LINK_QUOTA_MB`, `LINK_MAX_ROOMS`, `LINK_RATE` | PatDrop limits (100 MB, 100 rooms, 240 requests a minute) |
 | `PROXY_OFF`, `PROXY_RATE`, `PROXY_DAILY_MB`, `PROXY_TIMEOUT_MS` | The Patoogle proxy |
-| `CHROME_PATH`, `CLOUD_BROWSER_KEY`, `CLOUD_MAX_TABS`, `CLOUD_IDLE_MIN`, `CLOUD_PARK_SEC`, `CLOUD_DAILY_MB`, `CLOUD_SOFT_MB`, `CLOUD_HARD_MB`, `CLOUD_UPLOAD_MB`, `CLOUD_DOWNLOAD_MB`, `CLOUD_VIDEO_FPS`, `CLOUD_JPEG`, `CLOUD_SOUND`, `CLOUD_AUDIO_KBPS`, `CLOUD_LANG`, `CLOUD_LEAN` | Cloud Chrome ([docs/CLOUD-CHROME.md](docs/CLOUD-CHROME.md)) |
 | `GOOGLE_CX` | A Google search engine id for Patoogle (optional) |
 | `ANALYTICS_KEYS`, `ANALYTICS_KEY` | The secret keys (14 characters or more; several separated by commas, remove one to withdraw it) that read the Share Analytics summary ([docs/ANALYTICS.md](docs/ANALYTICS.md)) |
 | `PAT_AGENT_KEY` | Pat Intelligence: the secret the owner's Mac uses to connect (24 characters or more; the same as `"key"` in `~/Documents/Projects/PatIntelligence.nosync/config.json`). Without it, Pat Intelligence is offline ([docs/PAT-INTELLIGENCE.md](docs/PAT-INTELLIGENCE.md)) |
@@ -1053,7 +1053,7 @@ these on the real server.
 | `/api/pat/status`, `/api/pat/chat`, `/api/pat/warm`, `/api/pat/agent/next`, `/api/pat/agent/events` | Pat Intelligence: signed-in messages to the owner's Mac and the answers back (`pat-relay.js`) |
 | `/api/analytics`, `/api/analytics/delete`, `/api/analytics/summary` | Share Analytics: daily reports in, deleting reports by their keys, the summary out with a key (`analytics-server.js`) |
 | `/api/proxy`, `/api/frameable` | The Patoogle proxy, and whether a site can be shown in a frame |
-| `/api/cloud/…` | Cloud Chrome (open, stream, input, audio, upload, download, status) |
+| `/api/cloud/…` | Removed in 4.3 (Cloud Chrome): `status` answers `available: false`, the rest 410 |
 | `/api/yt/…` | YouTube data (`yt.js`) |
 | `/api/news`, `/api/news/feeds`, `/api/books/search`, `/api/books/text`, `/api/suggest` | News, Books and search suggestions (`services.js`) |
 | `/api/config`, `/api/ping` | Small settings for the page, and a health check |
@@ -1096,7 +1096,7 @@ pat-relay.js            Pat Intelligence's relay on the server
 js/apps/*.js            one file per app
 js/i18n.js              French
 server.js               the server, and the routes below
-push-server.js, sync-server.js, link-server.js, apps-server.js, admin-server.js, proxy-server.js, cloud-browser.js, yt.js, services.js, update-manager.js
+push-server.js, sync-server.js, link-server.js, apps-server.js, admin-server.js, proxy-server.js, yt.js, services.js, update-manager.js
 sw.js                   the service worker (offline, versions, push)
 firestore.rules         the database rules
 updates.json            every version and its notes
@@ -1128,7 +1128,7 @@ docs/                   the detailed documentation
 | [INTELLIGENCE.md](docs/INTELLIGENCE.md) | Every Pat action and its words |
 | [DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md), [LIQUID-GLASS.md](docs/LIQUID-GLASS.md), [SIGNATURE.md](docs/SIGNATURE.md) | The look |
 | [STORAGE.md](docs/STORAGE.md), [TIMELINE.md](docs/TIMELINE.md), [UPDATES.md](docs/UPDATES.md), [FIRMWARE.md](docs/FIRMWARE.md) | How the system works |
-| [PATOOGLE-PROXY.md](docs/PATOOGLE-PROXY.md), [CLOUD-CHROME.md](docs/CLOUD-CHROME.md) | The web in Patoogle |
+| [PATOOGLE-PROXY.md](docs/PATOOGLE-PROXY.md) | The web in Patoogle |
 | [QUALITY-BASELINE.md](docs/QUALITY-BASELINE.md) | Measurements and budgets (*historical: 3.0.0 beta 7*) |
 | [LONG-TERM-ROADMAP.md](docs/LONG-TERM-ROADMAP.md) | The governing plan and how work is done |
 | [MASTER-ROADMAP.md](docs/MASTER-ROADMAP.md) | The first audit (*historical: 3.0.0 beta 6*) and roadmap status |

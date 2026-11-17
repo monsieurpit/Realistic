@@ -104,10 +104,10 @@ html.mobile, html.mobile body { overscroll-behavior: none; touch-action: manipul
 html.mobile #control-center:not(#_) { left: 0; right: 0; top: 0; bottom: 0; width: auto !important; max-height: none; border-radius: 0; padding: calc(var(--mtop) + 40px) max(14px, var(--sar)) 30px max(14px, var(--sal)) !important; background: rgba(0,0,0,.38) !important; -webkit-backdrop-filter: blur(28px) saturate(1.1) !important; backdrop-filter: blur(28px) saturate(1.1) !important; overflow-y: auto; }
 :root[data-theme="light"].mobile #control-center:not(#_) { background: rgba(255,255,255,.3) !important; }
 /* banners float over app icons and widgets: more body than on a computer */
-html.lg-on.mobile .toast:not(.static):not(#_) { --g-b: 22px; --g-t: rgba(30,30,36,.74); }
-:root[data-theme="light"].lg-on.mobile .toast:not(.static):not(#_) { --g-t: rgba(250,250,252,.8); }
-html.lg-on.mobile #spotlight .sp-box:not(#_) { --g-b: 26px; --g-t: rgba(28,28,34,.62); }
-:root[data-theme="light"].lg-on.mobile #spotlight .sp-box:not(#_) { --g-t: rgba(250,250,252,.8); }
+html.lg-on.mobile .toast:not(.static):not(#_) { --g-b: 22px !important; --g-t: rgba(30,30,36,.74) !important; }
+:root[data-theme="light"].lg-on.mobile .toast:not(.static):not(#_) { --g-t: rgba(250,250,252,.8) !important; }
+html.lg-on.mobile #spotlight .sp-box:not(#_) { --g-b: 26px !important; --g-t: rgba(28,28,34,.62) !important; }
+:root[data-theme="light"].lg-on.mobile #spotlight .sp-box:not(#_) { --g-t: rgba(250,250,252,.8) !important; }
 .mobile .nc-widgets { grid-template-columns: 1fr 1fr; }
 .mobile #toasts { left: 8px; right: 8px; top: calc(var(--mtop) + 34px); align-items: center; }
 .mobile .toast { width: 100%; max-width: 460px; border-radius: 22px; transform: translateY(-140px); }
@@ -172,7 +172,7 @@ html.lg-on.mobile #spotlight .sp-box:not(#_) { --g-b: 26px; --g-t: rgba(28,28,34
 .mobile .ck.zero { aspect-ratio: auto; border-radius: 100px; }
 .mobile .calc-keys { gap: 14px; }
 .mobile .wx { padding-top: 14px; } .mobile .wx-top { position: static; margin-bottom: 10px; } .mobile .wx-search { flex: 1; }
-.mobile .term { font-size: 12px; }
+.mobile .tm-tab { min-width: 70px; }
 .mobile .cm-row { padding: 0 22px; } .mobile .cm-body .cm-top { padding-top: 6px; }
 .mobile .ttt-grid { grid-template-columns: repeat(3, 28vw); grid-template-rows: repeat(3, 28vw); }
 .mobile .rm { padding: 14px 16px; }

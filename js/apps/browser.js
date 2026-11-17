@@ -2,6 +2,8 @@
 (function () {
   'use strict';
   const { h, esc } = PatOS;
+  // 4.3: Cloud Chrome was removed; forget its password and switches on this device (and so in Sync)
+  try { ['cloudKey', 'cloudOn', 'cloudSound'].forEach((k) => { if (PatOS.store.get(k, null) != null) PatOS.store.remove(k); }); } catch (e) {}
   const T = (s) => PatOS.t(s);
   const BLOCKED = ['youtube.com', 'mail.google.com', 'docs.google.com', 'drive.google.com', 'classroom.google.com', 'meet.google.com', 'calendar.google.com', 'accounts.google.com',
     'facebook.com', 'instagram.com', 'twitter.com', 'x.com', 'github.com', 'reddit.com', 'amazon.', 'netflix.com', 'tiktok.com', 'discord.com', 'chatgpt.com', 'openai.com', 'claude.ai',
@@ -145,12 +147,7 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
       bOut.onclick = () => { if (!cur) return; const w = openAppWindow(cur.url); if (!w) PatOS.openExternal(cur.url); };
       const bRead = h('button', { class: 'pb-read', title: T('Reader view'), 'aria-label': T('Reader view'), html: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h6a2 2 0 0 1 2 2V19a1.5 1.5 0 0 0-1.5-1.5H4zM20 5.5h-6a2 2 0 0 0-2 2V19a1.5 1.5 0 0 1 1.5-1.5H20z"/></svg>' });
       bRead.onclick = () => { const r = cur && cur.pane.querySelector('.br-reader'); if (r) r.remove(); else readerView(); };
-      const bKb = h('button', { class: 'pb-kbbtn', title: T('Keyboard'), 'aria-label': T('Keyboard'), html: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M7 14h10"/></svg>' });
-      bKb.onclick = () => cloudKeyboard();
-      const SND = (on) => '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/>' + (on ? '<path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>' : '<path d="m16 9.5 5 5m0-5-5 5"/>') + '</svg>';
-      const bSnd = h('button', { class: 'pb-kbbtn pb-snd' });
-      bSnd.onclick = () => { PatOS.store.set('cloudSound', PatOS.store.get('cloudSound', true) === false); if (PatOS.store.get('cloudSound', true) === false) soundOff(); else soundOn(); syncUI(); };
-      const omniWrap = h('div', { class: 'br-omniwrap pb-omni' }, lockIc, omni, zoomTag, bSnd, bKb, bRead, bOut, bKey, bStar, sugg);
+      const omniWrap = h('div', { class: 'br-omniwrap pb-omni' }, lockIc, omni, zoomTag, bRead, bOut, bKey, bStar, sugg);
       const bPw = h('button', { class: 'tbtn br-pwbtn', title: T('Passwords'), html: ic('key') });
       const bMenu = h('button', { class: 'tbtn', title: T('Menu'), html: ic('more') });
       const nav = h('div', { class: 'br-nav pb-nav' }, bBack, bFwd, bReload, bHome, omniWrap, bPw, bMenu);
@@ -199,10 +196,8 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
         if (html) loadHTML(t, html, title); else navigate(url || 'patos://newtab', t);
         return t;
       }
-      function cloudClose(t) { const c = t.cloud; t.cloud = null; if (t.ro) { t.ro.disconnect(); t.ro = null; } t.cloudEl = null; if (c) { try { c.es && c.es.close(); } catch (e) {} if (c.live) cloudPost('/api/cloud/cmd', { id: c.id, cmd: 'close' }).catch(() => {}); } }
       function closeTab(t) {
         const i = tabs.indexOf(t); if (i < 0) return;
-        cloudClose(t);
         if (t.url !== 'patos://newtab' && !t.url.startsWith('patos://file')) { closed.push({ url: t.url, at: i }); if (closed.length > 20) closed.shift(); }
         if (t.web) { webTabs--; t.web = false; }
         tabs.splice(i, 1); t.pane.remove();
@@ -214,10 +209,6 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
       function reopen() { const c = closed.pop(); if (c) newTab(c.url, null, null, false, c.at); }
       function select(t) {
         cur = t; tabs.forEach((x) => { x.tabEl.classList.toggle('on', x === t); x.pane.style.display = x === t ? '' : 'none'; });
-        // Cloud Chrome: only the tab in front stays connected (the server stops drawing the others, and parks them after a minute
-        // to save memory); coming back reconnects it, or opens its page again if it was parked
-        tabs.forEach((x) => { if (x !== t && x.cloud && x.cloud.live && x.cloud.es && !x.cloud.detached) { x.cloud.es.close(); x.cloud.detached = true; } });
-        if (t.cloud && t.cloud.detached) { const id = t.cloud.id; cloudAttach(t, id); t.cloud.reattach = true; }
         syncUI(); checkLogin();
       }
       function syncUI() {
@@ -228,9 +219,6 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
         lockIc.classList.toggle('warn', !secure && !internal);
         lockIc.classList.toggle('via', !!cur.proxied); bOut.style.display = cur.proxied ? '' : 'none'; bRead.style.display = cur.proxied ? '' : 'none'; lockIc.title = cur.proxied ? T('This site blocks being shown in apps, so PatOS shows it here. Logins may not work.') : '';
         bBack.disabled = cur.idx <= 0; bFwd.disabled = cur.idx >= cur.hist.length - 1;
-        if (cur.cloud) { bBack.disabled = !cur.cloud.back; bFwd.disabled = !cur.cloud.fwd; bOut.style.display = ''; bRead.style.display = 'none'; lockIc.classList.add('via'); lockIc.title = T('Running in Cloud Chrome, a real Chrome on your PatOS server'); }
-        bKb.style.display = cur.cloud && PatOS.isMobile ? '' : 'none';
-        { const on = PatOS.store.get('cloudSound', true) !== false; bSnd.style.display = cur.cloud && cloud.sound ? '' : 'none'; bSnd.innerHTML = SND(on); bSnd.title = T(on ? 'Mute Cloud Chrome' : 'Turn on Cloud Chrome’s sound'); bSnd.setAttribute('aria-label', bSnd.title); }
         const starred = bookmarks.some((b) => b.u === cur.url); bStar.classList.toggle('on', starred); bStar.style.display = internal ? 'none' : '';
         const site = siteOf(cur); const n = site && !PatOS.passwords.locked ? PatOS.passwords.forSite(site).length : 0;
         bKey.style.display = n ? '' : 'none'; bKey.dataset.n = n;
@@ -259,8 +247,7 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
         // with the proxy, a search stays in Patoogle: Bing's results through PatOS (Google's results page doesn't work through a
         // server), every result opening right here. "Search on Google instead" still opens Google in the browser
         const proxySearch = !!(gq && !noHist && useProxy());
-        if (proxySearch && cloudReady()) { input = (engine() === 'bing' ? bingURL(gq) : 'https://www.google.com/search?q=' + encodeURIComponent(gq) + '&hl=' + glang()); gq = null; }
-        else if (proxySearch) { input = bingURL(gq); gq = null; }
+        if (proxySearch) { input = bingURL(gq); gq = null; }
         if (gq && !noHist) {
           const H = PatOS.store.get('browserHistory', []); H.unshift({ u: 'https://www.google.com/search?q=' + encodeURIComponent(gq), t: Date.now(), title: gq }); PatOS.store.set('browserHistory', H.slice(0, 300));
           PatOS.openExternal(engine() === 'bing' ? bingURL(gq) : 'https://www.google.com/search?q=' + encodeURIComponent(gq) + '&hl=' + glang());
@@ -273,8 +260,6 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
         if (/^https?:/.test(url)) { const H = PatOS.store.get('browserHistory', []); if (!H[0] || H[0].u !== url) { H.unshift({ u: url, t: Date.now(), title: host(url) }); PatOS.store.set('browserHistory', H.slice(0, 300)); } }
         if (t.web) { webTabs--; t.web = false; }
         if (/^https?:/.test(url) && !isBlocked(url)) { webTabs++; t.web = true; }
-        const toCloud = /^https?:/.test(url) && cloudReady() && !t.noCloud;
-        if (t.cloud && !toCloud) cloudClose(t);
         t.url = url; t.pane.innerHTML = ''; t.loading = false; t.frame = null; t.proxied = false;
         if (url === 'patos://newtab') { t.title = T('New Tab'); t.pane.appendChild(newTabPage()); }
         else if (url.startsWith('patos://history')) { t.title = T('History'); t.pane.appendChild(historyPage()); }
@@ -285,7 +270,6 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
           if (t.web) { webTabs--; t.web = false; }
           t.title = host(url); t.pane.appendChild(PatOS.offlineCard(() => { if (t.url === url) navigate(url, t, true); }, { body: 'This site needs the internet. It will load when you’re back online.' }));
         }
-        else if (toCloud) { t.title = host(url); viaCloud(url.replace(/([?&])igu=1(&|$)/, (m, a, b) => (b ? a : '')), t); }
         else if (isBlocked(url)) { t.title = host(url); if (useProxy() && !ownWindow(url)) viaProxy(url, t); else { t.pane.appendChild(blockedPage(url)); autoOpen(url, t); } }
         else {
           const gq = isGoogleFrame(url) ? new URL(url).searchParams.get('q') : null;
@@ -420,14 +404,7 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
         q.addEventListener('keydown', (e) => { if (e.key === 'Enter' && q.value.trim()) navigate(q.value); });
         q.addEventListener('input', () => { omni.value = q.value; showSugg(q); });
         const ENG = { google: 'Google', cse: 'Google', patoogle: 'Patoogle', bing: 'Bing' };
-        const engineRow = h('div', { class: 'nt-engine' }, h('span', {}, cloudReady() ? T('Searching with') + ' ' + ENG[engine()] + ' · Cloud Chrome' : useProxy() ? T('Searches open right here, with results from Bing') : T('Searching with') + ' ' + ENG[engine()]), h('button', { class: 'pg-link', onclick: () => navigate('patos://google-setup') }, T('Change')));
-        // Cloud Chrome, from the main page: off, one click asks for the password; on, it says so (turn off, change the password)
-        const cloudOn = () => !!cloudKey() && PatOS.store.get('cloudOn', true) !== false;
-        const cloudBtn = PatOS.sandboxed ? null : h('button', { class: 'nt-cloud' + (cloudOn() ? ' on' : ''), onclick: (e) => {
-          if (!cloudOn()) return void cloudSetup();
-          const r = e.currentTarget.getBoundingClientRect();
-          PatOS.menu([{ label: T('Turn off Cloud Chrome'), action: () => { PatOS.store.set('cloudOn', false); OF.toast(win, T('Cloud Chrome is off')); navigate('patos://newtab'); } }, { label: T('Change the password'), action: cloudSetup }], r.left, r.bottom + 6);
-        } }, h('span', { html: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 9.1 4.5 4.5 0 0 0 7 18z"/></svg>' }), h('span', {}, 'Cloud Chrome'), h('small', {}, T(cloudOn() ? 'On' : 'Off')));
+        const engineRow = h('div', { class: 'nt-engine' }, h('span', {}, useProxy() ? T('Searches open right here, with results from Bing') : T('Searching with') + ' ' + ENG[engine()]), h('button', { class: 'pg-link', onclick: () => navigate('patos://google-setup') }, T('Change')));
         const grid = h('div', { class: 'nt-grid' });
         const list = shortcuts();
         list.forEach((s, i) => {
@@ -444,7 +421,7 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
         return h('div', { class: 'nt-page pb-nt' },
           h('div', { class: 'nt-logo' }, 'Patoogle'),
           h('div', { class: 'nt-greet' }, greet + ', ' + PatOS.settings.userName),
-          h('div', { class: 'pb-ntsearch' }, q), engineRow, cloudBtn, grid,
+          h('div', { class: 'pb-ntsearch' }, q), engineRow, grid,
           recent.length ? h('div', { class: 'pb-recent' }, h('b', {}, T('Continue where you left off')), ...recent.map((r) => h('button', { onclick: () => navigate(r.u) }, favicon(r.u) ? h('img', { src: favicon(r.u), alt: '' }) : null, h('span', {}, host(r.u))))) : null,
           h('div', { class: 'nt-tip' }, ''));
       }
@@ -467,291 +444,6 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
         };
         q.oninput = draw; draw();
         return h('div', { class: 'pb-history' }, h('div', { class: 'pb-hhead' }, h('h1', {}, T('History')), q, h('button', { class: 'btn danger', onclick: async () => { if (await PatOS.confirmBox(T('Clear browsing history?'), '', { danger: true, ok: T('Clear'), icon: 'browser' })) { PatOS.store.set('browserHistory', []); draw(); } } }, T('Clear browsing data'))), box);
-      }
-      /* ---------- Cloud Chrome: a real Chrome on the PatOS server, shown live in the tab (cloud-browser.js) ----------
-         When the server has it and this device has its key, every web page opens there: Patoogle shows its picture and sends
-         your clicks, scrolling and typing. Everything works as in Chrome, because it is Chrome. */
-      const cloud = { base: null, avail: false, ready: false };
-      const cloudKey = () => String(PatOS.store.get('cloudKey', '') || '');
-      const cloudReady = () => cloud.ready && PatOS.store.get('cloudOn', true) !== false && !!cloudKey() && !PatOS.sandboxed;
-      async function cloudCheck() {
-        if (PatOS.sandboxed || !PatOS.server) return false;
-        const base = await PatOS.server(); if (!base) { cloud.ready = false; return false; }
-        cloud.base = base;
-        try { const j = await (await fetch(base + '/api/cloud/status', { cache: 'no-store' })).json(); cloud.avail = !!j.available; cloud.sound = !!j.sound; } catch (e) { cloud.avail = false; }
-        cloud.ready = cloud.avail;
-        return cloudReady();
-      }
-      async function cloudPost(path, body) {
-        const r = await fetch(cloud.base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-cloud-key': cloudKey() }, body: JSON.stringify(body || {}) });
-        const j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(j.error || 'HTTP ' + r.status); e.status = r.status; throw e; } return j;
-      }
-      const cloudCmd = (t, cmd, extra) => (t.cloud ? cloudPost('/api/cloud/cmd', Object.assign({ id: t.cloud.id, cmd }, extra || {})) : Promise.reject(new Error('no tab')));
-      // (layout size, not the size on screen: a window still zooming open would give Chrome a smaller page, shown stretched)
-      /* sound: one MP3 stream of Cloud Chrome (all its tabs), started by your first click or key in a page (browsers only play
-         sound after you touch the page), kept close to live, muted with the speaker button */
-      const cAudio = new Audio(); cAudio.preload = 'none';
-      const soundWanted = () => cloud.sound && PatOS.store.get('cloudSound', true) !== false && tabs.some((x) => x.cloud && x.cloud.live);
-      function soundOn() {
-        if (!soundWanted()) { if (cAudio.src) { cAudio.pause(); cAudio.removeAttribute('src'); cAudio.load(); } return; }
-        if (cAudio.src && !cAudio.paused && !cAudio.error) return;
-        cAudio.src = cloud.base + '/api/cloud/audio?key=' + encodeURIComponent(cloudKey()) + '&r=' + Date.now();
-        cAudio.play().catch(() => {});
-      }
-      const soundOff = () => { cAudio.pause(); cAudio.removeAttribute('src'); try { cAudio.load(); } catch (e) {} };
-      // a live stream that falls behind (the browser buffers it) jumps back to now
-      const lagT = setInterval(() => { try { if (cAudio.src && !cAudio.paused && cAudio.buffered.length) { const end = cAudio.buffered.end(cAudio.buffered.length - 1); if (end - cAudio.currentTime > 0.8) cAudio.currentTime = end - 0.25; } } catch (e) {} }, 1000);
-      win.on('closed', () => { clearInterval(lagT); soundOff(); });
-      cAudio.addEventListener('error', () => { setTimeout(() => { if (soundWanted() && cAudio.error) cAudio.removeAttribute('src'); }, 500); });
-      // files: what a page asks for (a file box) or what you drop on it go up to Cloud Chrome first
-      async function cloudUpload(t, files, note) {
-        let i = 0;
-        for (const f of files) {
-          i++; if (note) note.textContent = T('Sending') + ' ' + f.name + (files.length > 1 ? ' (' + i + '/' + files.length + ')' : '') + '…';
-          const r = await fetch(cloud.base + '/api/cloud/upload?id=' + encodeURIComponent(t.cloud.id) + '&name=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'x-cloud-key': cloudKey() }, body: f });
-          if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || 'HTTP ' + r.status); }
-        }
-      }
-      function fileSheet(t, multiple) {
-        const old = t.cloudEl.querySelector('.br-cloudfile'); if (old) old.remove();
-        const input = h('input', { type: 'file', multiple: !!multiple, style: { display: 'none' } });
-        const note = h('p', {}, T('Choose a file on this device: it is sent to the page in Cloud Chrome.'));
-        const close = () => sheet.remove();
-        const sheet = h('div', { class: 'br-cloudfile' }, h('div', {}, h('b', {}, T('This page wants a file')), note,
-          h('div', { class: 'bb-btns' }, h('button', { class: 'btn primary', onclick: () => input.click() }, T('Choose…')), h('button', { class: 'btn', onclick: () => { cloudCmd(t, 'nofiles').catch(() => {}); close(); } }, T('Cancel')))), input);
-        input.onchange = async () => {
-          const files = [...input.files]; if (!files.length) return;
-          try { await cloudUpload(t, files, note); await cloudCmd(t, 'files'); close(); }
-          catch (e) { note.textContent = T('That didn’t work') + ': ' + e.message; }
-        };
-        t.cloudEl.appendChild(sheet);
-        try { input.click(); } catch (e) {} // (right after your click, the picker can open at once; otherwise the button opens it)
-      }
-      async function cloudDownload(t, d) {
-        try {
-          const r = await fetch(cloud.base + '/api/cloud/download?guid=' + encodeURIComponent(d.guid) + '&key=' + encodeURIComponent(cloudKey())); if (!r.ok) throw new Error('HTTP ' + r.status);
-          const blob = await r.blob();
-          if (!PatOS.fs.exists('/Downloads')) PatOS.fs.mkdir('/Downloads');
-          const path = '/Downloads/' + PatOS.fs.uniqueName('/Downloads', d.name || 'download');
-          await PatOS.fs.writeBlob(path, blob);
-          PatOS.notify({ title: T('Downloaded'), body: PatOS.fs.basename(path), icon: 'browser', onClick: () => PatOS.openFile(path) });
-        } catch (e) { PatOS.notify({ title: T('The download didn’t work'), body: d.name + (e.message ? ': ' + e.message : ''), icon: 'browser' }); }
-      }
-      function paneSize(t) { const e = t.pane.offsetWidth ? t.pane : view; return { w: Math.max(320, Math.round(e.offsetWidth || 1100)), h: Math.max(320, Math.round(e.offsetHeight || 700)) }; }
-      // open (or reuse) this tab's Chrome page at an address
-      function viaCloud(url, t) {
-        t.proxied = false; t.loading = true;
-        // (navigate() emptied the tab: the same view goes back in, and Chrome goes to the new address)
-        if (t.cloud && t.cloud.live) { cloudView(t); cloudCmd(t, 'navigate', { url }).catch((e) => cloudLost(t, e)); if (t === cur) syncUI(); return; }
-        const mine = ++t.gen; const sz = paneSize(t);
-        cloudView(t);
-        cloudPost('/api/cloud/open', { url, w: sz.w, h: sz.h, mobile: !!PatOS.isMobile }).then((j) => { if (t.gen !== mine) { cloudPost('/api/cloud/cmd', { id: j.id, cmd: 'close' }).catch(() => {}); return; } cloudAttach(t, j.id); })
-          .catch((e) => cloudFailed(t, url, e));
-      }
-      // the view: the picture, and a hidden box that takes typing (the phone's keyboard comes up for it)
-      function cloudView(t) {
-        if (t.cloudEl) { if (!t.cloudEl.isConnected) { t.pane.innerHTML = ''; t.frame = null; t.pane.appendChild(t.cloudEl); } return; }
-        t.pane.innerHTML = ''; t.frame = null;
-        const cv = h('canvas', { class: 'br-cloudcv', tabindex: '0', 'aria-label': T('Web page') });
-        const kb = h('textarea', { class: 'br-cloudkb', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', 'aria-hidden': 'true' });
-        const wake = h('div', { class: 'br-cloudwake', hidden: true }, h('div', {}, h('b', {}, T('Cloud Chrome went to sleep')), h('p', {}, T('It stops when nobody uses it, to save your server. Click to wake it up.')), h('button', { class: 'btn primary', onclick: () => { wake.hidden = true; t.cloud = null; viaCloud(t.url, t); } }, T('Wake it up'))));
-        const box = h('div', { class: 'br-cloud' }, cv, kb, wake, h('div', { class: 'pb-load' }));
-        t.cloudEl = box; t.cv = cv; t.kb = kb; t.wake = wake; t.pane.appendChild(box);
-        cloudInput(t);
-        if (!t.ro) { t.ro = new ResizeObserver(PatOS.debounce(() => { if (!t.cloud || !t.cloud.live || !t.pane.offsetWidth) return; const sz = paneSize(t); if (Math.abs(sz.w - t.cloud.w) > 4 || Math.abs(sz.h - t.cloud.h) > 4) { t.cloud.w = sz.w; t.cloud.h = sz.h; cloudCmd(t, 'resize', { w: sz.w, h: sz.h, mobile: !!PatOS.isMobile }).catch(() => {}); } }, 300)); t.ro.observe(t.pane); }
-      }
-      /* the live connection to a Cloud Chrome tab: a WebSocket (one connection both ways: pictures in, clicks and keys out at
-         once, never waiting behind other requests), or, if a network blocks WebSockets, a one-way stream plus a request per
-         batch of input. Both give the same events to the same listeners. */
-      function cloudChannel(id, onFrameBlob) {
-        const L = {}; let ws = null, es = null, opened = false, gaveUp = false;
-        const chan = { readyState: 0, onerror: null,
-          addEventListener(n, fn) { (L[n] = L[n] || []).push(fn); if (es) es.addEventListener(n, fn); },
-          close() { gaveUp = true; try { ws && ws.close(); } catch (e) {} try { es && es.close(); } catch (e) {} chan.readyState = 2; },
-          ws: () => (ws && ws.readyState === 1 ? ws : null) };
-        const fire = (n, data) => (L[n] || []).forEach((fn) => { try { fn({ data: JSON.stringify(data) }); } catch (e) {} });
-        const toStream = () => {
-          if (gaveUp || es) return; ws = null;
-          es = new EventSource(cloud.base + '/api/cloud/stream?id=' + encodeURIComponent(id) + '&key=' + encodeURIComponent(cloudKey()));
-          Object.keys(L).forEach((n) => L[n].forEach((fn) => es.addEventListener(n, fn)));
-          es.onerror = () => { chan.readyState = es.readyState; if (es.readyState === 2 && chan.onerror) chan.onerror(); };
-        };
-        try {
-          ws = new WebSocket(cloud.base.replace(/^http/, 'ws') + '/api/cloud/ws?id=' + encodeURIComponent(id) + '&key=' + encodeURIComponent(cloudKey()));
-          ws.binaryType = 'blob';
-          ws.onopen = () => { opened = true; chan.readyState = 1; };
-          ws.onmessage = (e) => { if (typeof e.data !== 'string') { onFrameBlob(e.data); return; } let m; try { m = JSON.parse(e.data); } catch (x) { return; } fire(m.e, m.d); };
-          ws.onerror = () => {};
-          ws.onclose = () => { if (gaveUp) return; if (!opened) toStream(); else { chan.readyState = 2; if (chan.onerror) chan.onerror(); } };
-          setTimeout(() => { if (!opened && ws && ws.readyState !== 1) { try { ws.close(); } catch (e) {} toStream(); } }, 4000);
-        } catch (e) { toStream(); }
-        return chan;
-      }
-      function cloudAttach(t, id) {
-        if (t.cloud && t.cloud.es) t.cloud.es.close();
-        const sz = paneSize(t); t.cloud = { id, live: true, w: sz.w, h: sz.h, back: false, fwd: false };
-        cloudView(t);
-        const ctx = t.cv.getContext('2d'); let pending = null, drawing = false;
-        // a picture as an image (WebSocket): decoded off the main thread, drawn as it comes; a newer one replaces one not drawn yet
-        let blobNext = null, blobBusy = false;
-        const drawBlob = async () => {
-          if (!blobNext) { blobBusy = false; return; } blobBusy = true; const b = blobNext; blobNext = null;
-          try { const bmp = await createImageBitmap(b); if (t.cv.width !== bmp.width || t.cv.height !== bmp.height) { t.cv.width = bmp.width; t.cv.height = bmp.height; } ctx.drawImage(bmp, 0, 0); bmp.close && bmp.close(); framed(); } catch (e) {}
-          drawBlob();
-        };
-        const es = cloudChannel(id, (blob) => { blobNext = blob; if (!blobBusy) drawBlob(); });
-        t.cloud.es = es;
-        // a new picture: the page as it is now (the instant scroll shift, if any, is no longer needed)
-        const framed = () => { if (t.cloud) t.cloud.reattach = false; t.cv.dataset.frames = (+t.cv.dataset.frames || 0) + 1; if (t.shift) { t.shift = null; t.cv.style.transition = 'none'; t.cv.style.transform = ''; } t.loadingFirst = false; const l = t.cloudEl && t.cloudEl.querySelector('.pb-load'); if (l && !t.loading) l.remove(); };
-        const draw = () => { if (!pending) { drawing = false; return; } const f = pending; pending = null; const img = new Image(); img.onload = () => { if (t.cv.width !== f.w || t.cv.height !== f.h) { t.cv.width = f.w; t.cv.height = f.h; } ctx.drawImage(img, 0, 0, f.w, f.h); framed(); draw(); }; img.onerror = draw; img.src = 'data:image/jpeg;base64,' + f.d; };
-        es.addEventListener('frame', (e) => { pending = JSON.parse(e.data); if (!drawing) { drawing = true; draw(); } t.loadingFirst = false; const l = t.cloudEl.querySelector('.pb-load'); if (l && !t.loading) l.remove(); });
-        es.addEventListener('nav', (e) => {
-          const d = JSON.parse(e.data); if (!d.url || d.url === 'about:blank') return;
-          t.cloud.back = !!d.back; t.cloud.fwd = !!d.fwd;
-          // Google's robot check ("unusual traffic"): Google sends it to server addresses like Cloud Chrome's again and again. A
-          // search goes to Bing instead (it doesn't do that); anything else is offered in your own browser, where Google knows you
-          if (/^https:\/\/(www\.)?google\.[a-z.]+\/sorry\//i.test(d.url) && Date.now() - (t.sorryAt || 0) > 4000) {
-            t.sorryAt = Date.now(); let asked = ''; try { asked = new URL(d.url).searchParams.get('continue') || ''; } catch (x) {}
-            let q = null; try { q = asked ? new URL(asked).searchParams.get('q') : null; } catch (x) {}
-            if (q) { OF.toast(win, T('Google keeps asking servers for robot checks, so this search uses Bing')); cloudCmd(t, 'navigate', { url: bingURL(q) }).catch(() => {}); return; }
-            PatOS.notify({ title: T('Google is asking for a robot check'), body: T('Google blocks this server. Tap to open it in your own browser.'), icon: 'browser', onClick: () => { const w = openAppWindow(asked || 'https://www.google.com/'); if (!w) PatOS.openExternal(asked || 'https://www.google.com/'); } });
-          }
-          if (d.url !== t.url) { t.url = d.url; const H = PatOS.store.get('browserHistory', []); if (!H[0] || H[0].u !== d.url) { H.unshift({ u: d.url, t: Date.now(), title: d.title || host(d.url) }); PatOS.store.set('browserHistory', H.slice(0, 300)); } saveSession(); }
-          t.title = (d.title || host(d.url)).slice(0, 200); const H = PatOS.store.get('browserHistory', []); if (H[0] && H[0].u === d.url && d.title && H[0].title !== d.title) { H[0].title = d.title; PatOS.store.set('browserHistory', H); }
-          if (t === cur) syncUI(); else t.tabEl.querySelector('.br-tt').textContent = t.title;
-        });
-        es.addEventListener('loading', (e) => { t.loading = !!JSON.parse(e.data).on; const box = t.cloudEl; if (box) { let l = box.querySelector('.pb-load'); if (t.loading && !l) box.appendChild(h('div', { class: 'pb-load' })); else if (!t.loading && l) { l.classList.add('done'); setTimeout(() => l.remove(), 400); } } if (t === cur) syncUI(); });
-        es.addEventListener('popup', (e) => { const d = JSON.parse(e.data); const nt = newTab('patos://newtab'); cloudAttach(nt, d.id); nt.url = d.url || nt.url; if (nt === cur) syncUI(); });
-        es.addEventListener('dialog', async (e) => {
-          const d = JSON.parse(e.data); let accept = true, text;
-          if (d.type === 'confirm' || d.type === 'beforeunload') accept = await PatOS.confirmBox(host(t.url), d.message || T('Leave this page?'), { icon: 'browser' });
-          else if (d.type === 'prompt') { text = await PatOS.ask(d.message || host(t.url), d.value || '', { icon: 'browser' }); accept = text != null; }
-          else await PatOS.alertBox(host(t.url), d.message, { icon: 'browser' });
-          cloudCmd(t, 'dialog', { accept, text }).catch(() => {});
-        });
-        es.addEventListener('notice', (e) => OF.toast(win, T(JSON.parse(e.data).text)));
-        // where the page's text boxes are, and whether one has the focus (a phone keyboard opens on a tap on one, closes after)
-        es.addEventListener('fields', (e) => { const d = JSON.parse(e.data); t.fields = d.f || []; t.editing = !!d.ed; if (!t.editing && t.kb && document.activeElement === t.kb && PatOS.isMobile) t.kb.blur(); });
-        es.addEventListener('filechooser', (e) => fileSheet(t, JSON.parse(e.data).multiple));
-        es.addEventListener('download', (e) => cloudDownload(t, JSON.parse(e.data)));
-        es.addEventListener('parked', () => { t.cloud.parked = true; cloudLost(t); });
-        es.addEventListener('closed', () => { t.cloud.live = false; es.close(); if (tabs.includes(t)) closeTab(t); });
-        es.addEventListener('gone', () => { soundOff(); cloudLost(t); });
-        es.onerror = () => { if (es.readyState === 2) cloudLost(t); };
-      }
-      // Chrome stopped (nobody used it for a while, or the server restarted): one click (or the next navigation) wakes it
-      function cloudLost(t) { if (!t.cloud) return;
-        if ((t.cloud.reattach || t.cloud.parked) && t === cur && tabs.includes(t)) { try { t.cloud.es && t.cloud.es.close(); } catch (e) {} t.cloud = null; viaCloud(t.url, t); return; } t.cloud.live = false; try { t.cloud.es.close(); } catch (e) {} t.loading = false; if (t.wake) t.wake.hidden = false; if (t === cur) syncUI(); }
-      function cloudFailed(t, url, e) {
-        t.loading = false; t.cloud = null;
-        if (e && e.status === 401) { cloud.ready = false; PatOS.notify({ title: T('Cloud Chrome'), body: T('The Cloud Chrome key on this device is wrong. Set it again in Patoogle’s menu.'), icon: 'browser' }); }
-        else OF.toast(win, T('Cloud Chrome didn’t open') + (e && e.message ? ': ' + e.message : ''));
-        // the page still opens: the way Patoogle opens it without Cloud Chrome
-        t.cloudEl = null; t.noCloud = true; navigate(url, t, true); t.noCloud = false;
-      }
-      function cloudInput(t) {
-        const cv = t.cv, kb = t.kb; const q = []; let flushing = false;
-        // (input goes in order, one batch at a time; t.inputDone() resolves once everything sent so far has reached Chrome)
-        let chain = Promise.resolve();
-        const send = (ev) => { q.push(ev); if (!flushing) { flushing = true; chain = new Promise((res) => requestAnimationFrame(() => { const events = q.splice(0); flushing = false; const w = t.cloud && t.cloud.es && t.cloud.es.ws && t.cloud.es.ws(); if (w && events.length) { try { w.send(JSON.stringify({ events })); } catch (x) {} res(null); return; } res(t.cloud && t.cloud.live && events.length ? cloudPost('/api/cloud/input', { id: t.cloud.id, events }).catch((e) => { if (e.status === 404) cloudLost(t); }) : null); })).then(() => {}); } };
-        t.inputDone = () => chain;
-        const pt = (e) => { const r = cv.getBoundingClientRect(); return { x: Math.round((e.clientX - r.left) * ((t.cloud && t.cloud.w) || cv.width) / r.width), y: Math.round((e.clientY - r.top) * ((t.cloud && t.cloud.h) || cv.height) / r.height) }; };
-        const mods = (e) => ({ alt: e.altKey, ctrl: e.ctrlKey, meta: e.metaKey, shift: e.shiftKey });
-        // (the picture moves at once; the next picture puts it right. If none comes in half a second, it glides back by itself, so
-        // a page that didn't scroll never leaves an empty band)
-        let backT = 0;
-        const shift = (dx, dy) => { const r = cv.getBoundingClientRect(); const k = r.width / (cv.width || r.width); const s2 = t.shift = t.shift || { x: 0, y: 0 }; s2.x = Math.max(-r.width * .25, Math.min(r.width * .25, s2.x + dx * k)); s2.y = Math.max(-r.height * .25, Math.min(r.height * .25, s2.y + dy * k)); cv.style.transition = 'none'; cv.style.transform = 'translate(' + (-s2.x) + 'px,' + (-s2.y) + 'px)'; clearTimeout(backT); backT = setTimeout(() => { if (t.shift) { t.shift = null; cv.style.transition = 'transform .25s ease-out'; cv.style.transform = ''; } }, 500); };
-        let down = null, lastDown = { t: 0, x: 0, y: 0, n: 0 }, lastMove = 0, touchScroll = null;
-        cv.addEventListener('contextmenu', (e) => e.preventDefault());
-        // a tap on a text box of the page opens this device's keyboard (it can only open during the tap itself)
-        const onField = (p) => (t.fields || []).some((r) => p.x >= r[0] - 4 && p.x <= r[0] + r[2] + 4 && p.y >= r[1] - 4 && p.y <= r[1] + r[3] + 4);
-        const openKb = (e, p) => { t.kbAt = Date.now(); const box = t.cloudEl.getBoundingClientRect(); kb.style.left = Math.max(0, e.clientX - box.left) + 'px'; kb.style.top = Math.max(0, e.clientY - box.top) + 'px'; kb.style.bottom = 'auto'; kb.value = ''; kb.focus({ preventScroll: true }); void p; };
-        cv.addEventListener('click', (e) => { if (PatOS.isMobile && onField(pt(e)) && document.activeElement !== kb) openKb(e); });
-        cv.addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
-        cv.addEventListener('drop', async (e) => {
-          const files = e.dataTransfer ? [...e.dataTransfer.files] : []; if (!files.length || !t.cloud || !t.cloud.live) return; e.preventDefault();
-          const p = pt(e); try { await cloudUpload(t, files); await cloudCmd(t, 'drop', p); } catch (x) { OF.toast(win, T('That didn’t work') + ': ' + x.message); }
-        });
-        cv.addEventListener('pointerdown', (e) => {
-          if (!t.cloud || !t.cloud.live) { if (t.wake && !t.wake.hidden) return; }
-          if (!(e.pointerType === 'touch' && document.activeElement === kb)) cv.focus({ preventScroll: true }); soundOn(); const p = pt(e);
-          if (e.pointerType === 'touch') {
-            touchScroll = { x: e.clientX, y: e.clientY, p, moved: false, real: !!PatOS.isMobile, vy: 0, vx: 0, t: Date.now() }; cv.setPointerCapture(e.pointerId);
-            // a phone page gets real touch (taps, presses, its own scrolling); the picture follows the finger right away
-            if (touchScroll.real) send({ t: 'touch', type: 'touchStart', x: p.x, y: p.y });
-            return;
-          }
-          const now = Date.now(); const n = now - lastDown.t < 400 && Math.abs(p.x - lastDown.x) < 6 && Math.abs(p.y - lastDown.y) < 6 ? lastDown.n + 1 : 1; lastDown = { t: now, x: p.x, y: p.y, n };
-          const button = e.button === 2 ? 'right' : e.button === 1 ? 'middle' : 'left'; down = { button, n };
-          cv.setPointerCapture(e.pointerId);
-          send(Object.assign({ t: 'mouse', type: 'mousePressed', x: p.x, y: p.y, button, buttons: 1, count: n }, mods(e)));
-        });
-        cv.addEventListener('pointermove', (e) => {
-          if (touchScroll) {
-            const ts = touchScroll; const dx = e.clientX - ts.x, dy = e.clientY - ts.y;
-            if (!ts.moved && Math.hypot(e.clientX - (ts.x0 = ts.x0 == null ? ts.x : ts.x0), e.clientY - (ts.y0 = ts.y0 == null ? ts.y : ts.y0)) < 10) return;
-            ts.moved = true; ts.x = e.clientX; ts.y = e.clientY; const now = Date.now(), dt = Math.max(1, now - ts.t); ts.vx = dx / dt; ts.vy = dy / dt; ts.t = now;
-            const p = pt(e); const r = cv.getBoundingClientRect(), k = (cv.width || r.width) / r.width;
-            shift(-dx * k, -dy * k);
-            if (ts.real && !ts.cancelled) { ts.cancelled = true; send({ t: 'touch', type: 'touchCancel', x: p.x, y: p.y }); }
-            send({ t: 'wheel', x: p.x, y: p.y, dx: -dx * k, dy: -dy * k });
-            return;
-          }
-          const now = Date.now(); if (!down && now - lastMove < 60) return; lastMove = now;
-          const p = pt(e); send(Object.assign({ t: 'mouse', type: 'mouseMoved', x: p.x, y: p.y, button: down ? down.button : 'none', buttons: down ? 1 : 0 }, mods(e)));
-        });
-        const up = (e) => {
-          if (touchScroll) {
-            const ts = touchScroll; touchScroll = null;
-            if (ts.real && !ts.moved) { send({ t: 'touch', type: e.type === 'pointercancel' ? 'touchCancel' : 'touchEnd', x: ts.p.x, y: ts.p.y }); if (e.type !== 'pointercancel' && onField(ts.p)) openKb(e, ts.p); return; }
-            if (!ts.moved) { send({ t: 'mouse', type: 'mousePressed', x: ts.p.x, y: ts.p.y, button: 'left', buttons: 1, count: 1 }); send({ t: 'mouse', type: 'mouseReleased', x: ts.p.x, y: ts.p.y, button: 'left', count: 1 }); return; }
-            // a flick keeps going a little, like a touchscreen (computer pages scroll with the wheel here)
-            let vy = ts.vy, vx = ts.vx; const r = cv.getBoundingClientRect(), k = (cv.width || r.width) / r.width;
-            const glide = () => { vy *= 0.92; vx *= 0.92; if (Math.abs(vy) + Math.abs(vx) < 0.05 || touchScroll) return; const d = 16; shift(-vx * d * k, -vy * d * k); send({ t: 'wheel', x: ts.p.x, y: ts.p.y, dx: -vx * d * k, dy: -vy * d * k }); requestAnimationFrame(glide); };
-            if (Math.abs(vy) + Math.abs(vx) > 0.3 && Date.now() - ts.t < 80) requestAnimationFrame(glide);
-            return;
-          }
-          if (!down) return; const p = pt(e); send(Object.assign({ t: 'mouse', type: 'mouseReleased', x: p.x, y: p.y, button: down.button, count: down.n }, mods(e))); down = null;
-        };
-        cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-        cv.addEventListener('wheel', (e) => { e.preventDefault(); const k = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 600 : 1; const p = pt(e); if (!e.ctrlKey) shift(e.deltaX * k, e.deltaY * k); send(Object.assign({ t: 'wheel', x: p.x, y: p.y, dx: e.deltaX * k, dy: e.deltaY * k }, mods(e))); }, { passive: false });
-        // keys: Patoogle's own shortcuts stay Patoogle's; copy reads the page's selection into your clipboard; paste types it
-        const ours = (e) => { const k = e.key.toLowerCase(), m = e.ctrlKey || e.metaKey; return (e.altKey && ['arrowleft', 'arrowright', 't', 'd', 'y'].includes(k)) || (m && ['l', 't', 'w', 'f', '=', '+', '-', '0'].includes(k)) || e.key === 'F5'; };
-        const onKey = (e) => {
-          if (e.isComposing) return; soundOn();
-          if (ours(e)) { if (e.key.toLowerCase() === 'f' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); openFind(); } return; }
-          const m = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
-          if (m && k === 'v') return; // (the paste event brings the text)
-          if (m && (k === 'c' || k === 'x')) { t.inputDone().then(() => cloudCmd(t, 'selection')).then((j) => { if (j.text && navigator.clipboard) navigator.clipboard.writeText(j.text).catch(() => {}); }).catch(() => {}); if (k === 'c') { e.preventDefault(); return; } }
-          if (e.target === kb && e.key.length === 1 && !m && !e.altKey) return; // (typed into the phone box: its input event sends it)
-          e.preventDefault();
-          send(Object.assign({ t: 'key', key: e.key, code: e.code, keyCode: e.keyCode }, mods(e)));
-        };
-        cv.addEventListener('keydown', onKey); kb.addEventListener('keydown', onKey);
-        const onPaste = (e) => { const s = e.clipboardData && e.clipboardData.getData('text'); if (s) { e.preventDefault(); send({ t: 'text', text: s }); } };
-        cv.addEventListener('paste', onPaste); kb.addEventListener('paste', onPaste);
-        // (right after a tap opens the keyboard, Chrome needs ~300 ms to put the cursor in the page's box: what is typed in that
-        // moment waits for it, in order, so the first letter isn't lost)
-        let kbQ = Promise.resolve();
-        const later = (ev) => { const ms = Math.max(0, (t.kbAt || 0) + 380 - Date.now()); kbQ = kbQ.then(() => (ms ? new Promise((r) => setTimeout(r, ms)) : null)).then(() => send(ev)); };
-        kb.addEventListener('input', (e) => {
-          if (e.inputType === 'deleteContentBackward') later({ t: 'key', key: 'Backspace', keyCode: 8 });
-          else if (e.inputType === 'insertLineBreak') later({ t: 'key', key: 'Enter', keyCode: 13 });
-          else if (e.data) later({ t: 'text', text: e.data });
-          kb.value = '';
-        });
-      }
-      // the phone has no keyboard until there is a box to type in: this brings it up
-      function cloudKeyboard() { if (cur && cur.kb) { cur.kb.value = ''; cur.kb.focus(); } }
-      async function cloudSetup() {
-        await cloudCheck();
-        if (!cloud.base) return PatOS.alertBox(T('Cloud Chrome'), T('Cloud Chrome needs the PatOS server (open PatOS from its web address).'), { icon: 'browser' });
-        if (!cloud.avail) return PatOS.alertBox(T('Cloud Chrome isn’t set up on the server'), T('On Railway, add CLOUD_BROWSER_KEY (8+ characters) and install Chrome (docs/CLOUD-CHROME.md).'), { icon: 'browser' });
-        const k = await PatOS.ask(T('Enter the password'), '', { icon: 'browser', password: true, ok: T('Turn on') });
-        if (k == null) return;
-        const old = cloudKey(); PatOS.store.set('cloudKey', String(k).trim());
-        try { await cloudPost('/api/cloud/check', {}); PatOS.store.set('cloudOn', true); cloud.ready = true; OF.toast(win, T('Cloud Chrome is on')); if (cur && /^https?:/.test(cur.url)) navigate(cur.url, cur, true); else if (cur && cur.url === 'patos://newtab') navigate('patos://newtab', cur, true); }
-        catch (e) { PatOS.store.set('cloudKey', old); PatOS.alertBox(T('Wrong password'), '', { icon: 'browser' }); }
       }
       /* ---------- through PatOS: sites that refuse to be shown inside other pages, shown anyway (proxy-server.js) ----------
          The PatOS server fetches the page and sends it back with a small script; it runs here in a sandbox with an opaque
@@ -777,13 +469,12 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
       }
       /* ---------- find on page, Reader ---------- */
       let findAt = 0, findN = 0;
-      const findable = () => cur && ((cur.cloud && cur.cloud.live) || (cur.proxied && cur.frame && cur.frame.contentWindow));
+      const findable = () => cur && cur.proxied && cur.frame && cur.frame.contentWindow;
       function openFind() { findBar.hidden = false; fInput.focus(); fInput.select(); if (!findable()) { fCount.textContent = T('Find works on pages shown through PatOS'); } else if (fInput.value) findGo(false, true); }
       function closeFind() { findBar.hidden = true; fCount.textContent = ''; findAt = 0; }
       function findGo(back, from0) {
         if (!findable()) { fCount.textContent = T('Find works on pages shown through PatOS'); return; }
         if (from0) findAt = 0; else findAt = findN ? (findAt + (back ? -1 : 1) + findN) % findN : 0;
-        if (cur.cloud && cur.cloud.live) { const t = cur; cloudCmd(t, 'find', { q: fInput.value, back: !!back, from0: !!from0 }).then((j) => { findN = +j.n || 0; if (t === cur && !findBar.hidden) fCount.textContent = fInput.value ? (findN ? (Math.min(findAt, findN - 1) + 1) + ' / ' + findN : T('No matches')) : ''; fInput.classList.toggle('none', !!fInput.value && !findN); }).catch(() => {}); return; }
         cur.frame.contentWindow.postMessage({ patosFind: fInput.value, back: !!back, from0: !!from0 }, '*');
       }
       fInput.addEventListener('input', () => findGo(false, true));
@@ -965,7 +656,7 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
 
       /* ---------- zoom ---------- */
       function applyZoom(t) { if (t.frame) { t.frame.style.zoom = t.zoom; } const p = t.pane.firstElementChild; if (!t.frame && p) p.style.zoom = t.zoom; }
-      function zoom(d) { if (!cur) return; cur.zoom = d === 0 ? 1 : Math.max(0.3, Math.min(3, Math.round((cur.zoom + d) * 10) / 10)); if (cur.cloud && cur.cloud.live) cloudCmd(cur, 'zoom', { z: cur.zoom }).catch(() => {}); else applyZoom(cur); syncUI(); }
+      function zoom(d) { if (!cur) return; cur.zoom = d === 0 ? 1 : Math.max(0.3, Math.min(3, Math.round((cur.zoom + d) * 10) / 10)); applyZoom(cur); syncUI(); }
       zoomTag.onclick = () => zoom(0);
 
       /* ---------- site info, bookmarks, menu ---------- */
@@ -1005,8 +696,6 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
           { divider: true },
           { label: T('Zoom in'), shortcut: 'Ctrl +', action: () => zoom(0.1) }, { label: T('Zoom out'), shortcut: 'Ctrl -', action: () => zoom(-0.1) }, { label: T('Actual size'), shortcut: 'Ctrl 0', action: () => zoom(0) },
           { divider: true },
-          { label: T('Cloud Chrome…'), action: cloudSetup },
-          ...(cloudKey() ? [{ label: (PatOS.store.get('cloudOn', true) !== false ? '✓ ' : '') + T('Use Cloud Chrome'), action: () => { PatOS.store.set('cloudOn', PatOS.store.get('cloudOn', true) === false); OF.toast(win, T(PatOS.store.get('cloudOn', true) !== false ? 'Cloud Chrome is on' : 'Cloud Chrome is off')); } }] : []),
           { label: T('Search engine…'), action: () => navigate('patos://google-setup') },
           { label: (PatOS.store.get('browserRestore', false) ? '✓ ' : '') + T('Reopen my tabs next time'), action: () => PatOS.store.set('browserRestore', !PatOS.store.get('browserRestore', false)) },
           { label: T('Open in a real browser tab'), disabled: !cur || cur.url.startsWith('patos'), action: () => PatOS.openExternal(cur.url.replace('youtube-nocookie.com/embed/', 'youtube.com/watch?v=').replace('?autoplay=1', '').replace('igu=1&', '').replace('?igu=1', '?')) }
@@ -1038,15 +727,13 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
       }
       function checkLogin() { bar(null); } // nothing is saved or filled on its own: you choose Fill or Copy in the key menu
       const onPw = () => syncUI(); PatOS.on('passwords', onPw);
-      win.on('closed', () => { tabs.forEach(cloudClose); PatOS.off('passwords', onPw); tabs.forEach((t) => { if (t.web) { webTabs--; t.web = false; } }); });
+      win.on('closed', () => { PatOS.off('passwords', onPw); tabs.forEach((t) => { if (t.web) { webTabs--; t.web = false; } }); });
 
-      bBack.onclick = () => { if (cur.cloud && cur.cloud.live) return void cloudCmd(cur, 'back').catch(() => {}); if (cur.idx > 0) { cur.idx--; navigate(cur.hist[cur.idx], cur, true); } };
-      bFwd.onclick = () => { if (cur.cloud && cur.cloud.live) return void cloudCmd(cur, 'forward').catch(() => {}); if (cur.idx < cur.hist.length - 1) { cur.idx++; navigate(cur.hist[cur.idx], cur, true); } };
-      bReload.onclick = () => { if (cur.cloud && cur.cloud.live) return void cloudCmd(cur, 'reload').catch(() => {}); if (cur.url.startsWith('patos://file') && cur.frame) { cur.frame.srcdoc = cur.frame.srcdoc; return; } navigate(cur.url, cur, true); };
+      bBack.onclick = () => { if (cur.idx > 0) { cur.idx--; navigate(cur.hist[cur.idx], cur, true); } };
+      bFwd.onclick = () => { if (cur.idx < cur.hist.length - 1) { cur.idx++; navigate(cur.hist[cur.idx], cur, true); } };
+      bReload.onclick = () => { if (cur.url.startsWith('patos://file') && cur.frame) { cur.frame.srcdoc = cur.frame.srcdoc; return; } navigate(cur.url, cur, true); };
       bHome.onclick = () => navigate('patos://newtab');
       addTab.onclick = () => newTab();
-      win._cloudVia = () => (cur && cur.cloud && cur.cloud.es ? (cur.cloud.es.ws && cur.cloud.es.ws() ? 'websocket' : 'stream') : null);
-      win._cloudId = () => (cur && cur.cloud && cur.cloud.live ? cur.cloud.id : null); // (tests, and the window's own tools)
       win._open = (a) => { if (a.html) newTab(null, a.html, a.title); else if (a.url) { if (cur && cur.url === 'patos://newtab') navigate(a.url); else newTab(a.url); } };
       win.body.addEventListener('keydown', (e) => {
         const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
@@ -1072,9 +759,7 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
       else if (session && session.tabs && session.tabs.length && PatOS.store.get('browserRestore', false)) { restoring = true; session.tabs.forEach((u, i) => newTab(u, null, null, i !== session.active)); if (tabs[session.active]) select(tabs[session.active]); setTimeout(() => { restoring = false; }, 4000); }
       else newTab();
       };
-      // with a Cloud Chrome key, ask the server first (a moment), so the first page already opens in Cloud Chrome
-      if (cloudKey() && !PatOS.sandboxed && !args.html) { let started = false; const go = () => { if (!started) { started = true; startTabs(); } }; cloudCheck().then(go, go); setTimeout(go, 2500); }
-      else { startTabs(); if (!PatOS.sandboxed) cloudCheck().catch(() => {}); }
+      startTabs();
     },
     onArgs(win, args) { win._open && win._open(args); },
     menus(win) {

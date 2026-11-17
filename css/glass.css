@@ -579,11 +579,10 @@ html.lg-on:not(.reduce-transparency) #dock .dock-icon .icon-tile.gi:not(.flat) {
    inside the top edge and color gathering inside the bottom one, the curved reflection across the top and a lifted shadow.
    The Dock, the app switcher, Launchpad's search, the desktop's widgets, notifications, the phone's widgets and the other
    clear surfaces now use exactly the same recipe (they used to be clearer and flatter, the Dock with no reflection at all). */
-html.lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear, .widget, .seg, .mw, .dock-label, .lg, .toast:not(.static), #m-switcher .msw) {
-  --g-t: rgba(18,18,24,.07) !important; --g-s: 1.3 !important; --g-l: 1.04 !important; --g-rim-w: 16px !important;
-}
-:root[data-theme="light"].lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear, .widget, .seg, .mw, .dock-label, .lg),
-html[data-wp-tone="light"].lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear, .widget, .seg, .mw, .dock-label, .lg) { --g-t: rgba(255,255,255,.1) !important; }
+html.lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear, .widget, .seg, .mw, .dock-label, .lg, .toast:not(.static), #m-switcher .msw) { --g-s: 1.3 !important; --g-l: 1.04 !important; --g-rim-w: 16px !important; }
+html.lg-on:not(.lg-tinted) :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear, .widget, .seg, .mw, .dock-label, .lg, .toast:not(.static), #m-switcher .msw) { --g-t: rgba(18,18,24,.07) !important; }
+:root[data-theme="light"].lg-on:not(.lg-tinted) :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear, .widget, .seg, .mw, .dock-label, .lg),
+html[data-wp-tone="light"].lg-on:not(.lg-tinted) :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear, .widget, .seg, .mw, .dock-label, .lg) { --g-t: rgba(255,255,255,.1) !important; }
 html.lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear, .widget, .seg, .mw, .lg) {
   box-shadow: inset 0 1px 0 var(--pg-lip), inset 0 14px 20px -16px var(--pg-pool), inset 0 -14px 20px -16px var(--pg-shade), inset 0 -1px 0 var(--pg-prism), 0 0 0 .5px var(--g-edge), var(--pg-elev2), var(--pg-cast) !important;
 }
@@ -601,7 +600,8 @@ html.lg-on { --pg-lip: transparent !important; --pg-prism: transparent !importan
    depth is in its edge. The lens bends the wallpaper through a wide bevel; inside, the edge is a touch lighter toward the
    light (upper left) and deeper on the far side (lower right), the thickness you see through glass; the light catches only
    the two corners facing and opposite it (a glint, not a ring around it); and the slab casts a soft shadow down and right. */
-html.lg-on #dock, html.lg-on .mh-dock { --g-slab: 1; --g-t: rgba(255,255,255,.012) !important; --g-s: 1.06 !important; --g-l: 1 !important; --g-rim-w: 22px !important; }
+html.lg-on :is(#dock, .mh-dock):not(#_) { --g-slab: 1; --g-s: 1.06 !important; --g-l: 1 !important; --g-rim-w: 22px !important; }
+html.lg-on:not(.lg-tinted) :is(#dock, .mh-dock):not(#_) { --g-t: rgba(255,255,255,.012) !important; }
 html.lg-on #dock, html.lg-on .mh-dock {
   box-shadow:
     inset 12px 12px 18px -14px rgba(255,255,255,.16),

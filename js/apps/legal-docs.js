@@ -110,7 +110,7 @@ PatOS.legalDocs = {
 ],
 [
 "6. Services",
-"Some features use services run by us or by others (accounts, Sync, Messages, push notifications, Shared Spaces, PatOS Live, PatOS Commons, leaderboards, the Patoogle proxy, Cloud Chrome, community apps, YouTube, news, books, weather and maps). Services may change, have limits, be unavailable, or stop. We may limit, suspend or end your access to a service, and remove content, if we believe you broke this Agreement or the law, or to protect people or PatOS. The service notices in Settings › Legal & Regulatory explain what each service does with your data."
+"Some features use services run by us or by others (accounts, Sync, Messages, push notifications, Shared Spaces, PatOS Live, PatOS Commons, leaderboards, the Patoogle proxy, community apps, YouTube, news, books, weather and maps). Services may change, have limits, be unavailable, or stop. We may limit, suspend or end your access to a service, and remove content, if we believe you broke this Agreement or the law, or to protect people or PatOS. The service notices in Settings › Legal & Regulatory explain what each service does with your data."
 ],
 [
 "7. Updates and betas",
@@ -171,7 +171,7 @@ PatOS.legalDocs = {
 ],
 [
 "6. Les services",
-"Certaines fonctions utilisent des services exploités par nous ou par d’autres (comptes, synchronisation, Messages, notifications poussées, Espaces partagés, PatOS Live, PatOS Commons, classements, le proxy de Patoogle, Cloud Chrome, apps de la communauté, YouTube, actualités, livres, météo et cartes). Les services peuvent changer, avoir des limites, être indisponibles ou cesser. Nous pouvons limiter, suspendre ou mettre fin à votre accès à un service, et retirer du contenu, si nous croyons que vous avez enfreint ce Contrat ou la loi, ou pour protéger des personnes ou PatOS. Les avis sur les services dans Réglages › Mentions légales et réglementaires expliquent ce que chaque service fait de vos données."
+"Certaines fonctions utilisent des services exploités par nous ou par d’autres (comptes, synchronisation, Messages, notifications poussées, Espaces partagés, PatOS Live, PatOS Commons, classements, le proxy de Patoogle, apps de la communauté, YouTube, actualités, livres, météo et cartes). Les services peuvent changer, avoir des limites, être indisponibles ou cesser. Nous pouvons limiter, suspendre ou mettre fin à votre accès à un service, et retirer du contenu, si nous croyons que vous avez enfreint ce Contrat ou la loi, ou pour protéger des personnes ou PatOS. Les avis sur les services dans Réglages › Mentions légales et réglementaires expliquent ce que chaque service fait de vos données."
 ],
 [
 "7. Mises à jour et bêtas",
@@ -618,7 +618,7 @@ PatOS.legalDocs = {
 },
 "svc-web": {
 "en": {
-"title": "Patoogle, the Web Proxy & Cloud Chrome",
+"title": "Patoogle and the Web Proxy",
 "body": [
 [
 "Websites you open",
@@ -629,8 +629,8 @@ PatOS.legalDocs = {
 "To show websites inside PatOS, Patoogle can load them through the PatOS server. The server then sees the addresses of the pages you open this way and their content, and uses them only to show the page and to apply its limits. It only visits public websites. Do not sign in to important accounts through the proxy."
 ],
 [
-"Cloud Chrome",
-"For websites the proxy cannot show, Cloud Chrome runs a real Chrome browser on the PatOS server and streams it to you. Everything you do in it (what you type, including passwords, and the pages you open) happens on that server. Files you upload or download pass through it. Do not sign in to bank, email or school accounts in Cloud Chrome. Its tabs are closed after a while without use, and its use is limited per day."
+"Sites that need a sign-in",
+"Websites you sign in to (mail, school, banking and others) open in their own window, straight from the site to your device: the PatOS server does not see what you type there. Cloud Chrome, a browser that used to run on the PatOS server, was removed in PatOS 4.3; its saved sign-ins and cookies were deleted from the server with it, and no copy was kept."
 ],
 [
 "Google apps",
@@ -639,7 +639,7 @@ PatOS.legalDocs = {
 ]
 },
 "fr": {
-"title": "Patoogle, le proxy web et Cloud Chrome",
+"title": "Patoogle et le proxy web",
 "body": [
 [
 "Les sites web que vous ouvrez",
@@ -650,8 +650,8 @@ PatOS.legalDocs = {
 "Pour afficher les sites web dans PatOS, Patoogle peut les charger par le serveur de PatOS. Le serveur voit alors l’adresse et le contenu des pages que vous ouvrez de cette façon, et ne s’en sert que pour afficher la page et appliquer ses limites. Il ne visite que des sites web publics. Ne vous connectez pas à des comptes importants par le proxy."
 ],
 [
-"Cloud Chrome",
-"Pour les sites que le proxy ne peut pas afficher, Cloud Chrome fait fonctionner un vrai navigateur Chrome sur le serveur de PatOS et vous le diffuse. Tout ce que vous y faites (ce que vous tapez, y compris les mots de passe, et les pages que vous ouvrez) se passe sur ce serveur. Les fichiers que vous téléversez ou téléchargez y passent. Ne vous connectez pas à vos comptes bancaires, courriels ou scolaires dans Cloud Chrome. Ses onglets se ferment après un moment sans utilisation, et son utilisation est limitée par jour."
+"Les sites qui demandent une connexion",
+"Les sites où vous vous connectez (courriel, école, banque et autres) s’ouvrent dans leur propre fenêtre, directement du site à votre appareil : le serveur de PatOS ne voit pas ce que vous y tapez. Cloud Chrome, un navigateur qui tournait sur le serveur de PatOS, a été retiré dans PatOS 4.3; ses connexions et témoins enregistrés ont été supprimés du serveur avec lui, et aucune copie n’a été gardée."
 ],
 [
 "Les apps Google",
@@ -897,6 +897,13 @@ PatOS.legalDocs = {
 "license": "MIT",
 "url": "https://github.com/monsieurpit/PitCode",
 "text": "MIT License\n\nCopyright (c) 2026 monsieurpit\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
+},
+{
+"name": "xterm.js (with @xterm/addon-fit)",
+"version": "6.0.0",
+"license": "MIT",
+"url": "https://xtermjs.org",
+"text": "Copyright (c) 2017-2019, The xterm.js authors (https://github.com/xtermjs/xterm.js)\nCopyright (c) 2014-2016, SourceLair Private Company (https://www.sourcelair.com)\nCopyright (c) 2012-2013, Christopher Jeffrey (https://github.com/chjj/)\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in\nall copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\nTHE SOFTWARE.\n"
 },
 {
 "name": "Firebase JavaScript SDK",

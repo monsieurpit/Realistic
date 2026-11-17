@@ -14,7 +14,7 @@ layers:
 | **The service worker** | Keeps each version's files for offline use, decides which version runs, and shows pushes | `sw.js` |
 | **The servers** | Optional helpers. PatOS opens and works without them | `server.js` and its modules on Railway; Firebase (Auth and Firestore) |
 
-The page never depends on a server to start. Servers add accounts, messages, sync, the web proxy, Cloud Chrome, community apps
+The page never depends on a server to start. Servers add accounts, messages, sync, the web proxy, community apps
 and pushes.
 
 ## 2. Start-up, step by step
@@ -128,7 +128,6 @@ Every running app is a process with a PID (`js/process.js`).
 | `admin-server.js` | Releasing a beta (the PatOS account only), freezing it in `releases/` in the same commit | GitHub |
 | `pat-relay.js` | Pat Intelligence: signed-in messages to the owner's Mac (which connects out) and the answers back ([PAT-INTELLIGENCE.md](PAT-INTELLIGENCE.md)) | memory only |
 | `proxy-server.js` | The Patoogle web proxy | none |
-| `cloud-browser.js` | Cloud Chrome | a running Chrome |
 | `yt.js`, `services.js` | YouTube, News, Books | none |
 
 Requests that change something check a Firebase sign-in (verified against Google's keys) or a secret token. Limits are set by

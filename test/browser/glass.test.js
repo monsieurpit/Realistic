@@ -27,7 +27,7 @@ test('the glass is see-through, the Dock bends at its edges, and only titlebars 
   const g = await look(page);
   assert.match(g.cls, /\blg-on\b/); assert.match(g.cls, /\blg-refract\b/, 'Chromium gets the lens');
   assert.match(g.dock, /blur\(0px\)/, 'the Dock is the clear tier (no blur on top: the lens frosts only its edge): ' + g.dock);
-  assert.match(g.dock, /saturate\(1\.25\) brightness\(1\.04\)/, 'the clear tier\'s own look wins over the shared rule: ' + g.dock);
+  assert.match(g.dock, /saturate\(1\.06\) brightness\(1\)/, 'the Dock\'s own look (4.2 beta 8: a clear slab) wins over the shared rule: ' + g.dock);
   assert.match(g.dock, /url\("?#lg-lens-\d+"?\)/, 'the Dock uses a lens made for its size: ' + g.dock);
   const filterOk = await page.evaluate((id) => { const f = document.getElementById(id); return !!(f && f.querySelector('feImage') && f.querySelector('feDisplacementMap')); }, g.lens.replace(/^url\(#|\)$/g, ''));
   assert.ok(filterOk, 'the lens filter exists: ' + g.lens);
@@ -88,9 +88,9 @@ test('every glass surface is a thick pane: Control Center tiles and menus get a 
   // frosted edge's color bleeding (result bleed): it saturates the background's own colors, only where the frost map shows it
   assert.equal(tile.boost, 0, 'no color is boosted or added: the glass is the color of what is behind');
   assert.ok(tile.split === 0 || tile.split === 3, 'red, green and blue, each once: ' + tile.split);
-  assert.equal(tile.shadeStep.filter((x) => x === '.3/.85').length, 1, 'the bevel is shaded in one cheap step (bent × (.85 + .3 × shade)): ' + tile.shadeStep);
-  assert.ok(tile.shadeStep.filter((x) => x !== '.3/.85').every((x) => /^\/1$/.test(x)), 'every other step only adds (the light on the rim, the colors put back together): ' + tile.shadeStep);
-  assert.ok(tile.masks >= 5 && tile.masks <= 6, 'one picture bends, one shades the bevel, one is the light on the rim (and its band, for the rainbow edge), one frosts the edge and one is the light bouncing inside (4.2 beta 7): ' + tile.masks);
+  assert.equal(tile.shadeStep.filter((x) => x === '.3/.85' || x === '.7/.65').length, 1, 'the bevel is shaded in one cheap step (bent × (.85 + .3 × shade), or the slab\'s .65 + .7 × shade): ' + tile.shadeStep);
+  assert.ok(tile.shadeStep.filter((x) => x !== '.3/.85' && x !== '.7/.65').every((x) => /^\/1$/.test(x)), 'every other step only adds (the light on the rim, the colors put back together): ' + tile.shadeStep);
+  assert.ok(tile.masks >= 4 && tile.masks <= 6, '(4.2 beta 8: the slab lens has no rim light, so 4) one picture bends, one shades the bevel, one is the light on the rim (and its band, for the rainbow edge), one frosts the edge and one is the light bouncing inside (4.2 beta 7): ' + tile.masks);
   assert.equal(tile.flood, 'rgb(128,128,128)', 'where the map is missing nothing moves (no flashing bar)');
   // (4.2 beta 7) the only thing on the face is the reflection: one faint radial band, no border; the bevel itself stays clear glass
   assert.ok(tile.after === 'none' || (/^radial-gradient/.test(tile.afterBg) && tile.afterBorder === '0px'), 'with the lens, nothing is painted on the bevel (it stays clear glass): ' + tile.afterBg);

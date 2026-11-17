@@ -14,6 +14,7 @@ oss = [
   {'name': 'pdf.js', 'version': '3.11.174', 'license': 'Apache-2.0', 'url': 'https://mozilla.github.io/pdf.js/', 'text': apache},
   {'name': 'pdf-lib', 'version': '1.17.1', 'license': 'MIT', 'url': 'https://pdf-lib.js.org', 'text': open(R + 'vendor/pdf/pdf-lib.LICENSE.md').read()},
   {'name': 'PitCode', 'version': '', 'license': 'MIT', 'url': 'https://github.com/monsieurpit/PitCode', 'text': open(R + 'vendor/pitcode.LICENSE').read()},
+  {'name': 'xterm.js (with @xterm/addon-fit)', 'version': '6.0.0', 'license': 'MIT', 'url': 'https://xtermjs.org', 'text': open(R + 'vendor/xterm/LICENSE').read()},
   {'name': 'Firebase JavaScript SDK', 'version': '13.2.0', 'license': 'Apache-2.0', 'url': 'https://github.com/firebase/firebase-js-sdk', 'text': 'Copyright Google LLC. Licensed under the Apache License, Version 2.0 (the full text is with pdf.js above).'},
   {'name': 'Pyodide', 'version': '0.26.4', 'license': 'MPL-2.0', 'url': 'https://github.com/pyodide/pyodide', 'text': 'Pyodide is loaded from the jsDelivr network when you first run Python, and is not part of the PatOS files. It is distributed under the Mozilla Public License, Version 2.0: https://www.mozilla.org/MPL/2.0/ . Its source code is available at https://github.com/pyodide/pyodide . Python itself is under the Python Software Foundation License.'}
 ]

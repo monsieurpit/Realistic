@@ -12,7 +12,6 @@ const syncServer = require('./sync-server.js');
 const appsServer = require('./apps-server.js');
 const linkServer = require('./link-server.js');
 const proxyServer = require('./proxy-server.js');
-const cloudBrowser = require('./cloud-browser.js');
 const adminServer = require('./admin-server.js');
 const pushServer = require('./push-server.js');
 const analyticsServer = require('./analytics-server.js');
@@ -28,6 +27,9 @@ const TYPES = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.patapp': 'application/json'
 };
 const versions = updateManager.create({ root: ROOT });
+/* 4.3: Cloud Chrome was removed. Its Chrome profile (sign-ins and cookies of the sites opened in it) is deleted from the data
+   folder the first time this version starts, so nothing of it stays on the server (the legal texts say so). */
+try { const old = path.resolve(process.env.PATOS_DATA || path.join(ROOT, 'data'), 'cloud-chrome'); if (fs.existsSync(old)) { fs.rmSync(old, { recursive: true, force: true }); console.log('PatOS: removed the old Cloud Chrome profile'); } } catch (e) { console.warn('PatOS: could not remove the old Cloud Chrome profile: ' + e.message); }
 const updLog = []; // (see /api/updates/log)
 // one step of the update log: kept in memory (GET /api/updates/log) and written to the server's log (Railway › Deploy Logs)
 function updNote(dev, ev, d) {
@@ -47,7 +49,8 @@ const server = http.createServer((req, res) => {
   if (p.startsWith('/api/sync/')) return syncServer.handle(req, res, new URL(req.url, 'http://x'));
   if (p.startsWith('/api/link/')) return linkServer.handle(req, res, new URL(req.url, 'http://x'));
   if (p.startsWith('/api/apps/')) return appsServer.handle(req, res, new URL(req.url, 'http://x'));
-  if (p.startsWith('/api/cloud/')) return cloudBrowser.handle(req, res, new URL(req.url, 'http://x')).catch(() => { if (!res.headersSent) { res.writeHead(502); res.end(); } }); // Cloud Chrome (cloud-browser.js)
+  // Cloud Chrome was removed in 4.3 (it is gone from the server): older versions still ask, and are told it isn't available
+  if (p.startsWith('/api/cloud/')) { if (p === '/api/cloud/status') return sendJSON(req, res, 200, { available: false, removed: true }); res.writeHead(410, { 'Content-Type': 'application/json' }); return res.end('{"error":"Cloud Chrome was removed from PatOS"}'); }
   if (p === '/api/proxy') return proxyServer.handle(req, res, new URL(req.url, 'http://x')).catch(() => { if (!res.headersSent) { res.writeHead(502); res.end('Proxy error'); } else res.destroy(); }); // Patoogle (proxy-server.js)
   if (p === '/api/analytics' || p.startsWith('/api/analytics/')) return analyticsServer.handle(req, res, new URL(req.url, 'http://x')); // anonymous analytics (analytics-server.js)
   if (p.startsWith('/api/push/')) return pushServer.handle(req, res, new URL(req.url, 'http://x')); // Web Push for Messages (push-server.js)
@@ -93,7 +96,7 @@ const server = http.createServer((req, res) => {
   if (!file) { res.writeHead(404); return res.end('Not found'); }
   sendFile(req, res, file, TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', { Vary: 'Accept-Encoding, Cookie' }).then((ok) => { if (!ok) { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('Not found'); } }).catch(() => { res.writeHead(500); res.end('Server error'); });
 });
-// Cloud Chrome's live connection (WebSocket): pictures out, clicks and keys in
-server.on('upgrade', (req, sock) => { if (String(req.url).startsWith('/api/cloud/ws')) cloudBrowser.upgrade(req, sock); else sock.destroy(); });
+// (no WebSocket upgrades: Cloud Chrome's live connection was removed in 4.3)
+server.on('upgrade', (req, sock) => sock.destroy());
 server.keepAliveTimeout = 65000; server.headersTimeout = 70000;
 server.listen(PORT, () => { console.log('PatOS running on port ' + PORT); try { yt.warm(); } catch (e) {} });

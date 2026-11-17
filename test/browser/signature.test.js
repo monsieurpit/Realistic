@@ -131,7 +131,7 @@ test('light app icons are painted for a white tile (solid colors), and switching
     PatOS.setSetting('theme', 'dark'); PatOS.setSetting('iconStyle', 'dark'); await wait(300); const dark = src();
     PatOS.setSetting('iconStyle', 'light'); await wait(300); const light = src();
     PatOS.setSetting('iconStyle', 'dark'); await wait(300); const back = src();
-    return { changed: dark !== light, back: back === dark, solid: /translate\(0%201\.[26]\)/.test(light) && !/translate\(0%201\.[26]\)/.test(dark) };
+    return { changed: dark !== light, back: back === dark, solid: /mix-blend-mode%3Amultiply/.test(light) && /mix-blend-mode%3Ascreen/.test(dark) }; // (4.2 beta 8 icons: Photos' tinted-glass petals multiply on a white tile, add up on graphite)
   });
   assert.deepEqual(r, { changed: true, back: true, solid: true });
   assert.deepEqual(errors, []); await page.close();
@@ -145,7 +145,7 @@ test('one-color apps get a tile of their own color with a white drawing in Light
     const tile = (app) => document.querySelector('#dock .dock-item[data-app="' + app + '"] .icon-tile');
     const music = tile('music'), photos = tile('photos');
     const out = { musicColored: music.classList.contains('colored'), musicBg: music.style.background, photosColored: photos.classList.contains('colored'),
-      musicWhite: /stop-color%3D%22%23ffffff/.test(music.querySelector('img').src) };
+      musicWhite: /stop-color%3D%22%23fbfbfc/.test(music.querySelector('img').src) }; // (the ceramic white of the 4.2 beta 8 icons)
     PatOS.setSetting('iconStyle', 'auto'); PatOS.setSetting('theme', 'light'); await wait(400);
     out.autoLight = document.documentElement.classList.contains('icons-color') && !document.documentElement.classList.contains('icons-dark');
     PatOS.setSetting('theme', 'dark'); await wait(400);

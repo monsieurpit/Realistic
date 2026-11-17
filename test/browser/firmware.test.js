@@ -14,14 +14,9 @@ test.after(async () => { if (b) await b.close(); if (srv) srv.stop(); });
 
 const term = async (page, cmd) => page.evaluate(async (c) => {
   const w = PatOS.wm.windows.find((x) => x.app.id === 'terminal') || PatOS.launch('terminal');
-  await new Promise((r) => setTimeout(r, 400));
-  const inp = w.el.querySelector('input, textarea'); inp.focus(); inp.value = c;
-  inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-  await new Promise((r) => setTimeout(r, 300));
-  const pw = document.querySelector('.dlg .dlg-in[type=password]');
-  if (pw) { pw.value = 'anything'; document.querySelector('.dlg .btn.primary').click(); }
-  await new Promise((r) => setTimeout(r, 500));
-  return w.el.textContent;
+  await w.terminal.ready;
+  // (sudo's Password: is answered on the line; a panic or a freeze never finishes the command, so it gives up after a moment)
+  return Promise.race([w.terminal.run(c, { input: ['anything'] }), new Promise((r) => setTimeout(() => r(w.terminal.text()), 4000))]);
 }, cmd);
 
 test('/System is there and protected', { skip: skipNoBrowser }, async () => {

@@ -120,9 +120,8 @@ test('programs: an unprotected worker can reach PatOS storage, a locked-down one
 test('programs: the Terminal JavaScript runner is locked down too', { skip: skipNoBrowser }, async () => {
   const page = await b.newPage({ viewport: { width: 1000, height: 700 } }); const errors = await boot(page, srv.base, { fresh: true });
   const out = await page.evaluate(async () => {
-    const wait = (ms) => new Promise((res) => setTimeout(res, ms)); const w = PatOS.launch('terminal'); await wait(300);
-    const input = w.body.querySelector('.term-in'); const term = w.body.querySelector('.term');
-    const run = async (cmd) => { const before = term.querySelectorAll('.term-row').length; input.value = cmd; input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); await wait(900); return [...term.querySelectorAll('.term-row')].slice(before + 1).map((x) => x.textContent).join('\n'); };
+    const w = PatOS.launch('terminal'); await w.terminal.ready;
+    const run = (cmd) => w.terminal.run(cmd);
     return { idb: await run("node -e \"try { indexedDB.open('patos'); console.log('OPEN') } catch (e) { console.log('BLOCKED') }\""), math: await run('node -e "console.log(6 * 7)"'), ver: await run('node --version') };
   });
   assert.equal(out.idb, 'BLOCKED'); assert.equal(out.math, '42'); assert.match(out.ver, /not Node\.js/);

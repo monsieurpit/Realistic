@@ -116,7 +116,7 @@ does **not** protect against. Other documents link here. Current as of **4.1 bet
 | The worker for your code is a barrier, not a virtual machine | Only run code you trust |
 | One main thread | An app that loops forever freezes PatOS (Force Quit can't stop it from inside) |
 | Live voice has no TURN relay | Two very strict networks may not connect |
-| Some sites don't work through the proxy | Cloud Chrome covers more, using a lot of server memory |
+| Some sites don't work through the proxy | They open in their own window (Cloud Chrome, which covered more with a lot of server memory, was removed in 4.3) |
 | A profile is not a lock | Anyone using this PatOS can switch profiles |
 | Client-side scores | Leaderboards limit what can be written, but a determined person can post a score they didn't earn |
 | The legal texts | They describe what PatOS does, but they aren't legal advice |

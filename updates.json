@@ -1,5 +1,30 @@
 [
   {
+    "version": "4.3.0",
+    "beta": 1,
+    "date": "2026-11-17",
+    "title": {
+      "en": "PatOS 4.3: Terminal",
+      "fr": "PatOS 4.3 : Terminal"
+    },
+    "notes": {
+      "en": [
+        "Cloud Chrome is gone: the real Chrome that ran on PatOS's server is removed, so the server uses less memory and starts faster. Patoogle still shows sites through the PatOS proxy, and sites that need a sign-in open in their own window",
+        "A brand-new Terminal: a real terminal (xterm.js) with a real shell, patsh 2, that behaves like bash and zsh: quotes, globs like *.txt, $(…), pipes that stream, redirects, if/for/while/case, functions, scripts (./script.sh, curl … | sh), exit codes, background jobs and Ctrl+C",
+        "Over 100 commands with their real flags: ls -lah, grep -rn, find -exec, sed, awk, sort -k, jq, sha256sum, curl -o, wget and more, each with a man page",
+        "Tabs (Alt+T) and split panes (Alt+D), themes (PatOS Dark and Light, Solarized, Dracula, Nord, Matrix), a Liquid Glass background, and editing like zsh: suggestions from your history, Tab completion, Ctrl+R search, and colors that show if a command exists",
+        "Your PatOS files are your home folder (/Users/you), /tmp lives in memory, and rm still moves things to the Trash"
+      ],
+      "fr": [
+        "Fini Cloud Chrome : le vrai Chrome qui tournait sur le serveur de PatOS est retiré, alors le serveur utilise moins de mémoire et démarre plus vite. Patoogle affiche encore les sites par le proxy de PatOS, et les sites qui demandent une connexion s’ouvrent dans leur propre fenêtre",
+        "Un tout nouveau Terminal : un vrai terminal (xterm.js) avec un vrai shell, patsh 2, qui se comporte comme bash et zsh : guillemets, motifs comme *.txt, $(…), tubes qui coulent en continu, redirections, if/for/while/case, fonctions, scripts (./script.sh, curl … | sh), codes de sortie, tâches en arrière-plan et Ctrl+C",
+        "Plus de 100 commandes avec leurs vraies options : ls -lah, grep -rn, find -exec, sed, awk, sort -k, jq, sha256sum, curl -o, wget et plus, chacune avec sa page man",
+        "Des onglets (Alt+T) et des volets divisés (Alt+D), des thèmes (PatOS sombre et clair, Solarized, Dracula, Nord, Matrix), un fond Liquid Glass, et une édition comme zsh : suggestions tirées de ton historique, complétion avec Tab, recherche Ctrl+R, et des couleurs qui montrent si une commande existe",
+        "Tes fichiers PatOS sont ton dossier personnel (/Users/toi), /tmp vit en mémoire, et rm met encore les choses à la Corbeille"
+      ]
+    }
+  },
+  {
     "version": "4.2.0",
     "date": "2026-11-17",
     "title": {

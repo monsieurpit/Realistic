@@ -85,3 +85,21 @@ test('every response says nosniff, and PatOS pages can only be framed by PatOS i
   const api = await raw('/api/updates');
   assert.equal(api.headers['x-content-type-options'], 'nosniff');
 });
+test('Cloud Chrome is gone (4.3): status says not available to older versions, the rest is 410, and nothing upgrades to a WebSocket', async () => {
+  const st = await fetch(srv.base + '/api/cloud/status'); assert.equal(st.status, 200);
+  const j = await st.json(); assert.equal(j.available, false); assert.equal(j.removed, true);
+  for (const p of ['/api/cloud/open', '/api/cloud/stream?id=x', '/api/cloud/cmd']) assert.equal((await fetch(srv.base + p, { method: p.includes('stream') ? 'GET' : 'POST' })).status, 410, p);
+  const up = await new Promise((res) => { const r = http.request({ host: 'localhost', port: srv.port, path: '/api/cloud/ws?id=x', headers: { Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': 'dGhlIHNhbXBsZSBub25jZQ==' } });
+    r.on('upgrade', () => res('upgraded')); r.on('response', (x) => res('http ' + x.statusCode)); r.on('error', () => res('closed')); r.end(); });
+  assert.equal(up, 'closed');
+  assert.equal(require('fs').existsSync(require('path').join(__dirname, '..', '..', 'cloud-browser.js')), false);
+});
+test('the old Cloud Chrome profile (sign-ins, cookies) is deleted from the data folder when the server starts', async () => {
+  const fs = require('fs'), os = require('os'), path = require('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'patos-cc-')); fs.mkdirSync(path.join(dir, 'cloud-chrome', 'Default'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'cloud-chrome', 'Default', 'Cookies'), 'secret'); fs.mkdirSync(path.join(dir, 'sync')); fs.writeFileSync(path.join(dir, 'sync', 'keep.json'), '{}');
+  const prev = process.env.PATOS_DATA; process.env.PATOS_DATA = dir;
+  const s2 = await startServer(); s2.stop(); if (prev == null) delete process.env.PATOS_DATA; else process.env.PATOS_DATA = prev;
+  assert.equal(fs.existsSync(path.join(dir, 'cloud-chrome')), false, 'the profile is gone');
+  assert.equal(fs.existsSync(path.join(dir, 'sync', 'keep.json')), true, 'other data stays');
+});

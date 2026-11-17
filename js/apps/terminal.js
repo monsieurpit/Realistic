@@ -1,412 +1,399 @@
-/* Terminal — a little shell for the PatOS file system */
+/* Terminal (4.3): a real terminal emulator (xterm.js, vendor/xterm) running patsh 2, PatOS's shell (js/term/shell.js, with
+   its commands in js/term/coreutils.js).
+   - the line editor works like zsh: arrows, Home/End, Ctrl+A/E/K/U/W, Alt+←/→, history (↑/↓, Ctrl+R to search it), grey
+     suggestions from history (→ takes them), Tab completion (commands, files, folders), live colors (a known command is
+     green, an unknown one red), paste of several lines
+   - tabs (Alt+T, Alt+W) and split panes (Alt+D side by side, Alt+Shift+D one above the other, Alt+[ / Alt+] to move),
+     each pane its own shell
+   - themes (View › Theme), font size (Ctrl +/-), cursor style, an optional Liquid Glass background
+   - Ctrl+C stops what runs, Ctrl+D closes an empty shell, Ctrl+L clears; programs that ask (read, sudo's Password:, Python's
+     input()) are answered on the line, with secrets not shown
+   For tests and automation: win.terminal.run(command, { input: [...] }) → its output, win.terminal.complete(text). */
 (function () {
   'use strict';
-  const { h, esc } = PatOS;
-  const LOGO = [
-    '        ____        ',
-    '       / __ \\       ',
-    '      / /_/ /       ',
-    '     / ____/        ',
-    '    /_/  PatOS      '
-  ];
+  const T = (s) => PatOS.t(s);
+  const THEMES = {
+    'patos-dark': { name: 'PatOS Dark', bg: '#1c1c1e', fg: '#e5e5e7', cursor: '#32d74b', sel: 'rgba(10,132,255,.35)', ansi: ['#1c1c1e', '#ff453a', '#32d74b', '#ffd60a', '#0a84ff', '#bf5af2', '#64d2ff', '#d1d1d6', '#636366', '#ff6961', '#4be36a', '#ffe066', '#409cff', '#da8fff', '#70d7ff', '#ffffff'] },
+    'patos-light': { name: 'PatOS Light', bg: '#fbfbfd', fg: '#1d1d1f', cursor: '#0a84ff', sel: 'rgba(10,132,255,.25)', ansi: ['#1d1d1f', '#d70015', '#248a3d', '#a05a00', '#0040dd', '#8944ab', '#0071a4', '#8e8e93', '#636366', '#ff3b30', '#34c759', '#b25000', '#007aff', '#af52de', '#0b94c2', '#3a3a3c'] },
+    'solarized-dark': { name: 'Solarized Dark', bg: '#002b36', fg: '#93a1a1', cursor: '#93a1a1', sel: 'rgba(147,161,161,.25)', ansi: ['#073642', '#dc322f', '#859900', '#b58900', '#268bd2', '#d33682', '#2aa198', '#eee8d5', '#586e75', '#cb4b16', '#93a1a1', '#839496', '#839496', '#6c71c4', '#93a1a1', '#fdf6e3'] },
+    'solarized-light': { name: 'Solarized Light', bg: '#fdf6e3', fg: '#586e75', cursor: '#586e75', sel: 'rgba(88,110,117,.2)', ansi: ['#073642', '#dc322f', '#859900', '#b58900', '#268bd2', '#d33682', '#2aa198', '#eee8d5', '#586e75', '#cb4b16', '#586e75', '#657b83', '#839496', '#6c71c4', '#93a1a1', '#002b36'] },
+    dracula: { name: 'Dracula', bg: '#282a36', fg: '#f8f8f2', cursor: '#f8f8f2', sel: 'rgba(68,71,90,.8)', ansi: ['#21222c', '#ff5555', '#50fa7b', '#f1fa8c', '#bd93f9', '#ff79c6', '#8be9fd', '#f8f8f2', '#6272a4', '#ff6e6e', '#69ff94', '#ffffa5', '#d6acff', '#ff92df', '#a4ffff', '#ffffff'] },
+    nord: { name: 'Nord', bg: '#2e3440', fg: '#d8dee9', cursor: '#d8dee9', sel: 'rgba(67,76,94,.8)', ansi: ['#3b4252', '#bf616a', '#a3be8c', '#ebcb8b', '#81a1c1', '#b48ead', '#88c0d0', '#e5e9f0', '#4c566a', '#bf616a', '#a3be8c', '#ebcb8b', '#81a1c1', '#b48ead', '#8fbcbb', '#eceff4'] },
+    matrix: { name: 'Matrix', bg: '#000000', fg: '#33ff66', cursor: '#33ff66', sel: 'rgba(51,255,102,.25)', ansi: ['#000000', '#ff3355', '#33ff66', '#ccff33', '#33ccff', '#cc66ff', '#33ffcc', '#b8ffcc', '#1a7a33', '#ff6680', '#66ff8c', '#e0ff80', '#80dfff', '#dd99ff', '#80ffe0', '#ffffff'] }
+  };
+  const DEFAULTS = { theme: 'patos-dark', fontSize: 13, cursor: 'block', blink: true, glass: false };
+  const settings = () => Object.assign({}, DEFAULTS, PatOS.store.get('termSettings', {}));
+  const xtermTheme = (s) => { const t = THEMES[s.theme] || THEMES['patos-dark']; const a = t.ansi; const bg = s.glass ? hexA(t.bg, 0.72) : t.bg;
+    return { background: bg, foreground: t.fg, cursor: t.cursor, cursorAccent: t.bg, selectionBackground: t.sel, black: a[0], red: a[1], green: a[2], yellow: a[3], blue: a[4], magenta: a[5], cyan: a[6], white: a[7], brightBlack: a[8], brightRed: a[9], brightGreen: a[10], brightYellow: a[11], brightBlue: a[12], brightMagenta: a[13], brightCyan: a[14], brightWhite: a[15] }; };
+  const hexA = (h, a) => { const n = parseInt(h.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; };
+  // xterm.js, read the first time a Terminal opens (inside the single-file PatOS it is already in the page)
+  let xtermReady = null;
+  function loadXterm() {
+    if (window.Terminal && window.FitAddon) return Promise.resolve();
+    if (!xtermReady) xtermReady = (async () => {
+      const tag = document.querySelector('script[type="patos/term"]');
+      let src = tag && !tag.getAttribute('src') ? tag.textContent : null;
+      if (src == null) { const r = await fetch((tag && tag.getAttribute('src')) || 'vendor/xterm/xterm.js'); if (!r.ok) throw new Error('The terminal could not be loaded.'); src = await r.text(); }
+      const s = document.createElement('script'); s.text = src; document.head.appendChild(s); s.remove();
+      if (!window.Terminal) throw new Error('The terminal could not start.');
+    })().catch((e) => { xtermReady = null; throw e; });
+    return xtermReady;
+  }
+  const strip = (s) => String(s).replace(/\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07|\x1b[78]/g, '');
+  const vlen = (s) => strip(s).length;
+
   PatOS.registerApp({
-    id: 'terminal', name: 'Terminal', icon: 'terminal', single: false, width: 700, height: 440, dark: true, category: 'Utilities', keywords: 'shell command line console bash',
-    launch(win) {
-      const user = PatOS.settings.userName.toLowerCase().replace(/\s+/g, '');
-      let cwd = '/';
-      const hist = PatOS.store.get('termHist', []); let hi = hist.length;
-      const out = h('div', { class: 'term-out' });
-      const prompt = h('span', { class: 'term-prompt' });
-      const input = h('input', { class: 'term-in', spellcheck: 'false', autocomplete: 'off' });
-      const line = h('div', { class: 'term-line' }, prompt, input);
-      const scr = h('div', { class: 'term' }, out, line);
-      win.body.appendChild(scr);
-      scr.addEventListener('click', () => { if (!window.getSelection().toString()) input.focus(); });
-      const pathLabel = () => (cwd === '/' ? '~' : '~' + cwd);
-      const setPrompt = () => { prompt.innerHTML = `<span class="tg">${esc(user)}@patos</span> <span class="tb">${esc(pathLabel())}</span> % `; win.setTitle(user + ' — ' + pathLabel() + ' — zsh'); };
-      let capture = null, stdin = null; // used by pipes and > redirects
-      const print = (html, cls) => {
-        if (capture) { const d = document.createElement('div'); d.innerHTML = html.replace(/<br>/g, '\n'); capture.push(d.textContent); return; }
-        out.appendChild(h('div', { class: 'term-row ' + (cls || ''), html })); scr.scrollTop = scr.scrollHeight;
-      };
-      const text = (s, cls) => { if (capture) { capture.push(String(s)); return; } print(esc(s), cls); };
-      const input2 = (a) => { const f = a.filter((x) => !x.startsWith('-')); if (f.length) { const c = PatOS.fs.read(resolve(f[f.length - 1])); if (c == null) throw new Error(f[f.length - 1] + ': No such file'); return c; } return stdin == null ? '' : stdin; };
-      const flag = (a, f) => a.includes(f);
-            const resolve = (p) => !p ? cwd : p.startsWith('/') || p.startsWith('~') ? PatOS.fs.norm(p) : PatOS.fs.norm(cwd + '/' + p);
-      let matrixStop = null;
+    id: 'terminal', name: 'Terminal', icon: 'terminal', single: false, width: 760, height: 480, dark: true, category: 'Utilities', keywords: 'shell command line console bash zsh linux',
+    launch(win, args) {
+      const user = String(PatOS.settings.userName || 'user').toLowerCase().replace(/[^a-z0-9._-]+/g, '') || 'user';
+      const HOME = '/Users/' + user;
+      const root = PatOS.h('div', { class: 'tm-root' });
+      const tabbar = PatOS.h('div', { class: 'tm-tabs' }); const area = PatOS.h('div', { class: 'tm-area' });
+      root.append(tabbar, area); win.body.appendChild(root);
+      const loading = PatOS.h('div', { class: 'tm-loading' }, T('Starting…')); area.appendChild(loading);
+      const hist = PatOS.store.get('termHist', []);
+      const tabs = []; let curTab = null; let paneN = 0;
+      const applyLook = () => { const s = settings(); root.classList.toggle('glass', !!s.glass); root.style.setProperty('--tm-bg', s.glass ? 'transparent' : (THEMES[s.theme] || THEMES['patos-dark']).bg); root.dataset.theme = s.theme; tabs.forEach((t) => panesOf(t.root).forEach((p) => p.applyLook())); };
+      const saveHist = () => { while (hist.length > 1000) hist.shift(); PatOS.store.set('termHist', hist); };
 
-      const cmds = {
-        help() {
-          text('Commands you can use:');
-          [['ls [dir]', 'list files'], ['cd <dir>', 'change folder'], ['pwd', 'print current folder'], ['cat <file>', 'show a file'], ['touch <file>', 'create an empty file'],
-           ['mkdir <dir>', 'make a folder'], ['rm <path>', 'move to Trash'], ['mv <src> <dir>', 'move'], ['cp <src> <dir>', 'copy'], ['echo <text> [> file]', 'print or write text'],
-           ['tree', 'show folder tree'], ['open <app|file>', 'open an app or file'], ['apps', 'list apps'], ['calc <expr>', 'calculator'], ['date', 'current date'], ['whoami', 'your name'],
-           ['neofetch', 'system info'], ['errors [clear]', 'problems PatOS wrote down'], ['sudo <command>', 'run a command as root (asks for your password)'], ['reboot [--recovery|--safe|--verbose]', 'restart PatOS'], ['shutdown -h now', 'shut down'], ['uname -a / dmesg / df -h / ps', 'about the system'], ['theme dark|light', 'change appearance'], ['wallpaper <name>', 'change wallpaper'], ['matrix', 'enter the matrix (press any key to stop)'],
-           ['grep / wc / head / tail', 'filter text (works with |)'], ['sort / uniq / rev / seq', 'more text tools'], ['cut / tr / sed / nl / tee', 'cut -d, -f1 · tr a-z A-Z · sed s/a/b/g'], ['diff <a> <b>', 'compare two files'], ['stat <file>', 'size, type and date'], ['basename / dirname', 'parts of a path'], ['NAME=value / $NAME', 'variables (export to keep them)'], ['alias ll="ls -l"', 'make your own shortcut'], ['!!', 'repeat the last command'], ['which / sleep', 'find a command · wait'], ['find [dir] -name <pattern>', 'find files'], ['ls -l', 'detailed list'], ['python <file.py>', 'run a Python program (also python -c "code")'], ['node <file.js>', 'run JavaScript (in the browser: not real Node.js, no require or npm)'], ['curl <url>', 'download a web page'], ['ping <host>', 'check a website'], ['weather', 'current weather'], ['todo [text]', 'list or add reminders'], ['cmd > file', 'save output to a file'], ['cmd1 && cmd2', 'run one after another'], ['cowsay <text>', 'a talking cow'], ['fortune', 'a random message'], ['history', 'command history'], ['clear', 'clear screen'], ['exit', 'close terminal']]
-            .forEach(([c, d]) => print(`  <span class="ty">${esc(c.padEnd(22))}</span>${esc(d)}`));
-        },
-        ls(a) {
-          const p = resolve(a[0]);
-          if (!PatOS.fs.exists(p)) return text('ls: ' + a[0] + ': No such file or directory', 'err');
-          if (!PatOS.fs.isDir(p)) return text(PatOS.fs.basename(p));
-          const items = PatOS.fs.list(p);
-          print(items.map((i) => i.type === 'dir' ? `<span class="tb">${esc(i.name)}/</span>` : esc(i.name)).join('    ') || '<span class="tm">(empty)</span>');
-        },
-        cd(a) {
-          const p = resolve(a[0] || '/');
-          if (!PatOS.fs.isDir(p)) return text('cd: no such directory: ' + (a[0] || ''), 'err');
-          cwd = p; setPrompt();
-        },
-        pwd() { text(cwd === '/' ? '/Users/' + user : '/Users/' + user + cwd); },
-        cat(a) {
-          if (!a[0]) return text('usage: cat <file>', 'err');
-          const c = PatOS.fs.read(resolve(a.join(' ')));
-          if (c == null) return text('cat: ' + a.join(' ') + ': No such file', 'err');
-          text(c.startsWith('data:') ? '[binary data: ' + PatOS.fmtBytes(c.length) + ']' : c);
-        },
-        touch(a) { if (!a[0]) return text('usage: touch <file>', 'err'); const p = resolve(a.join(' ')); if (!PatOS.fs.exists(p)) PatOS.fs.write(p, ''); },
-        mkdir(a) { if (!a[0]) return text('usage: mkdir <dir>', 'err'); try { PatOS.fs.mkdir(resolve(a.join(' '))); } catch (e) { text('mkdir: ' + e.message, 'err'); } },
-        rm(a) { if (!a[0]) return text('usage: rm <path>', 'err'); const args = a.filter((x) => !x.startsWith('-')); try { PatOS.fs.remove(resolve(args.join(' '))); text('Moved to Trash.', 'tm'); } catch (e) { text('rm: ' + e.message, 'err'); } },
-        mv(a) { if (a.length < 2) return text('usage: mv <src> <dir>', 'err'); try { PatOS.fs.move(resolve(a[0]), resolve(a[1])); } catch (e) { text('mv: ' + e.message, 'err'); } },
-        cp(a) { if (a.length < 2) return text('usage: cp <src> <dir>', 'err'); try { PatOS.fs.copy(resolve(a[0]), resolve(a[1])); } catch (e) { text('cp: ' + e.message, 'err'); } },
-        echo(a, raw) {
-          const m = raw.match(/^echo\s+(.*?)\s*(>>?)\s*(.+)$/);
-          if (m) {
-            const p = resolve(m[3].trim()); const s = m[1].replace(/^["']|["']$/g, '');
-            try { PatOS.fs.write(p, m[2] === '>>' ? (PatOS.fs.read(p) || '') + s + '\n' : s + '\n'); } catch (e) { text('echo: ' + e.message, 'err'); }
-          } else text(a.join(' ').replace(/^["']|["']$/g, ''));
-        },
-        tree(a) {
-          const p = resolve(a[0]); const lines = [pathLabel()];
-          const walk = (dir, pre) => { const items = PatOS.fs.list(dir); items.forEach((it, i) => { const last = i === items.length - 1; lines.push(pre + (last ? '└── ' : '├── ') + it.name); if (it.type === 'dir') walk(it.path, pre + (last ? '    ' : '│   ')); }); };
-          walk(p, ''); text(lines.join('\n'));
-        },
-        open(a) {
-          const q = a.join(' ').toLowerCase(); if (!q) return text('usage: open <app or file>', 'err');
-          const p = resolve(a.join(' '));
-          if (PatOS.fs.exists(p)) return PatOS.openFile(p);
-          const id = PatOS.appOrder.find((k) => k === q || PatOS.apps[k].name.toLowerCase() === q) || PatOS.appOrder.find((k) => PatOS.apps[k].name.toLowerCase().startsWith(q));
-          if (id) { PatOS.launch(id); text('Opening ' + PatOS.apps[id].name + '…', 'tm'); } else text('open: cannot find “' + q + '”', 'err');
-        },
-        apps() { print(PatOS.appOrder.map((k) => `<span class="ty">${esc(k)}</span> ${esc(PatOS.apps[k].name)}`).join('<br>')); },
-        calc(a) { try { const v = Function('"use strict";return (' + a.join(' ').replace(/\^/g, '**').replace(/[^\d+\-*/().%\s*e]/gi, '') + ')')(); text(String(v)); } catch (e) { text('calc: invalid expression', 'err'); } },
-        date() { text(new Date().toString()); },
-        whoami() { text(user); },
-        uptime() { text('up ' + Math.round(performance.now() / 60000) + ' minutes'); },
-        /* the system (js/firmware.js): sudo asks for your login password, then runs the command as root */
-        async sudo(a, seg) {
-          if (!a.length) return text('usage: sudo <command>', 'err');
-          const pass = await PatOS.ask(PatOS.t('Password'), '', { password: true, icon: 'terminal', ok: 'OK' });
-          if (pass == null) return text('sudo: a password is required', 'err');
-          if (PatOS.settings.password && pass !== PatOS.settings.password) return text('Sorry, try again.', 'err');
-          return PatOS.fs.asRoot(() => exec1(String(seg).replace(/^\s*sudo\s+/i, ''), stdin, capture));
-        },
-        reboot(a) { const m = a.join(' '); if (/recovery/.test(m)) PatOS.firmware.next('recovery'); else if (/safe/.test(m)) PatOS.firmware.next('safe'); else if (/verbose|-v/.test(m)) PatOS.firmware.next('verbose'); text('Restarting…'); setTimeout(() => PatOS.firmware.power('restart', true), 400); },
-        shutdown(a) { const m = a.join(' '); if (!/now|-h|-r/.test(m)) return text('usage: shutdown -h now | shutdown -r now', 'err'); setTimeout(() => PatOS.firmware.power(/-r/.test(m) ? 'restart' : 'shutdown', true), 300); },
-        uname(a) { text(a.includes('-a') ? 'PatOS patos ' + PatOS.version + ' patos-kernel ' + PatOS.version + ' #1 SMP ' + new Date().toDateString() + ' x86_64 PatOS' : 'PatOS'); },
-        dmesg() { PatOS.firmware.log().forEach((l, i) => text('[' + (0.1 + i * 0.07).toFixed(6).padStart(12) + '] ' + l)); },
-        async df() { let used = 0, quota = 0; try { const e = await navigator.storage.estimate(); used = e.usage || 0; quota = e.quota || 0; } catch (e) {} const g = (n) => (n / 1073741824).toFixed(1) + 'G'; text('Filesystem    Size   Used  Avail Use%  Mounted on'); text('patos-disk   ' + g(quota).padStart(6) + ' ' + g(used).padStart(6) + ' ' + g(Math.max(0, quota - used)).padStart(6) + ' ' + (quota ? Math.round(used / quota * 100) : 0) + '%    /'); },
-        // (3.3) real processes (js/process.js): ps · top · kill [-9] <pid> · killall <name>
-        ps(a) {
-          const l = PatOS.proc ? PatOS.proc.list() : [];
-          const all = a.some((x) => /a|x/.test(x)); text('  PID  %CPU   TIME     STATE           COMMAND');
-          l.filter((p) => all || !p.system || p.pid === 1).forEach((p) => text(String(p.pid).padStart(5) + '  ' + p.cpu.toFixed(1).padStart(4) + '  ' + (p.cpuTime / 1000).toFixed(2).padStart(7) + 's  ' + p.state.padEnd(15) + ' ' + (p.system ? p.name : p.name)));
-          if (!all) text('(ps aux: with the system processes)');
-        },
-        top() {
-          const l = PatOS.proc ? PatOS.proc.list().sort((x, y) => y.cpu - x.cpu) : [];
-          const mem = performance.memory ? PatOS.fmtBytes(performance.memory.usedJSHeapSize) : 'n/a';
-          text('Processes: ' + l.length + ' total, ' + l.filter((p) => p.state === 'running').length + ' running, ' + l.filter((p) => p.state === 'background').length + ' in the background · CPU (measured): ' + l.reduce((s2, p) => s2 + p.cpu, 0).toFixed(1) + '% · JS memory: ' + mem);
-          text('  PID  %CPU  THREADS  ENERGY  MEMORY      COMMAND');
-          l.slice(0, 12).forEach((p) => text(String(p.pid).padStart(5) + '  ' + p.cpu.toFixed(1).padStart(4) + '  ' + String(p.threads).padStart(7) + '  ' + String(p.energy).padStart(6) + '  ' + (p.memory ? PatOS.fmtBytes(p.memory) : '-').padEnd(10) + '  ' + p.name));
-        },
-        /* kill [-9] <pid>...: exactly that PID (digits only, no leading zero: "0400", "4e2" or "400x" are not PIDs).
-           kill = quit (its windows may ask to save), kill -9 = force quit. PatOS's own processes are protected. Only an exact
-           "1" or "42", with sudo, is the kernel panic (on purpose); anything invalid is an error, never a panic. */
-        kill(a) {
-          const flags = a.filter((x) => /^-/.test(x)), args = a.filter((x) => !/^-/.test(x));
-          const bad = flags.find((f) => !/^-(9|15|KILL|TERM|SIGKILL|SIGTERM)$/.test(f));
-          if (bad) return text('kill: ' + bad.slice(1) + ': invalid signal specification', 'err');
-          if (!args.length) return text('usage: kill [-9] <pid> ...', 'err');
-          const force = flags.some((f) => /9|KILL/.test(f));
-          for (const s of args) {
-            if (!/^[1-9]\d{0,6}$/.test(s)) { text('kill: ' + s + ': arguments must be process IDs', 'err'); continue; }
-            if (s === '1' || s === '42') {
-              if (!PatOS.fs.isRoot()) { text('kill: ' + s + ': Operation not permitted', 'err'); continue; }
-              PatOS.firmware.panic(s === '1' ? 'Attempted to kill init!' : 'Attempted to kill the kernel'); return;
-            }
-            const p = PatOS.proc && PatOS.proc.get(+s);
-            if (!p) { text('kill: ' + s + ': No such process', 'err'); continue; }
-            if (p.system) { text('kill: ' + s + ': ' + (PatOS.fs.isRoot() ? p.name + ' is part of PatOS and can’t be stopped' : 'Operation not permitted'), 'err'); continue; }
-            if (force) PatOS.proc.kill(p.pid); else PatOS.proc.quit(p.pid);
-          }
-        },
-        killall(a) {
-          const name = a.filter((x) => !x.startsWith('-')).join(' ').toLowerCase(); if (!name) return text('usage: killall [-9] <name>', 'err');
-          const l = (PatOS.proc ? PatOS.proc.list() : []).filter((p) => !p.system && (p.name.toLowerCase() === name || p.app === name));
-          if (!l.length) return text('No matching processes were found', 'err');
-          l.forEach((p) => (a.includes('-9') ? PatOS.proc.kill(p.pid) : PatOS.proc.quit(p.pid)));
-        },
-        nvram(a) { const m = a.join(' '); if (/boot-args=.*-v/.test(m)) { if (!PatOS.fs.isRoot()) return text('nvram: Operation not permitted (use sudo)', 'err'); PatOS.firmware.verboseAlways(true); text('boot-args set: PatOS will start with the boot log.'); } else if (/-d\s+boot-args/.test(m)) { if (!PatOS.fs.isRoot()) return text('nvram: Operation not permitted (use sudo)', 'err'); PatOS.firmware.verboseAlways(false); text('boot-args removed.'); } else text('boot-args\t' + (PatOS.firmware.state().verboseAlways ? '-v' : '')); },
-        csrutil(a) { if (a[0] === 'disable' || a[0] === 'enable') return text('csrutil: this can only be changed in Recovery (restart holding R, or: reboot --recovery)', 'err'); text('System Integrity Protection status: ' + (PatOS.firmware.sipOff() ? 'disabled' : 'enabled') + '.'); },
-        errors(a) {
-          if (a[0] === 'clear') { PatOS.errors.clear(); return text('errors: cleared'); }
-          const l = PatOS.errors.list(); if (!l.length) return text('No problems written down.');
-          l.slice(-20).forEach((e) => print(`<span class="ty">${esc(new Date(e.t).toLocaleString())}</span> ${e.before ? '(before reload) ' : ''}${esc(e.where)}${e.n > 1 ? ' ×' + e.n : ''}<br>&nbsp;&nbsp;${esc(e.msg)}`));
-          if (l.length > 20) text('(' + (l.length - 20) + ' older not shown)');
-        },
-        neofetch() {
-          const info = [
-            `<span class="tg">${esc(user)}@patos</span>`, '-----------------',
-            `<span class="ty">OS</span>: PatOS ${(PatOS.versionNow ? PatOS.versionNow() : PatOS.version)}`,
-            `<span class="ty">Host</span>: ${esc(navigator.userAgent.includes('CrOS') ? 'Chromebook' : navigator.platform || 'Web')}`,
-            `<span class="ty">Kernel</span>: JavaScript (${esc((navigator.userAgent.match(/Chrome\/[\d.]+/) || ['Browser'])[0])})`,
-            `<span class="ty">Uptime</span>: ${Math.round(performance.now() / 60000)} mins`,
-            `<span class="ty">Shell</span>: patsh 1.0`,
-            `<span class="ty">Resolution</span>: ${screen.width}x${screen.height}`,
-            `<span class="ty">Theme</span>: ${PatOS.settings.theme}`,
-            `<span class="ty">GPU</span>: ${PatOS.has3D ? 'WebGL (three.js r' + THREE.REVISION + ')' : PatOS.webgl ? 'WebGL' : 'none'}`,
-            `<span class="ty">CPU</span>: ${navigator.hardwareConcurrency || '?'} cores`,
-            `<span class="ty">Memory</span>: ${navigator.deviceMemory ? navigator.deviceMemory + ' GB' : 'unknown'}`,
-            `<span class="ty">Apps</span>: ${PatOS.appOrder.length}`,
-            '', ['#ff5f57', '#febc2e', '#28c840', '#0a84ff', '#bf5af2', '#ff375f', '#64d2ff', '#fff'].map((c) => `<span style="background:${c}">&nbsp;&nbsp;&nbsp;</span>`).join('')
-          ];
-          const rows = Math.max(LOGO.length, info.length);
-          let s = ''; for (let i = 0; i < rows; i++) s += `<span class="tp">${esc((LOGO[i] || '').padEnd(22))}</span>${info[i] || ''}<br>`;
-          print(s);
-        },
-        theme(a) { if (!['dark', 'light', 'auto'].includes(a[0])) return text('usage: theme dark|light|auto', 'err'); PatOS.setSetting('theme', a[0]); },
-        wallpaper(a) {
-          const all = [...Object.keys(PatOS.wallpaper.live), ...Object.keys(PatOS.wallpaper.palettes)];
-          if (!all.includes(a[0])) return text('wallpapers: ' + all.join(', '));
-          PatOS.setSetting('wallpaper', a[0]);
-        },
-        history() { text(hist.map((c, i) => String(i + 1).padStart(4) + '  ' + c).join('\n')); },
-        clear() { out.innerHTML = ''; },
-        exit() { win.close(); },
-        cowsay(a) {
-          const msg = a.join(' ') || 'Moo! Welcome to PatOS.';
-          text(' ' + '_'.repeat(msg.length + 2) + '\n< ' + msg + ' >\n ' + '-'.repeat(msg.length + 2) + '\n        \\   ^__^\n         \\  (oo)\\_______\n            (__)\\       )\\/\\\n                ||----w |\n                ||     ||');
-        },
-        fortune() {
-          const f = ['You will write amazing code today.', 'A 3D galaxy is just a few clicks away. Try `open galaxy`.', 'Homework first, games second. Probably.', 'The best OS is the one you made yourself.', 'Press Alt+L to see every app.', 'Fortune favors the bold (and the people who save their work).'];
-          text(f[Math.floor(Math.random() * f.length)]);
-        },
-        matrix() {
-          const c = h('canvas', { class: 'term-matrix' }); scr.appendChild(c);
-          const ctx = c.getContext('2d'); c.width = scr.clientWidth; c.height = scr.clientHeight;
-          const cols = Math.floor(c.width / 14); const drops = Array(cols).fill(0).map(() => Math.random() * -50);
-          let raf;
-          const step = () => {
-            ctx.fillStyle = 'rgba(0,0,0,.08)'; ctx.fillRect(0, 0, c.width, c.height);
-            ctx.fillStyle = '#32d74b'; ctx.font = '14px monospace';
-            drops.forEach((y, i) => { ctx.fillText(String.fromCharCode(0x30a0 + Math.random() * 96), i * 14, y * 14); drops[i] = y * 14 > c.height && Math.random() > 0.975 ? 0 : y + 1; });
-            raf = requestAnimationFrame(step);
-          };
-          step();
-          matrixStop = () => { cancelAnimationFrame(raf); c.remove(); matrixStop = null; };
+      /* ---------- one pane: an xterm, a shell, and the line editor between them ---------- */
+      function Pane(startDir) {
+        const id = ++paneN; const el = PatOS.h('div', { class: 'tm-pane' }); const host = PatOS.h('div', { class: 'tm-xterm' }); el.appendChild(host);
+        const s0 = settings();
+        const term = new window.Terminal({ fontFamily: '"SF Mono", "JetBrains Mono", Menlo, Consolas, "Roboto Mono", "Liberation Mono", monospace', fontSize: s0.fontSize, lineHeight: 1.15, cursorBlink: s0.blink, cursorStyle: s0.cursor, allowTransparency: true, theme: xtermTheme(s0), scrollback: 10000, convertEol: false, macOptionIsMeta: true, allowProposedApi: true, drawBoldTextInBrightColors: false });
+        const fit = new window.FitAddon.FitAddon(); term.loadAddon(fit); term.open(host);
+        const P = { id, el, term, fit, title: '~', busy: false };
+        let lastNL = true; // (did the last output end with a new line: zsh shows a % marker when a program forgets it)
+        const out = (s) => { s = String(s); if (!s) return; gen++; lastNL = s.endsWith('\n'); term.write(s.replace(/\r?\n/g, '\r\n')); if (P.capture) P.capture.push(s); };
+        const ufs = PatOS.patsh.unixFS(PatOS.fs, { home: HOME, commands: () => PatOS.patshCommands });
+        // the line editor's state
+        let gen = 0, buf = '', cur = 0, hi = hist.length, saved = '', promptStr = '', promptLen = 0, startAbs = 0, mode = 'idle', reading = null, tabCount = 0, search = null, typeahead = '';
+        const io = {
+          write: out, writeErr: out, cols: () => term.cols, rows: () => term.rows,
+          clear: () => { term.clear(); term.write('\x1b[H\x1b[2J'); },
+          exit: () => closePane(P),
+          readLine: (prompt, o) => new Promise((res) => { reading = { res, secret: !!(o && o.secret) }; mode = 'input'; buf = ''; cur = 0; startPrompt(String(prompt || '')); if (P.answers && P.answers.length) { const a = P.answers.shift(); buf = String(a); submit(); } }),
+          matrix: () => matrix(P)
+        };
+        const vars = Object.assign({ TERM: 'xterm-256color', LANG: (PatOS.lang === 'fr' ? 'fr_CA' : 'en_CA') + '.UTF-8', EDITOR: 'nano', PAGER: 'less', COLORTERM: 'truecolor' }, PatOS.store.get('termVars', {}));
+        const aliases = Object.assign({ ll: 'ls -l', la: 'ls -A', l: 'ls -CF', '..': 'cd ..' }, PatOS.store.get('termAlias', {}));
+        const S = PatOS.patsh.createSession({
+          fs: ufs, io, home: HOME, cwd: startDir && ufs.isDir(startDir) ? startDir : HOME, user, host: 'patos', env: vars, aliases, history: hist, pid: 4000 + id,
+          os: { findInPath: (n) => { const p = HOME + '/.local/bin/' + n; return ufs.stat(p) ? p : null; } },
+          onCwd: (p) => { P.title = S.display(p); renderTabs(); },
+          onExit: () => { setTimeout(() => closePane(P), 0); },
+          onSave: () => { const v = {}; Object.keys(S.vars).forEach((k) => { if (!['HOME', 'USER', 'PWD', 'OLDPWD', 'SHELL', 'PATH', 'IFS', 'TERM', 'LANG', 'EDITOR', 'PAGER', 'COLORTERM', 'REPLY'].includes(k) && !/^__/.test(k)) v[k] = S.vars[k]; }); PatOS.store.set('termVars', v); const a = Object.assign({}, S.aliases); ['ll', 'la', 'l', '..'].forEach((k) => { if (a[k] === ({ ll: 'ls -l', la: 'ls -A', l: 'ls -CF', '..': 'cd ..' })[k]) delete a[k]; }); PatOS.store.set('termAlias', a); saveHist(); }
+        });
+        P.session = S;
+        // ~/.patshrc runs when a shell starts
+        const rc = PatOS.fs.read('/.patshrc');
+        P.ready = (async () => { if (rc) { try { await S.runSource(rc, { stdin: PatOS.patsh.reader(null), stdout: { write: out, tty: true }, stderr: { write: out, tty: true } }, { script: true }); } catch (e) {} } })();
+
+        /* ----- the prompt and the line ----- */
+        const prompt = () => {
+          const st = S.status; const root = PatOS.fs.isRoot && PatOS.fs.isRoot();
+          return '\x1b[1;32m' + user + '@patos\x1b[0m \x1b[1;34m' + S.display(S.cwd) + '\x1b[0m ' + (st ? '\x1b[31m' : '') + (root ? '#' : '%') + (st ? '\x1b[0m' : '') + ' ';
+        };
+        function startPrompt(p) {
+          if (!lastNL) { term.write('\x1b[7m%\x1b[0m\r\n'); lastNL = true; }
+          promptStr = p; promptLen = vlen(p);
+          const b = term.buffer.active; startAbs = b.baseY + b.cursorY; render();
         }
-      };
-      Object.assign(cmds, {
-        grep(a) {
-          const opts = a.filter((x) => x.startsWith('-')).join(''); const rest = a.filter((x) => !x.startsWith('-'));
-          const pat = rest.shift(); if (!pat) return text('usage: grep [-i] [-n] [-v] <text> [file]', 'err');
-          const src = rest.length ? PatOS.fs.read(resolve(rest[0])) : stdin; if (src == null) return text('grep: ' + rest[0] + ': No such file', 'err');
-          const re = new RegExp(pat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), opts.includes('i') ? 'i' : '');
-          String(src).split('\n').forEach((l, i) => { if (re.test(l) !== opts.includes('v')) capture ? text((opts.includes('n') ? (i + 1) + ':' : '') + l) : print((opts.includes('n') ? `<span class="tm">${i + 1}:</span>` : '') + esc(l).replace(new RegExp(esc(pat).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g' + (opts.includes('i') ? 'i' : '')), (m) => `<span class="ty">${m}</span>`)); });
-        },
-        wc(a) { const s = input2(a); const lines = s ? s.split('\n').length - (s.endsWith('\n') ? 1 : 0) : 0; if (flag(a, '-l')) return text(String(lines)); if (flag(a, '-w')) return text(String((s.match(/\S+/g) || []).length)); text(lines + '  ' + (s.match(/\S+/g) || []).length + '  ' + s.length); },
-        head(a) { const n = a.includes('-n') ? +a[a.indexOf('-n') + 1] || 10 : 10; const rest = a.filter((x, i) => !(x === '-n' || a[i - 1] === '-n')); text(input2(rest).split('\n').slice(0, n).join('\n')); },
-        tail(a) { const n = a.includes('-n') ? +a[a.indexOf('-n') + 1] || 10 : 10; const rest = a.filter((x, i) => !(x === '-n' || a[i - 1] === '-n')); const l = input2(rest).replace(/\n$/, '').split('\n'); text(l.slice(-n).join('\n')); },
-        sort(a) { let l = input2(a).replace(/\n$/, '').split('\n'); l.sort(flag(a, '-n') ? (x, y) => parseFloat(x) - parseFloat(y) : (x, y) => x.localeCompare(y)); if (flag(a, '-r')) l.reverse(); text(l.join('\n')); },
-        uniq(a) { const l = input2(a).replace(/\n$/, '').split('\n'); text(l.filter((x, i) => x !== l[i - 1]).join('\n')); },
-        rev(a) { text(input2(a).split('\n').map((x) => [...x].reverse().join('')).join('\n')); },
-        seq(a) { const [x, y] = a.length > 1 ? [+a[0], +a[1]] : [1, +a[0] || 10]; const o = []; for (let i = x; i <= y && o.length < 1000; i++) o.push(i); text(o.join('\n')); },
-        find(a) {
-          const ni = a.indexOf('-name'); const pat = ni >= 0 ? a[ni + 1] : null; const dir = resolve(a[0] && a[0] !== '-name' ? a[0] : '.');
-          const re = pat ? new RegExp('^' + pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i') : null; const o = [];
-          PatOS.fs.walk(dir, (p) => { if (!re || re.test(PatOS.fs.basename(p))) o.push(p === '/' ? '~' : '~' + p); }); text(o.join('\n') || '(nothing found)');
-        },
-        du(a) { const p = resolve(a[0]); const n = PatOS.fs.get(p); if (!n) return text('du: no such file', 'err'); text(PatOS.fmtBytes(PatOS.fs.size(n)) + '\t' + (a[0] || '.')); },
-        rmdir(a) { const p = resolve(a[0]); if (!PatOS.fs.isDir(p)) return text('rmdir: not a folder', 'err'); if (PatOS.fs.list(p).length) return text('rmdir: folder is not empty', 'err'); PatOS.fs.remove(p); },
-        async python(a) {
-          if (!PatOS.python) return text('python: not available here', 'err');
-          const ci = a.indexOf('-c'); let code, name = 'main.py';
-          if (ci >= 0) code = a.slice(ci + 1).join(' ');
-          else { const f = a.find((x) => !x.startsWith('-')); if (!f) return text('usage: python <file.py>   or   python -c "print(1+1)"', 'err'); const n = PatOS.fs.get(resolve(f)); if (!n || n.type !== 'file') return text('python: can’t open file ' + f + ': No such file', 'err'); code = n.content; name = PatOS.fs.basename(f); }
-          let buf = ''; const flush = (t, cls) => { buf += t; let i; while ((i = buf.indexOf('\n')) >= 0) { text(buf.slice(0, i), cls); buf = buf.slice(i + 1); } };
-          try {
-            const r = await PatOS.python.run(code, { name, onOut: (t) => flush(t), onErr: (t) => flush(t, 'err'), onStatus: () => {},
-              onInput: async () => { const prompt = buf; buf = ''; const v = await PatOS.ask(prompt || 'input()', '', { icon: 'terminal', ok: 'Enter' }); text(prompt + (v == null ? '' : v), 'tm'); PatOS.python.sendInput(v == null ? '' : v); } });
-            if (buf) text(buf);
-            if (r.written.length) text('(saved: ' + r.written.map((p) => p.replace(/^\/(Documents|Desktop|Downloads)\//, '')).join(', ') + ')', 'tm');
-          } catch (e) { text('python: ' + e.message, 'err'); }
-        },
-        async node(a) {
-          const ei = a.indexOf('-e'); let code;
-          if (ei >= 0) code = a.slice(ei + 1).join(' ');
-          else { const f = a.find((x) => !x.startsWith('-')); if (flag(a, '-v') || flag(a, '--version')) return text('PatOS JavaScript runner (it runs JavaScript in your browser; it is not Node.js, so there is no require() or npm)'); if (!f) return text('usage: node <file.js>   or   node -e "console.log(1+1)"   (runs JavaScript in the browser, not real Node.js)', 'err'); const n = PatOS.fs.get(resolve(f)); if (!n || n.type !== 'file') return text('node: Cannot find module ' + f, 'err'); code = n.content; }
-          const src = PatOS.workerLockdown + 'const fmt=(x)=>{try{return typeof x==="string"?x:typeof x==="object"&&x!==null?JSON.stringify(x,null,1):String(x)}catch(e){return String(x)}};const send=(t,a)=>postMessage({t,m:a.map(fmt).join(" ")});self.console={log:(...a)=>send("out",a),info:(...a)=>send("out",a),warn:(...a)=>send("out",a),error:(...a)=>send("err",a)};onmessage=async(e)=>{try{await(0,eval)("(async()=>{"+e.data+"\\n})()")}catch(err){send("err",[err&&err.stack?String(err.stack).split("\\n")[0]:err])}postMessage({t:"done"})};';
-          await new Promise((res) => {
-            const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); const to = setTimeout(() => { w.terminate(); text('node: stopped after 15 seconds', 'err'); res(); }, 15000);
-            w.onmessage = (e) => { if (e.data.t === 'done') { clearTimeout(to); w.terminate(); res(); } else text(e.data.m, e.data.t === 'err' ? 'err' : undefined); };
-            w.onerror = (e) => { text('node: ' + e.message, 'err'); clearTimeout(to); w.terminate(); res(); }; w.postMessage(code);
+        const highlight = (s) => {
+          if (mode !== 'idle' || !s) return s;
+          const m = /^(\s*)(\S+)([\s\S]*)$/.exec(s); if (!m) return s;
+          const word = m[2]; const isAssign = /^\w+=/.test(word);
+          const ok = isAssign || S.isCommand(word) || /^\.?\.?\//.test(word) && !!ufs.stat(S.resolve(word));
+          const rest = m[3].replace(/("[^"]*"?|'[^']*'?)/g, '\x1b[33m$1\x1b[0m').replace(/(\s)(-{1,2}[\w-]+)/g, '$1\x1b[36m$2\x1b[0m');
+          return m[1] + (ok ? '\x1b[32m' : '\x1b[31m') + word + '\x1b[0m' + rest;
+        };
+        const suggestion = () => { if (mode !== 'idle' || !buf || cur !== buf.length || search) return ''; for (let i = hist.length - 1; i >= 0; i--) if (hist[i].startsWith(buf) && hist[i] !== buf) return hist[i].slice(buf.length); return ''; };
+        function render() {
+          const b = term.buffer.active; const up = (b.baseY + b.cursorY) - startAbs;
+          let shown = reading && reading.secret ? '' : buf; let sug = reading && reading.secret ? '' : suggestion(); let pre = promptStr, plen = promptLen;
+          if (search) { pre = '(reverse-i-search)`' + search.q + "': "; plen = pre.length; shown = search.match || ''; sug = ''; }
+          const line = pre + (search ? shown : highlight(shown)) + (sug ? '\x1b[90m' + sug + '\x1b[0m' : '');
+          const g = ++gen;
+          term.write((up > 0 ? '\x1b[' + up + 'A' : '') + '\r\x1b[J' + line, () => {
+            if (g !== gen) return; // (something was written after this line: don't move the cursor back)
+            const cols = term.cols; const total = plen + vlen(shown) + sug.length; const b2 = term.buffer.active;
+            const endRow = total > 0 ? Math.floor((total - 1) / cols) : 0; startAbs = (b2.baseY + b2.cursorY) - endRow;
+            const target = plen + (search ? (search.match || '').length : (reading && reading.secret ? 0 : cur)); const tr = Math.floor(target / cols), tc = target % cols;
+            const vr = startAbs + tr - b2.baseY;
+            if (vr >= 0) term.write('\x1b[' + (vr + 1) + ';' + (tc + 1) + 'H');
           });
-        },
-        async curl(a) {
-          const u = a.find((x) => !x.startsWith('-')); if (!u) return text('usage: curl <url>', 'err');
-          const url = /^https?:/.test(u) ? u : 'https://' + u; const t0 = performance.now();
-          try { const r = await fetch(url); const body = await r.text(); text(flag(a, '-I') ? 'HTTP ' + r.status + ' ' + r.statusText + '\ncontent-type: ' + r.headers.get('content-type') : body.slice(0, 4000) + (body.length > 4000 ? '\n… (' + body.length + ' bytes)' : '')); }
-          catch (e) { text('curl: this site doesn’t allow requests from web pages (CORS), or there’s no internet (' + Math.round(performance.now() - t0) + ' ms)', 'err'); }
-        },
-        async ping(a) {
-          const host = (a[0] || '').replace(/^https?:\/\//, '').split('/')[0]; if (!host) return text('usage: ping <host>', 'err');
-          text('PING ' + host);
-          for (let i = 0; i < 4; i++) { const t0 = performance.now(); try { await fetch('https://' + host + '/favicon.ico?' + Date.now(), { mode: 'no-cors', cache: 'no-store' }); text('reply from ' + host + ': time=' + Math.round(performance.now() - t0) + ' ms'); } catch (e) { text('request to ' + host + ' failed', 'err'); } await new Promise((r) => setTimeout(r, 400)); }
-        },
-        async weather() {
-          const pl = PatOS.store.get('weatherPlace', { name: 'Montréal', lat: 45.5019, lon: -73.5674 });
-          try { const j = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${pl.lat}&longitude=${pl.lon}&current=temperature_2m,wind_speed_10m,relative_humidity_2m`)).json(); text(pl.name + ': ' + Math.round(j.current.temperature_2m) + '°C, wind ' + Math.round(j.current.wind_speed_10m) + ' km/h, humidity ' + j.current.relative_humidity_2m + '%'); }
-          catch (e) { text('weather: no internet connection', 'err'); }
-        },
-        todo(a) { if (!a.length) { const l = PatOS.store.get('reminders', []).filter((r) => !r.done); return text(l.map((r, i) => (i + 1) + '. ' + r.text).join('\n') || 'Nothing to do.'); } const items = PatOS.store.get('reminders', []); items.push({ id: Date.now(), text: a.join(' '), done: false }); PatOS.store.set('reminders', items); text('Added to Reminders.', 'tm'); },
-        env() { text(['USER=' + user, 'HOME=/Users/' + user, 'SHELL=/bin/patsh', 'LANG=' + (PatOS.lang === 'fr' ? 'fr_CA' : 'en_CA') + '.UTF-8', 'OS=PatOS ' + (PatOS.versionNow ? PatOS.versionNow() : PatOS.version), 'TERM=patos-256color'].join('\n')); },
-        uname(a) { text(flag(a, '-a') ? 'PatOS ' + (PatOS.versionNow ? PatOS.versionNow() : PatOS.version) + ' patos ' + navigator.userAgent : 'PatOS'); },
-        free() { const m = performance.memory; text(m ? 'used ' + PatOS.fmtBytes(m.usedJSHeapSize) + ' of ' + PatOS.fmtBytes(m.jsHeapSizeLimit) : 'Memory info is not available in this browser.'); },
-        hostname() { text('patos.local'); },
-        yes(a) { text(Array(20).fill(a.join(' ') || 'y').join('\n')); }
-      });
-      const oldLs = cmds.ls;
-      cmds.ls = (a) => {
-        if (!flag(a, '-l') && !flag(a, '-la')) return oldLs(a.filter((x) => !x.startsWith('-')));
-        const p = resolve(a.find((x) => !x.startsWith('-')));
-        PatOS.fs.list(p).forEach((i) => print(`<span class="tm">${i.type === 'dir' ? 'd' : '-'}rw-r--r--  ${esc(user)}  ${esc(PatOS.fmtBytes(PatOS.fs.size(i)).padStart(9))}  ${esc(new Date(i.mtime).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }).padEnd(7))}</span> ${i.type === 'dir' ? `<span class="tb">${esc(i.name)}/</span>` : esc(i.name)}`));
-      };
-      const oldHist = cmds.history; cmds.history = (a) => { if (flag(a, '-c')) { hist.length = 0; PatOS.store.set('termHist', hist); return text('History cleared.', 'tm'); } oldHist(a); };
-      const oldMv = cmds.mv; cmds.mv = (a) => { if (a.length === 2 && !PatOS.fs.isDir(resolve(a[1])) && PatOS.fs.dirname(resolve(a[1])) === PatOS.fs.dirname(resolve(a[0]))) { try { PatOS.fs.rename(resolve(a[0]), PatOS.fs.basename(resolve(a[1]))); } catch (e) { text('mv: ' + e.message, 'err'); } return; } oldMv(a); };
-      const oldCat = cmds.cat; cmds.cat = (a) => { if (!a.length && stdin != null) return text(stdin); if (a.length > 1) return a.forEach((f) => oldCat([f])); oldCat(a); };
-      /* ---------- shell basics: variables, aliases, and a few more tools ---------- */
-      const vars = Object.assign({ USER: user, HOME: '/Users/' + user, SHELL: '/bin/patsh' }, PatOS.store.get('termVars', {}));
-      const aliases = PatOS.store.get('termAlias', {});
-      const saveVars = () => { const o = {}; Object.keys(vars).forEach((k) => { if (!['USER', 'HOME', 'SHELL'].includes(k)) o[k] = vars[k]; }); PatOS.store.set('termVars', o); };
-      const readAll = (a) => { const f = a.filter((x) => !x.startsWith('-')); const files = f.slice(1); return files.length ? files.map((n) => { const c = PatOS.fs.read(resolve(n)); if (c == null) throw new Error(n + ': No such file'); return c; }).join('\n') : stdin == null ? '' : stdin; };
-      const lines = (t) => String(t).replace(/\n$/, '').split('\n');
-      Object.assign(cmds, {
-        export(a) { if (!a.length) return cmds.env([]); a.forEach((x) => { const m = /^([A-Za-z_]\w*)=(.*)$/.exec(x); if (m) vars[m[1]] = m[2].replace(/^["']|["']$/g, ''); }); saveVars(); },
-        unset(a) { a.forEach((k) => { delete vars[k]; }); saveVars(); },
-        alias(a, raw) {
-          const rest = raw.replace(/^\s*alias\s*/i, '');
-          if (!rest) return text(Object.keys(aliases).map((k) => k + "='" + aliases[k] + "'").join('\n') || '(no aliases)');
-          const m = /^([\w.-]+)=(.*)$/.exec(rest); if (!m) return text(aliases[rest] ? rest + "='" + aliases[rest] + "'" : 'alias: ' + rest + ': not found', aliases[rest] ? undefined : 'err');
-          aliases[m[1]] = m[2].replace(/^["']|["']$/g, ''); PatOS.store.set('termAlias', aliases);
-        },
-        unalias(a) { a.forEach((k) => { delete aliases[k]; }); PatOS.store.set('termAlias', aliases); },
-        which(a) { a.forEach((n) => text(cmds[n.toLowerCase()] ? (aliases[n] ? n + ': aliased to ' + aliases[n] : n + ': built in to PatOS Terminal') : n + ' not found', cmds[n.toLowerCase()] ? undefined : 'err')); },
-        basename(a) { if (!a[0]) return text('usage: basename <path>', 'err'); const b = a[0].replace(/\/+$/, '').split('/').pop(); text(a[1] && b.endsWith(a[1]) ? b.slice(0, -a[1].length) : b); },
-        dirname(a) { if (!a[0]) return text('usage: dirname <path>', 'err'); const p = a[0].replace(/\/+$/, ''); const i = p.lastIndexOf('/'); text(i < 0 ? '.' : i === 0 ? '/' : p.slice(0, i)); },
-        sleep(a) { const n = parseFloat(a[0]); if (!(n >= 0)) return text('usage: sleep <seconds>', 'err'); return new Promise((r) => setTimeout(r, Math.min(n, 30) * 1000)); },
-        nl(a) { text(lines(readAll(['', ...a])).map((l, i) => String(i + 1).padStart(6) + '  ' + l).join('\n')); },
-        tee(a) { const f = a.filter((x) => !x.startsWith('-'))[0]; const data = stdin == null ? '' : stdin; text(data); if (f) { const p = resolve(f); try { PatOS.fs.write(p, (flag(a, '-a') ? (PatOS.fs.read(p) || '') : '') + data + '\n'); } catch (e) { text('tee: ' + e.message, 'err'); } } },
-        cut(a) {
-          const di = a.findIndex((x) => x === '-d' || (x.startsWith('-d') && x.length > 2)), fi = a.findIndex((x) => x === '-f' || /^-f\d/.test(x)); if (fi < 0) return text('usage: cut -d, -f1,3 [file]', 'err');
-          const delim = di < 0 ? '\t' : a[di] === '-d' ? (a[di + 1] || '\t') : a[di].slice(2); const spec = a[fi] === '-f' ? a[fi + 1] : a[fi].slice(2);
-          const want = []; String(spec).split(',').forEach((r) => { const m = /^(\d+)-(\d*)$/.exec(r); if (m) { for (let i = +m[1]; i <= (+m[2] || 50); i++) want.push(i); } else if (+r) want.push(+r); });
-          const skip = new Set([di, fi]); if (di >= 0 && a[di] === '-d') skip.add(di + 1); if (a[fi] === '-f') skip.add(fi + 1);
-          const rest = a.filter((x, i) => !skip.has(i));
-          lines(readAll(['', ...rest])).forEach((l) => { const p = l.split(delim); text(want.map((n) => p[n - 1]).filter((x) => x != null).join(delim)); });
-        },
-        tr(a) {
-          const set = (x) => String(x || '').replace(/(.)-(.)/g, (m, c, d) => { let o = ''; for (let i = c.charCodeAt(0); i <= d.charCodeAt(0); i++) o += String.fromCharCode(i); return o; }).replace(/\\n/g, '\n');
-          const del = flag(a, '-d'); const sets = a.filter((x) => !x.startsWith('-')); const A = set(sets[0]), B = set(sets[1]);
-          if (!A) return text('usage: tr a-z A-Z   or   tr -d chars', 'err');
-          const src = stdin == null ? '' : stdin; text([...src].map((c) => { const i = A.indexOf(c); if (i < 0) return c; return del ? '' : (B[Math.min(i, B.length - 1)] || c); }).join(''));
-        },
-        sed(a) {
-          const ex = a.find((x) => /^s(.).+\1.*\1[gi]*$/.test(x)); if (!ex) return text("usage: sed 's/old/new/g' [file]", 'err');
-          const d = ex[1]; const parts = ex.slice(2).split(d); const re = new RegExp(parts[0], (parts[2] || '').includes('g') ? (parts[2].includes('i') ? 'gi' : 'g') : (parts[2] || '').includes('i') ? 'i' : '');
-          lines(readAll(['', ...a.filter((x) => x !== ex && !x.startsWith('-'))])).forEach((l) => text(l.replace(re, parts[1])));
-        },
-        stat(a) { if (!a[0]) return text('usage: stat <file>', 'err'); const p = resolve(a[0]); const n = PatOS.fs.get(p); if (!n) return text('stat: ' + a[0] + ': No such file or directory', 'err'); text(['  File: ' + PatOS.fs.basename(p) + (n.type === 'dir' ? '/' : ''), '  Type: ' + (n.type === 'dir' ? 'folder' : 'file'), '  Size: ' + PatOS.fmtBytes(PatOS.fs.size(n)), '  Where: ' + (PatOS.fs.dirname(p) || '/'), 'Modified: ' + new Date(n.mtime).toLocaleString()].join('\n')); },
-        diff(a) {
-          const f = a.filter((x) => !x.startsWith('-')); if (f.length < 2) return text('usage: diff <file1> <file2>', 'err');
-          const A = PatOS.fs.read(resolve(f[0])), B = PatOS.fs.read(resolve(f[1])); if (A == null || B == null) return text('diff: ' + (A == null ? f[0] : f[1]) + ': No such file', 'err');
-          const x = lines(A), y = lines(B); if (x.length * y.length > 4e6) return text('diff: the files are too big to compare here', 'err');
-          const L = Array.from({ length: x.length + 1 }, () => new Uint16Array(y.length + 1));
-          for (let i = x.length - 1; i >= 0; i--) for (let j = y.length - 1; j >= 0; j--) L[i][j] = x[i] === y[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
-          const out = []; let i = 0, j = 0;
-          while (i < x.length || j < y.length) { if (i < x.length && j < y.length && x[i] === y[j]) { i++; j++; } else if (i < x.length && (j >= y.length || L[i + 1][j] >= L[i][j + 1])) out.push('< ' + x[i++]); else out.push('> ' + y[j++]); }
-          text(out.length ? out.join('\n') : 'The files are the same.', out.length ? undefined : 'tm');
         }
-      });
-      const oldEnv = cmds.env; cmds.env = () => text(Object.keys(vars).map((k) => k + '=' + vars[k]).concat(['LANG=' + (PatOS.lang === 'fr' ? 'fr_CA' : 'en_CA') + '.UTF-8', 'OS=PatOS ' + (PatOS.versionNow ? PatOS.versionNow() : PatOS.version), 'TERM=patos-256color']).join('\n'));
-      void oldEnv;
-      // $NAME and ${NAME} become their values (not inside single quotes)
-      const expand = (line) => { let out = '', q = null; for (let i = 0; i < line.length; i++) { const c = line[i]; if (q) { if (c === q) q = null; out += c; } else if (c === '"' || c === "'") { q = c; out += c; } else if (c === '$') { const m = /^\$(?:\{(\w+)\}|(\w+)|\?)/.exec(line.slice(i)); if (m) { out += m[0] === '$?' ? '0' : (vars[m[1] || m[2]] != null ? vars[m[1] || m[2]] : ''); i += m[0].length - 1; } else out += c; } else out += c; } return out; };
-      cmds.python3 = cmds.python; cmds.py = cmds.python; cmds.js = cmds.node; cmds.dir = cmds.ls; cmds.cls = cmds.clear; cmds.man = cmds.help; cmds.say = cmds.echo;
-
-      const splitTop = (s, sep) => { const out = []; let cur = '', q = null; for (let i = 0; i < s.length; i++) { const c = s[i]; if (q) { if (c === q) q = null; cur += c; } else if (c === '"' || c === "'") { q = c; cur += c; } else if (s.startsWith(sep, i)) { out.push(cur); cur = ''; i += sep.length - 1; } else cur += c; } out.push(cur); return out.map((x) => x.trim()).filter(Boolean); };
-      async function exec1(seg, inData, capt) {
-        seg = seg.trim(); if (!seg) return true;
-        const assign = /^([A-Za-z_]\w*)=(.*)$/.exec(seg); if (assign) { vars[assign[1]] = expand(assign[2]).replace(/^["']|["']$/g, ''); saveVars(); return true; }
-        const first = seg.split(/\s+/)[0]; if (aliases[first]) seg = aliases[first] + seg.slice(first.length);
-        seg = expand(seg);
-        const parts = (seg.match(/"[^"]*"|'[^']*'|\S+/g) || []).map((p) => p.replace(/^["']|["']$/g, ''));
-        const name = (parts.shift() || '').toLowerCase(); if (!name) return true;
-        if (!cmds[name]) { text('patsh: command not found: ' + name + '  (type “help”)', 'err'); return false; }
-        const prevCap = capture, prevIn = stdin; capture = capt; stdin = inData;
-        try { await cmds[name](parts, seg); return true; } catch (e) { capture = prevCap; text(name + ': ' + e.message, 'err'); return false; } finally { capture = prevCap; stdin = prevIn; }
-      }
-      async function runLine(line) {
-        let redirect = null; const m = line.match(/^(.*?)\s(>>?)\s*([^>|&]+)$/);
-        if (m && !/^echo\s/.test(line.trim())) { line = m[1]; redirect = { append: m[2] === '>>', file: m[3].trim() }; }
-        const stages = splitTop(line, '|'); let data = null;
-        for (let i = 0; i < stages.length; i++) {
-          const last = i === stages.length - 1;
-          const buf = (!last || redirect) ? [] : null;
-          const ok = await exec1(stages[i], data, buf); if (!ok) return false;
-          if (buf) data = buf.join('\n');
+        const setBuf = (s, c) => { buf = s; cur = c == null ? s.length : c; render(); };
+        function submit() {
+          gen++; const line = buf; const wasSearch = search; search = null;
+          if (wasSearch) { buf = wasSearch.match || ''; cur = buf.length; }
+          // final look of the line: no suggestion
+          const b = term.buffer.active; const up = (b.baseY + b.cursorY) - startAbs;
+          term.write((up > 0 ? '\x1b[' + up + 'A' : '') + '\r\x1b[J' + promptStr + (reading && reading.secret ? '' : highlight(wasSearch ? buf : line)) + '\r\n');
+          lastNL = true;
+          if (mode === 'input') { const r = reading; reading = null; mode = 'running'; buf = ''; cur = 0; r.res(line); return; }
+          execute(wasSearch ? buf : line);
         }
-        if (redirect) { const p = resolve(redirect.file); try { PatOS.fs.write(p, (redirect.append ? (PatOS.fs.read(p) || '') : '') + (data || '') + '\n'); } catch (e) { text(e.message, 'err'); return false; } }
-        return true;
-      }
-      async function run(raw) {
-        print(prompt.innerHTML + esc(raw), 'cmd');
-        raw = raw.trim(); if (!raw) return;
-        if (/^!!/.test(raw)) { if (!hist.length) return text('patsh: no previous command', 'err'); raw = hist[hist.length - 1] + raw.slice(2); print('<span class="tm">' + esc(raw) + '</span>'); }
-        hist.push(raw); if (hist.length > 200) hist.shift(); hi = hist.length; PatOS.store.set('termHist', hist);
-        input.disabled = true;
-        for (const part of splitTop(raw, '&&')) { const ok = await runLine(part); if (!ok) break; }
-        input.disabled = false; input.focus(); scr.scrollTop = scr.scrollHeight;
-      }
-      input.addEventListener('keydown', (e) => {
-        if (matrixStop) { e.preventDefault(); matrixStop(); return; }
-        if (e.key === 'Enter') { const v = input.value; input.value = ''; run(v); }
-        else if (e.key === 'ArrowUp') { e.preventDefault(); if (hi > 0) input.value = hist[--hi]; }
-        else if (e.key === 'ArrowDown') { e.preventDefault(); hi = Math.min(hist.length, hi + 1); input.value = hist[hi] || ''; }
-        else if (e.key === 'l' && e.ctrlKey) { e.preventDefault(); out.innerHTML = ''; }
-        else if (e.key === 'c' && e.ctrlKey && !window.getSelection().toString()) { print(prompt.innerHTML + esc(input.value) + '^C'); input.value = ''; }
-        else if (e.key === 'Tab') {
-          e.preventDefault();
-          const parts = input.value.split(' '); const last = parts.pop();
-          const base = last.includes('/') ? last.slice(0, last.lastIndexOf('/') + 1) : '';
-          const dir = resolve(base || '.'); const frag = last.slice(base.length).toLowerCase();
-          const pool = parts.length ? PatOS.fs.list(dir).map((i) => i.name + (i.type === 'dir' ? '/' : '')) : Object.keys(cmds);
-          const m = pool.filter((n) => n.toLowerCase().startsWith(frag));
-          if (m.length === 1) input.value = [...parts, base + m[0]].join(' ') + (m[0].endsWith('/') ? '' : ' ');
-          else if (m.length > 1) {
-            // fill in what all the matches share, then list them
-            let pre = m[0]; m.forEach((n) => { while (!n.toLowerCase().startsWith(pre.toLowerCase())) pre = pre.slice(0, -1); });
-            if (pre.length > frag.length) input.value = [...parts, base + pre].join(' ');
-            print(m.map(esc).join('    '), 'tm');
+        async function execute(line) {
+          buf = ''; cur = 0; tabCount = 0;
+          let cmd = line;
+          if (/^\s*!!/.test(cmd)) { if (!hist.length) { out('patsh: no previous command\n'); return startPrompt(prompt()); } cmd = cmd.replace(/^\s*!!/, hist[hist.length - 1]); out(cmd + '\n'); }
+          else if (/^\s*!-?\d+\s*$/.test(cmd)) { const n = +cmd.trim().slice(1); const h2 = n < 0 ? hist[hist.length + n] : hist[n - 1]; if (!h2) { out('patsh: ' + cmd.trim() + ': event not found\n'); return startPrompt(prompt()); } cmd = h2; out(cmd + '\n'); }
+          if (cmd.trim()) { if (hist[hist.length - 1] !== cmd && !/^\s/.test(cmd)) hist.push(cmd); hi = hist.length; saveHist(); }
+          if (!cmd.trim()) { startPrompt(prompt()); return; }
+          mode = 'running'; P.busy = true; P.runningCmd = cmd.trim().split(/\s+/)[0]; renderTabs();
+          try { await S.run(cmd); } catch (e) { out('patsh: ' + (e && e.message || e) + '\n'); }
+          P.busy = false; P.runningCmd = null; mode = 'idle'; renderTabs();
+          S.reapJobs().forEach((j) => out('[' + j.id + ']  + ' + (j.status ? 'exit ' + j.status : 'done') + '       ' + j.text + '\n'));
+          if (P.closed) return;
+          if (P.onIdle) { const f = P.onIdle; P.onIdle = null; f(); }
+          startPrompt(prompt());
+          if (typeahead) { const t = typeahead; typeahead = ''; onData(t); }
+        }
+        P.execute = execute;
+        P.typeLine = (line) => { buf = line; cur = line.length; submit(); };
+        /* ----- Tab completion ----- */
+        function complete(text, pos) {
+          const before = text.slice(0, pos); const m = /(?:^|[\s|;&(])([^\s|;&()]*)$/.exec(before); const word = m ? m[1] : '';
+          const isCmd = /^(\s*|.*[|;&(]\s*|.*\b(sudo|time|which|man|type)\s+)$/.test(before.slice(0, before.length - word.length));
+          let cands = [];
+          if (isCmd && !word.includes('/')) {
+            cands = [...new Set(Object.keys(PatOS.patshCommands).concat(Object.keys(S.builtins), Object.keys(S.aliases), Object.keys(S.funcs)))].filter((n) => n.startsWith(word) && n !== '[' && n !== '[[').sort().map((n) => ({ v: n, sp: ' ' }));
+          } else if (word.startsWith('$')) {
+            cands = Object.keys(S.vars).filter((k) => ('$' + k).startsWith(word)).sort().map((k) => ({ v: '$' + k, sp: '' }));
+          } else {
+            const raw = word.replace(/\\(.)/g, '$1'); const slash = raw.lastIndexOf('/'); const dirPart = slash >= 0 ? raw.slice(0, slash + 1) : ''; const frag = raw.slice(slash + 1);
+            const dir = S.resolve(dirPart || '.'); const list = ufs.list(dir) || [];
+            cands = list.filter((e) => e.name.toLowerCase().startsWith(frag.toLowerCase()) && (frag.startsWith('.') || !e.name.startsWith('.'))).map((e) => ({ v: (dirPart + e.name).replace(/([\s'"\\&|;()<>$`])/g, '\\$1') + (e.type === 'dir' ? '/' : ''), sp: e.type === 'dir' ? '' : ' ', show: e.name + (e.type === 'dir' ? '/' : '') }));
+            if (frag && !cands.length) cands = list.filter((e) => e.name.toLowerCase().includes(frag.toLowerCase())).map((e) => ({ v: (dirPart + e.name).replace(/([\s'"\\&|;()<>$`])/g, '\\$1') + (e.type === 'dir' ? '/' : ''), sp: e.type === 'dir' ? '' : ' ', show: e.name }));
           }
+          if (!cands.length) return { text, pos, list: [] };
+          const head = text.slice(0, pos - word.length), tail = text.slice(pos);
+          if (cands.length === 1) { const v = cands[0].v + cands[0].sp; return { text: head + v + tail, pos: head.length + v.length, list: [] }; }
+          let pre = cands[0].v; cands.forEach((c) => { while (!c.v.toLowerCase().startsWith(pre.toLowerCase())) pre = pre.slice(0, -1); });
+          if (pre.length > word.length) return { text: head + pre + tail, pos: head.length + pre.length, list: [] };
+          return { text, pos, list: cands.map((c) => c.show || c.v) };
         }
-      });
-      setPrompt();
-      print(`<span class="tm">Last login: ${esc(new Date().toLocaleString())} on ttys001</span>`);
-      print('Welcome to <b>PatOS Terminal</b>. Type <span class="ty">help</span> to see commands.');
-      win.on('focus', () => setTimeout(() => input.focus(), 0));
-      win.on('closed', () => matrixStop && matrixStop());
-      setTimeout(() => input.focus(), 60);
+        P.complete = complete;
+        function showList(list) {
+          const w = Math.max(...list.map((x) => x.length)) + 2; const per = Math.max(1, Math.floor(term.cols / w)); const rows = Math.ceil(list.length / per);
+          let s = '\r\n'; for (let r = 0; r < rows; r++) { for (let c = 0; c < per; c++) { const x = list[c * rows + r]; if (x != null) s += x.padEnd(w); } s += '\r\n'; }
+          // keep the line being edited under the list
+          const b = term.buffer.active; const up = (b.baseY + b.cursorY) - startAbs; const endRow = Math.floor((promptLen + buf.length) / term.cols);
+          term.write((up > 0 ? '\x1b[' + up + 'A' : '') + '\r' + (endRow ? '\x1b[' + endRow + 'B' : '') + s, () => { const b2 = term.buffer.active; startAbs = b2.baseY + b2.cursorY; render(); });
+        }
+        /* ----- keys ----- */
+        const wordLeft = () => { let i = cur; while (i > 0 && /\s/.test(buf[i - 1])) i--; while (i > 0 && !/[\s/]/.test(buf[i - 1])) i--; return i; };
+        const wordRight = () => { let i = cur; while (i < buf.length && /\s/.test(buf[i])) i++; while (i < buf.length && !/[\s/]/.test(buf[i])) i++; return i; };
+        function onData(d) {
+          if (P.matrixStop) { P.matrixStop(); return; }
+          if (mode === 'running') {
+            if (d === '\x03') { out('^C\n'); S.interrupt(); typeahead = ''; return; }
+            if (d === '\x1a') { out('^Z\n'); S.interrupt(); return; } // (no real suspend: Ctrl+Z stops it)
+            typeahead += d; return;
+          }
+          if (search) {
+            if (d === '\x12') { findHist(search.q, (search.at || hist.length) - 1); render(); return; }
+            if (d === '\r') { submit(); return; }
+            if (d === '\x7f') { search.q = search.q.slice(0, -1); findHist(search.q, hist.length - 1); render(); return; }
+            if (d === '\x03' || d === '\x07' || d === '\x1b') { search = null; render(); return; }
+            if (d.length === 1 && d >= ' ') { search.q += d; findHist(search.q, hist.length - 1); render(); return; }
+            buf = search.match || ''; cur = buf.length; search = null; render(); // any other key: take the match into the line
+            if (!/^\x1b\[[CD]$/.test(d)) onData(d); return;
+          }
+          if (d !== '\t') tabCount = 0;
+          switch (d) {
+            case '\r': submit(); return;
+            case '\x7f': case '\b': if (cur > 0) setBuf(buf.slice(0, cur - 1) + buf.slice(cur), cur - 1); return;
+            case '\x1b[3~': if (cur < buf.length) setBuf(buf.slice(0, cur) + buf.slice(cur + 1), cur); return;
+            case '\x1b[D': if (cur > 0) { cur--; render(); } return;
+            case '\x1b[C': if (cur < buf.length) { cur++; render(); } else { const s = suggestion(); if (s) setBuf(buf + s); } return;
+            case '\x1b[A': case '\x10': if (mode === 'idle' && hi > 0) { if (hi === hist.length) saved = buf; hi--; setBuf(hist[hi]); } return;
+            case '\x1b[B': case '\x0e': if (mode === 'idle' && hi < hist.length) { hi++; setBuf(hi === hist.length ? saved : hist[hi]); } return;
+            case '\x1b[H': case '\x1bOH': case '\x01': cur = 0; render(); return;
+            case '\x1b[F': case '\x1bOF': case '\x05': if (cur === buf.length) { const s = suggestion(); if (s) { setBuf(buf + s); return; } } cur = buf.length; render(); return;
+            case '\x0b': setBuf(buf.slice(0, cur), cur); return;
+            case '\x15': setBuf(buf.slice(cur), 0); return;
+            case '\x17': { const i = wordLeft(); setBuf(buf.slice(0, i) + buf.slice(cur), i); return; }
+            case '\x1bb': case '\x1b[1;3D': case '\x1b[1;5D': cur = wordLeft(); render(); return;
+            case '\x1bf': case '\x1b[1;3C': case '\x1b[1;5C': cur = wordRight(); render(); return;
+            case '\x1b\x7f': { const i = wordLeft(); setBuf(buf.slice(0, i) + buf.slice(cur), i); return; }
+            case '\x0c': term.clear(); term.write('\x1b[H\x1b[2J'); startAbs = 0; { const b = term.buffer.active; startAbs = b.baseY + b.cursorY; } render(); return;
+            case '\x03': if (mode === 'input') { const r = reading; reading = null; mode = 'running'; term.write('^C\r\n'); S.interrupt(); r.res(null); return; } term.write('^C\r\n'); buf = ''; cur = 0; hi = hist.length; startPrompt(prompt()); return;
+            case '\x04': if (mode === 'input' && !buf) { const r = reading; reading = null; mode = 'running'; term.write('\r\n'); r.res(null); return; } if (!buf) { term.write('\r\n'); closePane(P); return; } if (cur < buf.length) setBuf(buf.slice(0, cur) + buf.slice(cur + 1), cur); return;
+            case '\x12': if (mode === 'idle') { search = { q: '', match: '', at: hist.length }; render(); } return;
+            case '\t': {
+              if (mode !== 'idle') return; const r = complete(buf, cur); tabCount++;
+              if (r.list.length) { if (tabCount >= 2 || r.list.length <= 40) showList(r.list); } else { buf = r.text; cur = r.pos; render(); }
+              return;
+            }
+          }
+          if (d.startsWith('\x1b')) return; // (other keys we don't use)
+          // typing or pasting: several lines run one after the other
+          const text = d.replace(/\r\n?/g, '\n');
+          if (text.includes('\n')) {
+            const parts = text.split('\n'); const first = parts.shift();
+            buf = buf.slice(0, cur) + first + buf.slice(cur); cur += first.length;
+            const rest = parts.join('\n'); if (rest) typeahead = rest.replace(/\n/g, '\r') + typeahead;
+            submit(); return;
+          }
+          const clean = text.replace(/[\x00-\x1f]/g, ''); if (!clean) return;
+          setBuf(buf.slice(0, cur) + clean + buf.slice(cur), cur + clean.length);
+        }
+        function findHist(q, from) { for (let i = Math.min(from, hist.length - 1); i >= 0; i--) if (hist[i].includes(q)) { search.match = hist[i]; search.at = i; return; } if (!q) search.match = ''; }
+        term.onData(onData);
+        P.onData = onData;
+        // window-level shortcuts first (xterm would take them)
+        term.attachCustomKeyEventHandler((e) => {
+          if (e.type !== 'keydown') return true;
+          const k = e.key.toLowerCase();
+          if (e.altKey && !e.ctrlKey && !e.metaKey && ['t', 'w', 'd', '[', ']'].includes(k)) { e.preventDefault(); shortcut(k, e.shiftKey); return false; }
+          if ((e.ctrlKey || e.metaKey) && (k === '=' || k === '+' || k === '-' || k === '0')) { e.preventDefault(); zoom(k === '0' ? 0 : k === '-' ? -1 : 1); return false; }
+          if ((e.ctrlKey || e.metaKey) && k === 'v') return true; // (paste goes through the browser's paste)
+          if ((e.ctrlKey || e.metaKey) && k === 'c' && term.hasSelection()) { navigator.clipboard && navigator.clipboard.writeText(term.getSelection()); return false; }
+          return true;
+        });
+        host.addEventListener('mousedown', () => focusPane(P));
+        P.applyLook = () => { const s = settings(); term.options.theme = xtermTheme(s); term.options.fontSize = s.fontSize; term.options.cursorStyle = s.cursor; term.options.cursorBlink = s.blink; P.refit(); };
+        P.refit = () => { try { if (el.offsetWidth && el.offsetHeight) fit.fit(); } catch (e) {} };
+        new ResizeObserver(PatOS.debounce(() => { const before = term.cols; P.refit(); if (term.cols !== before && mode !== 'running' && !P.closed) { const b = term.buffer.active; startAbs = Math.min(startAbs, b.baseY + b.cursorY); } }, 60)).observe(el);
+        P.start = async () => { await P.ready; P.title = S.display(S.cwd); startPrompt(prompt()); };
+        P.dispose = () => { P.closed = true; try { S.interrupt(); } catch (e) {} if (P.matrixStop) P.matrixStop(); term.dispose(); };
+        P.text = () => { const b = term.buffer.active; const l = []; for (let i = 0; i < b.length; i++) { const r = b.getLine(i); if (r) l.push(r.translateToString(true)); } return l.join('\n').replace(/\n+$/, ''); };
+        P.focus = () => term.focus();
+        return P;
+      }
+
+      /* ---------- the matrix ---------- */
+      function matrix(P) {
+        return new Promise((res) => {
+          const c = PatOS.h('canvas', { class: 'term-matrix tm-matrix' }); P.el.appendChild(c);
+          const ctx = c.getContext('2d'); c.width = P.el.clientWidth; c.height = P.el.clientHeight;
+          const cols = Math.floor(c.width / 14); const drops = Array(cols).fill(0).map(() => Math.random() * -50); let raf;
+          const step = () => { ctx.fillStyle = 'rgba(0,0,0,.08)'; ctx.fillRect(0, 0, c.width, c.height); ctx.fillStyle = '#32d74b'; ctx.font = '14px monospace'; drops.forEach((y, i) => { ctx.fillText(String.fromCharCode(0x30a0 + Math.random() * 96), i * 14, y * 14); drops[i] = y * 14 > c.height && Math.random() > 0.975 ? 0 : y + 1; }); raf = requestAnimationFrame(step); };
+          step();
+          P.matrixStop = () => { cancelAnimationFrame(raf); c.remove(); P.matrixStop = null; res(); };
+          // (while the matrix runs, the shell waits for it: any key leaves)
+          const onKey = () => { if (P.matrixStop) P.matrixStop(); P.el.removeEventListener('mousedown', onKey); };
+          P.el.addEventListener('mousedown', onKey);
+        });
+      }
+
+      /* ---------- tabs and split panes ---------- */
+      // a tab's layout: a pane, or { split: 'row'|'col', a, b, ratio }
+      const panesOf = (n) => (!n ? [] : n.split ? panesOf(n.a).concat(panesOf(n.b)) : [n]);
+      function layout(t) {
+        const build = (n) => {
+          if (!n.split) return n.el;
+          const box = PatOS.h('div', { class: 'tm-split ' + n.split }); const A = build(n.a), B = build(n.b); const bar = PatOS.h('div', { class: 'tm-divider' });
+          A.style.flex = n.ratio + ' 1 0'; B.style.flex = (1 - n.ratio) + ' 1 0';
+          bar.addEventListener('pointerdown', (e) => { e.preventDefault(); bar.setPointerCapture(e.pointerId); const r = box.getBoundingClientRect(); const move = (ev) => { const v = n.split === 'row' ? (ev.clientX - r.left) / r.width : (ev.clientY - r.top) / r.height; n.ratio = Math.min(0.85, Math.max(0.15, v)); A.style.flex = n.ratio + ' 1 0'; B.style.flex = (1 - n.ratio) + ' 1 0'; }; const up = () => { bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); panesOf(n).forEach((p) => p.refit()); }; bar.addEventListener('pointermove', move); bar.addEventListener('pointerup', up); });
+          box.append(A, bar, B); return box;
+        };
+        t.box.innerHTML = ''; t.box.appendChild(build(t.root));
+        requestAnimationFrame(() => panesOf(t.root).forEach((p) => p.refit()));
+      }
+      function renderTabs() {
+        tabbar.innerHTML = '';
+        tabs.forEach((t, i) => {
+          const ap = t.active || panesOf(t.root)[0]; const label = ap ? (ap.busy && ap.runningCmd ? ap.runningCmd : ap.title) : '';
+          const el = PatOS.h('div', { class: 'tm-tab' + (t === curTab ? ' on' : ''), title: label }, PatOS.h('span', { class: 'tm-tablabel' }, (panesOf(t.root).length > 1 ? '◫ ' : '') + label), PatOS.h('button', { class: 'tm-tabx', title: T('Close Tab'), 'aria-label': T('Close Tab'), onclick: (e) => { e.stopPropagation(); closeTab(t); } }, '×'));
+          el.addEventListener('mousedown', (e) => { if (e.button === 1) { e.preventDefault(); closeTab(t); } else selectTab(t); });
+          tabbar.appendChild(el);
+          void i;
+        });
+        tabbar.appendChild(PatOS.h('button', { class: 'tm-newtab', title: T('New Tab') + ' (Alt+T)', 'aria-label': T('New Tab'), onclick: () => newTab() }, '+'));
+        root.classList.toggle('one-tab', tabs.length < 2);
+        const ap = curTab && (curTab.active || panesOf(curTab.root)[0]);
+        if (ap) win.setTitle(user + ' — ' + (ap.busy && ap.runningCmd ? ap.runningCmd : ap.title) + ' — patsh');
+      }
+      function newTab(o) {
+        const p = Pane(o && o.cwd); const t = { root: p, active: p, box: PatOS.h('div', { class: 'tm-tabbox' }) };
+        tabs.push(t); area.appendChild(t.box); layout(t); selectTab(t);
+        p.start();
+        return t;
+      }
+      function selectTab(t) { curTab = t; tabs.forEach((x) => { x.box.style.display = x === t ? '' : 'none'; }); renderTabs(); requestAnimationFrame(() => { panesOf(t.root).forEach((p) => p.refit()); focusPane(t.active || panesOf(t.root)[0]); }); }
+      function focusPane(p) { if (!p) return; const t = tabs.find((x) => panesOf(x.root).includes(p)); if (!t) return; t.active = p; panesOf(t.root).forEach((x) => x.el.classList.toggle('active', x === p && panesOf(t.root).length > 1)); p.focus(); renderTabs(); }
+      function split(dir) {
+        const t = curTab; const old = t.active; const p = Pane(old.session.cwd);
+        const replace = (n) => (n === old ? { split: dir, a: old, b: p, ratio: 0.5 } : n.split ? Object.assign(n, { a: replace(n.a), b: replace(n.b) }) : n);
+        t.root = replace(t.root); layout(t); t.active = p;
+        p.start();
+        focusPane(p);
+      }
+      function closePane(p) {
+        const t = tabs.find((x) => panesOf(x.root).includes(p)); if (!t) return;
+        p.dispose();
+        const remove = (n) => { if (n === p) return null; if (!n.split) return n; const a = remove(n.a), b = remove(n.b); if (!a) return b; if (!b) return a; return Object.assign(n, { a, b }); };
+        t.root = remove(t.root);
+        if (!t.root) { closeTab(t, true); return; }
+        t.active = panesOf(t.root)[0]; layout(t); focusPane(t.active);
+      }
+      function closeTab(t, already) {
+        if (!already) panesOf(t.root).forEach((p) => p.dispose());
+        const i = tabs.indexOf(t); tabs.splice(i, 1); t.box.remove();
+        if (!tabs.length) { win.close(); return; }
+        selectTab(tabs[Math.min(i, tabs.length - 1)]);
+      }
+      function shortcut(k, shift) {
+        if (k === 't') newTab();
+        else if (k === 'w') { if (curTab.active) closePane(curTab.active); }
+        else if (k === 'd') split(shift ? 'col' : 'row');
+        else if (k === '[' || k === ']') { const ps = panesOf(curTab.root); const i = ps.indexOf(curTab.active); focusPane(ps[(i + (k === ']' ? 1 : ps.length - 1)) % ps.length]); }
+      }
+      function zoom(d) { const s = settings(); s.fontSize = d === 0 ? 13 : Math.max(9, Math.min(28, s.fontSize + d)); PatOS.store.set('termSettings', s); applyLook(); }
+      const setLook = (patch) => { PatOS.store.set('termSettings', Object.assign(settings(), patch)); applyLook(); };
+
+      /* ---------- for the menus, tests and automation ---------- */
+      const activePane = () => curTab && (curTab.active || panesOf(curTab.root)[0]);
+      win._term = { newTab, split, closeActive: () => activePane() && closePane(activePane()), zoom, setLook, themes: THEMES, settings, clear: () => { const p = activePane(); if (p) p.onData('\x0c'); }, copy: () => { const p = activePane(); if (p && p.term.hasSelection() && navigator.clipboard) navigator.clipboard.writeText(p.term.getSelection()); }, paste: async () => { const p = activePane(); if (!p) return; try { const t = await navigator.clipboard.readText(); if (t) p.term.paste(t); } catch (e) {} } };
+      win.terminal = {
+        ready: null,
+        // runs a command as if typed in the active pane; resolves to what it printed (without colors). o.input: answers for prompts
+        async run(cmd, o) {
+          await win.terminal.ready; const p = activePane(); await p.ready;
+          if (p.busy) await new Promise((r) => { p.onIdle = r; });
+          p.answers = ((o && o.input) || []).slice(); p.capture = [];
+          const done = new Promise((r) => { p.onIdle = r; });
+          p.typeLine(cmd); await done;
+          const text = strip(p.capture.join('')); p.capture = null; p.answers = null;
+          return text.replace(/\r/g, '').replace(/\n$/, '');
+        },
+        complete(text) { const p = activePane(); return p.complete(text, text.length).text; },
+        text: () => { const p = activePane(); return p ? p.text() : ''; },
+        panes: () => (curTab ? panesOf(curTab.root).length : 0), tabs: () => tabs.length,
+        key: (d) => { const p = activePane(); if (p) p.onData(d); }
+      };
+      win.terminal.ready = loadXterm().then(() => { loading.remove(); applyLook(); newTab(args && (args.cwd || args.path) ? { cwd: String(args.cwd || args.path).startsWith('/System') ? String(args.cwd || args.path) : (HOME + String(args.cwd || args.path)).replace(/\/+$/, '') } : null); }).catch((e) => { loading.textContent = e.message; });
+      win.on('focus', () => setTimeout(() => { const p = activePane(); if (p) p.focus(); }, 0));
+      win.on('closed', () => tabs.forEach((t) => panesOf(t.root).forEach((p) => { if (!p.closed) p.dispose(); })));
+    },
+    menus(win) {
+      const E = win._term; if (!E) return {};
+      return {
+        file: [
+          { label: T('New Window'), shortcut: '', action: () => PatOS.launch('terminal') },
+          { label: T('New Tab'), shortcut: 'Alt+T', action: () => E.newTab() },
+          { label: T('Split Side by Side'), shortcut: 'Alt+D', action: () => E.split('row') },
+          { label: T('Split Top and Bottom'), shortcut: 'Alt+Shift+D', action: () => E.split('col') },
+          { divider: true },
+          { label: T('Close'), shortcut: 'Alt+W', action: () => E.closeActive() }
+        ],
+        edit: [
+          { label: T('Copy'), shortcut: 'Ctrl+C', action: () => E.copy() },
+          { label: T('Paste'), shortcut: 'Ctrl+V', action: () => E.paste() },
+          { divider: true },
+          { label: T('Clear Screen'), shortcut: 'Ctrl+L', action: () => E.clear() }
+        ],
+        view: Object.keys(E.themes).map((k) => ({ label: (E.settings().theme === k ? '✓ ' : '') + E.themes[k].name, action: () => E.setLook({ theme: k }) })).concat([
+          { divider: true },
+          { label: (E.settings().glass ? '✓ ' : '') + T('Liquid Glass Background'), action: () => E.setLook({ glass: !E.settings().glass }) },
+          { label: T('Cursor') + ': ' + T(E.settings().cursor === 'block' ? 'Block' : E.settings().cursor === 'bar' ? 'Bar' : 'Underline'), action: () => E.setLook({ cursor: { block: 'bar', bar: 'underline', underline: 'block' }[E.settings().cursor] }) },
+          { divider: true },
+          { label: T('Bigger'), shortcut: 'Ctrl +', action: () => E.zoom(1) }, { label: T('Smaller'), shortcut: 'Ctrl -', action: () => E.zoom(-1) }, { label: T('Actual Size'), shortcut: 'Ctrl 0', action: () => E.zoom(0) }
+        ])
+      };
     }
   });
 })();
