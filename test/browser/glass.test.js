@@ -27,7 +27,7 @@ test('the glass is see-through, the Dock bends at its edges, and only titlebars 
   const g = await look(page);
   assert.match(g.cls, /\blg-on\b/); assert.match(g.cls, /\blg-refract\b/, 'Chromium gets the lens');
   assert.match(g.dock, /blur\(0\.5px\)/, 'the Dock is the clear tier (a blur you can almost not see): ' + g.dock);
-  assert.match(g.dock, /saturate\(1\.14\) brightness\(1\.08\)/, 'the clear tier\'s own look wins over the shared rule: ' + g.dock);
+  assert.match(g.dock, /saturate\(1\.15\) brightness\(1\.05\)/, 'the clear tier\'s own look wins over the shared rule: ' + g.dock);
   assert.match(g.dock, /url\("?#lg-lens-\d+"?\)/, 'the Dock uses a lens made for its size: ' + g.dock);
   const filterOk = await page.evaluate((id) => { const f = document.getElementById(id); return !!(f && f.querySelector('feImage') && f.querySelector('feDisplacementMap')); }, g.lens.replace(/^url\(#|\)$/g, ''));
   assert.ok(filterOk, 'the lens filter exists: ' + g.lens);
@@ -135,7 +135,7 @@ test('buttons and search bars are glass: capsules with a light rim, see-through 
   const st = await page.evaluate(() => { const cs = (e) => getComputedStyle(e);
     const search = document.querySelector('.st-search'), btn = document.querySelector('.window .st-main .btn:not(.primary):not(.danger)') || document.querySelector('.window .btn:not(.primary):not(.danger)');
     return { searchBg: cs(search).backgroundImage, searchR: cs(search).borderTopLeftRadius, searchShadow: cs(search).boxShadow, btnBg: btn ? cs(btn).backgroundImage : null, btnR: btn ? cs(btn).borderTopLeftRadius : null }; });
-  assert.match(st.searchBg, /conic-gradient/, 'the search bar has the glass rim: ' + st.searchBg);
+  assert.match(st.searchBg, /(conic|linear)-gradient\([^)]*rgba\(255, 255, 255/, 'the search bar has the glass rim: ' + st.searchBg);
   assert.equal(st.searchR, '999px', 'search bars are capsules');
   assert.match(st.searchShadow, /inset/, 'fields are recessed');
   if (st.btnBg) { assert.match(st.btnBg, /conic-gradient/, 'buttons have the glass rim'); assert.equal(st.btnR, '999px', 'buttons are capsules'); }

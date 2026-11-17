@@ -633,3 +633,18 @@ is asked for without one, the Calculator required for numbers to compute, unfenc
 Ministral stays: ahead on all three quality measures, most on the sealed set, where Gemma misread Québécois ("j'ai la
 chienne"), gave a weather answer without the temperature and missed a PatOS shortcut. Gemma is kept in
 `models/candidates`; switching is a config change (`"model"` in config.json).
+
+### Faster without changing the model: speculation (2026-11-17)
+
+Measured on the M4, Ministral 3 8B, the same prompts at temperature 0:
+
+| | Normal answer | Rewriting a file (PatCode) | Extra memory |
+| --- | --- | --- | --- |
+| Ministral alone | 17.7 tok/s | 17.8 tok/s | — |
+| **+ n-gram speculation (`--spec-type ngram-simple`, now on)** | 17.8 tok/s | **40.5 tok/s** | none |
+| + Ministral 3 3B as a draft model (best settings) | 11.7–19.7 tok/s | — | about +3 GB |
+
+The answers don't change: the 8B still checks every word; the guesses only let it accept several at once. A draft model
+didn't help on this Mac even when 90–98 % of its guesses were right, because the M4's memory bandwidth is the limit and
+the 3B costs about as much to read as it saves. N-gram speculation guesses from text already in the conversation, so it
+shines exactly where PatCode spends its time (rewrites, edits, quoted code) and costs nothing elsewhere.

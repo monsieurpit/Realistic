@@ -1404,7 +1404,7 @@
        centre), and along the rounded rim the glass bends hardest (a quarter circle: flat face, steepest at the very edge).
        Returns the map (red = sideways, green = up/down, 128 = no move) and the filter scale that the map is encoded for. */
     const LENS_MAX = 120000; // px², about a 600 × 200 surface
-    const MAG = 1.1, MAG_MAX = 14, IOR = 1.5;
+    const MAG = 1.0, MAG_MAX = 14, IOR = 1.5; // (4.2: like Apple's glass, the face is flat and clear; only the rounded edge bends)
     const DISP_MAX = 90000; // px²: the rainbow edge (three bends, one per color) only on surfaces up to about the Dock's size // 10% bigger, but never more than 14px of shift (so wide bars like the Dock don't swim)
     function domeMap(W, H, R, B) {
       const q = W * H > 60000 ? 2 : 1; // big panes: draw the (smooth) map at half size, the filter stretches it back

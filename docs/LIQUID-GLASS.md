@@ -194,3 +194,22 @@ guards it). What changed is how the glass **moves and reacts**, which is where A
   permission with a system prompt).
 
 With Fewer animations (or the system's Reduce Motion) menus open without growing and nothing lights up.
+
+## macOS Liquid Glass (4.2 beta 5)
+
+Re-tuned from macOS 26 screenshots and from how Apple's glass is described and rebuilt for the web (developers' reports of
+the Clear variant, and kube.io's physically based recreation: a flat, undistorted face; refraction only through a rounded
+"squircle" bezel, glass index 1.5; a rim light from the edge's angle to a light at the upper left; little or no blur):
+
+- **Clear faces.** Glass on the wallpaper (the Dock, widgets, Control Center's tiles, notifications) has almost no blur
+  (0.5–1px) and almost no tint (3–12%): what is behind shows through, sharp. Menus, Spotlight, dialogs and Pat keep a light
+  frost (8px, 30% tint) because they hold text. Words on clear glass get a soft shadow (Apple's vibrancy does that job).
+- **All the effect at the edge.** The lens (js/shell.js) no longer magnifies the whole face (`MAG` 1.1 → 1.0): only the
+  squircle edge bends, by Snell's law, with its Fresnel rim light and shaded bevel. The rainbow edge is off by default
+  (`glassDispersion`).
+- **Quiet paint.** One 1px hairline, brighter on top and fading down the sides (no conic hot spots), a barely visible top
+  light, one soft shadow. The 3.3 crystal Dock (rainbow rim, glow bands, a colored glow under it) and the strong icon gloss
+  and sweep are gone; icons keep their depth, lift and press.
+- **Kept:** tiles tilting toward the pointer, the press-in, the touch light, Tinted (more body), Reduce transparency, the
+  system preference, browsers without blur (thick tints) and forced colors.
+- A frosted version (12–30px blur) was tried first and rejected: on a Mac the wallpaper reads clearly through the glass.

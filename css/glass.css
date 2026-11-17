@@ -418,3 +418,73 @@ html.lg-on .dock-label::after { display: block !important; content: ""; position
    Dock), all redrawn whenever anything moved. They fade in from invisible, so nothing changes to the eye. */
 html #dock .dock-item:not(:hover):not(:focus-visible) .dock-label,
 html #dock .dock-item:not(:hover):not(:focus-visible) .dock-label::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* ================= 4.2: macOS Liquid Glass =================
+   Re-tuned from macOS 26 screenshots (Control Center, the Dock, a Settings window over a dark wallpaper): Apple's glass is
+   frosted (the wallpaper behind is clearly blurred and its colors kept, a little richer), it has a body (milky on the Dock,
+   smoky dark on Control Center's tiles, darker on menus), its edge is one quiet hairline that is brighter on top, and its
+   shadow is soft and low. PatOS's glass had become "too shiny": almost no blur, near-zero tint, a conic ring peaking at 90%
+   white, milky bands, inner glows, a rainbow crystal Dock and glossy icons. This block keeps PatOS's 3D (the lens that bends
+   the edges, tiles tilting toward the pointer, the press-in, icons with depth) and gives it Apple's material. It only changes
+   tokens and paint: Reduce transparency, Speed mode, Tinted and the fallbacks below still apply. */
+:root { --g-rim-top: rgba(255,255,255,.34); --g-rim-side: rgba(255,255,255,.12); --g-rim-bot: rgba(255,255,255,.07); --g-rim-in: rgba(255,255,255,.12); --g-edge: transparent; }
+html[data-wp-tone="light"], :root[data-theme="light"]:not([data-wp-tone]) { --g-rim-top: rgba(255,255,255,.95); --g-rim-side: rgba(255,255,255,.5); --g-rim-bot: rgba(255,255,255,.32); --g-rim-in: rgba(255,255,255,.55); --g-edge: rgba(0,0,0,.07); }
+/* the tiers: frost, body and color (dark first; the light theme or a light wallpaper below) */
+html.lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear) { --g-b: .5px !important; --g-t: rgba(255,255,255,.03) !important; --g-s: 1.15 !important; --g-l: 1.05 !important; }
+html.lg-on :is(.widget, .cc-tile, .toast:not(.static), .seg, .mw, .dock-label, #m-switcher .msw, .lg) { --g-b: 1px !important; --g-t: rgba(20,20,24,.07) !important; --g-s: 1.15 !important; --g-l: 1.02 !important; }
+html.lg-on :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) { --g-b: 8px !important; --g-t: rgba(24,24,28,.3) !important; --g-s: 1.2 !important; --g-l: 1 !important; }
+html.lg-on:not(.lg-tinted) .cc-tile { --g-t: rgba(20,20,24,.12) !important; } /* (Control Center's tiles: a little smokier, like macOS) */
+/* what sits on the wallpaper follows the wallpaper: a light one gets light frosted glass */
+html[data-wp-tone="light"].lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear) { --g-t: rgba(255,255,255,.08) !important; }
+html[data-wp-tone="light"].lg-on :is(.widget, .seg, .mw, .dock-label, .lg) { --g-t: rgba(255,255,255,.1) !important; }
+/* what floats over windows follows the theme */
+:root[data-theme="light"].lg-on :is(.cc-tile, .toast:not(.static), #m-switcher .msw) { --g-t: rgba(255,255,255,.14) !important; }
+:root[data-theme="light"].lg-on :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) { --g-t: rgba(246,246,248,.44) !important; }
+/* Tinted (Settings › Appearance): more body for more contrast */
+html.lg-tinted.lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear) { --g-t: rgba(22,22,28,.4) !important; --g-b: 12px !important; }
+:root[data-theme="light"].lg-tinted.lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear) { --g-t: rgba(255,255,255,.5) !important; }
+html.lg-tinted.lg-on :is(.widget, .cc-tile, .toast:not(.static), .seg, .mw, .dock-label, #m-switcher .msw, .lg) { --g-t: rgba(28,28,32,.58) !important; }
+html.lg-tinted.lg-on :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) { --g-t: rgba(28,28,32,.76) !important; }
+:root[data-theme="light"].lg-tinted.lg-on :is(.widget, .cc-tile, .toast:not(.static), .seg, .mw, .dock-label, #m-switcher .msw, .lg) { --g-t: rgba(255,255,255,.72) !important; }
+:root[data-theme="light"].lg-tinted.lg-on :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) { --g-t: rgba(248,248,250,.86) !important; }
+/* the body: the tint, a top light you can barely see, and the light a touch spreads (interactive glass); a soft low shadow */
+html.lg-on :where(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear, .widget, .cc-tile, .toast:not(.static), .seg, .mw, .dock-label, #m-switcher .msw, .lg, .menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) {
+  background: radial-gradient(circle at var(--g-tx, 50%) var(--g-ty, 50%), rgba(255,255,255,calc(.22 * var(--g-touch))), rgba(255,255,255,calc(.06 * var(--g-touch))) 40%, transparent 75%),
+    linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,0) 45%), var(--g-t) !important;
+  box-shadow: inset 0 1px 0 var(--g-rim-in), 0 0 0 .5px var(--g-edge), 0 1px 2px rgba(0,0,0,.1), 0 12px 34px -10px rgba(0,0,0,.32) !important;
+}
+/* the edge: one hairline, brighter on top, fading down the sides (no hot spots, no ring) */
+html.lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear, .widget, .cc-tile, .toast:not(.static), .mw, .lg, .menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated)::before {
+  padding: 1px !important; filter: none !important;
+  background: linear-gradient(180deg, var(--g-rim-top), var(--g-rim-side) 28%, var(--g-rim-side) 72%, var(--g-rim-bot)) !important;
+}
+/* words on frosted glass need no shadow (the frost gives the contrast) */
+html.lg-on :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel) { text-shadow: none; }
+html.lg-on :is(.toast, .widget, .mw, .cc-tile, .dock-label) { text-shadow: 0 1px 2px rgba(0,0,0,.45), 0 0 1px rgba(0,0,0,.3); }
+:root[data-theme="light"].lg-on :is(.toast, .cc-tile), html[data-wp-tone="light"].lg-on :is(.widget, .mw, .dock-label) { text-shadow: 0 0 2px rgba(255,255,255,.8); }
+/* the Dock: the same milky glass, no crystal (no rainbow, no glow bands, no colored glow under it) */
+html.lg-on :is(#dock, .mh-dock)::before { padding: 1px !important; }
+html.lg-on :is(#dock, .mh-dock)::after { background: none !important; }
+html.lg-on #dock, html.lg-on .mh-dock { box-shadow: inset 0 1px 0 var(--g-rim-in), 0 0 0 .5px var(--g-edge), 0 1px 2px rgba(0,0,0,.12), 0 16px 40px -14px rgba(0,0,0,.38) !important; }
+html.lg-on:not(.reduce-transparency) #dock .dock-icon .icon-tile { box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 2px rgba(0,0,0,.14), 0 1px 1.5px rgba(0,0,0,.22), 0 6px 14px -6px rgba(0,0,0,.38); }
+html.lg-on .dock-label { box-shadow: inset 0 1px 0 var(--g-rim-in), 0 0 0 .5px var(--g-edge), 0 8px 20px -8px rgba(0,0,0,.3) !important; }
+/* icons keep their depth (shadow, lift, press) with a much quieter gloss and sweep */
+html.lg-on .icon-tile::after { background: radial-gradient(130% 70% at 50% -24%, rgba(255,255,255,.16), rgba(255,255,255,.04) 56%, rgba(255,255,255,0) 58%) !important; }
+html.lg-on :is(.dock-icon .icon-tile, .lp-item .icon-tile, .mh-app .icon-tile, .desk-icon .icon-tile, .asw-ic .icon-tile)::before { background: linear-gradient(115deg, transparent 25%, rgba(255,255,255,.18) 50%, transparent 75%) !important; }
+/* buttons and search bars: the same quiet edge, brighter on top */
+html.lg-on, html.lg-on .force-dark, html.lg-on :is(.ph-nav, .wx-unit, .wx-search, .rc-pb) {
+  --gc-rim: linear-gradient(180deg, rgba(255,255,255,.3), rgba(255,255,255,.1) 40%, rgba(255,255,255,.06)) !important;
+  --gc-rim-in: linear-gradient(0deg, rgba(255,255,255,.2), rgba(255,255,255,.07) 40%, rgba(255,255,255,.04)) !important;
+  --gc-hi: rgba(255,255,255,.05) !important;
+}
+:root[data-theme="light"].lg-on {
+  --gc-rim: linear-gradient(180deg, #fff, rgba(0,0,0,.08) 55%, rgba(0,0,0,.14)) !important;
+  --gc-rim-in: linear-gradient(0deg, #fff, rgba(0,0,0,.07) 55%, rgba(0,0,0,.12)) !important;
+  --gc-hi: rgba(255,255,255,.4) !important;
+}
+/* (no backdrop blur in this browser: the bodies thicken, so nothing reads as a see-through sheet with sharp text behind it) */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html.lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear, .widget, .cc-tile, .toast:not(.static), .seg, .mw, .dock-label, #m-switcher .msw, .lg) { --g-t: rgba(30,30,36,.88) !important; }
+  html.lg-on :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) { --g-t: rgba(34,34,40,.95) !important; }
+  :root[data-theme="light"].lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear, .widget, .cc-tile, .toast:not(.static), .seg, .mw, .dock-label, #m-switcher .msw, .lg, .menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) { --g-t: rgba(250,250,252,.92) !important; }
+}
