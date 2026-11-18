@@ -4,7 +4,7 @@
 
    Who may ask Pat: anyone signed in to a PatOS account (the Firebase sign-in is checked here, against Google's keys, never
    trusted from the page). Limits per account: 12 messages a minute and 400 a day; per address: 30 a minute. A message is at
-   most 24 KB with its recent history. Nothing is stored or logged: a message lives in memory until the Mac has answered it.
+   most 24 KB with its recent history. Nothing is stored or logged: a message lives in memory until the Mac has answered it, and its answer at most 10 minutes more (4.4: so it still reaches a page that went offline meanwhile).
    The Mac proves itself with PAT_AGENT_KEY (a secret of 24 characters or more, the same as "key" in its config.json).
    Without PAT_AGENT_KEY, or when the Mac hasn't checked in for 45 seconds, Pat Intelligence is "offline" and PatOS uses
    the classic Pat (its written commands) instead.
@@ -14,7 +14,14 @@
      POST /api/pat/chat              Authorization: Bearer <Firebase ID token>     body { messages, ctx } -> text/event-stream
      POST /api/pat/warm              Authorization: Bearer <Firebase ID token>     body { lang } -> 202 (Pat was opened: the Mac loads the model now)
      GET  /api/pat/agent/next        Authorization: Bearer <PAT_AGENT_KEY>         -> a job, or 204 after ~25 s
-     POST /api/pat/agent/events      Authorization: Bearer <PAT_AGENT_KEY>         body { job, events } */
+     POST /api/pat/agent/events      Authorization: Bearer <PAT_AGENT_KEY>         body { job, events }
+     GET  /api/pat/resume?job=&from= Authorization: Bearer <Firebase ID token>     -> text/event-stream (4.4, below)
+
+   (4.4) An answer survives the asker going offline: the stream starts with { type: 'job', id }, and every event of the answer
+   is also kept with the job. If the page's connection drops, the job is NOT cancelled: the Mac finishes it, and the answer
+   waits in memory (10 minutes after it's done, only for the account that asked). When the page is back online it asks
+   /api/pat/resume with the job and how many events it already has, and gets the rest (then the live stream, if still going).
+   Nothing is written to disk; at most 300 KB per answer and 300 answers are kept. */
 'use strict';
 const crypto = require('crypto');
 const admin = require('./admin-server.js');
@@ -31,7 +38,15 @@ const body = (req, max) => new Promise((ok, bad) => { let s = '', over = false; 
 let agentSeen = 0;                 // when the Mac last asked for work
 const waiting = [];                // the Mac's open "next" requests: [{ res, timer }]
 const queue = [];                  // jobs no Mac has taken yet
-const jobs = new Map();            // id -> { id, res, done, timer, taken }
+const jobs = new Map();            // id -> { id, res, done, timer, taken, uid, log }
+const kept = new Map();            // (4.4) finished answers, kept 10 minutes so a page that went offline can still get them
+const KEEP_MS = 10 * 60000, LOG_MAX = 300000, KEPT_MAX = 300;
+// an event of an answer: kept with the job (for a page that comes back), and sent now if the page is still connected
+function emit(job, ev) {
+  const line = JSON.stringify(ev);
+  if (job.logBytes + line.length <= LOG_MAX) { job.log.push(line); job.logBytes += line.length; } else job.cut = true;
+  if (job.res) { try { job.res.write('data: ' + line + '\n\n'); } catch (e) { job.res = null; } }
+}
 const online = () => !!AGENT_KEY() && Date.now() - agentSeen < 45000;
 
 /* ---------- limits ---------- */
@@ -75,7 +90,12 @@ function give() {
 function end(job, ev) {
   if (!job || job.done) return; job.done = true; clearTimeout(job.timer); jobs.delete(job.id);
   const i = queue.findIndex((q) => q.id === job.id); if (i >= 0) queue.splice(i, 1);
-  if (!job.res) return; try { if (ev) job.res.write('data: ' + JSON.stringify(ev) + '\n\n'); job.res.end(); } catch (e) {}
+  if (job.log) { // (an answer someone asked for: kept a while, in case their page is offline right now)
+    if (ev) emit(job, ev);
+    if (kept.size >= KEPT_MAX) kept.delete(kept.keys().next().value);
+    kept.set(job.id, job); setTimeout(() => { if (kept.get(job.id) === job) kept.delete(job.id); }, KEEP_MS).unref?.();
+  } else if (job.res && ev) { try { job.res.write('data: ' + JSON.stringify(ev) + '\n\n'); } catch (e) {} }
+  if (job.res) { try { job.res.end(); } catch (e) {} job.res = null; }
 }
 
 async function handle(req, res, url) {
@@ -101,7 +121,7 @@ async function handle(req, res, url) {
         for (const ev of (Array.isArray(j.events) ? j.events : []).slice(0, 500)) {
           if (!ev || typeof ev.type !== 'string') continue;
           if (ev.type === 'done' || ev.type === 'error') return end(job, ev);
-          try { job.res.write('data: ' + JSON.stringify(ev) + '\n\n'); } catch (e) { return end(job); }
+          emit(job, ev); // (written to the page if it's connected; kept either way)
         }
         return;
       }
@@ -134,17 +154,35 @@ async function handle(req, res, url) {
       if (queue.length >= 20) return send(res, 429, { error: 'busy' });
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', Connection: 'keep-alive' });
       res.write(': pat\n\n');
-      const job = { id: crypto.randomBytes(12).toString('hex'), res, done: false, taken: false, messages: j.messages, ctx: j.ctx };
+      const job = { id: crypto.randomBytes(12).toString('hex'), res, done: false, taken: false, messages: j.messages, ctx: j.ctx, uid, log: [], logBytes: 0 };
+      res.write('data: ' + JSON.stringify({ type: 'job', id: job.id }) + '\n\n'); // (the page keeps this, to come back for the answer)
       // the Mac must take it within 20 s, and the whole answer must come within 2 minutes
-      job.timer = setTimeout(() => end(job, { type: 'error', error: job.taken ? 'timeout' : 'offline' }), 120000);
-      setTimeout(() => { if (!job.taken && !job.done) end(job, { type: 'error', error: 'offline' }); }, 20000);
+      job.timer = setTimeout(() => end(job, { type: 'error', error: job.taken ? 'timeout' : 'offline' }), 120000); job.timer.unref?.();
+      setTimeout(() => { if (!job.taken && !job.done) end(job, { type: 'error', error: 'offline' }); }, 20000).unref?.();
       jobs.set(job.id, job); queue.push(job);
-      req.on('close', () => { if (!job.done) end(job); });
+      // the page went away (offline, closed): the job goes on, and its answer is kept for /api/pat/resume
+      req.on('close', () => { if (job.res === res) job.res = null; });
       give();
+      return;
+    }
+
+    /* ---------- (4.4) a page back online, for the rest of its answer ---------- */
+    if (p === '/api/pat/resume' && req.method === 'GET') {
+      if (over('ip:' + ipOf(req), 30, 60000)) return send(res, 429, { error: 'busy' });
+      let claims; try { claims = await admin.verifyIdToken(bearer(req)); } catch (e) { return send(res, 401, { error: 'signin' }); }
+      const id = String(url.searchParams.get('job') || ''), from = Math.max(0, parseInt(url.searchParams.get('from'), 10) || 0);
+      const job = jobs.get(id) || kept.get(id);
+      if (!job || !job.log || job.uid !== claims.sub) return send(res, 404, { error: 'gone' });
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', Connection: 'keep-alive' });
+      res.write(': pat\n\n');
+      for (const line of job.log.slice(from)) res.write('data: ' + line + '\n\n');
+      if (job.done) { res.end(); return; }
+      if (job.res && job.res !== res) { try { job.res.end(); } catch (e) {} } // (an older connection of the same page)
+      job.res = res; req.on('close', () => { if (job.res === res) job.res = null; });
       return;
     }
     return send(res, 404, { error: 'Not found' });
   } catch (e) { if (!res.headersSent) send(res, e.status || 500, { error: 'Server error' }); }
 }
 
-module.exports = { handle, _state: () => ({ queue: queue.length, waiting: waiting.length, jobs: jobs.size, online: online() }), _reset: () => { agentSeen = 0; queue.length = 0; waiting.length = 0; jobs.clear(); hits.clear(); } };
+module.exports = { handle, _state: () => ({ queue: queue.length, waiting: waiting.length, jobs: jobs.size, online: online() }), _reset: () => { agentSeen = 0; queue.length = 0; waiting.length = 0; jobs.clear(); kept.clear(); hits.clear(); } };

@@ -1,6 +1,9 @@
 /* PatOS in French: the interface's words (PatOS.frStrings, read by js/i18n.js). Loaded only when PatOS is in French (4.4:
    English users no longer download it); js/i18n.js loads it at start or when the language changes to French. */
 window.PatOS.frStrings = {
+    'You’re offline. Pat keeps working on your app; it continues here when you’re back online.': 'Tu es hors ligne. Pat continue de travailler sur ton app; ça reprend ici quand tu es de retour en ligne.',
+    'Exit code': 'Code de sortie',
+    'You’re offline. Pat keeps writing your answer, and it will show up here when you’re back online.': 'Tu es hors ligne. Pat continue d’écrire ta réponse, et elle apparaîtra ici quand tu seras de retour en ligne.',
     // system
     'Piles': 'Piles', 'File': 'Fichier', 'Edit': 'Édition', 'View': 'Présentation', 'Window': 'Fenêtre', 'Help': 'Aide', 'Go': 'Aller',
     'About PatOS': 'À propos de PatOS', 'About PatOS…': 'À propos de PatOS…', 'Settings…': 'Réglages…',

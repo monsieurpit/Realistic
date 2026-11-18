@@ -62,25 +62,60 @@
     }
   };
 
-  /* ---------- one request to the model (streamed) ---------- */
-  async function stream(body, on, signal) {
-    const F = await PatOS.account.cloud(); const token = await F.currentToken();
-    const r = await fetch('/api/pat/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body), signal });
-    if (!r.ok) { let e = 'failed'; try { e = (await r.json()).error || e; } catch (x) {} if (e === 'offline') status = { online: false, at: Date.now() }; throw Object.assign(new Error(e), { code: e }); }
-    const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '', end = null;
+  /* ---------- one request to the model (streamed) ----------
+     (4.4) It survives going offline. The server says which job the answer is ({ type: 'job' }) and keeps every event of it,
+     so if the connection drops mid-answer, nothing is cancelled: this waits until PatOS is back online, then asks for the
+     events it doesn't have yet (/api/pat/resume) and carries on as if nothing happened. If the message never reached the
+     server, it's sent again once online. While it waits, on() gets { type: 'wait', offline: true } (then false). */
+  const sleep = (ms, signal) => new Promise((res, rej) => { const t = setTimeout(res, ms); if (signal) signal.addEventListener('abort', () => { clearTimeout(t); rej(new DOMException('Aborted', 'AbortError')); }, { once: true }); });
+  async function backOnline(signal) {
     for (;;) {
-      const { value, done } = await reader.read(); if (done) break;
-      buf += dec.decode(value, { stream: true }); let i;
-      while ((i = buf.indexOf('\n\n')) >= 0) {
-        const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
-        const line = chunk.split('\n').find((x) => x.startsWith('data:')); if (!line) continue;
-        let ev; try { ev = JSON.parse(line.slice(5)); } catch (e) { continue; }
-        if (ev.type === 'error') throw Object.assign(new Error(ev.error), { code: ev.error });
-        if (ev.type === 'done' || ev.type === 'tools') end = ev.type === 'tools' ? ev : end || ev;
-        on(ev);
-      }
+      if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
+      if (navigator.onLine !== false) { try { const r = await fetch('/api/pat/status', { cache: 'no-store', signal }); if (r.ok) return; } catch (e) { if (signal && signal.aborted) throw e; } }
+      await Promise.race([sleep(4000, signal), new Promise((res) => addEventListener('online', res, { once: true }))]);
     }
-    return end;
+  }
+  async function stream(body, on, signal) {
+    let job = null, seen = 0, end = null, waiting = false;
+    const wait = async () => { if (!waiting) { waiting = true; on({ type: 'wait', offline: true }); } await backOnline(signal); };
+    for (;;) {
+      let r;
+      try {
+        const F = await PatOS.account.cloud(); const token = await F.currentToken();
+        r = job ? await fetch('/api/pat/resume?job=' + encodeURIComponent(job) + '&from=' + seen, { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', signal })
+          : await fetch('/api/pat/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body), signal });
+      } catch (e) { if (signal && signal.aborted) throw e; await wait(); continue; } // (offline before it got through: send or ask again once back)
+      if (!r.ok) {
+        let e = 'failed'; try { e = (await r.json()).error || e; } catch (x) {}
+        if (job && e === 'gone') e = 'lost'; // (back too late: the answer is no longer kept)
+        if (e === 'offline') status = { online: false, at: Date.now() };
+        throw Object.assign(new Error(e), { code: e });
+      }
+      if (waiting) { waiting = false; on({ type: 'wait', offline: false }); }
+      const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '', finished = false;
+      try {
+        for (;;) {
+          const { value, done } = await reader.read(); if (done) break;
+          buf += dec.decode(value, { stream: true }); let i;
+          while ((i = buf.indexOf('\n\n')) >= 0) {
+            const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+            const line = chunk.split('\n').find((x) => x.startsWith('data:')); if (!line) continue;
+            let ev; try { ev = JSON.parse(line.slice(5)); } catch (e) { continue; }
+            if (ev.type === 'job') { job = ev.id; continue; }
+            seen++;
+            if (ev.type === 'error') throw Object.assign(new Error(ev.error), { code: ev.error, fromPat: true });
+            if (ev.type === 'done' || ev.type === 'tools') { end = ev.type === 'tools' ? ev : end || ev; finished = true; }
+            on(ev);
+          }
+        }
+      } catch (e) {
+        if (e && e.fromPat) throw e; if (signal && signal.aborted) throw e;
+        if (!job) { await wait(); continue; } // (cut before the server named the job: ask again)
+        await wait(); continue; // (cut mid-answer: come back for the rest)
+      }
+      if (finished || !job) return end;
+      await wait(); // (the stream ended early without its last event: the connection was cut)
+    }
   }
 
   /* text → Pat's answer. ui: { delta(text), replace(text), tool(name, out), done(meta) }. history: [{ role, content }] */
@@ -90,6 +125,7 @@
     let meta = null;
     for (let round = 0; round < 4; round++) {
       let tools = null; const done = await stream({ messages: msgs, ctx }, (ev) => {
+        if (ev.type === 'wait') { if (ui.status) ui.status(ev.offline ? 'offline' : 'online'); return; }
         if (ev.type === 'delta') ui.delta(ev.text); else if (ev.type === 'replace') ui.replace(ev.text); else if (ev.type === 'tools') tools = ev; else if (ev.type === 'done') meta = ev;
       }, signal);
       if (!tools) { if (done && done.type === 'done') meta = done; break; }

@@ -107,3 +107,5 @@ html.reduce-motion :is(.pat-orb, .po-b) { animation: none !important; }
    moves while the panel is closed. */
 .pat-orb.po-av .po-b { animation: none; } .pat3-thinking .pat-orb.po-av .po-b { animation: poA 1.6s ease-in-out infinite; }
 #pat-panel.hidden .pat-orb, #pat-panel.hidden .po-b { animation-play-state: paused !important; }
+/* (4.4) Pat is still answering while you're offline */
+.pat3-offline { margin-top: 6px; font-size: 12px; line-height: 1.35; opacity: .7; font-style: italic; }

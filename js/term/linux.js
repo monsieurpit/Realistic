@@ -279,5 +279,30 @@
     return finished;
   }
 
-  G.patosLinux = { run, stop, save, shutdown, state: () => state, lines: () => lines.map((L) => ({ line: L.i, state: L.st, open: !!L.tab })), version: VER };
+  /* (4.4) one command run for a program (PatCode's Pat), not typed: it borrows a free shell line, runs the command there and
+     returns what it printed and its exit code. The shell stays running afterwards (a later `linux` may pick it up). */
+  async function exec(cmd, o) {
+    o = o || {}; const timeout = Math.max(2000, Math.min(600000, o.timeout || 120000));
+    if (PatOS.singleFile || location.protocol === 'file:') throw new Error('Linux needs PatOS from its web address.');
+    if (state !== 'on') await boot(o.progress);
+    const L = lines.find((x) => !x.tab && x.st === 'on') || lines.find((x) => !x.tab && x.st === 'waiting');
+    if (!L) throw new Error('Linux is busy in ' + LINES + ' Terminal tabs.');
+    let out = ''; const id = Math.random().toString(36).slice(2, 10); const mark = new RegExp('__PATOS_' + id + '__(\\d+)');
+    let finish; const done = new Promise((r) => { finish = r; });
+    const tab = { write: (s) => { out += s; const m = mark.exec(out.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')); if (m) finish(+m[1]); }, done: () => finish(130) };
+    L.tab = tab;
+    try {
+      if (L.st !== 'on') { await until(L, 'waiting'); send(L, 'rows 40 cols 160\n'); await until(L, 'ready'); }
+      out = '';
+      send(L, '{ ' + cmd + '\n} 2>&1; echo "__PATOS_' + id + '__$?"\n');
+      const t = setTimeout(() => { send(L, '\x03'); finish(124); }, timeout);
+      const code = await done; clearTimeout(t);
+      let text = out.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/\x1b\][^\x07]*\x07/g, '').replace(/\r/g, '');
+      const echoEnd = text.indexOf('__PATOS_' + id + '__$?'); if (echoEnd >= 0) text = text.slice(text.indexOf('\n', echoEnd) + 1); // (the shell's echo of the command)
+      text = text.slice(0, text.search(mark) >= 0 ? text.search(mark) : text.length);
+      text = text.split('\n').filter((l) => !/^> /.test(l)).join('\n').replace(/\n+$/, ''); // (the shell's "> " continuation echo)
+      return { code, output: text.slice(-20000) };
+    } finally { if (L.tab === tab) L.tab = null; }
+  }
+  G.patosLinux = { run, exec, stop, save, shutdown, state: () => state, lines: () => lines.map((L) => ({ line: L.i, state: L.st, open: !!L.tab })), version: VER };
 })(typeof PatOS !== 'undefined' ? PatOS : module.exports);

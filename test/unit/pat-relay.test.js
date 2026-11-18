@@ -45,8 +45,9 @@ test('a signed-in message reaches the Mac, and its answer streams back in order'
   await agentSend(job.id, [{ type: 'delta', text: 'Because ' }, { type: 'delta', text: 'of Rayleigh scattering.' }]);
   await agentSend(job.id, [{ type: 'done', specialist: 'question' }]);
   const ev = await readEvents(await asking);
-  assert.deepEqual(ev.map((e) => e.type), ['delta', 'delta', 'done']); assert.equal(ev.map((e) => e.text || '').join(''), 'Because of Rayleigh scattering.');
-  assert.equal(relay._state().jobs, 0, 'nothing is kept');
+  assert.equal(ev[0].type, 'job'); assert.match(ev[0].id, /^[0-9a-f]{24}$/); // (4.4: the page keeps it, to come back for the answer)
+  assert.deepEqual(ev.slice(1).map((e) => e.type), ['delta', 'delta', 'done']); assert.equal(ev.map((e) => e.text || '').join(''), 'Because of Rayleigh scattering.');
+  assert.equal(relay._state().jobs, 0, 'no job left running');
 });
 
 test('only signed-in people, within limits, with small well-formed messages', async () => {
@@ -88,4 +89,41 @@ test('PatCode (studio mode): whole files fit (64 KB), the project outline reache
   await agentSend(job.id, [{ type: 'done' }]); await asking;
   assert.equal((await chat({ messages: [{ role: 'user', content: 'x'.repeat(30000) }] })).status, 413, 'normal chat: still 24 KB');
   relay._reset();
+});
+
+test('(4.4) the asker goes offline: the answer is finished anyway, kept for them only, and resumed where they left off', async () => {
+  const next = agentNext(); await new Promise((r) => setTimeout(r, 30));
+  const ac = new AbortController();
+  const r = await fetch(base + '/api/pat/chat', { method: 'POST', headers: { Authorization: 'Bearer ' + token('carol'), 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: [{ role: 'user', content: 'hello' }] }), signal: ac.signal });
+  const reader = r.body.getReader(); let txt = '';
+  while (!/"type":"job"/.test(txt)) { const { value } = await reader.read(); txt += new TextDecoder().decode(value); }
+  const id = JSON.parse(/data: ?(\{"type":"job"[^\n]*\})/.exec(txt)[1]).id;
+  const job = await (await next).json(); assert.equal(job.id, id);
+  await agentSend(job.id, [{ type: 'delta', text: 'Hi ' }]);
+  ac.abort(); await new Promise((r2) => setTimeout(r2, 50)); // (the page is gone: offline)
+  await agentSend(job.id, [{ type: 'delta', text: 'there!' }]);
+  await agentSend(job.id, [{ type: 'done', specialist: 'chat' }]); // (the Mac finished while the page was away)
+  const resume = (who, from) => fetch(base + '/api/pat/resume?job=' + id + '&from=' + from, { headers: { Authorization: 'Bearer ' + token(who) } });
+  assert.equal((await resume('mallory', 0)).status, 404, 'another account can never have it');
+  const all = await readEvents(await resume('carol', 0));
+  assert.deepEqual(all.map((e) => e.type), ['delta', 'delta', 'done']); assert.equal(all.map((e) => e.text || '').join(''), 'Hi there!');
+  const rest = await readEvents(await resume('carol', 1));
+  assert.deepEqual(rest.map((e) => e.text || e.type), ['there!', 'done'], 'from where the page left off');
+});
+
+test('(4.4) back online while Pat is still writing: the kept part, then the rest live', async () => {
+  const next = agentNext(); await new Promise((r) => setTimeout(r, 30));
+  const ac = new AbortController();
+  const r = await fetch(base + '/api/pat/chat', { method: 'POST', headers: { Authorization: 'Bearer ' + token('dave'), 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: [{ role: 'user', content: 'hello' }] }), signal: ac.signal });
+  const reader = r.body.getReader(); let txt = '';
+  while (!/"type":"job"/.test(txt)) { const { value } = await reader.read(); txt += new TextDecoder().decode(value); }
+  const id = JSON.parse(/data: ?(\{"type":"job"[^\n]*\})/.exec(txt)[1]).id;
+  const job = await (await next).json();
+  ac.abort(); await new Promise((r2) => setTimeout(r2, 50));
+  await agentSend(job.id, [{ type: 'delta', text: 'One ' }]);
+  const back = fetch(base + '/api/pat/resume?job=' + id + '&from=0', { headers: { Authorization: 'Bearer ' + token('dave') } });
+  await new Promise((r2) => setTimeout(r2, 80));
+  await agentSend(job.id, [{ type: 'delta', text: 'two.' }, { type: 'done' }]);
+  const ev = await readEvents(await back);
+  assert.equal(ev.map((e) => e.text || '').join(''), 'One two.'); assert.equal(ev.pop().type, 'done');
 });

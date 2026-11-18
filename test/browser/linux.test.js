@@ -115,3 +115,22 @@ test('ollama and llama-cli in Linux run a model on the device', { skip: skipNoBr
     t = await run('/bye', /^root@linux ~ # $/); assert.match(t, />>> Name a color\.\n.+\S/);
   } finally { await page.close(); }
 });
+
+// (4.4) PatCode's Pat runs commands without a Terminal tab: Linux's exec() borrows a free shell line and returns the output
+test('a program can run a command in Linux and get its output', { skip: skipNoBrowser, timeout: 240000 }, async () => {
+  const page = await b.newPage(); await boot(page, srv.base, { fresh: true });
+  try {
+    const r = await page.evaluate(async () => {
+      const a = await PatOS.patosLinux.exec('echo "hello from linux"; uname -s; false', { timeout: 60000 });
+      const b2 = await PatOS.patosLinux.exec('printf "%s\\n" one two | wc -l', { timeout: 30000 });
+      // and PatOS's own shell, headless (what PatCode's run_command uses): node runs in the browser
+      const sh = PatOS.patsh; let out = ''; const w = (t) => { out += t; };
+      const S = sh.createSession({ fs: sh.unixFS(PatOS.fs, { home: '/Users/pat', commands: () => PatOS.patshCommands }), home: '/Users/pat', user: 'pat', host: 'patcode', io: { write: w, writeErr: w, cols: () => 100, rows: () => 30, readLine: async () => null } });
+      const code = await S.run('node -e "console.log(6*7)"');
+      return { a, b: b2, node: { code, out: out.trim() }, state: PatOS.patosLinux.state() };
+    });
+    assert.match(r.a.output, /hello from linux\nLinux/); assert.equal(r.a.code, 1, 'the exit code of the last command');
+    assert.equal(r.b.output.trim(), '2'); assert.equal(r.b.code, 0);
+    assert.equal(r.node.code, 0); assert.equal(r.node.out, '42');
+  } finally { await page.evaluate(() => PatOS.patosLinux && PatOS.patosLinux.stop()); await page.close(); }
+});

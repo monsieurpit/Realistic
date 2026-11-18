@@ -538,7 +538,12 @@
         const soon = () => { if (!raf) raf = requestAnimationFrame(paint); };
         const fallback = () => { finished = true; if (el) el.remove(); think.remove(); const out = PatOS.assistantReply ? PatOS.assistantReply(text) : reply(text); if (out === WAIT() || out === LOOK()) return; addPat(out, how, takeRich()); };
         lastHow = how;
+        let offNote = null; // (4.4) the connection dropped: Pat keeps answering on its computer, and the answer comes back here
         PatOS.patAI.ask(text, hist, {
+          status: (st) => {
+            if (st === 'offline') { if (!offNote) offNote = h('div', { class: 'pat3-offline' }, PatOS.t('You’re offline. Pat keeps writing your answer, and it will show up here when you’re back online.')); (el || think).appendChild(offNote); }
+            else if (offNote) { offNote.remove(); offNote = null; }
+          },
           delta: (t) => { m.text += t; soon(); },
           replace: (t) => { m.text = String(t || ''); soon(); },
           tool: (name, out) => {

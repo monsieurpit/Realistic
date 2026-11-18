@@ -413,7 +413,7 @@
       win.on('closed', () => tabs.forEach((t) => panesOf(t.root).forEach((p) => { if (!p.closed) p.dispose(); })));
       // the last Terminal window closed (or force quit): Linux, if it ran, stops completely (its files are saved first)
       win.on('closed', () => {
-        if (PatOS.wm.windowsOf('terminal').some((w) => w !== win && !w.closed)) return;
+        if (PatOS.wm.windowsOf('terminal').concat(PatOS.wm.windowsOf('pitstudio')).some((w) => w !== win && !w.closed)) return; // (PatCode's Pat may be using Linux too)
         const d = Object.getOwnPropertyDescriptor(PatOS, 'patosLinux'); if (d && d.value && d.value.shutdown) d.value.shutdown();
       });
     },

@@ -634,6 +634,34 @@
           if (added.length || remove.length) { step('🔒', T('Permissions') + ': ' + (proj.meta.permissions.join(', ') || T('none')), 'act'); changes.perms = true; }
           return { permissions: proj.meta.permissions, refused: allowed ? [] : add, unknown: (a.add || []).filter((p) => !PERMS.includes(p)) };
         },
+        /* (4.4) PatOS Terminal's commands, in the project's folder: node and python/python3 (run in the browser, sandboxed),
+           sh, and the file commands; and a real Linux (Alpine, in v86) for anything else. Output comes back as text. */
+        run_command: async (a) => {
+          const cmd = String(a.command || '').trim(); if (!cmd) return { error: 'command is empty.' };
+          if (/^\s*linux\b/.test(cmd)) return { error: 'Use linux_run for a command inside Linux.' };
+          step('$', cmd.slice(0, 140), 'act');
+          const sh = PatOS.patsh; const user = String(PatOS.settings.userName || 'user').toLowerCase().replace(/[^a-z0-9._-]+/g, '') || 'user'; const home = '/Users/' + user;
+          let out = ''; const w = (t) => { out += String(t); if (out.length > 40000) out = out.slice(-30000); };
+          const S = sh.createSession({ fs: sh.unixFS(PatOS.fs, { home, commands: () => PatOS.patshCommands }), home, cwd: home + ROOT + '/' + proj.name, user, host: 'patcode', env: { TERM: 'dumb' },
+            io: { write: w, writeErr: w, cols: () => 120, rows: () => 40, readLine: async () => null, clear() {} } });
+          const stop = setTimeout(() => S.interrupt && S.interrupt(), 60000); const ab = () => S.interrupt && S.interrupt(); if (agentAbort) agentAbort.signal.addEventListener('abort', ab, { once: true });
+          let code; try { code = await S.run(cmd); } finally { clearTimeout(stop); }
+          const text = out.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').trim();
+          step(code ? '!' : '✓', (code ? T('Exit code') + ' ' + code : T('Done')) + (text ? ' · ' + text.split('\n').slice(-1)[0].slice(0, 90) : ''), code ? 'act warn' : 'act');
+          // (files a command made in the project's folder show up in the project)
+          try { const fresh = loadProject(proj.name); if (fresh) { Object.keys(fresh.files).forEach((f) => { if (proj.files[f] == null) { proj.files[f] = fresh.files[f]; changes.created.add(f); } }); drawSide(); } } catch (e) {}
+          return { exitCode: code, output: text.slice(-11000) };
+        },
+        linux_run: async (a) => {
+          const cmd = String(a.command || '').trim(); if (!cmd) return { error: 'command is empty.' };
+          step('🐧', cmd.slice(0, 140), 'act');
+          if (!PatOS.patosLinux) return { error: 'Linux is not available here.' };
+          try {
+            const r = await PatOS.patosLinux.exec(cmd, { timeout: Math.min(300000, (+a.timeout || 120) * 1000) }); usedLinux = true;
+            step(r.code ? '!' : '✓', 'Linux · ' + (r.code ? T('Exit code') + ' ' + r.code : T('Done')) + (r.output ? ' · ' + r.output.split('\n').slice(-1)[0].slice(0, 90) : ''), r.code ? 'act warn' : 'act');
+            return { exitCode: r.code, output: r.output.slice(-11000), note: 'Linux has its own files (not the project\'s): write files there with shell commands (cat > file <<\'EOF\'). apk add installs software when signed in.' };
+          } catch (e) { return { error: String(e.message || e) }; }
+        },
         patos_command: async (a) => { step('⌘', String(a.command || ''), 'act'); const t = PatOS.patAI.tools.patos_command; return t ? (await t(a)).result : { error: 'Not available.' }; },
         finish: (a) => {
           const touched = changes.created.size + changes.changed.size + changes.deleted.size;
@@ -708,6 +736,7 @@
       }
       // what's sent: the request itself, always, then the latest steps (starting on a whole tool call), within the relay's 40
       const recent = (m) => { if (m.length <= 36) return m; let i = m.length - 34; while (i < m.length && m[i].role !== 'assistant') i++; return [m[0]].concat(m.slice(i)); };
+      let usedLinux = false, offStep = null;
       async function codeWithPat(goal) {
         if (!PatOS.patAI && PatOS.loadPatAI) { try { await PatOS.loadPatAI(); } catch (e) {} } // (Pat Intelligence's code, loaded the first time)
         if (!PatOS.patAI || !PatOS.patAI.usable()) { step('ℹ', T('Turn on Pat Intelligence first: Settings › Pat Intelligence.'), 'warn'); PatOS.launch('settings', { pane: 'patai' }); return; }
@@ -724,6 +753,7 @@
             const bubble = step('', '', 'pat thinking'); bubble.lastChild.innerHTML = '<span class="ps-dots">' + PatOS.esc(T('Thinking')) + '<i>.</i><i>.</i><i>.</i></span>'; let text = '';
             const end = await PatOS.patAI.stream({ messages: recent(msgs), ctx: { lang: fr ? 'fr' : 'en', mode: 'studio', project: outline() } }, (ev) => {
               if (ev.type === 'status' && ev.text) step('📖', String(ev.text).slice(0, 160), 'act');
+              if (ev.type === 'wait') { if (ev.offline) { if (!offStep) offStep = step('⏸', T('You’re offline. Pat keeps working on your app; it continues here when you’re back online.'), 'act'); } else if (offStep) { offStep.remove(); offStep = null; } }
               if (ev.type === 'delta' || ev.type === 'replace') { text = ev.type === 'delta' ? text + ev.text : ev.text; bubble.classList.remove('thinking'); bubble.lastChild.textContent = text.trim(); agentLog.scrollTop = agentLog.scrollHeight; }
             }, ac.signal);
             if (!text.trim()) bubble.remove();
@@ -819,7 +849,11 @@
           h('div', { class: 'ps-wcol' }, h('h2', {}, T('Your projects')), mine)));
       }
 
-      win.on('closed', () => { saveFile(); stopRun(); });
+      win.on('closed', () => {
+        saveFile(); stopRun(); if (agentAbort) agentAbort.abort();
+        // (4.4) Linux started for Pat here stops with PatCode, unless a Terminal window (or another PatCode) still uses it
+        if (usedLinux && !PatOS.wm.windowsOf('terminal').concat(PatOS.wm.windowsOf('pitstudio')).some((w) => w !== win && !w.closed)) { const d = Object.getOwnPropertyDescriptor(PatOS, 'patosLinux'); if (d && d.value && d.value.shutdown) d.value.shutdown(); }
+      });
       win._open = open; win._import = importText;
       const fromPath = (path) => { const t = fsx().read(path); if (t == null) return fail(new Error(T('That file could not be read.'))); return importText(String(t)); };
       win._importPath = fromPath;
