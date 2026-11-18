@@ -40,7 +40,7 @@
       caseNo: 'NT-' + d.getFullYear() + '-' + pad(1000 + int(8999), 4),
       opId: 'OP-NORTHERN-TRACE', analyst: 'AN-' + HEX(4) + '-' + HEX(4), workstation: 'FWS-' + pad(int(90) + 10) + '-QC',
       classification: 'Account misuse · unauthorized mailbox activity',
-      account: { id: 'ACC-LK-' + HEX(6), display: 'l•••••@eleves.cssquebec.example', tenant: 'TEN-' + HEX(8) },
+      account: { id: 'ACC-LK-' + HEX(6), display: 'l•••••@csdps.qc.ca', tenant: 'TEN-' + HEX(8) },
       recipient: { category: 'Émilie Ménard', display: '••••••••@cssps.gouv.qc.ca', id: 'RCP-' + HEX(6) }
     };
     // ---- the Chromebook ----
