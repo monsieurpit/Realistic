@@ -40,7 +40,7 @@
       caseNo: 'NT-' + d.getFullYear() + '-' + pad(1000 + int(8999), 4),
       opId: 'OP-NORTHERN-TRACE', analyst: 'AN-' + HEX(4) + '-' + HEX(4), workstation: 'FWS-' + pad(int(90) + 10) + '-QC',
       classification: 'Account misuse · unauthorized mailbox activity',
-      account: { id: 'ACC-LK-' + HEX(6), display: 'l•••••@csdps.qc.ca', tenant: 'TEN-' + HEX(8) },
+      account: { id: 'ACC-LK-' + HEX(6), display: 'b•••••@csdps.qc.ca', tenant: 'TEN-' + HEX(8) },
       recipient: { category: 'Émilie Ménard', display: '••••••••@cssps.gouv.qc.ca', id: 'RCP-' + HEX(6) }
     };
     // ---- the Chromebook ----
@@ -443,7 +443,7 @@
 
       // ---------- 04 · the Outlook archive ----------
       await head(3, 'OUTLOOK EVIDENCE ARCHIVE', 'source 2 of 7 · collected mailbox metadata (no message bodies)');
-      await kv([['Archive', 'outlook-mailbox-meta.db · outlook-audit.jsonl'], ['Mailbox', C.account.display + ' · ' + C.account.id], ['Tenant', C.account.tenant + ' (eleves.cssquebec.example)'], ['Items', C.outlookTotals.items.toLocaleString('en-US') + ' in ' + C.outlookTotals.folders + ' folders'], ['Content policy', 'metadata only · bodies and attachments not collected', K.GR]], 260);
+      await kv([['Archive', 'outlook-mailbox-meta.db · outlook-audit.jsonl'], ['Mailbox', C.account.display + ' · ' + C.account.id], ['Tenant', C.account.tenant + ' (csdps.qc.ca)'], ['Items', C.outlookTotals.items.toLocaleString('en-US') + ' in ' + C.outlookTotals.folders + ' folders'], ['Content policy', 'metadata only · bodies and attachments not collected', K.GR]], 260);
       await bar('   indexing mailbox events', 9000, K.cyan, ['events', C.outlookTotals.events]); shown += C.outlookTotals.events;
       const ol = [['MAILBOX', 'mailbox initialized · store v15.20 · quota 2 GB · used ' + (180 + (C.seed % 300)) + ' MB'], ['SYNC', 'Inbox synchronization history · ' + (90 + (C.seed % 60)) + ' cycles today · avg 4.8 s'], ['FOLDERS', 'Sent Items indexed · ' + C.outlookTotals.sent + ' items · Drafts ' + C.outlookTotals.drafts], ['AUTH', 'authentication events · ' + (14 + (C.seed % 9)) + ' today'], ['SESSION', 'mailbox sessions · 3 distinct session references'], ['ATTACH', 'attachment metadata · ' + (60 + (C.seed % 40)) + ' entries · hashes only'], ['ACCESS', 'mailbox access timestamps · first 07:55:10 · last 15:09:58'], ['DELIVERY', 'message delivery records · ' + (40 + (C.seed % 30)) + ' outbound today'], ['AUDIT', 'mailbox audit · owner/delegate/admin actions retained 90 days']];
       for (const [k, v] of ol) await line('   ' + K.cyan + k.padEnd(9) + K.x + K.gray + v + K.x, 700);
