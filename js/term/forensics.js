@@ -24,6 +24,7 @@
   const pad = (n, w) => String(n).padStart(w || 2, '0');
   const hms = (s) => pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s / 60) % 60) + ':' + pad(s % 60);
   const at = (h, m, s) => h * 3600 + (m || 0) * 60 + (s || 0);
+  const UNKNOWN_LOGIN = at(13, 48);
   function sha256(text) {
     const bytes = new TextEncoder().encode(text), blocks = Math.ceil((bytes.length + 9) / 64), words = new Uint32Array(blocks * 16);
     for (let i = 0; i < bytes.length; i++) words[i >> 2] |= bytes[i] << (24 - (i % 4) * 8);
@@ -100,7 +101,7 @@
       deviceId: 'CB-' + HEX(4) + '-' + HEX(4) + '-' + HEX(4), serial: '5CD' + HEX(7), enrollment: 'managed · OU /eleves/sec-' + (1 + int(5)),
       browser: 'Chrome ' + chromeVersion, profile: 'Louka Boisvert', profileId: 'PRF-' + HEX(8),
       fingerprint: 'FP-' + HEX(4) + '-CB' + HEX(2), screen: '1366×768 @1x', arch: 'x86_64', tz: 'America/Toronto (UTC−05:00)',
-      ip: docIP('198.51.100.'), lastInput: at(13, 37, 52), locked: at(13, 38, 4), lidClosed: at(13, 38, 10), resumed: at(14, 2, 33)
+      ip: docIP('198.51.100.'), lastInput: at(13, 3), locked: at(13, 3, 12), lidClosed: at(13, 3, 18), resumed: at(14, 2, 33)
     };
     const cb = C.chromebook;
     C.sessionCB = 'SES-' + HEX(4) + '-' + HEX(4); C.sessionX = 'SES-' + HEX(4) + '-' + HEX(4); C.corr = 'CORR-' + HEX(8);
@@ -183,8 +184,8 @@
     const key = [
       [at(13, 46, 21), 'AUTH', 'evt=4625 sign-in · method=password · result=FAILURE (bad credential) · ua=Chrome/ChromeOS', 401, 'x', 'failed'],
       [at(13, 46, 58), 'AUTH', 'evt=4625 sign-in · method=password · result=FAILURE (bad credential) · ua=Chrome/ChromeOS', 401, 'x', 'failed'],
-      [at(13, 47, 40), 'AUTH', 'evt=4624 sign-in · method=remembered-session · result=SUCCESS · ua=Chrome/ChromeOS', 200, 'x', 'switch'],
-      [at(13, 47, 59), 'SESSION', 'account switch · profile picker → ' + C.account.id + ' · device=' + C.other.deviceId, 200, 'x', 'switch'],
+      [UNKNOWN_LOGIN, 'AUTH', 'evt=4624 sign-in · user=unidentified · method=remembered-session · result=SUCCESS · ua=Chrome/ChromeOS', 200, 'x', 'switch'],
+      [UNKNOWN_LOGIN + 1, 'SESSION', 'account switch · profile picker → ' + C.account.id + ' · device=' + C.other.deviceId, 200, 'x', 'switch'],
       [at(13, 48, 12), 'TOKEN', 'TKN-000492 issued · kind=session-metadata · parent=' + parent.id + ' · fp=' + C.other.fingerprint, 200, 'x', 'token'],
       [at(13, 48, 13), 'SESSION', 'session created ' + C.sessionX + ' · correlation=' + C.corr + ' (also seen on ' + C.sessionCB + ')', 200, 'x', 'dup'],
       [at(13, 48, 14), 'DEVICE', 'new device · ' + C.other.deviceId + ' · not enrolled · clock skew +' + C.other.skew + 's', 200, 'x', 'skew'],
@@ -215,9 +216,10 @@
     while (t < at(11, 57)) { t += 300 + int(1500); const k = int(10); if (k < 4) cbe.push({ sec: t, kind: 'APP', text: pick(apps) + ' ' + pick(['focused', 'opened', 'closed', 'focused']) }); else if (k < 6) cbe.push({ sec: t, kind: 'HISTORY', text: 'history metadata · ' + (1 + int(12)) + ' visits · ' + (1 + int(5)) + ' domains (' + pick(['education', 'reference', 'education, video', 'search, reference']) + ')' }); else if (k < 8) cbe.push({ sec: t, kind: 'SESSION', text: 'session keep-alive · ' + C.sessionCB }); else cbe.push({ sec: t, kind: 'INPUT', text: 'input activity · ' + (20 + int(400)) + ' events/min' }); }
     ev(10, 15, 7, 'SYSTEM', 'screen locked (idle)'); ev(10, 31, 0, 'AUTH', 'screen unlocked · PIN · result=SUCCESS'); ev(10, 31, 2, 'SESSION', 'session resumed · tokens refreshed');
     ev(11, 58, 3, 'POWER', 'lid closed · suspend to RAM'); ev(12, 44, 19, 'POWER', 'resume · lid open'); ev(12, 44, 25, 'AUTH', 'screen unlocked · PIN · result=SUCCESS');
-    ev(12, 44, 27, 'SESSION', 'session expired during sleep → renewed · ' + C.sessionCB); ev(13, 5, 9, 'SESSION', 'scheduled token refresh · lineage ' + parent.id);
-    ev(13, 20, 41, 'APP', 'Documents focused'); ev(13, 31, 15, 'APP', 'Outlook (web) focused · Inbox viewed'); ev(13, 33, 2, 'HISTORY', 'history metadata · 3 visits · 1 domain (education)');
-    ev(13, 37, 52, 'INPUT', 'last input event'); ev(13, 38, 4, 'SYSTEM', 'screen locked (idle 12s)'); ev(13, 38, 10, 'POWER', 'lid closed · suspend to RAM · network down');
+    ev(12, 44, 27, 'SESSION', 'session expired during sleep → renewed · ' + C.sessionCB);
+    ev(13, 2, 9, 'SESSION', 'scheduled token refresh · lineage ' + parent.id);
+    ev(12, 50, 41, 'APP', 'Documents focused'); ev(12, 55, 15, 'APP', 'Outlook (web) focused · Inbox viewed'); ev(13, 0, 2, 'HISTORY', 'history metadata · 3 visits · 1 domain (education)');
+    ev(13, 3, 0, 'INPUT', 'last activity'); ev(13, 3, 12, 'SYSTEM', 'screen locked (idle 12s)'); ev(13, 3, 18, 'POWER', 'lid closed · suspend to RAM · network down');
     ev(14, 2, 33, 'POWER', 'resume · lid open · network up'); ev(14, 2, 51, 'AUTH', 'screen unlocked · PIN · result=SUCCESS'); ev(14, 2, 52, 'SESSION', 'session resumed · tokens refreshed');
     ev(14, 5, 40, 'APP', 'Outlook (web) focused'); ev(14, 30, 2, 'HISTORY', 'history metadata · 6 visits · 3 domains (education, reference)');
     ev(15, 10, 11, 'SESSION', 'sign-out · ' + C.sessionCB); ev(15, 10, 40, 'POWER', 'shutdown requested · clean'); ev(15, 10, 47, 'POWER', 'power off');
@@ -226,7 +228,7 @@
     // ---- reconstruction, checks, classification ----
     C.timeline = [
       [cb.lastInput, 'Chromebook', 'last input on Louka Chromebook'], [cb.locked, 'Chromebook', 'screen locked (idle)'], [cb.lidClosed, 'Chromebook', 'lid closed · suspended · offline'],
-      [at(13, 46, 21), 'Outlook', '2 failed sign-ins (another ChromeOS device)'], [at(13, 47, 40), 'Outlook', 'sign-in via remembered session'], [at(13, 48, 12), 'Token', 'TKN-000492 issued from ' + parent.id + ' lineage'],
+      [at(13, 46, 21), 'Outlook', '2 failed sign-ins (another ChromeOS device)'], [UNKNOWN_LOGIN, 'Outlook', 'unidentified user signed in via remembered session'], [at(13, 48, 12), 'Token', 'TKN-000492 issued from ' + parent.id + ' lineage'],
       [at(13, 48, 14), 'Device', 'unenrolled Chromebook · different fingerprint · skew +' + C.other.skew + 's'],       [at(13, 50, 31), 'Outlook', 'new item in Drafts'],
       [C.email.sent, 'Outlook', 'message sent → Émilie Ménard'], [C.email.delivered, 'Outlook', 'delivery confirmed · 250 2.0.0'],
       [C.email.moved, 'Outlook', 'moved from Sent Items to Deleted Items'], [at(13, 53, 30), 'Outlook', 'session ' + C.sessionX + ' signed out'],
@@ -605,8 +607,8 @@
       }
       await sleep(1200);
       await line('');
-      await line('   ' + K.cyan + 'observation' + K.x + '  last input ' + K.white + '13:37:52' + K.x + ' · locked ' + K.white + '13:38:04' + K.x + ' · lid closed ' + K.white + '13:38:10' + K.x + ' · resumed ' + K.white + '14:02:33' + K.x, 1500);
-      await line('   ' + K.cyan + '           ' + K.x + '  device offline for ' + K.white + '24 min 23 s' + K.x + ' (network down during suspend)', 2600);
+      await line('   ' + K.cyan + 'observation' + K.x + '  last activity ' + K.white + hms(cbx.lastInput) + K.x + ' · locked ' + K.white + hms(cbx.locked) + K.x + ' · lid closed ' + K.white + hms(cbx.lidClosed) + K.x + ' · resumed ' + K.white + hms(cbx.resumed) + K.x, 1500);
+      await line('   ' + K.cyan + '           ' + K.x + '  device offline for ' + K.white + hms(cbx.resumed - cbx.lidClosed) + K.x + ' (network down during suspend)', 2600);
 
       // ---------- 04 · the Outlook archive ----------
       await head(3, 'OUTLOOK EVIDENCE ARCHIVE', 'source 2 of 7 · collected mailbox metadata (no message bodies)');
@@ -631,11 +633,11 @@
       await head(4, 'LARGE-SCALE AUDIT LOG ANALYSIS', aud.length + ' audit records · 9 categories');
       await line('   ' + K.dim + 'legend  ' + Object.keys(CATCOL).map((c) => CATCOL[c] + c + K.x).join(K.dim + ' · ' + K.x) + K.x, 1200);
       const batch = async (list, per, hiFn) => { for (const x of list) { const h = hiFn ? hiFn(x) : null; await line(auditLine(x, h), h ? 900 : per + ((x.idx * 29) % 40)); shown++; } };
-      const morning = aud.filter((x) => x.sec < at(10)), midday = aud.filter((x) => x.sec >= at(10) && x.sec < at(13, 30)), focus = aud.filter((x) => x.sec >= at(13, 30) && x.sec < at(14, 5)), after = aud.filter((x) => x.sec >= at(14, 5));
+      const morning = aud.filter((x) => x.sec < at(10)), midday = aud.filter((x) => x.sec >= at(10) && x.sec < at(13)), focus = aud.filter((x) => x.sec >= at(13) && x.sec < at(14, 5)), after = aud.filter((x) => x.sec >= at(14, 5));
       await line(K.CY + '  ▸ pass 1 · 07:53 → 10:00' + K.x, 600); await batch(morning, 22);
       await spin('pass 1 · baseline: sign-in cadence, sync rhythm, device check-ins', 4200, K.GR + '✓' + K.x + ' pass 1 · baseline built · ' + morning.length + ' records · 0 anomalies');
       await binary(6, 60);
-      await line(K.CY + '  ▸ pass 2 · 10:00 → 13:30' + K.x, 600); await batch(midday, 18);
+      await line(K.CY + '  ▸ pass 2 · 10:00 → 13:00' + K.x, 600); await batch(midday, 18);
       await spin('pass 2 · comparing against baseline', 4600, K.GR + '✓' + K.x + ' pass 2 · ' + midday.length + ' records · ' + K.YE + '2 minor anomalies' + K.x);
       await line('   ' + K.YE + '⚠' + K.x + ' ' + K.yel + 'session expired during sleep (12:44:27) → renewed · expected for suspend/resume' + K.x + K.dim + '  [informational]' + K.x, 1800);
       await line('   ' + K.YE + '⚠' + K.x + ' ' + K.yel + 'sync gap 11:58 → 12:44 · matches lid closed' + K.x + K.dim + '  [informational]' + K.x, 2200);
@@ -645,9 +647,9 @@
       await sleep(1500);
       await line('');
       await line('   ' + K.B + 'narrowing' + K.x + K.dim + ' · records that do not fit the Chromebook\'s own state' + K.x, 900);
-      for (const [f, n] of [['all records', aud.length], ['while Louka Chromebook was suspended (13:38:10 → 14:02:33)', focus.length], ['… excluding server-side sync and policy', focus.filter((x) => x.cat !== 'SYNC' && x.cat !== 'POLICY').length], ['… with a client action (AUTH / SESSION / TOKEN / MAIL)', focus.filter((x) => /AUTH|SESSION|TOKEN|MAIL/.test(x.cat) && x.mark).length + 2]]) { await line('   ' + K.cyan + String(n).padStart(5) + K.x + '  ' + K.gray + f + K.x, 1500); }
+      for (const [f, n] of [['all records', aud.length], ['while Louka Chromebook was suspended (' + hms(cbx.lidClosed) + ' → ' + hms(cbx.resumed) + ')', focus.length], ['… excluding server-side sync and policy', focus.filter((x) => x.cat !== 'SYNC' && x.cat !== 'POLICY').length], ['… with a client action (AUTH / SESSION / TOKEN / MAIL)', focus.filter((x) => /AUTH|SESSION|TOKEN|MAIL/.test(x.cat) && x.mark).length + 2]]) { await line('   ' + K.cyan + String(n).padStart(5) + K.x + '  ' + K.gray + f + K.x, 1500); }
       await sleep(1800);
-      await line(K.CY + '  ▸ focus window · 13:30 → 14:05' + K.x, 900);
+      await line(K.CY + '  ▸ focus window · 13:00 → 14:05' + K.x, 900);
       await batch(focus, 160, (x) => (x.mark === 'send' ? 'red' : x.mark && x.mark !== 'lock' ? 'yel' : null));
       await sleep(2000);
       await line('');
@@ -657,7 +659,7 @@
       await sleep(2600);
       await line('   ' + K.YE + '⚠' + K.x + ' ' + K.yel + 'duplicate correlation id ' + C.corr + ' on two session references (' + C.sessionCB + ', ' + C.sessionX + ')' + K.x, 1400);
       await line('   ' + K.YE + '⚠' + K.x + ' ' + K.yel + 'clock skew +' + M.skew + 's between client-reported and server time on ' + C.sessionX + K.x, 1400);
-      await line('   ' + K.YE + '⚠' + K.x + ' ' + K.yel + 'account switch at 13:47:59 on a device not enrolled in the school fleet' + K.x, 2400);
+      await line('   ' + K.YE + '⚠' + K.x + ' ' + K.yel + 'unidentified user signed in at ' + hms(UNKNOWN_LOGIN) + ' on a device not enrolled in the school fleet' + K.x, 2400);
 
       // ---------- 06 · tokens ----------
       await head(5, 'TOKEN METADATA ANALYSIS', C.tokens.length + ' records · values are dummy, masked artifacts');
@@ -728,12 +730,12 @@
       await sleep(1000);
       await line('');
       await line('   ' + K.RE + '● DEVICE' + K.x + '  ' + K.B + K.white + 'Unenrolled Chromebook (second ChromeOS device)' + K.x, 1600);
-      await kv([['Manufacturer', M.manufacturer], ['Model', M.model], ['Processor', M.cpu + ' · ' + M.arch], ['Device category', M.category], ['Operating system', M.os], ['Browser', M.browser + ' ' + M.browserVersion], ['Screen', M.screen], ['Device identifier', M.deviceId], ['Fingerprint', M.fingerprint, K.YE], ['Session', C.sessionX + ' · 13:47:40 → 13:53:30'], ['Enrollment', M.enrollment, K.YE], ['Owner', M.owner + ' (personal account not visible to this analysis)', K.dim]], 330);
+      await kv([['Manufacturer', M.manufacturer], ['Model', M.model], ['Processor', M.cpu + ' · ' + M.arch], ['Device category', M.category], ['Operating system', M.os], ['Browser', M.browser + ' ' + M.browserVersion], ['Screen', M.screen], ['Device identifier', M.deviceId], ['Fingerprint', M.fingerprint, K.YE], ['Session', C.sessionX + ' · ' + hms(UNKNOWN_LOGIN) + ' → 13:53:30'], ['Enrollment', M.enrollment, K.YE], ['Owner', M.owner + ' (personal account not visible to this analysis)', K.dim]], 330);
       await line('   ' + K.dim + 'this correlates a device, not a person' + K.x, 1600);
       await sleep(2000);
       await line('');
       await line('   ' + K.B + 'correlation chain' + K.x, 600);
-      const chain = [['Louka Chromebook', 'suspended 13:38:10 → 14:02:33 · offline', K.gray], ['Outlook account ' + C.account.id, 'active 13:47:40 → 13:53:30', K.gray], ['session ' + C.sessionX, 'duplicate correlation ' + C.corr + ' · skew +' + M.skew + 's', K.yel], ['token TKN-000492', 'lineage of the Chromebook, presented by ' + M.fingerprint, K.yel], ['Unenrolled Chromebook', M.deviceId + ' · ChromeOS ' + M.platform, K.YE], ['message 13:51:07', '→ Émilie Ménard', K.RE]];
+      const chain = [['Louka Chromebook', 'suspended ' + hms(cbx.lidClosed) + ' → ' + hms(cbx.resumed) + ' · offline', K.gray], ['Outlook account ' + C.account.id, 'active ' + hms(UNKNOWN_LOGIN) + ' → 13:53:30', K.gray], ['session ' + C.sessionX, 'duplicate correlation ' + C.corr + ' · skew +' + M.skew + 's', K.yel], ['token TKN-000492', 'lineage of the Chromebook, presented by ' + M.fingerprint, K.yel], ['Unenrolled Chromebook', M.deviceId + ' · ChromeOS ' + M.platform, K.YE], ['message 13:51:07', '→ Émilie Ménard', K.RE]];
       for (const [i, [a, b, c]] of chain.entries()) { await line('   ' + (i ? K.dim + '   │' + K.x + '\n   ' : '') + K.cyan + (i + 1) + '.' + K.x + ' ' + c + a + K.x + K.dim + '  ' + b + K.x, 900); }
       await sleep(2400);
 
@@ -791,9 +793,9 @@
       await sleep(1500);
       await line('');
       await line('   ' + K.B + 'session reconstruction' + K.x, 500);
-      await line('   ' + K.gray + C.sessionCB + K.x + '  ' + K.green + '█████████████████████' + K.dim + '░░░░░░░' + K.green + '██████████' + K.x + K.dim + '  Chromebook · gap = suspend' + K.x, 900);
-      await line('   ' + K.gray + C.sessionX + K.x + '  ' + K.dim + '                     ' + K.RE + '▓▓▓' + K.dim + '                ' + K.x + K.dim + '  unenrolled Chromebook · 13:47 → 13:53' + K.x, 900);
-      await line('   ' + K.dim + '                    07:53            13:38  13:53     14:02                 15:10' + K.x, 2200);
+      await line('   ' + K.gray + C.sessionCB + K.x + '  ' + K.green + '██████████████████' + K.dim + '░░░░░░░' + K.green + '█████████████' + K.x + K.dim + '  Chromebook · gap = suspend' + K.x, 900);
+      await line('   ' + K.gray + C.sessionX + K.x + '  ' + K.dim + '                     ' + K.RE + '▓▓▓' + K.dim + '                ' + K.x + K.dim + '  unenrolled Chromebook · 13:48 → 13:53' + K.x, 900);
+      await line('   ' + K.dim + '                    07:53            13:03  13:53     14:02                 15:10' + K.x, 2200);
       await line('');
       await line('   ' + K.B + 'anomaly detection' + K.x, 500);
       for (const [sev, txt] of [['low', 'session renewed after suspend (12:44:27)'], ['low', 'sync gap during lunch (lid closed)'], ['low', 'routine session-token metadata refresh'], ['medium', 'two failed sign-ins from another ChromeOS device (13:46)'], ['medium', 'clock skew +' + M.skew + 's on ' + C.sessionX], ['medium', 'duplicate correlation id across sessions'], ['high', 'mail sent from the account while its only enrolled device was offline']]) {

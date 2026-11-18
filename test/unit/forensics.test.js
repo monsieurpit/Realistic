@@ -34,6 +34,16 @@ test('the story is fixed, the identifiers are generated (same seed → same case
   }
 });
 
+test('case chronology puts last Chromebook activity at 13:03 and unknown sign-in at 13:48', () => {
+  const C = F.makeCase();
+  assert.equal(C.chromebook.lastInput, 13 * 3600 + 3 * 60);
+  assert.equal(C.chromebook.lidClosed, 13 * 3600 + 3 * 60 + 18);
+  const login = C.audit.find((x) => x.mark === 'switch' && x.cat === 'AUTH');
+  assert.equal(login.sec, 13 * 3600 + 48 * 60);
+  assert.match(login.text, /user=unidentified/);
+  assert.equal(C.email.sent, 13 * 3600 + 51 * 60 + 7);
+});
+
 test('every run shows the same case (no seed: the fixed one, on any day)', () => {
   const a = F.makeCase(), b = F.makeCase();
   assert.equal(JSON.stringify(a), JSON.stringify(b));
@@ -130,7 +140,7 @@ test('the investigation plays to the end, scheduled for 10 to 12.2 minutes, and 
   assert.equal(r.code, 0);
   assert.ok(r.planned >= 600000 && r.planned <= 732000, 'scheduled ' + (r.planned / 60000).toFixed(2) + ' min');
   const plain = out.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/\x1b[78]/g, '');
-  for (const s of ['OPERATION NORTHERN TRACE', 'Louka Chromebook', '13:51:07', 'mathematics teacher', 'connecting to Louka Chromebook', '[ CONNECTED ]', 'Unenrolled Chromebook', 'TKN-000492', 'serving cell site', 'CELL SITE AREA ONLY', 'IDENTITY:            NOT DETERMINED', 'Owner', 'not identified', 'INVESTIGATION COMPLETE', 'EVIDENCE STATUS:     CORRELATED', 'training environment · fictional case data', r.data.ip])
+  for (const s of ['OPERATION NORTHERN TRACE', 'Louka Chromebook', '13:03:00', 'unidentified user signed in at 13:48:00', '13:51:07', 'mathematics teacher', 'connecting to Louka Chromebook', '[ CONNECTED ]', 'Unenrolled Chromebook', 'TKN-000492', 'serving cell site', 'CELL SITE AREA ONLY', 'IDENTITY:            NOT DETERMINED', 'Owner', 'not identified', 'INVESTIGATION COMPLETE', 'EVIDENCE STATUS:     CORRELATED', 'training environment · fictional case data', r.data.ip])
     assert.ok(plain.includes(s), 'shows ' + s);
   assert.ok(plain.indexOf('opening the forensic link in a worker window') < plain.indexOf('[ CONNECTED ] Louka Chromebook'), 'the link window comes before the connection');
   const iCB = plain.indexOf('[ CONNECTED ] Louka Chromebook'), iOL = plain.indexOf('[ CONNECTED ] Outlook'), iEv = plain.indexOf('parsing local event history');
