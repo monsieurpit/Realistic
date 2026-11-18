@@ -486,9 +486,19 @@
             const mnemonic = instruction.text(vm, currentPhase);
             instruction.run(vm, currentPhase);
             const pc = address.toString(16).toUpperCase().padStart(8, '0');
-            const bits = [instruction.code, operand].map((byte) => byte.toString(2).padStart(8, '0')).join(' ');
-            write('\x1b[32m' + pc + '\x1b[0m  ' + bits + '  \x1b[1;97m' + mnemonic + '\x1b[0m\r\n');
-            address += 2;
+            let blockHash = sha256([C.seed, currentPhase, step, instruction.code, operand, vm.digest, JSON.stringify(vm.record)].join(':'));
+            const blockLength = 12 + (parseInt(blockHash.slice(0, 2), 16) % 29);
+            const block = [instruction.code, operand];
+            while (block.length < blockLength) {
+              if (blockHash.length < 2) blockHash = sha256(blockHash + ':' + step + ':' + block.length);
+              block.push(parseInt(blockHash.slice(0, 2), 16));
+              blockHash = blockHash.slice(2);
+            }
+            const bits = block.map((byte) => byte.toString(2).padStart(8, '0')).join('');
+            const display = bits.match(/.{1,64}/g).join(' ');
+            write('\x1b[32m' + pc + '\x1b[0m \x1b[90m[' + bits.length + 'b]\x1b[0m ' + display + '\r\n');
+            write('\x1b[1;97m  ' + mnemonic + '\x1b[0m\r\n');
+            address += blockLength;
             step++;
           }
           write('\x1b[90m' + sources[currentPhase][0] + ' · ' + vm.count + ' records · read ' + vm.processed + ' · sha256 ' + vm.stored + '\r\n\r\n\x1b[0m');

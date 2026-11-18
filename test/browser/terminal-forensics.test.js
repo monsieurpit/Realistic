@@ -31,8 +31,23 @@ test('sudo hack find needs root, plays to the end, and makes no network request'
   const { page, errors } = await open();
   assert.match(await page.evaluate(() => window.__w.terminal.run('hack find')), /Operation not permitted.*sudo hack find/);
   await page.evaluate(() => {
-    const L = PatOS.launch; window.__opened = 0; window.__hackWindows = [];
-    PatOS.launch = function (id) { const w = L.apply(this, arguments); if (id === 'terminal') { window.__opened++; window.__hackWindows.push(w); } return w; };
+    const L = PatOS.launch; window.__opened = 0; window.__hackWindows = []; window.__traceOutput = '';
+    PatOS.launch = function (id) {
+      const w = L.apply(this, arguments);
+      if (id === 'terminal') {
+        window.__opened++; window.__hackWindows.push(w);
+        const takeover = w.terminal.takeover;
+        w.terminal.takeover = function (fn) {
+          return takeover.call(this, (io) => fn(Object.assign({}, io, {
+            write(text) {
+              if (window.__hackWindows[0] === w) window.__traceOutput += String(text);
+              io.write(text);
+            }
+          })));
+        };
+      }
+      return w;
+    };
     PatOS.patshForensics.speed = 0.004; window.__w.terminal.key('sudo hack find\r');
   });
   await page.waitForFunction(() => /Password:/.test(window.__w.terminal.text()), null, { timeout: 10000 });
@@ -45,9 +60,12 @@ test('sudo hack find needs root, plays to the end, and makes no network request'
     }, 10);
   });
   assert.equal(await page.evaluate(() => PatOS.wm.windowsOf('terminal').filter((w) => !w.closed).length), 2, 'main and process-trace windows open at initialization');
-  await page.waitForFunction(() => window.__hackWindows.some((w) => /PATOS FORENSIC ENGINE/.test(w.terminal.text())), null, { timeout: 10000 });
-  const trace = await page.evaluate(() => window.__hackWindows.find((w) => /PATOS FORENSIC ENGINE/.test(w.terminal.text())).terminal.text());
-  assert.match(trace, /00010000 00000000\s+LOAD_SOURCE r0, CASE_CONTEXT/, 'the second window streams executable virtual bytecode');
+  await page.waitForFunction(() => /PATOS FORENSIC ENGINE/.test(window.__traceOutput) && (window.__traceOutput.match(/\[\d+b\]/g) || []).length >= 10, null, { timeout: 10000 });
+  const trace = await page.evaluate(() => window.__traceOutput.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, ''));
+  assert.match(trace, /\[\d+b\] 0001000000000000/, 'the second window shows a large binary block with its executed opcode');
+  const blocks = trace.match(/^[0-9A-F]{8} \[(\d+)b\] ([01 ]+)$/gm) || [];
+  assert.ok(new Set(blocks.map((line) => line.match(/\[(\d+)b\]/)[1])).size >= 3, 'block lengths vary while the stream runs');
+  assert.ok(new Set(blocks.map((line) => line.replace(/^[0-9A-F]{8} \[\d+b\] /, '').replace(/ /g, ''))).size > blocks.length / 2, 'binary values change as instructions run');
   await page.waitForFunction(() => /EVIDENCE STATUS:\s+CORRELATED/.test(window.__w.terminal.text()), null, { timeout: 150000, polling: 500 });
   await page.waitForTimeout(500);
   const t = await text(page);
