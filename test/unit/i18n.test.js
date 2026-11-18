@@ -6,8 +6,9 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
-const src = fs.readFileSync(path.join(ROOT, 'js/i18n.js'), 'utf8');
-const fr = src.slice(src.indexOf('const FR = {'), src.indexOf('\n  };', src.indexOf('const FR = {')));
+// (4.4: the French words moved to js/i18n-fr.js, loaded only when PatOS is in French)
+const src = fs.readFileSync(path.join(ROOT, 'js/i18n-fr.js'), 'utf8');
+const fr = src.slice(src.indexOf('PatOS.frStrings = {'), src.lastIndexOf('\n};'));
 const keys = [...fr.matchAll(/'((?:[^'\\]|\\.)*)'\s*:\s*'/g)].map((m) => m[1]);
 
 test('no French key is written twice', () => {
@@ -20,5 +21,5 @@ test('every string shown with T(...) has a French translation', () => {
   (function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (p.endsWith('.js') && !p.endsWith('i18n.js')) files.push(p); } })(path.join(ROOT, 'js'));
   const have = new Set(keys); const missing = new Set();
   files.forEach((f) => { const s = fs.readFileSync(f, 'utf8'); for (const m of s.matchAll(/\b(?:PatOS\.t|T)\('((?:[^'\\]|\\.)+)'\)/g)) if (!have.has(m[1]) && /[a-z]/i.test(m[1])) missing.add(m[1]); });
-  assert.equal(missing.size, 0, missing.size + ' strings have no French yet (add them to js/i18n.js): ' + [...missing].join(' | '));
+  assert.equal(missing.size, 0, missing.size + ' strings have no French yet (add them to js/i18n-fr.js): ' + [...missing].join(' | '));
 });

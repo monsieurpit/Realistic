@@ -23,6 +23,7 @@ html = html.replace(/<link rel="stylesheet" href="([^"]+)">/g, (_, href) => `<st
 // inline scripts (escape any closing script tags inside the code)
 // (the single file has every app inside, so apps do not load on demand there: drop the name-only list and treat lazy apps as normal)
 html = html.replace(/\s*<script type="patos\/js" src="js\/appmeta\.js"><\/script>/, '').replace(/type="patos\/notes"/g, 'type="patos/js"').replace(/type="patos\/welcome"/g, 'type="patos/js"').replace(/type="patos\/kernel"/g, 'type="patos/js"').replace(/type="patos\/patai"/g, 'type="patos/js"').replace(/type="patos\/lazy"/g, 'type="patos/js"').replace(/type="patos\/notes"/g, 'type="patos/js"'); // (and the release notes are built in)
+html = html.replace('<script type="patos/js" src="js/i18n.js"></script>', '<script type="patos/js" src="js/i18n-fr.js"></script>\n  <script type="patos/js" src="js/i18n.js"></script>'); // (one file: French is built in)
 html = html.replace(/<script( type="patos\/(?:js|3d|pit|term)")? src="([^"]+)"><\/script>/g, (_, type, src) => `<script${type || ''}>\n${read(src).replace(/<\/script/gi, '<\\/script')}\n</script>`);
 // inline the icon, drop the manifest (single-file mode)
 const icon = 'data:image/svg+xml;base64,' + Buffer.from(read('assets/icon.svg')).toString('base64');

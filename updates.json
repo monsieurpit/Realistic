@@ -1,5 +1,26 @@
 [
   {
+    "version": "4.4.0",
+    "beta": 1,
+    "date": "2026-11-17",
+    "title": {
+      "en": "PatOS 4.4: Faster",
+      "fr": "PatOS 4.4 : Plus rapide"
+    },
+    "notes": {
+      "en": [
+        "Liquid Glass is clearer: every glass surface is more see-through (only the transparency changed; the blur, the lens, the shapes and the colors are the same). Tinted and Reduce Transparency stay as they were",
+        "PatOS starts lighter: about 17% less to download and run before the lock screen. English no longer downloads the French words, and Linux's code loads only when you type linux",
+        "Apps stop when you close them: closing Terminal (or force quitting it) saves Linux's files and turns Linux and its AI model off completely, closing Music stops the music, and Passwords only checks for idleness while it's unlocked"
+      ],
+      "fr": [
+        "Liquid Glass est plus clair : toutes les surfaces de verre sont plus transparentes (seule la transparence a changé; le flou, la lentille, les formes et les couleurs sont les mêmes). Teinté et Réduire la transparence restent comme avant",
+        "PatOS démarre plus léger : environ 17 % de moins à télécharger et à exécuter avant l’écran verrouillé. L’anglais ne télécharge plus les mots en français, et le code de Linux se charge seulement quand tu tapes linux",
+        "Les apps s’arrêtent quand tu les fermes : fermer le Terminal (ou forcer sa fermeture) sauvegarde les fichiers de Linux et éteint complètement Linux et son modèle d’IA, fermer Musique arrête la musique, et Mots de passe vérifie l’inactivité seulement quand il est déverrouillé"
+      ]
+    }
+  },
+  {
     "version": "4.3.0",
     "date": "2026-11-17",
     "title": {

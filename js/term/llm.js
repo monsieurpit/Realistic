@@ -201,5 +201,7 @@
     }
   }
 
-  PatOS.patosLLM = { handle, resolve, catalog: () => Object.assign({}, CATALOG), cached, chat, fits, loaded: () => loaded };
+  // Linux stopped (Terminal closed): the model leaves memory and wllama's worker ends
+  function unload() { const w = W; W = null; loaded = null; loading = null; if (w) { try { w.exit(); } catch (e) {} } }
+  PatOS.patosLLM = { unload, handle, resolve, catalog: () => Object.assign({}, CATALOG), cached, chat, fits, loaded: () => loaded };
 })();

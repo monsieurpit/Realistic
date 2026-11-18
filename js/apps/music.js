@@ -191,7 +191,7 @@
   async function play() {
     const a = ensure(); if (!a) return;
     const it = cur(); if (!it) { if (!E.queue.length) setQueue(SONGS.map((s, i) => ({ gen: i })), 0); return play(); }
-    sinkPlay(); E.playing = true;
+    sinkPlay(); E.playing = true; keepSaving();
     if (it.path) {
       clearInterval(E.timer);
       const el = elem(a);
@@ -211,7 +211,7 @@
     }
     emit(); saveState();
   }
-  function pause() { E.playing = false; clearInterval(E.timer); if (E.el) E.el.pause(); if (E.sink) E.sink.pause(); emit(); saveState(); }
+  function pause() { E.playing = false; clearInterval(E.timer); clearInterval(E.saveIv); E.saveIv = null; if (E.el) E.el.pause(); if (E.sink) E.sink.pause(); emit(); saveState(); }
   function go(i, autoplay) {
     clearInterval(E.timer); if (E.el) E.el.pause(); E.step = 0; loadedPath = null;
     E.qi = Math.max(0, Math.min(E.queue.length - 1, i));
@@ -250,7 +250,8 @@
     const st = PatOS.store.get('musicState', null);
     if (st && Array.isArray(st.queue) && st.queue.length) { E.queue = st.queue.filter((x) => x && (x.gen != null ? SONGS[x.gen] : PatOS.fs.get(x.path))); E.qi = Math.min(E.queue.length - 1, Math.max(0, st.qi || 0)); const it = cur(); if (it && it.path) E.resumeAt = st.t || 0; else if (it) E.step = Math.floor((st.t || 0) / (60 / SONGS[it.gen].bpm / 4)); }
   })();
-  setInterval(() => { if (E.playing) saveState(); }, 5000);
+  // (while music plays, where it is is saved every 5 s; the timer runs only while playing: started in play(), stopped in pause())
+  const keepSaving = () => { if (!E.saveIv) E.saveIv = setInterval(() => { if (E.playing) saveState(); else { clearInterval(E.saveIv); E.saveIv = null; } }, 5000); };
 
   let artCache = {};
   function artwork(s) {
@@ -529,7 +530,9 @@
         }
       }
 
-      win.on('closed', () => { E.listeners.delete(sync); clearInterval(ti); PatOS.off('setting:volume', onVol); if (vizStop) vizStop(); });
+      win.on('closed', () => { E.listeners.delete(sync); clearInterval(ti); PatOS.off('setting:volume', onVol); if (vizStop) vizStop();
+        // (4.4) closing Music (or force quitting it) stops the music: nothing of an app keeps running once it's closed
+        if (!PatOS.wm.windowsOf('music').some((w) => w !== win && !w.closed) && E.playing) pause(); });
       win._args = (a) => { if (a.path) { setQueue([{ path: a.path }], 0, true); } };
       renderSide(); sync(); renderMain();
       if (args.path) win._args(args);

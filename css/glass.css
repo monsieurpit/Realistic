@@ -650,3 +650,20 @@ html.reduce-transparency.lg-on :is(.asw-row, .lp-search, .lg-clear, .widget, .cc
 html.lg-on:not(#_):not(#_) :is(.widget, .mw):not(#_) { /* (outranks the shared glass rule above, which has an id inside its :is) */
   box-shadow: inset 10px 10px 16px -13px rgba(255,255,255,.14), inset -10px -12px 18px -13px rgba(0,0,0,.3), inset 0 0 0 1px rgba(255,255,255,.02), 0 1px 2px rgba(0,0,0,.14), 0 8px 20px -8px rgba(0,0,0,.32) !important;
 }
+
+/* ---------- 4.4 beta 1: clearer glass (transparency only) ----------
+   The same Liquid Glass, just more see-through: only the tint (--g-t, and the titlebar's share of the toolbar color) goes
+   down, by about 60-80% (menus and dialogs a bit less, to stay readable). Blur, lens, bevel, shadows, reflections, colors and shapes don't change. The opaque choices keep
+   their own rules: Tinted, Reduce Transparency, Speed mode (no lens), busy wallpapers, and the phone's readability tweaks. */
+html.lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency) :is(.asw-row, .lp-search, .lg-clear, .widget, .seg, .mw, .dock-label, .lg, #m-switcher .msw):not(#_):not(#_) { --g-t: rgba(18,18,24,.015) !important; }
+html.lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency):not(.mobile) :is(.cc-tile, .toast:not(.static)):not(#_):not(#_) { --g-t: rgba(18,18,24,.02) !important; }
+html.lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency):not([data-wp-busy]) :is(.menu, .dlg, .nc-list, #pat-panel, .lg-elevated):not(#_):not(#_),
+html.lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency):not([data-wp-busy]):not(.mobile) .sp-box:not(#_):not(#_) { --g-t: rgba(22,22,28,.09) !important; }
+:root[data-theme="light"].lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency) :is(.asw-row, .lp-search, .lg-clear, .widget, .seg, .mw, .dock-label, .lg):not(#_):not(#_),
+html[data-wp-tone="light"].lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency) :is(.asw-row, .lp-search, .lg-clear, .widget, .seg, .mw, .dock-label, .lg):not(#_):not(#_) { --g-t: rgba(255,255,255,.03) !important; }
+:root[data-theme="light"].lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency):not(.mobile) :is(.cc-tile, .toast:not(.static), #m-switcher .msw):not(#_):not(#_) { --g-t: rgba(255,255,255,.04) !important; }
+:root[data-theme="light"].lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency):not([data-wp-busy]) :is(.menu, .dlg, .nc-list, #pat-panel, .lg-elevated):not(#_):not(#_),
+:root[data-theme="light"].lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency):not([data-wp-busy]):not(.mobile) .sp-box:not(#_):not(#_) { --g-t: rgba(248,248,250,.16) !important; }
+html.lg-on:not(.lg-tinted):not(.reduce-transparency):not(.mobile) .window:not(.tb-hidden) > .titlebar:not(#_) {
+  background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,0) 70%), color-mix(in srgb, var(--toolbar) 18%, transparent);
+}

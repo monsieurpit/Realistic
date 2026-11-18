@@ -93,7 +93,7 @@
       touch();
       try { const k = await deriveKey(pw, unb64(vault.salt)); const data = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(vault.iv) }, k, unb64(vault.data)); items = JSON.parse(dec.decode(data)); aesKey = k; PatOS.emit('passwords'); return true; } catch (e) { return false; }
     },
-    lock() { if (master() && items) { items = null; aesKey = null; PatOS.emit('passwords'); } },
+    lock() { if (idleIv) { clearInterval(idleIv); idleIv = null; } if (master() && items) { items = null; aesKey = null; PatOS.emit('passwords'); } },
     async setMaster(pw) { if (!canCrypt || !items) return false; const salt = crypto.getRandomValues(new Uint8Array(16)); aesKey = await deriveKey(pw, salt); vault = { v: 2, enc: true, salt: b64(salt) }; await persist(); return true; },
     async removeMaster() { if (!items) return false; vault = { v: 2, enc: 'device' }; aesKey = null; await persist(); return true; },
     strength(pw) {
@@ -126,12 +126,13 @@
 
   /* the idle timer only counts use of the vault itself: clicks and keys inside the Passwords window or the key
      menu in Patoogle, and using a saved login. Working in another app does not keep it open. */
-  let lastUse = Date.now();
+  let lastUse = Date.now(), idleIv = null;
   const touch = () => { lastUse = Date.now(); };
   ['pointerdown', 'keydown'].forEach((ev) => addEventListener(ev, (e) => { if (e.target && e.target.closest && e.target.closest('.pw-win, .pb-keypop')) touch(); }, { capture: true, passive: true }));
   P.touch = touch;
   P.lockIfIdle = (ms) => { if (master() && items && Date.now() - lastUse > (ms == null ? 15 * 60000 : ms)) { P.lock(); return true; } return false; };
-  setInterval(() => P.lockIfIdle(), 30000);
+  // (4.4) the idle check runs only while the vault is open (started when it unlocks, stopped when it locks)
+  PatOS.on('passwords', () => { if (master() && items) { if (!idleIv) idleIv = setInterval(() => P.lockIfIdle(), 30000); } else if (idleIv) { clearInterval(idleIv); idleIv = null; } });
   setTimeout(() => { const pw = PatOS.power; if (pw && pw.lock && !pw._pwWrapped) { const orig = pw.lock; pw.lock = function () { P.lock(); return orig.apply(this, arguments); }; pw._pwWrapped = true; } }, 0);
   const isFile = (site) => String(site).startsWith('file:');
   const label = (site) => (isFile(site) ? site.slice(5) : site);

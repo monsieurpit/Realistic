@@ -411,6 +411,11 @@
       win.terminal.ready = loadXterm().then(() => { loading.remove(); applyLook(); newTab(args && (args.cwd || args.path) ? { cwd: String(args.cwd || args.path).startsWith('/System') ? String(args.cwd || args.path) : (HOME + String(args.cwd || args.path)).replace(/\/+$/, '') } : null); }).catch((e) => { loading.textContent = e.message; });
       win.on('focus', () => setTimeout(() => { const p = activePane(); if (p) p.focus(); }, 0));
       win.on('closed', () => tabs.forEach((t) => panesOf(t.root).forEach((p) => { if (!p.closed) p.dispose(); })));
+      // the last Terminal window closed (or force quit): Linux, if it ran, stops completely (its files are saved first)
+      win.on('closed', () => {
+        if (PatOS.wm.windowsOf('terminal').some((w) => w !== win && !w.closed)) return;
+        const d = Object.getOwnPropertyDescriptor(PatOS, 'patosLinux'); if (d && d.value && d.value.shutdown) d.value.shutdown();
+      });
     },
     menus(win) {
       const E = win._term; if (!E) return {};

@@ -72,9 +72,13 @@
     })();
     return saving;
   }
-  if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(); });
-    window.addEventListener('pagehide', () => { save(); });
+  // (listened to only once Linux has started: this file loads when `linux` is first typed, never at PatOS's start)
+  let listening = false;
+  const onHidden = () => { if (document.visibilityState === 'hidden') save(); };
+  function listen(on) {
+    if (typeof document === 'undefined' || on === listening) return; listening = on;
+    document[on ? 'addEventListener' : 'removeEventListener']('visibilitychange', onHidden);
+    window[on ? 'addEventListener' : 'removeEventListener']('pagehide', save);
   }
 
   /* ---------- the machine ---------- */
@@ -188,7 +192,7 @@
   function boot(progress) {
     if (booting) return booting;
     booting = (async () => {
-      await loadLib(); state = 'booting'; resetLines();
+      await loadLib(); state = 'booting'; resetLines(); listen(true);
       const r0 = await relay(); netNote = r0.note || '';
       // (v86 opens its own WebSocket for the card as it starts; that one is a stand-in that goes nowhere, and wireNet takes over)
       const RealWS = window.WebSocket;
@@ -219,8 +223,12 @@
     if (saveTimer) { clearInterval(saveTimer); saveTimer = null; }
     lines.forEach((L) => { if (L.tab) { const t = L.tab; L.tab = null; t.done(); } });
     try { if (vm) { vm.stop(); vm.destroy && vm.destroy(); } } catch (e) {}
-    vm = null; booting = null; state = 'off'; resetLines();
+    vm = null; booting = null; state = 'off'; resetLines(); listen(false);
+    // the local AI (js/term/llm.js) goes with it, if it was loaded (checked without loading it)
+    const d = Object.getOwnPropertyDescriptor(PatOS, 'patosLLM'); if (d && d.value && d.value.unload) d.value.unload();
   }
+  // Terminal's last window closed: Linux's files are saved, then the machine, its network and its AI stop completely
+  async function shutdown() { if (state === 'off') return; try { await save(); } catch (e) {} stop(); }
 
   /* the `linux` command: ctx is a patsh command context; its io is the tab (write, cols, rows, raw(keys, onClose), unraw()) */
   async function run(ctx) {
@@ -271,5 +279,5 @@
     return finished;
   }
 
-  G.patosLinux = { run, stop, save, state: () => state, lines: () => lines.map((L) => ({ line: L.i, state: L.st, open: !!L.tab })), version: VER };
+  G.patosLinux = { run, stop, save, shutdown, state: () => state, lines: () => lines.map((L) => ({ line: L.i, state: L.st, open: !!L.tab })), version: VER };
 })(typeof PatOS !== 'undefined' ? PatOS : module.exports);
