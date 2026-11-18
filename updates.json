@@ -1,7 +1,7 @@
 [
   {
     "version": "4.4.0",
-    "beta": 2,
+    "beta": 3,
     "date": "2026-11-17",
     "title": {
       "en": "PatOS 4.4: Faster",
@@ -11,12 +11,14 @@
       "en": [
         "Liquid Glass is clearer: every glass surface is more see-through (only the transparency changed; the blur, the lens, the shapes and the colors are the same). Tinted and Reduce Transparency stay as they were",
         "PatOS starts lighter: about 17% less to download and run before the lock screen. English no longer downloads the French words, and Linux's code loads only when you type linux",
-        "Apps stop when you close them: closing Terminal (or force quitting it) saves Linux's files and turns Linux and its AI model off completely, closing Music stops the music, and Passwords only checks for idleness while it's unlocked"
+        "Apps stop when you close them: closing Terminal (or force quitting it) saves Linux's files and turns Linux and its AI model off completely, closing Music stops the music, and Passwords only checks for idleness while it's unlocked",
+        "Wallpapers and glass are lighter to start: the heavy wallpapers (Silk, Lumen, Fold) are now pictures made once on PatOS's Mac instead of being painted on your device (Silk took up to 2 seconds on a school Chromebook), and Liquid Glass makes its lens maps in the background and keeps them, so the next start doesn't make them again. They look exactly the same"
       ],
       "fr": [
         "Liquid Glass est plus clair : toutes les surfaces de verre sont plus transparentes (seule la transparence a changé; le flou, la lentille, les formes et les couleurs sont les mêmes). Teinté et Réduire la transparence restent comme avant",
         "PatOS démarre plus léger : environ 17 % de moins à télécharger et à exécuter avant l’écran verrouillé. L’anglais ne télécharge plus les mots en français, et le code de Linux se charge seulement quand tu tapes linux",
-        "Les apps s’arrêtent quand tu les fermes : fermer le Terminal (ou forcer sa fermeture) sauvegarde les fichiers de Linux et éteint complètement Linux et son modèle d’IA, fermer Musique arrête la musique, et Mots de passe vérifie l’inactivité seulement quand il est déverrouillé"
+        "Les apps s’arrêtent quand tu les fermes : fermer le Terminal (ou forcer sa fermeture) sauvegarde les fichiers de Linux et éteint complètement Linux et son modèle d’IA, fermer Musique arrête la musique, et Mots de passe vérifie l’inactivité seulement quand il est déverrouillé",
+        "Les fonds d’écran et le verre démarrent plus léger : les fonds lourds (Soie, Lumen, Pli) sont maintenant des images faites une seule fois sur le Mac de PatOS au lieu d’être peintes sur ton appareil (Soie prenait jusqu’à 2 secondes sur un Chromebook d’école), et Liquid Glass fait ses cartes de lentille en arrière-plan et les garde, alors le prochain démarrage ne les refait pas. Ils ont exactement la même apparence"
       ]
     }
   },

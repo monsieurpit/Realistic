@@ -241,6 +241,7 @@
   const thumbCache = {};
   function thumb(id0) {
     const id = id0, tk = id0 + vkey(PALETTES[id0]);
+    const pk = !LIVE[id0] && prePossible() && preKey(id0); if (pk) return preURL(pk, true);
     if (thumbCache[tk]) return thumbCache[tk];
     const c = document.createElement('canvas');
     const src = LIVE[id] ? LIVE[id].fallback : id;
@@ -471,6 +472,15 @@
     } catch (e) { /* a picture the browser won't let PatOS read: the theme decides instead */ delete document.documentElement.dataset.wpTop; delete document.documentElement.dataset.wpBottom; delete document.documentElement.dataset.wpTone; delete document.documentElement.dataset.wpBusy; }
   }
 
+  /* (4.4) the heavy looks (Silk, Lumen's four times of day, Fold's three) are painted once, on the owner's Mac, by
+     scripts/render-wallpapers.js with this same painter, into assets/wallpapers/*.webp (2560×1600, and 384×240 thumbnails).
+     A device shows the picture instead of painting it (Silk took up to 1.8 s on a school Chromebook). Phones held upright,
+     the single-file build and a missing picture still paint, exactly as before. Bump WPV when a painter changes. */
+  const WPV = '1';
+  const preKey = (id) => { const p = PALETTES[id]; if (!p) return null; if (p.lumen) return 'lumen-' + lumenVariant(p); if (p.fold) return 'fold-' + foldVariant(p); if (p.silk) return id; return null; };
+  const preURL = (key, small) => 'assets/wallpapers/' + (small ? 'thumbs/' : '') + key + '.webp?v=' + WPV;
+  const prePossible = () => !PatOS.singleFile && /^https?:$/.test(location.protocol);
+  const preFits = () => prePossible() && innerWidth / Math.max(1, innerHeight) >= 1.2;
   function drawStatic(id) {
     const c = $('#wallpaper');
     const scale = 0.5;
@@ -493,6 +503,13 @@
       img.onload = () => { if (mine === drawN) { c.getContext('2d').drawImage(img, 0, 0, w, hh); readTone(c); } };
       img.onerror = () => { if (mine === drawN) { PatOS.store.remove('wpCache'); paint(c, src, w, hh); readTone(c); } };
       img.src = saved.url; return;
+    }
+    const pk = preFits() && preKey(src);
+    if (pk) { // the picture made on the Mac, drawn to fill the screen (centered); painted here only if it can't be had
+      const img = new Image(); const mine = ++drawN;
+      img.onload = () => { if (mine !== drawN) return; c.width = w; c.height = hh; const s2 = Math.max(w / img.width, hh / img.height); c.getContext('2d').drawImage(img, (w - img.width * s2) / 2, (hh - img.height * s2) / 2, img.width * s2, img.height * s2); readTone(c); };
+      img.onerror = () => { if (mine === drawN) { paint(c, src, w, hh); readTone(c); } };
+      img.src = preURL(pk); return;
     }
     ++drawN; paint(c, src, w, hh); readTone(c);
     const keep = () => { try { PatOS.store.set('wpCache', { key, url: c.toDataURL('image/jpeg', 0.88) }); } catch (e) {} };
@@ -520,6 +537,7 @@
   function thumbLarge(id0) {
     // (Fold looks different in light and dark mode, so each look is kept on its own)
     const id = id0 + vkey(PALETTES[id0]);
+    const pk = preFits() && preKey(LIVE[id0] ? LIVE[id0].fallback : id0); if (pk) return preURL(pk);
     if (lockCache[id]) return lockCache[id];
     const saved = PatOS.store.get('wpLockCache', null);
     if (saved && saved.id === id && saved.url) return (lockCache[id] = saved.url);
@@ -539,6 +557,7 @@
   setInterval(() => { const v = lumenVariant({ variant: 'auto' }); if (v === lumenNow) return; lumenNow = v; const p = PALETTES[PatOS.settings.wallpaper]; if (p && p.lumen && p.variant === 'auto' && document.getElementById('wallpaper')) apply(); }, 5 * 60 * 1000);
   PatOS.wallpaper = {
     palettes: PALETTES, live: LIVE, apply, thumb, thumbLarge,
+    _paint: paint, _preKey: preKey, // (for scripts/render-wallpapers.js)
     isDark(id) { id = id || PatOS.settings.wallpaper; return LIVE[id] ? true : PALETTES[id] ? (PALETTES[id].lumen ? LUMEN[lumenVariant(PALETTES[id])].dark : PALETTES[id].dark) : true; },
     lumenVariant: () => lumenVariant({ variant: 'auto' }),
     pause(on) { if (three) three.paused = on; },

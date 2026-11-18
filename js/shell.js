@@ -1406,29 +1406,18 @@
     const LENS_MAX = 120000; // px², about a 600 × 200 surface
     const MAG = 1.0, MAG_MAX = 14, IOR = 1.5; // (4.2: like Apple's glass, the face is flat and clear; only the rounded edge bends)
     const DISP_MAX = 90000; // px²: the rainbow edge (three bends, one per color) only on surfaces up to about the Dock's size // 10% bigger, but never more than 14px of shift (so wide bars like the Dock don't swim)
-    function domeMap(W, H, R, B) {
+    /* (4.4) the maps are pure math (lensMath: five pictures as pixel arrays), so they can be made off the main thread: a
+       worker paints them on an OffscreenCanvas and they're kept in the browser's cache (Cache Storage 'patos-data-lens'), so
+       a later start doesn't make them again. Until a map arrives, the filter has no picture, which it already handles (128 grey:
+       nothing moves, no shade), so the glass shows clear for a moment, never broken. Without workers: made here, as before. */
+    function lensMath(W, H, R, B, MAG, MAG_MAX, IOR) {
       const q = W * H > 60000 ? 2 : 1; // big panes: draw the (smooth) map at half size, the filter stretches it back
       const w = Math.ceil(W / q), hh = Math.ceil(H / q), bezel = B / q; const r = Math.min(R / q, w / 2, hh / 2);
       const magX = Math.min(W / 2 * (1 - 1 / MAG), MAG_MAX), magY = Math.min(H / 2 * (1 - 1 / MAG), MAG_MAX); // in screen px
       const rim = B * 1.6; // the bevel's strongest bend, in screen px
       const scale = 2 * (rim + Math.max(magX, magY)); // the largest shift fits in 0..255
-      const c = document.createElement('canvas'); c.width = w; c.height = hh;
-      const x = c.getContext('2d'); const d = x.createImageData(w, hh); const a = d.data;
-      // second picture: where the glass is thick enough to deepen the color behind it (white, with alpha = how much):
-      // a band along the edge, strongest at the bottom, half on the sides, none at the top (the top is where light enters)
-      const c2 = document.createElement('canvas'); c2.width = w; c2.height = hh;
-      const x2 = c2.getContext('2d'); const d2 = x2.createImageData(w, hh); const a2 = d2.data;
-      // third picture: the light the rim catches (Fresnel: brightest at grazing angles, so right at the edge), from the top left
-      // and, weaker, bounced back at the bottom right. Added on top of what is behind (black = nothing added).
-      const c3 = document.createElement('canvas'); c3.width = w; c3.height = hh;
-      const x3 = c3.getContext('2d'); const d3 = x3.createImageData(w, hh); const a3 = d3.data;
-      // (4.2 beta 7, Prism Glass) fourth picture: how frosted each point is (white, alpha = how much): the face stays sharp,
-      // the frost (a blurred, more saturated copy, whose colors bleed inward) takes over toward the edge.
-      // Fifth: where light bouncing inside the slab shows (a band inside the bottom edge, fading up)
-      const c4 = document.createElement('canvas'); c4.width = w; c4.height = hh; const x4 = c4.getContext('2d'); const d4 = x4.createImageData(w, hh); const a4 = d4.data;
-      const c5 = document.createElement('canvas'); c5.width = w; c5.height = hh; const x5 = c5.getContext('2d'); const d5 = x5.createImageData(w, hh); const a5 = d5.data;
+      const N = w * hh * 4; const a = new Uint8ClampedArray(N), a2 = new Uint8ClampedArray(N), a3 = new Uint8ClampedArray(N), a4 = new Uint8ClampedArray(N), a5 = new Uint8ClampedArray(N);
       const frostBand = bezel * 2.2, reflBand = bezel * 1.4;
-
       for (let j = 0; j < hh; j++) {
         for (let i = 0; i < w; i++) {
           const px = i + 0.5 - w / 2, py = j + 0.5 - hh / 2;
@@ -1469,8 +1458,36 @@
           a5[o] = a5[o + 1] = a5[o + 2] = 255; a5[o + 3] = Math.round(255 * Math.min(1, rb * 1.1));
         }
       }
-      x.putImageData(d, 0, 0); x2.putImageData(d2, 0, 0); x3.putImageData(d3, 0, 0); x4.putImageData(d4, 0, 0); x5.putImageData(d5, 0, 0);
-      return { url: c.toDataURL(), rim: c2.toDataURL(), spec: c3.toDataURL(), frost: c4.toDataURL(), inner: c5.toDataURL(), scale: Math.round(scale) };
+      return { w, hh, scale: Math.round(scale), px: [a, a2, a3, a4, a5] };
+    }
+    const LENS_PARTS = ['url', 'rim', 'spec', 'frost', 'inner'];
+    function domeMap(W, H, R, B) { // (the same pictures, made here: browsers without workers or OffscreenCanvas)
+      const m = lensMath(W, H, R, B, MAG, MAG_MAX, IOR), out = { scale: m.scale };
+      m.px.forEach((arr, i) => { const c = document.createElement('canvas'); c.width = m.w; c.height = m.hh; c.getContext('2d').putImageData(new ImageData(arr, m.w, m.hh), 0, 0); out[LENS_PARTS[i]] = c.toDataURL(); });
+      return out;
+    }
+    const lensScale = (W, H, B) => { const magX = Math.min(W / 2 * (1 - 1 / MAG), MAG_MAX), magY = Math.min(H / 2 * (1 - 1 / MAG), MAG_MAX); return Math.round(2 * (B * 1.6 + Math.max(magX, magY))); };
+    let lensWorker = null, lensJobs = new Map(), lensSeq = 0;
+    const offOK = typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof caches !== 'undefined' && /^https?:$/.test(location.protocol) && !PatOS.singleFile;
+    function worker() {
+      if (lensWorker) return lensWorker;
+      const src = 'const lensMath = ' + lensMath.toString() + ';\n' +
+        'onmessage = async (e) => { const { id, W, H, R, B, MAG, MAG_MAX, IOR } = e.data; const m = lensMath(W, H, R, B, MAG, MAG_MAX, IOR); const blobs = [];' +
+        ' for (const arr of m.px) { const c = new OffscreenCanvas(m.w, m.hh); c.getContext("2d").putImageData(new ImageData(arr, m.w, m.hh), 0, 0); blobs.push(await c.convertToBlob({ type: "image/png" })); }' +
+        ' postMessage({ id, blobs }); };';
+      lensWorker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+      lensWorker.onmessage = (e) => { const j = lensJobs.get(e.data.id); if (j) { lensJobs.delete(e.data.id); j(e.data.blobs); } };
+      return lensWorker;
+    }
+    // the five pictures for one size, as blob URLs: from the cache, or made by the worker (then kept)
+    async function lensMaps(key, W, H, R, B) {
+      const cache = await caches.open('patos-data-lens'); const base = '/__lens/v1/' + key + '/';
+      let blobs = await Promise.all(LENS_PARTS.map((p) => cache.match(base + p).then((r) => (r ? r.blob() : null))));
+      if (blobs.some((b) => !b)) {
+        blobs = await new Promise((res) => { const id = ++lensSeq; lensJobs.set(id, res); worker().postMessage({ id, W, H, R, B, MAG, MAG_MAX, IOR }); });
+        LENS_PARTS.forEach((p, i) => cache.put(base + p, new Response(blobs[i], { headers: { 'Content-Type': 'image/png' } })).catch(() => {}));
+      }
+      return blobs.map((b) => URL.createObjectURL(b));
     }
     function filterFor(w, hh, r, rimW, plain, slab) {
       const disp0 = PatOS.settings.glassDispersion !== false && !plain;
@@ -1478,9 +1495,10 @@
       if (!svg) { svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.setAttribute('aria-hidden', 'true'); svg.style.position = 'absolute'; document.body.appendChild(svg); }
       if (maps.size > 40) prune(); // (never removes a filter a surface still uses: that made the glass draw black)
       const id = 'lg-lens-' + (++n), bezel = Math.round(Math.min(rimW, Math.min(w, hh) * 0.3)); // the same band as the CSS bevel ring (--g-rim-w, at most 30%)
-      const m = domeMap(w, hh, r, bezel);
+      const m = offOK ? { scale: lensScale(w, hh, bezel), url: '', rim: '', spec: '', frost: '', inner: '' } : domeMap(w, hh, r, bezel);
       const frost = Math.max(3, Math.min(9, bezel * 0.5)).toFixed(1), refl = Math.round(Math.max(3, bezel * 0.45)); // (the frost's softness and how far the inner reflection is nudged, by the bezel's width)
-      const img = (href, res) => '<feImage href="' + href + '" x="0" y="0" width="' + w + '" height="' + hh + '" preserveAspectRatio="none" result="' + res + '"/>';
+      const part = (href) => (offOK ? ' data-lens="' + LENS_PARTS[['url', 'rim', 'spec', 'frost', 'inner'].indexOf(href)] + '"' : '');
+      const img = (href, res) => '<feImage' + (offOK ? '' : ' href="' + m[href] + '"') + part(href) + ' x="0" y="0" width="' + w + '" height="' + hh + '" preserveAspectRatio="none" result="' + res + '"/>';
       // the bend: one displacement, or (rainbow edges) one per color, each by its own index of refraction (red bends least)
       const disp = (sc, res) => '<feDisplacementMap in="SourceGraphic" in2="map" scale="' + Math.round(sc) + '" xChannelSelector="R" yChannelSelector="G" result="' + res + '"/>';
       const rainbow = disp0 && !PatOS.perf.slow() && w * hh <= DISP_MAX;
@@ -1490,38 +1508,39 @@
           '<feColorMatrix in="bG" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="cG"/>' +
           '<feColorMatrix in="bB" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="cB"/>' +
           '<feComposite in="cR" in2="cG" operator="arithmetic" k2="1" k3="1" result="cRG"/>' +
-          '<feComposite in="cRG" in2="cB" operator="arithmetic" k2="1" k3="1" result="split"/>' + img(m.spec, 'band') +
+          '<feComposite in="cRG" in2="cB" operator="arithmetic" k2="1" k3="1" result="split"/>' + img('spec', 'band') +
           '<feComposite in="split" in2="band" operator="in" result="edge"/><feComposite in="edge" in2="bG" operator="over" result="bent"/>'
         : disp(m.scale, 'bent');
       svg.insertAdjacentHTML('beforeend', '<filter id="' + id + '" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">' +
         // under the map, a flat 128 grey (= "do not move"). Wherever the map is missing (the frames before its picture is
         // decoded, or the part of a surface that has just grown, like the Dock while it magnifies) nothing moves. Without it,
         // missing map reads as 0, which shifts that strip sideways and flashes a bar along the edge.
-        '<feFlood flood-color="rgb(128,128,128)" result="still"/>' + img(m.url, 'img') +
+        '<feFlood flood-color="rgb(128,128,128)" result="still"/>' + img('url', 'img') +
         '<feComposite in="img" in2="still" operator="over" result="map"/>' + bend +
         // (4.2 beta 7, Prism Glass) the frost: a blurred, more saturated copy of the bent picture (its colors bleed), shown
         // through the frost map: sharp face, frosted edge. Then light bouncing inside the slab: the picture, softened and
         // nudged up, added along the bottom inner edge
-        '<feGaussianBlur in="bent" stdDeviation="' + frost + '" result="soft"/><feColorMatrix in="soft" type="saturate" values="1.7" result="bleed"/>' + img(m.frost, 'frostMask') +
+        '<feGaussianBlur in="bent" stdDeviation="' + frost + '" result="soft"/><feColorMatrix in="soft" type="saturate" values="1.7" result="bleed"/>' + img('frost', 'frostMask') +
         '<feComposite in="bleed" in2="frostMask" operator="in" result="frosted"/><feComposite in="frosted" in2="bent" operator="over" result="glassy"/>' +
-        '<feGaussianBlur in="bent" stdDeviation="3" result="r0"/><feOffset in="r0" dy="' + (-refl) + '" result="r1"/>' + img(m.inner, 'innerMask') +
+        '<feGaussianBlur in="bent" stdDeviation="3" result="r0"/><feOffset in="r0" dy="' + (-refl) + '" result="r1"/>' + img('inner', 'innerMask') +
         '<feComposite in="r1" in2="innerMask" operator="in" result="r2"/><feComposite in="glassy" in2="r2" operator="arithmetic" k2="1" k3=".32" result="lit"/>' +
         // the bevel, lit from above: a little deeper at the bottom and sides, a little lighter at the top, always in the background's
         // own color (bent × (.85 + .3 × shade)); the shade under the map is 128 (no change) where the picture is missing.
-        '<feFlood flood-color="rgb(128,128,128)" result="even"/>' + img(m.rim, 'shadeImg') +
+        '<feFlood flood-color="rgb(128,128,128)" result="even"/>' + img('rim', 'shadeImg') +
         '<feComposite in="shadeImg" in2="even" operator="over" result="shade"/>' +
         '<feComposite in="lit" in2="shade" operator="arithmetic" k1="' + (slab ? '.7' : '.3') + '" k2="' + (slab ? '.65' : '.85') + '" k3="0" k4="0" result="shaded"/>' +
         // the light on the rim, added on top (where its picture is missing, nothing is added)
         // (4.2 beta 7) screened on: an arithmetic "add" darkened the whole surface in Chromium (the desktop widgets turned grey)
-        (slab ? '' : img(m.spec, 'specImg') + '<feBlend in="shaded" in2="specImg" mode="screen"/>') + '</filter>');
+        (slab ? '' : img('spec', 'specImg') + '<feBlend in="shaded" in2="specImg" mode="screen"/>') + '</filter>');
       /* (4.2 beta 8) slab (--g-slab: 1, the Dock): cut glass, no light screened around the edge; its bevel is shaded by the
          light instead, lighter toward the upper left and deeper toward the lower right, and the corners' glints come from CSS */
+      if (offOK) lensMaps(key, w, hh, r, bezel).then((urls) => { const f = svg.querySelector('#' + id); if (!f) { urls.forEach((u) => URL.revokeObjectURL(u)); return; } f.querySelectorAll('feImage[data-lens]').forEach((fe) => { const u = urls[LENS_PARTS.indexOf(fe.getAttribute('data-lens'))]; fe.setAttribute('href', u); }); f._urls = urls; }).catch(() => {});
       maps.set(key, id); return id;
     }
     /* drop the maps no surface uses any more (sizes come and go as windows, menus and notifications change) */
     function prune() {
       const used = new Set(); document.querySelectorAll(SEL).forEach((el) => { const v = el.style.getPropertyValue('--lg-lens'); const m = v && v.match(/#(lg-lens-\d+)/); if (m) used.add(m[1]); });
-      for (const [key, id] of maps) if (!used.has(id)) { maps.delete(key); const f = svg && svg.querySelector('#' + id); if (f) f.remove(); }
+      for (const [key, id] of maps) if (!used.has(id)) { maps.delete(key); const f = svg && svg.querySelector('#' + id); if (f) { (f._urls || []).forEach((u) => URL.revokeObjectURL(u)); f.remove(); } }
     }
     function fit(el) {
       if (!on()) { el.style.removeProperty('--lg-lens'); return; }

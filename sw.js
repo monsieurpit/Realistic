@@ -263,6 +263,11 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.open('patos-data-linux').then((c) => c.match(e.request, { ignoreSearch: flat }).then((m) => m || fetch(e.request).then((r) => { if (r.ok && r.status === 200) c.put(e.request, r.clone()); return r; }))));
     return;
   }
+  // (4.4) the wallpapers painted on the owner's Mac: one copy for every version, kept here the first time each is shown
+  if (url.pathname.startsWith('/assets/wallpapers/')) {
+    e.respondWith(caches.open('patos-data-wallpapers').then((c) => c.match(e.request).then((m) => m || fetch(e.request).then((r) => { if (r.ok && r.status === 200) c.put(e.request, r.clone()); return r; }))));
+    return;
+  }
   if (url.pathname.startsWith('/pyodide/') || url.pathname.startsWith('/vendor/pdf/')) {
     // the PDF tools are fetched the first time a PDF is opened; the cache name carries their version
     e.respondWith(caches.open(url.pathname.startsWith('/pyodide/') ? 'patos-data-pyodide' : 'patos-data-pdf-3.11.174').then((c) => c.match(e.request, { ignoreSearch: true }).then((m) => m || fetch(e.request).then((r) => { if (r.ok && r.status === 200) c.put(e.request, r.clone()); return r; }))));
