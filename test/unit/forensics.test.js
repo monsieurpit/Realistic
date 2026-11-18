@@ -76,6 +76,37 @@ test('the map marker always lands inside the drawing, on land, with the IP besid
   }
 });
 
+test('the simulated instruction stream follows forensic phases beside one worker at a time', async () => {
+  const opened = []; const frames = []; const instructionCounts = []; const phases = new Set(); const tasks = new Set(); let active = 0, maxActive = 0;
+  const openWindow = async (title, body) => {
+    opened.push(title); active++; maxActive = Math.max(maxActive, active);
+    try {
+      return await body({
+        write: (text) => {
+          if (!title.startsWith('SIMULATED BYTECODE') || !text.includes('SIMULATED INSTRUCTION STREAM')) return;
+          frames.push(text);
+          instructionCounts.push((text.match(/0x[0-9A-F]{6} {2}[01]{8} {2}[A-Z_]+/g) || []).length);
+          const phase = text.match(/PHASE (\d\d\/12)/); if (phase) phases.add(phase[1]);
+          const task = text.match(/TASK ([^\x1b\r\n]+)/); if (task) tasks.add(task[1].trim());
+        },
+        cols: () => 100, rows: () => 30
+      });
+    } finally { active--; }
+  };
+  const r = await F.play({ write() {}, cols: () => 120, rows: () => 40 }, { speed: 0, seed: 9, openWindow });
+  assert.equal(r.code, 0);
+  assert.match(opened[0], /^SIMULATED BYTECODE/);
+  assert.ok(frames.length > 10, 'the second window keeps refreshing its instruction stream');
+  assert.ok(frames.some((frame) => /0x[0-9A-F]{6} {2}[01]{8} {2}[A-Z_]+/.test(frame)), 'renders simulated binary and a labeled local operation');
+  assert.ok(instructionCounts.includes(12), 'keeps a full rolling buffer of recent instructions');
+  assert.ok(instructionCounts.every((count) => count <= 12), 'the instruction display stays bounded');
+  assert.ok(phases.size > 1, 'the displayed phase advances with the investigation');
+  assert.ok(tasks.size > 1, 'the displayed operation follows the current investigation step');
+  assert.equal(opened.length, 5, 'one bytecode window and four existing worker windows');
+  assert.equal(maxActive, 2, 'at most one worker window is open beside the bytecode window');
+  assert.equal(active, 0, 'all secondary windows close when the run finishes');
+});
+
 test('the investigation plays to the end, scheduled for 10 to 12.2 minutes, and stops cleanly', async () => {
   let out = ''; const io = { write: (s) => { out += s; }, cols: () => 120, rows: () => 40 };
   const r = await F.play(io, { speed: 0, seed: 7 });

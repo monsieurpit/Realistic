@@ -1,6 +1,6 @@
 /* Terminal (4.3): `sudo hack find` (js/term/forensics.js) in the real PatOS Terminal, at a fraction of its speed: it needs
-   root, plays to the end screen with its status bar, makes no network request of its own, and Ctrl+C stops it and gives the
-   Terminal back (scroll region reset, shell usable). */
+   root, keeps its simulated-bytecode window open alongside the main console, uses at most one worker window, makes no
+   network request of its own, and Ctrl+C stops it and gives the Terminal back (scroll region reset, shell usable). */
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -30,10 +30,24 @@ const text = (page) => page.evaluate(() => window.__w.terminal.text());
 test('sudo hack find needs root, plays to the end, and makes no network request', { skip: skipNoBrowser, timeout: 180000 }, async () => {
   const { page, errors } = await open();
   assert.match(await page.evaluate(() => window.__w.terminal.run('hack find')), /Operation not permitted.*sudo hack find/);
-  await page.evaluate(() => { const L = PatOS.launch; window.__opened = 0; PatOS.launch = function (id) { if (id === 'terminal') window.__opened++; return L.apply(this, arguments); }; PatOS.patshForensics.speed = 0.004; window.__w.terminal.key('sudo hack find\r'); });
+  await page.evaluate(() => {
+    const L = PatOS.launch; window.__opened = 0; window.__hackWindows = [];
+    PatOS.launch = function (id) { const w = L.apply(this, arguments); if (id === 'terminal') { window.__opened++; window.__hackWindows.push(w); } return w; };
+    PatOS.patshForensics.speed = 0.004; window.__w.terminal.key('sudo hack find\r');
+  });
   await page.waitForFunction(() => /Password:/.test(window.__w.terminal.text()), null, { timeout: 10000 });
   await page.evaluate(() => window.__w.terminal.key('\r'));
   await page.waitForFunction(() => /PHASE \d\d\/12/.test(window.__w.terminal.text()), null, { timeout: 20000 });
+  await page.evaluate(() => {
+    window.__windowCounts = [];
+    window.__windowWatch = setInterval(() => {
+      if (!/EVIDENCE STATUS:\s+CORRELATED/.test(window.__w.terminal.text())) window.__windowCounts.push(PatOS.wm.windowsOf('terminal').filter((w) => !w.closed).length);
+    }, 10);
+  });
+  assert.equal(await page.evaluate(() => PatOS.wm.windowsOf('terminal').filter((w) => !w.closed).length), 2, 'main and simulated-bytecode windows open at initialization');
+  await page.waitForFunction(() => window.__hackWindows.some((w) => /SIMULATED INSTRUCTION STREAM/.test(w.terminal.text())), null, { timeout: 10000 });
+  const bytecode = await page.evaluate(() => window.__hackWindows.find((w) => /SIMULATED INSTRUCTION STREAM/.test(w.terminal.text())).terminal.text());
+  assert.match(bytecode, /0x[0-9A-F]{6}\s+[01]{8}\s+[A-Z_]+/, 'the second window shows a flowing binary-formatted operation');
   await page.waitForFunction(() => /EVIDENCE STATUS:\s+CORRELATED/.test(window.__w.terminal.text()), null, { timeout: 150000, polling: 500 });
   await page.waitForTimeout(500);
   const t = await text(page);
@@ -42,7 +56,11 @@ test('sudo hack find needs root, plays to the end, and makes no network request'
   assert.match(t, /203\.0\.113\.\d+/);
   assert.doesNotMatch(t, /NaN|undefined/);
   assert.deepEqual(await page.evaluate(() => window.__net), [], 'no network request from the investigation');
-  assert.equal(await page.evaluate(() => window.__opened), 4, 'four worker windows (link, tokens, fingerprints, cell site)');
+  await page.evaluate(() => clearInterval(window.__windowWatch));
+  const counts = await page.evaluate(() => window.__windowCounts);
+  assert.equal(await page.evaluate(() => window.__opened), 5, 'one persistent bytecode window and four worker windows');
+  assert.ok(Math.min(...counts) >= 2, 'main and bytecode windows stay open for the full run');
+  assert.equal(Math.max(...counts), 3, 'a worker window is the only third window');
   assert.equal(await page.evaluate(() => document.querySelectorAll('.tm-xterm').length), 1, 'and they all closed');
   // the Terminal is given back
   assert.equal(await page.evaluate(() => window.__w.terminal.run('echo back')), 'back');
@@ -57,6 +75,7 @@ test('Ctrl+C stops the investigation and the shell works again', { skip: skipNoB
   await page.waitForFunction(() => /SUBSYSTEM INITIALIZATION/.test(window.__w.terminal.text()), null, { timeout: 30000 });
   await page.evaluate(() => window.__w.terminal.key('\x03'));
   await page.waitForFunction(() => /investigation suspended by the analyst/.test(window.__w.terminal.text()), null, { timeout: 10000 });
+  assert.equal(await page.evaluate(() => PatOS.wm.windowsOf('terminal').filter((w) => !w.closed).length), 1, 'Ctrl+C closes the simulated-bytecode window');
   assert.equal(await page.evaluate(() => window.__w.terminal.run('echo ok')), 'ok');
   await page.close();
 });

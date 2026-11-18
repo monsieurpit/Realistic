@@ -10,7 +10,8 @@
      the documentation ranges (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24); host names end in .example; the marker is a
      random cell of a drawing, tied to no coordinate. No message body exists anywhere in the data.
    - play(io, opts) shows it on a timeline (sleeps add up to the target length; `speed` scales them for tests), with a status
-     bar (phase, records, live elapsed time) kept at the bottom by a scroll region. Ctrl+C (the signal) stops it cleanly.
+     bar (phase, records, live elapsed time) kept at the bottom by a scroll region. A second window shows simulated
+     bytecode for the current local analysis step; worker windows open alongside it as needed. Ctrl+C stops everything cleanly.
    A discreet line at the start and in the report says it's a fictional local training case.
    Loaded the first time it runs (PatOS.patshForensics, a lazy export); in Node it's module.exports (test/unit/forensics.test.js). */
 (function () {
@@ -329,6 +330,8 @@
     opts = opts || {};
     const speed = opts.speed == null ? 1 : opts.speed; const signal = opts.signal; const C = opts.data || makeCase(opts.seed);
     let stopped = false, planned = 0, phase = 0, shown = 0, timer = null, rowsNow = 0;
+    let operation = 'starting local forensic analysis', binaryActive = false, binaryTask = null, binaryReadyResolve;
+    const binaryReady = new Promise((resolve) => { binaryReadyResolve = resolve; });
     const t0 = Date.now();
     const cols = () => Math.max(60, Math.min(160, io.cols ? io.cols() : 100)), rows = () => Math.max(16, io.rows ? io.rows() : 30);
     const W = (s) => io.write(s);
@@ -347,14 +350,16 @@
       const fill = Math.max(1, w - left.length - right.length);
       W('\x1b7\x1b[' + (h - 1) + ';1H\x1b[0m\x1b[38;5;24m' + '─'.repeat(w) + '\x1b[' + h + ';1H\x1b[0m\x1b[48;5;17m\x1b[38;5;117m' + (left + ' '.repeat(fill) + right).slice(0, w) + '\x1b[0m\x1b8');
     };
-    const line = async (s, ms) => { W(s + '\n'); if (ms) await sleep(ms); };
+    const setOperation = (text) => { const clean = strip(text).replace(/\s+/g, ' ').trim(); if (clean) operation = clean.slice(0, 52); };
+    const line = async (s, ms) => { setOperation(s); W(s + '\n'); if (ms) await sleep(ms); };
     const ts = (sec, ms) => K.dim + hms(sec) + '.' + pad(ms == null ? 0 : ms, 3) + K.x;
     const head = async (n, title, sub) => {
-      phase = n; status(); const w = Math.min(cols() - 2, 96);
+      phase = n; setOperation(title); status(); const w = Math.min(cols() - 2, 96);
       W('\n' + K.BL + '━'.repeat(w) + K.x + '\n'); W(K.CY + ' ' + pad(n + 1) + ' │ ' + title + K.x + (sub ? K.dim + '   ' + sub + K.x : '') + '\n'); W(K.BL + '━'.repeat(w) + K.x + '\n');
       await sleep(1600);
     };
     const bar = async (label, ms, color, unit) => {
+      setOperation(label);
       const w = Math.max(10, Math.min(44, cols() - label.length - 30)); const steps = 32; let n = 0;
       for (let i = 0; i <= steps; i++) {
         const f = Math.round(i / steps * w); n = Math.round(i / steps * (unit ? unit[1] : 100));
@@ -363,7 +368,7 @@
       }
       W('\n');
     };
-    const spin = async (label, ms, done) => { const fr = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'; const n = Math.max(1, Math.round(ms / 90)); for (let i = 0; i < n; i++) { W('\r\x1b[K' + K.cyan + fr[i % 10] + K.x + ' ' + label); await sleep(90); } W('\r\x1b[K' + (done || K.GR + '✓' + K.x + ' ' + label) + '\n'); };
+    const spin = async (label, ms, done) => { setOperation(label); const fr = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'; const n = Math.max(1, Math.round(ms / 90)); for (let i = 0; i < n; i++) { W('\r\x1b[K' + K.cyan + fr[i % 10] + K.x + ' ' + label); await sleep(90); } W('\r\x1b[K' + (done || K.GR + '✓' + K.x + ' ' + label) + '\n'); };
     const kv = async (rowsKV, ms) => { const kw = Math.max(...rowsKV.map((x) => x[0].length)) + 2; for (const [k, v, c] of rowsKV) await line('   ' + K.cyan + k.padEnd(kw) + K.x + (c || K.white) + v + K.x, ms == null ? 120 : ms); };
     const hexdump = async (n, base, ms) => { let h = (base * 2654435761) >>> 0; for (let i = 0; i < n; i++) { const bytes = []; for (let j = 0; j < 16; j++) { h = (h * 1103515245 + 12345) >>> 0; bytes.push(pad(((h >>> 16) & 255).toString(16), 2)); } const asc = bytes.map((b) => { const c = parseInt(b, 16); return c > 32 && c < 127 ? String.fromCharCode(c) : '.'; }).join(''); await line('   ' + K.dim + (base + i * 16).toString(16).padStart(8, '0') + K.x + '  ' + K.gray + bytes.slice(0, 8).join(' ') + '  ' + bytes.slice(8).join(' ') + K.x + '  ' + K.dim + '│' + asc + '│' + K.x, ms || 30); } };
     const binary = async (n, ms) => { let h = 2166136261; for (let i = 0; i < n; i++) { let s = '   '; const groups = Math.max(4, Math.floor((cols() - 6) / 9)); for (let g = 0; g < groups; g++) { let b = ''; for (let k = 0; k < 8; k++) { h = (h ^ (i * 31 + g * 7 + k)) * 16777619 >>> 0; b += (h >>> 13) & 1; } s += b + ' '; } await line(K.dim + s + K.x, ms || 35); } };
@@ -395,22 +400,23 @@
       for (let i = 0; i < R.length; i += 2) await line('   ' + K.dim + '│ ' + K.x + K.cyan + R[i] + K.x + ' ' + K.gray + HX(4) + ' ' + HX(4) + ' ' + HX(4) + ' ' + HX(4) + K.x + '    ' + K.cyan + R[i + 1] + K.x + ' ' + K.gray + HX(4) + ' ' + HX(4) + ' ' + HX(4) + ' ' + HX(4) + K.x, ms || 110);
       await line('   ' + K.dim + '└─ snapshot ' + HX(3) + '·' + HX(2) + '·' + HX(3) + ' · ' + R.length + ' registers' + K.x, 400);
     };
-    /* a second Terminal window: a quiet matrix rain behind a panel the step writes to; it closes when the step ends.
-       Without a desktop (tests), the same step runs on an invisible screen, so the timeline is the same. */
+    /* A side Terminal window: quiet matrix rain behind a panel the step writes to. Worker panes close after their stage;
+       the bytecode pane stays open by keeping its step active. Without a desktop, the same step runs on an invisible screen. */
     const sideWindow = async (title, step) => {
       const body = async (io2) => {
+        const random = title.startsWith('SIMULATED BYTECODE') ? rng((C.seed ^ 0x51B17E) >>> 0) : g;
         const chars = '01アイウエオカキクケコサシスセソタチツテトﾊﾋﾌﾍﾎ01';
-        let Wd = io2.cols(), Hd = io2.rows(), drops = Array.from({ length: Wd }, () => -Math.floor(g() * Hd));
+        let Wd = io2.cols(), Hd = io2.rows(), drops = Array.from({ length: Wd }, () => -Math.floor(random() * Hd));
         const P2 = { lines: [], tone: [], title }; let alive = true;
         const frame = () => {
-          if (io2.cols() !== Wd || io2.rows() !== Hd) { Wd = io2.cols(); Hd = io2.rows(); drops = Array.from({ length: Wd }, () => -Math.floor(g() * Hd)); io2.write('\x1b[2J'); }
+          if (io2.cols() !== Wd || io2.rows() !== Hd) { Wd = io2.cols(); Hd = io2.rows(); drops = Array.from({ length: Wd }, () => -Math.floor(random() * Hd)); io2.write('\x1b[2J'); }
           let o = '';
           for (let x = 0; x < Wd; x++) {
-            if (g() < 0.45) continue; const y = drops[x];
-            if (y >= 0 && y < Hd) o += '\x1b[' + (y + 1) + ';' + (x + 1) + 'H\x1b[38;5;120m' + chars[Math.floor(g() * chars.length)];
-            if (y - 1 >= 0 && y - 1 < Hd) o += '\x1b[' + y + ';' + (x + 1) + 'H\x1b[38;5;28m' + chars[Math.floor(g() * chars.length)];
+            if (random() < 0.45) continue; const y = drops[x];
+            if (y >= 0 && y < Hd) o += '\x1b[' + (y + 1) + ';' + (x + 1) + 'H\x1b[38;5;120m' + chars[Math.floor(random() * chars.length)];
+            if (y - 1 >= 0 && y - 1 < Hd) o += '\x1b[' + y + ';' + (x + 1) + 'H\x1b[38;5;28m' + chars[Math.floor(random() * chars.length)];
             if (y - 10 >= 0 && y - 10 < Hd) o += '\x1b[' + (y - 9) + ';' + (x + 1) + 'H ';
-            drops[x] = y > Hd + 10 && g() > 0.9 ? -Math.floor(g() * 8) : y + 1;
+            drops[x] = y > Hd + 10 && random() > 0.9 ? -Math.floor(random() * 8) : y + 1;
           }
           const bw = Math.min(Wd - 4, 66), bx = Math.floor((Wd - bw) / 2) + 1, n = Math.max(6, P2.lines.length), by = Math.max(1, Math.floor((Hd - n - 2) / 2));
           const row = (i, txt, tone) => { const vis = strip(txt); o += '\x1b[' + (by + i) + ';' + bx + 'H\x1b[0m\x1b[38;5;30m║\x1b[0m\x1b[48;5;233m' + (tone || '\x1b[37m') + txt + K.x + '\x1b[48;5;233m' + ' '.repeat(Math.max(0, bw - 2 - vis.length)) + '\x1b[0m\x1b[38;5;30m║'; };
@@ -421,11 +427,59 @@
           io2.write(o);
         };
         io2.write('\x1b[2J\x1b[?25l');
-        const loop = (async () => { while (alive && !stopped) { frame(); await new Promise((res) => setTimeout(res, 80 * speed)); } })();
+        const loop = (async () => { while (alive && !stopped) { frame(); await new Promise((res) => setTimeout(res, Math.max(50, 80 * speed))); } })();
         try { await step(P2); } finally { alive = false; await loop; }
       };
       if (opts.openWindow) return opts.openWindow(title, body);
       return body({ write() {}, cols: () => 100, rows: () => 30 });
+    };
+    const startBinaryWindow = async () => {
+      binaryActive = true;
+      binaryTask = sideWindow('SIMULATED BYTECODE · LOCAL ANALYSIS', async (P2) => {
+        const routines = ['BOOT_LOCAL', 'INIT_SUBSYSTEMS', 'ACQUIRE_DEVICE_LOGS', 'INDEX_MAIL_METADATA', 'SCAN_AUDIT_RECORDS', 'TRACE_TOKEN_METADATA', 'MATCH_DEVICE_PROFILE', 'CORRELATE_NETWORK', 'BUILD_TIMELINE', 'JOIN_EVIDENCE', 'VERIFY_INTEGRITY', 'RENDER_GEO_REPORT'];
+        const ops = [
+          ['LOAD_CONFIG', 'INIT_ENGINE', 'ALLOC_BUFFER', 'START_LOCAL'],
+          ['LOAD_MODULE', 'CHECK_SCHEMA', 'INIT_PARSER', 'VERIFY_TABLE'],
+          ['READ_LOG_BLOCK', 'CHECK_DEVICE', 'HASH_CHUNK', 'APPEND_EVENT'],
+          ['READ_MAIL_META', 'INDEX_HEADER', 'COUNT_ITEMS', 'VERIFY_STORE'],
+          ['SCAN_EVENT', 'FILTER_TIME', 'COMPARE_STATE', 'FLAG_MATCH'],
+          ['READ_TOKEN_META', 'HASH_DIGEST', 'TRACE_PARENT', 'CHECK_LINEAGE'],
+          ['LOAD_PROFILE', 'COMPARE_SIGNAL', 'SCORE_MATCH', 'RECORD_DEVICE'],
+          ['READ_FLOW_META', 'MATCH_SESSION', 'JOIN_CARRIER', 'SCORE_SOURCE'],
+          ['SORT_EVENT', 'ALIGN_CLOCK', 'LINK_SESSION', 'APPEND_MARK'],
+          ['JOIN_EVIDENCE', 'CHECK_CORREL', 'VERIFY_DIGEST', 'SCORE_FEATURE'],
+          ['HASH_BUNDLE', 'COMPARE_DIGEST', 'CHECK_CHAIN', 'MARK_VERIFIED'],
+          ['LOAD_MAP_DATA', 'DRAW_CELL_AREA', 'RENDER_REPORT', 'FINALIZE_LOCAL']
+        ];
+        const random = rng((C.seed ^ 0x7EAC0DE) >>> 0);
+        const trace = [];
+        let step = 0;
+        binaryReadyResolve();
+        while (binaryActive && !stopped) {
+          const currentPhase = Math.min(phase, PHASES.length - 1);
+          const routine = routines[currentPhase] || routines[0];
+          for (let i = 0; i < 4; i++) {
+            const pc = (0x1000 + step * 4).toString(16).toUpperCase().padStart(6, '0');
+            const byte = Math.floor(random() * 256);
+            const bits = byte.toString(2).padStart(8, '0');
+            const action = ops[currentPhase][step % ops[currentPhase].length];
+            trace.push('  0x' + pc + '  ' + bits + '  ' + action);
+            step++;
+          }
+          if (trace.length > 12) trace.splice(0, trace.length - 12);
+          P2.tone = ['\x1b[1;96m', '\x1b[37m', '\x1b[90m', '\x1b[36m', '\x1b[1;97m'].concat(trace.map((_, i) => i % 4 === 3 ? '\x1b[1;92m' : '\x1b[32m'));
+          P2.lines = [
+            '  SIMULATED INSTRUCTION STREAM · NOT EXECUTED',
+            '  PHASE ' + pad(currentPhase + 1) + '/' + PHASES.length + ' · ' + (PHASES[currentPhase] || 'INITIALIZING'),
+            '  TASK ' + operation,
+            '  ROUTINE ' + routine + ' · LOCAL DATA ONLY',
+            '  PC 0x' + (0x1000 + step * 4).toString(16).toUpperCase().padStart(6, '0') + ' · ' + step.toLocaleString('en-US') + ' SYNTHETIC OPS',
+            ...trace.slice(-12)
+          ];
+          await new Promise((resolve) => setTimeout(resolve, Math.max(50, 80 * speed)));
+        }
+      });
+      await Promise.race([binaryReady, binaryTask]);
     };
     const roll = (n) => HX(n).toLowerCase(); const pick2 = (a) => a[Math.floor(g() * a.length)];
     const meter = (pct, w) => '█'.repeat(Math.round(pct / 100 * w)) + '░'.repeat(w - Math.round(pct / 100 * w));
@@ -438,6 +492,7 @@
     const aud = C.audit, cbx = C.chromebook, M = C.other, CELL = C.cell;
 
     try {
+      await startBinaryWindow();
       W('\x1b[2J\x1b[H\x1b[?25l'); rowsNow = 0; status(); W('\x1b[1;1H');
       timer = setInterval(status, 1000);
 
@@ -774,7 +829,11 @@
     } catch (e) {
       if (e && e.stop) { cleanup(); W('\n' + K.YE + '■ investigation suspended by the analyst' + K.x + K.dim + ' · ' + elapsed() + ' · evidence left unchanged' + K.x + '\n'); return { code: 130, planned, elapsed: Date.now() - t0, data: C }; }
       throw e;
-    } finally { if (timer) cleanup(); }
+    } finally {
+      binaryActive = false;
+      if (binaryTask) await binaryTask;
+      if (timer) cleanup();
+    }
   }
 
   async function run(ctx) {
@@ -782,9 +841,11 @@
     if (!ctx.isTTY || !io || !io.write) { ctx.error('hack find: needs a terminal'); return 1; }
     const p = typeof PatOS !== 'undefined' ? PatOS : null;
     if (!(p && p.fs && p.fs.isRoot && p.fs.isRoot())) { ctx.error('hack: Operation not permitted (are you root? try: sudo hack find)'); return 1; }
+    const mainWindow = p.wm && p.wm.active;
     const openWindow = async (title, body) => {
       const w = p.launch && p.launch('terminal'); if (!w || !w.terminal || !w.terminal.takeover) return body({ write() {}, cols: () => 100, rows: () => 30 });
       try { const r0 = w.el && w.el.getBoundingClientRect ? w.el.getBoundingClientRect() : null; if (r0) { w.el.style.left = (r0.left + 70) + 'px'; w.el.style.top = (r0.top + 50) + 'px'; } } catch (e) {}
+      if (title.startsWith('SIMULATED BYTECODE') && mainWindow && !mainWindow.closed) mainWindow.focus();
       const abort = () => { try { w.close(); } catch (e) {} }; if (ctx.signal) ctx.signal.addEventListener('abort', abort, { once: true });
       try { return await w.terminal.takeover(async (io2) => { if (io2.title) io2.title(title.split(' · ')[0].toLowerCase()); return body(io2); }); }
       finally { if (ctx.signal) ctx.signal.removeEventListener('abort', abort); }
