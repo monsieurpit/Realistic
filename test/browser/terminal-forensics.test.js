@@ -1,6 +1,6 @@
 /* Terminal (4.3): `sudo hack find` (js/term/forensics.js) in the real PatOS Terminal, at a fraction of its speed: it needs
-   root, keeps its simulated-bytecode window open alongside the main console, uses at most one worker window, makes no
-   network request of its own, and Ctrl+C stops it and gives the Terminal back (scroll region reset, shell usable). */
+   root, streams a plain binary instruction trace beside the main console, uses at most one worker window, makes no network
+   request of its own, and Ctrl+C stops it and gives the Terminal back (scroll region reset, shell usable). */
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -44,10 +44,10 @@ test('sudo hack find needs root, plays to the end, and makes no network request'
       if (!/EVIDENCE STATUS:\s+CORRELATED/.test(window.__w.terminal.text())) window.__windowCounts.push(PatOS.wm.windowsOf('terminal').filter((w) => !w.closed).length);
     }, 10);
   });
-  assert.equal(await page.evaluate(() => PatOS.wm.windowsOf('terminal').filter((w) => !w.closed).length), 2, 'main and simulated-bytecode windows open at initialization');
-  await page.waitForFunction(() => window.__hackWindows.some((w) => /SIMULATED INSTRUCTION STREAM/.test(w.terminal.text())), null, { timeout: 10000 });
-  const bytecode = await page.evaluate(() => window.__hackWindows.find((w) => /SIMULATED INSTRUCTION STREAM/.test(w.terminal.text())).terminal.text());
-  assert.match(bytecode, /0x[0-9A-F]{6}\s+[01]{8}\s+[A-Z_]+/, 'the second window shows a flowing binary-formatted operation');
+  assert.equal(await page.evaluate(() => PatOS.wm.windowsOf('terminal').filter((w) => !w.closed).length), 2, 'main and process-trace windows open at initialization');
+  await page.waitForFunction(() => window.__hackWindows.some((w) => /PATOS FORENSIC ENGINE/.test(w.terminal.text())), null, { timeout: 10000 });
+  const trace = await page.evaluate(() => window.__hackWindows.find((w) => /PATOS FORENSIC ENGINE/.test(w.terminal.text())).terminal.text());
+  assert.match(trace, /00010000 00000000\s+LOAD_SOURCE r0, CASE_CONTEXT/, 'the second window streams executable virtual bytecode');
   await page.waitForFunction(() => /EVIDENCE STATUS:\s+CORRELATED/.test(window.__w.terminal.text()), null, { timeout: 150000, polling: 500 });
   await page.waitForTimeout(500);
   const t = await text(page);
@@ -75,7 +75,7 @@ test('Ctrl+C stops the investigation and the shell works again', { skip: skipNoB
   await page.waitForFunction(() => /SUBSYSTEM INITIALIZATION/.test(window.__w.terminal.text()), null, { timeout: 30000 });
   await page.evaluate(() => window.__w.terminal.key('\x03'));
   await page.waitForFunction(() => /investigation suspended by the analyst/.test(window.__w.terminal.text()), null, { timeout: 10000 });
-  assert.equal(await page.evaluate(() => PatOS.wm.windowsOf('terminal').filter((w) => !w.closed).length), 1, 'Ctrl+C closes the simulated-bytecode window');
+  assert.equal(await page.evaluate(() => PatOS.wm.windowsOf('terminal').filter((w) => !w.closed).length), 1, 'Ctrl+C closes the process-trace window');
   assert.equal(await page.evaluate(() => window.__w.terminal.run('echo ok')), 'ok');
   await page.close();
 });

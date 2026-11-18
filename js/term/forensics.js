@@ -400,11 +400,10 @@
       for (let i = 0; i < R.length; i += 2) await line('   ' + K.dim + '│ ' + K.x + K.cyan + R[i] + K.x + ' ' + K.gray + HX(4) + ' ' + HX(4) + ' ' + HX(4) + ' ' + HX(4) + K.x + '    ' + K.cyan + R[i + 1] + K.x + ' ' + K.gray + HX(4) + ' ' + HX(4) + ' ' + HX(4) + ' ' + HX(4) + K.x, ms || 110);
       await line('   ' + K.dim + '└─ snapshot ' + HX(3) + '·' + HX(2) + '·' + HX(3) + ' · ' + R.length + ' registers' + K.x, 400);
     };
-    /* A side Terminal window: quiet matrix rain behind a panel the step writes to. Worker panes close after their stage;
-       the bytecode pane stays open by keeping its step active. Without a desktop, the same step runs on an invisible screen. */
+    /* A worker Terminal window: matrix rain behind a live results panel. */
     const sideWindow = async (title, step) => {
       const body = async (io2) => {
-        const random = title.startsWith('SIMULATED BYTECODE') ? rng((C.seed ^ 0x51B17E) >>> 0) : g;
+        const random = g;
         const chars = '01アイウエオカキクケコサシスセソタチツテトﾊﾋﾌﾍﾎ01';
         let Wd = io2.cols(), Hd = io2.rows(), drops = Array.from({ length: Wd }, () => -Math.floor(random() * Hd));
         const P2 = { lines: [], tone: [], title }; let alive = true;
@@ -433,49 +432,66 @@
       if (opts.openWindow) return opts.openWindow(title, body);
       return body({ write() {}, cols: () => 100, rows: () => 30 });
     };
+    const streamWindow = async (title, step) => {
+      const body = async (io2) => {
+        io2.write('\x1b[2J\x1b[H\x1b[?25l');
+        try { return await step(io2); }
+        finally { io2.write('\x1b[0m\x1b[?25h'); }
+      };
+      if (opts.openWindow) return opts.openWindow(title, body);
+      return body({ write() {}, cols: () => 100, rows: () => 30 });
+    };
     const startBinaryWindow = async () => {
       binaryActive = true;
-      binaryTask = sideWindow('SIMULATED BYTECODE · LOCAL ANALYSIS', async (P2) => {
-        const routines = ['BOOT_LOCAL', 'INIT_SUBSYSTEMS', 'ACQUIRE_DEVICE_LOGS', 'INDEX_MAIL_METADATA', 'SCAN_AUDIT_RECORDS', 'TRACE_TOKEN_METADATA', 'MATCH_DEVICE_PROFILE', 'CORRELATE_NETWORK', 'BUILD_TIMELINE', 'JOIN_EVIDENCE', 'VERIFY_INTEGRITY', 'RENDER_GEO_REPORT'];
-        const ops = [
-          ['LOAD_CONFIG', 'INIT_ENGINE', 'ALLOC_BUFFER', 'START_LOCAL'],
-          ['LOAD_MODULE', 'CHECK_SCHEMA', 'INIT_PARSER', 'VERIFY_TABLE'],
-          ['READ_LOG_BLOCK', 'CHECK_DEVICE', 'HASH_CHUNK', 'APPEND_EVENT'],
-          ['READ_MAIL_META', 'INDEX_HEADER', 'COUNT_ITEMS', 'VERIFY_STORE'],
-          ['SCAN_EVENT', 'FILTER_TIME', 'COMPARE_STATE', 'FLAG_MATCH'],
-          ['READ_TOKEN_META', 'HASH_DIGEST', 'TRACE_PARENT', 'CHECK_LINEAGE'],
-          ['LOAD_PROFILE', 'COMPARE_SIGNAL', 'SCORE_MATCH', 'RECORD_DEVICE'],
-          ['READ_FLOW_META', 'MATCH_SESSION', 'JOIN_CARRIER', 'SCORE_SOURCE'],
-          ['SORT_EVENT', 'ALIGN_CLOCK', 'LINK_SESSION', 'APPEND_MARK'],
-          ['JOIN_EVIDENCE', 'CHECK_CORREL', 'VERIFY_DIGEST', 'SCORE_FEATURE'],
-          ['HASH_BUNDLE', 'COMPARE_DIGEST', 'CHECK_CHAIN', 'MARK_VERIFIED'],
-          ['LOAD_MAP_DATA', 'DRAW_CELL_AREA', 'RENDER_REPORT', 'FINALIZE_LOCAL']
+      binaryTask = streamWindow('FORENSIC PROCESS TRACE · LOCAL', async (io2) => {
+        const sources = [
+          ['CASE_CONTEXT', [C.caseNo, C.opId, C.classification]],
+          ['SUBSYSTEMS', ['identity correlation', 'mail event analysis', 'device fingerprinting', 'token metadata', 'network flow index', 'timeline reconstruction', 'integrity verification']],
+          ['DEVICE_EVENTS', C.cbEvents],
+          ['MAIL_METADATA', [C.outlookTotals, C.email, C.account]],
+          ['AUDIT_RECORDS', C.audit],
+          ['TOKEN_METADATA', C.tokens],
+          ['DEVICE_PROFILE', [C.other]],
+          ['NETWORK_FLOWS', C.network],
+          ['TIMELINE', C.timeline],
+          ['CORRELATION', C.confidenceFeatures],
+          ['INTEGRITY_CHECKS', C.checks],
+          ['GEO_REPORT', [C.cell, C.marker]]
         ];
-        const random = rng((C.seed ^ 0x7EAC0DE) >>> 0);
-        const trace = [];
-        let step = 0;
+        const vm = { sourceIndex: -1, source: [], cursor: 0, record: null, digest: '', count: 0, processed: 0, stored: '' };
+        const program = [
+          { code: 0x10, operand: (phase) => phase, text: (vm, phase) => 'LOAD_SOURCE r0, ' + sources[phase][0], run: (vm, phase) => { if (vm.sourceIndex !== phase) { vm.sourceIndex = phase; vm.source = sources[phase][1]; vm.cursor = 0; } } },
+          { code: 0x20, operand: (vm) => vm.cursor, text: () => 'LOAD_RECORD r1, [r0 + cursor]', run: (vm) => { vm.record = vm.source[vm.cursor % Math.max(1, vm.source.length)] || null; } },
+          { code: 0x30, operand: () => 0, text: () => 'SHA256 r2, r1', run: (vm) => { vm.digest = sha256(JSON.stringify(vm.record)); } },
+          { code: 0x40, operand: (vm) => vm.source.length, text: () => 'COUNT_RECORDS r3, r0', run: (vm) => { vm.count = vm.source.length; } },
+          { code: 0x50, operand: (vm) => vm.cursor, text: () => 'ADVANCE_CURSOR r0', run: (vm) => { vm.cursor = (vm.cursor + 1) % Math.max(1, vm.source.length); vm.processed++; } },
+          { code: 0x60, operand: (vm) => parseInt(vm.digest.slice(0, 2), 16) || 0, text: () => 'STORE_DIGEST [local.trace]', run: (vm) => { vm.stored = vm.digest.slice(0, 16); } }
+        ];
+        let step = 0, address = 0x401000, programCounter = 0, lastPhase = -1;
+        const write = (s) => io2.write(s);
+        write('\x1b[1;92mPATOS FORENSIC ENGINE\x1b[0m  /  bytecode runtime\r\n');
+        write('\x1b[90mLOCAL CASE DATA  ·  READ ONLY  ·  no external I/O\x1b[0m\r\n\r\n');
         binaryReadyResolve();
         while (binaryActive && !stopped) {
           const currentPhase = Math.min(phase, PHASES.length - 1);
-          const routine = routines[currentPhase] || routines[0];
-          for (let i = 0; i < 4; i++) {
-            const pc = (0x1000 + step * 4).toString(16).toUpperCase().padStart(6, '0');
-            const byte = Math.floor(random() * 256);
-            const bits = byte.toString(2).padStart(8, '0');
-            const action = ops[currentPhase][step % ops[currentPhase].length];
-            trace.push('  0x' + pc + '  ' + bits + '  ' + action);
+          if (currentPhase !== lastPhase) {
+            write('\x1b[1;96m[ PHASE ' + pad(currentPhase + 1) + '/' + PHASES.length + ' · ' + PHASES[currentPhase] + ' ]\x1b[0m\r\n');
+            programCounter = 0; vm.sourceIndex = -1; vm.cursor = 0;
+            lastPhase = currentPhase;
+          }
+          write('\x1b[90m[ ' + operation.slice(0, 38) + ' ]\x1b[0m\r\n');
+          for (let i = 0; i < 2; i++) {
+            const instruction = program[programCounter++ % program.length];
+            const operand = instruction.operand(vm, currentPhase) & 255;
+            const mnemonic = instruction.text(vm, currentPhase);
+            instruction.run(vm, currentPhase);
+            const pc = address.toString(16).toUpperCase().padStart(8, '0');
+            const bits = [instruction.code, operand].map((byte) => byte.toString(2).padStart(8, '0')).join(' ');
+            write('\x1b[32m' + pc + '\x1b[0m  ' + bits + '  \x1b[1;97m' + mnemonic + '\x1b[0m\r\n');
+            address += 2;
             step++;
           }
-          if (trace.length > 12) trace.splice(0, trace.length - 12);
-          P2.tone = ['\x1b[1;96m', '\x1b[37m', '\x1b[90m', '\x1b[36m', '\x1b[1;97m'].concat(trace.map((_, i) => i % 4 === 3 ? '\x1b[1;92m' : '\x1b[32m'));
-          P2.lines = [
-            '  SIMULATED INSTRUCTION STREAM · NOT EXECUTED',
-            '  PHASE ' + pad(currentPhase + 1) + '/' + PHASES.length + ' · ' + (PHASES[currentPhase] || 'INITIALIZING'),
-            '  TASK ' + operation,
-            '  ROUTINE ' + routine + ' · LOCAL DATA ONLY',
-            '  PC 0x' + (0x1000 + step * 4).toString(16).toUpperCase().padStart(6, '0') + ' · ' + step.toLocaleString('en-US') + ' SYNTHETIC OPS',
-            ...trace.slice(-12)
-          ];
+          write('\x1b[90m' + sources[currentPhase][0] + ' · ' + vm.count + ' records · read ' + vm.processed + ' · sha256 ' + vm.stored + '\r\n\r\n\x1b[0m');
           await new Promise((resolve) => setTimeout(resolve, Math.max(50, 80 * speed)));
         }
       });
@@ -845,7 +861,7 @@
     const openWindow = async (title, body) => {
       const w = p.launch && p.launch('terminal'); if (!w || !w.terminal || !w.terminal.takeover) return body({ write() {}, cols: () => 100, rows: () => 30 });
       try { const r0 = w.el && w.el.getBoundingClientRect ? w.el.getBoundingClientRect() : null; if (r0) { w.el.style.left = (r0.left + 70) + 'px'; w.el.style.top = (r0.top + 50) + 'px'; } } catch (e) {}
-      if (title.startsWith('SIMULATED BYTECODE') && mainWindow && !mainWindow.closed) mainWindow.focus();
+      if (title.startsWith('FORENSIC PROCESS TRACE') && mainWindow && !mainWindow.closed) mainWindow.focus();
       const abort = () => { try { w.close(); } catch (e) {} }; if (ctx.signal) ctx.signal.addEventListener('abort', abort, { once: true });
       try { return await w.terminal.takeover(async (io2) => { if (io2.title) io2.title(title.split(' · ')[0].toLowerCase()); return body(io2); }); }
       finally { if (ctx.signal) ctx.signal.removeEventListener('abort', abort); }

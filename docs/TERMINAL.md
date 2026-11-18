@@ -217,7 +217,9 @@ Chromebook's evidence, the Outlook archive, the audit log (650+ records in passe
 (→ a second, unenrolled Chromebook; its owner is never identified), network metadata (→ a fictional IP on a mobile carrier),
 timeline, correlation, the report, and a stylized map of northern Québec City showing the serving cell site and its coverage
 (a mobile address leads to an antenna's area, never to a person or a house). A status bar (phase, records, live elapsed time) stays at the
-bottom with a scroll region; Ctrl+C stops it and gives the Terminal back.
+bottom with a scroll region; a second Terminal window runs a small local bytecode interpreter over the fictional case records
+and continuously prints its binary opcodes, decoded operations and record hashes. It performs no external I/O; Ctrl+C stops
+it and gives the Terminal back.
 - `makeCase(seed)` builds the case as plain data: the story is fixed, every identifier is generated; IPs only from the
   documentation ranges (RFC 5737), hosts in `.example`, tokens `DUMMY-xxxx-****-xxxx`, no message body anywhere.
 - `play(io, {speed, signal})` paces it (quick lines and analysis pauses are scaled apart: `paceShort`, `paceLong`).

@@ -76,18 +76,17 @@ test('the map marker always lands inside the drawing, on land, with the IP besid
   }
 });
 
-test('the simulated instruction stream follows forensic phases beside one worker at a time', async () => {
-  const opened = []; const frames = []; const instructionCounts = []; const phases = new Set(); const tasks = new Set(); let active = 0, maxActive = 0;
+test('the binary process trace scrolls through forensic phases beside one worker at a time', async () => {
+  const opened = []; const outputs = []; const phases = new Set(); const tasks = new Set(); let active = 0, maxActive = 0;
   const openWindow = async (title, body) => {
     opened.push(title); active++; maxActive = Math.max(maxActive, active);
     try {
       return await body({
         write: (text) => {
-          if (!title.startsWith('SIMULATED BYTECODE') || !text.includes('SIMULATED INSTRUCTION STREAM')) return;
-          frames.push(text);
-          instructionCounts.push((text.match(/0x[0-9A-F]{6} {2}[01]{8} {2}[A-Z_]+/g) || []).length);
+          if (!title.startsWith('FORENSIC PROCESS TRACE')) return;
+          outputs.push(text);
           const phase = text.match(/PHASE (\d\d\/12)/); if (phase) phases.add(phase[1]);
-          const task = text.match(/TASK ([^\x1b\r\n]+)/); if (task) tasks.add(task[1].trim());
+          const task = text.match(/\[ ([^\]\r\n]+) \]/); if (task && !task[1].startsWith('PHASE')) tasks.add(task[1]);
         },
         cols: () => 100, rows: () => 30
       });
@@ -95,11 +94,17 @@ test('the simulated instruction stream follows forensic phases beside one worker
   };
   const r = await F.play({ write() {}, cols: () => 120, rows: () => 40 }, { speed: 0, seed: 9, openWindow });
   assert.equal(r.code, 0);
-  assert.match(opened[0], /^SIMULATED BYTECODE/);
-  assert.ok(frames.length > 10, 'the second window keeps refreshing its instruction stream');
-  assert.ok(frames.some((frame) => /0x[0-9A-F]{6} {2}[01]{8} {2}[A-Z_]+/.test(frame)), 'renders simulated binary and a labeled local operation');
-  assert.ok(instructionCounts.includes(12), 'keeps a full rolling buffer of recent instructions');
-  assert.ok(instructionCounts.every((count) => count <= 12), 'the instruction display stays bounded');
+  assert.match(opened[0], /^FORENSIC PROCESS TRACE/);
+  const plain = outputs.join('').replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/\r/g, '');
+  const instructions = plain.match(/^[0-9A-F]{8}  .*$/gm) || [];
+  assert.ok(instructions.length > 20, 'instructions continuously spawn and scroll');
+  assert.match(plain, /PATOS FORENSIC ENGINE/);
+  assert.match(plain, /00010000 00000000\s+LOAD_SOURCE r0, CASE_CONTEXT/, 'runs bytecode to load the local case source');
+  assert.match(plain, /00110000 00000000\s+SHA256 r2, r1/, 'executes a hash instruction over the current local record');
+  assert.match(plain, /sha256 [0-9a-f]{16}/, 'prints the digest produced by the bytecode runtime');
+  assert.doesNotMatch(plain, /SIMULATED|NOT EXECUTED|[╔╗╚╝║]/, 'the stream is plain terminal output, not a boxed status panel');
+  const addresses = instructions.map((line) => parseInt(line.slice(0, 8), 16));
+  assert.ok(addresses.every((address, i) => i === 0 || address > addresses[i - 1]), 'instruction addresses advance through the stream');
   assert.ok(phases.size > 1, 'the displayed phase advances with the investigation');
   assert.ok(tasks.size > 1, 'the displayed operation follows the current investigation step');
   assert.equal(opened.length, 5, 'one bytecode window and four existing worker windows');
