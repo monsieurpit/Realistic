@@ -15,7 +15,7 @@
      goes to the background and before `linux --stop`, and put back before the next boot. `linux --reset` erases it. */
 (function (G) {
   'use strict';
-  const VER = '3.21.9-6'; // (bump when linux/image changes: the service worker keeps the files under their address with ?v=)
+  const VER = '3.21.9-7'; // (bump when linux/image changes: the service worker keeps the files under their address with ?v=)
   const IMG = 'linux/image/', LIB = 'vendor/v86/', LINES = 4;
   const MARK = /\x1b\]777;patos-linux;(up|ready|exit)\x07/;
   let vm = null, booting = null, state = 'off', mem = 256, saveTimer = null, lastSave = 0, saving = null;

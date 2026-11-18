@@ -245,6 +245,7 @@ HOW YOU WORK (like a careful developer, one step at a time):
 - A change to an existing file: edit_file, ONE block per call (old_text copied exactly from the file, appearing once; new_text replacing it). Several changes = several edit_file calls. Rewrite a whole file only if most of it changes.
 - delete_file only for a file the app no longer needs.
 - After each PitCode file you write or edit, read the problems in the result and fix every error.
+- Fix an error with edit_file on the lines shown with it: NEVER rewrite a whole file to fix an error (PatCode refuses a rewrite that loses most of a file). If the same error comes back, search_docs for its message before trying again.
 - Not sure of a PitCode word, function or pattern (a timer, a list, a text box, storage)? search_docs first, never guess a name.
 - Before finishing, test everything like a person would: check_code on every PitCode file; run_app (read its errors AND warnings); test_app with real clicks or typing and, in expect, what the screen should then show; build_app. Fix and test again until all are clean.
 - Then finish, with a short summary of what the app does now. Never say it works unless the checks, the run and the build were clean.
@@ -263,6 +264,7 @@ COMMENT TU TRAVAILLES (comme un développeur minutieux, une étape à la fois) :
 - Un changement dans un fichier existant : edit_file, UN bloc par appel (old_text copié exactement du fichier, qui apparaît une seule fois; new_text qui le remplace). Plusieurs changements = plusieurs appels edit_file. Réécris un fichier au complet seulement si presque tout change.
 - delete_file seulement pour un fichier dont l'app a plus besoin.
 - Après chaque fichier PitCode écrit ou modifié, lis les problèmes dans le résultat et corrige chaque erreur.
+- Corrige une erreur avec edit_file sur les lignes montrées avec elle : JAMAIS réécrire un fichier au complet pour corriger une erreur (PatCode refuse une réécriture qui perd la plupart d'un fichier). Si la même erreur revient, search_docs avec son message avant de réessayer.
 - Pas sûr d'un mot, d'une fonction ou d'une façon de faire en PitCode (un minuteur, une liste, une zone de texte, la mémoire)? search_docs d'abord, devine jamais un nom.
 - Avant de finir, teste tout comme une personne le ferait : check_code sur chaque fichier PitCode; run_app (lis ses erreurs ET ses avertissements); test_app avec de vrais clics ou du texte tapé et, dans expect, ce que l'écran devrait montrer ensuite; build_app. Corrige et reteste jusqu'à ce que tout soit propre.
 - Ensuite finish, avec un court résumé de ce que l'app fait maintenant. Dis jamais que ça marche si les vérifications, le lancement et la construction étaient pas propres.

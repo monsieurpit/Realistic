@@ -25,8 +25,34 @@
     'qwen3:1.7b': { url: HF('unsloth/Qwen3-1.7B-GGUF', 'Qwen3-1.7B-Q4_K_M.gguf'), mb: 1107, family: 'qwen3', params: '1.7B', quant: 'Q4_K_M' },
     'llama3.2:1b': { url: HF('bartowski/Llama-3.2-1B-Instruct-GGUF', 'Llama-3.2-1B-Instruct-Q4_K_M.gguf'), mb: 808, family: 'llama', params: '1.2B', quant: 'Q4_K_M' },
     'llama3.2:3b': { url: HF('bartowski/Llama-3.2-3B-Instruct-GGUF', 'Llama-3.2-3B-Instruct-Q4_K_M.gguf'), mb: 2019, family: 'llama', params: '3.2B', quant: 'Q4_K_M' },
-    'gemma3:1b': { url: HF('ggml-org/gemma-3-1b-it-GGUF', 'gemma-3-1b-it-Q4_K_M.gguf'), mb: 806, family: 'gemma3', params: '1B', quant: 'Q4_K_M' }
+    'gemma3:1b': { url: HF('ggml-org/gemma-3-1b-it-GGUF', 'gemma-3-1b-it-Q4_K_M.gguf'), mb: 806, family: 'gemma3', params: '1B', quant: 'Q4_K_M' },
+    // (4.4) too big for a school Chromebook: they run only on PatOS's Mac (signed in, when it's online)
+    'gemma3:4b': { url: HF('ggml-org/gemma-3-4b-it-GGUF', 'gemma-3-4b-it-Q4_K_M.gguf'), mb: 2490, family: 'gemma3', params: '4B', quant: 'Q4_K_M', mac: true },
+    'qwen2.5:7b': { url: HF('bartowski/Qwen2.5-7B-Instruct-GGUF', 'Qwen2.5-7B-Instruct-Q4_K_M.gguf'), mb: 4683, family: 'qwen2', params: '7.6B', quant: 'Q4_K_M', mac: true },
+    'llama3.1:8b': { url: HF('bartowski/Meta-Llama-3.1-8B-Instruct-GGUF', 'Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf'), mb: 4921, family: 'llama', params: '8B', quant: 'Q4_K_M', mac: true }
   };
+  /* (4.4) PatOS's Mac runs the catalog's models much faster (and the big ones at all): when you're signed in and it's online,
+     an answer is asked there first (through Pat Intelligence's relay: the model's name, the conversation, an optional system
+     prompt). If the Mac is off, busy, or still downloading that model ("preparing"), the device runs it as before. */
+  let macSeen = { ok: false, at: 0 };
+  async function macReady() {
+    if (!(PatOS.account && PatOS.account.signedIn && PatOS.account.signedIn()) || navigator.onLine === false || PatOS.singleFile) return false;
+    if (Date.now() - macSeen.at < 30000) return macSeen.ok;
+    let ok = false; try { const r = await fetch('/api/pat/status', { cache: 'no-store' }); ok = r.ok && !!(await r.json()).online; } catch (e) {}
+    macSeen = { ok, at: Date.now() }; return ok;
+  }
+  async function viaMac(m, messages, opts, onDelta, signal) {
+    if (!PatOS.patAI && PatOS.loadPatAI) { try { await PatOS.loadPatAI(); } catch (e) {} }
+    if (!PatOS.patAI || !PatOS.patAI.stream) return { fallback: 'unavailable' };
+    const sys = messages.filter((x) => x.role === 'system').map((x) => x.content).join('\n'); const conv = messages.filter((x) => x.role === 'user' || x.role === 'assistant').slice(-24);
+    const o = opts || {}; let text = '', tokens = 0;
+    try {
+      await PatOS.patAI.stream({ messages: conv, ctx: { mode: 'llm', model: m.name, system: sys, options: { temperature: o.temperature != null ? o.temperature : 0.7, max_tokens: o.num_predict > 0 ? o.num_predict : o.max_tokens > 0 ? o.max_tokens : 1024 } } },
+        (ev) => { if (ev.type === 'delta' && ev.text) { text += ev.text; tokens++; onDelta(ev.text); } }, signal);
+    } catch (e) { if (text || (signal && signal.aborted)) throw e; if (e && (e.code === 'offline' || e.code === 'busy')) macSeen = { ok: false, at: Date.now() }; return { fallback: (e && e.code) || 'failed' }; }
+    return { text, tokens };
+  }
+
   const DEFAULT_TAG = { smollm2: '360m', 'qwen2.5': '0.5b', 'qwen2.5-coder': '0.5b', qwen3: '0.6b', 'llama3.2': '1b', gemma3: '1b' };
   const NAMES_KEY = 'linuxModels'; // (url → the name it was pulled as, for `ollama list`)
   const names = () => (PatOS.store ? PatOS.store.get(NAMES_KEY, {}) : {});
@@ -123,6 +149,14 @@
       const m = await resolve(modelName);
       const t0 = Date.now();
       if (m.pat) { const text = await patChat(messages, onDelta, signal); return { text, tokens: 0, ms: Date.now() - t0, model: m.name }; }
+      let why = '';
+      if (m.url && CATALOG[m.name] && await macReady()) {
+        const r = await viaMac(m, messages, opts, onDelta, signal);
+        if (!r.fallback) return { text: r.text, tokens: r.tokens, ms: Date.now() - t0, model: m.name, where: 'mac' };
+        why = r.fallback;
+      }
+      if (m.mac) throw new Err(503, why === 'preparing' ? m.name + ' is being downloaded on PatOS\'s Mac: try again in a few minutes' : m.name + ' runs only on PatOS\'s Mac, which isn\'t reachable right now (sign in to your PatOS account, and try again later)');
+      if (!(await cached()).some((x) => x.url === m.url)) { if (!(opts && opts.autoPull)) throw new Err(404, "model '" + m.name + "' not found, try pulling it first"); await pull(m); }
       const w = await load(m);
       const o = opts || {}; let text = '', tokens = 0;
       const params = { messages, stream: true, max_tokens: o.num_predict > 0 ? o.num_predict : o.max_tokens > 0 ? o.max_tokens : 1024, temperature: o.temperature != null ? o.temperature : 0.7, abortSignal: signal,
@@ -149,6 +183,8 @@
       if (p === '/api/version') return json(res, 200, { version: '0.9.0-patos' });
       if (p === '/api/tags' || p === '/v1/models') {
         const list = await cached().catch(() => []);
+        // (4.4) with PatOS's Mac reachable, the catalog's models are there too (nothing to download on this device)
+        if (await macReady()) Object.keys(CATALOG).forEach((n) => { if (!list.some((x) => x.name === n)) list.push({ name: n, size: CATALOG[n].mb * 1e6, url: CATALOG[n].url, remote: true }); });
         if (p === '/v1/models') return json(res, 200, { object: 'list', data: list.map((x) => ({ id: x.name, object: 'model', created: 0, owned_by: 'patos' })) });
         return json(res, 200, { models: list.map(modelInfo) });
       }
@@ -157,6 +193,7 @@
       if (p === '/api/delete') { const m = await resolve(body.model || body.name); const x = (await cached()).find((y) => y.url === m.url); if (!x) return json(res, 404, { error: "model '" + m.name + "' not found" }); await x.model.remove(); forget(m.url); if (loaded && loaded.url === m.url) loaded = null; res.head(200, 'application/json'); return res.end(); }
       if (p === '/api/pull') {
         const m = await resolve(body.model || body.name); const stream = body.stream !== false;
+        if (m.mac) { res.head(200, stream ? 'application/x-ndjson' : 'application/json'); res.write(JSON.stringify({ status: 'success · ' + m.name + ' runs on PatOS\'s Mac (nothing to download here)' }) + '\n'); return res.end(); }
         const big = fits(m.mb); if (big) return json(res, 507, { error: big });
         res.head(200, stream ? 'application/x-ndjson' : 'application/json');
         if (stream) ndjson(res, { status: 'pulling manifest' });
@@ -169,7 +206,7 @@
         const isChat = p === '/api/chat'; const stream = body.stream !== false; const name = body.model;
         const messages = isChat ? (body.messages || []).map((x) => ({ role: x.role, content: String(x.content || '') })) : [].concat(body.system ? [{ role: 'system', content: String(body.system) }] : [], [{ role: 'user', content: String(body.prompt || '') }]);
         if (!isChat && !body.prompt) { await resolve(name); if (!(await resolve(name)).pat) await load(await resolve(name)); return json(res, 200, { model: name, created_at: now(), response: '', done: true, done_reason: 'load' }); }
-        if (!(await resolve(name)).pat) { const m = await resolve(name); if (!(await cached()).some((x) => x.url === m.url)) return json(res, 404, { error: "model '" + name + "' not found, try pulling it first" }); }
+        await resolve(name); // (an unknown name is refused here; whether it runs on the Mac or needs pulling first is chat()'s call)
         if (stream) res.head(200, 'application/x-ndjson');
         const piece = (d) => (isChat ? { model: name, created_at: now(), message: { role: 'assistant', content: d }, done: false } : { model: name, created_at: now(), response: d, done: false });
         const r = await chat(name, messages, body.options, (d) => { if (stream && !res.closed) ndjson(res, piece(d)); }, ac.signal);
@@ -180,8 +217,8 @@
       if (p === '/v1/chat/completions' || p === '/v1/completions') {
         const isChat = p === '/v1/chat/completions'; const name = body.model; const id = 'chatcmpl-' + Math.random().toString(36).slice(2, 10); const created = Math.floor(Date.now() / 1000);
         const messages = isChat ? (body.messages || []).map((x) => ({ role: x.role, content: typeof x.content === 'string' ? x.content : (x.content || []).map((c) => c.text || '').join('') })) : [{ role: 'user', content: String(body.prompt || '') }];
-        const m = await resolve(name); if (!m.pat && !(await cached()).some((x) => x.url === m.url)) await pull(m);
-        const opts = { max_tokens: body.max_tokens || body.max_completion_tokens, temperature: body.temperature, top_p: body.top_p, seed: body.seed, stop: body.stop };
+        await resolve(name);
+        const opts = { max_tokens: body.max_tokens || body.max_completion_tokens, temperature: body.temperature, top_p: body.top_p, seed: body.seed, stop: body.stop, autoPull: true };
         if (body.stream) {
           res.head(200, 'text/event-stream');
           const r = await chat(name, messages, opts, (d) => { if (!res.closed) sse(res, isChat ? { id, object: 'chat.completion.chunk', created, model: name, choices: [{ index: 0, delta: { content: d }, finish_reason: null }] } : { id, object: 'text_completion', created, model: name, choices: [{ index: 0, text: d, finish_reason: null }] }); }, ac.signal);

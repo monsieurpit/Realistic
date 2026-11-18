@@ -560,14 +560,21 @@
       bPat.onclick = () => { win.el.classList.toggle('ps-show-agent'); if (win.el.classList.contains('ps-show-agent')) agentIn.focus(); };
       let agentAbort = null;
       const step = (icon, text, kind) => { const l = h('div', { class: 'ps-step' + (kind ? ' ' + kind : '') }, h('span', { class: 'ps-step-ic' }, icon), h('span', {}, text)); agentLog.appendChild(l); agentLog.scrollTop = agentLog.scrollHeight; return l; };
-      const problemsOf = (name) => { const o = optsFor(name); if (!o || !window.PitCode || proj.files[name] == null) return []; try { return window.PitCode.check(proj.files[name], o).slice(0, 12).map((p) => ({ severity: p.severity, line: p.line, col: p.col, message: p.message })); } catch (e) { return [{ severity: 'error', line: 1, col: 1, message: String(e.message || e) }]; } };
+      // (4.4) each problem comes with its lines (the line and two around it, numbered), so Pat can fix it without the whole file
+      const around = (name, line) => { const L = String(proj.files[name] || '').split('\n'); const a = Math.max(1, line - 2), b = Math.min(L.length, line + 2); const out = []; for (let i = a; i <= b; i++) out.push(i + ': ' + L[i - 1]); return out.join('\n'); };
+      const problemsOf = (name) => { const o = optsFor(name); if (!o || !window.PitCode || proj.files[name] == null) return []; try { return window.PitCode.check(proj.files[name], o).slice(0, 12).map((p, i) => Object.assign({ severity: p.severity, line: p.line, col: p.col, message: p.message }, i < 4 && p.severity === 'error' ? { lines: around(name, p.line) } : {})); } catch (e) { return [{ severity: 'error', line: 1, col: 1, message: String(e.message || e) }]; } };
       const outline = () => ({ name: proj.name, language: proj.meta.language, entry: proj.meta.entry, files: Object.keys(proj.files).map((f) => ({ name: f, size: String(proj.files[f] || '').length })), permissions: proj.meta.permissions.slice() });
       const AGENT_TOOLS = {
         list_files: () => outline(),
         read_file: (a) => { if (proj.files[a.name] == null) return { error: 'No file named ' + a.name + '.' }; step('👁', T('Read') + ' ' + a.name, 'act'); return { name: a.name, content: String(proj.files[a.name]).slice(0, 11000) }; },
         write_file: (a) => {
           const n = String(a.name || ''); if (!/^[\w.-]{1,60}$/.test(n) || !EXT_OK.test(n) || n === META) return { error: 'That file name is not allowed: use letters, numbers, dots and dashes, ending with .pitx, .pit, .pitoss, .html, .css, .js, .json, .txt or .md.' };
-          const isNew = proj.files[n] == null; const fixed = []; const code = repair(n, String(a.content || ''), fixed);
+          const isNew = proj.files[n] == null;
+          // (4.4) a write that reached the size limit was cut off on the way: saving it would break the file, so it's refused
+          if (String(a.content || '').length >= 11900) return { error: 'Too long for one write_file (12,000 characters at most): the end was cut off. Split the app into smaller files (main.pitx and parts it uses), or write a shorter file and add the rest with edit_file.' };
+          // (4.4) never wipe out most of a file to "fix" it: that's what a fixing loop does when it has lost track of the file
+          if (!isNew) { const oldN = String(proj.files[n]).split('\n').length, newN = String(a.content || '').split('\n').length; if (oldN >= 20 && newN < oldN * 0.5) return { error: 'Refused: that would replace ' + oldN + ' lines of ' + n + ' with ' + newN + ', losing most of the file. Fix the errors with edit_file (one block at a time; each problem shows its lines), or read_file first.' }; }
+          const fixed = []; const code = repair(n, String(a.content || ''), fixed);
           const before = isNew ? null : String(proj.files[n]); proj.files[n] = code; fsx().write(pdir(proj.name) + '/' + n, code); cur = n; view = 'code'; drawAll();
           (isNew ? changes.created : changes.changed).add(n); changes.deleted.delete(n); tested = { run: false, build: false, ui: false };
           const problems = problemsOf(n); const errs = problems.filter((p) => p.severity === 'error').length;
@@ -719,7 +726,9 @@
       // PitCode repairs what it is sure about, and two things it can't (a function or a variable declared the JavaScript way)
       function repair(name, code, fixed) {
         const o = optsFor(name); if (!o) return code;
-        if (window.PitCode && window.PitCode.fixAll) { try { const f = window.PitCode.fixAll(code, o); if (f && f.changes && f.changes.length) { code = f.source; f.changes.slice(0, 8).forEach((c) => fixed.push(c.message || c.title || String(c))); } } catch (e) {} }
+        // (4.4) never a guessed rename ("Change 'start' to 'state'"): that turned a clear "undefined" error into code that crashes
+        // when it runs, and Pat went in circles fixing it; then the checker's own error goes back to Pat instead
+        if (window.PitCode && window.PitCode.fixAll) { try { const f = window.PitCode.fixAll(code, o); if (f && f.changes && f.changes.length && !f.changes.some((c) => /Change '[^']+' to '[^']+'/.test(String(c && (c.message || c.title) || c)))) { code = f.source; f.changes.slice(0, 8).forEach((c) => fixed.push(c.message || c.title || String(c))); } } catch (e) {} }
         if (!o.css) code = code.replace(/^(\s*)(?:let|const|var|list|array|int|integer|string|str|num|number|dict|map|set|float|double|bool|boolean|auto)\s+([A-Za-z_]\w*)\s*=(?!=)/gm, (m, sp, nm) => { fixed.push('pit ' + nm + ' ='); return sp + 'pit ' + nm + ' ='; })
           .replace(/^(\s*)pit\s+([A-Za-z_]\w*)\s*\(([^)\n]*)\)\s*=>/gm, (m, sp, nm, args) => { fixed.push(nm + '(...) =>'); return sp + nm + '(' + args + ') =>'; })
           .replace(/([=+\-*\/(,]\s*|\bsay\s+|\bback\s+)pit\s+(?=[A-Za-z_])/g, '$1');
@@ -737,6 +746,26 @@
       // what's sent: the request itself, always, then the latest steps (starting on a whole tool call), within the relay's 40
       const recent = (m) => { if (m.length <= 36) return m; let i = m.length - 34; while (i < m.length && m[i].role !== 'assistant') i++; return [m[0]].concat(m.slice(i)); };
       let usedLinux = false, offStep = null;
+      /* (4.4) the fixing loop, watched: each file's best version (fewest errors) is kept; the same error three times in a row
+         makes Pat stop and look; six failed fixes on one file stop Code with Pat (and the file goes back to its best version) */
+      let best = {}, fails = {}, lastErr = {}, same = {}, stuck = null;
+      const errCount = (n) => problemsOf(n).filter((p) => p.severity === 'error').length;
+      function watchFix(n, out) {
+        if (proj.files[n] == null) return out;
+        const errs = errCount(n), code = String(proj.files[n]);
+        if (!best[n] || errs < best[n].errs || (errs === best[n].errs && code.length >= best[n].code.length)) best[n] = { code, errs };
+        if (!errs) { fails[n] = 0; same[n] = 0; lastErr[n] = ''; return out; }
+        fails[n] = (fails[n] || 0) + 1; const sig = (problemsOf(n).find((p) => p.severity === 'error') || {}).message || '';
+        same[n] = sig && sig === lastErr[n] ? (same[n] || 1) + 1 : 1; lastErr[n] = sig;
+        if (fails[n] >= 6) { stuck = n; return Object.assign({}, out, { error: 'Stopped: ' + n + ' still has errors after 6 fixes. Do not change it again: say to the person, in one or two sentences, what blocks it.' }); }
+        if (same[n] >= 3) return Object.assign({}, out, { note: 'This same error came back ' + same[n] + ' times: stop rewriting. Look at the lines shown with it, search_docs for its message, then make ONE precise edit_file.' });
+        return out;
+      }
+      function putBackBest() {
+        const back = [];
+        Object.keys(best).forEach((n) => { if (proj.files[n] == null) return; const now = errCount(n); if (now > best[n].errs) { proj.files[n] = best[n].code; fsx().write(pdir(proj.name) + '/' + n, best[n].code); back.push(n + ' (' + best[n].errs + ' ' + T('errors') + ')'); } });
+        if (back.length) { drawAll(); step('↩', T('Put back the best version of') + ' ' + back.join(', '), 'act'); }
+      }
       async function codeWithPat(goal) {
         if (!PatOS.patAI && PatOS.loadPatAI) { try { await PatOS.loadPatAI(); } catch (e) {} } // (Pat Intelligence's code, loaded the first time)
         if (!PatOS.patAI || !PatOS.patAI.usable()) { step('ℹ', T('Turn on Pat Intelligence first: Settings › Pat Intelligence.'), 'warn'); PatOS.launch('settings', { pane: 'patai' }); return; }
@@ -745,10 +774,12 @@
         const fr = (PatOS.settings.language || '').startsWith('fr'); const msgs = [{ role: 'user', content: goal }];
         checkpoint = { files: Object.assign({}, proj.files), meta: JSON.stringify(proj.meta) }; agentRevert.hidden = false;
         tasks = []; drawTasks(); changes = { created: new Set(), changed: new Set(), deleted: new Set(), perms: false }; tested = { run: false, build: false, ui: false };
+        best = {}; fails = {}; lastErr = {}; same = {}; stuck = null;
+        Object.keys(proj.files).forEach((f) => { if (optsFor(f)) best[f] = { code: String(proj.files[f]), errs: errCount(f) }; }); // (what it was before Pat started counts too)
         step('›', goal, 'me'); agentGo.disabled = true; agentStop.disabled = false; agentIn.value = '';
         const ac = new AbortController(); agentAbort = ac; let finished = null;
         try {
-          for (let round = 0; round < 40 && !finished; round++) {
+          for (let round = 0; round < 40 && !finished && !stuck; round++) {
             // "Thinking…" until the first words; then the bubble is Pat saying what it's doing
             const bubble = step('', '', 'pat thinking'); bubble.lastChild.innerHTML = '<span class="ps-dots">' + PatOS.esc(T('Thinking')) + '<i>.</i><i>.</i><i>.</i></span>'; let text = '';
             const end = await PatOS.patAI.stream({ messages: recent(msgs), ctx: { lang: fr ? 'fr' : 'en', mode: 'studio', project: outline() } }, (ev) => {
@@ -762,6 +793,7 @@
               for (const c of end.calls) {
                 const fn = AGENT_TOOLS[c.name]; let out;
                 try { out = fn ? await fn(c.arguments || {}) : { error: 'Unknown tool.' }; } catch (e) { out = { error: String(e.message || e) }; }
+                if (/^(write_file|edit_file)$/.test(c.name) && out && !out.error) out = watchFix(String((c.arguments || {}).name || ''), out);
                 if (c.name === 'finish' && out.done) finished = out.summary || T('Done.');
                 // the plan stays in view: after real work, which task is in progress and what's left (so tasks get checked off)
                 if (tasks.length && /^(write_file|edit_file|delete_file|run_app|test_app|build_app)$/.test(c.name) && out && !out.error) { const left = tasks.map((t, i) => t.done ? null : (i + 1) + '. ' + t.text).filter(Boolean); if (left.length) { out.tasks_left = left; out.reminder = 'Task ' + left[0] + ' is in progress: call complete_task as soon as it is done, then go to the next one.'; } }
@@ -774,9 +806,10 @@
             const list = (label, set) => set.size ? label + ': ' + [...set].join(', ') : null;
             const lines = [list(T('Created'), changes.created), list(T('Changed'), changes.changed), list(T('Deleted'), changes.deleted), changes.perms ? T('Permissions') + ': ' + (proj.meta.permissions.join(', ') || T('none')) : null].filter(Boolean);
             const done = step('✓', finished, 'ok'); if (lines.length) done.lastChild.appendChild(h('div', { class: 'ps-changes' }, ...lines.map((l) => h('div', {}, l))));
-          } else if (!agentLog.querySelector('.ps-step.ok')) step('ℹ', T('Pat stopped before finishing. Ask again to keep going.'));
+          } else if (stuck) step('!', T('Pat couldn’t fix') + ' ' + stuck + ' ' + T('after 6 tries, so it stopped instead of going in circles. Its best version is kept. Tell Pat more about what you want, or fix the error shown in the editor.'), 'warn');
+          else if (!agentLog.querySelector('.ps-step.ok')) step('ℹ', T('Pat stopped before finishing. Ask again to keep going.'));
         } catch (e) { agentLog.querySelectorAll('.ps-step.thinking').forEach((x) => x.remove()); step('!', e.name === 'AbortError' ? T('Stopped.') : (e.code === 'offline' ? T('Pat Intelligence is offline right now.') : T('That didn’t work') + ': ' + (e.message || e)), 'warn'); }
-        finally { agentAbort = null; agentGo.disabled = false; agentStop.disabled = true; saveFile(); saveMeta(); checkNow(); }
+        finally { try { putBackBest(); } catch (e) {} agentAbort = null; agentGo.disabled = false; agentStop.disabled = true; saveFile(); saveMeta(); checkNow(); }
       }
       agentGo.onclick = () => { const g = agentIn.value.trim(); if (g && proj) codeWithPat(g); };
       agentIn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); agentGo.click(); } });

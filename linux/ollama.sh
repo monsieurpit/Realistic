@@ -114,7 +114,9 @@ Available Commands:
   serve       (already running: PatOS answers at $OLLAMA_HOST)
 
 Models: smollm2:135m, smollm2:360m, smollm2:1.7b, qwen2.5:0.5b, qwen2.5:1.5b, qwen2.5-coder:0.5b, qwen3:0.6b,
-qwen3:1.7b, llama3.2:1b, llama3.2:3b, gemma3:1b, pat (Pat Intelligence), or any GGUF on Hugging Face:
+qwen3:1.7b, llama3.2:1b, llama3.2:3b, gemma3:1b, pat (Pat Intelligence), or any GGUF on Hugging Face.
+Signed in, models run on PatOS's Mac when it's on (much faster), including bigger ones: gemma3:4b, qwen2.5:7b, llama3.1:8b.
+Any GGUF on Hugging Face (on this device):
 hf.co/<user>/<repo>[:Q4_K_M]
 EOF
 }

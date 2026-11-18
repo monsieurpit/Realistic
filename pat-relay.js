@@ -75,6 +75,15 @@ function clean(j) {
       files: (Array.isArray(p.files) ? p.files : []).slice(0, 40).map((f) => ({ name: String(f && f.name || '').slice(0, 60), size: Math.max(0, Math.min(1e7, +(f && f.size) || 0)) })),
       permissions: (Array.isArray(p.permissions) ? p.permissions : []).slice(0, 12).map((x) => String(x).slice(0, 20)) };
   }
+  // (4.4) the Linux in Terminal's AI (ollama, llama-cli) running on the owner's Mac: a model from its catalog, by name only
+  // (the Mac maps names to files it downloads itself), an optional system prompt, and two options. No tools.
+  if (c.mode === 'llm') {
+    if (messages.some((m) => m.role === 'tool' || m.tool_calls)) return null;
+    const model = String(c.model || ''); if (!/^[a-z0-9.-]{1,24}:[a-z0-9.]{1,12}$/.test(model)) return null;
+    const o = c.options || {};
+    ctx.mode = 'llm'; ctx.model = model; ctx.system = String(c.system || '').slice(0, 4000);
+    ctx.options = { temperature: Math.max(0, Math.min(2, +o.temperature >= 0 ? +o.temperature : 0.7)), max_tokens: Math.max(1, Math.min(2048, Math.round(+o.max_tokens) || 1024)) };
+  }
   return { messages, ctx };
 }
 

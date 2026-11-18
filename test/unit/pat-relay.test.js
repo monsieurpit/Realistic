@@ -127,3 +127,15 @@ test('(4.4) back online while Pat is still writing: the kept part, then the rest
   const ev = await readEvents(await back);
   assert.equal(ev.map((e) => e.text || '').join(''), 'One two.'); assert.equal(ev.pop().type, 'done');
 });
+
+test('(4.4) Linux\'s AI on the Mac: a catalog model by name, a system prompt, two options; nothing else passes', async () => {
+  const next = agentNext(); await new Promise((r) => setTimeout(r, 30));
+  const asking = chat({ messages: [{ role: 'user', content: 'hi' }], ctx: { mode: 'llm', model: 'llama3.2:1b', system: 'Be brief.', options: { temperature: 9, max_tokens: 99999, evil: 1 }, file: '/etc/passwd' } });
+  const job = await (await next).json();
+  assert.equal(job.ctx.mode, 'llm'); assert.equal(job.ctx.model, 'llama3.2:1b'); assert.equal(job.ctx.system, 'Be brief.');
+  assert.deepEqual(job.ctx.options, { temperature: 2, max_tokens: 2048 }); assert.equal(job.ctx.file, undefined);
+  await agentSend(job.id, [{ type: 'delta', text: 'Hi.' }, { type: 'done' }]); await readEvents(await asking);
+  assert.equal((await chat({ messages: [{ role: 'user', content: 'x' }], ctx: { mode: 'llm', model: '../../etc/passwd' } })).status, 400, 'a model is a name, never a path');
+  assert.equal((await chat({ messages: [{ role: 'tool', tool_call_id: 'a', content: 'x' }], ctx: { mode: 'llm', model: 'llama3.2:1b' } })).status, 400, 'no tools');
+  relay._reset();
+});

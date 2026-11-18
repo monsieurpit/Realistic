@@ -126,6 +126,65 @@ async function judge(request, printed) {
   } catch (e) { return true; } // (no answer: the code stays as it was)
 }
 
+/* ---------- (4.4) the AI of the Linux in PatOS Terminal (ollama, llama-cli), run here instead of in the browser ----------
+   Only models from this catalog, by name; each runs in its own llama-server, started when asked and stopped when idle, one at a
+   time (and never beside Pat's own model: an idle Pat model is unloaded first). A model this Mac doesn't have yet is downloaded
+   in the background from its fixed Hugging Face address (models/linux/, at most linuxModelsGB in all, 12 GB by default); until
+   it's here, the answer says "preparing" and PatOS runs it on the device instead. config.json "linuxModels": false turns it off. */
+const HFR = (repo, file) => 'https://huggingface.co/' + repo + '/resolve/main/' + file;
+const LLM_CATALOG = {
+  'smollm2:135m': HFR('bartowski/SmolLM2-135M-Instruct-GGUF', 'SmolLM2-135M-Instruct-Q8_0.gguf'), 'smollm2:360m': HFR('HuggingFaceTB/SmolLM2-360M-Instruct-GGUF', 'smollm2-360m-instruct-q8_0.gguf'),
+  'smollm2:1.7b': HFR('HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF', 'smollm2-1.7b-instruct-q4_k_m.gguf'), 'qwen2.5:0.5b': HFR('Qwen/Qwen2.5-0.5B-Instruct-GGUF', 'qwen2.5-0.5b-instruct-q4_k_m.gguf'),
+  'qwen2.5:1.5b': HFR('Qwen/Qwen2.5-1.5B-Instruct-GGUF', 'qwen2.5-1.5b-instruct-q4_k_m.gguf'), 'qwen2.5-coder:0.5b': HFR('Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF', 'qwen2.5-coder-0.5b-instruct-q4_k_m.gguf'),
+  'qwen3:0.6b': HFR('unsloth/Qwen3-0.6B-GGUF', 'Qwen3-0.6B-Q4_K_M.gguf'), 'qwen3:1.7b': HFR('unsloth/Qwen3-1.7B-GGUF', 'Qwen3-1.7B-Q4_K_M.gguf'),
+  'llama3.2:1b': HFR('bartowski/Llama-3.2-1B-Instruct-GGUF', 'Llama-3.2-1B-Instruct-Q4_K_M.gguf'), 'llama3.2:3b': HFR('bartowski/Llama-3.2-3B-Instruct-GGUF', 'Llama-3.2-3B-Instruct-Q4_K_M.gguf'),
+  'gemma3:1b': HFR('ggml-org/gemma-3-1b-it-GGUF', 'gemma-3-1b-it-Q4_K_M.gguf'),
+  // too big for a school Chromebook: these run only here
+  'gemma3:4b': HFR('ggml-org/gemma-3-4b-it-GGUF', 'gemma-3-4b-it-Q4_K_M.gguf'), 'qwen2.5:7b': HFR('bartowski/Qwen2.5-7B-Instruct-GGUF', 'Qwen2.5-7B-Instruct-Q4_K_M.gguf'),
+  'llama3.1:8b': HFR('bartowski/Meta-Llama-3.1-8B-Instruct-GGUF', 'Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf')
+};
+const LLM_DIR = path.join(HOME, 'models', 'linux'); const llmPort = () => CFG.port + 4;
+let llmModel = null; const fetching = new Map();
+const llmFile = (name) => path.join(LLM_DIR, LLM_CATALOG[name].split('/').pop());
+function dirGB() { try { return fs.readdirSync(LLM_DIR).reduce((n, f) => n + fs.statSync(path.join(LLM_DIR, f)).size, 0) / 1e9; } catch (e) { return 0; } }
+function fetchModel(name) { // in the background; the answer doesn't wait for it
+  if (fetching.has(name)) return; const url = LLM_CATALOG[name], file = llmFile(name), part = file + '.part';
+  const p = (async () => {
+    fs.mkdirSync(LLM_DIR, { recursive: true });
+    const r = await fetch(url, { redirect: 'follow' }); if (!r.ok || !r.body) throw new Error('HTTP ' + r.status);
+    const size = +r.headers.get('content-length') || 0; if (size && dirGB() + size / 1e9 > (CFG.linuxModelsGB || 12)) throw new Error('not enough room (linuxModelsGB)');
+    log('downloading', name, size ? (size / 1e9).toFixed(1) + ' GB' : '');
+    const out = fs.createWriteStream(part); const reader = r.body.getReader();
+    for (;;) { const { value, done } = await reader.read(); if (done) break; if (!out.write(Buffer.from(value))) await new Promise((ok) => out.once('drain', ok)); }
+    await new Promise((ok, bad) => out.end((e) => (e ? bad(e) : ok()))); fs.renameSync(part, file); log(name, 'ready');
+  })().catch((e) => { log('could not download', name + ':', e.message); try { fs.rmSync(part, { force: true }); } catch (x) {} }).finally(() => fetching.delete(name));
+  fetching.set(name, p);
+}
+async function llmAnswer(job, emit) {
+  const c = job.ctx || {}, name = String(c.model || '');
+  if (CFG.linuxModels === false || !LLM_CATALOG[name]) return emit({ type: 'error', error: 'unavailable' });
+  if (!fs.existsSync(llmFile(name))) { fetchModel(name); return emit({ type: 'error', error: 'preparing' }); }
+  if (!llmModel || llmModel.name !== name) {
+    if (llmModel) llmModel.stop();
+    llmModel = new Model(name, ['-m', llmFile(name), '-c', '4096', '-np', '1', '-fa', 'on', '--jinja'].concat(common), llmPort());
+  }
+  if (chat.loaded && !chat.busy) chat.stop(); // (Pat's model and this one are never loaded together)
+  await llmModel.ensure(); llmModel.hold();
+  try {
+    const messages = (c.system ? [{ role: 'system', content: c.system }] : []).concat((job.messages || []).filter((m) => m.role === 'user' || m.role === 'assistant').map((m) => ({ role: m.role, content: m.content })));
+    const r = await fetch(llmModel.url('/v1/chat/completions'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(110000),
+      body: JSON.stringify({ messages, stream: true, temperature: (c.options || {}).temperature, max_tokens: (c.options || {}).max_tokens }) });
+    if (!r.ok || !r.body) throw new Error('HTTP ' + r.status);
+    const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '', tokens = 0;
+    for (;;) {
+      const { value, done } = await reader.read(); if (done) break; buf += dec.decode(value, { stream: true }); let i;
+      while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!line.startsWith('data:')) continue; const d = line.slice(5).trim(); if (d === '[DONE]') continue;
+        try { const t = ((JSON.parse(d).choices || [])[0] || {}).delta; if (t && t.content) { tokens++; emit({ type: 'delta', text: t.content }); } } catch (e) {} }
+    }
+    emit({ type: 'done', tokens, model: name, where: 'mac' });
+  } finally { llmModel.release(); }
+}
+
 /* ---------- one answer ---------- */
 /* job: { messages: [{ role, content, tool_calls?, tool_call_id? }], ctx: { lang, user, now, tz, device } }. emit(event): the
    events go to PatOS as they happen: { type: 'delta', text } pieces of the answer, { type: 'replace', text } (the answer was
@@ -133,6 +192,7 @@ async function judge(request, printed) {
    results), { type: 'done', specialist, lang, ms }, { type: 'error', error }. */
 async function answer(job, emit) {
   const t0 = Date.now();
+  if (job.ctx && job.ctx.mode === 'llm') return llmAnswer(job, emit); // (4.4: Linux's AI, see above)
   // Pat was opened in PatOS (4.2): load the model and read Pat's instructions now, before the question is typed
   if (job.warm) {
     const fr = job.ctx && job.ctx.lang === 'fr'; await chat.ensure(); chat.hold();

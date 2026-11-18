@@ -1,6 +1,9 @@
 /* PatOS in French: the interface's words (PatOS.frStrings, read by js/i18n.js). Loaded only when PatOS is in French (4.4:
    English users no longer download it); js/i18n.js loads it at start or when the language changes to French. */
 window.PatOS.frStrings = {
+    'Put back the best version of': 'Remis la meilleure version de',
+    'Pat couldn’t fix': 'Pat n’a pas pu corriger',
+    'after 6 tries, so it stopped instead of going in circles. Its best version is kept. Tell Pat more about what you want, or fix the error shown in the editor.': 'après 6 essais, alors il s’est arrêté au lieu de tourner en rond. Sa meilleure version est gardée. Dis-en plus à Pat sur ce que tu veux, ou corrige l’erreur montrée dans l’éditeur.',
     'You’re offline. Pat keeps working on your app; it continues here when you’re back online.': 'Tu es hors ligne. Pat continue de travailler sur ton app; ça reprend ici quand tu es de retour en ligne.',
     'Exit code': 'Code de sortie',
     'You’re offline. Pat keeps writing your answer, and it will show up here when you’re back online.': 'Tu es hors ligne. Pat continue d’écrire ta réponse, et elle apparaîtra ici quand tu seras de retour en ligne.',
