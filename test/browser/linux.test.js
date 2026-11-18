@@ -134,3 +134,24 @@ test('a program can run a command in Linux and get its output', { skip: skipNoBr
     assert.equal(r.node.code, 0); assert.equal(r.node.out, '42');
   } finally { await page.evaluate(() => PatOS.patosLinux && PatOS.patosLinux.stop()); await page.close(); }
 });
+
+// (4.4) instant start: closing Terminal keeps the whole machine; the next `linux` resumes it (a file in /tmp, which lives in
+// Linux's memory, is still there) in well under a second instead of booting
+test('Linux resumes where it was after Terminal closes, in well under a second', { skip: skipNoBrowser, timeout: 300000 }, async () => {
+  const page = await b.newPage(); await boot(page, srv.base, { fresh: true });
+  try {
+    const r = await page.evaluate(async () => {
+      const until = async (w, re, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (re.test(w.terminal.text())) return true; await new Promise((x) => setTimeout(x, 50)); } return false; };
+      let w = PatOS.launch('terminal'); await w.terminal.ready; await new Promise((x) => setTimeout(x, 300));
+      w.terminal.key('linux\r'); await until(w, /root@linux ~ # $/m, 180000);
+      w.terminal.key('echo still-here > /tmp/ram.txt; echo R-$((1+1))\r'); await until(w, /^R-2$/m, 20000);
+      w.close(); for (let i = 0; i < 100 && PatOS.patosLinux.state() !== 'off'; i++) await new Promise((x) => setTimeout(x, 100));
+      w = PatOS.launch('terminal'); await w.terminal.ready; await new Promise((x) => setTimeout(x, 300));
+      const t0 = Date.now(); w.terminal.key('linux\r'); await until(w, /root@linux ~ # $/m, 60000); const ms = Date.now() - t0;
+      w.terminal.key('cat /tmp/ram.txt; echo S-$((2+2))\r'); await until(w, /^S-4$/m, 20000);
+      return { ms, text: w.terminal.text() };
+    });
+    assert.match(r.text, /^still-here$/m, 'memory survived: it resumed, it did not boot');
+    assert.ok(r.ms < 2000, 'resumed in ' + r.ms + ' ms');
+  } finally { await page.evaluate(() => PatOS.patosLinux && PatOS.patosLinux.stop()); await page.close(); }
+});

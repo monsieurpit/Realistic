@@ -34,6 +34,7 @@
     const out = { meta: null, old: null, data: [] };
     tx.objectStore('state').get('fs2').onsuccess = (e) => { out.meta = e.target.result || null; };
     tx.objectStore('state').get('fs').onsuccess = (e) => { out.old = e.target.result || null; };
+    tx.objectStore('state').get('machine').onsuccess = (e) => { out.machine = e.target.result || null; };
     tx.objectStore('data').openCursor().onsuccess = (e) => { const c = e.target.result; if (c) { out.data.push([c.key, c.value]); c.continue(); } };
     return { get result() { return out; } };
   }).catch(() => null);
@@ -211,12 +212,30 @@
       });
       net.why = r0.note || '';
       const saved = await loadFiles();
-      vm.add_listener('emulator-loaded', () => { unstub(); try { wireNet(r0.url); } catch (e) { console.warn('PatOS Linux: no network card', e); } try { restore(saved); } catch (e) { console.warn('PatOS Linux: its saved files could not be put back', e); } track(vm.fs9p); vm.run(); });
+      const snap = !skipSnapshot && saved && saved.machine && saved.machine.ver === VER && saved.machine.v86 === V86_VER && saved.machine.mem === mem && saved.machine.blob ? saved.machine : null;
+      if (saved && saved.machine && !snap) dropSnapshot();
+      let resumed = null;
+      if (snap) {
+        resumed = new Promise((ok, bad) => {
+          vm.add_listener('emulator-loaded', async () => {
+            unstub(); try { wireNet(r0.url); } catch (e) { console.warn('PatOS Linux: no network card', e); }
+            try {
+              const buf = await new Response(snap.blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+              await vm.restore_state(buf);
+              const fs = vm.fs9p; (saved.data || []).forEach(([id, data]) => { if (fs.inodes[id] && !(fs.inodes[id].mode & 0x4000)) fs.inodedata[id] = data; });
+              track(fs); dropSnapshot();
+              lines.forEach((L, i) => { L.st = snap.lines[i] || 'down'; });
+              state = 'on'; vm.run(); ok();
+            } catch (e) { dropSnapshot(); bad(Object.assign(new Error('Linux could not resume; starting it fresh.'), { retry: true, cause: e })); }
+          });
+        });
+      }
+      if (!snap) vm.add_listener('emulator-loaded', () => { unstub(); try { wireNet(r0.url); } catch (e) { console.warn('PatOS Linux: no network card', e); } try { restore(saved); } catch (e) { console.warn('PatOS Linux: its saved files could not be put back', e); } track(vm.fs9p); vm.run(); });
       lines.forEach((L) => vm.add_listener('serial' + L.i + '-output-byte', (b) => { L.bytes.push(b); if (!L.timer) L.timer = (window.requestAnimationFrame ? requestAnimationFrame : setTimeout)(() => flush(L)); }));
       if (progress) vm.add_listener('download-progress', (e) => progress(e));
-      await Promise.race([until(lines[0], 'waiting'), new Promise((_, rej) => setTimeout(() => rej(new Error('Linux took too long to start.')), 180000))]);
+      await Promise.race([resumed || until(lines[0], 'waiting'), new Promise((_, rej) => setTimeout(() => rej(new Error('Linux took too long to start.')), 180000))]);
       saveTimer = setInterval(() => { if (Date.now() - lastSave > 55000) save(); }, 60000);
-    })().catch((e) => { stop(); throw e; });
+    })().catch((e) => { stop(); if (e && e.retry) { skipSnapshot = true; return boot(progress).finally(() => { skipSnapshot = false; }); } throw e; });
     return booting;
   }
   function stop() {
@@ -227,15 +246,31 @@
     // the local AI (js/term/llm.js) goes with it, if it was loaded (checked without loading it)
     const d = Object.getOwnPropertyDescriptor(PatOS, 'patosLLM'); if (d && d.value && d.value.unload) d.value.unload();
   }
-  // Terminal's last window closed: Linux's files are saved, then the machine, its network and its AI stop completely
-  async function shutdown() { if (state === 'off') return; try { await save(); } catch (e) {} stop(); }
+  /* (4.4) Linux starts instantly the next time: when it shuts down, the whole running machine (memory, processor, devices) is
+     kept too, without the files (they're saved on their own, just before, at the same moment), compressed (~25 MB). The next
+     start puts it back (well under a second) instead of booting, adds the saved files, and deletes it: it's used once. With no
+     snapshot, another Linux version or memory size, or a snapshot that can't be read, Linux boots as before. */
+  const V86_VER = '0.5.473';
+  async function snapshot() {
+    if (!vm || state !== 'on' || !vm.fs9p || typeof CompressionStream === 'undefined') return;
+    try { vm.stop(); } catch (e) {}
+    const fs = vm.fs9p, keep = fs.inodedata; fs.inodedata = {}; // (the files are in their own store)
+    let st; try { st = await vm.save_state(); } finally { fs.inodedata = keep; }
+    const gz = await new Response(new Blob([st]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+    await idb('readwrite', (tx) => { tx.objectStore('state').put({ ver: VER, v86: V86_VER, mem, lines: lines.map((L) => (L.st === 'on' ? 'on' : L.st === 'waiting' ? 'waiting' : 'down')), at: Date.now(), blob: gz }, 'machine'); });
+  }
+  const dropSnapshot = () => idb('readwrite', (tx) => { tx.objectStore('state').delete('machine'); }).catch(() => {});
+  // Terminal's last window closed (or linux --stop): Linux's files are saved, the machine is kept for an instant start, then
+  // the machine, its network and its AI stop completely
+  async function shutdown() { if (state === 'off') return; try { await save(); } catch (e) {} try { await snapshot(); } catch (e) { console.warn('PatOS Linux: no instant start next time', e); } stop(); }
+  let skipSnapshot = false;
 
   /* the `linux` command: ctx is a patsh command context; its io is the tab (write, cols, rows, raw(keys, onClose), unraw()) */
   async function run(ctx) {
     const a = ctx.args;
     if (a[0] === '--help' || a[0] === '-h') { ctx.print('linux            open a real Linux shell here (Alpine Linux 3.21, x86, in your browser)\nlinux --stop     turn Linux off (its files stay on this device)\nlinux --reset    erase what you made or installed in Linux\nlinux --status   is it running, and how many tabs use it\nlinux --mem N    memory in MB for the next start (128-1024, now ' + mem + ')\nlinux --net      is Linux’s internet working, and why not\nIn Linux: exit (or Ctrl+D) comes back here; Linux keeps running. Up to 4 tabs can be in Linux at once.'); return 0; }
     if (a[0] === '--status') { const used = lines.filter((L) => L.tab).length; ctx.print(state === 'off' ? 'Linux is off.' : state === 'booting' ? 'Linux is starting.' : 'Linux is running: ' + used + ' of ' + LINES + ' shells open in Terminal tabs.'); return 0; }
-    if (a[0] === '--stop') { if (state === 'off') { ctx.print('Linux is not running.'); return 0; } await save(); stop(); ctx.print('Linux was turned off (its files are kept on this device).'); return 0; }
+    if (a[0] === '--stop') { if (state === 'off') { ctx.print('Linux is not running.'); return 0; } await shutdown(); ctx.print('Linux was turned off (its files are kept on this device).'); return 0; }
     if (a[0] === '--reset') {
       const ok = a[1] === '-y' || /^y/i.test((await ctx.io.readLine('Erase everything you made or installed in Linux on this device? [y/N] ')) || '');
       if (!ok) { ctx.print('Nothing was erased.'); return 1; }
