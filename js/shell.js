@@ -707,7 +707,7 @@
        Chromebook-class CPU). Sizes that didn't change aren't written again. */
     const run = () => {
       raf = 0;
-      const base = PatOS.dockBase(), maxS = base * PatOS.settings.magnifyScale, range = base * 2.6;
+      const base = PatOS.dockBase(), maxS = base * PatOS.settings.magnifyScale, range = base * 3.5;
       const on = mx != null && PatOS.settings.magnify && !PatOS.settings.reduceMotion;
       const items = $$('.dock-item', d);
       const centers = on ? items.map((it) => { const r = it.getBoundingClientRect(); return r.left + r.width / 2; }) : null;

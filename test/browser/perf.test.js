@@ -56,12 +56,21 @@ test('the Dock magnifies by scaling drawn icons (no re-layout per icon) and come
   await page.evaluate(() => { PatOS.notify = () => {}; PatOS.setSetting('magnify', true); document.querySelectorAll('.toast').forEach((t) => t.remove()); }); await page.waitForTimeout(600);
   const d = await page.locator('#dock').boundingBox();
   const rest = await page.evaluate(() => { const t = document.querySelector('#dock .dock-item .dock-icon > .icon-tile'); return { scale: getComputedStyle(t).scale, w: t.offsetWidth }; });
-  for (let i = 0; i < 12; i++) { await page.mouse.move(d.x + d.width * .5 + i, d.y + d.height / 2); await page.waitForTimeout(30); }
+  const count = await page.locator('#dock .dock-item').count(), centerIndex = Math.floor(count / 2);
+  const target = await page.locator('#dock .dock-item').nth(centerIndex).boundingBox();
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2);
+  await page.waitForTimeout(600);
   const heldWhileMoving = await page.evaluate(() => PatOS.wallpaper.held());
-  await page.waitForTimeout(300);
-  const hover = await page.evaluate(() => { const its = [...document.querySelectorAll('#dock .dock-item')]; const big = Math.max(...its.map((it) => +getComputedStyle(it.querySelector('.dock-icon > .icon-tile')).scale || 1)); return { big, held: PatOS.wallpaper.held(), slotMax: Math.max(...its.map((it) => it.querySelector('.dock-icon').offsetWidth)) }; });
+  const hover = await page.evaluate((center) => {
+    const its = [...document.querySelectorAll('#dock .dock-item')], scales = its.map((it) => +getComputedStyle(it.querySelector('.dock-icon > .icon-tile')).scale || 1);
+    return { big: Math.max(...scales), held: PatOS.wallpaper.held(), slotMax: Math.max(...its.map((it) => it.querySelector('.dock-icon').offsetWidth)),
+      center: scales[center], left1: scales[center - 1], left2: scales[center - 2], right1: scales[center + 1], right2: scales[center + 2] };
+  }, centerIndex);
   assert.ok(+rest.scale < 1, 'icons are drawn bigger and scaled down at rest (sharp when magnified): ' + rest.scale);
   assert.ok(hover.big > +rest.scale * 1.4, 'an icon grows under the pointer: ' + JSON.stringify(hover));
+  assert.ok(hover.center > hover.left1 && hover.left1 > hover.left2 && hover.center > hover.right1 && hover.right1 > hover.right2, 'neighbors grow symmetrically with distance: ' + JSON.stringify(hover));
+  assert.ok(hover.left1 > +rest.scale && hover.right1 > +rest.scale, 'both adjacent icons grow: ' + JSON.stringify(hover));
+  assert.ok(Math.abs(hover.left1 - hover.right1) < .1, 'equal-distance neighbors grow evenly on both sides: ' + JSON.stringify(hover));
   assert.ok(hover.slotMax > await page.evaluate(() => PatOS.dockBase()) + 4, 'its slot widens so neighbours make room');
   assert.equal(heldWhileMoving, true, 'the wallpaper holds while the Dock magnifies');
   await page.mouse.move(d.x + 30, d.y - 300); await page.waitForTimeout(900);
