@@ -210,7 +210,7 @@ body.mission-on #windows { z-index: 11; }
 :root[data-theme="dark"] #dock { background: rgba(40,40,50,.36); }
 .reduce-transparency #dock { background: var(--win-solid); }
 .dock-item { position: relative; display: flex; flex-direction: column; align-items: center; }
-.dock-icon { width: var(--dock); height: var(--dock-height, var(--dock)); }
+.dock-icon { width: var(--dock); height: var(--dock); }
 /* a magnified icon grows up out of the Dock: the slot keeps the Dock's height, the tile is pinned to its bottom and is as tall
    as it is wide (js/shell.js widens the slot), so the Dock itself never gets taller */
 .dock-icon { position: relative; }

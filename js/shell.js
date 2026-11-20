@@ -684,21 +684,19 @@
       ws.length ? { label: 'Quit', action: () => PatOS.wm.quit(id) } : null
     ], r.left, r.top - 8 - (ws.length + 4) * 26);
   }
-  /* the Dock's slots keep growing with the setting, while the icons' height grows more gently above the default */
-  PatOS.dockSlotBase = () => Math.round((+PatOS.settings.dockSize || 50) * 1.1);
+  /* the icons grow more gently above the default; matching each slot to its square icon keeps the Dock compact */
   PatOS.dockBase = () => {
     const size = +PatOS.settings.dockSize || 50;
     return Math.round((size - Math.max(0, size - 54) * .65) * 1.1);
   };
   function applyDockSize() {
-    const slot = PatOS.dockSlotBase(), s = PatOS.dockBase();
+    const s = PatOS.dockBase();
     // icons are drawn at their largest (magnified) size and scaled down at rest, so they stay sharp while magnified (css: --dock-max)
     const k = Math.max(1, PatOS.settings.magnify ? +PatOS.settings.magnifyScale || 1 : 1);
-    document.documentElement.style.setProperty('--dock', slot + 'px');
-    document.documentElement.style.setProperty('--dock-height', s + 'px');
+    document.documentElement.style.setProperty('--dock', s + 'px');
     document.documentElement.style.setProperty('--dock-max', Math.round(s * k) + 'px');
     document.documentElement.style.setProperty('--dock-rest-s', (1 / k).toFixed(4));
-    $$('.dock-icon').forEach((i) => { i.style.width = slot + 'px'; i.style.height = s + 'px'; i.style.removeProperty('--dock-s'); if (i.parentNode) i.parentNode._dockSize = null; });
+    $$('.dock-icon').forEach((i) => { i.style.width = i.style.height = s + 'px'; i.style.removeProperty('--dock-s'); if (i.parentNode) i.parentNode._dockSize = null; });
     $('#dock-wrap').classList.toggle('autohide', PatOS.settings.dockAutohide);
   }
   function setupDockMagnify() {
@@ -709,7 +707,7 @@
        Chromebook-class CPU). Sizes that didn't change aren't written again. */
     const run = () => {
       raf = 0;
-      const base = PatOS.dockSlotBase(), maxS = base * PatOS.settings.magnifyScale, range = base * 2.6;
+      const base = PatOS.dockBase(), maxS = base * PatOS.settings.magnifyScale, range = base * 2.6;
       const on = mx != null && PatOS.settings.magnify && !PatOS.settings.reduceMotion;
       const items = $$('.dock-item', d);
       const centers = on ? items.map((it) => { const r = it.getBoundingClientRect(); return r.left + r.width / 2; }) : null;
