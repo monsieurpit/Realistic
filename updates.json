@@ -1,7 +1,7 @@
 [
   {
     "version": "4.4.0",
-    "beta": 12,
+    "beta": 13,
     "date": "2026-11-18",
     "title": {
       "en": "PatOS 4.4: Faster",
@@ -16,7 +16,8 @@
         "Pat Intelligence keeps answering if you go offline: your message isn't cancelled, Pat finishes the answer on its computer, and it shows up as soon as you're back online (Pat says so meanwhile). The same in PatCode, whose Code with Pat can now also run Terminal commands (node, python, python3) in your project and commands in the real Linux (apk add, gcc, git…)",
         "Linux starts instantly: closing Terminal (or linux --stop) now keeps the whole running Linux, and the next linux picks it up right where it was, in about a quarter of a second instead of booting for several seconds",
         "PatCode: Code with Pat no longer goes in circles. Each error comes with its lines, a fix that would wipe out most of a file is refused, the same error coming back makes Pat stop and look, and after 6 failed fixes it stops and puts back the file's best version. PatCode's automatic repair no longer renames things on a guess (that turned simple errors into crashes)",
-        "AI in Linux runs on PatOS's Mac when you're signed in and it's on: ollama and llama-cli answer much faster there, and bigger models are available (gemma3:4b, qwen2.5:7b, llama3.1:8b). Otherwise they run on your device as before"
+        "AI in Linux runs on PatOS's Mac when you're signed in and it's on: ollama and llama-cli answer much faster there, and bigger models are available (gemma3:4b, qwen2.5:7b, llama3.1:8b). Otherwise they run on your device as before",
+        "Dark-mode app icons now sit on a deeper, near-black background with a subtle highlight inspired by macOS"
       ],
       "fr": [
         "Liquid Glass est plus clair : toutes les surfaces de verre sont plus transparentes (seule la transparence a changé; le flou, la lentille, les formes et les couleurs sont les mêmes). Teinté et Réduire la transparence restent comme avant",
@@ -26,7 +27,8 @@
         "Pat Intelligence continue de répondre si tu perds la connexion : ton message n’est pas annulé, Pat finit la réponse sur son ordinateur, et elle apparaît dès que tu es de retour en ligne (Pat te le dit en attendant). Pareil dans PatCode, dont Coder avec Pat peut maintenant aussi lancer des commandes du Terminal (node, python, python3) dans ton projet et des commandes dans le vrai Linux (apk add, gcc, git…)",
         "Linux démarre instantanément : fermer le Terminal (ou linux --stop) garde maintenant tout le Linux en marche, et le prochain linux le reprend exactement où il était, en environ un quart de seconde au lieu de démarrer pendant plusieurs secondes",
         "PatCode : Coder avec Pat ne tourne plus en rond. Chaque erreur vient avec ses lignes, une correction qui effacerait la plupart d’un fichier est refusée, la même erreur qui revient fait arrêter Pat pour regarder, et après 6 corrections ratées il s’arrête et remet la meilleure version du fichier. La réparation automatique de PatCode ne renomme plus les choses au hasard (ça changeait des erreurs simples en plantages)",
-        "L’IA dans Linux roule sur le Mac de PatOS quand tu es connecté et qu’il est allumé : ollama et llama-cli y répondent beaucoup plus vite, et de plus gros modèles sont offerts (gemma3:4b, qwen2.5:7b, llama3.1:8b). Sinon, elle roule sur ton appareil comme avant"
+        "L’IA dans Linux roule sur le Mac de PatOS quand tu es connecté et qu’il est allumé : ollama et llama-cli y répondent beaucoup plus vite, et de plus gros modèles sont offerts (gemma3:4b, qwen2.5:7b, llama3.1:8b). Sinon, elle roule sur ton appareil comme avant",
+        "En mode sombre, les icônes des apps ont maintenant un fond presque noir plus profond, avec un reflet subtil inspiré de macOS"
       ]
     }
   },

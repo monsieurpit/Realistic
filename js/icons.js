@@ -221,8 +221,8 @@
     }
     return d + 'Z' + circ(cx, cy, hole);
   }
-  // the graphite tile (dark icons): lit from above, no drawn edge
-  const DARK_TILE = 'linear-gradient(165deg, #3a3a3f 0%, #29292d 50%, #1b1b1e 100%)';
+  // the near-black tile (dark icons): lit from above, no drawn edge
+  const DARK_TILE = 'linear-gradient(165deg, #262629 0%, #141416 50%, #080809 100%)';
   const tileOf = (c) => `linear-gradient(165deg, ${mix(c, '#ffffff', .12)} 0%, ${c} 52%, ${mix(c, '#000000', .14)} 100%)`;
   const WHITE = '#fbfbfc';
   const SHADOW = { dark: .5, color: .3, light: .2 };
