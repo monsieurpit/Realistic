@@ -790,3 +790,16 @@ Wiktionary's "français du Québec", `language/quebec/wiktionary-qc.txt`, CC BY-
 (`data/words-fr.txt`, `words-en.txt`, by `scripts/build-dictionaries.ts` in its own process; install.sh runs it) and
 searched in place: about 80 MB in the service instead of ~600 MB for Hunspell in memory. In French conversations, his own
 situation, activity and schedule reach him in Québec French too.
+
+### Speed and his day's small actions (4.5)
+
+- **Prepared prompts survive unloading:** the model still unloads after 15 minutes idle, but first its prepared prompts
+  (Félix's chat, his quick reads, his other jobs, Pat) are saved to disk (`--slot-save-path`, `<HOME>/cache/slots`, ~200 MB
+  each) and restored when it loads again: measured 16 ms instead of 13 s to read a 2,700-token prompt again.
+- **A plain hi is instant** (no model): "yo", "allo", "hey Félix" get an answer from where he is ("yo, in class rn",
+  "allo, chu à la job", woken up at 3 am), never the same twice in a row.
+- **One rewrite at most** per reply (stiff line, wrong language and made-up words are fixed together).
+- **Scenes have small actions:** each scene adds 3 to 5 timed actions over its first minutes (listening to the teacher,
+  feeding Biscuit, taking out the trash on garbage night, thoughts about Noémie, a deadline, something that happened).
+  School days have periods, a break between classes and a lunch hour. His conversations see what he was doing a moment
+  ago, and Noémie can come up once a day per person.

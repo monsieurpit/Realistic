@@ -1,7 +1,7 @@
 [
   {
     "version": "4.5.0",
-    "beta": 6,
+    "beta": 7,
     "date": "2026-11-23",
     "title": {
       "en": "PatOS 4.5: Meet Félix",
@@ -24,7 +24,9 @@
         "Félix knows what he's doing when you write: in class he texts under the desk, at work he's between customers, on his way somewhere he's on the metro, and late at night your message wakes him up",
         "Plans you make with Félix change his life: say you'll meet at Chez Gaby at 4 and his day in LIFE goes there, and he remembers it",
         "Félix talks more like himself: better Montréal English and much better Québec French (and no France French), no assistant-style greetings, no stage directions or em dashes, he gets thanks, bad news and good news in French, and he knows his real schedule when you ask what he's doing after school",
-        "Félix's words all exist now: every reply is checked against a full French dictionary (451,000 word forms), an English one, and 3,000 Québec words and expressions; a made-up word gets rewritten. In French chats, everything about his day reaches him in Québec French, so his French is much more natural"
+        "Félix's words all exist now: every reply is checked against a full French dictionary (451,000 word forms), an English one, and 3,000 Québec words and expressions; a made-up word gets rewritten. In French chats, everything about his day reaches him in Québec French, so his French is much more natural",
+        "Félix answers much faster: a plain hi is instant, and his model keeps what it already read on disk when it unloads, so his first answer after a while no longer takes 10 seconds (about 5 seconds for a normal message)",
+        "Félix's life has more in it: each scene is a few minutes of small actions (listening to the teacher, feeding Biscuit, taking out the trash, thinking about Noémie), and school days have breaks and a lunch hour. Noémie comes up more"
       ],
       "fr": [
         "Pat Intelligence a un deuxième personnage : Félix (Réglages › Pat Intelligence › Personnage), 19 ans, de Verdun, avec sa vie, ses souvenirs et ses émotions. Il texte comme une vraie personne, en anglais ou en français québécois, et se souvient de ce dont vous parlez. Pat, l’assistant, ne change pas",
@@ -42,7 +44,9 @@
         "Félix sait ce qu’il fait quand tu lui écris : en classe il texte sous le bureau, à la job il est entre deux clients, en chemin il est dans le métro, et tard la nuit ton message le réveille",
         "Les plans que tu fais avec Félix changent sa vie : dis-lui qu’on se rejoint chez Gaby à 4 h et sa journée dans LIFE va là, et il s’en souvient",
         "Félix parle plus comme lui-même : meilleur anglais de Montréal et bien meilleur français du Québec (et plus de français de France), pas de salutations de service à la clientèle, pas d’indications de jeu ni de tirets, il comprend les mercis, les mauvaises et les bonnes nouvelles en français, et il connaît son vrai horaire quand tu lui demandes ce qu’il fait après l’école",
-        "Les mots de Félix existent tous maintenant : chaque réponse est vérifiée avec un dictionnaire français complet (451 000 formes de mots), un dictionnaire anglais et 3 000 mots et expressions du Québec; un mot inventé est réécrit. Dans les conversations en français, tout ce qui concerne sa journée lui arrive en français québécois, alors son français est beaucoup plus naturel"
+        "Les mots de Félix existent tous maintenant : chaque réponse est vérifiée avec un dictionnaire français complet (451 000 formes de mots), un dictionnaire anglais et 3 000 mots et expressions du Québec; un mot inventé est réécrit. Dans les conversations en français, tout ce qui concerne sa journée lui arrive en français québécois, alors son français est beaucoup plus naturel",
+        "Félix répond beaucoup plus vite : un simple allo, c’est instantané, et son modèle garde sur le disque ce qu’il a déjà lu quand il se décharge, alors sa première réponse après un moment ne prend plus 10 secondes (environ 5 secondes pour un message normal)",
+        "La vie de Félix est plus remplie : chaque scène, ce sont quelques minutes de petites actions (écouter le prof, nourrir Biscuit, sortir les vidanges, penser à Noémie), et les journées d’école ont des pauses et une heure de dîner. Noémie revient plus souvent"
       ]
     }
   },

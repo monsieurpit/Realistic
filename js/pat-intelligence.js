@@ -176,9 +176,9 @@
 
   /* Pat was opened (4.2): ask the Mac to load the model now, while the person types (at most every 40 s) */
   let warmedAt = 0;
-  async function warm() {
+  async function warm(as) {
     if (Date.now() - warmedAt < 40000) return; const s = await check(); if (!s.online || !usable()) return; warmedAt = Date.now();
-    try { const F = await PatOS.account.cloud(); const token = await F.currentToken(); fetch('/api/pat/warm', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ lang: PatOS.lang === 'fr' ? 'fr' : 'en', persona: human() ? 'human' : undefined }) }).catch(() => {}); } catch (e) {}
+    try { const F = await PatOS.account.cloud(); const token = await F.currentToken(); fetch('/api/pat/warm', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ lang: PatOS.lang === 'fr' ? 'fr' : 'en', persona: as === 'human' || human() ? 'human' : undefined }) }).catch(() => {}); } catch (e) {}
   }
   /* should this text go to the model? Not when PatOS Intelligence has a command for it (except small talk and lookups,
      which the model answers better) */

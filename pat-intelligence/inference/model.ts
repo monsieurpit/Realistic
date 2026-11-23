@@ -17,6 +17,10 @@ export class Model {
   busy = 0;
   timer: NodeJS.Timeout | null = null;
   loadedAt = 0;
+  /** (4.5) slots whose prompt cache is saved to disk before unloading and restored when loading again (llama-server's
+   *  --slot-save-path): the prompts read before come back in a fraction of a second instead of being read again
+   *  (~200 tokens/s on the M4: ~10 s for Félix's). Nothing stays in memory between: the 15-minute rule holds. */
+  keepSlots: number[] = []; slotDir = '';
   private cfg: () => Config;
 
   constructor(name: string, args: string[], port: number, cfg: () => Config) { this.name = name; this.args = args; this.port = port; this.cfg = cfg; }
@@ -35,6 +39,7 @@ export class Model {
       for (let i = 0; i < 600; i++) { if (!this.proc) throw new Error(this.name + ' did not start: ' + err.split('\n').filter(Boolean).slice(-3).join(' | ')); if (await this.healthy()) break; await wait(150); }
       if (!(await this.healthy())) { this.stop(); throw new Error(this.name + ' took too long to load'); }
       this.loadedAt = Date.now(); log(this.name, 'ready in', ((Date.now() - t0) / 1000).toFixed(1) + 's');
+      await this.restoreSlots();
     })().finally(() => { this.starting = null; });
     return this.starting;
   }
@@ -45,8 +50,25 @@ export class Model {
   idle(): void {
     if (this.timer) clearTimeout(this.timer); if (this.busy) return;
     const s = idleSecondsOf(this.cfg());
-    this.timer = setTimeout(() => { if (!this.busy) { log('unloading', this.name, '(idle ' + s + 's)'); this.stop(); } }, s * 1000);
+    this.timer = setTimeout(async () => { if (this.busy) return; await this.saveSlots(); if (this.busy) return; log('unloading', this.name, '(idle ' + s + 's)'); this.stop(); }, s * 1000);
   }
   stop(): void { if (this.timer) clearTimeout(this.timer); const p = this.proc; this.proc = null; if (p) { p.kill('SIGTERM'); setTimeout(() => { try { p.kill('SIGKILL'); } catch { /* already gone */ } }, 5000); } }
   get loaded(): boolean { return !!this.proc && !this.starting; }
+  private file(id: number): string { return this.name.replace(/[^\w.-]/g, '_') + '-slot' + id + '.bin'; }
+  /** the prepared prompts, to disk (before unloading) */
+  async saveSlots(): Promise<void> {
+    if (!this.keepSlots.length || !this.slotDir || !this.proc) return; const t0 = Date.now(); let n = 0;
+    for (const id of this.keepSlots) { try { const r = await fetch(this.url('/slots/' + id + '?action=save'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename: this.file(id) }), signal: AbortSignal.timeout(15000) }); if (r.ok) n++; } catch { /* that slot was empty */ } }
+    if (n) log(this.name + ': saved ' + n + ' prepared prompts in ' + (Date.now() - t0) + ' ms');
+  }
+  /** and back (after loading): only files that exist; a stale one (other model, other prompt) just doesn't match later */
+  async restoreSlots(): Promise<void> {
+    if (!this.keepSlots.length || !this.slotDir) return; const t0 = Date.now(); let n = 0;
+    const fs = await import('node:fs'); const path = await import('node:path');
+    for (const id of this.keepSlots) {
+      if (!fs.existsSync(path.join(this.slotDir, this.file(id)))) continue;
+      try { const r = await fetch(this.url('/slots/' + id + '?action=restore'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename: this.file(id) }), signal: AbortSignal.timeout(15000) }); if (r.ok) n++; } catch { /* next time */ }
+    }
+    if (n) log(this.name + ': restored ' + n + ' prepared prompts in ' + (Date.now() - t0) + ' ms');
+  }
 }

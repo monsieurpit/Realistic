@@ -1,9 +1,11 @@
+import path from 'node:path';
+import fs from 'node:fs';
 /* The two models every persona shares: the chat model (pat-intelligence-v1, made from Ministral 3 8B) and bge-m3 (embeddings,
    for knowledge and memory search). One process each, started on demand (inference/model.ts). Both personas use the same
    loaded model one answer at a time, so a second persona never costs a second copy of the 5 GB weights. */
 import { slotFor } from './slots.ts';
 import { Model, MAX_IDLE_SECONDS } from './model.ts';
-import { log, type Config } from '../config.ts';
+import { log, HOME, type Config } from '../config.ts';
 
 export interface Runtime {
   cfg: () => Config;
@@ -33,7 +35,9 @@ export function createRuntime(cfg: () => Config): Runtime {
   // whole pool (PatCode's long prompts). About +0.7 GB of KV cache (q8) over 4.4. Each family of prompt is pinned to its own
   // slot (inference/slots.ts); llama.cpp's RAM prompt cache (--cache-ram) is off: with it, a pinned slot lost its cache as soon
   // as another slot ran (measured: 0 tokens reused instead of 1,495).
-  const chat = new Model(C.modelName || 'pat-intelligence-v1', ['-m', C.model, '-c', String(C.ctx * 2), '-np', '6', '-kvu', '-fa', 'on', '--cache-type-k', 'q8_0', '--cache-type-v', 'q8_0', '--jinja', '--cache-ram', '0', '--spec-type', 'ngram-simple'].concat(C.lora ? ['--lora', C.lora] : [], C.llamaArgs || [], common), C.chatPort, cfg);
+  const slotDir = path.join(HOME, 'cache', 'slots'); fs.mkdirSync(slotDir, { recursive: true }); // (4.5: prepared prompts kept on disk between loads)
+  const chat = new Model(C.modelName || 'pat-intelligence-v1', ['-m', C.model, '-c', String(C.ctx * 2), '-np', '6', '-kvu', '--slot-save-path', slotDir, '-fa', 'on', '--cache-type-k', 'q8_0', '--cache-type-v', 'q8_0', '--jinja', '--cache-ram', '0', '--spec-type', 'ngram-simple'].concat(C.lora ? ['--lora', C.lora] : [], C.llamaArgs || [], common), C.chatPort, cfg);
+  chat.keepSlots = [0, 1, 2, 4, 5]; chat.slotDir = slotDir; // (Félix's chat, his quick reads, his other jobs, Pat: inference/slots.ts)
   const embed = new Model('bge-m3', ['-m', C.embedModel, '--embedding', '--pooling', 'cls', '-c', '1024', '-ub', '1024', '-np', '1'].concat(common), C.embedPort, cfg);
   async function embedText(text: string): Promise<number[]> {
     await embed.ensure(); embed.hold();

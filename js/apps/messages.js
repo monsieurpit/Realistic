@@ -224,6 +224,7 @@
       let fxData = null, fxBusy = false, fxDraft = null;
       async function felixMain() {
         main.innerHTML = ''; main.dataset.status = 'accepted';
+        if (PatOS.loadPatAI) PatOS.loadPatAI().then((ai) => ai && ai.warm && ai.warm('human')).catch(() => {}); // (his model gets ready while you type)
         const back = h('button', { class: 'm2-ibtn m2-back', 'aria-label': T('Back'), onclick: () => { win.el.classList.remove('m2-chat'); } }, '‹');
         const tools = h('div', { class: 'm2-htools' }, h('button', { class: 'm2-ibtn', title: T('More'), 'aria-label': T('More'), html: sym('more'), onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); PatOS.menu([{ label: T('New Conversation'), action: async () => { if (!(await PatOS.confirmBox(T('Start a new conversation?'), T('This conversation will be deleted.'), { ok: T('New Conversation'), icon: 'messages' }))) return; try { await PatOS.felix.clear(); fxData = null; felixMain(); } catch (er) { fail(er); } } }], r.left, r.bottom + 4); } }));
         const sub = h('small', {}, fxData && fxData.doing ? '' : 'Pat Intelligence');

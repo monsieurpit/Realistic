@@ -236,3 +236,13 @@ test('his spelling check: made-up words are caught, real Québec French, English
   for (const ok of ['chu brûlé tabarnak, c\'est-tu vrai?', 'faque je vais niaiser avec Jay pis après on magasine', 'ohhh mondays bruh, ngl the green line stopped at lionel-groulx', 'pantoute, ça me tente pas à soir', 'yo sup lol'])
     assert.deepEqual(unknownWords(ok), [], ok);
 });
+
+test('a plain hi is answered at once, from where he is, never the same twice in a row', async () => {
+  const { quickHi } = await import(path.join(H, 'index.ts'));
+  const day = new Date('2026-11-23T19:00:00Z'); // (2 pm in Montréal)
+  assert.equal(quickHi('how was your day', 'en', null, [], day), null, 'only a bare greeting');
+  assert.match(quickHi('yo', 'en', { busy: 'class', travelling: null }, [], day), /class/);
+  assert.match(quickHi('allo', 'fr', { busy: 'work', travelling: null }, [], day), /job|shop|clients/);
+  assert.match(quickHi('hey', 'en', null, [], new Date('2026-11-23T08:00:00Z')), /night|sleep|time/i, '3 am: woken up');
+  for (let i = 0; i < 20; i++) { const a = quickHi('yo', 'en', null, ['yo'], day); assert.notEqual(a, 'yo'); }
+});

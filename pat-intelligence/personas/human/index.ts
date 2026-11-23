@@ -70,6 +70,8 @@ export class HumanPersona {
   readonly outreach: Outreach;
   /** which things from his day he already brought up with whom (he doesn't tell the same story twice) */
   private mentioned = new Map<string, Set<number>>();
+  /** who he already talked to about Noémie today */
+  private noemieDay = new Set<string>();
   readonly relationships: RelationshipStore;
   readonly vectors: VectorIndex;
   private worldFile: string;
@@ -169,6 +171,16 @@ export class HumanPersona {
     const via = ctx.via === 'messages' ? 'messages' as const : 'talk' as const;
     if (thread) this.threads.add(whoT!, { from: 'them', text, at: now.toISOString(), via }, T.name);
 
+    // a plain hi ("yo", "allo", "hey félix"): answered at once, the way he'd answer from where he is — no model, no wait (4.5)
+    const quick = !T.privileged && !(T.session && T.session.truths.length) ? quickHi(text, T.lang, this.life.situation(now), thread ? thread.messages.filter((m) => m.from === 'felix').slice(-4).map((m) => m.text) : msgs.filter((m) => m.role === 'assistant').slice(-4).map((m) => String(m.content)), now) : null;
+    if (quick) {
+      emit({ type: 'replace', text: quick });
+      const tq = thread ? this.threads.add(whoT!, { from: 'felix', text: quick, at: new Date().toISOString(), via }, T.name) : null;
+      this.life.onChat(now, { name: T.name, conversation: T.conversation || undefined, privileged: T.privileged });
+      emit({ type: 'done', persona: 'human', thread: thread ? { id: thread.id, mid: tq ? tq.id : null } : undefined, name: NAME, lang: T.lang, specialist: 'greeting', ms: Date.now() - t0, quick: true });
+      return;
+    }
+
     /* 1–3. time, his day, the world */
     let st: EmotionalState = relax(T.session && T.session.emotions ? T.session.emotions : this.feelings.state, now, local(now).h);
     if (!this.life.now(now)) for (const m of dueDays(this.store.view(null), now)) { this.store.add(m); } // (when his life runs, life/ records his day)
@@ -265,31 +277,26 @@ export class HumanPersona {
       // opener ("morning…", "uhhh…") is dropped
       const hi = plainHi(text, fixed, T.lang); if (hi) fixed = hi;
       fixed = fixed.replace(/^\s*(?:morning|uh+|um+|hmm+|oh+)\s*(?:…|\.{2,})\s*/i, '').trim() || fixed;
-      // a person, not an assistant: an AI tell (or an empty answer) gets one more try, told why
-      const tl = tellsOf(fixed, { aiAllowed: revealed, listAsked: /\b(list|liste|steps|étapes|ideas|idées)\b/i.test(text) || routeOf() !== 'chat' });
-      if (!fixed.trim() || tl.serious || leaks(fixed)) {
-        log('human persona: rewriting (' + (tl.tells.join('; ') || 'empty or leaked') + ')');
-        res = await nx.runV2(text, settings, { ...deps, factsNote: deps.factsNote + '\n(Your first try ' + (tl.tells.length ? 'had this problem: ' + tl.tells.join('; ') : 'came out empty') + '. Write it again as yourself, a person texting, without that.)' }, steps).catch(() => null);
-        const t2 = tidy(uncensor(res ? res.content : ''));
-        if (t2.trim() && !leaks(t2) && !tellsOf(t2, { aiAllowed: revealed, listAsked: routeOf() !== 'chat' }).serious) fixed = t2;
-        else if (!fixed.trim() || leaks(fixed)) fixed = T.lang === 'fr' ? 'attends, j\'ai perdu le fil 😭 tu disais quoi?' : 'wait I lost my train of thought 😭 what were you saying?';
-      }
-      // the language they're using: a sudden full switch ("bro what does she want" → "Ostie j'ai pas la force") gets one rewrite
-      // in theirs; a Québec word inside an English sentence is fine, and so is following them when THEY switch
-      const said = mainLanguage(fixed);
-      if (said && said !== T.lang && mainLanguage(text) !== said) {
-        log('human persona: reply came out in ' + said + ', rewriting in ' + T.lang);
-        const again = await nx.runV2(text, settings, { ...deps, factsNote: deps.factsNote + (T.lang === 'fr' ? '\n(Réponds en français : la personne t\'écrit en français.)' : '\n(Answer in English: they\'re writing to you in English. A Québec word is fine, not a whole French sentence.)') }, steps).catch(() => null);
-        const t3 = again ? tidy(oneDraft(uncensor(again.content || ''))) : '';
-        if (t3 && !leaks(t3) && mainLanguage(t3) !== said) fixed = t3;
-      }
-      // every word has to exist (French, English, Québec French, texting words, names): a made-up one gets one rewrite
-      const bad = unknownWords(fixed);
-      if (bad.length && fixed.split(/\s+/).length <= 80) {
-        log('human persona: a word that doesn\'t exist (' + bad.length + '), rewriting');
-        const again = await nx.runV2(text, settings, { ...deps, factsNote: deps.factsNote + (T.lang === 'fr' ? '\n(Ta première réponse avait un mot qui existe pas : « ' + bad.join(' », « ') + ' ». Dis-le avec de vrais mots, comme tu parles.)' : '\n(Your first try had a word that doesn\'t exist: "' + bad.join('", "') + '". Say it with real words, the way you talk.)') }, steps).catch(() => null);
-        const t4 = again ? tidy(oneDraft(uncensor(again.content || ''))) : '';
-        if (t4 && !leaks(t4) && unknownWords(t4).length < bad.length && mainLanguage(t4) !== (T.lang === 'fr' ? 'en' : 'fr')) fixed = t4;
+      // what's wrong with it, all at once (4.5: ONE rewrite at most — each extra pass cost ~5 s): an empty or leaked answer, a
+      // stiff / scripted line, a sudden switch of language (theirs is kept; a Québec word in English is fine), a word that exists
+      // nowhere (French, English, Québec French, texting words, names)
+      const listAsked = /\b(list|liste|steps|étapes|ideas|idées)\b/i.test(text) || routeOf() !== 'chat';
+      const problems = (t: string): string[] => {
+        const out: string[] = []; const tl = tellsOf(t, { aiAllowed: revealed, listAsked });
+        if (!t.trim() || leaks(t)) out.push(T.lang === 'fr' ? 'elle était vide' : 'it came out empty');
+        if (tl.serious) out.push(...tl.tells);
+        const said = mainLanguage(t); if (said && said !== T.lang && mainLanguage(text) !== said) out.push(T.lang === 'fr' ? 'elle était en anglais : la personne t\'écrit en français' : 'it was in French: they\'re writing to you in English (a Québec word is fine, not a whole French sentence)');
+        const bad = unknownWords(t); if (bad.length && t.split(/\s+/).length <= 80) out.push((T.lang === 'fr' ? 'un mot qui existe pas : « ' : 'a word that doesn\'t exist: "') + bad.join(T.lang === 'fr' ? ' », « ' : '", "') + (T.lang === 'fr' ? ' »' : '"'));
+        return out;
+      };
+      const issues = problems(fixed);
+      if (issues.length) {
+        log('human persona: rewriting once (' + issues.length + ' problem' + (issues.length > 1 ? 's' : '') + ')');
+        const again = await nx.runV2(text, settings, { ...deps, factsNote: deps.factsNote + '\n' + (T.lang === 'fr' ? '(Ta première réponse avait un problème : ' + issues.join('; ') + '. Écris-la encore, comme toi, en vrais mots.)' : '(Your first try had a problem: ' + issues.join('; ') + '. Write it again, as you, in real words.)') }, steps).catch(() => null);
+        if (again) res = again;
+        const t2 = again ? tidy(oneDraft(uncensor(again.content || ''))) : '';
+        if (t2.trim() && problems(t2).length < issues.length) fixed = t2;
+        if (!fixed.trim() || leaks(fixed)) fixed = T.lang === 'fr' ? 'attends, j\'ai perdu le fil 😭 tu disais quoi?' : 'wait I lost my train of thought 😭 what were you saying?';
       }
       if (T.lang === 'fr') fixed = quebecize(fixed);
       fixed = capEmoji(fixed, 2);
@@ -357,6 +364,14 @@ export class HumanPersona {
       const key = T.who || 'anon'; const seen = this.mentioned.get(key) || new Set<number>();
       const fresh = sit.earlier.filter((e) => !seen.has(e.id));
       if (light && fresh.length) { const e = fresh[fresh.length - 1]; seen.add(e.id); this.mentioned.set(key, seen); n.push((fr ? 'Plus tôt aujourd\'hui (vrai) : ' : 'Earlier today (real): ') + e.text + (fr ? ' — tu peux en parler si ça adonne, une fois.' : ' — you can bring it up if it fits, once.')); }
+      // a moment ago (his life's small actions): colour, not a script
+      if (sit.beat && !sit.busy) n.push((fr ? 'Il y a deux minutes : ' : 'Just now: ') + sit.beat.charAt(0).toLowerCase() + sit.beat.slice(1) + '.');
+      // Noémie: on his mind a lot lately — she can come up, once a day per person, when the talk is light or personal
+      const dayKey = key + ':' + L.date;
+      if (!this.noemieDay.has(dayKey) && !/no[ée]mie/i.test(T.text) && /\b(weekend|fin de semaine|plans?|wyd|what'?s new|quoi de neuf|bored|tanné|music|musique|show|concert|girl|fille|crush|love|amour|feel|sens|how are you|ça va|mood|tonight|ce soir|lately|dernièrement)\b/i.test(T.text) && Math.random() < 0.5) {
+        this.noemieDay.add(dayKey);
+        n.push(fr ? 'Noémie t\'occupe la tête ces temps-ci (son show le 5 décembre; tu lui as toujours pas dit que tu l\'aimes bien) : elle peut sortir dans la conversation si ça adonne.' : 'Noémie\'s been on your mind a lot lately (her show on December 5; you still haven\'t told her you like her): she can come up if it fits.');
+      }
       if (sit.plansToday.length && /\b(plans?|tonight|later|after|ce soir|tantôt|plus tard|après|wyd|doing|faire|fais)\b/i.test(T.text)) n.push((fr ? 'Tes plans aujourd\'hui (tu l\'as dit à du monde) : ' : 'Your plans today (you told people): ') + sit.plansToday.join('; ') + '.');
       if (/\b(school|class|project|exam|exams|finals|final|study|studying|dawson|internship|stage|école|cours|projet|examens?|étudier)\b/i.test(T.text)) n.push((fr ? 'Tes objectifs : ' : 'Your goals: ') + this.life.state.goals.filter((g) => g.progress < 1).map((g) => g.text + (g.due ? ' (by ' + g.due + ')' : '') + ' — ' + (g.progress < 0.3 ? 'barely started' : g.progress < 0.7 ? 'halfway' : 'almost there')).join('; ') + '.');
     }
@@ -476,4 +491,20 @@ export class HumanPersona {
 
 const EMOJI = /\p{Extended_Pictographic}/gu;
 function capEmoji(t: string, max: number): string { let n = 0; return t.replace(EMOJI, (m) => (++n > max ? '' : m)).replace(/\s{2,}/g, ' ').trim(); }
+
+/** a bare greeting, answered from where he is (class, work, the metro, bed at 3 am) — varied, never the same twice in a row */
+const BARE_HI = /^\s*(?:yo+|hey+|heyy+|hi+|hello+|sup|wsg|wassup|what'?s up|allo+|all[ôo]|salut|bonjour|bonsoir|coucou|yo yo)(?:\s+(?:f[ée]lix|bro|man|dude|mon\s+gars|toi|là))?\s*[!.?]*\s*$/i;
+export function quickHi(text: string, lang: Lang, sit: { busy: string | null; travelling: string | null } | null, recent: string[], now = new Date()): string | null {
+  if (!BARE_HI.test(text)) return null;
+  const h = local(now).h; const fr = lang === 'fr'; const yo = /^\s*yo/i.test(text);
+  let pool: string[];
+  if (sit && sit.busy === 'asleep' || (h >= 1 && h < 6)) pool = fr ? ['mm?? il est quelle heure là 😭', 'allo… tu me réveilles', 'quoi? chu couché'] : ['mm?? what time is it 😭', 'bro it\'s the middle of the night', 'huh? i was sleeping'];
+  else if (sit && sit.busy === 'class') pool = fr ? ['allo, chu en cours là', 'yo, en cours', 'salut, le prof parle mais vas-y', 'allo, cours plate là'] : ['yo, in class rn', 'hey, stuck in class lol', 'yo, class is dragging', 'hey, in class but go'];
+  else if (sit && sit.busy === 'work') pool = fr ? ['allo, chu à la job', 'yo, à la shop là', 'salut, entre deux clients'] : ['yo, at work rn', 'hey, at the shop', 'yo, between customers'];
+  else if (sit && sit.travelling) pool = fr ? ['allo, dans le métro', 'yo, en chemin là'] : ['yo, on the metro', 'hey, on my way somewhere'];
+  else pool = fr ? ['allo', 'yo', 'salut', 'allo toi', 'yo quoi de neuf', 'allo, ça va?'] : yo ? ['yo', 'yo wsg', 'yo what\'s up', 'yooo', 'yo, wyd'] : ['hey', 'heyy', 'yo', 'hey what\'s up', 'hey, wyd'];
+  const fresh = pool.filter((p) => !recent.some((r) => r.trim().toLowerCase() === p.toLowerCase()));
+  const list = fresh.length ? fresh : pool;
+  return list[Math.floor(Math.random() * list.length)];
+}
 

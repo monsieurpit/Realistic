@@ -30,7 +30,7 @@ import type { EmotionDelta, Emotion, EmotionalState } from '../types.ts';
 import type { Weather } from '../tools/everyday.ts';
 import { LifeDb, type LifeEvent } from './db.ts';
 import { lastScene, nextScene, scenesBetween, sceneNow, type Scene } from './schedule.ts';
-import { ACTIVITIES, DRIFT, INCIDENTS, NEEDS, PLACES, START_GOALS, START_OBJECTS, activity, place, travelMinutes, type Activity, type Goal, type Needs } from './world.ts';
+import { ACTIVITIES, BEATS, BREAKS, DRIFT, INCIDENTS, NEEDS, PLACES, START_GOALS, START_OBJECTS, activity, chores, place, travelMinutes, type Activity, type Goal, type Needs } from './world.ts';
 
 export interface LifeState {
   place: string; activity: string; since: string; until: string;
@@ -274,6 +274,7 @@ export class Life {
     // the world may make something happen (seeded: the same scene, the same thing)
     const pool = (INCIDENTS[a.id] || []).filter((x) => !this.s.lived[x.text] || (sc.start.getTime() - Date.parse(this.s.lived[x.text])) / 864e5 > 10);
     if (pool.length && dice(sc.key + ':incident') < 0.3) { const x = pool[Math.floor(dice(sc.key + ':which') * pool.length)]; this.incident(sc, x, ev); said.push(x.text); }
+    this.beats(sc, a, to.id !== from.id ? travelMinutes(from.area, to.area) : 0, to.id);
     for (const g of this.s.goals) if (g.by && g.by.includes(a.id)) g.progress = round(Math.min(1, g.progress + 0.03));
     // a plan he made in a conversation, kept
     for (const pl of this.plans(sc.start)) if (pl.activity === a.id && pl.date === local(sc.start).date && !this.s.lived['plan:' + pl.text]) { this.s.lived['plan:' + pl.text] = sc.start.toISOString(); ev('plan', 'Did what I said I would: ' + pl.text.replace(/^./, (c) => c.toLowerCase())); }
@@ -285,6 +286,41 @@ export class Life {
     }
     this.prune();
     return said.join(' — ');
+  }
+
+  /** (4.5) the scene's few minutes of small actions: 3 to 5 of them (seeded), spread over its first ~5 minutes, a chore some
+   *  evenings at home, and the break between classes when it falls during this scene */
+  private beats(sc: Scene, a: Activity, travelMin: number, at: string): void {
+    const travelled = travelMin > 0;
+    const L = local(sc.start); const wd = new Date(L.date + 'T12:00:00Z').getUTCDay(); const min = L.h * 60 + L.min;
+    const pool = [...(travelled ? (BEATS.travel || []).slice(0, 3) : []), ...(BEATS[a.id] || [])];
+    if (!pool.length) return;
+    const order = pool.map((b, i) => ({ b, r: dice(sc.key + ':beat:' + i) })).sort((x, y) => x.r - y.r).map((x) => x.b);
+    const n = Math.min(order.length, 3 + Math.floor(dice(sc.key + ':beats') * 3));
+    const picked = travelled ? [...pool.slice(0, Math.min(2, pool.length)), ...order.filter((b) => !pool.slice(0, 2).includes(b))].slice(0, n) : order.slice(0, n);
+    if (at === 'home') { const c = chores(wd, min); if (c.length && dice(sc.key + ':chore') < 0.7) picked.push(c[Math.floor(dice(sc.key + ':which-chore') * c.length)]); }
+    const travelBeats = travelled ? picked.filter((b) => (BEATS.travel || []).includes(b)).length : 0;
+    picked.forEach((b, i) => {
+      const text = b.replace('{thought}', this.thought(sc, i));
+      // (on the way: spread over the trip; then what he does there, once he's arrived)
+      const off = i < travelBeats ? Math.round((i * travelMin * 60000) / Math.max(1, travelBeats)) : travelMin * 60000 + Math.round(((i - travelBeats) * 5 * 60000) / Math.max(1, picked.length - travelBeats));
+      this.db.event({ at: new Date(sc.start.getTime() + off).toISOString(), scene: sc.key, kind: 'beat', place: this.s.place, activity: a.id, text: text.charAt(0).toUpperCase() + text.slice(1) });
+    });
+    if (a.id === 'classes') for (const [b0, b1, kind] of BREAKS) if (kind === 'break' && b0 > min && b0 < min + 45) this.db.event({ at: new Date(sc.start.getTime() + (b0 - min) * 60000).toISOString(), scene: sc.key, kind: 'beat', place: this.s.place, activity: a.id, text: 'Break between classes (' + (b1 - b0) + ' min): the vending machine, his phone, a quick chat in the hallway' });
+  }
+  /** what's on his mind right now (seeded): Noémie most of all, a deadline, something that happened, a memory */
+  private thought(sc: Scene, i: number): string {
+    const now = sc.start; const opts: Array<[number, string]> = [];
+    const showDays = (Date.parse('2026-12-05T20:00:00Z') - now.getTime()) / 864e5;
+    opts.push([showDays > 0 && showDays < 30 ? 3.5 : 2, showDays > 0 && showDays < 30 ? 'Noémie, and her show on December 5 (is he actually going to talk to her this time?)' : 'Noémie (he still hasn\'t told her)']);
+    for (const g of this.s.goals) if (g.due && g.progress < 1 && g.id !== 'noemie_show') { const d = (Date.parse(g.due + 'T23:00:00Z') - now.getTime()) / 864e5; if (d > 0 && d < 21) opts.push([1.5, g.id === 'project' ? 'the web dev project due ' + g.due.slice(5).replace('-', '/') + ' (and Olivier doing nothing)' : g.id === 'finals' ? 'his finals, especially databases' : g.text]); }
+    const inc = this.db.events(new Date(now.getTime() - 12 * 3600e3).toISOString(), now.toISOString(), 200).filter((e) => e.kind === 'incident').pop();
+    if (inc) opts.push([1.2, inc.text.replace(/^./, (c) => c.toLowerCase())]);
+    const e = this.deps.feelings.state.emotions; if (e.loneliness > 0.4) opts.push([1, 'how long it\'s been since he really hung out with people']);
+    opts.push([0.8, 'Biscuit getting old']); opts.push([0.6, 'Grand-papa\'s green hat in his closet']); opts.push([0.7, 'Barça\'s next match']);
+    const total = opts.reduce((t, [w]) => t + w, 0); let r = dice(sc.key + ':thought:' + i) * total;
+    for (const [w, t] of opts) { r -= w; if (r <= 0) return t; }
+    return opts[0][1];
   }
 
   private incident(sc: Scene, x: { text: string; feel: EmotionDelta; importance: number; needs?: Partial<Needs>; people?: string[] }, ev: (k: string, t: string, d?: Record<string, unknown>) => number): void {
@@ -366,13 +402,14 @@ export class Life {
   }
 
   /** his situation right now, for his conversations: what he's doing, on his way somewhere, busy, worn out, what happened lately */
-  situation(now = new Date()): { doing: string; doingFr: string; place: string; activity: string; travelling: string | null; busy: 'class' | 'work' | 'asleep' | null; minutesIn: number; needs: Needs; earlier: Array<{ id: number; at: string; text: string }>; plansToday: string[] } | null {
+  situation(now = new Date()): { doing: string; doingFr: string; place: string; activity: string; beat: string | null; travelling: string | null; busy: 'class' | 'work' | 'asleep' | null; minutesIn: number; needs: Needs; earlier: Array<{ id: number; at: string; text: string }>; plansToday: string[] } | null {
     const n = this.now(now); if (!n) return null;
     const travelling = this.s.travelUntil && now.getTime() < Date.parse(this.s.travelUntil) ? (this.s.travelTo || 'somewhere') : null;
     const busy = n.activity === 'classes' ? 'class' : n.activity === 'shift' ? 'work' : n.activity === 'sleep' ? 'asleep' : null;
     const earlier = this.db.events(new Date(now.getTime() - 10 * 3600e3).toISOString(), now.toISOString(), 300).filter((e) => e.kind === 'incident' && Number((e.data || {}).importance || 0) >= 0.3).slice(-3).map((e) => ({ id: e.id || 0, at: e.at, text: e.text }));
     const today = local(now).date;
-    return { ...n, travelling, busy, minutesIn: Math.round((now.getTime() - Date.parse(this.s.since)) / 60000), earlier, plansToday: this.plans(now).filter((p) => p.date === today).map((p) => p.text) };
+    const beat = this.db.events(new Date(now.getTime() - 15 * 60000).toISOString(), now.toISOString(), 50).filter((e) => e.kind === 'beat').pop();
+    return { ...n, beat: beat ? beat.text : null, travelling, busy, minutesIn: Math.round((now.getTime() - Date.parse(this.s.since)) / 60000), earlier, plansToday: this.plans(now).filter((p) => p.date === today).map((p) => p.text) };
   }
 
   /* ---------- for the LIFE app (js/apps/life.js) ---------- */

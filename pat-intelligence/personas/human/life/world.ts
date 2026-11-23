@@ -62,7 +62,12 @@ export interface Activity {
 }
 
 const weekday = (wd: number): boolean => wd >= 1 && wd <= 5;
-const classTime = (wd: number, m: number, date: string): boolean => weekday(wd) && m >= 8 * 60 && m < 15 * 60 + 30 && !offSchool(date);
+/** his classes at Dawson (weekdays): 9:00–10:30, 10:45–12:15, lunch, 13:15–15:30 (a short break around 14:15); the metro ride
+ *  before the first one counts (from 8:00). Between them: a break, and lunch from 12:15 to 13:15. */
+export const PERIODS: Array<[number, number]> = [[9 * 60, 10 * 60 + 30], [10 * 60 + 45, 12 * 60 + 15], [13 * 60 + 15, 15 * 60 + 30]];
+export const BREAKS: Array<[number, number, 'break' | 'lunch']> = [[10 * 60 + 30, 10 * 60 + 45, 'break'], [12 * 60 + 15, 13 * 60 + 15, 'lunch'], [14 * 60 + 15, 14 * 60 + 25, 'break']];
+const classTime = (wd: number, m: number, date: string): boolean => weekday(wd) && !offSchool(date) && (m >= 8 * 60 && m < PERIODS[0][1] || PERIODS.slice(1).some(([a, b]) => m >= a - 10 && m < b));
+const lunchTime = (wd: number, m: number, date: string): boolean => weekday(wd) && !offSchool(date) && m >= 12 * 60 + 10 && m < 13 * 60 + 15;
 /** no regular class: holidays, and the exam period (December 8 to 20) */
 export function offSchool(date: string): boolean { const md = date.slice(5); return md >= '12-08' || md <= '01-12' || (md >= '05-20' && md <= '08-22') || md === '07-01' || md === '06-24'; }
 const shiftTime = (wd: number, m: number): boolean => (wd === 3 && m >= 17 * 60 && m < 21 * 60) || (wd === 6 && m >= 9 * 60 + 30 && m < 17 * 60);
@@ -74,6 +79,7 @@ export const ACTIVITIES: Activity[] = [
   { id: 'classes', doing: 'in class at Dawson', doingFr: "en cours à Dawson", past: 'Went to class at Dawson', places: ['dawson'], tags: ['learn', 'obligation'], needs: { energy: -0.04, fun: -0.03, social: 0.04 }, feel: { boredom: 0.04, curiosity: 0.03 }, when: classTime, laptop: true },
   { id: 'shift', doing: 'working at the shop', doingFr: "à la job à la shop", past: 'Worked a shift at Haddad Informatique', places: ['shop'], tags: ['work', 'obligation', 'social'], needs: { energy: -0.04, social: 0.05, fun: 0.01 }, feel: { confidence: 0.05, pride: 0.03 }, pay: 16.1, when: shiftTime },
   { id: 'get_ready', doing: 'getting ready for school (shower, clothes, Biscuit)', doingFr: "en train de te préparer pour l'école (douche, linge, Biscuit)", past: 'Got ready for school', places: ['home'], tags: ['chore'], needs: { energy: 0.02 }, feel: { fatigue: -0.03 }, when: (wd, m, date) => weekday(wd) && m >= 6 * 60 + 30 && m < 8 * 60 + 40 && !offSchool(date) },
+  { id: 'lunch_break', doing: 'on lunch break at Dawson (the cafeteria, or outside with classmates)', doingFr: "en pause dîner à Dawson (à la cafétéria ou dehors avec du monde de ta classe)", past: 'Had lunch at Dawson', places: ['dawson'], tags: ['food', 'social', 'rest'], needs: { hunger: 0.8, social: 0.15, fun: 0.06, energy: 0.03 }, feel: { happiness: 0.02, boredom: -0.03 }, cost: 9, when: lunchTime },
   { id: 'breakfast', doing: 'eating breakfast in the kitchen', doingFr: "en train de déjeuner dans la cuisine", past: 'Had breakfast at home', places: ['home'], tags: ['food'], needs: { hunger: 0.9 }, feel: { happiness: 0.02 }, when: (_wd, m) => m >= 6 * 60 && m < 11 * 60 },
   { id: 'eat_home', doing: 'eating something at home', doingFr: "en train de manger quelque chose à la maison", past: 'Ate at home', places: ['home'], tags: ['food'], needs: { hunger: 0.8 }, feel: {}, when: awakeHours },
   { id: 'family_supper', doing: 'having supper with your family', doingFr: "en train de souper avec ta famille", past: 'Had supper with the family', places: ['home'], tags: ['food', 'family', 'social'], needs: { hunger: 0.9, social: 0.25 }, feel: { affection: 0.05, happiness: 0.03 }, when: (_wd, m) => m >= 17 * 60 + 15 && m < 19 * 60 + 15, with: 'family' },
@@ -157,3 +163,42 @@ export const START_GOALS: Goal[] = [
   { id: 'noemie_show', text: 'go to Noémie\'s show in the Mile End, and maybe actually talk to her', due: '2026-12-05', progress: 0 },
   { id: 'internship', text: 'find an internship (a stage) for the winter', progress: 0.1 }
 ];
+
+/* ---------- (4.5) a scene is a few minutes of small actions, not one line: what he does in them, by activity ----------
+   The world picks 3 to 5 of these (seeded) and spreads them over the first ~5 minutes of the scene; {thought} is filled
+   with what's on his mind (Noémie, a deadline, something that happened, a memory). */
+export const BEATS: Record<string, string[]> = {
+  classes: ['listening to the teacher', 'taking notes on his laptop', 'zoning out, looking out the window at Atwater', 'whispering a joke to the guy next to him', 'checking his phone under the desk', 'trying to follow a slide full of SQL', 'thinking about {thought}'],
+  lunch_break: ['in line at the cafeteria', 'eating a sandwich on the stairs', 'laughing at a TikTok with two guys from his class', 'texting the group chat', 'thinking about {thought}'],
+  shift: ['opening a dusty laptop', 'running a diagnostic on a PC', 'helping a customer pick a charger', 'Karim asking him to check a hard drive', 'labelling repaired laptops', 'thinking about {thought}'],
+  get_ready: ['in the shower', 'putting on a hoodie', 'feeding Biscuit', 'grabbing his bag and his OPUS card', 'eating a granola bar standing up'],
+  breakfast: ['eating cereal', 'scrolling on his phone at the table', 'his mom asking about his project'],
+  eat_home: ['heating up leftovers', 'eating in front of his phone', 'putting his plate in the sink'],
+  family_supper: ['setting the table', 'eating his mom\'s pâté chinois', 'his dad talking about a job site', 'Chloé stealing the last piece', 'doing the dishes after supper'],
+  poutine: ['ordering a large poutine at the counter', 'eating it way too fast', 'burning his tongue on the gravy'],
+  coffee: ['in line at Tim\'s', 'drinking an Iced Capp on the way'],
+  dep_run: ['picking ketchup chips', 'paying at the counter', 'walking back with the bag'],
+  study: ['reading his notes', 'redoing an exercise', 'getting distracted by his phone', 'back to the notes', 'thinking about {thought}'],
+  project: ['writing the booking page code', 'debugging an error', 'pushing to GitHub', 'messaging Priya about the database', 'thinking about {thought}'],
+  code: ['adding a command to Biscuit Bot', 'testing the bot in the group chat', 'reading Stack Overflow'],
+  rocket_league: ['queueing ranked with Jay', 'missing an open net', 'Jay yelling in the mic', 'winning in overtime'],
+  youtube: ['watching a PC build video', 'watching Barça highlights', 'falling into a rabbit hole of videos'],
+  netflix: ['picking something to watch', 'Biscuit snoring on the couch', 'watching an episode', 'thinking about {thought}'],
+  walk_biscuit: ['putting Biscuit\'s leash on', 'Biscuit sniffing every pole on the street', 'picking up after Biscuit', 'walking slowly back home'],
+  park_walk: ['walking along the river', 'sitting on a bench for a minute', 'thinking about {thought}'],
+  read: ['reading a book at the library', 'looking at the new arrivals'],
+  hang_jay: ['on Jay\'s couch', 'eating chips', 'arguing about Messi vs Ronaldo', 'playing FC on Jay\'s PS5'],
+  text_friends: ['texting the group chat', 'sending a meme', 'reading old messages'],
+  scroll: ['scrolling TikTok in bed', 'thinking about {thought}', 'setting his alarm'],
+  nap: ['lying on his bed', 'falling asleep'],
+  travel: ['walking to the metro', 'waiting on the platform', 'scrolling on the metro', 'walking the last block']
+};
+/** chores the world adds at home on some evenings (garbage night in Verdun is Monday and Thursday) */
+export function chores(wd: number, min: number): string[] {
+  const out: string[] = [];
+  if ((wd === 1 || wd === 4) && min >= 19 * 60 && min < 22 * 60) out.push('taking out the trash (garbage night)');
+  if (min >= 19 * 60 + 15 && min < 20 * 60 + 30) out.push('doing the dishes');
+  if (wd === 0 && min >= 14 * 60 && min < 17 * 60) out.push('folding his laundry');
+  return out;
+}
+
