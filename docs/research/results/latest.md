@@ -1,6 +1,6 @@
 # Félix: experiment results
 
-Ran 2026-11-23T23:22:53.381Z on commit `5971ac9` (v22.23.5, 25691 ms). Reproducible: fresh seed self, fixed times, no model. Numbers in `latest.json`.
+Ran 2026-11-23T23:29:34.589Z on commit `daaa344` (v22.23.5, 81846 ms). Reproducible: fresh seed self, fixed times, no model. Numbers in `latest.json`.
 
 ## A. With no messages for days, does his cognitive state persist, change meaningfully, stay idle when nothing happens, and survive a restart?
 
@@ -69,7 +69,7 @@ Ran 2026-11-23T23:22:53.381Z on commit `5971ac9` (v22.23.5, 25691 ms). Reproduci
 
 **Setup:** (a) The same ambiguous message taken in at a glance (one feedforward pass) by two identical Félix; one has an idle moment every 10 minutes for 3 hours, the other none. (b) 18 idle moments with nothing unresolved. (c) 10 simulated days and nights: consolidation while he sleeps.
 
-**Result:** supported. (a) Thinking about it later moved his reading -0.2 → -0.2 → 0.07 → 0.31 (confidence 0.5) vs -0.2 (0.35) without; 1 of 18 idle moments did work (17 found nothing worth revisiting), 2.3 ms in all. (b) With nothing unresolved: 0 cycles. (c) 9 day gists, each linked to its episodes and marked as his summary; learned preferences: "I don't enjoy eating a poutine at Chez Gaby as much as I think I will".
+**Result:** supported. (a) Thinking about it later moved his reading -0.2 → -0.2 → 0.07 → 0.31 (confidence 0.5) vs -0.2 (0.35) without; 1 of 18 idle moments did work (17 found nothing worth revisiting), 2.7 ms in all. (b) With nothing unresolved: 0 cycles. (c) 9 day gists, each linked to its episodes and marked as his summary; learned preferences: "I don't enjoy eating a poutine at Chez Gaby as much as I think I will".
 
 **What this does not show:**
 - What counts as "unresolved" is a fixed list (unsettled readings, near deadlines, the show): a richer system would find its own open questions.
@@ -86,3 +86,33 @@ Ran 2026-11-23T23:22:53.381Z on commit `5971ac9` (v22.23.5, 25691 ms). Reproduci
 - The characters are rule-based agents with schedules and a mood, not minds: they decide, but there's nothing it is like to be Jay here. They exist so Félix faces information he doesn't have.
 - Learning per weekday is the simplest context; real social prediction uses far richer cues.
 - Embodiment is simulated (needs, place, travel, what he's doing gates what he perceives). Enactive theories hold that a real body in a real world matters; this tests the functional part only.
+
+## G. Do his memories stay coherent across days, restarts and corrections — what matters persists, little things fade, and how he knows each thing is kept honest?
+
+**Setup:** 9 simulated days with two restarts (after days 3 and 6). Day 1: someone tells him a fact (their driving test Friday) and he promises to ask about it. Day 9: the fact is corrected (the test moved). Then: is the promise there, does recall return the corrected fact, did small memories fade, is provenance intact.
+
+**Result:** supported. Restarts: after day 3, after day 6. Promise kept: true. The old fact is superseded; recall for "how did your driving test go" returns: "I promised Patrick I'd ask how his driving test went". 76 of 85 small daily memories faded; 8 day gists. Provenance checks: everyMemoryHasProvenance ✓, dreamsMarked ✓, noPredictionsAsEvents ✓, inferencesUnsure ✓, gistsLinked ✓.
+
+**What this does not show:**
+- Continuity of storage is necessary, not sufficient: a database is continuous too. What matters is that the right things persist for the right reasons (importance, promises) and that corrections propagate — which is what is checked.
+- Conversations were not run through the model here; the memories they would create were added directly.
+
+## H. Which of his behaviours actually depend on which part of his mind? (each part switched off in turn, 14 days)
+
+**Setup:** 14 simulated days per configuration, 3 replications (start weeks), rules only: the full architecture; the core off, feedforward, without broadcast; each of the 8 processors removed; no learning; no self-awareness. A metric "depends" on a part when removing it moves the metric the same way in all 3 replications, by at least 25% and 2 on average (0.05 for valence and confidence).
+
+**Result:** supported. core off: surprisesWon ↓, memoriesRecalled ↓, distracted ↓, valence ↓ · feedforward: insights ↑, surprisesWon ↓, memoriesRecalled ↓, valence ↓ · no broadcast (local): insights ↑, surprisesWon ↓, memoriesRecalled ↓, distracted ↓, valence ↓ · − attention: nothing measurable · − interpretation: memoriesRecalled ↓, valence ↓ · − emotion: memoriesRecalled ↑, valence ↓ · − memory: memoriesRecalled ↓, valence ↓ · − motivation: memoriesRecalled ↓, valence ↓ · − planning: nothing measurable · − monitor: distracted ↓ · − self: nothing measurable · no learning: surprisesWon ↑ · no self-awareness: nothing measurable
+
+**What this does not show:**
+- Two weeks per replication: a difference can still be the world taking another path after one small change (sensitivity). Consistency over 3 replications filters most of that, not all.
+- Parts with no measurable effect here may matter in conversations (not simulated) or over longer spans.
+
+## I. Can much simpler systems reproduce the results — and where does the architecture make a different, testable prediction?
+
+**Setup:** I1: the reading of "Noémie left his message on read" by a 3-line script (face value, mood, anxiety, the best matching memory) vs his core, on a calm moment and on a busy one (four loud things at once). I2: the self-model accuracy of his own noticing vs a script that corrects every gap once a week (21 days). I3: greetings.
+
+**Result:** supported. I1: on a calm moment the script gets 0.27 and his core 0.31 — the same, so the final number is no evidence of anything a script can't do. On a busy moment the script still says 0.27 but his core never processed the message at all: it lost the competition for his workspace to louder things four times, and is still waiting (pending). That is a prediction specific to a limited-capacity workspace (busy people reappraise less), testable and absent from the script. I2: a weekly correction script ends at 0.132 mean gap vs 0.152 for his own noticing — the script is as good or better: the self-model's accuracy is not what makes it interesting; WHEN he notices (and that he mostly doesn't when busy) is. I3: greetings come from a fixed pool — "human-like" quick replies are evidence of nothing.
+
+**What this does not show:**
+- A script was written to match the core on purpose: "reproducible by a script" is the expected result for any single number. The informative part is where they diverge, and that the divergence follows from an architectural property (limited capacity).
+- No language-model-only baseline was run (prompting the model to "be Félix and say how he'd take it"): it would cost model time and its answers are not measurements of state; a later study could compare its stated feelings with the core's.

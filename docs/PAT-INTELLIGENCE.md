@@ -868,3 +868,8 @@ consolidates into a gist. Notes: [research/PHASE-5-AUTONOMY.md](research/PHASE-5
 `life/npcs.ts`: Jay, Noémie and Amira have weeks, moods and decisions of their own; Félix learns their patterns, reads
 ambiguous silences, revises when told, and perceives messages only when he can look at his phone. Notes:
 [research/PHASE-6-SOCIAL.md](research/PHASE-6-SOCIAL.md).
+
+### Evaluation (4.5 beta 14, research Phase 7)
+
+Ablations (H), alternative explanations (I), memory continuity (G), and a results history per commit. Notes:
+[research/PHASE-7-EVALUATION.md](research/PHASE-7-EVALUATION.md).

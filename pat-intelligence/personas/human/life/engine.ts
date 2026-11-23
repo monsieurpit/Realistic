@@ -60,7 +60,7 @@ export interface LifeState {
   talks?: Record<string, string>;
 }
 export interface Option { act: Activity; place: string; travel: number; score: number; why: string[] }
-interface Deps { feelings: FeelingsStore; store: MemoryStore; chat: () => Model; weather: () => Weather | null; coreMode?: CoreMode; /** (experiments) false: gaps in his self-model never reach his workspace */ selfAware?: boolean; /** (experiments) false: he never updates his predictions */ learn?: boolean }
+interface Deps { feelings: FeelingsStore; store: MemoryStore; chat: () => Model; weather: () => Weather | null; coreMode?: CoreMode; /** (experiments) false: gaps in his self-model never reach his workspace */ selfAware?: boolean; /** (experiments) false: he never updates his predictions */ learn?: boolean; /** (experiments) processors of his core switched off */ disabled?: string[] }
 
 const clamp = (n: number): number => (n < 0 ? 0 : n > 1 ? 1 : n);
 const round = (n: number): number => Math.round(n * 100) / 100;
@@ -102,7 +102,7 @@ export class Life {
     this.self = new SelfModel(this.db.get<SelfState | null>('self', null));
     this.npcs = new Npcs(this.db.get<NpcsState | null>('npcs', null));
     this.predictor = new Predictor(this.db.get<PredictState | null>('predict', null)); if (deps.learn === false) this.predictor.learn = false;
-    this.core = new Core(this.db.get<CoreState | null>('core', null), { feelings: deps.feelings, store: deps.store, mind: () => this.mind, self: () => this.self, mode: deps.coreMode, trace: (t) => this.db.cycle(t) });
+    this.core = new Core(this.db.get<CoreState | null>('core', null), { feelings: deps.feelings, store: deps.store, mind: () => this.mind, self: () => this.self, mode: deps.coreMode, disabled: deps.disabled, trace: (t) => this.db.cycle(t) });
     if (!this.mind.s.lastDay && local(now).h >= 5) { this.mind.newDay(local(now).date, now, this.deps.store); this.db.set('mind', this.mind.s); } // (a new mind: today's already started)
   }
   get state(): LifeState { return this.s; }

@@ -1,7 +1,7 @@
 [
   {
     "version": "4.5.0",
-    "beta": 13,
+    "beta": 14,
     "date": "2026-11-23",
     "title": {
       "en": "PatOS 4.5: Meet Félix",
@@ -32,7 +32,8 @@
         "Félix wakes up neutral: yesterday's mood mostly stays in yesterday (bad days linger a little more than good ones, like for people), and a short night makes a crankier morning. He also has a picture of himself that can be wrong (\"I stick to my training\"), and sometimes realizes it",
         "Félix expects things and learns when they don't happen: how long the metro takes, how fun something will really be (he starts out too optimistic, like everyone), how long homework takes. A big surprise sticks with him for a moment",
         "Between scenes, Félix keeps thinking about what's unresolved (something he read too fast, homework due tomorrow) and only then; while he sleeps, his day becomes one memory",
-        "The people in Félix's life have lives of their own: Jay has shifts and says no sometimes (Félix learns when he's usually free), Noémie answers when she can and tells him why later, and messages reach Félix only when he can look at his phone"
+        "The people in Félix's life have lives of their own: Jay has shifts and says no sometimes (Félix learns when he's usually free), Noémie answers when she can and tells him why later, and messages reach Félix only when he can look at his phone",
+        "Félix's research platform can now test itself: each part of his mind switched off in turn, simple scripts that try to fake the results, and memory checks across restarts"
       ],
       "fr": [
         "Pat Intelligence a un deuxième personnage : Félix (Réglages › Pat Intelligence › Personnage), 19 ans, de Verdun, avec sa vie, ses souvenirs et ses émotions. Il texte comme une vraie personne, en anglais ou en français québécois, et se souvient de ce dont vous parlez. Pat, l’assistant, ne change pas",
@@ -58,7 +59,8 @@
         "Félix se réveille neutre : l’humeur d’hier reste surtout dans hier (une mauvaise journée traîne un peu plus qu’une bonne, comme pour le monde), pis une courte nuit donne un matin plus marabout. Il a aussi une image de lui-même qui peut être fausse (« je suis constant avec mon entraînement »), pis des fois il s’en rend compte",
         "Félix s’attend à des affaires pis il apprend quand ça arrive pas : combien de temps prend le métro, à quel point quelque chose va vraiment être le fun (au début il est trop optimiste, comme tout le monde), combien de temps prennent ses devoirs. Une grosse surprise lui reste dans la tête un bout",
         "Entre ses scènes, Félix repense à ce qui est pas réglé (quelque chose qu’il a lu trop vite, un devoir pour demain), pis seulement là; pendant qu’il dort, sa journée devient un seul souvenir",
-        "Le monde dans la vie de Félix a sa propre vie : Jay a des shifts pis dit non des fois (Félix apprend quand il est libre d’habitude), Noémie répond quand elle peut pis lui dit pourquoi après, pis les messages rejoignent Félix seulement quand il peut regarder son cell"
+        "Le monde dans la vie de Félix a sa propre vie : Jay a des shifts pis dit non des fois (Félix apprend quand il est libre d’habitude), Noémie répond quand elle peut pis lui dit pourquoi après, pis les messages rejoignent Félix seulement quand il peut regarder son cell",
+        "La plateforme de recherche de Félix peut maintenant se tester elle-même : chaque partie de sa tête désactivée à tour de rôle, des scripts simples qui essaient d’imiter les résultats, pis des vérifications de sa mémoire à travers les redémarrages"
       ]
     }
   },

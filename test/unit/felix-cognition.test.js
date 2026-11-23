@@ -135,3 +135,11 @@ test('Experiment S: other people decide for themselves; he learns their patterns
   const { experimentS } = await import(path.join(C, 'experiments.ts'));
   const r = await experimentS(); assert.ok(r.supports, r.reading);
 });
+test('Experiment G: memory continuity across restarts and corrections; provenance stays honest', { timeout: 120000 }, async () => {
+  const { experimentG } = await import(path.join(C, 'evaluation.ts'));
+  const r = await experimentG(); assert.ok(r.supports, r.reading);
+});
+test('Experiment I: a script matches the core when calm, and the workspace predicts something the script can\'t (busy → no reappraisal)', { timeout: 120000 }, async () => {
+  const { experimentI } = await import(path.join(C, 'evaluation.ts'));
+  const r = await experimentI(); assert.ok(r.supports, r.reading);
+});

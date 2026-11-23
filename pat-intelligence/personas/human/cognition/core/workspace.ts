@@ -34,7 +34,7 @@ const r2 = (n: number): number => Math.round(n * 100) / 100;
 
 export function newCore(): CoreState { return { v: 1, bias: {}, pending: [], plan: {}, readings: {}, lastCycleAt: null, cycles: 0, seq: 0 }; }
 
-export interface CoreDeps { feelings: FeelingsStore; store: MemoryStore; mind: () => Mind; self?: () => SelfModel | null; trace?: (t: CycleTrace) => void; mode?: CoreMode }
+export interface CoreDeps { feelings: FeelingsStore; store: MemoryStore; mind: () => Mind; self?: () => SelfModel | null; trace?: (t: CycleTrace) => void; mode?: CoreMode; /** (experiments, ablation) processors switched off */ disabled?: string[] }
 
 export class Core {
   s: CoreState;
@@ -94,7 +94,7 @@ export class Core {
         const win = scored[0].c; cands = cands.filter((c) => c !== win);
         // broadcast: every processor, the same state
         const x = ctx(); const rs: Reaction[] = [];
-        for (const p of PROCESSORS) { const r = p.react(win, x); if (r) { rs.push(r); (availability[win.id] || (availability[win.id] = [])).push(r.by); } }
+        for (const p of this.active()) { const r = p.react(win, x); if (r) { rs.push(r); (availability[win.id] || (availability[win.id] = [])).push(r.by); } }
         let delta = 0; const fresh: Content[] = [];
         for (const r of rs) delta += this.apply(r, now, mind, flags, fresh);
         cands.push(...fresh);
@@ -113,7 +113,8 @@ export class Core {
     return trace;
   }
 
-  private targets(c: Content, mode: CoreMode): Processor[] { if (mode !== 'local') return PROCESSORS; const h = HOME[c.kind]; return PROCESSORS.filter((p) => p.name === h); }
+  private active(): Processor[] { const off = this.deps.disabled || []; return off.length ? PROCESSORS.filter((p) => !off.includes(p.name)) : PROCESSORS; }
+  private targets(c: Content, mode: CoreMode): Processor[] { if (mode !== 'local') return this.active(); const h = HOME[c.kind]; return this.active().filter((p) => p.name === h); }
   private score(c: Content): number { return c.strength * (1 + (this.s.bias[c.topic] || 0)) + Math.abs(c.valence || 0) * 0.15 + (c.kind === 'thought' ? 0 : 0.02); }
 
   /** a reaction changes his state; returns how much it moved */
