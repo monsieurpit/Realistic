@@ -57,6 +57,11 @@ export const interpretation: Processor = {
       const text = describe(c.text, v);
       return { by: 'interpretation', interpretation: { ref: c.id, valence: v, confidence: 0.35, text }, candidates: [reading(x, c, v, 0.35, text)], note: 'first reading of "' + c.text.slice(0, 40) + '": ' + v };
     }
+    // (Phase 6) what he's told explains something he was reading: the reading settles on what's now known
+    if (c.kind === 'social' && c.provenance === 'reported' && c.ref && x.core.readings[c.ref]) {
+      const r = x.core.readings[c.ref]; const v = r2(clamp((c.valence || 0) * 0.8 + r.valence * 0.2));
+      return { by: 'interpretation', interpretation: { ref: c.ref, valence: v, confidence: 0.9, text: describe(r.about, v) }, candidates: [reading(x, { ...c, id: c.ref, text: r.about }, v, 0.9, describe(r.about, v))], note: 'now he knows why: the reading goes ' + r.valence + ' → ' + v };
+    }
     if (c.kind === 'memory') {
       // a memory on the same topic as something he's still reading: the reading moves toward what the memory suggests
       const open = Object.entries(x.core.readings).find(([, r]) => r.topic === c.topic && x.now.getTime() - Date.parse(r.at) < 6 * 3600e3);

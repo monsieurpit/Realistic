@@ -18,6 +18,7 @@ import { MemoryStore } from '../../memory/store.ts';
 import { Mind } from '../../life/mind.ts';
 import { Life } from '../../life/engine.ts';
 import { Core } from './workspace.ts';
+import { Npcs } from '../../life/npcs.ts';
 import type { CoreMode, CycleTrace } from './types.ts';
 
 export interface Result { id: string; question: string; setup: string; data: Record<string, unknown>; supports: boolean; reading: string; limits: string[] }
@@ -244,4 +245,35 @@ export async function experimentN(): Promise<Result> {
   };
 }
 
-export async function runAll(): Promise<Result[]> { return [await experimentA(), experimentC(), experimentD(), await experimentE(), await experimentF(), experimentM(), await experimentN()]; }
+/* ---------- S: a social world with its own minds; perception that depends on action ---------- */
+export async function experimentS(days = 28): Promise<Result> {
+  const live = async (learn: boolean) => {
+    const dir = tmp('s-' + learn); const life = new Life(dir, { feelings: new FeelingsStore(dir), store: new MemoryStore(dir), chat: () => { throw new Error('no model'); }, weather: () => null, learn });
+    life.state.lastSceneAt = '2026-11-02T05:00:00Z'; life.state.updatedAt = '2026-11-02T05:00:00Z';
+    for (let d = 0; d < days; d++) await life.run(new Date(Date.parse('2026-11-03T05:10:00Z') + d * 864e5), false);
+    const evs = life.db.events('2026-11-02T05:00:00Z', new Date(Date.parse('2026-11-03T05:10:00Z') + days * 864e5).toISOString(), 80000);
+    const mid = Date.parse('2026-11-03T05:00:00Z') + (days / 2) * 864e5;
+    const asks = evs.filter((e) => e.kind === 'social' && /^Texted Jay/.test(e.text)); const no = (late: boolean): number => asks.filter((e) => (Date.parse(e.at) >= mid) === late).length;
+    const delays = evs.filter((e) => e.kind === 'social' && e.data && typeof (e.data as { delayMin?: number }).delayMin === 'number').map((e) => (e.data as { delayMin: number }).delayMin);
+    const out = { jayRefusals: { early: no(false), late: no(true) }, jayModel: Object.fromEntries(Object.entries(life.predictor.s.models).filter(([k]) => k.startsWith('social:jay-free:')).map(([k, m]) => [['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][Number(k.slice(-1))], { expects: m.mean, n: m.n }])),
+      noemie: life.npcs.s.inferences, seenLate: delays.filter((d) => d >= 30).length, messages: delays.length, maxDelayMin: delays.length ? Math.max(...delays) : 0 };
+    life.close(); return out;
+  };
+  const L = await live(true), N = await live(false);
+  // her side of the show: the same Félix, Noémie on a good night vs a bad one
+  // (her side, over 20 different nights: how often the same Félix gets the conversation, her on a good vs a bad night)
+  const her = (mood: number): Record<string, number> => { const c: Record<string, number> = {}; for (let i = 0; i < 20; i++) { const at = new Date(NOW.getTime() + i * 864e5); const n = new Npcs(null); n.s.people.noemie.mood = mood; const m = new Mind(null); m.s.show = { expectation: 'talk' }; m.showOutcome(at, 0.9, n.noemieAfterShow(at).open); const o = m.s.show!.outcome || '?'; c[o] = (c[o] || 0) + 1; } return c; };
+  const good = her(0.95), bad = her(0.05);
+  const fewerRefusals = L.jayRefusals.late < L.jayRefusals.early || L.jayRefusals.late < N.jayRefusals.late;
+  const corrected = L.noemie.length > 0 && L.noemie.every((i) => i.after !== null && Math.abs((i.after as number) - i.truth) < Math.abs(i.before - i.truth));
+  return {
+    id: 'S', question: 'With other people deciding for themselves, does Félix act on incomplete information, learn their patterns, revise what he believed when he learns more, and depend on them for outcomes?',
+    setup: days + ' simulated days. Jay decides whether he\'s free (his shifts, his mood, how close they are); Noémie answers when she can (rehearsal, class, café) and tells him why later; messages reach Félix only when he isn\'t in class, at work or asleep. Learning vs no learning. Then Noémie\'s show with the same confident Félix and her on a good vs bad night.',
+    data: { learning: L, noLearning: N, show: { herGoodNight: good, herBadNight: bad } },
+    supports: fewerRefusals && corrected && (good.talked || 0) > (bad.talked || 0) + 4 && L.seenLate > 0,
+    reading: 'Jay said no ' + L.jayRefusals.early + ' times in the first half, ' + L.jayRefusals.late + ' in the second (without learning: ' + N.jayRefusals.late + '); what Félix learned: ' + Object.entries(L.jayModel).map(([d, m]) => d + ' ' + (m as { expects: number }).expects).join(', ') + '. Noémie\'s late replies: ' + L.noemie.map((i) => i.before + ' → ' + i.after + ' (truth ' + i.truth + ')').join('; ') + ' — each time, what she told him moved his reading toward what was true. ' + L.seenLate + ' of ' + L.messages + ' messages reached him 30+ minutes after they arrived (he was in class, at work or asleep; max ' + L.maxDelayMin + ' min). The same confident Félix at her show, over 20 nights: ' + JSON.stringify(good) + ' when she is in a good mood, ' + JSON.stringify(bad) + ' when she is not.',
+    limits: ['The characters are rule-based agents with schedules and a mood, not minds: they decide, but there\'s nothing it is like to be Jay here. They exist so Félix faces information he doesn\'t have.', 'Learning per weekday is the simplest context; real social prediction uses far richer cues.', 'Embodiment is simulated (needs, place, travel, what he\'s doing gates what he perceives). Enactive theories hold that a real body in a real world matters; this tests the functional part only.']
+  };
+}
+
+export async function runAll(): Promise<Result[]> { return [await experimentA(), experimentC(), experimentD(), await experimentE(), await experimentF(), experimentM(), await experimentN(), await experimentS()]; }

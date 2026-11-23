@@ -35,6 +35,7 @@ import { Core, topicOf } from '../cognition/core/workspace.ts';
 import { SelfModel, gapContent, type SelfState } from '../cognition/self.ts';
 import { Predictor, type PredictState } from '../cognition/predict.ts';
 import { unresolved, consolidate, IDLE_EVERY_MIN } from '../cognition/autonomy.ts';
+import { Npcs, type NpcsState } from './npcs.ts';
 import type { Content, CoreMode, CoreState, CycleTrace } from '../cognition/core/types.ts';
 import { lastScene, nextScene, scenesBetween, sceneNow, type Scene } from './schedule.ts';
 import { ACTIVITIES, BEATS, BREAKS, DRIFT, INCIDENTS, NEEDS, PLACES, START_GOALS, START_OBJECTS, activity, chores, place, travelMinutes, type Activity, type Goal, type Needs } from './world.ts';
@@ -80,6 +81,8 @@ export class Life {
   readonly self: SelfModel;
   /** (research, Phase 4) what he expects, and what he learns when it doesn't happen (cognition/predict.ts) */
   readonly predictor: Predictor;
+  /** (research, Phase 6) the other people in his world, with lives and decisions of their own (life/npcs.ts) */
+  readonly npcs: Npcs;
   /** what reached him during the scene being lived (processed together at its end) */
   private seen: Content[] = [];
   /** the last cycle (tests and the research view read it) */
@@ -97,12 +100,13 @@ export class Life {
     if (!this.db.objects().length) for (const o of START_OBJECTS) this.db.putObject(o);
     this.mind = new Mind(this.db.get<MindState | null>('mind', null));
     this.self = new SelfModel(this.db.get<SelfState | null>('self', null));
+    this.npcs = new Npcs(this.db.get<NpcsState | null>('npcs', null));
     this.predictor = new Predictor(this.db.get<PredictState | null>('predict', null)); if (deps.learn === false) this.predictor.learn = false;
     this.core = new Core(this.db.get<CoreState | null>('core', null), { feelings: deps.feelings, store: deps.store, mind: () => this.mind, self: () => this.self, mode: deps.coreMode, trace: (t) => this.db.cycle(t) });
     if (!this.mind.s.lastDay && local(now).h >= 5) { this.mind.newDay(local(now).date, now, this.deps.store); this.db.set('mind', this.mind.s); } // (a new mind: today's already started)
   }
   get state(): LifeState { return this.s; }
-  private save(): void { this.db.set('state', this.s); this.db.set('mind', this.mind.s); this.db.set('core', this.core.s); this.db.set('self', this.self.s); this.db.set('predict', this.predictor.s); }
+  private save(): void { this.db.set('state', this.s); this.db.set('mind', this.mind.s); this.db.set('core', this.core.s); this.db.set('self', this.self.s); this.db.set('predict', this.predictor.s); this.db.set('npcs', this.npcs.s); }
   saveMind(): void { this.db.set('mind', this.mind.s); }
   private laptopAt(): string { return (this.db.objects().find((o) => o.id === 'laptop') || { location: 'home' }).location; }
 
@@ -167,6 +171,8 @@ export class Life {
       if (a.id === 'family_supper') sc += 0.9;
       if (a.id === 'sleep') { const night = min >= 23 * 60 || min < 7 * 60; sc += night ? (1 - n.energy) * 2 + (min < 7 * 60 ? 2 : 0.6) : -1.2; if (night) why.push('it\'s late'); }
       if (a.id === 'scroll' && (min >= 23 * 60 + 30 || min < 60)) sc += 0.3;
+      if (a.id === 'workout' && n.energy < 0.15) continue; // (Phase 6: his body can't — the world refuses it)
+      if (a.with === 'jay') { const pj = this.predictor.expect('social:jay-free:' + wd, 0.8); sc += (pj - 0.8) * 1.5; } // (what he's learned about when Jay's free)
       // his goals: deadlines get closer
       for (const g of this.s.goals) if (g.by && g.by.includes(a.id) && g.due) { const days = (Date.parse(g.due + 'T23:00:00Z') - now.getTime()) / 864e5; const u = clamp((14 - days) / 14) * 0.9 * (1 - g.progress); if (u > 0.05) { sc += u; why.push(g.id === 'project' ? 'the project deadline' : 'finals'); } }
       // his personality: what he loves
@@ -205,12 +211,13 @@ export class Life {
     const at = t.toISOString(); const ev = (kind: string, text: string, data?: Record<string, unknown>): number => this.db.event({ at, scene: sc.key, kind, place: this.s.place, activity: this.s.activity, text, data });
     ev('scene', (sc.night ? 'Night scene ' : 'Scene ') + sc.key.slice(11), { needs: this.s.needs, by: useModel ? 'model' : 'rules' });
     this.seen = [];
-    if (!sc.night) { this.mindScene(sc, ev); this.feelBody(sc); }
+    if (!sc.night) { this.mindScene(sc, ev); this.feelBody(sc); this.inbox(sc, ev); }
     let summary = '';
     if (sc.night && this.s.activity === 'sleep') summary = await this.night(sc, useModel, ev);
     else summary = await this.decide(sc, useModel, ev);
     // (research) what reached him in this scene goes through his cognitive core: competition, broadcast, recurrence
     if (this.seen.length || this.core.s.pending.length) { this.lastCycle = this.core.cycle(sc.start, this.seen, { scene: sc.key, activity: this.s.activity }) || this.lastCycle; }
+    for (const i of this.npcs.s.inferences) if (i.after === null && this.core.s.readings[i.ref]) i.after = this.core.s.readings[i.ref].valence; // (his reading once he knew why)
     this.seen = [];
     this.s.lastScene = sc.key; this.s.lastSceneAt = at; this.s.until = nextScene(new Date(t.getTime() + 60000)).start.toISOString();
     this.save();
@@ -288,6 +295,17 @@ export class Life {
         note = 'impulse: meant ' + chosen.act.id + ', ended up ' + alt.act.id; chosen = alt;
       }
     }
+    // (Phase 6) plans with Jay need Jay: he decides for himself (and Félix learns when Jay tends to be free)
+    if (chosen.act.with === 'jay' && this.s.activity !== chosen.act.id) {
+      const ans = this.npcs.jayAnswers(sc.start); const wd = new Date(local(sc.start).date + 'T12:00:00Z').getUTCDay();
+      this.predictor.resolve('social:jay-free:' + wd, ans.yes ? 1 : 0, sc.start, undefined, 0.8);
+      if (!ans.yes) {
+        ev('social', 'Texted Jay to ' + (chosen.act.id === 'rocket_league' ? 'play' : 'hang out') + ': ' + ans.why, { npc: 'jay', yes: false });
+        this.seen.push(this.core.percept({ at: sc.start, kind: 'social', topic: 'friends', text: ans.why, textFr: ans.whyFr, provenance: 'reported', confidence: 1, strength: 0.35, valence: -0.2, people: ['jay'] }));
+        const alt = opts.find((o) => o.act.with !== 'jay' && !o.act.tags.includes('obligation') && o.act.id !== 'sleep');
+        if (alt) { note = 'Jay said no (' + ans.why + '): ' + alt.act.id; chosen = alt; }
+      } else this.npcs.together('jay', sc.start, chosen.act.id);
+    }
     this.db.action({ at: sc.start.toISOString(), scene: sc.key, options: top.map((o) => ({ id: o.act.id, score: o.score })), chosen: chosen.act.id, by, thought, valid: !note.startsWith('refused') && !note.startsWith('the model gave'), note });
     return this.execute(sc, chosen, thought, ev);
   }
@@ -352,6 +370,7 @@ export class Life {
     const pool = (INCIDENTS[a.id] || []).filter((x) => !this.s.lived[x.text] || (sc.start.getTime() - Date.parse(this.s.lived[x.text])) / 864e5 > 10);
     if (pool.length && dice(sc.key + ':incident') < 0.3) { const x = pool[Math.floor(dice(sc.key + ':which') * pool.length)]; this.incident(sc, x, ev); said.push(x.text); }
     this.beats(sc, a, to.id !== from.id ? travelMinutes(from.area, to.area) : 0, to.id);
+    if (['text_friends', 'scroll', 'youtube'].includes(a.id)) this.textNoemie(sc, ev); // (he texts her from wherever he is on his phone)
     // (Phase 4) how good it actually was, against how good he expected it to be (fun and social things)
     if (!continuing && (a.tags.includes('fun') || a.tags.includes('social'))) {
       const inc = this.seen.filter((c) => c.kind === 'event' || c.kind === 'social').reduce((x, c) => x + (c.valence || 0), 0);
@@ -361,7 +380,7 @@ export class Life {
       if (pe && pe.surprise >= 1.5) this.seen.push(this.core.percept({ at: sc.start, kind: 'expectation', topic: topicOf(a.past), text: pe.error < 0 ? a.past + ': not as good as he thought it would be' : a.past + ': better than he expected', textFr: pe.error < 0 ? 'Moins le fun que prévu : ' + (a.doingFr || a.doing) : 'Mieux que prévu : ' + (a.doingFr || a.doing), provenance: 'observed', confidence: 1, strength: 0.25 + Math.min(0.4, pe.surprise * 0.1), valence: pe.error < 0 ? -0.25 : 0.3 }));
     }
     if (!continuing || ['study', 'workout'].includes(a.id)) this.happen(sc, this.mind.did(a.id, sc.start, a.with && a.with !== 'family' ? [a.with] : a.with === 'family' ? ['mom', 'dad', 'chloe'] : []), ev);
-    if (a.id === 'noemie_show' && !continuing) { const h = this.mind.showOutcome(sc.start, this.deps.feelings.state.emotions.confidence); if (h) { this.happen(sc, [h], ev, 0.8, ['noemie']); said.push(h.text); } }
+    if (a.id === 'noemie_show' && !continuing) { const her = this.npcs.noemieAfterShow(sc.start); const h = this.mind.showOutcome(sc.start, this.deps.feelings.state.emotions.confidence, her.open); if (h) this.npcs.together('noemie', sc.start, 'her show'); if (h) { this.happen(sc, [h], ev, 0.8, ['noemie']); said.push(h.text); } }
     for (const g of this.s.goals) if (g.by && g.by.includes(a.id)) g.progress = round(Math.min(1, g.progress + 0.03));
     // a plan he made in a conversation, kept
     for (const pl of this.plans(sc.start)) if (pl.activity === a.id && pl.date === local(sc.start).date && !this.s.lived['plan:' + pl.text]) { this.s.lived['plan:' + pl.text] = sc.start.toISOString(); ev('plan', 'Did what I said I would: ' + pl.text.replace(/^./, (c) => c.toLowerCase())); }
@@ -418,6 +437,7 @@ export class Life {
     if (L.h >= 5 && this.mind.s.lastDay && this.mind.s.lastDay !== L.date) { // (a new day: yesterday without a phone impulse counts for him)
       const imp = this.mind.s.impulseAt ? local(new Date(this.mind.s.impulseAt)).date : ''; if (imp !== this.mind.s.lastDay) this.self.observe('phone', 1, sc.start);
     }
+    if (L.h >= 5 && this.mind.s.lastDay !== L.date) this.npcs.day(L.date); // (their days go on too)
     if (L.h >= 5) out.push(...this.mind.newDay(L.date, sc.start, this.deps.store));
     out.push(...this.mind.upcoming(sc.start, this.deps.feelings.state.emotions.confidence));
     if (this.s.activity !== 'sleep') out.push(...this.mind.reminders(sc.start, this.s.place));
@@ -436,15 +456,37 @@ export class Life {
       if (/^Workout done|^Skipped his workout/.test(t)) this.predictor.resolve('self:workout', /^Workout/.test(t) ? 1 : 0, sc.start, undefined, this.self.s.beliefs.training.believed);
       if (/^Finished /.test(t) && h.data && h.data.sessions) this.predictor.resolve('task:sessions', h.data.sessions, sc.start, undefined, 1.5);
       else if (/^Handing in /.test(t) && h.data && h.data.sessions > 0 && h.data.progress >= 0.3) this.predictor.resolve('task:sessions', Math.round(h.data.sessions / h.data.progress * 10) / 10, sc.start, undefined, 1.5); // (unfinished: what it would have taken, from how far his sessions got him)
-      if (/^(Talked to|Saw) Noémie after the show/.test(t)) this.predictor.resolve('social:noemie-talk', /^Talked/.test(t) ? 1 : 0, sc.start, undefined, this.mind.s.show && this.mind.s.show.expectation === 'talk' ? 0.65 : 0.3);
+      if (/^(Talked to|Saw|Went up to) Noémie after the show/.test(t)) this.predictor.resolve('social:noemie-talk', /^Talked/.test(t) ? 1 : /^Went up/.test(t) ? 0.5 : 0, sc.start, undefined, this.mind.s.show && this.mind.s.show.expectation === 'talk' ? 0.65 : 0.3);
       if (/^Workout done/.test(t)) this.self.observe('training', 1, sc.start); else if (/^Skipped his workout/.test(t)) this.self.observe('training', 0, sc.start);
       else if (/^Finished /.test(t)) this.self.observe('school', 1, sc.start); else if (/^Handing in .*rushed/.test(t)) this.self.observe('school', 0.6, sc.start); else if (/^Handing in .*(half done|barely started)/.test(t)) this.self.observe('school', 0, sc.start); else if (/^Suddenly remembered .*barely started/.test(t)) this.self.observe('school', 0.2, sc.start);
-      else if (/^Talked to Noémie after the show/.test(t)) this.self.observe('noemie', 1, sc.start); else if (/^Saw Noémie after the show/.test(t)) this.self.observe('noemie', 0, sc.start);
+      else if (/^Talked to Noémie after the show/.test(t)) this.self.observe('noemie', 1, sc.start); else if (/^Went up to Noémie after the show/.test(t)) this.self.observe('noemie', 1, sc.start); else if (/^Saw Noémie after the show/.test(t)) this.self.observe('noemie', 0, sc.start);
       this.seen.push(this.core.percept({ at: sc.start, kind: task ? 'task' : /worr/i.test(h.text) ? 'worry' : 'event', topic: topicOf(h.text, people), text: h.text, provenance: /^Suddenly remembered/.test(h.text) ? 'recalled' : 'observed', confidence: 1, strength: 0.35 + (importance || (task ? 0.3 : 0.1)), valence: valenceOfFeel(h.feel || {}), feel: h.feel, people }));
       if (h.feel) this.deps.feelings.save(impulse(this.deps.feelings.state, h.feel, { why: h.text.toLowerCase(), now: sc.start, weight: 0.8 }));
       const imp = importance || (/^Suddenly remembered|^Finished/.test(h.text) ? 0.3 : 0);
       if (imp) this.remember(sc.start, 'daily', h.text, people, imp, h.feel || {}, ['life', 'mind']);
     }
+  }
+
+  /** (Phase 6) messages from the people in his life reach him when HE can see them: not in class, at work or asleep
+   *  (what he knows depends on what he's doing). A reply that explains a silence settles his reading of it. */
+  private inbox(sc: Scene, ev: (k: string, t: string, d?: Record<string, unknown>) => number): void {
+    if (['classes', 'shift', 'sleep'].includes(this.s.activity)) return;
+    const got = this.npcs.arrived(sc.start); if (!got.length) return;
+    this.npcs.take(got.map((m) => m.id));
+    for (const m of got) {
+      ev('social', m.text, { npc: m.from, delayMin: Math.round((sc.start.getTime() - Date.parse(m.deliverAt)) / 60000) });
+      let ref: string | undefined;
+      if (m.explains) { const open = Object.entries(this.core.s.readings).filter(([, r]) => r.topic === 'noemie' && /on read/.test(r.about)).sort((a, b) => b[1].at.localeCompare(a[1].at))[0]; if (open) { ref = open[0]; this.npcs.s.inferences = [...this.npcs.s.inferences, { at: sc.start.toISOString(), ref: open[0], before: open[1].valence, after: null, truth: m.valence, delayMin: Math.round((sc.start.getTime() - Date.parse(m.deliverAt)) / 60000) }].slice(-50); } }
+      this.seen.push(this.core.percept({ at: sc.start, kind: 'social', topic: m.from === 'noemie' ? 'noemie' : 'friends', text: m.text, textFr: m.textFr, provenance: 'reported', confidence: 1, strength: 0.55, valence: m.valence, people: [m.from], ref }));
+    }
+  }
+  /** (Phase 6) he texts Noémie (while texting people): she answers when she can */
+  private textNoemie(sc: Scene, ev: (k: string, t: string, d?: Record<string, unknown>) => number): void {
+    if (this.s.lived['texted-noemie'] && sc.start.getTime() - Date.parse(this.s.lived['texted-noemie']) < 8 * 3600e3) return;
+    if (dice(sc.key + ':noemie-text') >= 0.3) return;
+    this.s.lived['texted-noemie'] = sc.start.toISOString();
+    const r = this.npcs.felixTexts(sc.start); ev('social', 'Texted Noémie', { npc: 'noemie', quick: r.quick });
+    if (!r.quick) this.seen.push(this.core.percept({ at: new Date(sc.start.getTime() + 40 * 60000), kind: 'social', topic: 'noemie', text: 'Noémie left his message on read', textFr: 'Noémie a laissé son message en vu', provenance: 'observed', confidence: 1, strength: 0.6, valence: -0.2, people: ['noemie'], ambiguous: true }));
   }
 
   /** (research) his body, as he feels it: running on empty, starving — noticed now and then, not every scene */

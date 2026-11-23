@@ -110,8 +110,6 @@ export const activity = (id: string): Activity | undefined => ACTIVITIES.find((a
 export interface Incident { text: string; feel: EmotionDelta; importance: number; needs?: Partial<Needs>; people?: string[]; ambiguous?: boolean; valence?: number; textFr?: string }
 export const INCIDENTS: Record<string, Incident[]> = {
   text_friends: [
-    { text: 'Noémie left his message on read for three hours', textFr: 'Noémie a laissé son message en vu pendant trois heures', feel: { anxiety: 0.06 }, importance: 0.35, people: ['noemie'], ambiguous: true, valence: -0.2 },
-    { text: 'Noémie answered his long message with just "haha"', textFr: 'Noémie a répondu à son long message juste « haha »', feel: { confusion: 0.06 }, importance: 0.35, people: ['noemie'], ambiguous: true, valence: -0.1 },
     { text: 'Amira texted "we need to talk later" with no emoji', textFr: 'Amira a texté « faut qu\'on se parle tantôt » sans emoji', feel: { anxiety: 0.06, curiosity: 0.05 }, importance: 0.3, people: ['amira'], ambiguous: true, valence: -0.15 },
     { text: 'Jay sent a meme in the group chat that might have been about him', textFr: 'Jay a envoyé un meme dans le group chat qui était peut-être sur lui', feel: { amusement: 0.04, embarrassment: 0.04 }, importance: 0.25, people: ['jay'], ambiguous: true, valence: 0 }
   ],

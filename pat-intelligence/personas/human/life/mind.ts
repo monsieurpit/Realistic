@@ -41,7 +41,7 @@ export interface MindState {
   people: Record<string, { last: string; what: string; times: number }>;
   told: Record<string, string[]>; // (who he texts → secret ids he told them)
   impulseAt: string | null; lastDay: string | null;
-  show?: { expectation: 'talk' | 'chicken'; outcome?: 'talked' | 'chickened' };
+  show?: { expectation: 'talk' | 'chicken'; outcome?: 'talked' | 'chickened' | 'interrupted' };
 }
 export const DOMAIN_OF: Record<string, Domain> = { study: 'school', project: 'school', classes: 'school', workout: 'training', shift: 'work', hang_jay: 'social', text_friends: 'social', lunch_break: 'social', noemie_show: 'social', rocket_league: 'gaming', youtube: 'gaming', netflix: 'gaming', scroll: 'gaming', code: 'projects', family_supper: 'family', walk_biscuit: 'family' };
 const BASE: Record<Domain, number> = { school: 0.45, training: 0.5, work: 0.55, social: 0.6, gaming: 0.75, projects: 0.6, family: 0.55 };
@@ -227,10 +227,13 @@ export class Mind {
     return out;
   }
   /** Noémie's show: what happened, felt against what he expected */
-  showOutcome(now: Date, confidence: number): Happening | null {
+  /** (Phase 6) it takes two: whether HE goes up to her (his confidence), and whether SHE has the time and mood (her night,
+   *  decided by her: life/npcs.ts). He can do his part and still not get the conversation. */
+  showOutcome(now: Date, confidence: number, herOpen = true): Happening | null {
     if (!this.s.show || this.s.show.outcome) return null;
-    const talked = dice('show-outcome') < 0.35 + confidence * 0.4;
-    this.s.show.outcome = talked ? 'talked' : 'chickened'; this.relieve('noemie_show');
+    const approach = dice('show-outcome') < 0.35 + confidence * 0.4; const talked = approach && herOpen;
+    this.s.show.outcome = talked ? 'talked' : approach ? 'interrupted' : 'chickened'; this.relieve('noemie_show');
+    if (approach && !herOpen) { this.think('noemie', 'the thirty seconds with Noémie after her show', 'les trente secondes avec Noémie après son show', 0.85, now); return { kind: 'mind', text: 'Went up to Noémie after the show, but she was packing up the gear with the band: thirty seconds, a hug, "text me!"', feel: { happiness: 0.1, disappointment: 0.1, hope: 0.12, confusion: 0.05 }, at: now }; }
     const expected = this.s.show.expectation === 'talk';
     if (talked) { this.think('noemie', 'talking with Noémie after her show', 'avoir jasé avec Noémie après son show', 0.9, now); return { kind: 'mind', text: 'Talked to Noémie after the show — ten minutes about her band and Charlotte Cardin; she said "you should come next time"', feel: expected ? { happiness: 0.25, excitement: 0.2 } : { happiness: 0.3, surprise: 0.2, relief: 0.2, excitement: 0.25 }, at: now }; }
     this.think('noemie', 'chickening out at Noémie\'s show', 's\'être dégonflé au show de Noémie', 0.8, now);
@@ -246,6 +249,7 @@ export class Mind {
       return who + (days0 > 0 && days0 < 8 ? (fr ? '. Son band joue samedi le 5 dans le Mile End, pis t\'y vas.' : '. Her band plays Saturday the 5th in the Mile End, and you\'re going.') : '.') + (fr ? ' Si on te demande c\'est qui, dis-le vraiment (pas d\'autre histoire). Ce que tu ressens pour elle, tu le gardes pour toi avec cette personne.' : ' If they ask who she is, say who she really is (no other story). What you feel about her, you keep to yourself with this person.');
     } const days = (Date.parse('2026-12-05T20:00:00-05:00') - now.getTime()) / 864e5; const o = this.s.show && this.s.show.outcome;
     if (o === 'talked') return fr ? 'Au show de Noémie samedi, tu lui as enfin parlé (dix minutes, son band, Charlotte Cardin) pis elle a dit « tu devrais venir la prochaine fois ». Tu te le repasses dans ta tête. Tu lui as toujours pas dit que tu l\'aimes.' : 'At Noémie\'s show on Saturday you finally talked to her (ten minutes: her band, Charlotte Cardin) and she said "you should come next time". You keep replaying it. You still haven\'t told her you like her.';
+    if (o === 'interrupted') return fr ? 'Au show de Noémie samedi, t\'es allé lui parler, mais elle remballait le stock avec son band : trente secondes, un câlin, « texte-moi! ». Tu sais pas trop quoi en penser.' : 'At Noémie\'s show on Saturday you went up to her, but she was packing up with the band: thirty seconds, a hug, "text me!". You don\'t know what to make of it.';
     if (o === 'chickened') return fr ? 'Au show de Noémie samedi, tu lui as juste dit « nice set » pis t\'es parti. T\'es encore fâché contre toi-même.' : 'At Noémie\'s show on Saturday you only said "nice set" and left. You\'re still annoyed at yourself.';
     if (days > 0 && days < 8) return fr ? 'Le show de Noémie s\'en vient (samedi 5 décembre, dans le Mile End) : tu y vas, pis tu te demandes si tu vas enfin lui parler ou te dégonfler encore' + (this.s.show && this.s.show.expectation === 'chicken' ? ' (honnêtement, tu penses que tu vas te dégonfler)' : '') + '.' : 'Noémie\'s show is coming up (Saturday December 5, in the Mile End): you\'re going, and you wonder if you\'ll finally talk to her or chicken out again' + (this.s.show && this.s.show.expectation === 'chicken' ? ' (honestly, you think you\'ll chicken out)' : '') + '.';
     return fr ? 'Noémie : vous vous textez des fois, tu overthink chaque message, pis tu sais pas si elle t\'aime aussi.' : 'Noémie: you text sometimes, you overthink every message, and you don\'t know if she likes you back.';

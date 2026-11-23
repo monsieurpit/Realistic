@@ -862,3 +862,9 @@ he will train; errors (precision-weighted) can win his workspace, and what he le
 
 Between scenes he thinks only when something is unresolved (`Life.idle`, from the server's LIFE tick); asleep, his day
 consolidates into a gist. Notes: [research/PHASE-5-AUTONOMY.md](research/PHASE-5-AUTONOMY.md).
+
+### Other people, embodiment (4.5 beta 13, research Phase 6)
+
+`life/npcs.ts`: Jay, Noémie and Amira have weeks, moods and decisions of their own; Félix learns their patterns, reads
+ambiguous silences, revises when told, and perceives messages only when he can look at his phone. Notes:
+[research/PHASE-6-SOCIAL.md](research/PHASE-6-SOCIAL.md).

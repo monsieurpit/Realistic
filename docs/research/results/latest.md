@@ -1,12 +1,12 @@
 # Félix: experiment results
 
-Ran 2026-11-23T23:16:47.407Z on commit `a952947` (v22.23.5, 15406 ms). Reproducible: fresh seed self, fixed times, no model. Numbers in `latest.json`.
+Ran 2026-11-23T23:22:53.381Z on commit `5971ac9` (v22.23.5, 25691 ms). Reproducible: fresh seed self, fixed times, no model. Numbers in `latest.json`.
 
 ## A. With no messages for days, does his cognitive state persist, change meaningfully, stay idle when nothing happens, and survive a restart?
 
 **Setup:** 3 simulated days of LIFE (rules only, no model, no conversations), core recurrent; state compared before and after reopening the database.
 
-**Result:** supported. 18 cycles over 96 scenes (78 with nothing to process: idle). Working memory changed from day to day, with some contents carried over. After a restart the state was identical.
+**Result:** supported. 19 cycles over 96 scenes (77 with nothing to process: idle). Working memory changed from day to day, with some contents carried over. After a restart the state was identical.
 
 **What this does not show:**
 - Continuity of stored state is a precondition, not evidence of continuous experience: a database also persists.
@@ -38,7 +38,7 @@ Ran 2026-11-23T23:16:47.407Z on commit `a952947` (v22.23.5, 15406 ms). Reproduci
 
 **Setup:** 21 simulated days (rules only). Beliefs update with a good-news/bad-news asymmetry (0.25 vs 0.08). Aware: a well-founded gap (≥ 0.22, ≥ 4 outcomes) becomes a content that must win his workspace; if it wins, the belief moves 60% toward the record and he weighs bad news fully for 3 days. Blind: gaps never reach the workspace.
 
-**Result:** supported. Held in 2 of 3 replications (mean gap aware vs blind: 0.12 vs 0.205; 0.07 vs 0.17; 0.15 vs 0.192). First run: gaps opened (largest 0.25). Aware: 4 insights out of 8 cycles where a gap competed, mean |belief − record| 0.12. Blind: 0.205, no insight. Noticing, which depends on winning the workspace, made his self-model more accurate.
+**Result:** not supported. Held in 1 of 3 replications (mean gap aware vs blind: 0.19 vs 0.195; 0.172 vs 0.172; 0.125 vs 0.187). First run: gaps opened (largest 0.3). Aware: 2 insights out of 232 cycles where a gap competed (it mostly lost to louder things), mean |belief − record| 0.19. Blind: 0.195, no insight. No clear effect.
 
 **What this does not show:**
 - The asymmetry and the 60% correction are chosen parameters (the optimism bias in belief updating is real but debated in size and generality): the experiment shows the architecture, not human values.
@@ -49,7 +49,7 @@ Ran 2026-11-23T23:16:47.407Z on commit `a952947` (v22.23.5, 15406 ms). Reproduci
 
 **Setup:** 28 simulated days, learning vs priors kept forever. Travel has real variability (metro stops, ±3 min); enjoyment depends on what happens and on repetition; homework sessions vary. Priors: nominal travel times, an optimistic (impact-bias) enjoyment forecast, 1.5 sessions per assignment (planning fallacy). Errors compared in the first vs second half.
 
-**Result:** supported. Travel bias in the second half: 0.27 min learning vs 0.3 without. Enjoyment error: 0.077 vs 0.34 (bias -0.002 vs -0.34). Homework: expected 2.673 sessions after learning (prior 1.5; actual 3.3, 3, 2.6, 3, 2.8, 2). Fun activities in the second half: 28 learning vs 32 without. 12 prediction errors won his workspace. No prediction was stored as a memory.
+**Result:** supported. Travel bias in the second half: 0.165 min learning vs 0.912 without. Enjoyment error: 0.068 vs 0.359 (bias -0.004 vs -0.359). Homework: expected 2.64 sessions after learning (prior 1.5; actual 2.9, 3, 2.5, 3, 3, 2). Fun activities in the second half: 29 learning vs 28 without. 7 prediction errors won his workspace. No prediction was stored as a memory.
 
 **What this does not show:**
 - The world's variability was designed for this test (metro delay rate, noise): learning a stable average in a stationary world is the simplest case of predictive processing, not its hierarchical form.
@@ -69,9 +69,20 @@ Ran 2026-11-23T23:16:47.407Z on commit `a952947` (v22.23.5, 15406 ms). Reproduci
 
 **Setup:** (a) The same ambiguous message taken in at a glance (one feedforward pass) by two identical Félix; one has an idle moment every 10 minutes for 3 hours, the other none. (b) 18 idle moments with nothing unresolved. (c) 10 simulated days and nights: consolidation while he sleeps.
 
-**Result:** supported. (a) Thinking about it later moved his reading -0.2 → -0.2 → 0.07 → 0.31 (confidence 0.5) vs -0.2 (0.35) without; 1 of 18 idle moments did work (17 found nothing worth revisiting), 2.2 ms in all. (b) With nothing unresolved: 0 cycles. (c) 9 day gists, each linked to its episodes and marked as his summary; learned preferences: none yet.
+**Result:** supported. (a) Thinking about it later moved his reading -0.2 → -0.2 → 0.07 → 0.31 (confidence 0.5) vs -0.2 (0.35) without; 1 of 18 idle moments did work (17 found nothing worth revisiting), 2.3 ms in all. (b) With nothing unresolved: 0 cycles. (c) 9 day gists, each linked to its episodes and marked as his summary; learned preferences: "I don't enjoy eating a poutine at Chez Gaby as much as I think I will".
 
 **What this does not show:**
 - What counts as "unresolved" is a fixed list (unsettled readings, near deadlines, the show): a richer system would find its own open questions.
 - Rumination here can only revisit; it can't invent new possibilities (counterfactual thinking, planning ahead) — that would be a place where the language model could genuinely help.
 - The gist is a list of what happened, not an abstraction of it; consolidation in brains is far richer, and the evidence on what sleep does to emotional memory is mixed (no emotional change is applied).
+
+## S. With other people deciding for themselves, does Félix act on incomplete information, learn their patterns, revise what he believed when he learns more, and depend on them for outcomes?
+
+**Setup:** 28 simulated days. Jay decides whether he's free (his shifts, his mood, how close they are); Noémie answers when she can (rehearsal, class, café) and tells him why later; messages reach Félix only when he isn't in class, at work or asleep. Learning vs no learning. Then Noémie's show with the same confident Félix and her on a good vs bad night.
+
+**Result:** supported. Jay said no 4 times in the first half, 2 in the second (without learning: 10); what Félix learned: Mon 0.607, Tue 0.839, Thu 0.971, Sat 0.4, Sun 0.798, Fri 0.4. Noémie's late replies: 0.61 → 0.51 (truth 0.45); 0.35 → 0.54 (truth 0.45); 0.56 → 0.5 (truth 0.45) — each time, what she told him moved his reading toward what was true. 7 of 10 messages reached him 30+ minutes after they arrived (he was in class, at work or asleep; max 35 min). The same confident Félix at her show, over 20 nights: {"interrupted":3,"talked":17} when she is in a good mood, {"interrupted":10,"talked":10} when she is not.
+
+**What this does not show:**
+- The characters are rule-based agents with schedules and a mood, not minds: they decide, but there's nothing it is like to be Jay here. They exist so Félix faces information he doesn't have.
+- Learning per weekday is the simplest context; real social prediction uses far richer cues.
+- Embodiment is simulated (needs, place, travel, what he's doing gates what he perceives). Enactive theories hold that a real body in a real world matters; this tests the functional part only.
