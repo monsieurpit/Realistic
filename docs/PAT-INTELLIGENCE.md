@@ -878,3 +878,8 @@ Ablations (H), alternative explanations (I), memory continuity (G), and a result
 
 Typing events from Messages (the event only) form an expectation before the message; the PatOS account's Félix Research
 app shows his cognitive state (read-only). Notes: [research/PHASE-8-INTEGRATION.md](research/PHASE-8-INTEGRATION.md).
+
+### Félix technical reference
+
+Everything about Félix in one place (subsystems, stores, cycles, research, status of each part):
+[FELIX-PERSONA.md](FELIX-PERSONA.md).
