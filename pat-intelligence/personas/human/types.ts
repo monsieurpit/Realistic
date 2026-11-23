@@ -36,9 +36,9 @@ export interface EmotionalState {
 /* ---------- memories ---------- */
 export type MemoryKind =
   | 'childhood' | 'life-event' | 'daily' | 'conversation' | 'relationship' | 'preference' | 'opinion' | 'emotional'
-  | 'fact' | 'plan' | 'knowledge' | 'revelation';
+  | 'fact' | 'plan' | 'knowledge' | 'revelation' | 'dream';
 /** who established it: his original identity, himself in a conversation, the person he talked with, or the PatOS system account */
-export type MemorySource = 'seed' | 'self' | 'user' | 'system' | 'world';
+export type MemorySource = 'seed' | 'self' | 'user' | 'system' | 'world' | 'life';
 
 export interface MemoryTime {
   /** the event's own date: YYYY, YYYY-MM or YYYY-MM-DD (or a full ISO time for things that happened today) */

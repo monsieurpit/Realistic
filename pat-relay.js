@@ -17,6 +17,7 @@
      POST /api/pat/agent/events      Authorization: Bearer <PAT_AGENT_KEY>         body { job, events }
      GET  /api/pat/resume?job=&from= Authorization: Bearer <Firebase ID token>     -> text/event-stream (4.4, below)
      POST /api/pat/forget            Authorization: Bearer <Firebase ID token>     body { conversation } -> 202 (4.5, below)
+     GET  /api/pat/life?view=&day=   Authorization: Bearer <Firebase ID token>     -> JSON (4.5: the LIFE app; the PatOS system account only)
 
    (4.5) Two personas: ctx.persona 'human' asks for the human persona (Settings › Pat Intelligence › Persona); anything else
    is the original Pat. For the human persona the page also sends a conversation id (random, made by the page; a new one
@@ -122,11 +123,13 @@ function give() {
     const job = queue.shift(); if (!jobs.has(job.id)) continue; jobs.get(job.id).taken = true;
     if (job.warm) { jobs.delete(job.id); clearTimeout(job.timer); send(w.res, 200, { id: job.id, warm: true, ctx: job.ctx }); continue; }
     if (job.forget) { jobs.delete(job.id); clearTimeout(job.timer); send(w.res, 200, { id: job.id, forget: job.forget, ctx: job.ctx }); continue; } // (4.5)
+    if (job.life) { send(w.res, 200, { id: job.id, life: job.life, ctx: job.ctx }); continue; } // (4.5: Project LIFE: the answer comes back as events)
     send(w.res, 200, { id: job.id, messages: job.messages, ctx: job.ctx });
   }
 }
 function end(job, ev) {
   if (!job || job.done) return; job.done = true; clearTimeout(job.timer); jobs.delete(job.id);
+  if (job.finish) { const i = queue.findIndex((q) => q.id === job.id); if (i >= 0) queue.splice(i, 1); return job.finish(ev); } // (4.5: a LIFE request)
   const i = queue.findIndex((q) => q.id === job.id); if (i >= 0) queue.splice(i, 1);
   if (job.log) { // (an answer someone asked for: kept a while, in case their page is offline right now)
     if (ev) emit(job, ev);
@@ -159,6 +162,7 @@ async function handle(req, res, url) {
         for (const ev of (Array.isArray(j.events) ? j.events : []).slice(0, 500)) {
           if (!ev || typeof ev.type !== 'string') continue;
           if (ev.type === 'done' || ev.type === 'error') return end(job, ev);
+          if (job.collect) { job.collect(ev); continue; } // (4.5: a LIFE request)
           emit(job, ev); // (written to the page if it's connected; kept either way)
         }
         return;
@@ -218,6 +222,24 @@ async function handle(req, res, url) {
       job.timer = setTimeout(() => { jobs.delete(job.id); const i = queue.indexOf(job); if (i >= 0) queue.splice(i, 1); }, 60000);
       jobs.set(job.id, job); queue.push(job); give();
       return send(res, 202, { ok: true });
+    }
+
+    /* ---------- (4.5) Project LIFE: Félix's life, for the LIFE app (the PatOS system account only, checked here) ---------- */
+    if (p === '/api/pat/life' && req.method === 'GET') {
+      if (over('ip:' + ipOf(req), 30, 60000)) return send(res, 429, { error: 'busy' });
+      const token = bearer(req); let claims; try { claims = await admin.verifyIdToken(token); } catch (e) { return send(res, 401, { error: 'signin' }); }
+      let sys = ''; try { sys = await (module.exports._sysUid || admin.systemUid)(token); } catch (e) {}
+      if (!sys || sys !== claims.sub) return send(res, 403, { error: 'system' });
+      if (!online()) return send(res, 503, { error: 'offline' });
+      const view = ['summary', 'timeline', 'memories'].includes(url.searchParams.get('view')) ? url.searchParams.get('view') : 'summary';
+      const day = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('day') || '') ? url.searchParams.get('day') : undefined;
+      let data = null;
+      const job = { id: crypto.randomBytes(12).toString('hex'), res: null, life: { view, day }, ctx: { persona: 'human' }, done: false, taken: false,
+        collect: (ev) => { if (ev.type === 'life') data = ev.data; },
+        finish: (ev) => { if (res.writableEnded) return; if (data) send(res, 200, data); else send(res, 502, { error: (ev && ev.error) || (job.taken ? 'failed' : 'offline') }); } };
+      job.timer = setTimeout(() => end(job, { type: 'error', error: job.taken ? 'timeout' : 'offline' }), 20000); job.timer.unref?.();
+      jobs.set(job.id, job); queue.push(job); give();
+      return;
     }
 
     /* ---------- (4.4) a page back online, for the rest of its answer ---------- */

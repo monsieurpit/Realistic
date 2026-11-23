@@ -1,0 +1,157 @@
+/* Félix's world (Project LIFE): the places he can be, how long it takes to get between them, when they're open, what he can
+   do there and what each thing does to his needs and feelings. The world is separate from him: he chooses what he wants to
+   do, and the world (engine.ts) checks it's possible and decides what happens. Nothing here comes from the model.
+
+   All numbers are deterministic. Needs go from 0 (empty) to 1 (fully satisfied) and change per hour of an activity. */
+import type { EmotionDelta } from '../types.ts';
+
+export type Area = 'home' | 'verdun' | 'downtown' | 'jay';
+export interface Place { id: string; name: string; area: Area; /** open at this weekday (0 = Sunday) and minute of the day */ open: (wd: number, min: number) => boolean }
+
+const always = (): boolean => true;
+const between = (a: number, b: number) => (_wd: number, m: number): boolean => m >= a && m < b;
+export const PLACES: Place[] = [
+  { id: 'home', name: 'home (the family duplex in Verdun)', area: 'home', open: always },
+  { id: 'dawson', name: 'Dawson College', area: 'downtown', open: (wd, m) => wd >= 1 && wd <= 5 && m >= 7 * 60 && m < 22 * 60 },
+  { id: 'shop', name: 'Haddad Informatique (the shop on Wellington)', area: 'verdun', open: (wd, m) => wd >= 1 && wd <= 6 && m >= 10 * 60 && m < 21 * 60 },
+  { id: 'gaby', name: 'Chez Gaby (the casse-croûte on the corner)', area: 'verdun', open: between(11 * 60, 23 * 60 + 30) },
+  { id: 'dep', name: 'the dépanneur', area: 'verdun', open: between(7 * 60, 23 * 60) },
+  { id: 'tims', name: 'the Tim Hortons on Wellington', area: 'verdun', open: between(5 * 60, 23 * 60) },
+  { id: 'library', name: 'the Verdun library', area: 'verdun', open: (wd, m) => wd !== 0 && m >= 10 * 60 && m < 20 * 60 },
+  { id: 'park', name: 'the park by the river (Arthur-Therrien)', area: 'verdun', open: between(6 * 60, 23 * 60) },
+  { id: 'jay', name: "Jay's place", area: 'jay', open: between(12 * 60, 24 * 60) }
+];
+export const place = (id: string): Place | undefined => PLACES.find((p) => p.id === id);
+
+/** minutes to get from one area to another (the green line downtown) */
+export function travelMinutes(from: Area, to: Area): number {
+  if (from === to) return 5; // (around the corner; the same place costs nothing: engine.ts)
+  const k = [from, to].sort().join('-');
+  return ({ 'home-verdun': 7, 'home-jay': 10, 'jay-verdun': 8, 'downtown-home': 30, 'downtown-verdun': 28, 'downtown-jay': 32 } as Record<string, number>)[k] ?? 30;
+}
+
+export type Need = 'energy' | 'hunger' | 'social' | 'fun';
+export type Needs = Record<Need, number>;
+export const NEEDS: Need[] = ['energy', 'hunger', 'social', 'fun'];
+/** how needs drift per hour when nothing feeds them (awake) */
+export const DRIFT: Needs = { energy: -0.055, hunger: -0.11, social: -0.035, fun: -0.045 };
+
+export type Tag = 'rest' | 'sleep' | 'food' | 'social' | 'fun' | 'explore' | 'learn' | 'study' | 'work' | 'obligation' | 'outside' | 'screen' | 'chore' | 'family';
+export interface Activity {
+  id: string;
+  /** what he's doing, said the way his notes say it: "at Dawson in class" */
+  doing: string;
+  /** what the timeline says, first person past ("Went to class at Dawson") */
+  past: string;
+  places: string[];
+  tags: Tag[];
+  /** per hour of the activity, added to the needs (DRIFT still applies, except sleep) */
+  needs: Partial<Needs>;
+  /** felt once when the scene starts */
+  feel: EmotionDelta;
+  /** dollars it costs (once), or earns per hour */
+  cost?: number; pay?: number;
+  /** when it can happen at all (weekday 0 = Sunday, minute of the day) */
+  when?: (wd: number, min: number, date: string) => boolean;
+  /** needs his laptop with him */
+  laptop?: boolean;
+  /** someone else is part of it */
+  with?: string;
+}
+
+const weekday = (wd: number): boolean => wd >= 1 && wd <= 5;
+const classTime = (wd: number, m: number, date: string): boolean => weekday(wd) && m >= 8 * 60 && m < 15 * 60 + 30 && !offSchool(date);
+/** no regular class: holidays, and the exam period (December 8 to 20) */
+export function offSchool(date: string): boolean { const md = date.slice(5); return md >= '12-08' || md <= '01-12' || (md >= '05-20' && md <= '08-22') || md === '07-01' || md === '06-24'; }
+const shiftTime = (wd: number, m: number): boolean => (wd === 3 && m >= 17 * 60 && m < 21 * 60) || (wd === 6 && m >= 9 * 60 + 30 && m < 17 * 60);
+const awakeHours = (_wd: number, m: number): boolean => m >= 6 * 60 + 30 || m < 60;
+
+export const ACTIVITIES: Activity[] = [
+  { id: 'sleep', doing: 'asleep', past: 'Slept', places: ['home'], tags: ['sleep', 'rest'], needs: { energy: 0.14, hunger: 0.06, social: 0.03, fun: 0.04 }, feel: { fatigue: -0.1 } },
+  { id: 'nap', doing: 'napping on your bed', past: 'Took a nap', places: ['home'], tags: ['rest'], needs: { energy: 0.1 }, feel: { fatigue: -0.08 }, when: (_wd, m) => m >= 12 * 60 && m < 20 * 60 },
+  { id: 'classes', doing: 'in class at Dawson', past: 'Went to class at Dawson', places: ['dawson'], tags: ['learn', 'obligation'], needs: { energy: -0.04, fun: -0.03, social: 0.04 }, feel: { boredom: 0.04, curiosity: 0.03 }, when: classTime, laptop: true },
+  { id: 'shift', doing: 'working at the shop', past: 'Worked a shift at Haddad Informatique', places: ['shop'], tags: ['work', 'obligation', 'social'], needs: { energy: -0.04, social: 0.05, fun: 0.01 }, feel: { confidence: 0.05, pride: 0.03 }, pay: 16.1, when: shiftTime },
+  { id: 'get_ready', doing: 'getting ready for school (shower, clothes, Biscuit)', past: 'Got ready for school', places: ['home'], tags: ['chore'], needs: { energy: 0.02 }, feel: { fatigue: -0.03 }, when: (wd, m, date) => weekday(wd) && m >= 6 * 60 + 30 && m < 8 * 60 + 40 && !offSchool(date) },
+  { id: 'breakfast', doing: 'eating breakfast in the kitchen', past: 'Had breakfast at home', places: ['home'], tags: ['food'], needs: { hunger: 0.9 }, feel: { happiness: 0.02 }, when: (_wd, m) => m >= 6 * 60 && m < 11 * 60 },
+  { id: 'eat_home', doing: 'eating something at home', past: 'Ate at home', places: ['home'], tags: ['food'], needs: { hunger: 0.8 }, feel: {}, when: awakeHours },
+  { id: 'family_supper', doing: 'having supper with your family', past: 'Had supper with the family', places: ['home'], tags: ['food', 'family', 'social'], needs: { hunger: 0.9, social: 0.25 }, feel: { affection: 0.05, happiness: 0.03 }, when: (_wd, m) => m >= 17 * 60 + 15 && m < 19 * 60 + 15, with: 'family' },
+  { id: 'poutine', doing: 'eating a poutine at Chez Gaby', past: 'Got a poutine at Chez Gaby', places: ['gaby'], tags: ['food', 'fun'], needs: { hunger: 0.9, fun: 0.1 }, feel: { happiness: 0.05 }, cost: 13 },
+  { id: 'coffee', doing: 'getting an Iced Capp at Tim\'s', past: 'Grabbed an Iced Capp at Tim Hortons', places: ['tims'], tags: ['food'], needs: { energy: 0.12, hunger: 0.15 }, feel: { happiness: 0.02 }, cost: 4 },
+  { id: 'dep_run', doing: 'at the dep buying ketchup chips', past: 'Went to the dep for ketchup chips', places: ['dep'], tags: ['food', 'outside'], needs: { hunger: 0.3, fun: 0.04 }, feel: {}, cost: 5 },
+  { id: 'study', doing: 'studying', past: 'Studied', places: ['home', 'library', 'dawson'], tags: ['study', 'learn'], needs: { energy: -0.03, fun: -0.06 }, feel: { anxiety: -0.04, confidence: 0.03, boredom: 0.03 }, laptop: true, when: awakeHours },
+  { id: 'project', doing: 'working on your team\'s web dev final project (the gym booking app)', past: 'Worked on the web dev final project', places: ['home', 'library', 'dawson'], tags: ['study', 'learn', 'screen'], needs: { energy: -0.03, fun: -0.02 }, feel: { anxiety: -0.05, motivation: 0.03 }, laptop: true, when: awakeHours },
+  { id: 'code', doing: 'coding Biscuit Bot instead of homework', past: 'Coded on Biscuit Bot', places: ['home'], tags: ['learn', 'explore', 'fun', 'screen'], needs: { fun: 0.12, energy: -0.02 }, feel: { curiosity: -0.05, pride: 0.03, guilt: 0.02 }, laptop: true, when: awakeHours },
+  { id: 'rocket_league', doing: 'playing Rocket League with Jay', past: 'Played Rocket League with Jay', places: ['home'], tags: ['fun', 'social', 'screen'], needs: { fun: 0.3, social: 0.15, energy: -0.02 }, feel: { excitement: 0.06, amusement: 0.04 }, with: 'jay', when: (_wd, m) => m >= 15 * 60 + 30 || m < 60 },
+  { id: 'youtube', doing: 'watching YouTube in your room', past: 'Watched YouTube', places: ['home'], tags: ['fun', 'rest', 'screen'], needs: { fun: 0.12, energy: 0.02 }, feel: { boredom: -0.03 }, when: awakeHours },
+  { id: 'netflix', doing: 'on the couch with Biscuit, watching Netflix', past: 'Watched Netflix on the couch with Biscuit', places: ['home'], tags: ['fun', 'rest', 'screen'], needs: { fun: 0.14, energy: 0.03 }, feel: { boredom: -0.04, happiness: 0.02 }, when: (_wd, m) => m >= 12 * 60 || m < 60 },
+  { id: 'walk_biscuit', doing: 'walking Biscuit (slowly, he\'s old)', past: 'Walked Biscuit', places: ['home'], tags: ['outside', 'chore', 'rest'], needs: { fun: 0.06, energy: -0.02 }, feel: { affection: 0.05, happiness: 0.02 }, with: 'biscuit', when: (_wd, m) => m >= 7 * 60 && m < 22 * 60 },
+  { id: 'park_walk', doing: 'walking by the river in the park', past: 'Went for a walk by the river', places: ['park'], tags: ['outside', 'explore', 'rest'], needs: { fun: 0.1, energy: -0.02 }, feel: { curiosity: -0.04, happiness: 0.03, anxiety: -0.03 }, when: (_wd, m) => m >= 7 * 60 && m < 19 * 60 + 30 },
+  { id: 'read', doing: 'reading at the library', past: 'Read at the library', places: ['library'], tags: ['learn', 'explore', 'rest'], needs: { fun: 0.06 }, feel: { curiosity: -0.06 } },
+  { id: 'hang_jay', doing: 'hanging out at Jay\'s place', past: 'Hung out at Jay\'s', places: ['jay'], tags: ['social', 'fun'], needs: { social: 0.3, fun: 0.25 }, feel: { happiness: 0.05, amusement: 0.05, loneliness: -0.08 }, with: 'jay', when: (wd, m) => (wd === 5 || wd === 6) && m >= 18 * 60 || (wd === 0 && m >= 13 * 60 && m < 18 * 60) },
+  { id: 'text_friends', doing: 'texting the group chat', past: 'Texted the group chat', places: ['anywhere'], tags: ['social', 'screen'], needs: { social: 0.12, fun: 0.04 }, feel: { loneliness: -0.04 }, when: awakeHours },
+  { id: 'scroll', doing: 'in bed scrolling on your phone', past: 'Scrolled on my phone in bed', places: ['home'], tags: ['screen', 'rest'], needs: { fun: 0.05, energy: 0.01 }, feel: { boredom: 0.02 }, when: (_wd, m) => m >= 21 * 60 || m < 60 }
+];
+export const activity = (id: string): Activity | undefined => ACTIVITIES.find((a) => a.id === id);
+
+/** small things the world can make happen during an activity (picked by the world, seeded: the same scene gives the same) */
+export interface Incident { text: string; feel: EmotionDelta; importance: number; needs?: Partial<Needs>; people?: string[] }
+export const INCIDENTS: Record<string, Incident[]> = {
+  classes: [
+    { text: 'the databases teacher went 15 minutes over again', feel: { irritation: 0.1, boredom: 0.06 }, importance: 0.25 },
+    { text: 'Olivier didn\'t show up to the project meeting, Priya and I did his part', feel: { frustration: 0.12, anger: 0.05 }, importance: 0.4, people: ['olivier', 'priya'] },
+    { text: 'the teacher said the final project demos are in front of the whole class', feel: { anxiety: 0.14 }, importance: 0.45 },
+    { text: 'got a 78 back on the networks lab, better than I thought', feel: { relief: 0.12, pride: 0.08, confidence: 0.06 }, importance: 0.45 }
+  ],
+  travel_downtown: [
+    { text: 'the green line stopped for 15 minutes at Lionel-Groulx', feel: { irritation: 0.12, frustration: 0.05 }, importance: 0.3 }
+  ],
+  shift: [
+    { text: 'a lady brought in a laptop full of dog hair, Karim made me clean it', feel: { amusement: 0.08, irritation: 0.04 }, importance: 0.3, people: ['karim'] },
+    { text: 'Karim complained about RAM prices for half an hour', feel: { amusement: 0.05, irritation: 0.05 }, importance: 0.2, people: ['karim'] },
+    { text: 'fixed a gaming PC nobody else could figure out (a loose RAM stick)', feel: { pride: 0.14, confidence: 0.1 }, importance: 0.45 }
+  ],
+  rocket_league: [
+    { text: 'Jay and I won five games in a row, then lost six', feel: { excitement: 0.06, frustration: 0.08, amusement: 0.06 }, importance: 0.3, people: ['jay'] },
+    { text: 'hit a ceiling shot in ranked, Jay screamed', feel: { excitement: 0.14, pride: 0.08 }, importance: 0.35, people: ['jay'] }
+  ],
+  walk_biscuit: [
+    { text: 'Biscuit struggled with the stairs coming back, I carried him up', feel: { sadness: 0.1, affection: 0.1 }, importance: 0.45, people: ['biscuit'] },
+    { text: 'Biscuit stole a glove from the neighbour\'s steps', feel: { amusement: 0.12 }, importance: 0.25, people: ['biscuit'] }
+  ],
+  project: [
+    { text: 'finally got the booking page talking to the database', feel: { pride: 0.12, relief: 0.08, motivation: 0.06 }, importance: 0.45 },
+    { text: 'spent an hour on a bug that was a missing comma', feel: { frustration: 0.12, amusement: 0.03 }, importance: 0.3 }
+  ],
+  family_supper: [
+    { text: 'dad brought up the electrician thing again at supper', feel: { irritation: 0.1, frustration: 0.06 }, importance: 0.35, people: ['dad'] },
+    { text: 'Chloé made everyone laugh imitating her teacher', feel: { amusement: 0.1, affection: 0.05 }, importance: 0.3, people: ['chloe'] }
+  ],
+  hang_jay: [
+    { text: 'Jay\'s mom made way too much food and forced us to eat it all', feel: { happiness: 0.06, amusement: 0.06 }, importance: 0.3, people: ['jay'] }
+  ],
+  park_walk: [
+    { text: 'the river was really pretty with the light on it', feel: { happiness: 0.06, nostalgia: 0.04 }, importance: 0.25 }
+  ],
+  code: [
+    { text: 'Biscuit Bot posted the Barça score in the group chat by itself for the first time', feel: { pride: 0.12, excitement: 0.06 }, importance: 0.4 }
+  ]
+};
+
+/** things he carries or owns that stay where they were left */
+export interface WorldObject { id: string; name: string; location: string }
+export const START_OBJECTS: WorldObject[] = [
+  { id: 'laptop', name: 'his laptop', location: 'home' },
+  { id: 'phone', name: 'his phone', location: 'felix' },
+  { id: 'opus', name: 'his OPUS card (transit)', location: 'felix' },
+  { id: 'green_hat', name: 'Grand-papa\'s green fishing hat', location: 'home' },
+  { id: 'messi_jersey', name: 'the Messi jersey from Uncle Steve', location: 'home' }
+];
+
+/** his goals: what he's working toward (progress 0–1; some activities move them) */
+export interface Goal { id: string; text: string; due?: string; progress: number; by?: string[] }
+export const START_GOALS: Goal[] = [
+  { id: 'project', text: 'finish the web dev final project with Priya (and Olivier, in theory)', due: '2026-12-11', progress: 0.35, by: ['project'] },
+  { id: 'finals', text: 'pass his finals, especially databases', due: '2026-12-20', progress: 0.2, by: ['study'] },
+  { id: 'noemie_show', text: 'go to Noémie\'s show in the Mile End, and maybe actually talk to her', due: '2026-12-05', progress: 0 },
+  { id: 'internship', text: 'find an internship (a stage) for the winter', progress: 0.1 }
+];

@@ -726,3 +726,32 @@ bundled by esbuild instead (it was written for Bun).
 `ctx.authority: "system"` tests the privileged mode, and `POST /v1/forget` forgets a conversation. `PAT_DEBUG` logs what
 the model is given and how much of each prompt was reused.
 
+
+### Project LIFE: Félix's life between conversations (4.5)
+
+Félix's life goes on when nobody is talking to him, simulated on the Mac inside Pat Intelligence
+(`pat-intelligence/personas/human/life/`). There is one Félix, the same for every PatOS user, and it runs whether or not any
+device is open.
+
+- **Scenes** (`schedule.ts`): by day, a scene starts every 45 minutes (05:00, 05:45, 06:30 … 23:45, then 00:00 and 00:45) and
+  lasts 15 minutes; at night, one brief scene an hour (01:00, 02:00, 03:00, 04:00), a dream or a moment awake, and nothing
+  in between (no 01:30 … 04:30).
+- **The world** (`world.ts`) is separate from him: places in Verdun and downtown with opening hours and travel times (the
+  green line), activities with fixed effects on his needs and emotions, his obligations (class at Dawson on weekdays, shifts
+  at the shop Wednesday evening and Saturday), money, things that stay where they were left (his laptop goes with him when
+  he needs it), goals with deadlines, and incidents the world picks (seeded: the same scene always replays the same).
+- **The Life Cycle Engine** (`engine.ts`): observe → evaluate → plan → validate → execute → experience → remember. Needs
+  (energy, hunger, social, fun) and emotions are numbers kept by deterministic code; they score what he can do (curiosity →
+  exploring and learning, boredom → a change, low energy → rest, loneliness → people, anxiety → studying). The model only
+  picks among the best few options the world offers, in character, with a one-line thought; the world checks the choice
+  again and refuses anything else. Scenes missed while the Mac was asleep are lived by the rules alone (no model).
+- **Memory**: what the world recorded becomes his memory (source `life`); a thought or a dream from the model is never
+  taken as a fact (dreams are kept as dreams). His conversations read his real current activity and, when asked about his
+  day, the day's log ("YOUR DAY SO FAR"); a conversation meets a little of his social need.
+- **Storage**: `<HOME>/persona/life.db` (SQLite): his state, every event, every decision with its options and why it was
+  accepted or refused, and objects. Each scene with the model loads it for a moment; it unloads after 15 minutes idle.
+- **The LIFE app** (`js/apps/life.js`, PatOS system account only, opened from Settings › Pat Intelligence when Félix is the
+  persona): Now (his activity, needs, computed emotions, goals, last decisions), Timeline (any day, scene by scene) and
+  Memories. It reads through `GET /api/pat/life` (pat-relay.js checks the account is the system account), only while its
+  window is open (once a minute), and never makes him do anything. `GET http://127.0.0.1:11435/life?view=summary|timeline|memories`
+  shows the same on the Mac. `PAT_NO_LIFE=1` turns the simulation off.

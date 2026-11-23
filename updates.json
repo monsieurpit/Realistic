@@ -1,7 +1,7 @@
 [
   {
     "version": "4.5.0",
-    "beta": 2,
+    "beta": 3,
     "date": "2026-11-23",
     "title": {
       "en": "PatOS 4.5: Meet Félix",
@@ -14,7 +14,11 @@
         "Félix knows the real world, with dates: gas prices in Québec, PC part prices at Canada Computers, Barça and Habs results, the weather",
         "The PatOS account can turn on Speak as PatOS with Félix: what it says is true for him (checked by the PatOS server), and it stays in that conversation, forgotten when you start a new one",
         "Pat Intelligence's computer is faster: each kind of request keeps its instructions ready, so Félix usually answers in 4 to 7 seconds. Its code is now TypeScript",
-        "Félix texts more like a real person: a plain hi gets a plain hi back, no corny lines or acting sleepy, real favourite songs and movies, and he knows his own schedule for tomorrow"
+        "Félix texts more like a real person: a plain hi gets a plain hi back, no corny lines or acting sleepy, real favourite songs and movies, and he knows his own schedule for tomorrow",
+        "New app for the PatOS account, LIFE (Settings › Pat Intelligence): Félix's life goes on between conversations, simulated on PatOS's computer for everyone. A scene every 45 minutes (once an hour at night, a dream or a moment awake), a world that decides what's possible and what happens, needs and emotions kept as numbers by fixed rules, and his own choices among what the world allows. The app shows what he's doing now, his day scene by scene, his decisions and his memories, and only loads while it's open",
+        "Félix remembers his real day: ask him how his day went and he answers from what actually happened in his life",
+        "Félix answers in the language you're writing in: no more sudden switch to French in an English chat (a Québec word here and there is still him)",
+        "People come first: a message to Félix or Pat goes ahead of his life simulation"
       ],
       "fr": [
         "Pat Intelligence a un deuxième personnage : Félix (Réglages › Pat Intelligence › Personnage), 19 ans, de Verdun, avec sa vie, ses souvenirs et ses émotions. Il texte comme une vraie personne, en anglais ou en français québécois, et se souvient de ce dont vous parlez. Pat, l’assistant, ne change pas",
@@ -22,7 +26,11 @@
         "Félix connaît le vrai monde, avec les dates : le prix de l’essence au Québec, le prix des pièces d’ordi chez Canada Computers, les résultats du Barça et du Canadien, la météo",
         "Le compte PatOS peut activer Parler en tant que PatOS avec Félix : ce qu’il dit est vrai pour lui (vérifié par le serveur PatOS), et ça reste dans cette conversation, oublié quand tu en commences une nouvelle",
         "L’ordinateur de Pat Intelligence est plus rapide : chaque genre de demande garde ses instructions prêtes, alors Félix répond en général en 4 à 7 secondes. Son code est maintenant en TypeScript",
-        "Félix texte plus comme une vraie personne : un simple allo reçoit un simple allo, pas de phrases quétaines ni de fatigue jouée, de vraies tounes et de vrais films préférés, et il connaît son horaire de demain"
+        "Félix texte plus comme une vraie personne : un simple allo reçoit un simple allo, pas de phrases quétaines ni de fatigue jouée, de vraies tounes et de vrais films préférés, et il connaît son horaire de demain",
+        "Nouvelle app pour le compte PatOS, LIFE (Réglages › Pat Intelligence) : la vie de Félix continue entre les conversations, simulée sur l’ordinateur de PatOS pour tout le monde. Une scène aux 45 minutes (une fois par heure la nuit, un rêve ou un moment éveillé), un monde qui décide ce qui est possible et ce qui arrive, des besoins et des émotions tenus en chiffres par des règles fixes, et ses propres choix parmi ce que le monde permet. L’app montre ce qu’il fait maintenant, sa journée scène par scène, ses décisions et ses souvenirs, et ne se charge que quand elle est ouverte",
+        "Félix se souvient de sa vraie journée : demande-lui comment s’est passée sa journée et il répond à partir de ce qui est vraiment arrivé dans sa vie",
+        "Félix répond dans la langue que tu utilises : plus de passage soudain au français dans une conversation en anglais (un mot québécois ici et là, c’est encore lui)",
+        "Les gens d’abord : un message à Félix ou à Pat passe avant la simulation de sa vie"
       ]
     }
   },

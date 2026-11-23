@@ -135,3 +135,24 @@ test('(4.5) the PatOS system account: Speak as PatOS is offered with Félix, and
   assert.equal(sent[0].ctx.persona, 'human'); assert.equal(sent[0].ctx.privileged, true);
   assert.deepEqual(errors, []); await page.close();
 });
+
+test('(4.5) LIFE: the PatOS account watches Félix live; it only asks while open, and others are told it\'s not for them', { skip: skipNoBrowser }, async () => {
+  const page = await b.newPage({ viewport: { width: 1280, height: 800 } }); const errors = await boot(page, srv.base, { fresh: true });
+  let calls = 0, sys = true;
+  const data = { now: new Date().toISOString(), today: '2026-11-23', scene: { live: true, night: false, nextAt: new Date(Date.now() + 2700000).toISOString() },
+    state: { doing: 'in class at Dawson', placeName: 'Dawson College', since: new Date().toISOString(), money: 327, laptop: 'felix', needs: { energy: 0.6, hunger: 0.5, social: 0.6, fun: 0.4 } },
+    emotions: { happiness: 0.44, curiosity: 0.42, stress: 0.14, loneliness: 0.08, confidence: 0.45, boredom: 0.12 }, goals: [{ text: 'finish the web dev final project', due: '2026-12-11', progress: 0.4 }],
+    decisions: [{ scene: '2026-11-23 08:45', chosen: 'classes', by: 'model', thought: 'ugh, databases first thing', note: 'accepted' }], recent: [{ at: new Date().toISOString(), kind: 'incident', text: 'got a 78 back on the networks lab' }] };
+  await page.route('**/api/pat/life**', (r) => { calls++; return sys ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) }) : r.fulfill({ status: 403, contentType: 'application/json', body: '{"error":"system"}' }); });
+  await page.evaluate(() => { PatOS.account.signedIn = () => true; PatOS.account.info = () => ({ uid: 'sys', username: 'patos' }); PatOS.account.isSystem = () => true; PatOS.account.cloud = async () => ({ currentToken: async () => 't', spacesListen: () => () => {}, invitesListen: () => () => {} }); });
+  assert.equal(calls, 0, 'nothing is asked before the app opens');
+  await page.evaluate(() => PatOS.launch('life'));
+  await page.waitForFunction(() => /in class at Dawson/.test((document.querySelector('.lf-main') || {}).textContent || ''), null, { timeout: 10000 });
+  const txt = await page.textContent('.lf-main');
+  assert.match(txt, /Scene now/); assert.match(txt, /stress/); assert.match(txt, /ugh, databases first thing/); assert.match(txt, /78 back/);
+  await page.evaluate(() => PatOS.wm.closeAll()); await page.waitForTimeout(300); const after = calls;
+  sys = false; await page.evaluate(() => PatOS.launch('life'));
+  await page.waitForFunction(() => /Only the PatOS account/.test((document.querySelector('.lf-main') || {}).textContent || ''), null, { timeout: 10000 });
+  assert.equal(calls, after + 1);
+  assert.deepEqual(errors, []); await page.close();
+});

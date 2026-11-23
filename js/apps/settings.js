@@ -159,6 +159,7 @@
               ? T('Félix is 19, from Verdun in Montréal, with his own life, memories and feelings. He doesn’t do things in PatOS. He remembers what you tell him, on PatOS’s computer, like a friend would; your conversation with him is kept apart from Pat’s.')
               : T('Pat is PatOS’s assistant: it answers questions and does things in PatOS for you.')));
             if (sys && S().patPersona === 'human') out.appendChild(note(T('Only the PatOS account. While it’s on, what you tell Félix is true for him, checked by the PatOS server. It stays in that conversation: he forgets it when you start a new one.')));
+            if (sys && S().patPersona === 'human') { out.appendChild(h('div', { class: 'st-group' }, vrow(T('Félix’s Life'), T('Open LIFE'), () => PatOS.launch('life')))); out.appendChild(note(T('Watch Félix live between conversations: his day, needs, computed emotions, decisions and memories, simulated on PatOS’s computer.'))); }
             // the Pat app
             out.appendChild(h('h3', { class: 'pai-h' }, T('Pat App')));
             out.appendChild(h('div', { class: 'st-group' },

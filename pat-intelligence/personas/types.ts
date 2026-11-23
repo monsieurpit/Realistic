@@ -16,6 +16,10 @@ export interface Job {
   warm?: boolean;
   /** (4.5) a conversation was deleted in PatOS: forget what was scoped to it */
   forget?: { conversation: string };
+  /** (4.5) Project LIFE: run the scenes that are due (rules: without the model), or report his state for the LIFE app */
+  life?: { run?: boolean; rules?: boolean; view?: string; day?: string };
+  /** (local only) aborted when someone sends a message: a life scene gives way to people */
+  yield?: AbortSignal;
   /** this Mac's own test API (not counted in the rate limit) */
   local?: boolean;
 }
@@ -27,6 +31,7 @@ export type PatEvent =
   | { type: 'status'; text: string; tool?: string }
   | { type: 'card'; card: Record<string, unknown> }
   | { type: 'debug'; [k: string]: unknown }
+  | { type: 'life'; data: Record<string, unknown> } // (4.5: Project LIFE, for the LIFE app)
   | { type: 'done'; [k: string]: unknown }
   | { type: 'error'; error: string };
 

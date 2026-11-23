@@ -183,3 +183,20 @@ test('(4.5) clearing a chat: the Mac is asked to forget that conversation (signe
   assert.equal(job.ctx.who, relay.whoOf('frank')); assert.equal(job.ctx.authority, undefined);
   relay._reset();
 });
+
+test('(4.5) Project LIFE: only the PatOS system account can see Félix\'s life; the Mac answers with his state', async () => {
+  relay._sysUid = async () => 'patos-system';
+  try {
+    const life = (tok, q) => fetch(base + '/api/pat/life' + (q || ''), { headers: { Authorization: 'Bearer ' + tok } });
+    assert.equal((await life('forged')).status, 401);
+    assert.equal((await life(token('mallory'))).status, 403, 'another account: refused before anything reaches the Mac');
+    assert.equal((await life(token('patos-system'))).status, 503, 'no Mac: offline');
+    const next = agentNext(); await new Promise((r) => setTimeout(r, 30));
+    const asking = life(token('patos-system'), '?view=timeline&day=2026-11-23');
+    const job = await (await next).json();
+    assert.deepEqual(job.life, { view: 'timeline', day: '2026-11-23' }); assert.equal(job.life.run, undefined, 'the page can never make his life run');
+    await agentSend(job.id, [{ type: 'life', data: { scene: { live: true }, state: { doing: 'in class at Dawson' } } }, { type: 'done' }]);
+    const r = await asking; assert.equal(r.status, 200);
+    assert.equal((await r.json()).state.doing, 'in class at Dawson');
+  } finally { relay._sysUid = null; relay._reset(); }
+});

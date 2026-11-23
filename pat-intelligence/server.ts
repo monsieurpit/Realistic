@@ -22,6 +22,7 @@ import { stopLinuxModel } from './inference/linux-models.ts';
 import { startOllamaCompat } from './inference/ollama-compat.ts';
 import { createPersonas, personaOf, PERSONAS } from './personas/index.ts';
 import type { Emit, Job } from './personas/types.ts';
+import { lastScene, sceneNow } from './personas/human/life/schedule.ts';
 
 export const VERSION = '1.1.0'; // (1.1: two personas, TypeScript)
 let CFG: Config = config();
@@ -34,14 +35,17 @@ const queue: Queued[] = []; let running = false; const recent: number[] = [];
 export function enqueue(job: Job, emit: Emit): Promise<void> {
   return new Promise((resolve) => {
     const now = Date.now(); while (recent.length && now - recent[0] > 600000) recent.shift();
-    if (job.forget) { queue.unshift({ job, emit, resolve }); pump(); return; } // (forgetting is quick, never refused)
+    if (job.forget || (job.life && !job.life.run)) { queue.unshift({ job, emit, resolve }); pump(); return; } // (forgetting is quick, never refused)
     if (!job.warm && !job.local && recent.length >= CFG.maxPer10Min) { /* (the Mac's own test API, used by the benchmark, isn't counted) */ emit({ type: 'error', error: 'busy' }); return resolve(); }
     if (queue.length >= 8) { emit({ type: 'error', error: 'busy' }); return resolve(); }
     // (already there; the human persona still reads its own instructions, so its first answer starts as fast as Pat's)
     if (job.warm && (rt.chat.starting || (rt.chat.loaded && personaOf(job.ctx) !== 'human'))) { emit({ type: 'done', warm: true }); return resolve(); }
     // a fine-tuning run is using this Mac's memory (train/TRAINING exists): the model isn't loaded, PatOS answers the classic way
     if (!process.env.PAT_NO_RELAY && fs.existsSync(path.join(HOME, 'train', 'TRAINING'))) { /* (the benchmark's own copy is what's being tested) */ emit(job.warm ? { type: 'done', warm: true } : { type: 'error', error: 'busy' }); return resolve(); }
-    queue.push({ job, emit, resolve }); pump();
+    // people first (4.5): a message to Félix or Pat goes ahead of any waiting life scene; a life scene waits its turn at the end
+    const isLife = !!(job.life && job.life.run); if (!job.life && !job.warm && !job.forget && lifeYield) lifeYield.abort(); const firstLife = queue.findIndex((q) => !!(q.job.life && q.job.life.run));
+    if (!isLife && firstLife >= 0) queue.splice(firstLife, 0, { job, emit, resolve }); else queue.push({ job, emit, resolve });
+    pump();
   });
 }
 async function pump(): Promise<void> {
@@ -74,10 +78,29 @@ function handleRelayJob(job: Job): void {
   void enqueue(job, emit).then(() => { if (!ended) emit({ type: 'error', error: 'failed' }); });
 }
 
+/* ---------- (4.5) Project LIFE: Félix's life goes on between conversations ----------
+   At each scene (personas/human/life/schedule.ts: every 45 minutes by day, once an hour at night) his life engine runs once,
+   in the same queue as the answers (one thing at a time). A scene that already ended (the Mac was asleep or off) is lived by
+   the rules alone, without loading the model. PAT_NO_LIFE=1 turns it off. */
+let lifeBusy = false; let lifeYield: AbortController | null = null;
+function lifeTick(): void {
+  if (process.env.PAT_NO_LIFE || lifeBusy) return;
+  const now = new Date(); const sc = lastScene(now);
+  if (personas.human.life.state.lastScene === sc.key) return;
+  lifeBusy = true;
+  lifeYield = new AbortController();
+  void enqueue({ life: { run: true, rules: !sceneNow(now) }, local: true, yield: lifeYield.signal }, () => {}).finally(() => { lifeBusy = false; lifeYield = null; });
+}
+
 /* ---------- on this Mac only: a test API ---------- */
 const server = http.createServer(async (req, res) => {
   const ip = req.socket.remoteAddress || ''; if (!/^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(ip)) { res.writeHead(403); return res.end(); }
   if (req.method === 'GET' && req.url === '/status') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ version: VERSION, model: rt.chat.name, personas: PERSONAS, human: personas.human.status(), lora: CFG.lora ? path.basename(CFG.lora) : null, chat: rt.chat.loaded, embed: rt.embed.loaded, queue: queue.length, running, relay: !!(CFG.relay && CFG.key) })); }
+  if (req.method === 'GET' && req.url && req.url.startsWith('/life')) { // (Project LIFE's state, as the LIFE app sees it)
+    const u = new URL(req.url, 'http://x'); let data: unknown = null;
+    await enqueue({ life: { view: u.searchParams.get('view') || 'summary', day: u.searchParams.get('day') || undefined }, local: true }, (ev) => { if (ev.type === 'life') data = ev.data; });
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify(data));
+  }
   if (req.method === 'POST' && (req.url === '/v1/pat' || req.url === '/v1/forget')) {
     let s = ''; req.on('data', (d: Buffer) => { s += d; if (s.length > 200000) req.destroy(); });
     req.on('end', async () => {
@@ -96,6 +119,7 @@ if (import.meta.main) {
   server.listen(CFG.port, '127.0.0.1', () => log('Pat Intelligence ' + VERSION + ' · personas: ' + PERSONAS.join(', ') + ' · test API on http://127.0.0.1:' + CFG.port + ' · PatOS server: ' + (CFG.relay || '(not set)') + ' · ' + (CFG.keepLoaded || CFG.idleSeconds <= 0 ? 'kept loaded' : 'unloads after ' + CFG.idleSeconds + 's idle')));
   startOllamaCompat(rt, CFG.port + 5); // (the human persona's Nexus engine talks to the model through this: inference/ollama-compat.ts)
   if (!process.env.PAT_NO_RELAY) void agent();
+  setTimeout(lifeTick, 15000); setInterval(lifeTick, 20000); // (Project LIFE)
   if (CFG.keepLoaded || CFG.idleSeconds <= 0) rt.chat.ensure().catch((e: Error) => log('could not preload the model:', e.message)); // (kept loaded: ready before the first message)
   const bye = (): void => { personas.human.flush(); rt.stop(); stopLinuxModel(); process.exit(0); }; process.on('SIGINT', bye); process.on('SIGTERM', bye);
 }

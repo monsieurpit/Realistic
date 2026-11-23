@@ -29,6 +29,7 @@ import { IDENTITY as NEXUS_IDENTITY } from './nexus/ai-engine/v2/specialists.ts'
 import { loadNexus } from './nexus/bridge.ts';
 import { knowledge } from './tools/knowledge.ts';
 import { activityAt, dueDays, scheduleOf } from './identity/daily-life.ts';
+import { Life } from './life/engine.ts';
 import { MemoryStore, newId, type SessionData } from './memory/store.ts';
 import { recall, SPORTS_TALK, type Recalled } from './memory/retrieval.ts';
 import { VectorIndex } from './memory/vectors.ts';
@@ -39,7 +40,7 @@ import { appraise } from './emotion/appraisal.ts';
 import { FeelingsStore, RelationshipStore } from './emotion/state.ts';
 import { frameOf, briefVoice } from './cognition/perspective.ts';
 import { think, innerInstruction, planNote, type Inner } from './cognition/inner.ts';
-import { langOf } from './language/detect.ts';
+import { mainLanguage, langOf } from './language/detect.ts';
 import { understand, quebecize, sacreLevel, lexiconSize } from './language/quebec/index.ts';
 import { swearMode, swearNote, uncensor, countSwears } from './language/swearing.ts';
 import { tellsOf, tidy, leaks, oneDraft, plainHi } from './style/tells.ts';
@@ -58,6 +59,8 @@ export class HumanPersona {
   readonly dir: string;
   readonly store: MemoryStore;
   readonly feelings: FeelingsStore;
+  /** Project LIFE: his life, simulated between conversations (life/) */
+  readonly life: Life;
   readonly relationships: RelationshipStore;
   readonly vectors: VectorIndex;
   private worldFile: string;
@@ -71,6 +74,7 @@ export class HumanPersona {
   constructor(rt: Runtime, dir?: string) {
     this.rt = rt; this.dir = dir || rt.cfg().personaDir || path.join(HOME, 'persona');
     this.store = new MemoryStore(this.dir); this.feelings = new FeelingsStore(this.dir); this.relationships = new RelationshipStore(this.dir); this.vectors = new VectorIndex(this.dir);
+    this.life = new Life(this.dir, { feelings: this.feelings, store: this.store, chat: () => this.rt.chat, weather: () => this.weatherNow });
     this.worldFile = path.join(this.dir, 'world.json'); this.seenWorld = readJson<Record<string, string>>(this.worldFile, {});
   }
 
@@ -78,7 +82,23 @@ export class HumanPersona {
     const s = this.feelings.state;
     return { name: NAME, dir: this.dir, memories: this.store.stats(), feeling: salient(s, 3).map((x) => x.e + ' ' + x.v.toFixed(2)), mood: { valence: +s.mood.valence.toFixed(2), arousal: +s.mood.arousal.toFixed(2) }, people: Object.keys(this.relationships.all).length, quebecLexicon: lexiconSize() };
   }
-  flush(): void { this.store.flush(); this.vectors.save(); }
+  flush(): void { this.store.flush(); this.vectors.save(); this.life.close(); }
+
+  /** Project LIFE: live the scenes since the last one (server.ts asks at each scene; missed ones are lived by the rules) */
+  async lifeRun(job: Job, emit: Emit): Promise<void> {
+    const t0 = Date.now(); const chat = this.rt.chat;
+    if (Date.now() - this.weatherAt > 30 * 60000) { this.weatherAt = Date.now(); try { const w = await weather('Montréal'); if (w) { this.weatherNote = weatherLine(w); this.weatherNow = w; } } catch { /* no weather: he decides without it */ } }
+    const useModel = !(job.life && job.life.rules);
+    if (useModel) { await chat.ensure(); chat.hold(); }
+    try { const what = await this.life.run(new Date(), useModel, job.yield); log('life: ' + what.slice(0, 160)); emit({ type: 'done', life: true, ms: Date.now() - t0 }); }
+    finally { if (useModel) chat.release(); }
+  }
+  /** Project LIFE: his state and timeline, for the LIFE app (through pat-relay.js, the PatOS system account only) */
+  lifeView(job: Job, emit: Emit): void {
+    const v = (job.life && job.life.view) || 'summary';
+    emit({ type: 'life', data: this.life.summary(v, job.life && job.life.day) });
+    emit({ type: 'done', life: true });
+  }
 
   /** Pat was opened in PatOS with the human persona: load the model and read his instructions now */
   async warm(_job: Job, emit: Emit): Promise<void> {
@@ -120,7 +140,7 @@ export class HumanPersona {
 
     /* 1–3. time, his day, the world */
     let st: EmotionalState = relax(T.session && T.session.emotions ? T.session.emotions : this.feelings.state, now, local(now).h);
-    for (const m of dueDays(this.store.view(null), now)) { this.store.add(m); }
+    if (!this.life.now(now)) for (const m of dueDays(this.store.view(null), now)) { this.store.add(m); } // (when his life runs, life/ records his day)
     st = await this.feelWorld(st, now);
 
     /* 4. what their message means to him */
@@ -183,12 +203,13 @@ export class HumanPersona {
       // garbled; his emotions already steer how he reads the message (cognition/perspective.ts: what he notices, how he takes it)
       if (this.rt.cfg().cognition === 'deep' && (T.privileged || revealed || hits) && text.split(/\s+/).length > 2) {
         inner = await think(chat, [{ role: 'system', content: NEXUS_IDENTITY }, ...history, { role: 'user', content: '[notes for you, not from them]\n' + notes.join('\n') + '\n[their message]\n' + text + '\n' + innerInstruction(T.lang, revealed) }], { seed: this.rt.cfg().seed });
-        if (inner) { st = impulse(st, inner.feel, { why: inner.read || 'how you took their message', now, weight: 0.55 }); log('human persona thought: intent=' + inner.intent); }
+        if (inner) log('human persona thought: intent=' + inner.intent); // (its "feel" is not applied: his emotions come from the deterministic engine only)
       }
       const sw = swearMode({ emotions: st.emotions, lang: T.lang, theySwear: countSwears(text) > 0 || sacreLevel(text) > 0, serious, formal: /\b(formal|formel|professional|professionnel|email to my (?:boss|teacher)|lettre de)\b/i.test(text), familiarity: rel.familiarity, recentMine: mine, rand: Math.random() });
       const facts = [...notes, ...(inner ? [planNote(inner, T.lang)] : []), swearNote(sw.mode, sw.max, T.lang)];
       if (ap.tags.includes('crisis')) facts.push(T.lang === 'fr' ? `C'EST SÉRIEUX : pas de blague, pas de sacre. Dis-lui que tu tiens à lui/elle, et demande-lui de contacter quelqu'un MAINTENANT : ${SUPPORT.fr}.` : `THIS IS SERIOUS: no jokes, no swearing. Tell them you care, and ask them to reach out NOW: ${SUPPORT.en}.`);
       const nx = await loadNexus('http://127.0.0.1:' + (this.rt.cfg().port + 5), chat.name, path.join(this.dir, 'nexus'));
+      { const ln = this.life.now(now); (globalThis as { __felixLife?: unknown }).__felixLife = ln ? { doing: ln.doing + (ln.place.startsWith('home') ? '' : ' (' + ln.place + ')'), today: this.life.dayLog(now, 0).slice(-6), yesterday: this.life.dayLog(now, -1).slice(-5) } : undefined; } // (Nexus's day note reads his real day)
       // (a privileged conversation is its own person for Nexus's per-person memory — recent lines, callbacks, mood — so nothing of it
       // reaches his other conversations, and forgetting it drops it all: forget() below)
       const nxId = T.privileged && conversation ? (who || 'anon') + '~' + conversation : who || 'anon';
@@ -222,10 +243,20 @@ export class HumanPersona {
         if (t2.trim() && !leaks(t2) && !tellsOf(t2, { aiAllowed: revealed, listAsked: routeOf() !== 'chat' }).serious) fixed = t2;
         else if (!fixed.trim() || leaks(fixed)) fixed = T.lang === 'fr' ? 'attends, j\'ai perdu le fil 😭 tu disais quoi?' : 'wait I lost my train of thought 😭 what were you saying?';
       }
+      // the language they're using: a sudden full switch ("bro what does she want" → "Ostie j'ai pas la force") gets one rewrite
+      // in theirs; a Québec word inside an English sentence is fine, and so is following them when THEY switch
+      const said = mainLanguage(fixed);
+      if (said && said !== T.lang && mainLanguage(text) !== said) {
+        log('human persona: reply came out in ' + said + ', rewriting in ' + T.lang);
+        const again = await nx.runV2(text, settings, { ...deps, factsNote: deps.factsNote + (T.lang === 'fr' ? '\n(Réponds en français : la personne t\'écrit en français.)' : '\n(Answer in English: they\'re writing to you in English. A Québec word is fine, not a whole French sentence.)') }, steps).catch(() => null);
+        const t3 = again ? tidy(oneDraft(uncensor(again.content || ''))) : '';
+        if (t3 && !leaks(t3) && mainLanguage(t3) !== said) fixed = t3;
+      }
       if (T.lang === 'fr') fixed = quebecize(fixed);
       fixed = capEmoji(fixed, 2);
       emit({ type: 'replace', text: fixed });
       replyText = fixed; nx.rememberReply(fixed, nxId);
+      if (!T.privileged) this.life.onChat(now); // (someone texted him: a little of his social need met)
       this.rt.keepHot([{ role: 'system', content: NEXUS_IDENTITY }, ...history, { role: 'user', content: 'yo' }]);
       emit({ type: 'done', persona: 'human', name: NAME, lang: T.lang, specialist: routeOf(), ms: Date.now() - t0, model: chat.name, sources: res ? res.sources.slice(0, 2) : [], feeling: salient(st, 3).map((x) => x.e), privileged: T.privileged });
       const final: ChatMsg[] = [{ role: 'system', content: NEXUS_IDENTITY }, ...history, { role: 'user', content: text }];
@@ -259,9 +290,15 @@ export class HumanPersona {
   /* the notes for this message; `brief` (chat): only what a quick text needs, so it's read in a moment */
   private async notesFor(T: Turn, st: EmotionalState, frame: ReturnType<typeof frameOf>, recalled: Recalled[], aboutThem: Memory[], rel: Relationship, tags: string[], revealed: boolean, brief: boolean): Promise<string[]> {
     const n: string[] = []; const L = local(T.now); const fr = T.lang === 'fr';
-    const act = activityAt(T.now);
+    const lifeNow = this.life.now(T.now); const act = lifeNow ? { doing: lifeNow.doing + (lifeNow.place.startsWith('home') ? '' : ' (' + lifeNow.place + ')') } : activityAt(T.now);
     // (the date and time, and his identity facts, are added by Nexus's engine itself: only what's his alone here)
     n.push('Right now you\'re ' + act.doing + '.' + (L.h >= 1 && L.h < 7 ? ' It\'s the middle of the night.' : ''));
+    // his day as it really went (Project LIFE logs everything): when they ask about today or yesterday, he remembers it
+    if (lifeNow && /\b(today|tonight|this morning|this afternoon|so far|yesterday|last night|aujourd'hui|ce matin|à matin|cet après-midi|hier|hier soir|how was|how'?s your day|ta journée|your day|wyd|what did you do|t'as fait quoi|qu'est-ce que t'as fait|what have you been up to)\b/i.test(T.text)) {
+      const y = /\b(yesterday|last night|hier)\b/i.test(T.text);
+      const log = this.life.dayLog(T.now, y ? -1 : 0);
+      if (log.length) n.push((fr ? (y ? 'TA JOURNÉE D\'HIER' : 'TA JOURNÉE JUSQU\'ICI') : (y ? 'YOUR DAY YESTERDAY' : 'YOUR DAY SO FAR')) + ' (what really happened — use it, don\'t invent other things): ' + log.join('; ') + '.');
+    }
     // a question about his day (tomorrow, tonight, the weekend): that day's real schedule
     const dayQ = /\b(tmrw|tmr|tomorrow|demain|today|tonight|aujourd'hui|ce soir|this weekend|weekend|fin de semaine|saturday|samedi|sunday|dimanche|monday|lundi|friday|vendredi)\b/i.exec(T.text);
     if (dayQ && /\b(work|working|shift|job|school|class|classes|cours|école|travaill\w*|job|plans?|doing|faire|fais|busy|free|libre|occupé)\b/i.test(T.text)) {

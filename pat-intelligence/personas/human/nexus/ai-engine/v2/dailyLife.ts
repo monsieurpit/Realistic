@@ -66,10 +66,12 @@ function torontoKickoff(ms: number): string {
 // The block the reply gets. Kept short: a small model uses what's there, so only what he'd actually mention.
 export async function dailyLifeNote(now = new Date()): Promise<string> {
   const p = torontoParts(now);
-  const act = activityAt(now);
-  const today = happeningsOf(p.date).filter((h) => h.at <= p.hour).map((h) => h.s);
+  // (Pat Intelligence 4.5) Project LIFE's log is the truth when it runs (set by personas/human/index.ts before each reply)
+  const lifeNow = (globalThis as { __felixLife?: { doing: string; today: string[]; yesterday: string[] } }).__felixLife;
+  const act = lifeNow ? { doing: lifeNow.doing } : activityAt(now);
+  const today = lifeNow ? lifeNow.today : happeningsOf(p.date).filter((h) => h.at <= p.hour).map((h) => h.s);
   const yd = new Date(now.getTime() - 24 * 3600_000); const yp = torontoParts(yd);
-  const yesterday = happeningsOf(yp.date).map((h) => h.s);
+  const yesterday = lifeNow ? lifeNow.yesterday : happeningsOf(yp.date).map((h) => h.s);
   const fx = await barcaFixtures().catch(() => []);
   return [
     `YOUR DAY (your own life — stay consistent with it): it's ${p.weekday} ${clock(p.hour, p.minute)} in Montréal. If they're asking about you, answer with ONE concrete detail from below, short.`,

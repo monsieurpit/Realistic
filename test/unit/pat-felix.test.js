@@ -105,3 +105,42 @@ test('each kind of prompt keeps its own slot of the model (the chat prompt is ne
   assert.equal(slotFor('Classify a text message'), SLOT.other);
   assert.equal(new Set(Object.values(SLOT)).size, 6);
 });
+
+test('Project LIFE: scenes every 45 minutes by day, once an hour at night (never 01:30–04:30), each 15 minutes long', async () => {
+  const S = await import(path.join(H, 'life', 'schedule.ts'));
+  const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const starts = S.SCENE_STARTS.map(hhmm);
+  assert.deepEqual(starts.slice(0, 8), ['00:00', '00:45', '01:00', '02:00', '03:00', '04:00', '05:00', '05:45']);
+  for (const no of ['01:30', '02:30', '03:30', '04:30', '01:45', '04:45']) assert.ok(!starts.includes(no), no);
+  assert.equal(starts[starts.length - 1], '23:45');
+  const mon = new Date('2026-11-23T08:10:00Z'); // (3:10 am in Montréal)
+  assert.equal(S.lastScene(mon).key, '2026-11-23 03:00'); assert.equal(S.sceneNow(mon).night, true);
+  assert.equal(S.sceneNow(new Date('2026-11-23T08:20:00Z')), null, 'asleep between night scenes');
+  assert.equal(S.nextScene(new Date('2026-11-23T08:20:00Z')).key, '2026-11-23 04:00');
+  assert.equal(S.nextScene(new Date('2026-11-23T10:01:00Z')).key, '2026-11-23 05:45');
+});
+
+test('Project LIFE: a day lived by the rules is a believable day, and the world refuses what isn\'t possible', async () => {
+  const { Life } = await import(path.join(H, 'life', 'engine.ts'));
+  const { FeelingsStore } = await import(path.join(H, 'emotion', 'state.ts'));
+  const { MemoryStore } = await import(path.join(H, 'memory', 'store.ts'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'felix-life-'));
+  const store = new MemoryStore(dir);
+  const life = new Life(dir, { feelings: new FeelingsStore(dir), store, chat: () => { throw new Error('no model in tests'); }, weather: () => null });
+  life.state.lastSceneAt = '2026-11-23T05:00:00Z'; // (Monday, midnight in Montréal)
+  await life.run(new Date('2026-11-24T05:10:00Z'), false);
+  const evs = life.db.events('2026-11-23T05:00:00Z', '2026-11-24T06:00:00Z', 2000);
+  const at = (hm) => evs.filter((e) => e.scene.endsWith(hm) && (e.kind === 'activity' || e.kind === 'continue' || e.kind === 'sleep' || e.kind === 'dream' || e.kind === 'awake')).map((e) => e.activity + ':' + e.text).join(' | ');
+  assert.match(at('03:00'), /sleep/i, 'asleep at 3 am');
+  assert.match(at('10:15'), /class/i, 'in class on a Monday morning');
+  assert.ok(evs.some((e) => e.kind === 'travel' && /green line/i.test(e.text)), 'took the metro downtown');
+  assert.equal(evs.filter((e) => e.kind === 'scene').length, 32, 'every scene, none skipped (00:45, four night scenes, 05:00–23:45, then 00:00)');
+  for (const k of ['energy', 'hunger', 'social', 'fun']) assert.ok(life.state.needs[k] >= 0 && life.state.needs[k] <= 1);
+  assert.ok(store.view(null).some((m) => m.source === 'life'), 'what the world recorded became his memories');
+  assert.ok(!store.view(null).some((m) => m.source === 'life' && m.kind !== 'daily' && m.kind !== 'dream'));
+  // Saturday morning: no class; broke: no poutine
+  life.state.money = 2; life.state.place = 'home'; life.state.activity = 'youtube';
+  const sat = life.options(new Date('2026-11-28T16:00:00Z')).map((o) => o.act.id); // (11 am, Saturday)
+  assert.ok(!sat.includes('classes')); assert.ok(sat.includes('shift'), 'his Saturday shift'); assert.ok(!sat.includes('poutine') && !sat.includes('coffee'), 'no money, no poutine');
+  life.close();
+});
