@@ -778,3 +778,15 @@ Félix Talk (Pat with the Félix persona), Félix LIFE and Messages are three wa
   which pushes it once (by id) through push-server.js and counts it unread (`GET /api/pat/felix/status`, no Mac needed).
   The notification opens Messages › Félix. In the native Mac/iOS apps (no Web Push in WKWebView), it shows as a PatOS
   banner while the app is open.
+
+### Félix's dictionaries (4.5)
+
+Every reply is checked word by word (`personas/human/language/spell.ts`): a word must exist in the full French dictionary
+(Grammalecte's, through `dictionary-fr`, MPL-2.0: 451,000 word forms), the English one (`dictionary-en`: 121,000), his
+Québec French (his lexicon of about 900 expressions with their meanings, plus the 3,000 words and expressions of
+Wiktionary's "français du Québec", `language/quebec/wiktionary-qc.txt`, CC BY-SA 4.0, rebuilt by
+`scripts/quebec-words.ts`), texting words, sacres or names from his life. A reply with a word that exists nowhere
+("tu kizes", "un roulot'") gets one rewrite. The dictionaries are expanded once into sorted word lists
+(`data/words-fr.txt`, `words-en.txt`, by `scripts/build-dictionaries.ts` in its own process; install.sh runs it) and
+searched in place: about 80 MB in the service instead of ~600 MB for Hunspell in memory. In French conversations, his own
+situation, activity and schedule reach him in Québec French too.

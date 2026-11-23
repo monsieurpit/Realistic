@@ -226,3 +226,13 @@ test('a plan\'s time: what he said ("at 4", "9pm", "tonight at 9"), else "after 
   assert.deepEqual(got, { Rocket: 21, see: 16, goingw: 16, poutine: 17 });
   life.close();
 });
+
+test('his spelling check: made-up words are caught, real Québec French, English, slang and names pass', async () => {
+  const { unknownWords } = await import(path.join(H, 'language', 'spell.ts'));
+  if (!fs.existsSync(path.join(ROOT, 'pat-intelligence', 'data', 'words-fr.txt'))) return; // (the word lists are built on the Mac: scripts/build-dictionaries.ts)
+  assert.deepEqual(unknownWords('tu kizes? Non, j’ai un cœur pis des tripes!'), ['kizes']);
+  assert.deepEqual(unknownWords('C’est pire qu’un roulot’ d’hiver'), ['roulot']);
+  assert.deepEqual(unknownWords('Top gun maffs'), ['maffs']);
+  for (const ok of ['chu brûlé tabarnak, c\'est-tu vrai?', 'faque je vais niaiser avec Jay pis après on magasine', 'ohhh mondays bruh, ngl the green line stopped at lionel-groulx', 'pantoute, ça me tente pas à soir', 'yo sup lol'])
+    assert.deepEqual(unknownWords(ok), [], ok);
+});

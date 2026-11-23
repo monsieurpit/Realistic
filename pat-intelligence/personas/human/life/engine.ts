@@ -303,10 +303,10 @@ export class Life {
 
   /* ---------- for his conversations ---------- */
   /** what he's doing right now, if his life has been running (else null: the old daily schedule is used) */
-  now(now = new Date()): { doing: string; place: string; needs: Needs; activity: string } | null {
+  now(now = new Date()): { doing: string; doingFr: string; place: string; needs: Needs; activity: string } | null {
     if (!this.s.lastSceneAt || now.getTime() - Date.parse(this.s.until) > 90 * 60000) return null;
     const a = activity(this.s.activity); if (!a) return null;
-    return { doing: a.doing, place: (place(this.s.place) || { name: this.s.place }).name, needs: this.s.needs, activity: a.id };
+    return { doing: a.doing, doingFr: a.doingFr || a.doing, place: (place(this.s.place) || { name: this.s.place }).name, needs: this.s.needs, activity: a.id };
   }
   /** his day as the world logged it (today, or yesterday with offset -1): what he did, in order, with what happened */
   dayLog(now = new Date(), offset = 0): string[] {
@@ -366,7 +366,7 @@ export class Life {
   }
 
   /** his situation right now, for his conversations: what he's doing, on his way somewhere, busy, worn out, what happened lately */
-  situation(now = new Date()): { doing: string; place: string; activity: string; travelling: string | null; busy: 'class' | 'work' | 'asleep' | null; minutesIn: number; needs: Needs; earlier: Array<{ id: number; at: string; text: string }>; plansToday: string[] } | null {
+  situation(now = new Date()): { doing: string; doingFr: string; place: string; activity: string; travelling: string | null; busy: 'class' | 'work' | 'asleep' | null; minutesIn: number; needs: Needs; earlier: Array<{ id: number; at: string; text: string }>; plansToday: string[] } | null {
     const n = this.now(now); if (!n) return null;
     const travelling = this.s.travelUntil && now.getTime() < Date.parse(this.s.travelUntil) ? (this.s.travelTo || 'somewhere') : null;
     const busy = n.activity === 'classes' ? 'class' : n.activity === 'shift' ? 'work' : n.activity === 'sleep' ? 'asleep' : null;

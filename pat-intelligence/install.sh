@@ -58,6 +58,9 @@ if [ ! -f "$H/models/pat-intelligence-v1.gguf" ]; then
   PAT_HOME="$H" sh "$REPO/pat-intelligence/model/create-model.sh"
 fi
 
+# 3a. Félix's dictionaries (4.5): every form of every French and English word, for his spelling check
+[ -f "$REPO/pat-intelligence/data/words-fr.txt" ] || "$H/node/bin/node" "$REPO/pat-intelligence/scripts/build-dictionaries.ts" || echo "  (skipped: run npm install in the PatOS folder, then this again)"
+
 # 3b. PitCode (its own checker: Pat checks the PitCode he writes before it's trusted)
 if [ ! -f "$H/sources/PitCode/release/pitcode-cli.js" ]; then
   echo "· PitCode (for checking the code Pat writes)"; mkdir -p "$H/sources/PitCode"

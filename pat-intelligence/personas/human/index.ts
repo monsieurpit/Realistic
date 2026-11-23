@@ -43,6 +43,7 @@ import { FeelingsStore, RelationshipStore } from './emotion/state.ts';
 import { frameOf, briefVoice } from './cognition/perspective.ts';
 import { think, innerInstruction, planNote, type Inner } from './cognition/inner.ts';
 import { mainLanguage, langOf } from './language/detect.ts';
+import { unknownWords } from './language/spell.ts';
 import { understand, quebecize, sacreLevel, lexiconSize } from './language/quebec/index.ts';
 import { swearMode, swearNote, uncensor, countSwears } from './language/swearing.ts';
 import { tellsOf, tidy, leaks, oneDraft, plainHi } from './style/tells.ts';
@@ -282,6 +283,14 @@ export class HumanPersona {
         const t3 = again ? tidy(oneDraft(uncensor(again.content || ''))) : '';
         if (t3 && !leaks(t3) && mainLanguage(t3) !== said) fixed = t3;
       }
+      // every word has to exist (French, English, Québec French, texting words, names): a made-up one gets one rewrite
+      const bad = unknownWords(fixed);
+      if (bad.length && fixed.split(/\s+/).length <= 80) {
+        log('human persona: a word that doesn\'t exist (' + bad.length + '), rewriting');
+        const again = await nx.runV2(text, settings, { ...deps, factsNote: deps.factsNote + (T.lang === 'fr' ? '\n(Ta première réponse avait un mot qui existe pas : « ' + bad.join(' », « ') + ' ». Dis-le avec de vrais mots, comme tu parles.)' : '\n(Your first try had a word that doesn\'t exist: "' + bad.join('", "') + '". Say it with real words, the way you talk.)') }, steps).catch(() => null);
+        const t4 = again ? tidy(oneDraft(uncensor(again.content || ''))) : '';
+        if (t4 && !leaks(t4) && unknownWords(t4).length < bad.length && mainLanguage(t4) !== (T.lang === 'fr' ? 'en' : 'fr')) fixed = t4;
+      }
       if (T.lang === 'fr') fixed = quebecize(fixed);
       fixed = capEmoji(fixed, 2);
       emit({ type: 'replace', text: fixed });
@@ -322,11 +331,18 @@ export class HumanPersona {
   /* the notes for this message; `brief` (chat): only what a quick text needs, so it's read in a moment */
   private async notesFor(T: Turn, st: EmotionalState, frame: ReturnType<typeof frameOf>, recalled: Recalled[], aboutThem: Memory[], rel: Relationship, tags: string[], revealed: boolean, brief: boolean): Promise<string[]> {
     const n: string[] = []; const L = local(T.now); const fr = T.lang === 'fr';
-    const lifeNow = this.life.now(T.now); const act = lifeNow ? { doing: lifeNow.doing + (lifeNow.place.startsWith('home') ? '' : ' (' + lifeNow.place + ')') } : activityAt(T.now);
+    const lifeNow = this.life.now(T.now); const act = lifeNow ? { doing: (fr ? lifeNow.doingFr : lifeNow.doing) + (lifeNow.place.startsWith('home') || fr ? '' : ' (' + lifeNow.place + ')') } : activityAt(T.now);
     // (the date and time, and his identity facts, are added by Nexus's engine itself: only what's his alone here)
     // his real situation (Project LIFE): on his way, in class, at work, worn out — it shows in HOW he texts, he doesn't announce it every time
     const sit = this.life.situation(T.now);
-    if (sit && sit.travelling) n.push('Right now you\'re on your way ' + (sit.travelling === 'home' ? 'home' : 'to ' + sit.travelling) + ' (walking or on the metro, phone in hand).');
+    if (fr) {
+      if (sit && sit.travelling) n.push('En ce moment, t\'es en chemin ' + (sit.travelling === 'home' ? 'vers chez vous' : 'vers ' + sit.travelling) + ' (à pied ou dans le métro, cell dans les mains).');
+      else if (sit && sit.busy === 'class') n.push('En ce moment, t\'es ' + act.doing + ' (le prof parle), faque tes réponses sont courtes. Que t\'es en cours peut paraître si ça adonne, pas à chaque message.');
+      else if (sit && sit.busy === 'work') n.push('En ce moment, t\'es ' + act.doing + ' (des clients autour), faque tes réponses sont courtes pis tu pourrais devoir y aller.');
+      else if (sit && sit.busy === 'asleep') n.push('Tu dormais : son message t\'a réveillé (endormi, court).');
+      else n.push('En ce moment, t\'es ' + act.doing + '.' + (L.h >= 1 && L.h < 7 ? ' C\'est le milieu de la nuit.' : ''));
+    }
+    else if (sit && sit.travelling) n.push('Right now you\'re on your way ' + (sit.travelling === 'home' ? 'home' : 'to ' + sit.travelling) + ' (walking or on the metro, phone in hand).');
     else if (sit && sit.busy === 'class') n.push('Right now you\'re ' + act.doing + ' (the teacher is talking), so your replies are short. Being in class can come up if it fits, not in every message.');
     else if (sit && sit.busy === 'work') n.push('Right now you\'re ' + act.doing + ' (customers around), so your replies are short and you might have to go.');
     else if (sit && sit.busy === 'asleep') n.push('You were asleep: their message woke you up (groggy, short).');
@@ -357,7 +373,7 @@ export class HumanPersona {
     const dayQ = /\b(tmrw|tmr|tomorrow|demain|today|tonight|after school|later|aujourd'hui|ce soir|à soir|après l'école|après les cours|tantôt|this weekend|weekend|fin de semaine|saturday|samedi|sunday|dimanche|monday|lundi|friday|vendredi)\b/i.exec(T.text);
     if (dayQ && /\b(work|working|shift|job|school|class|classes|cours|école|travaill\w*|job|plans?|doing|do|faire|fais|busy|free|libre|occupé|up to)\b/i.test(T.text)) {
       const w = dayQ[1].toLowerCase(); const off = /tmrw|tmr|tomorrow|demain/.test(w) ? 1 : 0; const day = addDays(L.date, off);
-      n.push((fr ? 'Ton horaire ' : 'Your schedule ') + (off ? (fr ? 'demain' : 'tomorrow') : (fr ? 'aujourd\'hui' : 'today')) + ': ' + scheduleOf(day) + '.');
+      n.push((fr ? 'Ton horaire ' : 'Your schedule ') + (off ? (fr ? 'demain' : 'tomorrow') : (fr ? 'aujourd\'hui' : 'today')) + ' : ' + scheduleOf(day, fr ? 'fr' : 'en') + '.');
     }
     if (Date.now() - this.weatherAt > 30 * 60000) { this.weatherAt = Date.now(); weather('Montréal').then((w) => { if (w) { this.weatherNote = weatherLine(w); this.weatherNow = w; } }).catch(() => {}); }
     if (this.weatherNote && /\b(weather|météo|cold|froid|frette|snow|neige|rain|pluie|outside|dehors|hot|chaud)\b/i.test(T.text)) n.push(this.weatherNote);

@@ -22,8 +22,11 @@
   "devDependencies": {
     "@types/node": "22.20.5",
     "axe-core": "4.14.0",
+    "dictionary-en": "^4.0.0",
+    "dictionary-fr": "^3.0.0",
     "esbuild": "^0.28.2",
     "firebase": "^13.2.0",
+    "nspell": "^2.1.5",
     "playwright": "1.63.0",
     "typescript": "5.9.3"
   }

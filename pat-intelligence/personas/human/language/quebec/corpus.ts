@@ -221,5 +221,6 @@ export const FRANCE_TO_QC: Array<[RegExp, string]> = [
   [/\bun max\b/gi, 'en masse'], [/\bgrave\b(?= (?:bien|bon|cool|drôle))/gi, 'full'], [/\bdéjeuner\b(?= (?:à|vers) midi)/gi, 'dîner'], [/\bmobile\b/gi, 'cell'],
   [/\btu (?:d[ée]connes?)\b/gi, 'tu niaises'], [/\bd[ée]conner\b/gi, 'niaiser'], [/\bc'est kif\b/gi, "c'est nice"], [/\bkif\b/gi, 'nice'], [/\bkiffes?\b/gi, 'trippes'], [/\btu kiffes\b/gi, 'tu trippes'], [/\btunes?\b/gi, 'toune'], [/\bun coffee\b/gi, 'un café'], [/\bgrave\b(?=[.!?\s]*$)/gi, 'full'], [/\bmeuf\b/gi, 'fille'], [/\bwesh\b/gi, 'yo'], [/\bfrère\b(?=[.!?,\s]*$)/gi, 'man'], [/\bça marche\b/gi, 'parfait'], [/\bnickel\b/gi, 'parfait'],
   [/(?<![\p{L}])oh là là(?![\p{L}])/giu, 'ayoye'], [/\bmon ami\b/gi, 'mon chum'], [/\bmon pauvre\b/gi, 'mon gars'], [/(?<![\p{L}])était-ce(?![\p{L}])/giu, "c'était"], [/\bn'est-ce pas\b/gi, 'hein'], [/\bd'accord\b/gi, 'correct'], [/\bpas de chance\b/gi, 'pas chanceux'], [/\bdonc\s*\?/gi, '?'], [/\bça roule\b/gi, 'ça va'],
+  [/\bouah\b/gi, 'wow'], [/\bc'est génial\b/gi, "c'est malade"], [/\bon s'en fout\b/gi, "on s'en câlisse"], [/\bje m'en fous\b/gi, "j'm'en câlisse"],
   [/\bc'est nul\b/gi, "c'est poche"], [/\bje suis crevé\b/gi, 'chu brûlé'], [/\bt'inquiète\b/gi, "fais-toi-z'en pas"], [/\bcarrément\b/gi, 'complètement']
 ];

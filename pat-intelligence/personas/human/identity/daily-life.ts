@@ -22,8 +22,15 @@ export function dayKind(date: string): DayKind {
 }
 
 /** (4.5) what a given day looks like for him ("u working tmrw?" needs tomorrow's schedule, not what he's doing now) */
-export function scheduleOf(date: string): string {
+export function scheduleOf(date: string, lang: 'en' | 'fr' = 'en'): string {
   const r = IDENTITY.routine; const k = dayKind(date); const wd = new Date(date + 'T12:00:00Z').getUTCDay();
+  if (lang === 'fr') {
+    if (k === 'shop') return 'samedi : la shop de 10 h à 17 h, après c\'est libre (les chums, un match du Barça en reprise, des games)';
+    if (k === 'sunday') return 'dimanche : tu dors jusqu\'à 11 h, souper de famille à 17 h 30 (des fois chez Nana à Pointe-Claire), la culpabilité des devoirs le soir. Pas de job, pas d\'école';
+    if (k === 'holiday') return 'congé (les fêtes) : pas d\'école; peut-être un shift de plus à la shop';
+    if (k === 'exams') return 'période d\'examens à Dawson : un examen ou de l\'étude, pas de cours normaux';
+    return wd === 3 ? 'mercredi : cours à Dawson, pis ton shift à la shop de 17 h 30 à 21 h' : wd === 5 ? 'vendredi : cours à Dawson, pas de shop; le soir : ' + 'chez Jay, chez Kevin ou des games en ligne, des fois un party' : 'une journée d\'école à Dawson (à peu près de 9 h à 15 h 30), pas de shift à la shop';
+  }
   if (k === 'shop') return 'Saturday: ' + r.saturday;
   if (k === 'sunday') return 'Sunday: ' + r.sunday + '. No work, no class';
   if (k === 'holiday') return 'a day off (holidays): no class; maybe an extra shift at the shop';
