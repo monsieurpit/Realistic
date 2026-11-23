@@ -135,7 +135,7 @@ const ACT_RULES: Array<[Act, RegExp]> = [
   ['laugh', /^(?:l+m+f*a+o+|lo+l+|ha(?:ha)+h?|he(?:he)+|xd+|j[ajs]{3,}|ja(?:ja)+|js(?:js)+|💀+|😭+|😂+|🤣+|dead|im\s+dead|i'?m\s+crying|crying)\W*$/i],
   ['greeting', /^(?:(?:yo+|hey+|hi+|hello+|allo+|all[ôo]|salut|bonjour|bonsoir|coucou|hola+|buenas|qué\s+onda|que\s+onda|qué\s+pasa|que\s+pasa|qué\s+tal|que\s+tal|wena|klk|qué\s+lo\s+que|quiubo|qué\s+más|sup|wsg|wsp|wassup|whatsup|watsup|what'?s\s+up|whats\s+good|gm|good\s+(?:morning|evening|afternoon)|howdy|oi+|g'?day|hru|how\s+(?:are|r)\s+(?:you|u|ya)|how\s+u\s+doin\w*|f[ée]lix|mate|bro|gng|[çc]a\s+va|comment\s+[çc]a\s+va|quoi\s+de\s+neuf|man|mon\s+gars|toi)\b[\s!?.,]*){1,4}$/i],
   ['goodbye', /^(?:(?:ok|okay|alr|alright|anyway|anyways|well|aight|cool|nice|bet|kk|k|lol|haha|ight|yeah|ya|yea)[\s,!.]+){0,3}(?:have\s+(?:fun|a\s+good\s+(?:one|night|day|time))|enjoy(?:\s+it)?|good\s+luck|gl|take\s+care|talk\s+(?:to\s+(?:u|you)\s+)?(?:later|soon|tmrw|tomorrow)|bonne\s+(?:nuit|soirée|soiree|chance)|à\s+(?:plus|demain)|a\s+plus|bye+|cya|see\s+(?:ya|you|u)|gn|g'?n'?ite|good\s*night|gud\s*night|gud\s*nite|good\s*nite|night|nite|nighty|ttyl|gtg|g2g|later|laters|peace|im\s+(?:off|out|going\s+to\s+(?:bed|sleep)))\b/i],
-  ['thanks', /^(?:ty|thx|thanks|thank\s+(?:you|u)|cheers|appreciate\s+it)\b/i],
+  ['thanks', /^(?:ty|thx|thanks|thank\s+(?:you|u)|cheers|appreciate\s+it|merci(?:\s+(?:beaucoup|ben|bien|man|mon\s+gars|là))?|thanks?\s+man)\b/i],
   ['question-about-you', /^(?:wyd|wbu|hbu|hru|wyd\s+rn|what\s+(?:are|r)\s+(?:you|u)\s+(?:doing|up\s+to))\b/i],
   ['apology', /^(?:sorry|my\s+bad|mb|soz|apologies)\b/i],
   ['ack', /^(?:(?:ok+|okay|k+|bet|alr|alright|ight|aight|cool|nice|fair|true|real|facts|same|ikr|yep|yup|ye+|yeah|yea|nah|nope|fr|frfr|word|lol|lmao|haha|crazy|wild|insane|mad|damn|wow|sick|fire|w|l|gg)\b[\s,!.?\p{Extended_Pictographic}]*){1,3}$|^(?:best\s+day\s+ever|so\s+true|thats?\s+(?:crazy|wild|insane|mad|fair|true|funny)|no\s+way|for\s+real|fair\s+enough|makes\s+sense|i\s+know\s+right)\W*$/iu],
@@ -163,8 +163,8 @@ const ACT_RULES: Array<[Act, RegExp]> = [
   ['bad-news-big', /\b(?:got\s+fired|i\s+(?:was|got)\s+(?:fired|laid\s+off|let\s+go|evicted|expelled)|lost\s+(?:my|our)\s+(?:job|house|home)|laid\s+off|died|passed\s+away|funeral|hospital|cancer|kicked\s+out|homeless|abus\w*|depress\w*|suicid\w*|kill\s*my\s*self|kms|end\s+it\s+all|self[\s-]?harm|failed\s+at\s+life|hate\s+my\s+life|want\s+to\s+die)\b/i],
   // #8 hurting, not a crisis (2026-10-20 log: "I stayed up for this shit💔" → "u look cooked") — sides with them first
   ['hurting', /💔|🥺|😞|😢|😔|🥲|\b(?:i'?m|im|i\s+am)\s+(?:so\s+)?(?:done|over\s+it|tired\s+of\s+(?:this|everything|it\s+all)|sad|upset|hurt|heartbroken|gutted|lonely|stressed|not\s+okay|not\s+ok)\b|\b(?:i\s+give\s+up|nobody\s+(?:cares|likes\s+me|talks\s+to\s+me)|no\s+one\s+(?:cares|likes\s+me)|i\s+hate\s+(?:myself|my\s+life|everything)|feel(?:ing)?\s+like\s+(?:shit|crap|garbage|trash)|rough\s+day|bad\s+day|worst\s+day|stayed\s+up\s+for\s+this|why\s+does\s+this\s+always\s+happen|i\s+cried|crying\s+rn)\b/iu],
-  ['bad-news-small', /\b(?:i|we)\s+(?:failed|flunked|lost|missed|dropped|broke|forgot|got\s+(?:an?\s+)?(?:f|l|detention|grounded))\b|\bgot\s+(?:an?\s+)?[1-5]?\d(?!\d)\s*(?:%|\/\s*\d+|on\s+my|in\s+my)\b/i], // (a grade under 60 — \"got a 95 on my exam\" is good news)
-  ['good-news', /\b(?:i|we)\s+(?:just\s+)?(?:won|passed|got\s+(?:a|an|the|my)\s+(?:job|car|new|promotion|a\+|100)|aced|scored|beat|finished|bought|packed|pulled)\b|\bgot\s+(?:an?\s+)?(?:[89]\d|100)(?!\d)\s*(?:%|\/\s*100|on\s+my|in\s+my)\b|\b(?:lets\s+go+|let'?s\s+go+|finally)\b/i],
+  ['bad-news-small', /\bj'?(?:ai|ai\s+full)\s+(?:coulé|poché|raté|échoué|manqué|perdu|scrappé|brisé|oublié|fucké)(?=[\s.,!?]|$)|\b(?:i|we)\s+(?:failed|flunked|lost|missed|dropped|broke|forgot|got\s+(?:an?\s+)?(?:f|l|detention|grounded))\b|\bgot\s+(?:an?\s+)?[1-5]?\d(?!\d)\s*(?:%|\/\s*\d+|on\s+my|in\s+my)\b/i], // (a grade under 60 — \"got a 95 on my exam\" is good news)
+  ['good-news', /\bj'?ai\s+(?:passé|réussi|gagné|eu\s+(?:la\s+job|mon\s+permis|\d{2,3})|fini|acheté)(?=[\s.,!?]|$)|\b(?:i|we)\s+(?:just\s+)?(?:won|passed|got\s+(?:a|an|the|my)\s+(?:job|car|new|promotion|a\+|100)|aced|scored|beat|finished|bought|packed|pulled)\b|\bgot\s+(?:an?\s+)?(?:[89]\d|100)(?!\d)\s*(?:%|\/\s*100|on\s+my|in\s+my)\b|\b(?:lets\s+go+|let'?s\s+go+|finally)\b/i],
   ['activity-now', /\b(?:i'?m|im|i\s+am)\s+(?:just\s+|currently\s+|literally\s+)?(?:eating|having|drinking|watching|playing|gaming|at|in|on|driving|walking|cooking|chilling|lying|sitting|doing|studying|working|in\s+bed|with)\b/i],
   ['plan', /\b(?:i'?m\s+(?:gonna|going\s+to|about\s+to)|imma|ima|i\s+will|tonight\s+i|tomorrow\s+i|this\s+weekend)\b/i],
   ['past-story', /\b(?:yesterday|last\s+(?:night|week)|earlier|today)\b[^.?!]{0,40}\b(?:i|we|he|she|they)\b|\b(?:so\s+(?:basically|yeah)|guess\s+what)\b/i],
@@ -256,7 +256,7 @@ const ACT_GUIDE: Partial<Record<Act, string>> = {
   gibberish: 'Keyboard smash / gibberish: react to the smash itself ("u good?", "cat on the keyboard?") — don\'t pretend it means something.',
   'request-say': 'They want you to say something: say it, exactly.',
   'request-do': 'They asked you to do something: do it (or refuse cheekily) — about that exact request.',
-  'test-the-bot': 'They\'re testing you: just do it / answer it straight, a bit cocky.',
+  'test-the-bot': 'They\'re testing you or messing with you: answer it straight, a bit cocky.',
 };
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────

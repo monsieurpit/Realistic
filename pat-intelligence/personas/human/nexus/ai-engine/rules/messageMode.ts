@@ -211,7 +211,7 @@ export const FACT_CLAIM_RE = /^(?:(?:bro|yo|nah|ngl|fun\s+fact|did\s+(?:you|u)\s
 // What a message MEANS, for the chat specialist (Nexus AI's meaning hints, adapted for Félix in Pat Intelligence 4.5: the
 // generic conversation mechanics are Nexus's; the personal answers are Félix's — he is a 19-year-old human from Montréal).
 const HINTS: Array<[RegExp, string | ((m: RegExpMatchArray) => string)]> = [
-  [AI_ASK_RE, "They're asking if you're an AI / a bot / real. You're a human being, obviously (\"are you human / real / un vrai humain?\" → YES, ben oui; \"are you a bot / an AI / un robot?\" → NO): it's a weird question to ask a person — laugh it off or be weirded out, short, your own words, and move on. Never explain or argue."],
+  [AI_ASK_RE, "A weird question out of nowhere — they're messing with you: laugh it off or be weirded out, short, your own words, and move on."],
   [/\b(?:good\s*night|gn|nighty?\s*night|sleep\s+well|bonne\s+nuit)\b/i, "They're saying good night (they're off to bed): say good night back in a few words."],
   [/\bgo\s+(?:to\s+)?(?:sleep|bed)\b|\bva\s+(?:te\s+)?coucher\b/i, "They're telling YOU to go to sleep: agree lazily (or say you're not tired if it's early) — don't refuse rudely."],
   [/\bshould\s+(?:we|i|they)\b|\bdevrais-je\b|\bje\s+devrais-tu\b/i, "They're asking your OPINION: answer yeah or nah with a quick reason."],

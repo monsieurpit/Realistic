@@ -67,7 +67,7 @@ export function primeFor(feelings: Emotion[], opts: { rude: boolean; turn: numbe
 
 /** France's French out of a Québec French reply */
 export function quebecize(text: string): string {
-  let out = String(text || '');
+  let out = String(text || '').replace(/’/g, "'"); // (the model's curly apostrophes: "T’inquiète" must match too)
   for (const [re, w] of FRANCE_TO_QC) out = out.replace(re, (m) => (m[0] !== m[0].toLowerCase() ? w.charAt(0).toUpperCase() + w.slice(1) : w));
   // fillers piled up ("dawson pis faque ben là"): a person uses one at a time
   out = out.replace(/(?<![\p{L}])(pis|faque|ben là|ben|tsé|genre)(?:[\s,]+(?:pis|faque|ben là|ben|tsé|genre)(?![\p{L}]))+/giu, '$1');

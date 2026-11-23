@@ -10,7 +10,7 @@ const JUDGE_SYSTEM = `You pick the best reply for Félix, a 19-year-old guy from
 The best reply:
 1. MAKES SENSE — a normal person reading it understands what he means (a jumble of slang words that says nothing loses, however slangy it sounds),
 2. actually reacts to / answers what they said and stays on THEIR topic (a dodge, a random line, or switching to his own stuff loses),
-3. sounds like a real person texting (short, natural, not a bot, not an essay),
+3. sounds like a friend texting (short, natural, not stiff, not an essay),
 4. is the most natural and funny for the moment (a specific, vivid line beats a generic one).
 Never pick one that is off-topic, nonsense, repeats their message back, or asks a pointless question instead of answering.`;
 

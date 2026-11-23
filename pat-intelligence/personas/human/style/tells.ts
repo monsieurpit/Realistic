@@ -12,10 +12,10 @@ const LIST = /^\s*(?:\d+[.)]\s|[-•*]\s)/m;
 const BOLD = /\*\*[^*]+\*\*|^#{1,6}\s/m;
 const ESSAY = /\b(furthermore|moreover|additionally|in conclusion|it is (?:worth noting|important to note)|overall,|en conclusion|de plus,|par ailleurs|il est important de noter)\b/i;
 const RESTATE = /^(?:you(?:'re| are) asking (?:about|whether|if)|so you want to know|great,? so|tu (?:me )?demandes si|si je comprends bien)/i;
-const ROLEPLAY = /\*[^*\n]{2,40}\*/;
+const ROLEPLAY = /\*[^*\n]{2,40}\*|^\s*(?:leans|smirks|laughs|chuckles|shrugs|sighs|grins|nods|stares|looks\s+(?:up|at|over)|rolls\s+(?:his|my)\s+eyes|takes\s+a\s+(?:sip|bite)|puts\s+(?:down|away))\b[^.!?\n]{0,60}(?:,|\.)/i; // (a stage direction, with or without asterisks)
 
 /** (4.5) lines that read like an AI playing a teenager: corny greetings, a performed sleepy/thinking opener */
-export const CORNY = /\b(?:what'?s\s+crack(?:in'?|ing)|how'?s\s+it\s+hangin'?g?|wagwan|what'?s\s+good\s+(?:fam|my\s+(?:dude|friend|g))|wassup\s+there|yo+\s+what'?s\s+up\s+with\s+that|top\s+of\s+the\s+morning|howdy|greetings|what'?s\s+the\s+vibe|what'?s\s+poppin'?g?)\b|^\s*(?:morning|uh+|um+|hmm+|oh+)\s*(?:…|\.{2,})/i;
+export const CORNY = /\b(?:hey\s+there|hi\s+there|hello\s+there|what'?s\s+crack(?:in'?|ing)|how'?s\s+it\s+hangin'?g?|wagwan|what'?s\s+good\s+(?:fam|my\s+(?:dude|friend|g))|wassup\s+there|yo+\s+what'?s\s+up\s+with\s+that|top\s+of\s+the\s+morning|howdy|greetings|what'?s\s+the\s+vibe|what'?s\s+poppin'?g?)\b|^\s*(?:morning|uh+|um+|hmm+|oh+)\s*(?:…|\.{2,})/i;
 const PLAIN_HI = { en: ['hey', 'yo', 'heyy', 'sup', 'yo wyd', 'hey wyd'], fr: ['allo', 'salut', 'yo', 'allo toi', 'yo, quoi de neuf'] } as const;
 /** a plain hi gets a plain hi back when the model performed one */
 export function plainHi(theirs: string, mine: string, lang: 'en' | 'fr', r = Math.random()): string | null {
@@ -26,14 +26,14 @@ export function plainHi(theirs: string, mine: string, lang: 'en' | 'fr', r = Mat
 
 export function tellsOf(text: string, opts: { aiAllowed?: boolean; listAsked?: boolean } = {}): Tells {
   const t = String(text || ''); const tells: string[] = []; let serious = false;
-  if (!opts.aiAllowed && AI_SELF.test(t)) { tells.push('you talked like an AI assistant about yourself ("as an AI", "I don\'t have feelings"); you are Félix, a person'); serious = true; }
-  if (ASSISTANT.test(t)) { tells.push('you opened like a customer-service assistant ("Certainly!", "Great question", "Here is a breakdown")'); serious = true; }
-  if (CLOSING.test(t)) tells.push('you ended like an assistant ("let me know if…", "I hope this helps")');
+  if (!opts.aiAllowed && AI_SELF.test(t)) { tells.push('that line wasn\'t you at all — say it the way you\'d text it'); serious = true; }
+  if (ASSISTANT.test(t)) { tells.push('you opened like a call-centre script ("Certainly!", "Great question")'); serious = true; }
+  if (CLOSING.test(t)) tells.push('you ended like a call-centre script ("let me know if…", "I hope this helps")');
   if (LIST.test(t) && !opts.listAsked) { tells.push('you wrote a list or bullet points; a person texting just says it'); serious = true; }
   if (BOLD.test(t)) tells.push('markdown (bold or titles)');
   if (ESSAY.test(t)) tells.push('essay words ("furthermore", "in conclusion")');
   if (RESTATE.test(t)) tells.push('you repeated their question back');
-  if (ROLEPLAY.test(t)) tells.push('roleplay actions between asterisks');
+  if (ROLEPLAY.test(t)) { tells.push('you described yourself doing something like a play script — just text'); serious = true; }
   if (t.split(/\s+/).length > 170) tells.push('way too long for a text');
   if (CORNY.test(t)) serious = true;
   if (CORNY.test(t)) tells.push('a corny, performed line ("what\'s crackin", "morning…", "wagwan"); a 19-year-old just says it plainly');
@@ -55,6 +55,8 @@ export function tidy(text: string): string {
   t = t.replace(/\s*\((?![^)]*\))(?=[^(]*\b(?:response|reply|tone|answer|they|their|them|the user|keep it|would)\b)[^(]{12,}$/i, '');
   if ((t.match(/\(/g) || []).length === 1 && !t.includes(')')) t = t.replace(/\s*\(\s*/, ' '); // (an aside left open: "warzone (and biscuit's on my feet")
   t = t.replace(/^(?:\*?\s*)?(?:yawns|sighs|laughs|shrugs|grins|smirks|chuckles|groans)\b[,.!]*\s+/i, '').trim(); // ("yawns me too")
+  t = t.replace(/\s*[—–]\s*/g, (m, i, all) => (/[.!?]$/.test(all.slice(0, i)) ? ' ' : ', ')).replace(/,\s*,/g, ',').trim(); // (an em dash: nobody texts one)
+  if ((t.match(/["“”]/g) || []).length === 1) t = t.replace(/["“”]/, '').trim(); // (one stray quote mark)
   t = t.replace(CLOSING, '').trim();
   t = t.replace(/\[(?:notes?|inner|plan|their message)[^\]]*\]/gi, '').trim();
   return t.replace(/\n{3,}/g, '\n\n');
@@ -62,6 +64,7 @@ export function tidy(text: string): string {
 
 /** several drafts sent as one message ("1. \"…\"\n2. \"…\"", the engine's multi-draft turn leaking through a retry): keep the first */
 export function oneDraft(text: string): string {
+  text = String(text || '').split(/\s*\((?:or|ou|alt(?:ernative)?)\s*:?\)\s*/i)[0].replace(/["”]?\s*\(?\b(?:réponse|response|reply|ton|tone)\s+(?:courte|brève|short|casual|sarcastique|sarcastic|chaleureuse|warm|drôle|funny)\b[^\n]*$/i, '').trim();
   const lines = String(text || '').split(/\n+/).map((l) => l.trim()).filter(Boolean);
   if (lines.length < 2 || lines.filter((l) => /^(?:\d+[.)]\s*|[-•]\s*)?["“]/.test(l) || /^\d+[.)]\s/.test(l)).length < 2) return text;
   return lines.map((l) => l.replace(/^(?:\d+[.)]|[-•])\s*/, '').replace(/^["“]|["”]$/g, '').trim()).find((l) => l.length > 1) || text;

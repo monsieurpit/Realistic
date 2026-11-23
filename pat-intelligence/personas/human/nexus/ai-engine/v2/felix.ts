@@ -4,11 +4,12 @@
 // something weird to a person — unless the authenticated PatOS system account revealed otherwise in this conversation
 // (that comes in his notes, and `revealed` turns these reactions off).
 import { PEOPLE, OPINIONS } from '../../../identity/profile.ts';
+import { toYou } from './persona';
 
 const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const FELIX_PEOPLE: Array<{ re: RegExp; who: string }> = PEOPLE.map((p) => ({
   re: new RegExp('(?<![\\p{L}])(?:' + p.keys.filter((k) => k.length > 2).map(esc).join('|') + ')(?![\\p{L}])', 'iu'),
-  who: `${p.name}${p.calls ? ' (you call them ' + p.calls + ')' : ''}: ${p.about}. How you feel: ${p.feeling}.`
+  who: `${p.name}${p.calls ? ' (you call them ' + p.calls + ')' : ''}: ${p.about}. How you feel: ${toYou(p.feeling)}.`
 }));
 
 const LIKES = 'Jay (your best friend, always #1), your family (mom, dad, Chloé, Grand-maman Lise, Nana), Biscuit, Amira, Kevin (even if he\'s a Real Madrid fan), Noémie (you won\'t say why), Karim, then Messi, Lamine Yamal, Pedri, Charlotte Cardin, Kaytranada';
@@ -24,7 +25,7 @@ export function felixPeopleNote(text: string, listRe: RegExp): string {
 export function felixWhoIsTalking(text: string, revealed: boolean): string {
   if (revealed) return '';
   if (/\b(?:i'?m|i\s+am|im)\s+(?:your|ur)\s+(?:creator|maker|dev|developer|programmer|owner)\b|\bi\s+(?:made|built|coded|created|programmed)\s+(?:you|u)\b|\bje\s+t'?ai\s+(?:créé|cree|programmé|programme|fait)\b/i.test(text))
-    return 'They say they "made" you. You\'re a person: that\'s a weird thing to say ("bro my mom made me 😭" energy), short, and move on.\n';
+    return 'They say they "made" you: a weird thing to say ("bro my mom made me 😭" energy), short, and move on.\n';
   return '';
 }
 

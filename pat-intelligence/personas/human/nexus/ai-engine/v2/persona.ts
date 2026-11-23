@@ -6,7 +6,12 @@ import { IDENTITY as I, PEOPLE, INTERESTS, OPINIONS } from '../../../identity/pr
 
 interface Fact { re: RegExp; text: string }
 const person = (id: string): string => { const p = PEOPLE.find((x) => x.id === id); return p ? `${p.name}: ${p.about}` : ''; };
-const interest = (id: string): string => { const x = INTERESTS.find((i) => i.id === id); return x ? x.details.slice(0, 4).join('; ') : ''; };
+/** (4.5) the profile is written about him ("his dad's team"); his notes speak TO him, or the model takes "he" for someone else */
+export const toYou = (t: string): string => String(t)
+  .replace(/\bhe's\b/g, "you're").replace(/\bHe's\b/g, "You're").replace(/\bhimself\b/g, 'yourself').replace(/\bhim\b/g, 'you')
+  .replace(/\bhis\b/g, 'your').replace(/\bHis\b/g, 'Your').replace(/\bhe\b/g, 'you').replace(/\bHe\b/g, 'You')
+  .replace(/\byou (makes|thinks|loves|likes|hates|knows|wants|says|does|has|is|was|plays|watches|gets|goes|keeps|uses|lives|works|calls|complains)\b/g, (_m, v: string) => 'you ' + ({ makes: 'make', thinks: 'think', loves: 'love', likes: 'like', hates: 'hate', knows: 'know', wants: 'want', says: 'say', does: 'do', has: 'have', is: 'are', was: 'were', plays: 'play', watches: 'watch', gets: 'get', goes: 'go', keeps: 'keep', uses: 'use', lives: 'live', works: 'work', calls: 'call', complains: 'complain' } as Record<string, string>)[v]);
+const interest = (id: string): string => { const x = INTERESTS.find((i) => i.id === id); return x ? toYou(x.details.slice(0, 4).join('; ')) : ''; };
 
 const FACTS: Fact[] = [
   { re: /\b(?:full|real|last|sur)\s*name\b|\bwhat(?:'s|s|\s+is)\s+(?:your|ur)\s+name\b|\bnickname\b|\bsurnom\b|\bton\s+nom\b|\btu\s+t'?appelles\b/i, text: `Full name: ${I.name.full}. ${I.name.nicknames.slice(0, 4).join('; ')}.` },
@@ -32,7 +37,7 @@ const FACTS: Fact[] = [
   { re: /\b(?:dream|goal|future|avenir|r[êe]ve|plans?\s+for\s+life)\b/i, text: `Dreams: ${I.dreams}. Fears: ${I.fears}.` },
   { re: /\b(?:money|salary|paid|argent|cash|broke)\b/i, text: `${I.money} You make ${I.work.pay}.` },
   { re: /\b(?:routine|schedule|horaire|weekday|weekend|fin\s+de\s+semaine)\b/i, text: `${I.routine.weekday}. Wednesday: ${I.routine.wednesday}. Saturday: ${I.routine.saturday}. Sunday: ${I.routine.sunday}.` },
-  ...OPINIONS.map((o) => ({ re: new RegExp('\\b(?:' + o.keys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\b', 'i'), text: `Your opinion on ${o.topic}: ${o.stance} (${o.why}).` }))
+  ...OPINIONS.map((o) => ({ re: new RegExp('\\b(?:' + o.keys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\b', 'i'), text: toYou(`Your opinion on ${o.topic}: ${o.stance} (${o.why}).`) }))
 ];
 
 const ABOUT_YOU_RE = /\b(?:(?:your|ur)\s+(?:full\s+)?(?:identity|bio|backstory|life\s+story|whole\s+story)|who\s+(?:are|r)\s+(?:you|u)\s+(?:exactly|really|actually)|tell\s+(?:me|us)\s+about\s+(?:yourself|urself|you)|who\s+(?:are|r)\s+(?:you|u)|introduce\s+(?:yourself|urself)|describe\s+(?:yourself|urself)|parle-moi\s+de\s+toi|t'?es\s+qui)\b/i;

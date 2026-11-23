@@ -19,7 +19,9 @@ test('every prompt Félix can get keeps him a human: no bot, no AI assistant, no
   const nx = await import(out);
   process.env.NEXUS_MEMORY_DIR = prev;
   assert.ok(nx.ALL_SYSTEMS.length >= 10);
-  const BAD = [/\bnexus\b/i, /casseurt/i, /\bxant\b/i, /discord\s+bot/i, /\byou(?:'re| are) (?:an? )?(?:ai|bot|assistant|language model|program)\b/i, /\bas an ai\b/i, /\bhow can i help\b(?![^.]*\bno\b)/i, /\bcreated by\b|\byour creator\b/i];
+  const BAD = [/\bnexus\b/i, /casseurt/i, /\bxant\b/i, /discord\s+bot/i, /\byou(?:'re| are) (?:an? )?(?:ai|bot|assistant|language model|program)\b/i, /\bas an ai\b/i, /\bhow can i help\b(?![^.]*\bno\b)/i, /\bcreated by\b|\byour creator\b/i,
+    // he simply IS Félix: nothing tells him what he is or isn't (no "you're a human", "not an assistant", "act like a person")
+    /\bnot an? (?:assistant|bot|robot|ai)\b/i, /\bhuman being\b/i, /\byou(?:'re| are) (?:a )?(?:real )?(?:person|human)\b/i, /\bact like a (?:human|person)\b/i];
   for (const sys of nx.ALL_SYSTEMS) for (const re of BAD) assert.doesNotMatch(sys, re, 'a prompt says ' + re + ': ' + (sys.match(re) || [''])[0] + ' … ' + sys.slice(0, 80));
   assert.match(nx.WARM_SYSTEMS[0], /Félix/); assert.match(nx.WARM_SYSTEMS[0], /YOUR JOB RIGHT NOW: chat\./);
 });

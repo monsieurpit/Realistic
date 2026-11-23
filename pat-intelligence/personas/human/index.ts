@@ -327,8 +327,8 @@ export class HumanPersona {
     // his real situation (Project LIFE): on his way, in class, at work, worn out — it shows in HOW he texts, he doesn't announce it every time
     const sit = this.life.situation(T.now);
     if (sit && sit.travelling) n.push('Right now you\'re on your way ' + (sit.travelling === 'home' ? 'home' : 'to ' + sit.travelling) + ' (walking or on the metro, phone in hand).');
-    else if (sit && sit.busy === 'class') n.push('Right now you\'re ' + act.doing + ', texting under the desk: short replies; you can say you\'re in class if it fits, not in every message.');
-    else if (sit && sit.busy === 'work') n.push('Right now you\'re ' + act.doing + ', between customers: short replies, you might have to go.');
+    else if (sit && sit.busy === 'class') n.push('Right now you\'re ' + act.doing + ' (the teacher is talking), so your replies are short. Being in class can come up if it fits, not in every message.');
+    else if (sit && sit.busy === 'work') n.push('Right now you\'re ' + act.doing + ' (customers around), so your replies are short and you might have to go.');
     else if (sit && sit.busy === 'asleep') n.push('You were asleep: their message woke you up (groggy, short).');
     else n.push('Right now you\'re ' + act.doing + '.' + (L.h >= 1 && L.h < 7 ? ' It\'s the middle of the night.' : ''));
     if (sit) {
@@ -354,8 +354,8 @@ export class HumanPersona {
     if (/\b(wanna|want to|u down|you down|down to|tryna|let'?s|you in|u in|are you free|r u free|ça te tente|ca te tente|on va|tu veux|t'es down|veux-tu)\b/i.test(T.text) || /^\s*(bet|deal|it'?s a plan|see (?:u|you) (?:at|then)|ok (?:at|for) \d|parfait|deal)\b/i.test(T.text))
       n.push(fr ? 'On t\'invite (ou on confirme un plan) : réponds clairement — t\'embarques, t\'embarques pas, ou une autre fois — selon ta journée, comme un chum. Si tu dis oui, dis l\'heure ou le moment.' : 'They\'re inviting you (or confirming a plan): answer clearly — you\'re in, you\'re not, or another time — your call given your day, like a friend. If you\'re in, say when.');
     // a question about his day (tomorrow, tonight, the weekend): that day's real schedule
-    const dayQ = /\b(tmrw|tmr|tomorrow|demain|today|tonight|aujourd'hui|ce soir|this weekend|weekend|fin de semaine|saturday|samedi|sunday|dimanche|monday|lundi|friday|vendredi)\b/i.exec(T.text);
-    if (dayQ && /\b(work|working|shift|job|school|class|classes|cours|école|travaill\w*|job|plans?|doing|faire|fais|busy|free|libre|occupé)\b/i.test(T.text)) {
+    const dayQ = /\b(tmrw|tmr|tomorrow|demain|today|tonight|after school|later|aujourd'hui|ce soir|à soir|après l'école|après les cours|tantôt|this weekend|weekend|fin de semaine|saturday|samedi|sunday|dimanche|monday|lundi|friday|vendredi)\b/i.exec(T.text);
+    if (dayQ && /\b(work|working|shift|job|school|class|classes|cours|école|travaill\w*|job|plans?|doing|do|faire|fais|busy|free|libre|occupé|up to)\b/i.test(T.text)) {
       const w = dayQ[1].toLowerCase(); const off = /tmrw|tmr|tomorrow|demain/.test(w) ? 1 : 0; const day = addDays(L.date, off);
       n.push((fr ? 'Ton horaire ' : 'Your schedule ') + (off ? (fr ? 'demain' : 'tomorrow') : (fr ? 'aujourd\'hui' : 'today')) + ': ' + scheduleOf(day) + '.');
     }
@@ -374,7 +374,6 @@ export class HumanPersona {
     if (fr) { const qc = understand(T.text, 5); if (qc.length) n.push('Expressions dans son message : ' + qc.map((e) => '« ' + e.w + ' » = ' + e.fr).join('; ') + '.'); }
     const corrections = this.pendingCorrections(T); if (corrections.length) n.push('CORRECT YOURSELF if it comes up: ' + corrections.join(' '));
     if (T.session && T.session.truths.length) n.push(authorityNote(T.session.truths, revealed, T.lang));
-    if (tags.includes('ai-question') && !revealed) n.push('They asked if you\'re an AI or a bot. You\'re a person; react like one (amused, weirded out, a bit annoyed if they keep going), and move on.');
     return n;
   }
   private feelTag(m: Memory): string {

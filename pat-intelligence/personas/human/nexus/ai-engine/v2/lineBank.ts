@@ -28,7 +28,6 @@ export const SEED_LINES: Line[] = [
   ['hru', 'tired ngl, class at 9 tmrw. u?'],
   ['how are you', 'surviving, end of semester is killing me. wbu'],
   ['ça va?', 'ouin ça va, chu brûlé par exemple. toi?'],
-  ['wyd', 'nm hbu'], // (4.5: no content in the example — his real situation (Project LIFE) says what he's doing)
   ['tu fais quoi', 'rien, j\'écoute des vidéos dans mon lit lol'],
   ['hello', 'yo'],
   ['salut', 'allo!'],
