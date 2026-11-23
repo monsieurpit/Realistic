@@ -18,6 +18,17 @@
      GET  /api/pat/resume?job=&from= Authorization: Bearer <Firebase ID token>     -> text/event-stream (4.4, below)
      POST /api/pat/forget            Authorization: Bearer <Firebase ID token>     body { conversation } -> 202 (4.5, below)
      GET  /api/pat/life?view=&day=   Authorization: Bearer <Firebase ID token>     -> JSON (4.5: the LIFE app; the PatOS system account only)
+     GET  /api/pat/felix[?read=1]     Authorization: Bearer <Firebase ID token>     -> JSON: your conversation with Félix (4.5, below)
+     GET  /api/pat/felix/status       Authorization: Bearer <Firebase ID token>     -> { unread, last, at } (no Mac needed)
+     POST /api/pat/agent/notify       Authorization: Bearer <PAT_AGENT_KEY>         body { items: [{ id, who, name, text, at }] }
+
+   (4.5) Félix as a contact. Each account has ONE conversation with Félix, kept on the Mac and shared by Pat (Félix Talk) and the
+   Messages app: a chat message with ctx.thread = true is added to it, and GET /api/pat/felix reads it (the account's own
+   only: the Mac knows the account by ctx.who, made here from the sign-in). When Félix texts someone first, the Mac sends it
+   to /api/pat/agent/notify with an id decided before the message was written: the relay keeps which ids it already pushed
+   (so a retry never notifies twice), counts it as unread for that account, and pushes it through push-server.js (the
+   notification opens Messages › Félix). To know which account a "who" is, the relay remembers it whenever that account uses
+   Pat Intelligence (PATOS_DATA/pat/felix.json, with the unread counts).
 
    (4.5) Two personas: ctx.persona 'human' asks for the human persona (Settings › Pat Intelligence › Persona); anything else
    is the original Pat. For the human persona the page also sends a conversation id (random, made by the page; a new one
@@ -60,6 +71,14 @@ function emit(job, ev) {
 }
 const online = () => !!AGENT_KEY() && Date.now() - agentSeen < 45000;
 
+/* ---------- (4.5) Félix as a contact: which account a "who" is, unread counts, what was already pushed ---------- */
+const fs = require('fs'); const path = require('path');
+const felixFile = () => path.resolve(process.env.PATOS_DATA || path.join(__dirname, 'data'), 'pat', 'felix.json');
+let felix = null; let felixT = null;
+function fx() { if (!felix) { try { felix = JSON.parse(fs.readFileSync(felixFile(), 'utf8')); } catch (e) { felix = null; } felix = Object.assign({ who: {}, unread: {}, pushed: [] }, felix || {}); } return felix; }
+function fxSave() { clearTimeout(felixT); felixT = setTimeout(() => { try { fs.mkdirSync(path.dirname(felixFile()), { recursive: true }); fs.writeFileSync(felixFile(), JSON.stringify(fx())); } catch (e) {} }, 200); felixT.unref?.(); }
+function remember(uid) { const w = whoOf(uid); if (fx().who[w] !== uid) { fx().who[w] = uid; fxSave(); } return w; }
+
 /* ---------- (4.5) the human persona: who is asking, without the uid; conversations per account ---------- */
 const convId = (v) => (/^[A-Za-z0-9_-]{8,64}$/.test(String(v || '')) ? String(v) : '');
 const whoOf = (uid) => crypto.createHmac('sha256', AGENT_KEY() || 'pat').update('pat-who:' + uid).digest('hex').slice(0, 24);
@@ -67,7 +86,7 @@ const whoOf = (uid) => crypto.createHmac('sha256', AGENT_KEY() || 'pat').update(
 // only for the PatOS system account (checked with its own token, like the release)
 async function vouch(ctx, uid, token, sysUid) {
   if (ctx.persona !== 'human') return ctx;
-  const who = whoOf(uid); ctx.who = who; ctx.conversation = ctx.conversation ? who.slice(0, 12) + '-' + ctx.conversation : '';
+  const who = remember(uid); ctx.who = who; ctx.conversation = ctx.conversation ? who.slice(0, 12) + '-' + ctx.conversation : '';
   const wants = ctx.wantsSystem; delete ctx.wantsSystem;
   if (wants && ctx.conversation) { let sys = ''; try { sys = await (sysUid || admin.systemUid)(token); } catch (e) {} if (sys && sys === uid) ctx.authority = 'system'; }
   return ctx;
@@ -95,6 +114,7 @@ function clean(j) {
   if (c.persona === 'human' && c.mode !== 'studio' && c.mode !== 'llm') {
     if (messages.some((m) => m.role === 'tool' || m.tool_calls)) return null; // (he has no PatOS tools)
     ctx.persona = 'human'; ctx.conversation = convId(c.conversation); if (c.privileged === true) ctx.wantsSystem = true;
+    if (c.thread === true) { ctx.thread = true; ctx.via = c.via === 'messages' ? 'messages' : 'talk'; } // (4.5: the conversation shared by Talk and Messages)
   }
   if (studio) {
     // PatCode: the project's outline only (names, sizes, permissions); files themselves come through its tools
@@ -124,6 +144,7 @@ function give() {
     if (job.warm) { jobs.delete(job.id); clearTimeout(job.timer); send(w.res, 200, { id: job.id, warm: true, ctx: job.ctx }); continue; }
     if (job.forget) { jobs.delete(job.id); clearTimeout(job.timer); send(w.res, 200, { id: job.id, forget: job.forget, ctx: job.ctx }); continue; } // (4.5)
     if (job.life) { send(w.res, 200, { id: job.id, life: job.life, ctx: job.ctx }); continue; } // (4.5: Project LIFE: the answer comes back as events)
+    if (job.felix) { send(w.res, 200, { id: job.id, felix: job.felix, ctx: job.ctx }); continue; } // (4.5: the shared conversation)
     send(w.res, 200, { id: job.id, messages: job.messages, ctx: job.ctx });
   }
 }
@@ -145,7 +166,7 @@ async function handle(req, res, url) {
     if (p === '/api/pat/status' && req.method === 'GET') return send(res, 200, { online: online() });
 
     /* ---------- the Mac ---------- */
-    if (p === '/api/pat/agent/next' || p === '/api/pat/agent/events') {
+    if (p === '/api/pat/agent/next' || p === '/api/pat/agent/events' || p === '/api/pat/agent/notify') {
       if (!AGENT_KEY() || AGENT_KEY().length < 24) return send(res, 503, { error: 'PAT_AGENT_KEY is not set on this server (24 characters or more).' });
       if (!sameKey(bearer(req), AGENT_KEY())) return send(res, 401, { error: 'Wrong key' });
       agentSeen = Date.now();
@@ -154,6 +175,21 @@ async function handle(req, res, url) {
         const w = { res, timer: setTimeout(() => { const i = waiting.indexOf(w); if (i >= 0) waiting.splice(i, 1); if (!res.writableEnded) { res.writeHead(204); res.end(); } }, 25000) };
         waiting.push(w); req.on('close', () => { const i = waiting.indexOf(w); if (i >= 0) { waiting.splice(i, 1); clearTimeout(w.timer); } });
         return;
+      }
+      if (p === '/api/pat/agent/notify' && req.method === 'POST') { // (4.5) Félix texted someone first
+        let j; try { j = JSON.parse(await body(req, 60000)); } catch (e) { return send(res, 400, { error: 'Bad request' }); }
+        const ok = [];
+        for (const it of (Array.isArray(j.items) ? j.items : []).slice(0, 50)) {
+          const id = String(it && it.id || ''); const who = String(it && it.who || ''); const text = String(it && it.text || '').slice(0, 400);
+          if (!/^[\w-]{4,80}$/.test(id) || !text) { ok.push(id); continue; }
+          if (fx().pushed.includes(id)) { ok.push(id); continue; } // (already pushed: a retry)
+          const uid = fx().who[who]; if (!uid) continue; // (not known yet: the Mac asks again later)
+          fx().pushed.push(id); fx().pushed = fx().pushed.slice(-2000);
+          const u = fx().unread[uid] || { n: 0 }; fx().unread[uid] = { n: (u.n || 0) + 1, last: text.slice(0, 200), at: String(it.at || new Date().toISOString()) }; fxSave();
+          ok.push(id);
+          try { await require('./push-server.js').pushUser(uid, { title: 'Félix', body: text.slice(0, 140), tag: 'msg-felix', cid: 'felix', at: Date.parse(it.at) || Date.now() }, require('./push-server.js').subjectOf(req)); } catch (e) {}
+        }
+        return send(res, 200, { ok });
       }
       if (p === '/api/pat/agent/events' && req.method === 'POST') {
         let j; try { j = JSON.parse(await body(req, 200000)); } catch (e) { return send(res, 400, { error: 'Bad request' }); }
@@ -224,6 +260,28 @@ async function handle(req, res, url) {
       return send(res, 202, { ok: true });
     }
 
+    /* ---------- (4.5) Félix as a contact: the account's conversation with him, and its unread count ---------- */
+    if (p === '/api/pat/felix/status' && req.method === 'GET') {
+      if (over('ip:' + ipOf(req), 60, 60000)) return send(res, 429, { error: 'busy' });
+      let claims; try { claims = await admin.verifyIdToken(bearer(req)); } catch (e) { return send(res, 401, { error: 'signin' }); }
+      remember(claims.sub); const u = fx().unread[claims.sub] || { n: 0 };
+      return send(res, 200, { unread: u.n || 0, last: u.last || '', at: u.at || null, online: online() });
+    }
+    if (p === '/api/pat/felix' && req.method === 'GET') {
+      if (over('ip:' + ipOf(req), 30, 60000)) return send(res, 429, { error: 'busy' });
+      let claims; try { claims = await admin.verifyIdToken(bearer(req)); } catch (e) { return send(res, 401, { error: 'signin' }); }
+      const who = remember(claims.sub); const read = url.searchParams.get('read') === '1';
+      if (read && fx().unread[claims.sub]) { delete fx().unread[claims.sub]; fxSave(); }
+      if (!online()) return send(res, 503, { error: 'offline' });
+      let data = null;
+      const job = { id: crypto.randomBytes(12).toString('hex'), res: null, felix: { view: true, read: read ? new Date().toISOString() : undefined }, ctx: { persona: 'human', who, user: String(url.searchParams.get('name') || '').slice(0, 40) }, done: false, taken: false,
+        collect: (ev) => { if (ev.type === 'felix') data = ev.data; },
+        finish: (ev) => { if (res.writableEnded) return; if (data) send(res, 200, data); else send(res, 502, { error: (ev && ev.error) || (job.taken ? 'failed' : 'offline') }); } };
+      job.timer = setTimeout(() => end(job, { type: 'error', error: job.taken ? 'timeout' : 'offline' }), 20000); job.timer.unref?.();
+      jobs.set(job.id, job); queue.push(job); give();
+      return;
+    }
+
     /* ---------- (4.5) Project LIFE: Félix's life, for the LIFE app (the PatOS system account only, checked here) ---------- */
     if (p === '/api/pat/life' && req.method === 'GET') {
       if (over('ip:' + ipOf(req), 30, 60000)) return send(res, 429, { error: 'busy' });
@@ -261,4 +319,4 @@ async function handle(req, res, url) {
   } catch (e) { if (!res.headersSent) send(res, e.status || 500, { error: 'Server error' }); }
 }
 
-module.exports = { handle, whoOf, _sysUid: null, _state: () => ({ queue: queue.length, waiting: waiting.length, jobs: jobs.size, online: online() }), _reset: () => { agentSeen = 0; queue.length = 0; waiting.length = 0; jobs.clear(); kept.clear(); hits.clear(); } };
+module.exports = { handle, whoOf, _fx: () => fx(), _sysUid: null, _state: () => ({ queue: queue.length, waiting: waiting.length, jobs: jobs.size, online: online() }), _reset: () => { felix = { who: {}, unread: {}, pushed: [] }; agentSeen = 0; queue.length = 0; waiting.length = 0; jobs.clear(); kept.clear(); hits.clear(); } };

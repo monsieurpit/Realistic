@@ -35,7 +35,7 @@ const queue: Queued[] = []; let running = false; const recent: number[] = [];
 export function enqueue(job: Job, emit: Emit): Promise<void> {
   return new Promise((resolve) => {
     const now = Date.now(); while (recent.length && now - recent[0] > 600000) recent.shift();
-    if (job.forget || (job.life && !job.life.run)) { queue.unshift({ job, emit, resolve }); pump(); return; } // (forgetting is quick, never refused)
+    if (job.forget || job.felix || (job.life && !job.life.run)) { queue.unshift({ job, emit, resolve }); pump(); return; } // (forgetting is quick, never refused)
     if (!job.warm && !job.local && recent.length >= CFG.maxPer10Min) { /* (the Mac's own test API, used by the benchmark, isn't counted) */ emit({ type: 'error', error: 'busy' }); return resolve(); }
     if (queue.length >= 8) { emit({ type: 'error', error: 'busy' }); return resolve(); }
     // (already there; the human persona still reads its own instructions, so its first answer starts as fast as Pat's)
@@ -43,7 +43,7 @@ export function enqueue(job: Job, emit: Emit): Promise<void> {
     // a fine-tuning run is using this Mac's memory (train/TRAINING exists): the model isn't loaded, PatOS answers the classic way
     if (!process.env.PAT_NO_RELAY && fs.existsSync(path.join(HOME, 'train', 'TRAINING'))) { /* (the benchmark's own copy is what's being tested) */ emit(job.warm ? { type: 'done', warm: true } : { type: 'error', error: 'busy' }); return resolve(); }
     // people first (4.5): a message to Félix or Pat goes ahead of any waiting life scene; a life scene waits its turn at the end
-    const isLife = !!(job.life && job.life.run); if (!job.life && !job.warm && !job.forget && lifeYield) lifeYield.abort(); const firstLife = queue.findIndex((q) => !!(q.job.life && q.job.life.run));
+    const isLife = !!(job.life && job.life.run); if (!job.life && !job.felix && !job.warm && !job.forget && lifeYield) lifeYield.abort(); const firstLife = queue.findIndex((q) => !!(q.job.life && q.job.life.run));
     if (!isLife && firstLife >= 0) queue.splice(firstLife, 0, { job, emit, resolve }); else queue.push({ job, emit, resolve });
     pump();
   });
@@ -92,10 +92,28 @@ function lifeTick(): void {
   void enqueue({ life: { run: true, rules: !sceneNow(now) }, local: true, yield: lifeYield.signal }, () => {}).finally(() => { lifeBusy = false; lifeYield = null; });
 }
 
+/* ---------- (4.5) messages Félix sent first: handed to the PatOS server, which notifies the person ----------
+   The outbox is on disk (personas/human/outreach.ts): an entry leaves it only when the server confirms it (by id; the server
+   never pushes the same id twice), so a restart or a lost connection delays a notification but never duplicates one. */
+let flushing = false;
+async function flushOutbox(): Promise<void> {
+  if (flushing || !CFG.relay || !CFG.key) return; const items = personas.human.outreach.outbox(); if (!items.length) return;
+  flushing = true;
+  try {
+    const r = await fetch(CFG.relay.replace(/\/+$/, '') + '/api/pat/agent/notify', { method: 'POST', headers: { Authorization: 'Bearer ' + CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ items }), signal: AbortSignal.timeout(20000) });
+    if (r.ok) { const j = await r.json() as { ok?: string[] }; if (j.ok && j.ok.length) personas.human.outreach.delivered(j.ok); }
+  } catch { /* the PatOS server isn't reachable: next time */ } finally { flushing = false; }
+}
+
 /* ---------- on this Mac only: a test API ---------- */
 const server = http.createServer(async (req, res) => {
   const ip = req.socket.remoteAddress || ''; if (!/^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(ip)) { res.writeHead(403); return res.end(); }
   if (req.method === 'GET' && req.url === '/status') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ version: VERSION, model: rt.chat.name, personas: PERSONAS, human: personas.human.status(), lora: CFG.lora ? path.basename(CFG.lora) : null, chat: rt.chat.loaded, embed: rt.embed.loaded, queue: queue.length, running, relay: !!(CFG.relay && CFG.key) })); }
+  if (req.method === 'GET' && req.url && req.url.startsWith('/felix')) { // (the shared conversation, as Messages sees it; ?who=)
+    const u = new URL(req.url, 'http://x'); let data: unknown = null;
+    await enqueue({ felix: { view: true, read: u.searchParams.get('read') === '1' ? new Date().toISOString() : undefined }, ctx: { persona: 'human', who: u.searchParams.get('who') || 'local' }, local: true }, (ev) => { if (ev.type === 'felix') data = ev.data; });
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify(data));
+  }
   if (req.method === 'GET' && req.url && req.url.startsWith('/life')) { // (Project LIFE's state, as the LIFE app sees it)
     const u = new URL(req.url, 'http://x'); let data: unknown = null;
     await enqueue({ life: { view: u.searchParams.get('view') || 'summary', day: u.searchParams.get('day') || undefined }, local: true }, (ev) => { if (ev.type === 'life') data = ev.data; });
@@ -120,6 +138,7 @@ if (import.meta.main) {
   startOllamaCompat(rt, CFG.port + 5); // (the human persona's Nexus engine talks to the model through this: inference/ollama-compat.ts)
   if (!process.env.PAT_NO_RELAY) void agent();
   setTimeout(lifeTick, 15000); setInterval(lifeTick, 20000); // (Project LIFE)
+  setInterval(() => { void flushOutbox(); }, 30000); // (messages he sent first)
   if (CFG.keepLoaded || CFG.idleSeconds <= 0) rt.chat.ensure().catch((e: Error) => log('could not preload the model:', e.message)); // (kept loaded: ready before the first message)
   const bye = (): void => { personas.human.flush(); rt.stop(); stopLinuxModel(); process.exit(0); }; process.on('SIGINT', bye); process.on('SIGTERM', bye);
 }

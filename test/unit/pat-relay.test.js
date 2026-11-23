@@ -200,3 +200,33 @@ test('(4.5) Project LIFE: only the PatOS system account can see Félix\'s life; 
     assert.equal((await r.json()).state.doing, 'in class at Dawson');
   } finally { relay._sysUid = null; relay._reset(); }
 });
+
+test('(4.5) Félix as a contact: each account reaches only its own conversation; a message he sends first is pushed once, counted unread, and read clears it', async () => {
+  const thread = (tok, q) => fetch(base + '/api/pat/felix' + (q || ''), { headers: { Authorization: 'Bearer ' + tok } });
+  const status = (tok) => fetch(base + '/api/pat/felix/status', { headers: { Authorization: 'Bearer ' + tok } });
+  const notify = (items) => fetch(base + '/api/pat/agent/notify', { method: 'POST', headers: { Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) });
+  assert.equal((await thread('forged')).status, 401);
+  assert.deepEqual(await (await status(token('gina'))).json(), { unread: 0, last: '', at: null, online: false });
+  // the Mac answers the thread for THIS account's who, never another one
+  const next = agentNext(); await new Promise((r) => setTimeout(r, 30));
+  const asking = thread(token('gina'), '?read=1');
+  const job = await (await next).json();
+  assert.equal(job.ctx.who, relay.whoOf('gina')); assert.ok(job.felix.view); assert.ok(job.felix.read);
+  await agentSend(job.id, [{ type: 'felix', data: { id: 't1', messages: [{ id: 'a', from: 'them', text: 'yo', at: '2026-11-23T15:00:00Z' }] } }, { type: 'done' }]);
+  assert.equal((await (await asking).json()).messages[0].text, 'yo');
+  // a chat message in thread mode reaches the Mac flagged as such
+  const n2 = agentNext(); await new Promise((r) => setTimeout(r, 30));
+  const chatting = chat({ messages: [{ role: 'user', content: 'yo' }], ctx: { persona: 'human', thread: true, via: 'messages', conversation: 'felixthread' } }, token('gina'));
+  const j2 = await (await n2).json(); assert.equal(j2.ctx.thread, true); assert.equal(j2.ctx.via, 'messages');
+  await agentSend(j2.id, [{ type: 'done' }]); await readEvents(await chatting);
+  // he texts gina first: pushed once (a retry is acknowledged, not pushed again), unknown accounts wait
+  const item = { id: 'o202611231000-abc', who: relay.whoOf('gina'), name: 'Gina', text: 'bro the green line died again 💀', at: '2026-11-23T15:05:00Z' };
+  const r1 = await (await notify([item, { id: 'o-unknown-1', who: 'nobody-known', name: 'X', text: 'hi', at: item.at }])).json();
+  assert.deepEqual(r1.ok, ['o202611231000-abc'], 'an account the relay doesn\'t know yet: the Mac keeps it and asks again later');
+  const r2 = await (await notify([item])).json(); assert.deepEqual(r2.ok, ['o202611231000-abc']);
+  assert.equal(relay._fx().pushed.filter((x) => x === item.id).length, 1, 'pushed once');
+  const s = await (await status(token('gina'))).json(); assert.equal(s.unread, 1); assert.match(s.last, /green line/);
+  assert.equal((await (await status(token('hank'))).json()).unread, 0, 'another account sees nothing of it');
+  assert.equal((await fetch(base + '/api/pat/agent/notify', { method: 'POST', headers: { Authorization: 'Bearer wrong-key-wrong-key-wrong-key' } })).status, 401);
+  relay._reset();
+});

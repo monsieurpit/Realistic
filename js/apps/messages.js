@@ -97,6 +97,7 @@
           return;
         }
         const reqs = C.requests(), convs = C.conversations(), declined = C.declined(); const pins = C.pinned();
+        if (FX()) listEl.appendChild(felixRow()); // (4.5: Félix, always at the top)
         if (reqs.length) { head('Requests'); reqs.forEach((c) => listEl.appendChild(row(c.other, c.last, { on: cur === c.id, unread: true, time: when(c.lastAt), onClick: () => openConv(c.id) }))); }
         const pinned = pins.map((id) => convs.find((c) => c.id === id)).filter(Boolean);
         if (pinned.length) { head('Pinned'); pinned.forEach((c) => listEl.appendChild(convRow(c))); }
@@ -203,11 +204,67 @@
           throw new Error(T('That picture is too big.'));
         } finally { URL.revokeObjectURL(url); }
       }
-      function openConv(id) { if (cur !== id) { replyTo = null; editing = null; find = null; nearBottom = true; } cur = id; target = null; C.open(id); drawSide(); drawMain(); win.el.classList.add('m2-chat'); }
+      function openConv(id) { if (cur !== id) { replyTo = null; editing = null; find = null; nearBottom = true; } cur = id; target = null; win.el._felixOpen = id === 'felix'; if (id !== 'felix') C.open(id); drawSide(); drawMain(); win.el.classList.add('m2-chat'); }
       function startReply(c, m) { editing = null; replyTo = { id: m.id, text: (m.text || (m.img ? T('Photo') : m.voice ? T('Voice message') : m.game ? m.game.label : '')).slice(0, 140), from: m.from || (m.mine ? (A.info() || {}).uid : c.other.uid) }; redraw(); focusInput(); }
       function startEdit(c, m) { replyTo = null; editing = { id: m.id, text: m.text }; redraw(); const i = main.querySelector('.msg-in'); if (i) { i.value = m.text; autosize(i); i.focus(); } }
       const focusInput = () => { const f = () => { const i = main.querySelector('.msg-in'); if (i && document.activeElement !== i) i.focus(); }; f(); setTimeout(f, 0); };
       const autosize = (i) => { i.style.height = 'auto'; i.style.height = Math.min(140, i.scrollHeight) + 'px'; };
+
+      /* ================= (4.5) Félix: a contact whose conversation is kept on PatOS's Mac (js/felix.js) ================= */
+      const FX = () => PatOS.felix && PatOS.felix.usable();
+      const felixAv = (cls) => h('div', { class: 'msg-av felix' + (cls ? ' ' + cls : ''), style: { background: 'linear-gradient(160deg,#7d5cff,#ff4fa0)', color: '#fff' } }, 'F');
+      function felixRow() {
+        const st = PatOS.felix.status(); const unread = st.unread > 0;
+        const b = h('div', { class: 'm2-row' + (cur === 'felix' ? ' on' : '') + (unread ? ' unread' : ''), role: 'button', tabindex: '0', 'data-felix': '1', onclick: () => openConv('felix') }, felixAv(),
+          h('div', { class: 'm2-rt' }, h('div', { class: 'm2-r1' }, h('b', { class: 'm2-name' }, 'Félix'), st.at ? h('small', { class: 'm2-time' }, when(Date.parse(st.at))) : null),
+            h('div', { class: 'm2-r2' }, h('small', {}, unread ? st.last : 'Pat Intelligence'), unread ? h('span', { class: 'm2-dot', 'aria-label': T('Unread') }) : null)));
+        b.addEventListener('keydown', (e) => { if (e.key === 'Enter') openConv('felix'); });
+        return b;
+      }
+      let fxData = null, fxBusy = false, fxDraft = null;
+      async function felixMain() {
+        main.innerHTML = ''; main.dataset.status = 'accepted';
+        const back = h('button', { class: 'm2-ibtn m2-back', 'aria-label': T('Back'), onclick: () => { win.el.classList.remove('m2-chat'); } }, '‹');
+        const tools = h('div', { class: 'm2-htools' }, h('button', { class: 'm2-ibtn', title: T('More'), 'aria-label': T('More'), html: sym('more'), onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); PatOS.menu([{ label: T('New Conversation'), action: async () => { if (!(await PatOS.confirmBox(T('Start a new conversation?'), T('This conversation will be deleted.'), { ok: T('New Conversation'), icon: 'messages' }))) return; try { await PatOS.felix.clear(); fxData = null; felixMain(); } catch (er) { fail(er); } } }], r.left, r.bottom + 4); } }));
+        const sub = h('small', {}, fxData && fxData.doing ? '' : 'Pat Intelligence');
+        main.appendChild(h('div', { class: 'm2-head' }, back, felixAv('md'), h('div', { class: 'm2-hn' }, h('b', { class: 'm2-name' }, 'Félix'), sub), tools));
+        const list = h('div', { class: 'm2-msgs', role: 'log', 'aria-live': 'polite' }); main.appendChild(list);
+        const paint = () => {
+          list.innerHTML = ''; const ms = ((fxData && fxData.messages) || []).map((m) => ({ id: m.id, mine: m.from === 'them', text: m.text, t: Date.parse(m.at) })).concat(fxDraft ? fxDraft : []);
+          if (!ms.length) list.appendChild(h('div', { class: 'm2-hello' }, felixAv('lg'), h('b', { class: 'm2-name' }, 'Félix'), h('p', {}, T('Say hi to Félix.'))));
+          let prev = null;
+          ms.forEach((m, i) => {
+            const gap = !prev || m.t - prev.t > 45 * 60000 || !sameDay(prev.t, m.t);
+            if (gap) list.appendChild(h('div', { class: 'm2-day' }, h('b', {}, sameDay(m.t, Date.now()) ? T('Today') : new Date(m.t).toLocaleDateString(PatOS.locale, { weekday: 'long', month: 'long', day: 'numeric' })), ' ', clock(m.t)));
+            const next = ms[i + 1]; const jp = prev && !gap && prev.mine === m.mine; const jn = next && next.mine === m.mine && next.t - m.t < 5 * 60000;
+            list.appendChild(h('div', { class: 'm2-mw ' + (m.mine ? 'me' : 'them') + ' ' + (jp && jn ? 'mid' : jp ? 'last' : jn ? 'first' : 'solo'), 'data-mid': m.id }, h('div', { class: 'msg-b ' + (m.mine ? 'me' : 'them') + (m.sending ? ' sending' : ''), title: new Date(m.t).toLocaleString(PatOS.locale) }, h('span', { class: 'm2-txt', translate: 'no' }, linkify(m.text || '…')))));
+            prev = m;
+          });
+          list.appendChild(h('div', { class: 'm2-typing' + (fxBusy ? ' on' : ''), 'aria-label': T('typing…') }, h('i'), h('i'), h('i')));
+          list.scrollTop = list.scrollHeight;
+        };
+        const input = h('textarea', { class: 'msg-in', rows: '1', placeholder: T('Message'), maxlength: '2000', autocomplete: 'off', enterkeyhint: 'send', 'aria-label': T('Message') });
+        const sendBtn = h('button', { class: 'msg-send ready', 'aria-label': T('Send'), html: sym('send') });
+        input.addEventListener('input', () => autosize(input));
+        const go = async () => {
+          const v = input.value.trim(); if (!v || fxBusy) return; input.value = ''; autosize(input);
+          const mine = { id: 'local-' + Date.now(), mine: true, text: v, t: Date.now(), sending: true }; const his = { id: 'his', mine: false, text: '', t: Date.now() };
+          fxDraft = [mine]; fxBusy = true; paint();
+          try {
+            await PatOS.felix.send(v, (ev) => { if (ev.type === 'delta') { his.text += ev.text; } else if (ev.type === 'replace') his.text = String(ev.text || ''); else return; mine.sending = false; fxDraft = [mine].concat(his.text ? [his] : []); paint(); }, 'messages');
+          } catch (e) { fxBusy = false; fxDraft = null; paint(); msg(T('Félix can’t answer right now'), T('Pat Intelligence isn’t reachable. Try again in a bit.')); return; }
+          fxBusy = false; fxDraft = null; try { fxData = await PatOS.felix.thread(true); } catch (e) {} if (cur === 'felix') { paint(); drawSide(); }
+        };
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } });
+        sendBtn.onclick = go;
+        main.appendChild(h('div', { class: 'msg-dock' }, h('div', { class: 'msg-bar' }, h('div', { class: 'msg-field' }, input), sendBtn)));
+        paint();
+        if (!win._noFocus) setTimeout(() => input.focus(), 60);
+        if (!fxBusy) {
+          try { fxData = await PatOS.felix.thread(true); if (cur === 'felix' && !fxBusy) { paint(); sub.textContent = 'Pat Intelligence'; drawSide(); } }
+          catch (e) { if (cur === 'felix' && !(fxData && fxData.messages)) list.prepend(h('div', { class: 'm2-sys' }, e.code === 'offline' ? T('Pat Intelligence isn’t reachable right now. Félix’s messages will show up when it’s back.') : T('Couldn’t load the conversation.'))); }
+        }
+      }
 
       /* ================= the right side: one conversation ================= */
       function drawMain() {
@@ -216,6 +273,7 @@
           main.appendChild(h('div', { class: 'm2-card' }, h('div', { class: 'm2-cart', html: PatOS.iconHTML('messages') }), h('h2', {}, T('Message your friends')), h('p', {}, T('Messages works between PatOS accounts. Create one, then find friends by username.')),
             h('div', { class: 'm2-cbtns' }, h('button', { class: 'btn primary', onclick: () => PatOS.accountUI.open('signup') }, T('Create Account')), h('button', { class: 'btn', onclick: () => PatOS.accountUI.open('signin') }, T('Sign In'))))); return;
         }
+        if (cur === 'felix') return felixMain(); // (4.5: Félix, Pat Intelligence's human persona: his conversation lives on PatOS's Mac)
         const c = cur ? C.find(cur) : null; main.dataset.status = c ? c.status : '';
         if (!c && !target) { main.appendChild(h('div', { class: 'm2-card' }, h('div', { class: 'm2-cart', html: PatOS.iconHTML('messages') }), h('h2', {}, T('Messages')), h('p', {}, T('Pick a conversation, or find someone by username in the search box.')), C.outbox() ? h('p', { class: 'm2-fine' }, C.outbox() + ' ' + T('waiting to be sent (you are offline or the connection is slow)')) : null)); return; }
         const name = c ? c.other.username : target.username, ouid = c ? c.other.uid : target.uid;
@@ -373,7 +431,8 @@
       const liveTimer = setInterval(() => { if (root.isConnected) live(); }, 1500); win.on('closed', () => clearInterval(liveTimer));
       const offs = [PatOS.on('chat', () => { if (!root.isConnected) return; drawSide(); const c = cur ? C.find(cur) : null; if (c && main.dataset.status !== c.status) redraw(); live(); }), // (a request accepted, declined...: what is being typed stays)
         PatOS.on('chat:messages', () => { if (root.isConnected) redraw(); }),
-        PatOS.on('account', () => { if (root.isConnected) fullPaint(); })];
+        PatOS.on('account', () => { if (root.isConnected) fullPaint(); }),
+        PatOS.on('felix', () => { if (!root.isConnected) return; drawSide(); if (cur === 'felix' && !fxBusy && PatOS.felix.unread() > 0) felixMain(); })];
       win.on('closed', () => { offs.forEach((f) => f()); C.close(); if (rec) { rec.cancel = true; try { rec.mr.stop(); } catch (e) {} } });
       win._open = (id) => { if (signedIn()) openConv(id); };
       win._m = { reply: (mid) => { const c = C.find(cur); const m = C.messages().find((x) => x.id === mid); if (c && m) startReply(c, m); }, edit: (mid) => { const c = C.find(cur); const m = C.messages().find((x) => x.id === mid); if (c && m) startEdit(c, m); }, find: (q) => { find = { q, i: 0 }; redraw(); } };

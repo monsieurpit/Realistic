@@ -40,6 +40,10 @@ export interface LifeState {
   lived: Record<string, string>;
   /** his last activities, newest last (variety: the same kind of thing over and over gets old) */
   recent?: string[];
+  /** on his way somewhere: until when, and where to */
+  travelUntil?: string; travelTo?: string;
+  /** the last time each conversation was logged on his timeline (one line per conversation per hour, not every message) */
+  talks?: Record<string, string>;
 }
 export interface Option { act: Activity; place: string; travel: number; score: number; why: string[] }
 interface Deps { feelings: FeelingsStore; store: MemoryStore; chat: () => Model; weather: () => Weather | null }
@@ -97,7 +101,7 @@ export class Life {
     const L = local(now); const wd = new Date(L.date + 'T12:00:00Z').getUTCDay(); const min = L.h * 60 + L.min;
     const e = this.deps.feelings.state.emotions; const n = this.s.needs; const here = place(this.s.place) || PLACES[0];
     const weather = this.deps.weather(); const bad = !!weather && (weather.code >= 51 || weather.feelsC < -12);
-    const laptop = this.laptopAt(); const out: Option[] = [];
+    const laptop = this.laptopAt(); const out: Option[] = []; const plans = this.plans(now);
     const love = (id: string): number => (INTERESTS.find((i) => i.id === id) || { love: 0 }).love;
     for (const a of ACTIVITIES) {
       if (a.when && !a.when(wd, min, L.date)) continue;
@@ -133,6 +137,7 @@ export class Life {
       for (const g of this.s.goals) if (g.by && g.by.includes(a.id) && g.due) { const days = (Date.parse(g.due + 'T23:00:00Z') - now.getTime()) / 864e5; const u = clamp((14 - days) / 14) * 0.9 * (1 - g.progress); if (u > 0.05) { sc += u; why.push(g.id === 'project' ? 'the project deadline' : 'finals'); } }
       // his personality: what he loves
       if (has('screen')) sc += love('pc') * 0.15; if (a.id === 'rocket_league') sc += love('games') * 0.3; if (a.id === 'code') sc += love('code') * 0.25; if (a.id === 'poutine') sc += love('food') * 0.2;
+      for (const pl of plans) if (pl.activity === a.id && pl.date === L.date && !this.s.lived['plan:' + pl.text] && (pl.minute == null || Math.abs(pl.minute - min) <= 75)) { sc += pl.minute == null ? 1.2 : 2.6; why.push('he said he would'); }
       if (a.cost) sc -= a.cost / 40;
       sc -= best.t / 60;
       sc += (dice(L.date + ':' + min + ':' + a.id) - 0.5) * 0.2; // (a little of the unexpected, the same each time)
@@ -229,12 +234,13 @@ export class Life {
     const body = [word(n.energy, 'exhausted', 'a bit tired', 'rested'), word(n.hunger, 'hungry', 'could eat', 'not hungry'), word(n.social, 'missing people', 'fine on people', 'had enough people for now'), word(n.fun, 'bored out of his mind', 'could use something fun', 'entertained')].join(', ');
     const feels = salient(this.deps.feelings.state, 4).map((x) => x.e + (x.v > 0.6 ? ' (strong)' : '')).join(', ') || 'calm';
     const goals = this.s.goals.filter((g) => g.progress < 1).map((g) => g.text + (g.due ? ' (by ' + g.due + ')' : '')).join('; ');
+    const mine = this.plans(sc.start).filter((p) => p.date === L.date).map((p) => p.text).join('; ');
     const cur = activity(this.s.activity);
     const lines = top.map((o, i) => (i + 1) + ') ' + o.act.doing + (o.place !== this.s.place ? ' (' + (place(o.place) || { name: o.place }).name + ', ' + o.travel + ' min away)' : '') + (o.act.cost ? ' — $' + o.act.cost : ''));
     try {
       const r = await complete(this.deps.chat(), [
         { role: 'system', content: 'You are ' + IDENTITY.name.full + ', 19, from Verdun in Montréal, a Computer Science student at Dawson who works at a computer shop. You are living your day. Decide what you do next, like yourself — the way a real 19-year-old would, not the "productive" answer. Answer only JSON: {"choice": <number>, "thought": "<one short line in your head, first person, casual>"}' },
-        { role: 'user', content: 'It\'s ' + wd + ', ' + clock(sc.start) + '. You\'re at ' + (place(this.s.place) || { name: this.s.place }).name + (cur ? ', you were ' + cur.doing : '') + '.\nYour body: ' + body + '. On your mind: ' + feels + '.\nYour goals: ' + goals + '.\nWhat you can do now:\n' + lines.join('\n') + '\nYour choice:' }
+        { role: 'user', content: 'It\'s ' + wd + ', ' + clock(sc.start) + '. You\'re at ' + (place(this.s.place) || { name: this.s.place }).name + (cur ? ', you were ' + cur.doing : '') + '.\nYour body: ' + body + '. On your mind: ' + feels + '.\nYour goals: ' + goals + '.' + (mine ? '\nYou told people you would: ' + mine + '.' : '') + '\nWhat you can do now:\n' + lines.join('\n') + '\nYour choice:' }
       ], { temperature: 0.7, maxTokens: 70, json: true, slot: SLOT.other, timeoutMs: 60000, signal: this.yieldSignal });
       const j = parseJson(r.text) as { choice?: unknown; thought?: unknown } | null;
       const c = Number(j && j.choice);
@@ -253,7 +259,7 @@ export class Life {
       const t = travelMinutes(from.area, to.area);
       const how = (from.area === 'downtown' || to.area === 'downtown') ? 'Took the green line' : 'Walked';
       ev('travel', how + (to.id === 'home' ? ' home' : ' to ' + to.name.split(' (')[0]) + ' (' + t + ' min)', { from: from.id, to: to.id, minutes: t });
-      this.s.place = to.id;
+      this.s.place = to.id; this.s.travelUntil = new Date(sc.start.getTime() + t * 60000).toISOString(); this.s.travelTo = to.id === 'home' ? 'home' : to.name.split(' (')[0];
       if ((from.area === 'downtown' || to.area === 'downtown') && dice(sc.key + ':metro') < 0.15) this.incident(sc, INCIDENTS.travel_downtown[0], ev);
     }
     const continuing = a.id === this.s.activity && to.id === from.id;
@@ -269,6 +275,8 @@ export class Life {
     const pool = (INCIDENTS[a.id] || []).filter((x) => !this.s.lived[x.text] || (sc.start.getTime() - Date.parse(this.s.lived[x.text])) / 864e5 > 10);
     if (pool.length && dice(sc.key + ':incident') < 0.3) { const x = pool[Math.floor(dice(sc.key + ':which') * pool.length)]; this.incident(sc, x, ev); said.push(x.text); }
     for (const g of this.s.goals) if (g.by && g.by.includes(a.id)) g.progress = round(Math.min(1, g.progress + 0.03));
+    // a plan he made in a conversation, kept
+    for (const pl of this.plans(sc.start)) if (pl.activity === a.id && pl.date === local(sc.start).date && !this.s.lived['plan:' + pl.text]) { this.s.lived['plan:' + pl.text] = sc.start.toISOString(); ev('plan', 'Did what I said I would: ' + pl.text.replace(/^./, (c) => c.toLowerCase())); }
     // the memory: what's worth remembering from it (going out, seeing people, work — not every YouTube video)
     const today = local(sc.start).date; const key = 'mem:' + a.id + ':' + today;
     if (!['sleep', 'youtube', 'scroll', 'eat_home', 'netflix', 'text_friends'].includes(a.id) && !this.s.lived[key]) {
@@ -308,13 +316,64 @@ export class Life {
     for (const e of evs) {
       const hm = clock(new Date(e.at)).replace(':00', '');
       if (e.kind === 'activity' && e.activity !== last && e.activity !== 'sleep') { out.push(hm + ' ' + e.text.charAt(0).toLowerCase() + e.text.slice(1)); last = e.activity; }
-      else if (e.kind === 'incident' || e.kind === 'dream' || e.kind === 'awake') out.push(hm + ' ' + (e.kind === 'dream' ? '(a dream) ' : '') + e.text);
+      else if (e.kind === 'incident' || e.kind === 'dream' || e.kind === 'awake' || (e.kind === 'talk' && /^Made a plan|^From a conversation/.test(e.text))) out.push(hm + ' ' + (e.kind === 'dream' ? '(a dream) ' : '') + e.text);
       else if (e.kind === 'activity' && e.activity === 'sleep' && last !== 'sleep') { out.push(hm + ' went to bed'); last = 'sleep'; }
     }
     return out.slice(-14);
   }
-  /** someone texted him: a little social need met */
-  onChat(now = new Date()): void { this.advance(now); this.s.needs.social = round(clamp(this.s.needs.social + 0.04)); this.save(); }
+  /** someone texted him: a little social need met, and (once an hour per conversation) a line on his timeline. A conversation
+   *  with the PatOS account's authority stays out of his life (its sandbox: authority/) */
+  onChat(now = new Date(), o: { name?: string; conversation?: string; privileged?: boolean } = {}): void {
+    if (o.privileged) return;
+    this.advance(now); this.s.needs.social = round(clamp(this.s.needs.social + 0.04));
+    const k = o.conversation || o.name || 'someone'; const talks = this.s.talks || (this.s.talks = {});
+    if (!talks[k] || now.getTime() - Date.parse(talks[k]) > 3600e3) {
+      talks[k] = now.toISOString(); const ls = lastScene(now);
+      this.db.event({ at: now.toISOString(), scene: ls.key, kind: 'talk', place: this.s.place, activity: this.s.activity, text: 'Texted with ' + (o.name || 'someone') + ' (while ' + ((activity(this.s.activity) || { doing: 'around' }).doing) + ')' });
+      for (const [kk, v] of Object.entries(talks)) if (now.getTime() - Date.parse(v) > 2 * 864e5) delete talks[kk];
+    }
+    this.save();
+  }
+  /** he texted someone first (outreach.ts): it's part of his day */
+  texted(name: string, text: string, at = new Date()): void {
+    this.db.event({ at: at.toISOString(), scene: lastScene(at).key, kind: 'talk', place: this.s.place, activity: this.s.activity, text: 'Texted ' + name + ' first: "' + text.slice(0, 160) + '"' });
+  }
+  /** something from a conversation became part of his life (his diary pass decided it was worth it): it goes on his timeline */
+  fromTalk(m: { kind: string; summary: string; when: { start: string } }, now = new Date()): void {
+    const ls = lastScene(now);
+    this.db.event({ at: now.toISOString(), scene: ls.key, kind: 'talk', place: this.s.place, activity: this.s.activity, text: (m.kind === 'plan' ? 'Made a plan: ' : 'From a conversation: ') + m.summary, data: { kind: m.kind, when: m.when.start } });
+  }
+
+  /** his plans: what he said he'd do (his "plan" memories from conversations and his life), mapped to what the world can do */
+  plans(now = new Date()): Array<{ text: string; date: string; minute: number | null; activity: string | null }> {
+    const out: Array<{ text: string; date: string; minute: number | null; activity: string | null }> = [];
+    const today = local(now).date; const horizon = new Date(now.getTime() + 7 * 864e5).toISOString().slice(0, 10);
+    for (const m of this.deps.store.view(null)) {
+      if (m.kind !== 'plan' || m.scope !== 'self' || m.source === 'seed') continue;
+      const w = m.when.start; const date = w.length > 10 ? local(new Date(w)).date : w.slice(0, 10);
+      if (date.length !== 10 || date < today || date > horizon) continue;
+      let minute: number | null = null;
+      const clockSaid = /\b(?:at\s+|à\s+|vers\s+|till\s+|until\s+)?(\d{1,2})(?::(\d{2})|h(\d{2})?)?\s*(am|pm|h)?\b/i.exec(m.summary.replace(/\b(?:19|20)\d{2}\b/g, ''));
+      const said = clockSaid && (clockSaid[4] || clockSaid[2] || /\b(?:at|à|vers)\s+\d/i.test(clockSaid[0])) ? ((): number | null => { let hh = Number(clockSaid[1]); const mm = Number(clockSaid[2] || clockSaid[3] || 0); const ap = (clockSaid[4] || '').toLowerCase(); if (hh > 23 || mm > 59) return null; if (ap === 'pm' && hh < 12) hh += 12; else if (!ap && hh < 12 && (hh >= 1 && hh <= 7 || /\b(tonight|ce soir|à soir|evening|soirée|night)\b/i.test(m.summary))) hh += 12; return hh * 60 + mm; })() : null;
+      if (said != null) minute = said; // ("see u at 4", "9pm"): the time he said
+      else if (w.length > 10 && m.when.precision === 'time' && Math.abs(Date.parse(w) - Date.parse(m.recordedAt)) > 30 * 60000) { const L = local(new Date(w)); minute = L.h * 60 + L.min; }
+      else if (/\b(tonight|ce soir|à soir|evening|soirée)\b/i.test(m.summary)) minute = 20 * 60;
+      else if (/\b(after school|après l'école|après les cours|afternoon|après-midi)\b/i.test(m.summary)) minute = 16 * 60;
+      else if (/\b(morning|matin)\b/i.test(m.summary)) minute = 9 * 60;
+      out.push({ text: m.summary, date, minute, activity: planActivity(m.summary) });
+    }
+    return out.sort((a, b) => (a.date + (a.minute ?? 0)).localeCompare(b.date + (b.minute ?? 0))).slice(0, 8);
+  }
+
+  /** his situation right now, for his conversations: what he's doing, on his way somewhere, busy, worn out, what happened lately */
+  situation(now = new Date()): { doing: string; place: string; activity: string; travelling: string | null; busy: 'class' | 'work' | 'asleep' | null; minutesIn: number; needs: Needs; earlier: Array<{ id: number; at: string; text: string }>; plansToday: string[] } | null {
+    const n = this.now(now); if (!n) return null;
+    const travelling = this.s.travelUntil && now.getTime() < Date.parse(this.s.travelUntil) ? (this.s.travelTo || 'somewhere') : null;
+    const busy = n.activity === 'classes' ? 'class' : n.activity === 'shift' ? 'work' : n.activity === 'sleep' ? 'asleep' : null;
+    const earlier = this.db.events(new Date(now.getTime() - 10 * 3600e3).toISOString(), now.toISOString(), 300).filter((e) => e.kind === 'incident' && Number((e.data || {}).importance || 0) >= 0.3).slice(-3).map((e) => ({ id: e.id || 0, at: e.at, text: e.text }));
+    const today = local(now).date;
+    return { ...n, travelling, busy, minutesIn: Math.round((now.getTime() - Date.parse(this.s.since)) / 60000), earlier, plansToday: this.plans(now).filter((p) => p.date === today).map((p) => p.text) };
+  }
 
   /* ---------- for the LIFE app (js/apps/life.js) ---------- */
   summary(view: string, day?: string): Record<string, unknown> {
@@ -328,7 +387,7 @@ export class Life {
       state: { place: this.s.place, placeName: (place(this.s.place) || { name: this.s.place }).name, activity: this.s.activity, doing: a ? a.doing : this.s.activity, since: this.s.since, until: this.s.until, needs: this.s.needs, money: this.s.money, laptop: this.laptopAt() },
       emotions: Object.fromEntries(Object.entries(named).map(([k, v]) => [k, round(v)])),
       allEmotions: Object.fromEntries(Object.entries(e).map(([k, v]) => [k, round(v as number)])) as Record<Emotion, number>,
-      goals: this.s.goals, objects: this.db.objects()
+      goals: this.s.goals, objects: this.db.objects(), plans: this.plans(now)
     };
     if (view === 'timeline') {
       const d = /^\d{4}-\d{2}-\d{2}$/.test(day || '') ? day! : L.date;
@@ -345,3 +404,13 @@ export class Life {
   close(): void { this.db.close(); }
 }
 export type { EmotionalState };
+
+/** what a plan he made means in his world ("rocket league with jay tonight" → rocket_league), or null when the world has no such activity */
+const PLAN_MAP: Array<[RegExp, string]> = [
+  [/\b(rocket league|rl|ranked|play(?:ing)? (?:games|online)|gaming|jouer)\b/i, 'rocket_league'], [/\b(jay'?s|chez jay|at jay|hang(?:ing)? out|chill(?:ing)? with)\b/i, 'hang_jay'],
+  [/\b(poutine|chez gaby|casse-croûte)\b/i, 'poutine'], [/\b(tim'?s|tim hortons|iced capp|coffee|café)\b/i, 'coffee'], [/\b(project|projet|booking app)\b/i, 'project'],
+  [/\b(study|studying|étudier|exam|finals|examen|réviser)\b/i, 'study'], [/\b(walk|marche|park|parc|river|fleuve)\b/i, 'park_walk'], [/\b(library|bibliothèque|biblio|read|lire)\b/i, 'read'],
+  [/\b(netflix|movie|film|série|show)\b/i, 'netflix'], [/\b(biscuit bot|code|coder|coding)\b/i, 'code'], [/\b(sleep early|go to bed|me coucher|dormir)\b/i, 'sleep'], [/\b(biscuit|the dog|le chien)\b/i, 'walk_biscuit']
+];
+export function planActivity(text: string): string | null { for (const [re, id] of PLAN_MAP) if (re.test(text)) return id; return null; }
+

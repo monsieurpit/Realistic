@@ -26,13 +26,13 @@ export interface Extracted {
 const KINDS: MemoryKind[] = ['daily', 'life-event', 'plan', 'opinion', 'preference', 'emotional', 'relationship', 'fact', 'conversation', 'knowledge'];
 
 /** the diary task, as a continuation of the very conversation he just answered (the same prompt, so llama.cpp reuses it) */
-export function extractionTask(related: Memory[], name: string, todayLabel: string): string {
+export function extractionTask(related: Memory[], name: string, todayLabel: string, realDay: string[] = []): string {
   const rel = related.slice(0, 10).map((m) => `${m.id}: ${m.summary.slice(0, 120)}`).join('\n') || '(none)';
   const who = name || 'the person';
   return `[out of character now: you are keeping Félix's diary. Today is ${todayLabel} (Montréal).]
 Memories he already has that may be related:
 ${rel}
-From the last exchange only (their message and his reply), write SHORT JSON, nothing invented:
+${realDay.length ? `What really happened in his life today (already recorded: don't record it again, and never record anything that contradicts it): ${realDay.join('; ')}\n` : ''}From the last exchange only (their message and his reply), write SHORT JSON, nothing invented:
 {"self": [things Félix just said about HIS life that are now true for him (what he did, is doing, will do, a new opinion or taste, a plan): {"summary": "first person, specific, under 25 words", "when": "his words (yesterday, tonight, on Saturday) or \\"\\"", "kind": "daily|life-event|plan|opinion|preference|emotional|relationship|fact", "people": [], "importance": 0.1-0.9, "feelings": {"happiness": 0.4}, "same_as" or "updates" or "contradicts": "an id above, when it matches one"}],
  "them": [facts ${who} told about THEIR life: {"summary": "${who} …", "importance": 0.1-0.9, "when": ""}],
  "relationship": {"warmth": -1 to 1, "inside_joke": ""}}
@@ -46,9 +46,9 @@ export function worthReflecting(theirs: string, mine: string): boolean {
   return /\b(i|i'm|im|i've|i'll|my|me|we|j'ai|je|j'|chu|mon|ma|mes|on a|on va|i think|i like|i love|i hate|j'aime|j'haïs|je pense|yesterday|today|tonight|tomorrow|hier|demain|à soir|ce soir|weekend|fin de semaine|went|got|bought|watched|played|going to|gonna|will|plan|allé|acheté|regardé|joué|va|vais)\b/.test(t);
 }
 
-export async function extract(model: Model, conversation: ChatMsg[], mine: string, related: Memory[], name: string, todayLabel: string, signal?: AbortSignal): Promise<Extracted | null> {
+export async function extract(model: Model, conversation: ChatMsg[], mine: string, related: Memory[], name: string, todayLabel: string, signal?: AbortSignal, realDay: string[] = []): Promise<Extracted | null> {
   try {
-    const r = await complete(model, [...conversation, { role: 'assistant', content: mine.slice(0, 1500) }, { role: 'user', content: extractionTask(related, name, todayLabel) }], { temperature: 0.1, maxTokens: 220, json: true, timeoutMs: 45000, signal, slot: SLOT.other });
+    const r = await complete(model, [...conversation, { role: 'assistant', content: mine.slice(0, 1500) }, { role: 'user', content: extractionTask(related, name, todayLabel, realDay) }], { temperature: 0.1, maxTokens: 220, json: true, timeoutMs: 45000, signal, slot: SLOT.other });
     if (process.env.PAT_DEBUG) console.log('DIARY RAW:', r.finish, r.text.slice(0, 600));
     const j = parseJson<Extracted>(r.text); if (!j) return null;
     return { self: Array.isArray(j.self) ? j.self.filter((x) => x && typeof x.summary === 'string' && x.summary.length > 6) : [], them: Array.isArray(j.them) ? j.them.filter((x) => x && typeof x.summary === 'string' && x.summary.length > 6) : [], relationship: j.relationship };

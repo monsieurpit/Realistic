@@ -20,6 +20,8 @@ export interface Job {
   life?: { run?: boolean; rules?: boolean; view?: string; day?: string };
   /** (local only) aborted when someone sends a message: a life scene gives way to people */
   yield?: AbortSignal;
+  /** (4.5) the conversation with Félix shared by Talk and Messages: read it (and mark it read up to a time) */
+  felix?: { view?: boolean; read?: string | boolean };
   /** this Mac's own test API (not counted in the rate limit) */
   local?: boolean;
 }
@@ -32,6 +34,7 @@ export type PatEvent =
   | { type: 'card'; card: Record<string, unknown> }
   | { type: 'debug'; [k: string]: unknown }
   | { type: 'life'; data: Record<string, unknown> } // (4.5: Project LIFE, for the LIFE app)
+  | { type: 'felix'; data: Record<string, unknown> } // (4.5: the shared Félix conversation, for Messages and Talk)
   | { type: 'done'; [k: string]: unknown }
   | { type: 'error'; error: string };
 

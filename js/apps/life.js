@@ -31,7 +31,7 @@
 .lf-dec { margin: 6px 0; font-size: 12px; } .lf-dec small { display: block; opacity: .7; }
 .lf-ev { display: flex; gap: 10px; padding: 6px 0; font-size: 13px; border-bottom: 1px solid rgba(127,127,127,.12); }
 .lf-time, .lf-kind { flex: 0 0 auto; min-width: 64px; opacity: .6; font-size: 11px; text-transform: uppercase; padding-top: 2px; }
-.lf-th { display: block; opacity: .6; font-style: italic; margin-top: 2px; } .lf-ev.k-dream { color: #bf5af2; } .lf-ev.k-incident { font-weight: 600; }
+.lf-th { display: block; opacity: .6; font-style: italic; margin-top: 2px; } .lf-ev.k-dream { color: #bf5af2; } .lf-ev.k-talk { color: #0a84ff; } .lf-ev.k-plan { color: #30d158; } .lf-ev.k-incident { font-weight: 600; }
 .lf-scene { margin: 12px 0 2px; font-weight: 700; font-size: 12px; opacity: .8; } .lf-scene.night { color: #5e5ce6; }
 .lf-day { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 10px; }`));
       const root = h('div', { class: 'lf' }); win.body.appendChild(root);
@@ -85,6 +85,7 @@
           card(L('Needs', 'Besoins'), bar(L('Energy', 'Énergie'), n.energy, 'n'), bar(L('Hunger (fed)', 'Faim (rassasié)'), n.hunger, 'n'), bar(L('Social', 'Social'), n.social, 'n'), bar(L('Fun', 'Plaisir'), n.fun, 'n')),
           card(L('Emotions (computed)', 'Émotions (calculées)'), ...['happiness', 'curiosity', 'stress', 'loneliness', 'confidence', 'boredom'].map((k) => bar(k, e[k], 'e')),
             h('p', { class: 'lf-note' }, L('Internal variables kept by fixed rules, not feelings the model announces.', 'Des variables internes tenues par des règles fixes, pas des sentiments annoncés par le modèle.'))),
+          (d.plans && d.plans.length) ? card(L('Plans (from his conversations)', 'Plans (de ses conversations)'), ...d.plans.map((p) => h('div', { class: 'lf-dec' }, h('b', {}, p.date + (p.minute != null ? ' · ' + String(Math.floor(p.minute / 60)).padStart(2, '0') + ':' + String(p.minute % 60).padStart(2, '0') : '')), h('small', {}, p.text)))) : null,
           card(L('Goals', 'Objectifs'), ...(d.goals || []).map((g) => h('div', { class: 'lf-goal' }, h('span', {}, g.text + (g.due ? ' · ' + g.due : '')), bar('', g.progress, 'g')))),
           card(L('Last decisions', 'Dernières décisions'), ...(d.decisions || []).map((a) => h('div', { class: 'lf-dec' }, h('b', {}, a.scene.slice(11) + ' · ' + a.chosen), h('small', {}, (a.by === 'model' ? L('his choice', 'son choix') : L('rules', 'règles')) + (a.thought ? ' — “' + a.thought + '”' : '') + (a.note && a.note !== 'accepted' ? ' (' + a.note + ')' : ''))))),
           card(L('Recent', 'Récent'), ...(d.recent || []).filter((x) => x.kind !== 'scene').map((x) => h('div', { class: 'lf-ev k-' + x.kind }, h('span', { class: 'lf-time' }, t(x.at)), h('span', {}, x.text))))));

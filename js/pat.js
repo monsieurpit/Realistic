@@ -441,6 +441,8 @@
   function patHelper() {
       const human = HUMAN(); const LOGK = human ? 'chatLogHuman' : 'chatLog'; const NAME = human ? 'Félix' : 'Pat';
       let log = PatOS.store.get(LOGK, null) || [];
+      // (4.5) Félix's conversation is the one shared with Messages: it comes from PatOS's Mac (the copy here is for offline)
+      const syncThread = () => { if (!human || !PatOS.felix || !PatOS.felix.usable()) return; PatOS.felix.thread(true).then((d) => { const next = (d.messages || []).map((x) => ({ from: x.from === 'them' ? 'me' : 'pat', text: x.text, t: Date.parse(x.at), ai: x.from !== 'them' })); if (JSON.stringify(next.map((x) => x.text)) !== JSON.stringify(log.map((x) => x.text))) { log = next; PatOS.store.set(LOGK, log); render(); } }).catch(() => {}); };
       // (4.2) Settings › Pat Intelligence › Keep Conversations: older messages are let go when Pat opens
       const prune = () => { const k = PatOS.settings.patKeep; const ms = k === 'day' ? 864e5 : k === 'week' ? 7 * 864e5 : 0; if (!ms) return; const cut = Date.now() - ms; const kept = log.filter((m) => !m.t || m.t >= cut); if (kept.length !== log.length) { log = kept; PatOS.store.set(LOGK, log); } };
       prune();
@@ -545,7 +547,7 @@
         const fallback = () => { finished = true; if (el) el.remove(); think.remove(); if (human) return away(); const out = PatOS.assistantReply ? PatOS.assistantReply(text) : reply(text); if (out === WAIT() || out === LOOK()) return; addPat(out, how, takeRich()); };
         lastHow = how;
         let offNote = null; // (4.4) the connection dropped: Pat keeps answering on its computer, and the answer comes back here
-        PatOS.patAI.ask(text, hist, {
+        const ui = {
           status: (st) => {
             if (st === 'offline') { if (!offNote) offNote = h('div', { class: 'pat3-offline' }, PatOS.t('You’re offline. Pat keeps writing your answer, and it will show up here when you’re back online.')); (el || think).appendChild(offNote); }
             else if (offNote) { offNote.remove(); offNote = null; }
@@ -567,7 +569,11 @@
             PatOS.sound.tone(700, 0.12, { vol: 0.06 }); PatOS.sound.tone(1050, 0.12, { vol: 0.05, delay: 0.08 });
             PatOS.emit('pat:asked', { text, how: how || 'typed', answer: PatOS.patAI.tidy(m.text), ai: true, spec: meta.specialist || '', tools: used }); // (Share Pat Conversations, only if turned on: it helps train and improve Pat Intelligence)
           }
-        }).catch(() => fallback()); // (Pat's computer off, not signed in, busy: Pat answers the classic way)
+        };
+        // (4.5) Félix: the conversation shared with the Messages app, kept on PatOS's Mac (js/felix.js); Pat: as before
+        const run = human && PatOS.felix ? PatOS.felix.send(text, (ev) => { if (ev.type === 'wait') ui.status(ev.offline ? 'offline' : 'online'); else if (ev.type === 'delta') ui.delta(ev.text); else if (ev.type === 'replace') ui.replace(ev.text); }, 'talk').then((end) => ui.done(end || {}))
+          : PatOS.patAI.ask(text, hist, ui);
+        run.catch(() => fallback()); // (Pat's computer off, not signed in, busy: Pat answers the classic way; Félix says he can't answer)
       }
       // (4.5) Félix can't be reached (Pat's computer off, offline, not signed in): a note, not an answer, and not kept
       function away() { state(''); const n = h('div', { class: 'pat3-offline' }, L('Félix can’t answer right now (Pat Intelligence isn’t reachable). Try again in a bit.', 'Félix peut pas répondre pour l’instant (Pat Intelligence est injoignable). Réessaie tantôt.')); list.appendChild(n); list.scrollTop = list.scrollHeight; }
@@ -579,14 +585,14 @@
         else if (e.key === 'ArrowUp' && sent.length && !input.value.includes('\n')) { e.preventDefault(); histAt = histAt < 0 ? sent.length - 1 : Math.max(0, histAt - 1); input.value = sent[histAt]; grow(); }
         else if (e.key === 'ArrowDown' && histAt >= 0) { e.preventDefault(); histAt++; if (histAt >= sent.length) { histAt = -1; input.value = ''; } else input.value = sent[histAt]; grow(); }
       });
-      function clearChat() { log = []; PatOS.store.remove(LOGK); sent = []; render(); drawChips(); if (human && PatOS.patAI && PatOS.patAI.forget) PatOS.patAI.forget(); } // (4.5: Félix forgets what was scoped to it)
+      function clearChat() { log = []; PatOS.store.remove(LOGK); sent = []; render(); drawChips(); if (human && PatOS.felix) PatOS.felix.clear().catch(() => {}); } // (4.5: a new conversation with Félix, in Messages too)
       const clearAsk = async () => { if (!log.length) return; if (await PatOS.confirmBox(PatOS.t('Start a new conversation?'), PatOS.t('This conversation will be deleted.'), { ok: PatOS.t('New Conversation'), icon: 'pat' })) clearChat(); };
       if (mic) { let stop = null; mic.onclick = () => { if (stop) { stop(); return; } mic.classList.add('on'); state('listen'); input.placeholder = PatOS.t('Listening…'); stop = PatOS.voice.listenOnce((t) => { submit(t, 'voice'); }, (err) => { stop = null; mic.classList.remove('on'); state(''); input.placeholder = PatOS.t('Ask Pat') + '…'; if (err) PatOS.notify({ title: 'Pat', body: String(err), icon: 'pat' }); }); }; }
       send.onclick = () => submit();
       // something Pat finished later (a web answer, an app that did not open, a shortcut that stopped) is said here
       PatOS.on('pat:say', (x) => { if (!root.isConnected && !document.body.contains(root)) return; if (waiting) { waiting.remove(); waiting = null; } const o = typeof x === 'object' && x ? x : { text: x }; addPat(o.text, lastHow, o.rich || null); });
       render(); drawChips(); state('');
-      return { el: root, human, focus: () => { const n = log.length; prune(); if (log.length !== n) render(); drawChips(); input.focus(); }, clear: clearAsk };
+      return { el: root, human, focus: () => { syncThread(); const n = log.length; prune(); if (log.length !== n) render(); drawChips(); input.focus(); }, clear: clearAsk };
   }
 
   /* (4.2) Pat Intelligence's client (js/pat-intelligence.js), read when first needed: it stays out of start-up */

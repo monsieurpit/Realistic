@@ -96,7 +96,7 @@ test('(4.5) Félix: every message goes to the human persona with its conversatio
   await page.fill('.pat3-in', 'open notes'); await page.press('.pat3-in', 'Enter'); // (a PatOS command: for Félix it's just a message)
   await page.waitForFunction(() => /rocket league/.test(document.querySelector('.pat3-list').textContent), null, { timeout: 10000 });
   assert.equal(sent.length, 1); assert.equal(sent[0].ctx.persona, 'human');
-  const conv = sent[0].ctx.conversation; assert.match(conv, /^[A-Za-z0-9]{12}$/);
+  assert.equal(sent[0].ctx.thread, true, 'the conversation shared with Messages'); assert.equal(sent[0].ctx.conversation, 'felixthread'); assert.equal(sent[0].messages.length, 1, 'its history is on the Mac'); const conv = 'felixthread';
   assert.equal(sent[0].ctx.privileged, undefined, '"Speak as PatOS" only for the PatOS system account');
   assert.equal(await page.evaluate(() => PatOS.wm.isRunning('notes')), false, 'he doesn’t run PatOS commands');
   // a new conversation: the old one is forgotten on the Mac, and the next message has a new id
@@ -106,7 +106,7 @@ test('(4.5) Félix: every message goes to the human persona with its conversatio
   assert.deepEqual(forgot, [{ conversation: conv }]);
   await page.fill('.pat3-in', 'yo'); await page.press('.pat3-in', 'Enter');
   await page.waitForFunction(() => document.querySelectorAll('.pat3-list .pat3-ai').length === 1, null, { timeout: 10000 });
-  assert.notEqual(sent[1].ctx.conversation, conv);
+  assert.equal(sent[1].ctx.conversation, 'felixthread', 'the Mac started a new thread: the page only names it');
   assert.deepEqual(errors, []); await page.close();
 });
 
@@ -154,5 +154,36 @@ test('(4.5) LIFE: the PatOS account watches Félix live; it only asks while open
   sys = false; await page.evaluate(() => PatOS.launch('life'));
   await page.waitForFunction(() => /Only the PatOS account/.test((document.querySelector('.lf-main') || {}).textContent || ''), null, { timeout: 10000 });
   assert.equal(calls, after + 1);
+  assert.deepEqual(errors, []); await page.close();
+});
+
+test('(4.5) Félix in Messages: one conversation with Pat, his row and unread dot, a notification that opens his chat', { skip: skipNoBrowser }, async () => {
+  const page = await b.newPage({ viewport: { width: 1280, height: 800 } }); const errors = await boot(page, srv.base, { fresh: true });
+  const thread = { id: 't1', messages: [{ id: 'a', from: 'them', text: 'yo (from Pat)', at: new Date(Date.now() - 600000).toISOString(), via: 'talk' }, { id: 'b', from: 'felix', text: 'sup, in class rn', at: new Date(Date.now() - 590000).toISOString(), via: 'talk' }] };
+  let unread = 0; const sent = [];
+  await page.route('**/api/pat/status', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"online":true}' }));
+  await page.route('**/api/pat/felix/status', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ unread, last: unread ? 'bro the green line died 💀' : '', at: unread ? new Date().toISOString() : null, online: true }) }));
+  await page.route('**/api/pat/felix?**', (r) => { if (/read=1/.test(r.request().url())) unread = 0; return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(thread) }); });
+  await page.route('**/api/pat/chat', async (r) => { const body = JSON.parse(r.request().postData()); sent.push(body); thread.messages.push({ id: 'c', from: 'them', text: body.messages[0].content, at: new Date().toISOString(), via: 'messages' }, { id: 'd', from: 'felix', text: 'lol bet', at: new Date().toISOString(), via: 'messages' });
+    await r.fulfill({ status: 200, contentType: 'text/event-stream', body: 'data: {"type":"delta","text":"lol bet"}\n\ndata: {"type":"done"}\n\n' }); });
+  await page.evaluate(() => {
+    PatOS.setSetting('patAIApproved', true); PatOS.setSetting('patIntelligence', true);
+    PatOS.account.signedIn = () => true; PatOS.account.info = () => ({ uid: 'u1', username: 'tester' }); PatOS.account.isSystem = () => false;
+    PatOS.account.cloud = async () => ({ currentToken: async () => 't', spacesListen: () => () => {}, invitesListen: () => () => {}, listenConversations: () => () => {}, listenMessages: () => () => {}, systemUid: async () => '', allUsers: async () => [], announce: async () => [], ban: async () => [], bans: async () => [], clearAnnouncement: async () => [], convId: async () => [], editMessage: async () => [], markSeen: async () => [], messageExists: async () => [], open: async () => [], react: async () => [], requestChat: async () => [], respond: async () => [], search: async () => [], sendMessage: async () => [], typing: async () => [], unban: async () => [], unsendMessage: async () => [], verify: async () => [] });
+  });
+  await page.evaluate(() => PatOS.launch('messages', { chat: 'felix' }));
+  await page.waitForFunction(() => /sup, in class rn/.test((document.querySelector('.m2-main') || {}).textContent || ''), null, { timeout: 10000 });
+  assert.match(await page.textContent('.m2-main'), /yo \(from Pat\)/, 'what was said through Pat is here too');
+  assert.ok(await page.$('.m2-row[data-felix]'), 'Félix is a contact in the list');
+  await page.fill('.m2-main .msg-in', 'wanna play later?'); await page.press('.m2-main .msg-in', 'Enter');
+  await page.waitForFunction(() => /lol bet/.test(document.querySelector('.m2-main').textContent), null, { timeout: 10000 });
+  assert.equal(sent[0].ctx.persona, 'human'); assert.equal(sent[0].ctx.thread, true); assert.equal(sent[0].ctx.via, 'messages'); assert.equal(sent[0].messages.length, 1, 'only the new message: the history is on the Mac');
+  // he texts first while PatOS is open (Messages elsewhere): a PatOS notification that opens his chat
+  await page.evaluate(() => PatOS.wm.closeAll()); await page.waitForTimeout(300);
+  unread = 1; await page.evaluate(() => PatOS.felix.check());
+  const n = await page.evaluate(() => PatOS.nc.list().find((x) => /green line died/.test(x.body || '')));
+  assert.ok(n, 'a notification from Félix'); assert.equal(n.title, 'Félix');
+  await page.evaluate(() => { const x = PatOS.nc.list().find((y) => /green line died/.test(y.body || '')); (x.onClick || (() => PatOS.launch('messages', { chat: 'felix' })))(); });
+  await page.waitForFunction(() => document.querySelector('.m2-row[data-felix].on'), null, { timeout: 10000 });
   assert.deepEqual(errors, []); await page.close();
 });

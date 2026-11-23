@@ -20,8 +20,9 @@ export function createPersonas(rt: Runtime): Personas {
   return {
     human,
     async answer(job, emit) {
-      if (job.forget) return human.forget(job, emit);
-      if (job.life) return job.life.run ? human.lifeRun(job, emit) : human.lifeView(job, emit); // (4.5: Project LIFE) // (a conversation deleted in PatOS: only the human persona keeps anything)
+      if (job.forget) return human.forget(job, emit); // (a conversation deleted in PatOS: only the human persona keeps anything)
+      if (job.life) return job.life.run ? human.lifeRun(job, emit) : human.lifeView(job, emit); // (4.5: Project LIFE)
+      if (job.felix) return human.felixThread(job, emit); // (4.5: the shared conversation)
       if (job.ctx && job.ctx.mode === 'llm') return llmAnswer(rt, job, emit); // (4.4: Linux's AI)
       if (personaOf(job.ctx) === 'human') {
         if (job.warm) return human.warm(job, emit);

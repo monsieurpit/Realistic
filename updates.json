@@ -1,7 +1,7 @@
 [
   {
     "version": "4.5.0",
-    "beta": 3,
+    "beta": 4,
     "date": "2026-11-23",
     "title": {
       "en": "PatOS 4.5: Meet Félix",
@@ -18,7 +18,11 @@
         "New app for the PatOS account, LIFE (Settings › Pat Intelligence): Félix's life goes on between conversations, simulated on PatOS's computer for everyone. A scene every 45 minutes (once an hour at night, a dream or a moment awake), a world that decides what's possible and what happens, needs and emotions kept as numbers by fixed rules, and his own choices among what the world allows. The app shows what he's doing now, his day scene by scene, his decisions and his memories, and only loads while it's open",
         "Félix remembers his real day: ask him how his day went and he answers from what actually happened in his life",
         "Félix answers in the language you're writing in: no more sudden switch to French in an English chat (a Québec word here and there is still him)",
-        "People come first: a message to Félix or Pat goes ahead of his life simulation"
+        "People come first: a message to Félix or Pat goes ahead of his life simulation",
+        "Félix is a contact in Messages: your conversation with him is the same in Messages and in Pat (Félix Talk), kept on PatOS's computer, so you can start in one and continue in the other",
+        "Félix can text you first when he has a reason (something that happened in his day, news of yours to follow up on, or he misses talking): a notification that opens his conversation. Never more than once a day, never two in a row without an answer",
+        "Félix knows what he's doing when you write: in class he texts under the desk, at work he's between customers, on his way somewhere he's on the metro, and late at night your message wakes him up",
+        "Plans you make with Félix change his life: say you'll meet at Chez Gaby at 4 and his day in LIFE goes there, and he remembers it"
       ],
       "fr": [
         "Pat Intelligence a un deuxième personnage : Félix (Réglages › Pat Intelligence › Personnage), 19 ans, de Verdun, avec sa vie, ses souvenirs et ses émotions. Il texte comme une vraie personne, en anglais ou en français québécois, et se souvient de ce dont vous parlez. Pat, l’assistant, ne change pas",
@@ -30,7 +34,11 @@
         "Nouvelle app pour le compte PatOS, LIFE (Réglages › Pat Intelligence) : la vie de Félix continue entre les conversations, simulée sur l’ordinateur de PatOS pour tout le monde. Une scène aux 45 minutes (une fois par heure la nuit, un rêve ou un moment éveillé), un monde qui décide ce qui est possible et ce qui arrive, des besoins et des émotions tenus en chiffres par des règles fixes, et ses propres choix parmi ce que le monde permet. L’app montre ce qu’il fait maintenant, sa journée scène par scène, ses décisions et ses souvenirs, et ne se charge que quand elle est ouverte",
         "Félix se souvient de sa vraie journée : demande-lui comment s’est passée sa journée et il répond à partir de ce qui est vraiment arrivé dans sa vie",
         "Félix répond dans la langue que tu utilises : plus de passage soudain au français dans une conversation en anglais (un mot québécois ici et là, c’est encore lui)",
-        "Les gens d’abord : un message à Félix ou à Pat passe avant la simulation de sa vie"
+        "Les gens d’abord : un message à Félix ou à Pat passe avant la simulation de sa vie",
+        "Félix est un contact dans Messages : ta conversation avec lui est la même dans Messages et dans Pat (Félix Talk), gardée sur l’ordinateur de PatOS, alors tu peux commencer dans l’un et continuer dans l’autre",
+        "Félix peut t’écrire en premier quand il a une raison (quelque chose arrivé dans sa journée, une de tes nouvelles à suivre, ou il s’ennuie de jaser) : une notification qui ouvre sa conversation. Jamais plus d’une fois par jour, jamais deux de suite sans réponse",
+        "Félix sait ce qu’il fait quand tu lui écris : en classe il texte sous le bureau, à la job il est entre deux clients, en chemin il est dans le métro, et tard la nuit ton message le réveille",
+        "Les plans que tu fais avec Félix changent sa vie : dis-lui qu’on se rejoint chez Gaby à 4 h et sa journée dans LIFE va là, et il s’en souvient"
       ]
     }
   },

@@ -177,4 +177,12 @@ async function handle(req, res, url) {
   } catch (e) { return send(res, e.status || 500, { error: e.status ? e.message : 'Server error' }); }
 }
 
-module.exports = { handle, encrypt, vapidHeader, allowedEndpoint, _keys: keys, _reset: () => { vapid = null; subs = null; } };
+/* (4.5) Félix (Pat Intelligence's human persona) texted someone first: pat-relay.js pushes it to that account's devices.
+   The words come from the Mac (checked by the relay: only its agent key may ask), never from a page. */
+async function pushUser(uid, payload, subject) {
+  const list = (load()[uid] || []).filter((s) => !(s.muted || []).includes(String(payload.cid || '')));
+  const out = await Promise.all(list.map((s) => pushTo(s, payload, subject).catch(() => 0)));
+  return out.filter((st) => st >= 200 && st < 300).length;
+}
+
+module.exports = { handle, encrypt, vapidHeader, allowedEndpoint, pushUser, subjectOf, _keys: keys, _reset: () => { vapid = null; subs = null; } };

@@ -144,3 +144,83 @@ test('Project LIFE: a day lived by the rules is a believable day, and the world 
   assert.ok(!sat.includes('classes')); assert.ok(sat.includes('shift'), 'his Saturday shift'); assert.ok(!sat.includes('poutine') && !sat.includes('coffee'), 'no money, no poutine');
   life.close();
 });
+
+test('One Félix: a plan he made in a conversation steers his life, a chat lands on his timeline (not a privileged one), Talk sees his situation', async () => {
+  const { Life, planActivity } = await import(path.join(H, 'life', 'engine.ts'));
+  const { FeelingsStore } = await import(path.join(H, 'emotion', 'state.ts'));
+  const { MemoryStore, newId } = await import(path.join(H, 'memory', 'store.ts'));
+  assert.equal(planActivity('Rocket League with Jay tonight'), 'rocket_league'); assert.equal(planActivity('get a poutine at Chez Gaby after school'), 'poutine');
+  assert.equal(planActivity('coding Biscuit Bot tonight'), 'code'); assert.equal(planActivity('call my grandma'), null);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'felix-one-'));
+  const store = new MemoryStore(dir);
+  const life = new Life(dir, { feelings: new FeelingsStore(dir), store, chat: () => { throw new Error('no model'); }, weather: () => null });
+  // Wednesday Nov 25: he told someone he'd go for a walk by the river at 4 pm
+  store.add({ id: newId('m'), kind: 'plan', summary: 'I\'m going for a walk by the river after school', when: { start: '2026-11-25T21:00:00.000Z', precision: 'time' }, recordedAt: '2026-11-25T14:00:00.000Z', source: 'self', people: [], places: [], tags: [], importance: 0.5, feelings: {}, valence: 0, vividness: 0.7, links: [], status: 'active', scope: 'self', confidence: 1, recalls: 0 });
+  assert.deepEqual(life.plans(new Date('2026-11-25T15:00:00Z')).map((p) => [p.activity, p.date, p.minute]), [['park_walk', '2026-11-25', 16 * 60]]);
+  life.state.lastSceneAt = '2026-11-25T20:00:00Z'; life.state.place = 'home'; life.state.activity = 'youtube';
+  await life.run(new Date('2026-11-25T21:05:00Z'), false); // (the 3:45 pm scene, then nothing: 16:00 isn't a scene… the next is 16:30)
+  await life.run(new Date('2026-11-25T21:35:00Z'), false);
+  const evs = life.db.events('2026-11-25T19:00:00Z', '2026-11-26T00:00:00Z', 200);
+  assert.ok(evs.some((e) => e.activity === 'park_walk' && e.kind === 'activity'), 'he went for the walk he said he would: ' + evs.map((e) => e.kind + ':' + e.text).join(' | '));
+  assert.ok(evs.some((e) => e.kind === 'plan'), 'his timeline says he kept his word');
+  // a chat: one line on his timeline per conversation per hour; a privileged one: nothing
+  const before = life.db.recentEvents(50).filter((e) => e.kind === 'talk').length;
+  life.onChat(new Date('2026-11-25T21:40:00Z'), { name: 'Sam', conversation: 'c1' }); life.onChat(new Date('2026-11-25T21:45:00Z'), { name: 'Sam', conversation: 'c1' });
+  life.onChat(new Date('2026-11-25T21:46:00Z'), { name: 'PatOS', conversation: 'p1', privileged: true });
+  const talks = life.db.recentEvents(50).filter((e) => e.kind === 'talk');
+  assert.equal(talks.length - before, 1); assert.match(talks[0].text, /Texted with Sam/);
+  // Talk sees where he is: walking to the park right after the scene started
+  const sit = life.situation(new Date('2026-11-25T21:31:00Z'));
+  assert.ok(sit, 'his situation is known');
+  life.close();
+});
+
+test('Félix texts first: a real reason from his day, the shared thread, never twice (not even after a restart), never a double text', async () => {
+  const http = require('http');
+  const said = [];
+  const fake = http.createServer((req, res) => { let b = ''; req.on('data', (d) => { b += d; }); req.on('end', () => { said.push(JSON.parse(b)); res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ choices: [{ message: { content: 'bro the green line stopped at lionel-groulx for 15 min this morning 💀' }, finish_reason: 'stop' }] })); }); });
+  await new Promise((r) => fake.listen(0, r)); const port = fake.address().port;
+  const model = { name: 'fake', url: (p) => 'http://127.0.0.1:' + port + p, loaded: true };
+  const { Life } = await import(path.join(H, 'life', 'engine.ts'));
+  const { FeelingsStore, RelationshipStore } = await import(path.join(H, 'emotion', 'state.ts'));
+  const { MemoryStore } = await import(path.join(H, 'memory', 'store.ts'));
+  const { Threads } = await import(path.join(H, 'threads.ts'));
+  const { Outreach } = await import(path.join(H, 'outreach.ts'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'felix-out-'));
+  const make = () => { const feelings = new FeelingsStore(dir), store = new MemoryStore(dir), threads = new Threads(dir); const life = new Life(dir, { feelings, store, chat: () => model, weather: () => null });
+    return { life, threads, out: new Outreach(dir, { threads, life, store, feelings, relationships: new RelationshipStore(dir), chat: () => model }) }; };
+  let { life, threads, out } = make();
+  const now = new Date('2026-11-28T21:10:00Z'); // (Saturday 4:10 pm in Montréal: home, free)
+  Object.assign(life.state, { lastScene: '2026-11-28 15:45', lastSceneAt: '2026-11-28T20:45:00Z', until: '2026-11-28T21:30:00Z', since: '2026-11-28T20:45:00Z', activity: 'youtube', place: 'home' });
+  for (const [m, at] of [['yo', '2026-11-28T13:00:00Z'], ['how was ur week', '2026-11-28T13:02:00Z'], ['lol same', '2026-11-28T13:05:00Z']]) threads.add('gina-who-1234', { from: 'them', text: m, at, via: 'messages' }, 'Gina');
+  life.db.event({ at: '2026-11-28T18:00:00Z', scene: '2026-11-28 13:00', kind: 'incident', place: 'home', activity: 'walk_biscuit', text: 'Biscuit stole a glove from the neighbour\'s steps', data: { importance: 0.45 } });
+  let sent = null; for (let k = 0; k < 40 && !sent; k++) sent = await out.consider(new Date(now.getTime() + k * 45 * 60000 % (5 * 3600e3)));
+  // (the dice decide "only sometimes": over a few scenes he does it once)
+  assert.ok(sent, 'he texted first');
+  const t = threads.get('gina-who-1234');
+  assert.equal(t.messages[t.messages.length - 1].from, 'felix'); assert.equal(t.messages[t.messages.length - 1].via, 'felix');
+  assert.match(said[said.length - 1].messages[1].content, /Biscuit stole a glove/, 'the reason is a real thing from his day');
+  assert.equal(out.outbox().length, 1);
+  assert.equal(await out.consider(now), null, 'his last message is still waiting for an answer: no double text');
+  // a restart: the outbox is still there, nothing is decided again
+  life.close(); ({ life, threads, out } = make());
+  assert.equal(out.outbox().length, 1); assert.equal(await out.consider(now), null);
+  out.delivered([sent.id]); assert.equal(out.outbox().length, 0);
+  assert.equal(threads.get('gina-who-1234').messages.filter((m) => m.from === 'felix').length, 1, 'exactly one');
+  // the shared thread: what the model reads, and a new conversation
+  assert.deepEqual(threads.history('gina-who-1234', 2).map((m) => m.role), ['user', 'assistant']);
+  const old = threads.clear('gina-who-1234'); assert.notEqual(threads.get('gina-who-1234').id, old); assert.equal(threads.get('gina-who-1234').messages.length, 0);
+  life.close(); fake.close();
+});
+
+test('a plan\'s time: what he said ("at 4", "9pm", "tonight at 9"), else "after school" / "tonight", never just the moment he said it', async () => {
+  const { Life } = await import(path.join(H, 'life', 'engine.ts'));
+  const { FeelingsStore } = await import(path.join(H, 'emotion', 'state.ts'));
+  const { MemoryStore, newId } = await import(path.join(H, 'memory', 'store.ts'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'felix-plan-')); const store = new MemoryStore(dir);
+  const life = new Life(dir, { feelings: new FeelingsStore(dir), store, chat: () => { throw new Error('no model'); }, weather: () => null });
+  for (const t of ['Rocket League with Jay tonight at 9', 'see u at 4 at gaby for poutine', 'going for a walk after school', 'poutine with Sam, will be late till 5pm']) store.add({ id: newId('m'), kind: 'plan', summary: t, when: { start: '2026-11-23T14:02:00.000Z', precision: 'time' }, recordedAt: '2026-11-23T14:02:10.000Z', source: 'self', people: [], places: [], tags: [], importance: 0.6, feelings: {}, valence: 0, vividness: 0.7, links: [], status: 'active', scope: 'self', confidence: 1, recalls: 0 });
+  const got = Object.fromEntries(life.plans(new Date('2026-11-23T14:05:00Z')).map((p) => [p.text.split(' ')[0] + (p.text.includes('walk') ? 'w' : ''), p.minute / 60]));
+  assert.deepEqual(got, { Rocket: 21, see: 16, goingw: 16, poutine: 17 });
+  life.close();
+});

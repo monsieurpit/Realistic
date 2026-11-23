@@ -755,3 +755,26 @@ device is open.
   Memories. It reads through `GET /api/pat/life` (pat-relay.js checks the account is the system account), only while its
   window is open (once a minute), and never makes him do anything. `GET http://127.0.0.1:11435/life?view=summary|timeline|memories`
   shows the same on the Mac. `PAT_NO_LIFE=1` turns the simulation off.
+
+### One Félix across PatOS: Talk, LIFE and Messages (4.5)
+
+Félix Talk (Pat with the Félix persona), Félix LIFE and Messages are three ways into the same character on the Mac:
+
+- **One conversation per account** (`personas/human/threads.ts`, `<HOME>/persona/threads/<who>.json`): Talk and Messages both
+  send with `ctx.thread` and read it through `GET /api/pat/felix`; the Mac keeps the history and answers from it. "New
+  conversation" (either app) starts a new thread and forgets the old one's privileged sandbox. Accounts never share a
+  thread (the Mac only knows an account by the relay's HMAC of it).
+- **LIFE → Talk:** his real situation (on his way somewhere, in class, at work, asleep), his body (tired, starving), one
+  thing from earlier today he can bring up once per person, his plans and goals when they come up, and his day log when
+  asked; Nexus's day note reads the same log.
+- **Talk → LIFE:** each conversation is a line on his timeline (once an hour); what his diary pass keeps (plans, important
+  things) goes on it too; plans become commitments (`life/engine.ts plans()`: the activity and the time he said, "at 4",
+  "tonight at 9", "after school") that he keeps, and the timeline says so. The diary pass gets his real day and never
+  records something that contradicts it.
+- **He texts first** (`personas/human/outreach.ts`): after a scene he's living, deterministic checks (a free waking moment,
+  someone he really talks with, no double texting, not mid-conversation, at most once a day per person) and a real
+  reason (something from his day, news of theirs to follow up on, missing people), then the model writes one short text.
+  Its id is fixed before it's written; the outbox (`<HOME>/persona/outbox.json`) goes to `POST /api/pat/agent/notify`,
+  which pushes it once (by id) through push-server.js and counts it unread (`GET /api/pat/felix/status`, no Mac needed).
+  The notification opens Messages › Félix. In the native Mac/iOS apps (no Web Push in WKWebView), it shows as a PatOS
+  banner while the app is open.
