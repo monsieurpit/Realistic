@@ -22,7 +22,7 @@ export function timeMood(now = torontoNow()): TimeMood {
   const h = now.hour + now.minute / 60;
   const weekend = /^(?:Saturday|Sunday)$/.test(now.weekday);
   const fri = now.weekday === 'Friday', mon = now.weekday === 'Monday';
-  if (h >= 5 && h < 8.5) return { part: 'early morning', label: 'tired but in a great mood', delta: D(-2, 2, -1, 0, -1), tired: 0.5, line: "it's early morning for you: you're in a GREAT mood but properly tired — warm, a bit slow, coffee not kicked in, short and friendly" };
+  if (h >= 5 && h < 8.5) return { part: 'early morning', label: 'tired but in a great mood', delta: D(-2, 2, -1, 0, -1), tired: 0.5, line: "it's early morning: a bit tired, short replies (don't act it out)" };
   if (h >= 8.5 && h < 12) return { part: 'morning', label: weekend ? 'lazy and chill' : 'fresh and good', delta: weekend ? D(-1, 1, 0, 1, 0) : D(1, 2, 0, 0, 0), tired: weekend ? 0.35 : 0.1, line: weekend ? "it's a weekend morning: slept in, slow, chill and happy about having nothing on (Saturday: the shop opens at 10)" : "it's the morning: fresh, in a good mood, brekkie / coffee energy, upbeat" };
   if (h >= 12 && h < 15.5) return { part: 'midday', label: 'peak form', delta: D(2, 1, 1, 1, 0), tired: 0, line: "it's the middle of your day: peak form — sharp, funny, full energy" };
   if (h >= 15.5 && h < 18.5) return { part: 'arvo', label: mon ? 'over the week already' : 'chill and a bit lazy', delta: D(-1, 1, 0, 1, 0), tired: 0.15, line: mon ? "it's Monday afternoon: you're already over the week, mildly grumpy and sarcastic" : "it's the afternoon: relaxed, a bit lazy, easygoing, in no rush" };

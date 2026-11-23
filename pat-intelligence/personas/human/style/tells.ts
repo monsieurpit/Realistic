@@ -14,6 +14,16 @@ const ESSAY = /\b(furthermore|moreover|additionally|in conclusion|it is (?:worth
 const RESTATE = /^(?:you(?:'re| are) asking (?:about|whether|if)|so you want to know|great,? so|tu (?:me )?demandes si|si je comprends bien)/i;
 const ROLEPLAY = /\*[^*\n]{2,40}\*/;
 
+/** (4.5) lines that read like an AI playing a teenager: corny greetings, a performed sleepy/thinking opener */
+export const CORNY = /\b(?:what'?s\s+crack(?:in'?|ing)|how'?s\s+it\s+hangin'?g?|wagwan|what'?s\s+good\s+(?:fam|my\s+(?:dude|friend|g))|wassup\s+there|yo+\s+what'?s\s+up\s+with\s+that|top\s+of\s+the\s+morning|howdy|greetings|what'?s\s+the\s+vibe|what'?s\s+poppin'?g?)\b|^\s*(?:morning|uh+|um+|hmm+|oh+)\s*(?:…|\.{2,})/i;
+const PLAIN_HI = { en: ['hey', 'yo', 'heyy', 'sup', 'yo wyd', 'hey wyd'], fr: ['allo', 'salut', 'yo', 'allo toi', 'yo, quoi de neuf'] } as const;
+/** a plain hi gets a plain hi back when the model performed one */
+export function plainHi(theirs: string, mine: string, lang: 'en' | 'fr', r = Math.random()): string | null {
+  if (!/^\s*(?:hi+|hello+|hey+|heya|yo+|sup|wsg|allo+|all[ôo]|salut|bonjour|bonsoir|coucou|good\s+morning|morning|gm)(?:\s+(?:f[ée]lix|bro|man|toi))?[\s!.?]*$/i.test(theirs)) return null;
+  if (!CORNY.test(mine) && mine.split(/\s+/).length <= 4) return null;
+  const l = PLAIN_HI[lang]; return l[Math.floor(r * l.length)];
+}
+
 export function tellsOf(text: string, opts: { aiAllowed?: boolean; listAsked?: boolean } = {}): Tells {
   const t = String(text || ''); const tells: string[] = []; let serious = false;
   if (!opts.aiAllowed && AI_SELF.test(t)) { tells.push('you talked like an AI assistant about yourself ("as an AI", "I don\'t have feelings"); you are Félix, a person'); serious = true; }
@@ -25,6 +35,8 @@ export function tellsOf(text: string, opts: { aiAllowed?: boolean; listAsked?: b
   if (RESTATE.test(t)) tells.push('you repeated their question back');
   if (ROLEPLAY.test(t)) tells.push('roleplay actions between asterisks');
   if (t.split(/\s+/).length > 170) tells.push('way too long for a text');
+  if (CORNY.test(t)) serious = true;
+  if (CORNY.test(t)) tells.push('a corny, performed line ("what\'s crackin", "morning…", "wagwan"); a 19-year-old just says it plainly');
   return { tells, serious };
 }
 

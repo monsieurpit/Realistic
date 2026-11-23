@@ -42,7 +42,7 @@ import { think, innerInstruction, planNote, type Inner } from './cognition/inner
 import { langOf } from './language/detect.ts';
 import { understand, quebecize, sacreLevel, lexiconSize } from './language/quebec/index.ts';
 import { swearMode, swearNote, uncensor, countSwears } from './language/swearing.ts';
-import { tellsOf, tidy, leaks, oneDraft } from './style/tells.ts';
+import { tellsOf, tidy, leaks, oneDraft, plainHi } from './style/tells.ts';
 import { worldFeelings } from './tools/sports.ts';
 import { weather, weatherLine, weatherFeel, type Weather } from './tools/everyday.ts';
 import { isRevelation, authorityNote, REVELATION_IMPACT, REVELATION_SCAR, TRUTH_IMPACT, REVISIT } from './authority/system.ts';
@@ -209,6 +209,10 @@ export class HumanPersona {
       if (process.env.PAT_DEBUG) log('nexus steps: ' + steps.map((x) => String(x.title || x.id) + ' (' + Number(x.durationMs || 0) + 'ms)').join(' | '));
       const routeOf = (): string => String((res && res.route && res.route.mode) || 'chat');
       let fixed = tidy(oneDraft(uncensor(res ? res.content : '')));
+      // a plain hi gets a plain hi back ("Hello" → "morning… what's crackin'" read like an AI playing a teenager); a performed
+      // opener ("morning…", "uhhh…") is dropped
+      const hi = plainHi(text, fixed, T.lang); if (hi) fixed = hi;
+      fixed = fixed.replace(/^\s*(?:morning|uh+|um+|hmm+|oh+)\s*(?:…|\.{2,})\s*/i, '').trim() || fixed;
       // a person, not an assistant: an AI tell (or an empty answer) gets one more try, told why
       const tl = tellsOf(fixed, { aiAllowed: revealed, listAsked: /\b(list|liste|steps|étapes|ideas|idées)\b/i.test(text) || routeOf() !== 'chat' });
       if (!fixed.trim() || tl.serious || leaks(fixed)) {

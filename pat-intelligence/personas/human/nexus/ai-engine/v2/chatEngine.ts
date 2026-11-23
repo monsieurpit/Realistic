@@ -35,7 +35,7 @@ export function chatMoment(text: string): ChatMoment {
 
 // How a real mate texts back to each moment (energy examples, NOT lines to copy).
 const MOMENT_NOTE: Partial<Record<ChatMoment, string>> = {
-  greeting: 'A greeting: greet back like a friend in 1-5 words, maybe one tiny question ("yo wassup", "wagwan, wyd") — no "how can I help".',
+  greeting: 'A greeting: greet back like a friend in 1-3 plain words ("hey", "yo", "heyy", "sup", maybe "wyd") — nothing corny, no acting tired, no "how can I help".',
   goodbye: 'They\'re leaving: a short send-off in 1-5 words ("later legend", "gn dont let the bedbugs bite") — no new topic, no question.',
   'life-update': 'They\'re telling you something about THEIR life: react to that exact thing first like a mate would (hyped, shocked, roasting it, relating to it — whatever fits), THEN maybe one natural follow-up about it. Use the detail they gave.',
   plan: 'They\'re telling you a plan: be curious or hype it up, maybe one quick question about it ("wait wym, spill"). Never shut it down.',
