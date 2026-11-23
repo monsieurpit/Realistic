@@ -156,3 +156,37 @@ export async function experimentG(): Promise<Result> {
     limits: ['Continuity of storage is necessary, not sufficient: a database is continuous too. What matters is that the right things persist for the right reasons (importance, promises) and that corrections propagate — which is what is checked.', 'Conversations were not run through the model here; the memories they would create were added directly.']
   };
 }
+
+/* ---------- B: anticipation (someone starts typing before the message arrives) ---------- */
+export async function experimentB(): Promise<Result> {
+  const make = (): Life => { const dir = tmp('b'); const life = new Life(dir, { feelings: new FeelingsStore(dir), store: new MemoryStore(dir), chat: () => { throw new Error('no model'); }, weather: () => null }); life.state.lastSceneAt = NOW.toISOString(); life.state.updatedAt = NOW.toISOString(); life.state.activity = 'youtube'; return life; };
+  const at = (min: number): Date => new Date(NOW.getTime() + min * 60000);
+  const feel = (l: Life): number => valenceOf((l as unknown as { deps: { feelings: FeelingsStore } }).deps.feelings.state.emotions);
+  // (1) a typing event alone
+  const a = make(); const biasBefore = a.core.s.bias.school || 0; const t1 = a.typing('pat', { name: 'Patrick', last: 'did you finish the networks lab?', familiarity: 0.5 }, at(0));
+  const formed = { expecting: !!(a.core.s.expecting && a.core.s.expecting.pat), topic: a.core.s.expecting && a.core.s.expecting.pat ? a.core.s.expecting.pat.topic : null, schoolAttention: { before: biasBefore, after: a.core.s.bias.school || 0 }, inWorkingMemory: a.mind.s.wm.some((w) => /typing/.test(w.text)), provenance: t1 && t1.iterations[0] && t1.iterations[0].winner ? t1.iterations[0].winner.provenance : null };
+  // (2) what comes vs what he expected
+  a.heard('so how did the lab go??', at(1), 'pat');
+  a.typing('pat', { name: 'Patrick', last: 'so how did the lab go??', familiarity: 0.5 }, at(10)); a.heard('yo did you see the barça game last night', at(11), 'pat');
+  // (3) they stop typing: another event later expires it
+  a.typing('pat', { name: 'Patrick', last: 'yo did you see the barça game', familiarity: 0.5 }, at(20)); a.typing('amira-acct', { name: 'Amira' }, at(30));
+  const outcomes = (a.core.s.anticipations || []).map((x) => x.outcome);
+  // (4) priming: the same message, with and without having seen them typing
+  const p1 = make(), p2 = make();
+  p1.typing('pat', { name: 'Patrick', last: 'did you finish the networks lab?', familiarity: 0.5 }, at(0));
+  const w1 = p1.heard('how\'s the networks lab going', at(1), 'pat'), w2 = p2.heard('how\'s the networks lab going', at(1), 'pat');
+  const score = (t: CycleTrace | null): number | null => { const it = t && t.iterations.find((i) => i.winner && i.winner.kind === 'message'); return it && it.winner ? it.winner.score : null; };
+  const primed = { withTyping: score(w1), without: score(w2), iterationsWith: w1 ? w1.iterations.length : 0, iterationsWithout: w2 ? w2.iterations.length : 0 };
+  // (5) control: a message with no typing event before it
+  const ctl = make(); ctl.heard('hey', at(1), 'pat');
+  const out = { formed, feeling: { afterTyping: +feel(a).toFixed(3) }, outcomes, primed, control: { anticipations: (ctl.core.s.anticipations || []).length }, private: 'the expectation lives in his core and working memory; nothing of it is sent to the person' };
+  [a, p1, p2, ctl].forEach((l) => l.close());
+  const ok = formed.expecting && formed.topic === 'school' && formed.schoolAttention.after > formed.schoolAttention.before && formed.provenance === 'predicted' && outcomes.includes('matched') && outcomes.includes('different') && outcomes.includes('never came') && out.control.anticipations === 0 && primed.withTyping !== null && primed.without !== null && primed.withTyping > primed.without;
+  return {
+    id: 'B', question: 'When someone starts typing (an event PatOS really sends, never the text), does he form an expectation before the message arrives, compare it with what comes, and does it change how he processes the message?',
+    setup: '(1) A typing event alone. (2) Typing, then a message on the expected topic; typing, then one on another topic. (3) Typing, then nothing (expired by a later event). (4) The same message with and without a typing event before it. (5) A message with no typing event.',
+    data: out, supports: ok,
+    reading: '(1) He expected "' + formed.topic + '" (from what they last talked about), as a prediction (' + formed.provenance + '); his attention to it rose ' + formed.schoolAttention.before + ' → ' + formed.schoolAttention.after + '. (2–3) Outcomes recorded: ' + outcomes.join(', ') + '. (4) The message won his workspace with a score of ' + primed.withTyping + ' after the typing event vs ' + primed.without + ' without: the expectation primed it. (5) No typing event, no expectation.',
+    limits: ['The expected topic is only "what they last talked about": a crude model of the person. The added capability measured is priming (a higher-salience, faster-winning message), not a richer understanding of it.', 'PatOS sends the event at most every 20 s (15 s at the server) from Messages; Félix Talk doesn\'t send it yet.', 'The private thought ("oh boy, what do they want now 😭") is a template chosen by tension with the person, not a generated inner voice.']
+  };
+}

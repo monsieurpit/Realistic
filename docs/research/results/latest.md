@@ -1,6 +1,6 @@
 # Félix: experiment results
 
-Ran 2026-11-23T23:29:34.589Z on commit `daaa344` (v22.23.5, 81846 ms). Reproducible: fresh seed self, fixed times, no model. Numbers in `latest.json`.
+Ran 2026-11-23T23:40:09.052Z on commit `57ee5ca` (v22.23.5, 82279 ms). Reproducible: fresh seed self, fixed times, no model. Numbers in `latest.json`.
 
 ## A. With no messages for days, does his cognitive state persist, change meaningfully, stay idle when nothing happens, and survive a restart?
 
@@ -69,7 +69,7 @@ Ran 2026-11-23T23:29:34.589Z on commit `daaa344` (v22.23.5, 81846 ms). Reproduci
 
 **Setup:** (a) The same ambiguous message taken in at a glance (one feedforward pass) by two identical Félix; one has an idle moment every 10 minutes for 3 hours, the other none. (b) 18 idle moments with nothing unresolved. (c) 10 simulated days and nights: consolidation while he sleeps.
 
-**Result:** supported. (a) Thinking about it later moved his reading -0.2 → -0.2 → 0.07 → 0.31 (confidence 0.5) vs -0.2 (0.35) without; 1 of 18 idle moments did work (17 found nothing worth revisiting), 2.7 ms in all. (b) With nothing unresolved: 0 cycles. (c) 9 day gists, each linked to its episodes and marked as his summary; learned preferences: "I don't enjoy eating a poutine at Chez Gaby as much as I think I will".
+**Result:** supported. (a) Thinking about it later moved his reading -0.2 → -0.2 → 0.07 → 0.31 (confidence 0.5) vs -0.2 (0.35) without; 1 of 18 idle moments did work (17 found nothing worth revisiting), 2.3 ms in all. (b) With nothing unresolved: 0 cycles. (c) 9 day gists, each linked to its episodes and marked as his summary; learned preferences: "I don't enjoy eating a poutine at Chez Gaby as much as I think I will".
 
 **What this does not show:**
 - What counts as "unresolved" is a fixed list (unsettled readings, near deadlines, the show): a richer system would find its own open questions.
@@ -86,6 +86,17 @@ Ran 2026-11-23T23:29:34.589Z on commit `daaa344` (v22.23.5, 81846 ms). Reproduci
 - The characters are rule-based agents with schedules and a mood, not minds: they decide, but there's nothing it is like to be Jay here. They exist so Félix faces information he doesn't have.
 - Learning per weekday is the simplest context; real social prediction uses far richer cues.
 - Embodiment is simulated (needs, place, travel, what he's doing gates what he perceives). Enactive theories hold that a real body in a real world matters; this tests the functional part only.
+
+## B. When someone starts typing (an event PatOS really sends, never the text), does he form an expectation before the message arrives, compare it with what comes, and does it change how he processes the message?
+
+**Setup:** (1) A typing event alone. (2) Typing, then a message on the expected topic; typing, then one on another topic. (3) Typing, then nothing (expired by a later event). (4) The same message with and without a typing event before it. (5) A message with no typing event.
+
+**Result:** supported. (1) He expected "school" (from what they last talked about), as a prediction (predicted); his attention to it rose 0 → 0.17. (2–3) Outcomes recorded: matched, different, never came. (4) The message won his workspace with a score of 0.43 after the typing event vs 0.37 without: the expectation primed it. (5) No typing event, no expectation.
+
+**What this does not show:**
+- The expected topic is only "what they last talked about": a crude model of the person. The added capability measured is priming (a higher-salience, faster-winning message), not a richer understanding of it.
+- PatOS sends the event at most every 20 s (15 s at the server) from Messages; Félix Talk doesn't send it yet.
+- The private thought ("oh boy, what do they want now 😭") is a template chosen by tension with the person, not a generated inner voice.
 
 ## G. Do his memories stay coherent across days, restarts and corrections — what matters persists, little things fade, and how he knows each thing is kept honest?
 

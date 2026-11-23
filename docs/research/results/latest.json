@@ -1,9 +1,9 @@
 {
   "meta": {
-    "ranAt": "2026-11-23T23:29:34.589Z",
-    "commit": "daaa344",
+    "ranAt": "2026-11-23T23:40:09.052Z",
+    "commit": "57ee5ca",
     "node": "v22.23.5",
-    "ms": 81846,
+    "ms": 82279,
     "coreMode": "per experiment"
   },
   "results": [
@@ -171,7 +171,7 @@
           "flags": [
             "changed-mind"
           ],
-          "ms": 2.22
+          "ms": 2.69
         },
         "feedforward": {
           "final": -0.2,
@@ -185,7 +185,7 @@
             "all at once"
           ],
           "flags": [],
-          "ms": 0.7
+          "ms": 0.68
         },
         "counterfactual": {
           "final": -0.2,
@@ -200,7 +200,7 @@
             "interpretation: isn't sure what to make of it: Noémie left his message on read for thr"
           ],
           "flags": [],
-          "ms": 1.38
+          "ms": 1.36
         },
         "badMemory": {
           "final": -0.31,
@@ -232,7 +232,7 @@
             "all at once"
           ],
           "flags": [],
-          "ms": 0.57
+          "ms": 0.56
         }
       },
       "supports": true,
@@ -703,7 +703,7 @@
           "idleMoments": 18,
           "worked": 1,
           "empty": 17,
-          "ms": 2.7
+          "ms": 2.3
         },
         "nothingUnresolved": {
           "idleMoments": 18,
@@ -721,7 +721,7 @@
         }
       },
       "supports": true,
-      "reading": "(a) Thinking about it later moved his reading -0.2 → -0.2 → 0.07 → 0.31 (confidence 0.5) vs -0.2 (0.35) without; 1 of 18 idle moments did work (17 found nothing worth revisiting), 2.7 ms in all. (b) With nothing unresolved: 0 cycles. (c) 9 day gists, each linked to its episodes and marked as his summary; learned preferences: \"I don't enjoy eating a poutine at Chez Gaby as much as I think I will\".",
+      "reading": "(a) Thinking about it later moved his reading -0.2 → -0.2 → 0.07 → 0.31 (confidence 0.5) vs -0.2 (0.35) without; 1 of 18 idle moments did work (17 found nothing worth revisiting), 2.3 ms in all. (b) With nothing unresolved: 0 cycles. (c) 9 day gists, each linked to its episodes and marked as his summary; learned preferences: \"I don't enjoy eating a poutine at Chez Gaby as much as I think I will\".",
       "limits": [
         "What counts as \"unresolved\" is a fixed list (unsettled readings, near deadlines, the show): a richer system would find its own open questions.",
         "Rumination here can only revisit; it can't invent new possibilities (counterfactual thinking, planning ahead) — that would be a place where the language model could genuinely help.",
@@ -887,6 +887,48 @@
       ]
     },
     {
+      "id": "B",
+      "question": "When someone starts typing (an event PatOS really sends, never the text), does he form an expectation before the message arrives, compare it with what comes, and does it change how he processes the message?",
+      "setup": "(1) A typing event alone. (2) Typing, then a message on the expected topic; typing, then one on another topic. (3) Typing, then nothing (expired by a later event). (4) The same message with and without a typing event before it. (5) A message with no typing event.",
+      "data": {
+        "formed": {
+          "expecting": true,
+          "topic": "school",
+          "schoolAttention": {
+            "before": 0,
+            "after": 0.17
+          },
+          "inWorkingMemory": true,
+          "provenance": "predicted"
+        },
+        "feeling": {
+          "afterTyping": 0.105
+        },
+        "outcomes": [
+          "matched",
+          "different",
+          "never came"
+        ],
+        "primed": {
+          "withTyping": 0.43,
+          "without": 0.37,
+          "iterationsWith": 2,
+          "iterationsWithout": 2
+        },
+        "control": {
+          "anticipations": 0
+        },
+        "private": "the expectation lives in his core and working memory; nothing of it is sent to the person"
+      },
+      "supports": true,
+      "reading": "(1) He expected \"school\" (from what they last talked about), as a prediction (predicted); his attention to it rose 0 → 0.17. (2–3) Outcomes recorded: matched, different, never came. (4) The message won his workspace with a score of 0.43 after the typing event vs 0.37 without: the expectation primed it. (5) No typing event, no expectation.",
+      "limits": [
+        "The expected topic is only \"what they last talked about\": a crude model of the person. The added capability measured is priming (a higher-salience, faster-winning message), not a richer understanding of it.",
+        "PatOS sends the event at most every 20 s (15 s at the server) from Messages; Félix Talk doesn't send it yet.",
+        "The private thought (\"oh boy, what do they want now 😭\") is a template chosen by tension with the person, not a generated inner voice."
+      ]
+    },
+    {
       "id": "G",
       "question": "Do his memories stay coherent across days, restarts and corrections — what matters persists, little things fade, and how he knows each thing is kept honest?",
       "setup": "9 simulated days with two restarts (after days 3 and 6). Day 1: someone tells him a fact (their driving test Friday) and he promises to ask about it. Day 9: the fact is corrected (the test moved). Then: is the promise there, does recall return the corrected fact, did small memories fade, is provenance intact.",
@@ -947,7 +989,7 @@
               "readingConfidence": 0.9,
               "distracted": 1,
               "cycles": 109,
-              "ms": 1174,
+              "ms": 1178,
               "valence": 0.264
             },
             {
@@ -966,7 +1008,7 @@
               "readingConfidence": 0.9,
               "distracted": 11,
               "cycles": 97,
-              "ms": 1151,
+              "ms": 1190,
               "valence": 0.181
             },
             {
@@ -985,7 +1027,7 @@
               "readingConfidence": 0,
               "distracted": 2,
               "cycles": 79,
-              "ms": 1459,
+              "ms": 1486,
               "valence": 0.415
             }
           ],
@@ -1006,7 +1048,7 @@
               "readingConfidence": 0,
               "distracted": 0,
               "cycles": 0,
-              "ms": 911,
+              "ms": 912,
               "valence": 0
             },
             {
@@ -1025,7 +1067,7 @@
               "readingConfidence": 0,
               "distracted": 0,
               "cycles": 0,
-              "ms": 897,
+              "ms": 898,
               "valence": 0
             },
             {
@@ -1044,7 +1086,7 @@
               "readingConfidence": 0,
               "distracted": 0,
               "cycles": 0,
-              "ms": 1010,
+              "ms": 999,
               "valence": 0
             }
           ],
@@ -1065,7 +1107,7 @@
               "readingConfidence": 0.35,
               "distracted": 5,
               "cycles": 281,
-              "ms": 1941,
+              "ms": 1868,
               "valence": -0.048
             },
             {
@@ -1084,7 +1126,7 @@
               "readingConfidence": 0,
               "distracted": 3,
               "cycles": 282,
-              "ms": 1684,
+              "ms": 1678,
               "valence": -0.067
             },
             {
@@ -1103,7 +1145,7 @@
               "readingConfidence": 0,
               "distracted": 3,
               "cycles": 170,
-              "ms": 2299,
+              "ms": 2276,
               "valence": -0.052
             }
           ],
@@ -1124,7 +1166,7 @@
               "readingConfidence": 0,
               "distracted": 0,
               "cycles": 315,
-              "ms": 951,
+              "ms": 970,
               "valence": -0.007
             },
             {
@@ -1143,7 +1185,7 @@
               "readingConfidence": 0.9,
               "distracted": 0,
               "cycles": 265,
-              "ms": 930,
+              "ms": 933,
               "valence": -0.006
             },
             {
@@ -1162,7 +1204,7 @@
               "readingConfidence": 0,
               "distracted": 0,
               "cycles": 174,
-              "ms": 1023,
+              "ms": 1030,
               "valence": -0.004
             }
           ],
@@ -1183,7 +1225,7 @@
               "readingConfidence": 0.9,
               "distracted": 1,
               "cycles": 110,
-              "ms": 1162,
+              "ms": 1152,
               "valence": 0.248
             },
             {
@@ -1221,7 +1263,7 @@
               "readingConfidence": 0,
               "distracted": 2,
               "cycles": 41,
-              "ms": 1289,
+              "ms": 1296,
               "valence": 0.078
             }
           ],
@@ -1242,7 +1284,7 @@
               "readingConfidence": 0,
               "distracted": 1,
               "cycles": 77,
-              "ms": 1115,
+              "ms": 1094,
               "valence": 0.068
             },
             {
@@ -1261,7 +1303,7 @@
               "readingConfidence": 0,
               "distracted": 2,
               "cycles": 73,
-              "ms": 1075,
+              "ms": 1091,
               "valence": 0.053
             },
             {
@@ -1275,13 +1317,13 @@
               "jayAsks": 0,
               "insights": 3,
               "surprisesWon": 4,
-              "memoriesRecalled": 46,
+              "memoriesRecalled": 48,
               "readings": 0,
               "readingConfidence": 0,
               "distracted": 2,
-              "cycles": 42,
-              "ms": 1264,
-              "valence": 0.109
+              "cycles": 45,
+              "ms": 1278,
+              "valence": 0.117
             }
           ],
           "− emotion": [
@@ -1301,7 +1343,7 @@
               "readingConfidence": 0.9,
               "distracted": 14,
               "cycles": 135,
-              "ms": 1184,
+              "ms": 1211,
               "valence": -0.012
             },
             {
@@ -1320,7 +1362,7 @@
               "readingConfidence": 0.9,
               "distracted": 11,
               "cycles": 109,
-              "ms": 1125,
+              "ms": 1135,
               "valence": 0.019
             },
             {
@@ -1339,7 +1381,7 @@
               "readingConfidence": 0.9,
               "distracted": 60,
               "cycles": 229,
-              "ms": 1642,
+              "ms": 1652,
               "valence": -0.009
             }
           ],
@@ -1360,7 +1402,7 @@
               "readingConfidence": 0.35,
               "distracted": 2,
               "cycles": 75,
-              "ms": 936,
+              "ms": 933,
               "valence": 0.003
             },
             {
@@ -1379,7 +1421,7 @@
               "readingConfidence": 0.63,
               "distracted": 2,
               "cycles": 67,
-              "ms": 905,
+              "ms": 910,
               "valence": 0.004
             },
             {
@@ -1398,7 +1440,7 @@
               "readingConfidence": 0,
               "distracted": 2,
               "cycles": 42,
-              "ms": 1044,
+              "ms": 1017,
               "valence": 0.031
             }
           ],
@@ -1419,7 +1461,7 @@
               "readingConfidence": 0,
               "distracted": 5,
               "cycles": 83,
-              "ms": 1096,
+              "ms": 1100,
               "valence": 0.069
             },
             {
@@ -1438,7 +1480,7 @@
               "readingConfidence": 0.9,
               "distracted": 2,
               "cycles": 71,
-              "ms": 1067,
+              "ms": 1076,
               "valence": 0.076
             },
             {
@@ -1451,14 +1493,14 @@
               "impulses": 0,
               "jayAsks": 0,
               "insights": 3,
-              "surprisesWon": 4,
-              "memoriesRecalled": 59,
+              "surprisesWon": 3,
+              "memoriesRecalled": 40,
               "readings": 0,
               "readingConfidence": 0,
               "distracted": 2,
-              "cycles": 62,
-              "ms": 1221,
-              "valence": 0.061
+              "cycles": 39,
+              "ms": 1262,
+              "valence": 0.077
             }
           ],
           "− planning": [
@@ -1478,7 +1520,7 @@
               "readingConfidence": 0.78,
               "distracted": 1,
               "cycles": 85,
-              "ms": 1115,
+              "ms": 1122,
               "valence": 0.141
             },
             {
@@ -1497,7 +1539,7 @@
               "readingConfidence": 0.9,
               "distracted": 2,
               "cycles": 74,
-              "ms": 1078,
+              "ms": 1081,
               "valence": 0.086
             },
             {
@@ -1516,7 +1558,7 @@
               "readingConfidence": 0,
               "distracted": 2,
               "cycles": 80,
-              "ms": 1503,
+              "ms": 1496,
               "valence": 0.416
             }
           ],
@@ -1537,7 +1579,7 @@
               "readingConfidence": 0.9,
               "distracted": 0,
               "cycles": 109,
-              "ms": 1171,
+              "ms": 1164,
               "valence": 0.264
             },
             {
@@ -1556,7 +1598,7 @@
               "readingConfidence": 0.9,
               "distracted": 0,
               "cycles": 85,
-              "ms": 1118,
+              "ms": 1126,
               "valence": 0.114
             },
             {
@@ -1569,14 +1611,14 @@
               "impulses": 0,
               "jayAsks": 0,
               "insights": 3,
-              "surprisesWon": 5,
-              "memoriesRecalled": 265,
+              "surprisesWon": 4,
+              "memoriesRecalled": 124,
               "readings": 0,
               "readingConfidence": 0,
               "distracted": 0,
-              "cycles": 154,
-              "ms": 1472,
-              "valence": 0.458
+              "cycles": 79,
+              "ms": 1463,
+              "valence": 0.415
             }
           ],
           "− self": [
@@ -1596,7 +1638,7 @@
               "readingConfidence": 0.78,
               "distracted": 19,
               "cycles": 154,
-              "ms": 1208,
+              "ms": 1216,
               "valence": 0.358
             },
             {
@@ -1615,7 +1657,7 @@
               "readingConfidence": 0.9,
               "distracted": 11,
               "cycles": 97,
-              "ms": 1137,
+              "ms": 1148,
               "valence": 0.181
             },
             {
@@ -1634,7 +1676,7 @@
               "readingConfidence": 0.9,
               "distracted": 10,
               "cycles": 100,
-              "ms": 1454,
+              "ms": 1473,
               "valence": 0.005
             }
           ],
@@ -1655,7 +1697,7 @@
               "readingConfidence": 0,
               "distracted": 10,
               "cycles": 115,
-              "ms": 1131,
+              "ms": 1132,
               "valence": 0.252
             },
             {
@@ -1674,7 +1716,7 @@
               "readingConfidence": 0.9,
               "distracted": 2,
               "cycles": 90,
-              "ms": 1132,
+              "ms": 1123,
               "valence": 0.166
             },
             {
@@ -1714,7 +1756,7 @@
               "readingConfidence": 0.9,
               "distracted": 1,
               "cycles": 108,
-              "ms": 1164,
+              "ms": 1176,
               "valence": 0.265
             },
             {
@@ -1733,7 +1775,7 @@
               "readingConfidence": 0.9,
               "distracted": 11,
               "cycles": 97,
-              "ms": 1160,
+              "ms": 1154,
               "valence": 0.181
             },
             {
@@ -1752,7 +1794,7 @@
               "readingConfidence": 0,
               "distracted": 2,
               "cycles": 79,
-              "ms": 1475,
+              "ms": 1468,
               "valence": 0.415
             }
           ]

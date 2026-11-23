@@ -19,6 +19,8 @@
 import { SECRETS, PEOPLE } from './identity/profile.ts';
 import { dice } from './cognition/core/dice.ts';
 import path from 'node:path';
+import fs from 'node:fs';
+import os from 'node:os';
 import { HOME, log } from '../../config.ts';
 import { complete, type ChatMsg } from '../../inference/llm.ts';
 import { slotFor } from '../../inference/slots.ts';
@@ -115,6 +117,12 @@ export class HumanPersona {
     const who = job.ctx && typeof job.ctx.who === 'string' && job.ctx.who ? safeId(job.ctx.who) : (job.local ? 'local' : '');
     if (!who) { emit({ type: 'error', error: 'who' }); return; }
     const f = job.felix || {};
+    if (f.typing) { // (research, beta 15: they started typing to him — an event, never the text)
+      const t = this.threads.get(who, String((job.ctx && job.ctx.user) || '').slice(0, 40)); const rel = this.relationships.get(who, String((job.ctx && job.ctx.user) || ''));
+      const last = [...t.messages].reverse().find((m) => m.from === 'them');
+      try { this.life.typing(who, { name: rel.name || undefined, last: last ? last.text : undefined, tension: rel.tension, familiarity: rel.familiarity }); } catch (e) { log('typing: ' + (e as Error).message); }
+      emit({ type: 'done', felix: true }); return;
+    }
     if (f.read) this.threads.read(who, typeof f.read === 'string' && f.read <= new Date().toISOString() ? f.read : new Date().toISOString());
     const t = this.threads.get(who, String((job.ctx && job.ctx.user) || '').slice(0, 40));
     emit({ type: 'felix', data: { id: t.id, messages: t.messages.slice(-80), readAt: t.readAt, unread: this.threads.unread(who), doing: (this.life.situation() || { doing: null }).doing } });
@@ -123,8 +131,21 @@ export class HumanPersona {
   /** Project LIFE: his state and timeline, for the LIFE app (through pat-relay.js, the PatOS system account only) */
   lifeView(job: Job, emit: Emit): void {
     const v = (job.life && job.life.view) || 'summary';
+    if (v === 'research') { emit({ type: 'life', data: this.researchView() }); emit({ type: 'done', life: true }); return; }
     emit({ type: 'life', data: this.life.summary(v, job.life && job.life.day) });
     emit({ type: 'done', life: true });
+  }
+
+  /** (research, Phase 8) everything the Félix Research app shows: his cognitive state (read-only), the latest experiment
+   *  results on this Mac, and how the service is doing (memory, CPU, storage, the model) */
+  researchView(): Record<string, unknown> {
+    const mu = process.memoryUsage(); const cpu = process.cpuUsage(); const dbBytes = ((): number => { try { return ['life.db', 'life.db-wal'].reduce((n, f) => n + (fs.existsSync(path.join(this.dir, f)) ? fs.statSync(path.join(this.dir, f)).size : 0), 0); } catch { return 0; } })();
+    const resDir = path.join(import.meta.dirname, '..', '..', '..', 'docs', 'research', 'results');
+    let experiments: unknown = null; let history: unknown[] = [];
+    try { const j = JSON.parse(fs.readFileSync(path.join(resDir, 'latest.json'), 'utf8')) as { meta: unknown; results: Array<{ id: string; question: string; supports: boolean; reading: string; limits: string[]; setup: string }> }; experiments = { meta: j.meta, results: j.results.map((r) => ({ id: r.id, question: r.question, setup: r.setup, supports: r.supports, reading: r.reading, limits: r.limits })) }; } catch { /* not run on this Mac */ }
+    try { history = fs.readFileSync(path.join(resDir, 'history.jsonl'), 'utf8').trim().split('\n').slice(-20).map((l) => JSON.parse(l)); } catch { /* none */ }
+    const r = this.life.research(new Date(), { rssMB: Math.round(mu.rss / 1048576), heapMB: Math.round(mu.heapUsed / 1048576), cpuUserS: Math.round(cpu.user / 1e6), cpuSystemS: Math.round(cpu.system / 1e6), load: os.loadavg().map((x) => Math.round(x * 100) / 100), uptimeH: Math.round(process.uptime() / 360) / 10, lifeDbMB: Math.round(dbBytes / 104857.6) / 10, model: this.rt.chat.name, gpu: 'not measured (Metal counters need admin rights)', freeMemMB: Math.round(os.freemem() / 1048576), totalMemMB: Math.round(os.totalmem() / 1048576) });
+    return { ...r, experiments, history };
   }
 
   /** Pat was opened in PatOS with the human persona: load the model and read his instructions now */
@@ -307,7 +328,7 @@ export class HumanPersona {
       emit({ type: 'replace', text: fixed });
       replyText = fixed; nx.rememberReply(fixed, nxId);
       if (!T.privileged) this.life.mind.noteTold(replyText, who || 'anon'); // (what he just told them is now something they know)
-      if (!T.privileged) setImmediate(() => { try { this.life.heard(text, now); } catch (e) { log('core: ' + (e as Error).message); } }); // (after the reply: his core takes in what they said)
+      if (!T.privileged) setImmediate(() => { try { this.life.heard(text, now, who || ''); } catch (e) { log('core: ' + (e as Error).message); } }); // (after the reply: his core takes in what they said)
       this.life.onChat(now, { name: T.name, conversation: T.conversation || undefined, privileged: T.privileged }); // (someone texted him: a little of his social need met, and a line on his timeline)
       this.rt.keepHot([{ role: 'system', content: NEXUS_IDENTITY }, ...history, { role: 'user', content: 'yo' }]);
       if (thread) thread.lang = T.lang;
@@ -384,6 +405,9 @@ export class HumanPersona {
       }
       // his mind (life/mind.ts): what he's putting off, his training, what he's chewing on — only what fits their message
       n.push(...mind.notes(T.text, T.now, T.lang, light));
+      // (Phase 8) something he's still reading and isn't sure about (his core), when they bring it up
+      { const r = Object.values(this.life.core.s.readings).filter((x) => x.confidence < 0.6 && T.now.getTime() - Date.parse(x.at) < 864e5).sort((a, b) => b.at.localeCompare(a.at)).find((x) => (x.topic === 'noemie' && /no[ée]mie/i.test(T.text)) || (x.topic === 'friends' && /(?<!\p{L})(jay|amira)(?!\p{L})/iu.test(T.text)));
+        if (r) n.push(fr ? 'Quelque chose que tu sais pas trop comment prendre (pas sûr) : ' + (r.topic === 'noemie' ? 'un message de Noémie' : 'quelque chose avec tes chums') + ' — ' + (r.valence < -0.2 ? 'tu le prends plutôt mal' : r.valence > 0.2 ? 'tu le prends plutôt bien' : 'tu sais pas quoi en penser') + '.' : 'Something you\'re not sure how to take: ' + r.about + ' — ' + (r.valence < -0.2 ? 'you\'re taking it a bit badly' : r.valence > 0.2 ? 'you\'re taking it okay' : 'you don\'t know what to make of it') + '.'); }
       // how he sees himself (his self-model: his belief, which can be off — unless he's noticed lately)
       const selfTopic = /(?<!\p{L})(gym|work ?out|training|entraîn\w*|muscl\w*)(?!\p{L})/iu.test(T.text) ? 'training' : /(?<!\p{L})(homework|devoirs?|assignments?|school|école|studying|étudier)(?!\p{L})/iu.test(T.text) ? 'school' : /(?<!\p{L})(sleep|slept|dormi|dormir|tired|fatigué|brûlé)(?!\p{L})/iu.test(T.text) ? 'sleep' : /(?<!\p{L})(phone|cell|screen ?time|tiktok|reels)(?!\p{L})/iu.test(T.text) ? 'phone' : null;
       if (selfTopic) n.push(this.life.self.note(selfTopic, T.lang, T.now));

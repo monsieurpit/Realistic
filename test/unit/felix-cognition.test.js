@@ -143,3 +143,7 @@ test('Experiment I: a script matches the core when calm, and the workspace predi
   const { experimentI } = await import(path.join(C, 'evaluation.ts'));
   const r = await experimentI(); assert.ok(r.supports, r.reading);
 });
+test('Experiment B: a typing event (never the text) forms an expectation before the message, compared with what comes; it primes the message', { timeout: 60000 }, async () => {
+  const { experimentB } = await import(path.join(C, 'evaluation.ts'));
+  const r = await experimentB(); assert.ok(r.supports, r.reading);
+});

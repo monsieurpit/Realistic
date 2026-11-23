@@ -50,7 +50,14 @@
     const r = await fetch('/api/pat/forget', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (await token()) }, body: JSON.stringify({ conversation: 'felixthread' }) });
     if (!r.ok && r.status !== 202) throw new Error('failed');
   }
-  PatOS.felix = { usable, check, start, thread, send, clear, unread: () => status.unread, status: () => status, name: 'Félix', subtitle: () => (FR() ? 'Pat Intelligence' : 'Pat Intelligence') };
+  /* (research, PatOS 4.5 beta 15) someone's typing to him: the event only (never what's typed), at most every 20 s, so
+     his Mac can form an expectation before the message arrives (pat-intelligence: Life.typing). Fire and forget. */
+  let typedAt = 0;
+  async function typing() {
+    if (!usable() || Date.now() - typedAt < 20000) return; typedAt = Date.now();
+    try { await fetch('/api/pat/felix/typing', { method: 'POST', headers: { Authorization: 'Bearer ' + (await token()) }, keepalive: true }); } catch (e) { /* offline: nothing */ }
+  }
+  PatOS.felix = { usable, check, start, thread, send, clear, typing, unread: () => status.unread, status: () => status, name: 'Félix', subtitle: () => (FR() ? 'Pat Intelligence' : 'Pat Intelligence') };
   PatOS.on && PatOS.on('setting', (e) => { if (e && /^patI|^patAI/.test(e.key)) start(); });
   PatOS.on && PatOS.on('account', start);
   setTimeout(start, 4000);

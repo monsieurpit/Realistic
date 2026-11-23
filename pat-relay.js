@@ -20,6 +20,7 @@
      GET  /api/pat/life?view=&day=   Authorization: Bearer <Firebase ID token>     -> JSON (4.5: the LIFE app; the PatOS system account only)
      GET  /api/pat/felix[?read=1]     Authorization: Bearer <Firebase ID token>     -> JSON: your conversation with Félix (4.5, below)
      GET  /api/pat/felix/status       Authorization: Bearer <Firebase ID token>     -> { unread, last, at } (no Mac needed)
+     POST /api/pat/felix/typing       Authorization: Bearer <Firebase ID token>     -> 202 (research: someone's typing to Félix; the event only)
      POST /api/pat/agent/notify       Authorization: Bearer <PAT_AGENT_KEY>         body { items: [{ id, who, name, text, at }] }
 
    (4.5) Félix as a contact. Each account has ONE conversation with Félix, kept on the Mac and shared by Pat (Félix Talk) and the
@@ -267,6 +268,16 @@ async function handle(req, res, url) {
       remember(claims.sub); const u = fx().unread[claims.sub] || { n: 0 };
       return send(res, 200, { unread: u.n || 0, last: u.last || '', at: u.at || null, online: online() });
     }
+    /* (research, beta 15) someone started typing to Félix: only the event (never the text) goes to the Mac, at most every
+       15 s per account; fire and forget (no answer waits for the Mac) */
+    if (p === '/api/pat/felix/typing' && req.method === 'POST') {
+      let claims; try { claims = await admin.verifyIdToken(bearer(req)); } catch (e) { return send(res, 401, { error: 'signin' }); }
+      if (over('typing:' + claims.sub, 1, 15000)) return send(res, 202, { ok: true, skipped: true });
+      const who = remember(claims.sub);
+      if (online()) { const job = { id: crypto.randomBytes(12).toString('hex'), res: null, felix: { typing: true }, ctx: { persona: 'human', who }, done: false, taken: false, collect: () => {}, finish: () => {} };
+        job.timer = setTimeout(() => end(job, { type: 'error', error: 'timeout' }), 20000); job.timer.unref?.(); jobs.set(job.id, job); queue.push(job); give(); }
+      return send(res, 202, { ok: true });
+    }
     if (p === '/api/pat/felix' && req.method === 'GET') {
       if (over('ip:' + ipOf(req), 30, 60000)) return send(res, 429, { error: 'busy' });
       let claims; try { claims = await admin.verifyIdToken(bearer(req)); } catch (e) { return send(res, 401, { error: 'signin' }); }
@@ -289,7 +300,7 @@ async function handle(req, res, url) {
       let sys = ''; try { sys = await (module.exports._sysUid || admin.systemUid)(token); } catch (e) {}
       if (!sys || sys !== claims.sub) return send(res, 403, { error: 'system' });
       if (!online()) return send(res, 503, { error: 'offline' });
-      const view = ['summary', 'timeline', 'memories'].includes(url.searchParams.get('view')) ? url.searchParams.get('view') : 'summary';
+      const view = ['summary', 'timeline', 'memories', 'research'].includes(url.searchParams.get('view')) ? url.searchParams.get('view') : 'summary'; // (research: the Félix Research app, read-only)
       const day = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('day') || '') ? url.searchParams.get('day') : undefined;
       let data = null;
       const job = { id: crypto.randomBytes(12).toString('hex'), res: null, life: { view, day }, ctx: { persona: 'human' }, done: false, taken: false,

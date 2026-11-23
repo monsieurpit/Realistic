@@ -230,3 +230,18 @@ test('(4.5) Félix as a contact: each account reaches only its own conversation;
   assert.equal((await fetch(base + '/api/pat/agent/notify', { method: 'POST', headers: { Authorization: 'Bearer wrong-key-wrong-key-wrong-key' } })).status, 401);
   relay._reset();
 });
+
+test('(research) typing to Félix: signed in only; only the event reaches the Mac (never text), for the account\'s own id, at most every 15 s; the research view is the system account\'s only', async () => {
+  const typing = (tok, body) => fetch(base + '/api/pat/felix/typing', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  assert.equal((await typing('forged')).status, 401);
+  assert.equal((await typing(token('bob'))).status, 202, 'no Mac: accepted and dropped (no one waits)');
+  const next = agentNext(); await new Promise((r) => setTimeout(r, 30));
+  assert.equal((await typing(token('carol'), { text: 'secret draft' })).status, 202);
+  const job = await (await next).json();
+  assert.deepEqual(job.felix, { typing: true }, 'the event only');
+  assert.ok(!JSON.stringify(job).includes('secret draft'), 'never the text');
+  assert.ok(job.ctx.who && job.ctx.who !== 'carol', 'an id of the account, not its uid');
+  assert.equal((await (await typing(token('carol'))).json()).skipped, true, 'again within 15 s: skipped');
+  relay._sysUid = async () => 'patos-system';
+  try { assert.equal((await fetch(base + '/api/pat/life?view=research', { headers: { Authorization: 'Bearer ' + token('mallory') } })).status, 403); } finally { relay._sysUid = null; }
+});

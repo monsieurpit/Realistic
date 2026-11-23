@@ -71,6 +71,10 @@ export interface CoreState {
   /** his current reading of ambiguous things (ref → reading) */
   readings: Record<string, { valence: number; confidence: number; text: string; about: string; topic: Topic; at: string; history: number[]; encoded?: boolean }>;
   lastCycleAt: string | null; cycles: number; seq: number;
+  /** (Phase 8) someone started typing to him: what he expects from them (who → expectation), for a few minutes */
+  expecting?: Record<string, { at: string; topic: Topic; valence: number; text: string }>;
+  /** (research) how the last few expectations turned out */
+  anticipations?: Array<{ at: string; who: string; expected: Topic; got: Topic | null; outcome: 'matched' | 'different' | 'never came' }>;
 }
 
 export interface IterationTrace {

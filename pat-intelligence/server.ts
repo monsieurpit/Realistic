@@ -9,7 +9,7 @@
    - Kind to the chip: one answer at a time, a length limit per kind of answer, 4 threads, at most 60 answers per 10 minutes.
    - The website reaches it without opening anything on this Mac: this service connects OUT to the PatOS server on Railway and
      waits for messages there (long polling), with a secret key (PAT_AGENT_KEY on Railway = "key" in config.json).
-   - For testing, it also answers on http://127.0.0.1:11435 (this Mac only): POST /v1/pat, GET /status, GET /research (Félix's cognitive core, read-only).
+   - For testing, it also answers on http://127.0.0.1:11435 (this Mac only): POST /v1/pat, GET /status, GET /research (Félix's cognitive core, read-only), POST /v1/typing.
    No picture model, by design: Pat neither makes nor reads images.
    Settings: ~/Documents/Projects/PatIntelligence.nosync/config.json (see install.sh). Logs never contain what people wrote.
    Run with Node 22.18 or newer (it runs TypeScript directly): node pat-intelligence/server.ts */
@@ -126,6 +126,11 @@ const server = http.createServer(async (req, res) => {
     const u = new URL(req.url, 'http://x'); let data: unknown = null;
     await enqueue({ life: { view: u.searchParams.get('view') || 'summary', day: u.searchParams.get('day') || undefined }, local: true }, (ev) => { if (ev.type === 'life') data = ev.data; });
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify(data));
+  }
+  if (req.method === 'POST' && req.url === '/v1/typing') { // (research: someone's typing to Félix — what Messages sends through the server; ?who in the body)
+    let body = ''; for await (const ch of req) body += ch; let who = 'local'; try { who = String(JSON.parse(body || '{}').who || 'local'); } catch { /* default */ }
+    await enqueue({ felix: { typing: true }, ctx: { persona: 'human', who }, local: true }, () => {});
+    res.writeHead(202, { 'Content-Type': 'application/json' }); return res.end('{"ok":true}');
   }
   if (req.method === 'POST' && (req.url === '/v1/pat' || req.url === '/v1/forget')) {
     let s = ''; req.on('data', (d: Buffer) => { s += d; if (s.length > 200000) req.destroy(); });

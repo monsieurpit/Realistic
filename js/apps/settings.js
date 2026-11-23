@@ -160,6 +160,7 @@
               : T('Pat is PatOS’s assistant: it answers questions and does things in PatOS for you.')));
             if (sys && S().patPersona === 'human') out.appendChild(note(T('Only the PatOS account. While it’s on, what you tell Félix is true for him, checked by the PatOS server. It stays in that conversation: he forgets it when you start a new one.')));
             if (sys && S().patPersona === 'human') { out.appendChild(h('div', { class: 'st-group' }, vrow(T('Félix’s Life'), T('Open LIFE'), () => PatOS.launch('life')))); out.appendChild(note(T('Watch Félix live between conversations: his day, needs, computed emotions, decisions and memories, simulated on PatOS’s computer.'))); }
+            if (sys && S().patPersona === 'human') { out.appendChild(h('div', { class: 'st-group' }, vrow(T('Félix Research'), T('Open'), () => PatOS.launch('research')))); out.appendChild(note(T('The research platform around Félix: his cognitive architecture as it runs, and the experiment results. It only observes.'))); }
             // the Pat app
             out.appendChild(h('h3', { class: 'pai-h' }, T('Pat App')));
             out.appendChild(h('div', { class: 'st-group' },

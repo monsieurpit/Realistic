@@ -35,7 +35,9 @@ import { Core, topicOf } from '../cognition/core/workspace.ts';
 import { SelfModel, gapContent, type SelfState } from '../cognition/self.ts';
 import { Predictor, type PredictState } from '../cognition/predict.ts';
 import { unresolved, consolidate, IDLE_EVERY_MIN } from '../cognition/autonomy.ts';
-import { Npcs, type NpcsState } from './npcs.ts';
+import { Npcs, whereIs, type NpcsState, type NpcId } from './npcs.ts';
+/** how long he keeps expecting a message once someone started typing (minutes) */
+export const ANTICIPATION_MIN = 3;
 import type { Content, CoreMode, CoreState, CycleTrace } from '../cognition/core/types.ts';
 import { lastScene, nextScene, scenesBetween, sceneNow, type Scene } from './schedule.ts';
 import { ACTIVITIES, BEATS, BREAKS, DRIFT, INCIDENTS, NEEDS, PLACES, START_GOALS, START_OBJECTS, activity, chores, place, travelMinutes, type Activity, type Goal, type Needs } from './world.ts';
@@ -565,11 +567,38 @@ export class Life {
     this.save(); return t;
   }
   /** (research) a message someone sent him, after he answered: a percept for his core (what they said, as they said it) */
-  heard(text: string, now = new Date()): void {
-    if (this.core.mode === 'off' || !text.trim()) return;
-    const c = this.core.percept({ at: now, kind: 'message', topic: topicOf(text), text: text.slice(0, 200), provenance: 'reported', confidence: 0.8, strength: 0.35 });
-    const t = this.core.cycle(now, [c], { scene: 'talk', activity: this.s.activity }); if (t) this.lastCycle = t;
-    this.save();
+  heard(text: string, now = new Date(), who = ''): CycleTrace | null {
+    if (this.core.mode === 'off' || !text.trim()) return null;
+    const topic = topicOf(text); const cs: Content[] = [this.core.percept({ at: now, kind: 'message', topic, text: text.slice(0, 200), provenance: 'reported', confidence: 0.8, strength: 0.35 })];
+    // (Phase 8) he was expecting something from them (they'd started typing): what came, against what he expected
+    const ex = who && this.core.s.expecting ? this.core.s.expecting[who] : undefined;
+    if (ex && now.getTime() - Date.parse(ex.at) < ANTICIPATION_MIN * 60000) {
+      const match = ex.topic === topic; delete this.core.s.expecting![who];
+      const pe = this.predictor.resolve('social:typing-topic', match ? 1 : 0, now, undefined, 0.5);
+      this.core.s.anticipations = [...(this.core.s.anticipations || []), { at: now.toISOString(), who, expected: ex.topic, got: topic, outcome: match ? 'matched' as const : 'different' as const }].slice(-30);
+      if (!match && pe && pe.surprise >= 1) cs.push(this.core.percept({ at: now, kind: 'expectation', topic, text: 'Not what he thought they were going to say', textFr: 'Pas ce qu\'il pensait qu\'on allait lui dire', provenance: 'observed', confidence: 1, strength: 0.3, valence: 0 }));
+    }
+    const t = this.core.cycle(now, cs, { scene: 'talk', activity: this.s.activity }); if (t) this.lastCycle = t;
+    this.save(); return t;
+  }
+  /** (Phase 8) someone started typing to him (PatOS sends the event; never the text): before the message arrives, he
+   *  expects something from them — from what they last talked about and how things are between them. The expectation is
+   *  his (provenance "predicted"), goes through his workspace like anything else (attention, memory, feelings), stays a
+   *  few minutes, and is compared with what actually comes. It's private: nothing of it is shown to them. */
+  typing(who: string, o: { name?: string; last?: string; tension?: number; familiarity?: number } = {}, now = new Date()): CycleTrace | null {
+    if (this.core.mode === 'off' || !who) return null;
+    const ex = this.core.s.expecting || (this.core.s.expecting = {});
+    for (const [k, e] of Object.entries(ex)) if (now.getTime() - Date.parse(e.at) > ANTICIPATION_MIN * 60000) { delete ex[k]; this.core.s.anticipations = [...(this.core.s.anticipations || []), { at: now.toISOString(), who: k, expected: e.topic, got: null, outcome: 'never came' as const }].slice(-30); }
+    if (ex[who] && now.getTime() - Date.parse(ex[who].at) < 2 * 60000) return null; // (already expecting them)
+    const topic = o.last ? topicOf(o.last) : 'friends'; const name = o.name || 'someone';
+    const tension = o.tension ?? 0; const close = o.familiarity ?? 0.2;
+    const valence = tension < -0.2 ? -0.25 : close > 0.4 ? 0.2 : 0.05;
+    const text = tension < -0.2 ? name + ' is typing… oh boy, what do they want now 😭' : topic !== 'friends' && topic !== 'day' ? name + ' is typing — probably about ' + ({ noemie: 'Noémie', school: 'school', training: 'the gym', body: 'how he\'s doing', family: 'his family', work: 'work', phone: 'something on his phone', money: 'money', self: 'him', friends: 'stuff', day: 'stuff' } as Record<string, string>)[topic] + ' again' : name + ' is typing…';
+    const textFr = tension < -0.2 ? name + ' écrit… oh boy, qu\'est-ce qu\'ils veulent encore 😭' : name + ' est en train d\'écrire…';
+    ex[who] = { at: now.toISOString(), topic, valence, text };
+    const c = this.core.percept({ at: now, kind: 'expectation', topic, text, textFr, provenance: 'predicted', confidence: 0.5, strength: 0.3, valence });
+    const t = this.core.cycle(now, [c], { scene: 'typing', activity: this.s.activity }); if (t) this.lastCycle = t;
+    this.save(); return t;
   }
   /** he texted someone first (outreach.ts): it's part of his day */
   texted(name: string, text: string, at = new Date()): void {
@@ -611,6 +640,23 @@ export class Life {
     const today = local(now).date;
     const beat = this.db.events(new Date(now.getTime() - 15 * 60000).toISOString(), now.toISOString(), 50).filter((e) => e.kind === 'beat').pop();
     return { ...n, beat: beat ? beat.text : null, travelling, busy, minutesIn: Math.round((now.getTime() - Date.parse(this.s.since)) / 60000), earlier, plansToday: this.plans(now).filter((p) => p.date === today).map((p) => p.text) };
+  }
+
+  /* ---------- (research, Phase 8) for the Félix Research app: read-only — nothing here changes him ---------- */
+  research(now = new Date(), extra: Record<string, unknown> = {}): Record<string, unknown> {
+    const st = this.deps.feelings.state; const cyc = this.db.cycles<CycleTrace>(400, new Date(now.getTime() - 864e5).toISOString());
+    const mems = this.deps.store.view(null).filter((m) => m.scope === 'self');
+    const byProv: Record<string, number> = {}; for (const m of mems) { const k = m.provenance || (m.source === 'seed' ? 'seed' : m.source); byProv[k] = (byProv[k] || 0) + 1; }
+    const a = activity(this.s.activity);
+    return {
+      now: now.toISOString(),
+      overview: { mode: this.core.mode, processors: ['attention', 'interpretation', 'emotion', 'memory', 'motivation', 'planning', 'monitor', 'self'], cycles: this.core.s.cycles, lastCycleAt: this.core.s.lastCycleAt, cyclesToday: cyc.length, idleToday: cyc.filter((c) => c.scene === 'idle').length, typingToday: cyc.filter((c) => c.scene === 'typing').length, talkToday: cyc.filter((c) => c.scene === 'talk').length },
+      mind: { attention: this.core.s.bias, workingMemory: this.mind.s.wm, pending: this.core.s.pending.map((c) => ({ kind: c.kind, topic: c.topic, text: c.text, strength: c.strength, provenance: c.provenance })), readings: this.core.s.readings, expecting: this.core.s.expecting || {}, self: this.self.s.beliefs, calibration: this.self.calibration(), control: this.mind.s.control, motivation: this.mind.s.motivation, feelings: salient(st, 6).map((x) => ({ e: x.e, v: round(x.v), above: round(x.above) })), mood: st.mood, worries: this.mind.s.worries, tasks: this.mind.pending(now) },
+      cognition: { cycles: cyc.slice(0, 25), predictions: { models: this.predictor.s.models, open: this.predictor.s.open, recent: this.predictor.s.log.slice(-25).reverse() }, anticipations: (this.core.s.anticipations || []).slice(-10).reverse(), decisions: this.db.actions(10) },
+      memory: { total: mems.length, byProvenance: byProv, recent: mems.slice(-25).reverse().map((m) => ({ id: m.id, kind: m.kind, summary: m.summary, provenance: m.provenance || m.source, confidence: m.confidence, vividness: m.vividness, when: m.when.start })), fuzzy: mems.filter((m) => m.vividness < 0.4).length, gists: mems.filter((m) => m.tags.includes('gist')).length, learned: mems.filter((m) => m.tags.includes('learned')).map((m) => m.summary) },
+      world: { place: (place(this.s.place) || { name: this.s.place }).name, doing: a ? a.doing : this.s.activity, needs: this.s.needs, sleepAvg: this.s.sleepAvg ?? null, people: Object.fromEntries((Object.keys(this.npcs.s.people) as NpcId[]).map((id) => [id, { ...this.npcs.s.people[id], now: whereIs(id, now).doing }])), inbox: this.npcs.s.inbox.length, inferences: this.npcs.s.inferences.slice(-10), social: this.db.recentEvents(80).filter((e) => e.kind === 'social').slice(0, 12) },
+      performance: { avgCycleMs: cyc.length ? round(cyc.reduce((x, c) => x + c.durationMs, 0) / cyc.length) : null, maxCycleMs: cyc.length ? Math.max(...cyc.map((c) => c.durationMs)) : null, ...extra },
+    };
   }
 
   /* ---------- for the LIFE app (js/apps/life.js) ---------- */

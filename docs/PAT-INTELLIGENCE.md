@@ -873,3 +873,8 @@ ambiguous silences, revises when told, and perceives messages only when he can l
 
 Ablations (H), alternative explanations (I), memory continuity (G), and a results history per commit. Notes:
 [research/PHASE-7-EVALUATION.md](research/PHASE-7-EVALUATION.md).
+
+### Integration, typing anticipation, Félix Research (4.5 beta 15, research Phase 8)
+
+Typing events from Messages (the event only) form an expectation before the message; the PatOS account's Félix Research
+app shows his cognitive state (read-only). Notes: [research/PHASE-8-INTEGRATION.md](research/PHASE-8-INTEGRATION.md).
