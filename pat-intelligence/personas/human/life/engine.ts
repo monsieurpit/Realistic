@@ -33,6 +33,7 @@ import { dice } from '../cognition/core/dice.ts';
 import { Mind, type MindState, type Happening } from './mind.ts';
 import { Core, topicOf } from '../cognition/core/workspace.ts';
 import { SelfModel, gapContent, type SelfState } from '../cognition/self.ts';
+import { Predictor, type PredictState } from '../cognition/predict.ts';
 import type { Content, CoreMode, CoreState, CycleTrace } from '../cognition/core/types.ts';
 import { lastScene, nextScene, scenesBetween, sceneNow, type Scene } from './schedule.ts';
 import { ACTIVITIES, BEATS, BREAKS, DRIFT, INCIDENTS, NEEDS, PLACES, START_GOALS, START_OBJECTS, activity, chores, place, travelMinutes, type Activity, type Goal, type Needs } from './world.ts';
@@ -55,7 +56,7 @@ export interface LifeState {
   talks?: Record<string, string>;
 }
 export interface Option { act: Activity; place: string; travel: number; score: number; why: string[] }
-interface Deps { feelings: FeelingsStore; store: MemoryStore; chat: () => Model; weather: () => Weather | null; coreMode?: CoreMode; /** (experiments) false: gaps in his self-model never reach his workspace */ selfAware?: boolean }
+interface Deps { feelings: FeelingsStore; store: MemoryStore; chat: () => Model; weather: () => Weather | null; coreMode?: CoreMode; /** (experiments) false: gaps in his self-model never reach his workspace */ selfAware?: boolean; /** (experiments) false: he never updates his predictions */ learn?: boolean }
 
 const clamp = (n: number): number => (n < 0 ? 0 : n > 1 ? 1 : n);
 const round = (n: number): number => Math.round(n * 100) / 100;
@@ -74,6 +75,8 @@ export class Life {
   readonly core: Core;
   /** (research, Phase 3) what he believes about himself vs. what his record shows (cognition/self.ts) */
   readonly self: SelfModel;
+  /** (research, Phase 4) what he expects, and what he learns when it doesn't happen (cognition/predict.ts) */
+  readonly predictor: Predictor;
   /** what reached him during the scene being lived (processed together at its end) */
   private seen: Content[] = [];
   /** the last cycle (tests and the research view read it) */
@@ -91,11 +94,12 @@ export class Life {
     if (!this.db.objects().length) for (const o of START_OBJECTS) this.db.putObject(o);
     this.mind = new Mind(this.db.get<MindState | null>('mind', null));
     this.self = new SelfModel(this.db.get<SelfState | null>('self', null));
+    this.predictor = new Predictor(this.db.get<PredictState | null>('predict', null)); if (deps.learn === false) this.predictor.learn = false;
     this.core = new Core(this.db.get<CoreState | null>('core', null), { feelings: deps.feelings, store: deps.store, mind: () => this.mind, self: () => this.self, mode: deps.coreMode, trace: (t) => this.db.cycle(t) });
     if (!this.mind.s.lastDay && local(now).h >= 5) { this.mind.newDay(local(now).date, now, this.deps.store); this.db.set('mind', this.mind.s); } // (a new mind: today's already started)
   }
   get state(): LifeState { return this.s; }
-  private save(): void { this.db.set('state', this.s); this.db.set('mind', this.mind.s); this.db.set('core', this.core.s); this.db.set('self', this.self.s); }
+  private save(): void { this.db.set('state', this.s); this.db.set('mind', this.mind.s); this.db.set('core', this.core.s); this.db.set('self', this.self.s); this.db.set('predict', this.predictor.s); }
   saveMind(): void { this.db.set('mind', this.mind.s); }
   private laptopAt(): string { return (this.db.objects().find((o) => o.id === 'laptop') || { location: 'home' }).location; }
 
@@ -165,10 +169,12 @@ export class Life {
       // his personality: what he loves
       if (has('screen')) sc += love('pc') * 0.15; if (a.id === 'rocket_league') sc += love('games') * 0.3; if (a.id === 'code') sc += love('code') * 0.25; if (a.id === 'poutine') sc += love('food') * 0.2;
       for (const pl of plans) if (pl.activity === a.id && pl.date === L.date && !this.s.lived['plan:' + pl.text] && (pl.minute == null || Math.abs(pl.minute - min) <= 75)) { sc += pl.minute == null ? 1.2 : 2.6; why.push('he said he would'); }
-      const mp = this.mind.pull(a.id, now, { boredom: e.boredom, fatigue: Math.max(e.fatigue, 1 - n.energy), anxiety: e.anxiety }); sc += mp.score; if (mp.why) why.push(mp.why);
+      const mp = this.mind.pull(a.id, now, { boredom: e.boredom, fatigue: Math.max(e.fatigue, 1 - n.energy), anxiety: e.anxiety, sessions: this.predictor.expect('task:sessions', 1.5) }); sc += mp.score; if (mp.why) why.push(mp.why);
       const pb = this.core.planBias(a.id, now); if (pb) { sc += pb; if (pb > 0.15) why.push('on his mind'); }
       if (a.cost) sc -= a.cost / 40;
-      sc -= best.t / 60;
+      // (Phase 4) what he expects: how long the trip takes, how good it'll feel (his learned models, not the world's numbers)
+      sc -= (best.t ? this.predictor.expect('travel:' + route(here.area, best.p.area), best.t) : 0) / 60;
+      if (has('fun') || has('social')) { const pr = enjoyPrior(a); sc += (this.predictor.expect('enjoy:' + a.id, pr) - pr) * 0.8; }
       sc += (dice(L.date + ':' + min + ':' + a.id) - 0.5) * 0.2; // (a little of the unexpected, the same each time)
       out.push({ act: a, place: best.p.id, travel: best.t, score: round(sc), why });
     }
@@ -306,11 +312,17 @@ export class Life {
       // his laptop goes with him when he'll need it, and comes back home with him
       if (a.laptop && from.id === 'home') this.db.putObject({ id: 'laptop', name: 'his laptop', location: 'felix' });
       if (to.id === 'home' && this.laptopAt() === 'felix') this.db.putObject({ id: 'laptop', name: 'his laptop', location: 'home' });
-      const t = travelMinutes(from.area, to.area);
-      const how = (from.area === 'downtown' || to.area === 'downtown') ? 'Took the green line' : 'Walked';
-      ev('travel', how + (to.id === 'home' ? ' home' : ' to ' + to.name.split(' (')[0]) + ' (' + t + ' min)', { from: from.id, to: to.id, minutes: t });
+      const base = travelMinutes(from.area, to.area); const metro = from.area === 'downtown' || to.area === 'downtown';
+      // (Phase 4: the world's real time — a metro stop now and then, a few minutes either way — against what he expected)
+      const stopped = metro && dice(sc.key + ':metro') < 0.15;
+      const t = Math.max(3, base + (stopped ? 15 : 0) + Math.round((dice(sc.key + ':jitter') - 0.5) * 6));
+      const rk = 'travel:' + route(from.area, to.area); this.predictor.predict(rk, base, sc.start, sc.key);
+      const how = metro ? 'Took the green line' : 'Walked';
+      ev('travel', how + (to.id === 'home' ? ' home' : ' to ' + to.name.split(' (')[0]) + ' (' + t + ' min)', { from: from.id, to: to.id, minutes: t, nominal: base });
       this.s.place = to.id; this.s.travelUntil = new Date(sc.start.getTime() + t * 60000).toISOString(); this.s.travelTo = to.id === 'home' ? 'home' : to.name.split(' (')[0];
-      if ((from.area === 'downtown' || to.area === 'downtown') && dice(sc.key + ':metro') < 0.15) this.incident(sc, INCIDENTS.travel_downtown[0], ev);
+      if (stopped) this.incident(sc, INCIDENTS.travel_downtown[0], ev);
+      const pe = this.predictor.resolve(rk, t, sc.start, sc.key);
+      if (pe && pe.surprise >= 1.5) this.seen.push(this.core.percept({ at: sc.start, kind: 'expectation', topic: 'day', text: pe.error > 0 ? 'The trip took ' + Math.round(pe.error) + ' minutes longer than he expected' : 'Got there ' + Math.round(-pe.error) + ' minutes sooner than he expected', textFr: pe.error > 0 ? 'Le trajet a pris ' + Math.round(pe.error) + ' minutes de plus que prévu' : 'Arrivé ' + Math.round(-pe.error) + ' minutes plus tôt que prévu', provenance: 'observed', confidence: 1, strength: 0.25 + Math.min(0.5, Math.abs(pe.error) / 40), valence: pe.error > 0 ? -0.3 : 0.2 }));
     }
     const continuing = a.id === this.s.activity && to.id === from.id;
     if (!continuing && this.s.activity === 'sleep' && a.id !== 'sleep') {
@@ -330,6 +342,14 @@ export class Life {
     const pool = (INCIDENTS[a.id] || []).filter((x) => !this.s.lived[x.text] || (sc.start.getTime() - Date.parse(this.s.lived[x.text])) / 864e5 > 10);
     if (pool.length && dice(sc.key + ':incident') < 0.3) { const x = pool[Math.floor(dice(sc.key + ':which') * pool.length)]; this.incident(sc, x, ev); said.push(x.text); }
     this.beats(sc, a, to.id !== from.id ? travelMinutes(from.area, to.area) : 0, to.id);
+    // (Phase 4) how good it actually was, against how good he expected it to be (fun and social things)
+    if (!continuing && (a.tags.includes('fun') || a.tags.includes('social'))) {
+      const inc = this.seen.filter((c) => c.kind === 'event' || c.kind === 'social').reduce((x, c) => x + (c.valence || 0), 0);
+      const reps = (this.s.recent || []).slice(-4, -1).filter((id) => id === a.id).length;
+      const felt = Math.max(-1, Math.min(1, valenceOfFeel(a.feel) + inc * 0.5 - reps * 0.15 + (dice(sc.key + ':felt') - 0.5) * 0.2));
+      const pe = this.predictor.resolve('enjoy:' + a.id, felt, sc.start, sc.key, enjoyPrior(a));
+      if (pe && pe.surprise >= 1.5) this.seen.push(this.core.percept({ at: sc.start, kind: 'expectation', topic: topicOf(a.past), text: pe.error < 0 ? a.past + ': not as good as he thought it would be' : a.past + ': better than he expected', textFr: pe.error < 0 ? 'Moins le fun que prévu : ' + (a.doingFr || a.doing) : 'Mieux que prévu : ' + (a.doingFr || a.doing), provenance: 'observed', confidence: 1, strength: 0.25 + Math.min(0.4, pe.surprise * 0.1), valence: pe.error < 0 ? -0.25 : 0.3 }));
+    }
     if (!continuing || ['study', 'workout'].includes(a.id)) this.happen(sc, this.mind.did(a.id, sc.start, a.with && a.with !== 'family' ? [a.with] : a.with === 'family' ? ['mom', 'dad', 'chloe'] : []), ev);
     if (a.id === 'noemie_show' && !continuing) { const h = this.mind.showOutcome(sc.start, this.deps.feelings.state.emotions.confidence); if (h) { this.happen(sc, [h], ev, 0.8, ['noemie']); said.push(h.text); } }
     for (const g of this.s.goals) if (g.by && g.by.includes(a.id)) g.progress = round(Math.min(1, g.progress + 0.03));
@@ -403,6 +423,10 @@ export class Life {
       ev('mind', h.text);
       const task = /^Suddenly remembered|^Handing in|^Finished/.test(h.text);
       const t = h.text; // (Phase 3: what this outcome says about him)
+      if (/^Workout done|^Skipped his workout/.test(t)) this.predictor.resolve('self:workout', /^Workout/.test(t) ? 1 : 0, sc.start, undefined, this.self.s.beliefs.training.believed);
+      if (/^Finished /.test(t) && h.data && h.data.sessions) this.predictor.resolve('task:sessions', h.data.sessions, sc.start, undefined, 1.5);
+      else if (/^Handing in /.test(t) && h.data && h.data.sessions > 0 && h.data.progress >= 0.3) this.predictor.resolve('task:sessions', Math.round(h.data.sessions / h.data.progress * 10) / 10, sc.start, undefined, 1.5); // (unfinished: what it would have taken, from how far his sessions got him)
+      if (/^(Talked to|Saw) Noémie after the show/.test(t)) this.predictor.resolve('social:noemie-talk', /^Talked/.test(t) ? 1 : 0, sc.start, undefined, this.mind.s.show && this.mind.s.show.expectation === 'talk' ? 0.65 : 0.3);
       if (/^Workout done/.test(t)) this.self.observe('training', 1, sc.start); else if (/^Skipped his workout/.test(t)) this.self.observe('training', 0, sc.start);
       else if (/^Finished /.test(t)) this.self.observe('school', 1, sc.start); else if (/^Handing in .*rushed/.test(t)) this.self.observe('school', 0.6, sc.start); else if (/^Handing in .*(half done|barely started)/.test(t)) this.self.observe('school', 0, sc.start); else if (/^Suddenly remembered .*barely started/.test(t)) this.self.observe('school', 0.2, sc.start);
       else if (/^Talked to Noémie after the show/.test(t)) this.self.observe('noemie', 1, sc.start); else if (/^Saw Noémie after the show/.test(t)) this.self.observe('noemie', 0, sc.start);
@@ -569,4 +593,13 @@ function valenceOfFeel(f: EmotionDelta): number {
   const good = ['happiness', 'pride', 'relief', 'amusement', 'excitement', 'affection', 'confidence', 'gratitude', 'hope'], bad = ['sadness', 'anger', 'irritation', 'frustration', 'anxiety', 'fear', 'loneliness', 'embarrassment', 'disappointment', 'guilt', 'confusion'];
   let v = 0; for (const [k, n] of Object.entries(f)) v += (good.includes(k) ? 1 : bad.includes(k) ? -1 : 0) * (n || 0);
   return Math.max(-1, Math.min(1, Math.round(v * 400) / 100));
+}
+
+/** a route's key (the same either way) */
+const route = (a: string, b: string): string => [a, b].sort().join('-');
+/** how good he expects an activity to be before he's learned it: its usual feel, plus the impact bias (people
+ *  overestimate how good things will feel), plus how much he loves that kind of thing */
+function enjoyPrior(a: Activity): number {
+  const love = a.id === 'rocket_league' ? 0.85 : a.id === 'code' ? 0.75 : a.tags.includes('social') ? 0.6 : 0.5;
+  return Math.max(-1, Math.min(1, Math.round((valenceOfFeel(a.feel) + 0.25 + love * 0.1) * 100) / 100));
 }

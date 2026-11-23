@@ -851,3 +851,9 @@ more than good ones; a short night relative to his usual makes a worse morning).
 about himself next to what LIFE recorded; beliefs drift (good news counts more), and a well-founded gap can win his
 workspace and correct the belief. His monitor acts on his processing (a changed mind lowers confidence; with self-control
 he pulls a drifting mind back). Notes: [research/PHASE-3-SELF-MODEL.md](research/PHASE-3-SELF-MODEL.md).
+
+### Predictions (4.5 beta 11, research Phase 4)
+
+`cognition/predict.ts`: he predicts travel times, how good activities will feel, how long homework takes and whether
+he will train; errors (precision-weighted) can win his workspace, and what he learns feeds LIFE's choices. Notes:
+[research/PHASE-4-PREDICTION.md](research/PHASE-4-PREDICTION.md).

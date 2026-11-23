@@ -1,6 +1,6 @@
 # Félix: experiment results
 
-Ran 2026-11-23T22:58:26.379Z on commit `60c1642` (v22.23.5, 10278 ms). Reproducible: fresh seed self, fixed times, no model. Numbers in `latest.json`.
+Ran 2026-11-23T23:08:43.449Z on commit `f1eb3b4` (v22.23.5, 13763 ms). Reproducible: fresh seed self, fixed times, no model. Numbers in `latest.json`.
 
 ## A. With no messages for days, does his cognitive state persist, change meaningfully, stay idle when nothing happens, and survive a restart?
 
@@ -38,12 +38,23 @@ Ran 2026-11-23T22:58:26.379Z on commit `60c1642` (v22.23.5, 10278 ms). Reproduci
 
 **Setup:** 21 simulated days (rules only). Beliefs update with a good-news/bad-news asymmetry (0.25 vs 0.08). Aware: a well-founded gap (≥ 0.22, ≥ 4 outcomes) becomes a content that must win his workspace; if it wins, the belief moves 60% toward the record and he weighs bad news fully for 3 days. Blind: gaps never reach the workspace.
 
-**Result:** supported. Held in 2 of 3 replications (mean gap aware vs blind: 0.16 vs 0.193; 0.05 vs 0.215; 0.147 vs 0.212). First run: gaps opened (largest 0.25). Aware: 3 insights out of 87 cycles where a gap competed (it mostly lost to louder things), mean |belief − record| 0.16. Blind: 0.193, no insight. Noticing, which depends on winning the workspace, made his self-model more accurate.
+**Result:** supported. Held in 2 of 3 replications (mean gap aware vs blind: 0.113 vs 0.205; 0.07 vs 0.17; 0.15 vs 0.192). First run: gaps opened (largest 0.25). Aware: 6 insights out of 14 cycles where a gap competed (it mostly lost to louder things), mean |belief − record| 0.113. Blind: 0.205, no insight. Noticing, which depends on winning the workspace, made his self-model more accurate.
 
 **What this does not show:**
 - The asymmetry and the 60% correction are chosen parameters (the optimism bias in belief updating is real but debated in size and generality): the experiment shows the architecture, not human values.
 - "Evidence" is a recency-weighted rate of the outcomes LIFE recorded, which he has perfect access to: real self-knowledge is noisier. Whether he notices is limited by attention, not by memory.
 - A script that corrects every belief weekly would match the accuracy: what is specific here is that noticing competes with everything else on his mind, so it happens at some times and not others.
+
+## F. Does he predict outcomes, compare them with what happens, and learn — and does learning change what he does?
+
+**Setup:** 28 simulated days, learning vs priors kept forever. Travel has real variability (metro stops, ±3 min); enjoyment depends on what happens and on repetition; homework sessions vary. Priors: nominal travel times, an optimistic (impact-bias) enjoyment forecast, 1.5 sessions per assignment (planning fallacy). Errors compared in the first vs second half.
+
+**Result:** supported. Travel bias in the second half: 0.27 min learning vs 0.3 without. Enjoyment error: 0.077 vs 0.34 (bias -0.002 vs -0.34). Homework: expected 2.673 sessions after learning (prior 1.5; actual 3.3, 3, 2.6, 3, 2.8, 2). Fun activities in the second half: 28 learning vs 32 without. 12 prediction errors won his workspace. No prediction was stored as a memory.
+
+**What this does not show:**
+- The world's variability was designed for this test (metro delay rate, noise): learning a stable average in a stationary world is the simplest case of predictive processing, not its hierarchical form.
+- His models are one-dimensional per key (a mean and a variance): no context (time of day, weather) and no hierarchy yet.
+- A running average with no "surprise" would learn the same numbers: what the architecture adds is that big errors compete for his workspace and change his feelings, attention and plans.
 
 ## M. Does his monitoring of his own processing change that processing (not just describe it)?
 

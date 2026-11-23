@@ -1,9 +1,9 @@
 {
   "meta": {
-    "ranAt": "2026-11-23T22:58:26.379Z",
-    "commit": "60c1642",
+    "ranAt": "2026-11-23T23:08:43.449Z",
+    "commit": "f1eb3b4",
     "node": "v22.23.5",
-    "ms": 10278,
+    "ms": 13763,
     "coreMode": "per experiment"
   },
   "results": [
@@ -16,12 +16,13 @@
           {
             "day": "2026-11-23",
             "scenes": 32,
-            "cycles": 5,
+            "cycles": 6,
             "wm": [
-              "c:body"
+              "c:body",
+              "c:day"
             ],
             "bias": {
-              "day": 0.04,
+              "day": 0.09,
               "school": 0.06,
               "training": 0.12,
               "friends": 0.12,
@@ -35,14 +36,14 @@
             "cycles": 6,
             "wm": [
               "impulse",
-              "c:body",
-              "c:phone"
+              "c:phone",
+              "c:body"
             ],
             "bias": {
-              "day": 0.03,
+              "day": 0.04,
               "school": 0.06,
               "training": 0.04,
-              "friends": 0.25,
+              "friends": 0.04,
               "body": 0.12,
               "family": 0.18,
               "phone": 0.07
@@ -52,16 +53,16 @@
           {
             "day": "2026-11-25",
             "scenes": 32,
-            "cycles": 7,
+            "cycles": 6,
             "wm": [
               "c:body",
               "skip:2026-11-25"
             ],
             "bias": {
-              "day": 0.04,
+              "day": 0.03,
               "school": 0.04,
               "training": 0.31,
-              "friends": 0.04,
+              "friends": 0.03,
               "body": 0.26,
               "family": 0.04,
               "phone": 0.03,
@@ -169,7 +170,7 @@
           "flags": [
             "changed-mind"
           ],
-          "ms": 2.01
+          "ms": 1.93
         },
         "feedforward": {
           "final": -0.2,
@@ -183,7 +184,7 @@
             "all at once"
           ],
           "flags": [],
-          "ms": 0.65
+          "ms": 0.62
         },
         "counterfactual": {
           "final": -0.2,
@@ -198,7 +199,7 @@
             "interpretation: isn't sure what to make of it: Noémie left his message on read for thr"
           ],
           "flags": [],
-          "ms": 1.32
+          "ms": 1.55
         },
         "badMemory": {
           "final": -0.31,
@@ -216,7 +217,7 @@
             "interpretation: isn't sure what to make of it: Noémie left his message on read for thr"
           ],
           "flags": [],
-          "ms": 2.24
+          "ms": 2.14
         },
         "badMemoryFeedforward": {
           "final": -0.2,
@@ -230,7 +231,7 @@
             "all at once"
           ],
           "flags": [],
-          "ms": 0.57
+          "ms": 0.54
         }
       },
       "supports": true,
@@ -252,22 +253,22 @@
             "aware": {
               "beliefs": {
                 "training": {
-                  "believed": 0.89,
-                  "evidence": 0.74,
-                  "n": 10,
+                  "believed": 0.85,
+                  "evidence": 0.67,
+                  "n": 9,
                   "insights": 0
                 },
                 "school": {
-                  "believed": 0.58,
-                  "evidence": 0.44,
+                  "believed": 0.81,
+                  "evidence": 0.65,
                   "n": 6,
                   "insights": 0
                 },
                 "phone": {
-                  "believed": 0.63,
-                  "evidence": 0.38,
+                  "believed": 0.38,
+                  "evidence": 0.37,
                   "n": 22,
-                  "insights": 2
+                  "insights": 5
                 },
                 "sleep": {
                   "believed": 0.79,
@@ -282,32 +283,32 @@
                   "insights": 0
                 }
               },
-              "meanGap": 0.16,
+              "meanGap": 0.113,
               "maxGap": 0.25,
-              "insights": 3,
+              "insights": 6,
               "calibration": {
-                "wellFounded": 0.17,
-                "thin": 0.29
+                "wellFounded": 0.1,
+                "thin": 0.31
               },
-              "competed": 87
+              "competed": 14
             },
             "blind": {
               "beliefs": {
                 "training": {
-                  "believed": 0.89,
-                  "evidence": 0.74,
-                  "n": 10,
+                  "believed": 0.85,
+                  "evidence": 0.67,
+                  "n": 9,
                   "insights": 0
                 },
                 "school": {
-                  "believed": 0.58,
-                  "evidence": 0.44,
+                  "believed": 0.81,
+                  "evidence": 0.65,
                   "n": 6,
                   "insights": 0
                 },
                 "phone": {
-                  "believed": 0.68,
-                  "evidence": 0.38,
+                  "believed": 0.67,
+                  "evidence": 0.37,
                   "n": 22,
                   "insights": 0
                 },
@@ -324,36 +325,36 @@
                   "insights": 0
                 }
               },
-              "meanGap": 0.193,
-              "maxGap": 0.31,
+              "meanGap": 0.205,
+              "maxGap": 0.32,
               "insights": 0,
               "calibration": {
-                "wellFounded": 0.21,
-                "thin": 0.29
+                "wellFounded": 0.22,
+                "thin": 0.31
               },
               "competed": 0
             },
-            "holds": false
+            "holds": true
           },
           {
             "start": "2026-11-16",
             "aware": {
               "beliefs": {
                 "training": {
-                  "believed": 0.58,
-                  "evidence": 0.54,
-                  "n": 9,
+                  "believed": 0.71,
+                  "evidence": 0.63,
+                  "n": 10,
                   "insights": 1
                 },
                 "school": {
-                  "believed": 0.31,
-                  "evidence": 0.28,
-                  "n": 5,
-                  "insights": 1
+                  "believed": 0.77,
+                  "evidence": 0.68,
+                  "n": 6,
+                  "insights": 0
                 },
                 "phone": {
-                  "believed": 0.47,
-                  "evidence": 0.44,
+                  "believed": 0.4,
+                  "evidence": 0.41,
                   "n": 22,
                   "insights": 2
                 },
@@ -370,32 +371,32 @@
                   "insights": 0
                 }
               },
-              "meanGap": 0.05,
+              "meanGap": 0.07,
               "maxGap": 0.25,
-              "insights": 4,
+              "insights": 3,
               "calibration": {
                 "wellFounded": 0.06,
-                "thin": 0.24
+                "thin": 0.27
               },
-              "competed": 4
+              "competed": 3
             },
             "blind": {
               "beliefs": {
                 "training": {
-                  "believed": 0.77,
-                  "evidence": 0.54,
-                  "n": 9,
+                  "believed": 0.83,
+                  "evidence": 0.63,
+                  "n": 10,
                   "insights": 0
                 },
                 "school": {
-                  "believed": 0.53,
-                  "evidence": 0.28,
-                  "n": 5,
+                  "believed": 0.77,
+                  "evidence": 0.68,
+                  "n": 6,
                   "insights": 0
                 },
                 "phone": {
-                  "believed": 0.72,
-                  "evidence": 0.44,
+                  "believed": 0.7,
+                  "evidence": 0.41,
                   "n": 22,
                   "insights": 0
                 },
@@ -412,12 +413,12 @@
                   "insights": 0
                 }
               },
-              "meanGap": 0.215,
-              "maxGap": 0.32,
+              "meanGap": 0.17,
+              "maxGap": 0.34,
               "insights": 0,
               "calibration": {
                 "wellFounded": 0.2,
-                "thin": 0.35
+                "thin": 0.27
               },
               "competed": 0
             },
@@ -434,20 +435,20 @@
                   "insights": 0
                 },
                 "school": {
-                  "believed": 0.28,
-                  "evidence": 0.16,
+                  "believed": 0.38,
+                  "evidence": 0.28,
                   "n": 5,
                   "insights": 1
                 },
                 "phone": {
-                  "believed": 0.76,
-                  "evidence": 0.62,
+                  "believed": 0.61,
+                  "evidence": 0.4,
                   "n": 22,
                   "insights": 2
                 },
                 "sleep": {
-                  "believed": 0.89,
-                  "evidence": 0.74,
+                  "believed": 0.95,
+                  "evidence": 0.84,
                   "n": 21,
                   "insights": 0
                 },
@@ -458,12 +459,12 @@
                   "insights": 0
                 }
               },
-              "meanGap": 0.147,
-              "maxGap": 0.36,
+              "meanGap": 0.15,
+              "maxGap": 0.26,
               "insights": 3,
               "calibration": {
-                "wellFounded": 0.16,
-                "thin": 0.11
+                "wellFounded": 0.17,
+                "thin": 0.1
               },
               "competed": 3
             },
@@ -476,20 +477,20 @@
                   "insights": 0
                 },
                 "school": {
-                  "believed": 0.49,
-                  "evidence": 0.16,
+                  "believed": 0.53,
+                  "evidence": 0.28,
                   "n": 5,
                   "insights": 0
                 },
                 "phone": {
-                  "believed": 0.84,
-                  "evidence": 0.62,
+                  "believed": 0.83,
+                  "evidence": 0.6,
                   "n": 22,
                   "insights": 0
                 },
                 "sleep": {
-                  "believed": 0.93,
-                  "evidence": 0.81,
+                  "believed": 0.95,
+                  "evidence": 0.84,
                   "n": 21,
                   "insights": 0
                 },
@@ -500,26 +501,154 @@
                   "insights": 0
                 }
               },
-              "meanGap": 0.212,
-              "maxGap": 0.36,
+              "meanGap": 0.192,
+              "maxGap": 0.32,
               "insights": 0,
               "calibration": {
                 "wellFounded": 0.17,
-                "thin": 0.21
+                "thin": 0.18
               },
               "competed": 0
             },
-            "holds": true
+            "holds": false
           }
         ],
         "held": 2
       },
       "supports": true,
-      "reading": "Held in 2 of 3 replications (mean gap aware vs blind: 0.16 vs 0.193; 0.05 vs 0.215; 0.147 vs 0.212). First run: gaps opened (largest 0.25). Aware: 3 insights out of 87 cycles where a gap competed (it mostly lost to louder things), mean |belief − record| 0.16. Blind: 0.193, no insight. Noticing, which depends on winning the workspace, made his self-model more accurate.",
+      "reading": "Held in 2 of 3 replications (mean gap aware vs blind: 0.113 vs 0.205; 0.07 vs 0.17; 0.15 vs 0.192). First run: gaps opened (largest 0.25). Aware: 6 insights out of 14 cycles where a gap competed (it mostly lost to louder things), mean |belief − record| 0.113. Blind: 0.205, no insight. Noticing, which depends on winning the workspace, made his self-model more accurate.",
       "limits": [
         "The asymmetry and the 60% correction are chosen parameters (the optimism bias in belief updating is real but debated in size and generality): the experiment shows the architecture, not human values.",
         "\"Evidence\" is a recency-weighted rate of the outcomes LIFE recorded, which he has perfect access to: real self-knowledge is noisier. Whether he notices is limited by attention, not by memory.",
         "A script that corrects every belief weekly would match the accuracy: what is specific here is that noticing competes with everything else on his mind, so it happens at some times and not others."
+      ]
+    },
+    {
+      "id": "F",
+      "question": "Does he predict outcomes, compare them with what happens, and learn — and does learning change what he does?",
+      "setup": "28 simulated days, learning vs priors kept forever. Travel has real variability (metro stops, ±3 min); enjoyment depends on what happens and on repetition; homework sessions vary. Priors: nominal travel times, an optimistic (impact-bias) enjoyment forecast, 1.5 sessions per assignment (planning fallacy). Errors compared in the first vs second half.",
+      "data": {
+        "learning": {
+          "travel": {
+            "early": {
+              "mae": 1.782,
+              "bias": 0.056,
+              "n": 115
+            },
+            "late": {
+              "mae": 2.136,
+              "bias": 0.27,
+              "n": 104
+            }
+          },
+          "enjoy": {
+            "early": {
+              "mae": 0.139,
+              "bias": -0.084,
+              "n": 76
+            },
+            "late": {
+              "mae": 0.077,
+              "bias": -0.002,
+              "n": 57
+            }
+          },
+          "sessions": {
+            "model": {
+              "mean": 2.673,
+              "v": 0.087,
+              "n": 6,
+              "prior": 1.5
+            },
+            "actual": [
+              3.3,
+              3,
+              2.6,
+              3,
+              2.8,
+              2
+            ]
+          },
+          "workout": {
+            "model": {
+              "mean": 0.672,
+              "v": 0.036,
+              "n": 12,
+              "prior": 0.7
+            },
+            "actualRate": 0.67
+          },
+          "funScenes": {
+            "early": 32,
+            "late": 28
+          },
+          "predictionsAsMemories": 0,
+          "surprises": 12
+        },
+        "noLearning": {
+          "travel": {
+            "early": {
+              "mae": 1.515,
+              "bias": 0.078,
+              "n": 103
+            },
+            "late": {
+              "mae": 1.94,
+              "bias": 0.3,
+              "n": 100
+            }
+          },
+          "enjoy": {
+            "early": {
+              "mae": 0.336,
+              "bias": -0.332,
+              "n": 90
+            },
+            "late": {
+              "mae": 0.34,
+              "bias": -0.34,
+              "n": 90
+            }
+          },
+          "sessions": {
+            "model": {
+              "mean": 1.5,
+              "v": 1,
+              "n": 6,
+              "prior": 1.5
+            },
+            "actual": [
+              2.9,
+              3,
+              2.3,
+              2.7,
+              2.4,
+              2.8
+            ]
+          },
+          "workout": {
+            "model": {
+              "mean": 0.7,
+              "v": 0.15,
+              "n": 12,
+              "prior": 0.7
+            },
+            "actualRate": 0.64
+          },
+          "funScenes": {
+            "early": 38,
+            "late": 32
+          },
+          "predictionsAsMemories": 0,
+          "surprises": 9
+        }
+      },
+      "supports": true,
+      "reading": "Travel bias in the second half: 0.27 min learning vs 0.3 without. Enjoyment error: 0.077 vs 0.34 (bias -0.002 vs -0.34). Homework: expected 2.673 sessions after learning (prior 1.5; actual 3.3, 3, 2.6, 3, 2.8, 2). Fun activities in the second half: 28 learning vs 32 without. 12 prediction errors won his workspace. No prediction was stored as a memory.",
+      "limits": [
+        "The world's variability was designed for this test (metro delay rate, noise): learning a stable average in a stationary world is the simplest case of predictive processing, not its hierarchical form.",
+        "His models are one-dimensional per key (a mean and a variance): no context (time of day, weather) and no hierarchy yet.",
+        "A running average with no \"surprise\" would learn the same numbers: what the architecture adds is that big errors compete for his workspace and change his feelings, attention and plans."
       ]
     },
     {

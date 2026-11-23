@@ -89,6 +89,8 @@ export const emotion: Processor = {
       return Object.values(d).some((n) => Math.abs(n) >= 0.01) ? { by: 'emotion', emotion: d, note: 'remembering brings back how it felt' } : null;
     }
     if (c.kind === 'worry' && c.strength > 0.5) return { by: 'emotion', emotion: { anxiety: 0.04 }, note: 'the worry tightens' };
+    // (Phase 4) a prediction error: disappointment or annoyance when worse than expected, a pleasant surprise when better
+    if (c.kind === 'expectation') return (c.valence || 0) < 0 ? { by: 'emotion', emotion: { disappointment: r2(0.08 * c.strength), frustration: r2(0.05 * c.strength), surprise: 0.04 }, note: 'worse than he expected' } : { by: 'emotion', emotion: { surprise: 0.06, happiness: r2(0.06 * c.strength) }, note: 'better than he expected' };
     return null;
   }
 };

@@ -109,3 +109,17 @@ test('Experiment M: his monitor changes processing — with self-control he pull
   const { experimentM } = await import(path.join(C, 'experiments.ts'));
   const r = experimentM(); assert.ok(r.supports, r.reading);
 });
+
+test('predictions: a Kalman-like model learns from errors; surprise is precision-weighted; no learning keeps the prior', async () => {
+  const { Predictor } = await import(path.join(H, 'cognition', 'predict.ts'));
+  const p = new Predictor(null); const q = new Predictor(null); q.learn = false; let t = NOW.getTime();
+  const first = p.resolve('enjoy:x', 0, new Date(t), undefined, 0.5); q.resolve('enjoy:x', 0, new Date(t), undefined, 0.5);
+  for (let i = 0; i < 10; i++) { p.resolve('enjoy:x', 0, new Date(t += 3600e3), undefined, 0.5); q.resolve('enjoy:x', 0, new Date(t), undefined, 0.5); }
+  assert.ok(p.expect('enjoy:x', 0.5) < 0.1, 'learned it isn\'t that fun'); assert.equal(q.expect('enjoy:x', 0.5), 0.5, 'no learning: still expects 0.5');
+  assert.ok(first.surprise > 1, 'the first big error was a surprise (' + first.surprise + ')');
+  const after = p.resolve('enjoy:x', 0.05, new Date(t += 3600e3), undefined, 0.5); assert.ok(after.surprise < 0.5, 'once learned, the same outcome surprises little');
+});
+test('Experiment F: he predicts, compares, learns; learning changes his choices; predictions never become memories', { timeout: 120000 }, async () => {
+  const { experimentF } = await import(path.join(C, 'experiments.ts'));
+  const r = await experimentF(); assert.ok(r.supports, r.reading); assert.equal(r.data.learning.predictionsAsMemories, 0);
+});

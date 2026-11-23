@@ -29,7 +29,7 @@ import { dice } from '../cognition/core/dice.ts';
 
 export type Domain = 'school' | 'training' | 'work' | 'social' | 'gaming' | 'projects' | 'family';
 export interface Thought { key: string; text: string; textFr: string; salience: number; at: string }
-export interface Task { id: string; text: string; textFr: string; due: string; activity: 'study' | 'project'; progress: number; remembered: boolean; done: boolean; assigned: string; panicked?: boolean; forgot?: boolean }
+export interface Task { id: string; text: string; textFr: string; due: string; activity: 'study' | 'project'; progress: number; remembered: boolean; done: boolean; assigned: string; panicked?: boolean; forgot?: boolean; sessions?: number }
 export interface Worry { key: string; text: string; textFr: string; intensity: number; since: string }
 export interface MindState {
   motivation: Record<Domain, number>;
@@ -65,7 +65,7 @@ export function newMind(): MindState {
   return { motivation: { ...BASE, training: 0.72 }, control: 0.6, wm: [], tasks: [], worries: [], training: { days: [1, 3, 5], sessions: 2, skipped: 0, streak: 2, last: null, inspiredAt: null }, people: {}, told: {}, impulseAt: null, lastDay: null };
 }
 
-export interface Happening { kind: string; text: string; feel?: EmotionDelta; at: Date }
+export interface Happening { kind: string; text: string; feel?: EmotionDelta; at: Date; data?: Record<string, number> }
 
 export class Mind {
   s: MindState;
@@ -108,7 +108,7 @@ export class Mind {
     // after a day or so, an assignment not started can slip his mind (more when he's tired or stressed)
     for (const t of this.s.tasks) if (!t.done && !t.forgot && t.remembered && t.progress < 0.2 && date > t.assigned && dice(t.id + ':forget:' + date) < 0.35) { t.remembered = false; t.forgot = true; } // (once: after the scare he doesn't forget it again)
     // the due date came: he handed it in, finished or not
-    for (const t of this.s.tasks) if (!t.done && t.due <= date) { t.done = true; this.relieve('task:' + t.id); this.s.wm = this.s.wm.filter((w) => w.key !== 'task:' + t.id); out.push(t.progress >= 0.7 ? { kind: 'mind', text: 'Handing in ' + t.text + ' today (rushed the end, but it\'s done)', feel: { relief: 0.1 }, at: now } : { kind: 'mind', text: 'Handing in ' + t.text + ' today ' + (t.progress < 0.3 ? 'barely started — winged it' : 'half done') + ', not his best', feel: { guilt: 0.08, disappointment: 0.06 }, at: now }); }
+    for (const t of this.s.tasks) if (!t.done && t.due <= date) { t.done = true; this.relieve('task:' + t.id); this.s.wm = this.s.wm.filter((w) => w.key !== 'task:' + t.id); const data = { sessions: t.sessions || 0, progress: t.progress }; out.push(t.progress >= 0.7 ? { kind: 'mind', text: 'Handing in ' + t.text + ' today (rushed the end, but it\'s done)', feel: { relief: 0.1 }, at: now, data } : { kind: 'mind', text: 'Handing in ' + t.text + ' today ' + (t.progress < 0.3 ? 'barely started — winged it' : 'half done') + ', not his best', feel: { guilt: 0.08, disappointment: 0.06 }, at: now, data }); }
     // the project and finals: real deadlines, never forgotten
     // small daily memories fade a little each day (the important ones, plans and promises don't)
     for (const m of store.view(null)) if (m.source === 'life' && m.kind === 'daily' && m.importance < 0.3 && m.vividness > 0.2) store.touch(m.id, { vividness: round(m.vividness * 0.88) });
@@ -124,12 +124,12 @@ export class Mind {
   pending(now: Date): Task[] { return this.s.tasks.filter((t) => !t.done && daysTo(t.due, now) > -1).sort((a, b) => a.due.localeCompare(b.due)); }
 
   /* ---------- before he decides: what pulls at him (scores added to the world's options) ---------- */
-  pull(activityId: string, now: Date, ctx: { boredom: number; fatigue: number; anxiety: number }): { score: number; why?: string } {
+  pull(activityId: string, now: Date, ctx: { boredom: number; fatigue: number; anxiety: number; sessions?: number }): { score: number; why?: string } {
     const d = DOMAIN_OF[activityId]; let score = 0; let why: string | undefined;
     if (d) score += (this.s.motivation[d] - BASE[d]) * 1.2;
     // what he's supposed to do: only what he REMEMBERS counts; the closer the deadline, the more (and self-control lets it win)
     const L0 = local(now); const wd0 = new Date(L0.date + 'T12:00:00Z').getUTCDay(); const lazyMorning = (wd0 === 0 || wd0 === 6) && L0.h < 10;
-    if (activityId === 'study' && !lazyMorning) for (const t of this.pending(now)) if (t.remembered && t.activity === 'study') { const days = daysTo(t.due, now); const u = clamp((3 - days) / 3) * (1 - t.progress); if (u > 0) { score += u * (0.6 + this.s.control * 1.4); why = t.text; } }
+    if (activityId === 'study' && !lazyMorning) for (const t of this.pending(now)) if (t.remembered && t.activity === 'study') { const days = daysTo(t.due, now); const u = clamp((3 - days) / 3) * (1 - t.progress) * Math.max(0.6, Math.min(2, (ctx.sessions ?? 1.5) / 1.5)) /* (Phase 4: how much work he EXPECTS is left) */; if (u > 0) { score += u * (0.6 + this.s.control * 1.4); why = t.text; } }
     // his training days: an evening session, if he wants it enough or makes himself
     if (activityId === 'workout') {
       const L = local(now); const wd = new Date(L.date + 'T12:00:00Z').getUTCDay(); const today = this.s.training.last === L.date;
@@ -166,8 +166,8 @@ export class Mind {
     if (activityId === 'study' || activityId === 'project') {
       const t = this.pending(now).find((x) => x.activity === 'study' && x.remembered) || (activityId === 'project' ? null : this.pending(now).find((x) => x.activity === 'study'));
       if (t && activityId === 'study') {
-        t.progress = round(Math.min(1, t.progress + 0.4)); t.remembered = true;
-        if (t.progress >= 1) { t.done = true; this.s.motivation.school = round(clamp(this.s.motivation.school + 0.08)); out.push({ kind: 'mind', text: 'Finished ' + t.text + ' (due ' + dayName(t.due) + ')', feel: { relief: 0.15, pride: 0.08, anxiety: -0.1 }, at: now }); this.relieve('task:' + t.id); this.s.wm = this.s.wm.filter((w) => w.key !== 'task:' + t.id); }
+        t.progress = round(Math.min(1, t.progress + 0.25 + dice(t.id + ':s:' + now.toISOString()) * 0.25)); t.remembered = true; t.sessions = (t.sessions || 0) + 1; /* (a session gets a quarter to a half of it done) */
+        if (t.progress >= 1) { t.done = true; this.s.motivation.school = round(clamp(this.s.motivation.school + 0.08)); out.push({ kind: 'mind', text: 'Finished ' + t.text + ' (due ' + dayName(t.due) + ')', feel: { relief: 0.15, pride: 0.08, anxiety: -0.1 }, at: now, data: { sessions: t.sessions || 1 } }); this.relieve('task:' + t.id); this.s.wm = this.s.wm.filter((w) => w.key !== 'task:' + t.id); }
       }
       if (d) this.s.motivation[d] = round(clamp(this.s.motivation[d] - 0.02));
     }

@@ -145,7 +145,7 @@ export async function experimentE(days = 21): Promise<Result> {
     setup: days + ' simulated days (rules only). Beliefs update with a good-news/bad-news asymmetry (0.25 vs 0.08). Aware: a well-founded gap (≥ 0.22, ≥ 4 outcomes) becomes a content that must win his workspace; if it wins, the belief moves 60% toward the record and he weighs bad news fully for 3 days. Blind: gaps never reach the workspace.',
     data: { runs, held },
     supports,
-    reading: 'Held in ' + held + ' of 3 replications (mean gap aware vs blind: ' + runs.map((r) => r.aware.meanGap + ' vs ' + r.blind.meanGap).join('; ') + '). First run: gaps opened (largest ' + aware.maxGap + '). Aware: ' + aware.insights + ' insights out of ' + aware.competed + ' cycles where a gap competed (it mostly lost to louder things), mean |belief − record| ' + aware.meanGap + '. Blind: ' + blind.meanGap + ', no insight. ' + (supports ? 'Noticing, which depends on winning the workspace, made his self-model more accurate.' : 'No clear effect.'),
+    reading: 'Held in ' + held + ' of 3 replications (mean gap aware vs blind: ' + runs.map((r) => r.aware.meanGap + ' vs ' + r.blind.meanGap).join('; ') + '). First run: gaps opened (largest ' + aware.maxGap + '). Aware: ' + aware.insights + ' insights out of ' + aware.competed + ' cycles where a gap competed' + (aware.insights < aware.competed / 2 ? ' (it mostly lost to louder things)' : '') + ', mean |belief − record| ' + aware.meanGap + '. Blind: ' + blind.meanGap + ', no insight. ' + (supports ? 'Noticing, which depends on winning the workspace, made his self-model more accurate.' : 'No clear effect.'),
     limits: ['The asymmetry and the 60% correction are chosen parameters (the optimism bias in belief updating is real but debated in size and generality): the experiment shows the architecture, not human values.', '"Evidence" is a recency-weighted rate of the outcomes LIFE recorded, which he has perfect access to: real self-knowledge is noisier. Whether he notices is limited by attention, not by memory.', 'A script that corrects every belief weekly would match the accuracy: what is specific here is that noticing competes with everything else on his mind, so it happens at some times and not others.']
   };
 }
@@ -170,4 +170,42 @@ export function experimentM(): Result {
   };
 }
 
-export async function runAll(): Promise<Result[]> { return [await experimentA(), experimentC(), experimentD(), await experimentE(), experimentM()]; }
+/* ---------- F: prediction and learning ---------- */
+export async function experimentF(days = 28): Promise<Result> {
+  const live = async (learn: boolean) => {
+    const dir = tmp('f-' + learn); const store = new MemoryStore(dir);
+    const life = new Life(dir, { feelings: new FeelingsStore(dir), store, chat: () => { throw new Error('no model'); }, weather: () => null, learn });
+    life.state.lastSceneAt = '2026-11-02T05:00:00Z'; life.state.updatedAt = '2026-11-02T05:00:00Z';
+    for (let d = 0; d < days; d++) await life.run(new Date(Date.parse('2026-11-03T05:10:00Z') + d * 864e5), false);
+    const log = life.predictor.s.log; const mid = Date.parse('2026-11-03T05:00:00Z') + (days / 2) * 864e5;
+    const part = (prefix: string, late: boolean) => log.filter((l) => l.key.startsWith(prefix) && (Date.parse(l.at) >= mid) === late);
+    const mae = (xs: typeof log): number | null => (xs.length ? +(xs.reduce((s, l) => s + Math.abs(l.error), 0) / xs.length).toFixed(3) : null);
+    const bias = (xs: typeof log): number | null => (xs.length ? +(xs.reduce((s, l) => s + l.error, 0) / xs.length).toFixed(3) : null);
+    const evs = life.db.events('2026-11-03T05:00:00Z', new Date(Date.parse('2026-11-03T05:10:00Z') + days * 864e5).toISOString(), 50000);
+    const fun = (late: boolean): number => evs.filter((e) => e.kind === 'activity' && ['rocket_league', 'youtube', 'netflix', 'poutine', 'coffee', 'hang_jay'].includes(e.activity) && (Date.parse(e.at) >= mid) === late).length;
+    const out = {
+      travel: { early: { mae: mae(part('travel', false)), bias: bias(part('travel', false)), n: part('travel', false).length }, late: { mae: mae(part('travel', true)), bias: bias(part('travel', true)), n: part('travel', true).length } },
+      enjoy: { early: { mae: mae(part('enjoy', false)), bias: bias(part('enjoy', false)), n: part('enjoy', false).length }, late: { mae: mae(part('enjoy', true)), bias: bias(part('enjoy', true)), n: part('enjoy', true).length } },
+      sessions: { model: life.predictor.s.models['task:sessions'] || null, actual: log.filter((l) => l.key === 'task:sessions').map((l) => l.actual) },
+      workout: { model: life.predictor.s.models['self:workout'] || null, actualRate: (() => { const w = log.filter((l) => l.key === 'self:workout'); return w.length ? +(w.reduce((s, l) => s + l.actual, 0) / w.length).toFixed(2) : null; })() },
+      funScenes: { early: fun(false), late: fun(true) },
+      predictionsAsMemories: store.view(null).filter((m) => m.provenance === 'predicted').length,
+      surprises: life.db.cycles<CycleTrace>(5000).filter((c) => c.iterations.some((i) => i.winner && i.winner.kind === 'expectation')).length
+    };
+    life.close(); return out;
+  };
+  const L = await live(true), N = await live(false);
+  const travelBetter = L.travel.late.bias != null && N.travel.late.bias != null && Math.abs(L.travel.late.bias) < Math.abs(N.travel.late.bias);
+  const enjoyBetter = L.enjoy.late.mae != null && N.enjoy.late.mae != null && L.enjoy.late.mae < N.enjoy.late.mae - 0.03;
+  const sessMoved = !!L.sessions.model && L.sessions.actual.length > 0 && Math.abs(L.sessions.model.mean - L.sessions.actual.reduce((a, b) => a + b, 0) / L.sessions.actual.length) < Math.abs(1.5 - L.sessions.actual.reduce((a, b) => a + b, 0) / L.sessions.actual.length);
+  return {
+    id: 'F', question: 'Does he predict outcomes, compare them with what happens, and learn — and does learning change what he does?',
+    setup: days + ' simulated days, learning vs priors kept forever. Travel has real variability (metro stops, ±3 min); enjoyment depends on what happens and on repetition; homework sessions vary. Priors: nominal travel times, an optimistic (impact-bias) enjoyment forecast, 1.5 sessions per assignment (planning fallacy). Errors compared in the first vs second half.',
+    data: { learning: L, noLearning: N },
+    supports: travelBetter && enjoyBetter && sessMoved && L.predictionsAsMemories === 0,
+    reading: 'Travel bias in the second half: ' + L.travel.late.bias + ' min learning vs ' + N.travel.late.bias + ' without. Enjoyment error: ' + L.enjoy.late.mae + ' vs ' + N.enjoy.late.mae + ' (bias ' + L.enjoy.late.bias + ' vs ' + N.enjoy.late.bias + '). Homework: expected ' + (L.sessions.model ? L.sessions.model.mean : '?') + ' sessions after learning (prior 1.5; actual ' + L.sessions.actual.join(', ') + '). Fun activities in the second half: ' + L.funScenes.late + ' learning vs ' + N.funScenes.late + ' without. ' + L.surprises + ' prediction errors won his workspace. No prediction was stored as a memory.',
+    limits: ['The world\'s variability was designed for this test (metro delay rate, noise): learning a stable average in a stationary world is the simplest case of predictive processing, not its hierarchical form.', 'His models are one-dimensional per key (a mean and a variance): no context (time of day, weather) and no hierarchy yet.', 'A running average with no "surprise" would learn the same numbers: what the architecture adds is that big errors compete for his workspace and change his feelings, attention and plans.']
+  };
+}
+
+export async function runAll(): Promise<Result[]> { return [await experimentA(), experimentC(), experimentD(), await experimentE(), await experimentF(), experimentM()]; }
