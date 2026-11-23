@@ -1,0 +1,9 @@
+{
+  // The offline tools (eval/: the benchmarks, Training/: the fine-tuning dataset and status), TypeScript since 4.5 and run
+  // by Node like the service, but checked loosely: they're scripts that read JSON, logs and PatOS's browser files, so
+  // implicit "any" is allowed there. npm run typecheck checks the service strictly (tsconfig.json) and these too.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "strict": false, "noImplicitAny": false, "noUnusedLocals": false },
+  "include": ["eval/**/*.ts", "Training/**/*.ts"],
+  "exclude": []
+}

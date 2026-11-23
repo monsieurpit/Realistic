@@ -129,7 +129,7 @@
             out.appendChild(card(approved));
             if (!approved) {
               out.appendChild(h('div', { class: 'st-group' }, vrow(T('Clear commands'), T('Still instant, on this device')), vrow(T('Math, weather, actions'), T('Done by PatOS’s own apps')), vrow(T('Needs'), T('A PatOS account and the internet'))));
-              out.appendChild(note(T('Your recent messages to Pat, your first name, the time and the language are sent to PatOS’s computer to answer, never your files, notes or passwords, and nothing is kept.'), ' ', link(T('About Pat Intelligence & Privacy…'), learn)));
+              out.appendChild(note(T('Your recent messages to Pat, your first name, the time and the language are sent to PatOS’s computer to answer, never your files, notes or passwords. Pat keeps nothing; Félix, the persona you can choose, remembers your conversations, on that computer.'), ' ', link(T('About Pat Intelligence & Privacy…'), learn)));
               if (req) {
                 const left = Math.max(1, Math.ceil((5000 - (Date.now() - req)) / 1000));
                 out.appendChild(h('div', { class: 'st-group' }, h('div', { class: 'st-row pai-row', role: 'status' }, h('span', { class: 'pai-spin', 'aria-hidden': 'true' }), h('span', { class: 'pai-l' }, T('Request sent. Approving…')), h('span', { class: 'pai-v' }, left + ' s'))));
@@ -149,6 +149,16 @@
               h('div', { class: 'st-row pai-row' }, h('span', { class: 'pai-l' }, T('Responses')), pick('patAILength', [['short', T('Short')], ['detailed', T('Detailed')]], 'short')),
               h('div', { class: 'st-row pai-row' }, h('span', { class: 'pai-l' }, T('Pat’s computer')), st)));
             out.appendChild(note(T('Questions are answered on PatOS’s own computer, not at an AI company. Clear commands still run instantly on this device.'), ' ', link(T('About Pat Intelligence & Privacy…'), learn)));
+            // (4.5, beta) who you talk with: Pat, or Félix, the human persona
+            out.appendChild(h('h3', { class: 'pai-h' }, T('Persona')));
+            const sys = !!(PatOS.account && PatOS.account.isSystem && PatOS.account.isSystem());
+            out.appendChild(h('div', { class: 'st-group' },
+              h('div', { class: 'st-row pai-row' }, h('span', { class: 'pai-l' }, T('Talk With')), (() => { const sel = pick('patPersona', [['assistant', T('Pat, the assistant')], ['human', T('Félix, a person')]], 'assistant'); const ch = sel.onchange; sel.onchange = () => { ch(); paint(); }; return sel; })()),
+              sys && S().patPersona === 'human' ? h('div', { class: 'st-row pai-row' }, h('span', { class: 'pai-l' }, T('Speak as PatOS')), toggle('patAsPatOS', () => paint())) : null));
+            out.appendChild(note(S().patPersona === 'human'
+              ? T('Félix is 19, from Verdun in Montréal, with his own life, memories and feelings. He doesn’t do things in PatOS. He remembers what you tell him, on PatOS’s computer, like a friend would; your conversation with him is kept apart from Pat’s.')
+              : T('Pat is PatOS’s assistant: it answers questions and does things in PatOS for you.')));
+            if (sys && S().patPersona === 'human') out.appendChild(note(T('Only the PatOS account. While it’s on, what you tell Félix is true for him, checked by the PatOS server. It stays in that conversation: he forgets it when you start a new one.')));
             // the Pat app
             out.appendChild(h('h3', { class: 'pai-h' }, T('Pat App')));
             out.appendChild(h('div', { class: 'st-group' },

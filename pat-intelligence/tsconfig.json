@@ -1,0 +1,23 @@
+{
+  // Pat Intelligence is TypeScript run directly by Node (22.18+ strips the types: no build step, no .js copies).
+  // This file is only for checking: npm run typecheck (tsc --noEmit -p pat-intelligence).
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": ["node"],
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "resolveJsonModule": true,
+    "noEmit": true,
+    "strict": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "skipLibCheck": true
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["node_modules", "data", "eval", "Training", "personas/human/nexus/ai-engine", "personas/human/nexus/types.ts", "personas/human/nexus/entry.ts"]
+}

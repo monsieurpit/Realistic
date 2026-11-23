@@ -19,7 +19,7 @@ NAME="${1:?run name}"; ITERS="${2:?iterations}"; shift 2
 RUN="$T/runs/$NAME"; BASE="$T/base/Ministral-3-8B-Instruct-2512-4bit"
 MAXLEN=2304; ACC=8
 [ -f "$BASE/config.json" ] || { echo "Missing the base model: $BASE"; exit 1; }
-[ -f "$T/data/train.jsonl" ] || { echo "Build the dataset first: node pat-intelligence/Training/build-dataset.js"; exit 1; }
+[ -f "$T/data/train.jsonl" ] || { echo "Build the dataset first: node pat-intelligence/Training/build-dataset.ts"; exit 1; }
 [ -e "$RUN" ] && { echo "$RUN already exists: pick another run name (runs are never overwritten)"; exit 1; }
 
 # 1. the dataset: everything fits in MAXLEN tokens and is masked exactly on its answer (mlx_lm would truncate silently)

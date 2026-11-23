@@ -435,13 +435,17 @@
     : [['day', '#ff453a', 'My day', 'my day'], ['weather', '#0a84ff', 'Weather', 'what’s the weather'], ['translate', '#5e5ce6', 'Translate', 'translate good night to Spanish'], ['place', '#30d158', 'Places', 'find a pharmacy near me'], ['timer', '#ff9f0a', 'Timer', 'timer 25 min'], ['idea', '#bf5af2', 'Ask anything', 'what is the capital of Japan']];
   /* the orb: a glass sphere with liquid colors inside (three soft blobs that drift), a highlight and a rim */
   const ORB = (cls) => h('div', { class: 'pat-orb ' + (cls || ''), 'aria-hidden': 'true' }, h('span', { class: 'po-b po-1' }), h('span', { class: 'po-b po-2' }), h('span', { class: 'po-b po-3' }), h('span', { class: 'po-gloss' }));
+  // (4.5) Settings › Pat Intelligence › Persona: Félix, the human persona (only with Pat Intelligence on). His conversation is
+  // kept apart from Pat's (he never sees what Pat answered), he has no command suggestions, and Pat never answers in his place.
+  const HUMAN = () => PatOS.settings.patPersona === 'human' && PatOS.settings.patIntelligence === true;
   function patHelper() {
-      let log = PatOS.store.get('chatLog', null) || [];
+      const human = HUMAN(); const LOGK = human ? 'chatLogHuman' : 'chatLog'; const NAME = human ? 'Félix' : 'Pat';
+      let log = PatOS.store.get(LOGK, null) || [];
       // (4.2) Settings › Pat Intelligence › Keep Conversations: older messages are let go when Pat opens
-      const prune = () => { const k = PatOS.settings.patKeep; const ms = k === 'day' ? 864e5 : k === 'week' ? 7 * 864e5 : 0; if (!ms) return; const cut = Date.now() - ms; const kept = log.filter((m) => !m.t || m.t >= cut); if (kept.length !== log.length) { log = kept; PatOS.store.set('chatLog', log); } };
+      const prune = () => { const k = PatOS.settings.patKeep; const ms = k === 'day' ? 864e5 : k === 'week' ? 7 * 864e5 : 0; if (!ms) return; const cut = Date.now() - ms; const kept = log.filter((m) => !m.t || m.t >= cut); if (kept.length !== log.length) { log = kept; PatOS.store.set(LOGK, log); } };
       prune();
       const list = h('div', { class: 'pat3-list', role: 'log', 'aria-live': 'polite', 'aria-label': PatOS.t('Conversation with Pat') });
-      const input = h('textarea', { class: 'pat3-in', rows: 1, placeholder: PatOS.t('Ask Pat') + '…', spellcheck: 'true', autocomplete: 'off', enterkeyhint: 'send', 'aria-label': PatOS.t('Message Pat') });
+      const input = h('textarea', { class: 'pat3-in', rows: 1, placeholder: human ? L('Message Félix', 'Écrire à Félix') + '…' : PatOS.t('Ask Pat') + '…', spellcheck: 'true', autocomplete: 'off', enterkeyhint: 'send', 'aria-label': PatOS.t('Message Pat') });
       const send = h('button', { class: 'pat3-send', 'aria-label': PatOS.t('Send'), html: SVG.send, disabled: true });
       const orb = ORB('po-head');
       const status = h('small', { class: 'pat3-status', role: 'status' });
@@ -449,10 +453,10 @@
       const state = (s) => { root.dataset.state = s || ''; const off = navigator.onLine === false && !s; status.textContent = off ? L('Offline · what’s on this device still works', 'Hors ligne · ce qui est sur l’appareil marche') : L(STATUS[s || ''][0], STATUS[s || ''][1]); };
       const chips = h('div', { class: 'pat3-chips', role: 'toolbar', 'aria-label': PatOS.t('Suggestions') });
       function drawChips() {
-        chips.innerHTML = '';
+        chips.innerHTML = ''; if (human) return;
         suggestions().forEach((c) => chips.appendChild(h('button', { class: 'pat3-chip no-tr', onclick: () => { if (/(?:\bfor|dans mes notes)$/.test(c)) { input.value = c + ' '; grow(); input.focus(); } else submit(c); } }, c)));
       }
-      const head = h('div', { class: 'pat3-head' }, orb, h('div', { class: 'pat3-title' }, h('b', {}, 'Pat'), status), h('div', { style: { flex: 1 } }),
+      const head = h('div', { class: 'pat3-head' }, orb, h('div', { class: 'pat3-title' }, h('b', {}, NAME), status), h('div', { style: { flex: 1 } }),
         h('button', { class: 'pat3-hb', title: PatOS.t('New conversation'), 'aria-label': PatOS.t('New conversation'), html: SVG.plus, onclick: () => clearAsk() }),
         h('button', { class: 'pat3-hb', title: PatOS.t('Settings'), 'aria-label': PatOS.t('Pat & Intelligence settings'), html: SVG.gear, onclick: () => { close(); PatOS.launch('settings', { pane: 'intelligence' }); } }),
         h('button', { class: 'pat3-hb', title: PatOS.t('Close'), 'aria-label': PatOS.t('Close'), html: SVG.close, onclick: () => close() }));
@@ -466,6 +470,7 @@
       input.addEventListener('input', grow);
       /* the welcome: a greeting and things to try */
       function welcome() {
+        if (human) return h('div', { class: 'pat3-welcome' }, ORB('po-big'), h('h2', {}, 'Félix'), h('p', {}, L('Say hi to Félix.', 'Dis allo à Félix.')));
         const hr = new Date().getHours(); const nm = PatOS.settings.userName;
         const hi = FR() ? (hr < 12 ? 'Bon matin, ' : hr < 18 ? 'Bon après-midi, ' : 'Bonsoir, ') : (hr < 12 ? 'Good morning, ' : hr < 18 ? 'Good afternoon, ' : 'Good evening, ');
         return h('div', { class: 'pat3-welcome' }, ORB('po-big'), h('h2', {}, hi + nm), h('p', {}, L('Ask me a question, or ask me to do something.', 'Pose-moi une question, ou demande-moi de faire quelque chose.')),
@@ -508,7 +513,7 @@
         if (how === 'voice' && PatOS.voice && PatOS.voice.speaks()) PatOS.voice.speak(String(text).replace(/[•\n✓✗]+/g, '. '));
         PatOS.sound.tone(700, 0.12, { vol: 0.06 }); PatOS.sound.tone(1050, 0.12, { vol: 0.05, delay: 0.08 });
         if (log.length > 200) log = log.slice(-200);
-        PatOS.store.set('chatLog', log);
+        PatOS.store.set(LOGK, log);
       }
       function submit(text, how) {
         text = (text || input.value).trim(); if (!text) return; input.value = ''; grow();
@@ -519,6 +524,7 @@
         list.appendChild(think); list.scrollTop = list.scrollHeight; state('think');
         // (4.2) Pat Intelligence, when it's on and PatOS has no written command for this (js/pat-intelligence.js)
         if (PatOS.patAI && PatOS.patAI.wants(text)) { aiAnswer(text, how, think); return; }
+        if (human) { setTimeout(() => { think.remove(); away(); }, 300); return; } // (4.5: never the classic Pat in his place)
         setTimeout(() => {
           think.remove();
           const out = PatOS.assistantReply ? PatOS.assistantReply(text) : reply(text);
@@ -536,7 +542,7 @@
         const m = { from: 'pat', text: '', t: Date.now(), ai: true }; let el = null, raf = 0, finished = false; const used = [];
         const paint = () => { raf = 0; if (finished) return; if (!m.text.trim()) return; if (!el) { think.remove(); el = bubble(m, true); } else { const old = el.querySelector('.pat3-text'); if (old) old.replaceWith(body(PatOS.patAI.tidy(m.text))); const c = el.querySelector('.pat3-ans'); if (!c && m.card) { const ce = cardEl(m.card); old && ce && el.querySelector('.pat3-text').after(ce); } } list.scrollTop = list.scrollHeight; };
         const soon = () => { if (!raf) raf = requestAnimationFrame(paint); };
-        const fallback = () => { finished = true; if (el) el.remove(); think.remove(); const out = PatOS.assistantReply ? PatOS.assistantReply(text) : reply(text); if (out === WAIT() || out === LOOK()) return; addPat(out, how, takeRich()); };
+        const fallback = () => { finished = true; if (el) el.remove(); think.remove(); if (human) return away(); const out = PatOS.assistantReply ? PatOS.assistantReply(text) : reply(text); if (out === WAIT() || out === LOOK()) return; addPat(out, how, takeRich()); };
         lastHow = how;
         let offNote = null; // (4.4) the connection dropped: Pat keeps answering on its computer, and the answer comes back here
         PatOS.patAI.ask(text, hist, {
@@ -556,13 +562,15 @@
             meta = meta || {}; if (finished) return; finished = true; if (raf) cancelAnimationFrame(raf);
             if (!m.text.trim()) { if (el) el.remove(); think.remove(); return fallback(); }
             const fresh = bubble(m, false); if (el) el.replaceWith(fresh); else think.remove();
-            log.push(m); if (log.length > 200) log = log.slice(-200); PatOS.store.set('chatLog', log); drawChips(); state('');
+            log.push(m); if (log.length > 200) log = log.slice(-200); PatOS.store.set(LOGK, log); drawChips(); state('');
             if (how === 'voice' && PatOS.voice && PatOS.voice.speaks()) PatOS.voice.speak(PatOS.patAI.tidy(m.text).replace(/[•\n✓✗]+/g, '. '));
             PatOS.sound.tone(700, 0.12, { vol: 0.06 }); PatOS.sound.tone(1050, 0.12, { vol: 0.05, delay: 0.08 });
             PatOS.emit('pat:asked', { text, how: how || 'typed', answer: PatOS.patAI.tidy(m.text), ai: true, spec: meta.specialist || '', tools: used }); // (Share Pat Conversations, only if turned on: it helps train and improve Pat Intelligence)
           }
         }).catch(() => fallback()); // (Pat's computer off, not signed in, busy: Pat answers the classic way)
       }
+      // (4.5) Félix can't be reached (Pat's computer off, offline, not signed in): a note, not an answer, and not kept
+      function away() { state(''); const n = h('div', { class: 'pat3-offline' }, L('Félix can’t answer right now (Pat Intelligence isn’t reachable). Try again in a bit.', 'Félix peut pas répondre pour l’instant (Pat Intelligence est injoignable). Réessaie tantôt.')); list.appendChild(n); list.scrollTop = list.scrollHeight; }
       let lastHow = null, waiting = null;
       // up and down bring back what you typed before; Enter sends, Shift+Enter is a new line
       let sent = log.filter((x) => x.from === 'me').map((x) => x.text).slice(-50), histAt = -1;
@@ -571,14 +579,14 @@
         else if (e.key === 'ArrowUp' && sent.length && !input.value.includes('\n')) { e.preventDefault(); histAt = histAt < 0 ? sent.length - 1 : Math.max(0, histAt - 1); input.value = sent[histAt]; grow(); }
         else if (e.key === 'ArrowDown' && histAt >= 0) { e.preventDefault(); histAt++; if (histAt >= sent.length) { histAt = -1; input.value = ''; } else input.value = sent[histAt]; grow(); }
       });
-      function clearChat() { log = []; PatOS.store.remove('chatLog'); sent = []; render(); drawChips(); }
+      function clearChat() { log = []; PatOS.store.remove(LOGK); sent = []; render(); drawChips(); if (human && PatOS.patAI && PatOS.patAI.forget) PatOS.patAI.forget(); } // (4.5: Félix forgets what was scoped to it)
       const clearAsk = async () => { if (!log.length) return; if (await PatOS.confirmBox(PatOS.t('Start a new conversation?'), PatOS.t('This conversation will be deleted.'), { ok: PatOS.t('New Conversation'), icon: 'pat' })) clearChat(); };
       if (mic) { let stop = null; mic.onclick = () => { if (stop) { stop(); return; } mic.classList.add('on'); state('listen'); input.placeholder = PatOS.t('Listening…'); stop = PatOS.voice.listenOnce((t) => { submit(t, 'voice'); }, (err) => { stop = null; mic.classList.remove('on'); state(''); input.placeholder = PatOS.t('Ask Pat') + '…'; if (err) PatOS.notify({ title: 'Pat', body: String(err), icon: 'pat' }); }); }; }
       send.onclick = () => submit();
       // something Pat finished later (a web answer, an app that did not open, a shortcut that stopped) is said here
       PatOS.on('pat:say', (x) => { if (!root.isConnected && !document.body.contains(root)) return; if (waiting) { waiting.remove(); waiting = null; } const o = typeof x === 'object' && x ? x : { text: x }; addPat(o.text, lastHow, o.rich || null); });
       render(); drawChips(); state('');
-      return { el: root, focus: () => { const n = log.length; prune(); if (log.length !== n) render(); drawChips(); input.focus(); }, clear: clearAsk };
+      return { el: root, human, focus: () => { const n = log.length; prune(); if (log.length !== n) render(); drawChips(); input.focus(); }, clear: clearAsk };
   }
 
   /* (4.2) Pat Intelligence's client (js/pat-intelligence.js), read when first needed: it stays out of start-up */
@@ -596,6 +604,7 @@
   function open() {
     if (!box) return;
     ['#control-center', '#notif-center'].forEach((s) => { const e = document.querySelector(s); if (e) e.classList.add('hidden'); });
+    if (built && built.human !== HUMAN()) { built.el.remove(); built = null; } // (4.5: the persona changed in Settings)
     if (!built) {
       built = patHelper();
       box.append(built.el);

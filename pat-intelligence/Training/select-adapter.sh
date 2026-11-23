@@ -3,7 +3,7 @@
 #   sh pat-intelligence/Training/select-adapter.sh <run name> [how many candidates, default 2]
 # 1. the checkpoints with the lowest validation loss (evals.csv, written by train.sh: a checkpoint is saved at each validation)
 # 2. each one converted for llama.cpp (mlx_to_peft.py → convert_lora.py) and verified against MLX (verify_lora.py)
-# 3. each one run through the benchmark (eval/bench.js, through Pat's real pipeline) with two seeds, beside v1
+# 3. each one run through the benchmark (eval/bench.ts, through Pat's real pipeline) with two seeds, beside v1
 # 4. the winner: the most benchmark questions passed over both seeds; a tie goes to the lower validation loss
 # Writes runs/<run>/selection.json and keeps each candidate's GGUF adapter in runs/<run>/gguf/. Installs nothing: putting an
 # adapter in service is a separate, deliberate step (docs/PAT-INTELLIGENCE.md › Fine-tuning › Installing v2). The held-out
@@ -29,7 +29,7 @@ echo "$CANDS" | while read -r loss it; do
   # verified at its own strength (x1) and amplified (x10): llama.cpp must do what MLX does
   "$T/venv/bin/python" -I "$REPO/pat-intelligence/Training/verify_lora.py" "$T/base/Ministral-3-8B-Instruct-2512-4bit" "$d" "$H/llama/llama-server" "$H/models/pat-intelligence-v1.gguf" "$d/lora-f16.gguf" 10 2>/dev/null | tee "$d/verify.txt"
   for seed in 7 11; do
-    "$NODE" "$REPO/pat-intelligence/eval/bench.js" --name "$NAME-$tag-s$seed" --lora "$d/lora-f16.gguf" --seed "$seed" --out "$RUN/bench" | tail -3
+    "$NODE" "$REPO/pat-intelligence/eval/bench.ts" --name "$NAME-$tag-s$seed" --lora "$d/lora-f16.gguf" --seed "$seed" --out "$RUN/bench" | tail -3
   done
 done
 

@@ -10,13 +10,13 @@ Only code is here. The datasets, the hand-written examples, the reports, the che
 
 | File | What it does |
 | --- | --- |
-| `build-dataset.js` | Builds the examples exactly as PatOS sends them (`brain.build`: same instructions, notes, facts, tools), checks them (no swearing, emoji, secrets, personal data, benchmark questions; right language) and splits them: train / valid / test (held out) |
+| `build-dataset.ts` | Builds the examples exactly as PatOS sends them (`brain.build`: same instructions, notes, facts, tools), checks them (no swearing, emoji, secrets, personal data, benchmark questions; right language) and splits them: train / valid / test (held out) |
 | `check_dataset.py` | Reads the dataset the way `mlx_lm.lora` will: every example fits in the maximum length, and the loss falls exactly on the answer |
 | `train.sh` | Trains (`mlx_lm lora`, 16 layers, rank 16): checks the dataset, keeps the live model unloaded (`TRAINING` marker), schedule counted in optimizer updates, a checkpoint at each validation, a memory watchdog and early stopping |
 | `mlx_to_peft.py` | MLX adapter → Hugging Face PEFT adapter (checked: the same change to the weights) |
 | `convert_lora.py` | PEFT adapter → GGUF adapter with llama.cpp's converter (works around its Mistral 3 LoRA bug without changing llama.cpp) |
 | `verify_lora.py` | Checks that the GGUF adapter does in llama.cpp what the MLX adapter does in MLX |
-| `select-adapter.sh` | Picks the best checkpoint: lowest validation losses, then the benchmark (`../eval/bench.js`) on two seeds; never simply the newest |
+| `select-adapter.sh` | Picks the best checkpoint: lowest validation losses, then the benchmark (`../eval/bench.ts`) on two seeds; never simply the newest |
 
 The benchmark (72 questions graded by a program, with speed and memory) is in `../eval/`. Full details:
 [docs/PAT-INTELLIGENCE.md](../../docs/PAT-INTELLIGENCE.md).

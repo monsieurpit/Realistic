@@ -1,0 +1,22 @@
+/* English or Québec French: he follows the language of the conversation, and only those two. A short message that could be
+   either ("lol", "ok", "nice", "😭") keeps the conversation's language instead of flipping. Anything else (Spanish,
+   German…) gets an answer in the conversation's language, not in that one: he doesn't speak it. */
+import { detectLang } from '../../assistant/brain.ts';
+import type { Lang } from '../types.ts';
+import { PEOPLE } from '../identity/profile.ts';
+
+// the names in his life (and his own) say nothing about the language: "ooh whos noémie" is English
+const NAMES = new RegExp('(?<![\\p{L}])(?:f[ée]lix|' + PEOPLE.flatMap((p) => [p.calls || '', p.name.split(' ')[0]]).filter((n) => n.length > 2).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?![\\p{L}])', 'giu');
+
+const QC = /\b(chu|tsé|tsé|faque|pantoute|astheure|icitte|tantôt|à soir|à matin|ben là|voyons donc|tabarnak|tabarnac|câlice|câlisse|calisse|crisse|ostie|osti|esti|ciboire|calvaire|sacrament|frette|blonde|chum|niaiser|niaiseux|capoter|chialer|pogner|magasiner|dépanneur|cégep|ouin|mettons|coudonc|y'a|j'pense|j'sais|t'es|c'est-tu|tu viens-tu)\b/i;
+const OTHER = /\b(hola|gracias|qué|porque|estoy|tengo|bueno|danke|bitte|ich bin|nicht|obrigado|você|ciao|grazie|dzięki|cześć)\b/i;
+
+export function langOf(text: string, previous: Lang | null, fallback: Lang = 'en'): Lang {
+  const t = String(text || '').replace(NAMES, ' ').trim(); const words = t.split(/\s+/).filter(Boolean).length;
+  if (QC.test(t)) return 'fr';
+  if (OTHER.test(t) && !/\b(the|you|je|tu|le|la)\b/i.test(t)) return previous || fallback;
+  if (words <= 2 && previous) return previous; // ("lol", "ok", "nice": same language as before)
+  return detectLang(t.replace(/['’](s|re|m|ll|ve|d)\b/gi, ' '), previous || fallback) as Lang; // ("what's" counts as "what": English)
+}
+/** another language than his two (he answers in his, and may say he doesn't speak it) */
+export const otherLanguage = (text: string): boolean => OTHER.test(text) && !/\b(the|you|je|tu|le|la|c'est)\b/i.test(text);

@@ -1,5 +1,30 @@
 [
   {
+    "version": "4.5.0",
+    "beta": 1,
+    "date": "2026-11-23",
+    "title": {
+      "en": "PatOS 4.5: Meet Félix",
+      "fr": "PatOS 4.5 : Voici Félix"
+    },
+    "notes": {
+      "en": [
+        "Pat Intelligence has a second persona: Félix (Settings › Pat Intelligence › Persona), a 19-year-old from Verdun with his own life, memories and feelings. He texts like a person, in English or Québécois French, and remembers what you talk about. Pat, the assistant, is unchanged",
+        "Félix's feelings change with every message and last: they shape how he takes what you say, not only his tone",
+        "Félix knows the real world, with dates: gas prices in Québec, PC part prices at Canada Computers, Barça and Habs results, the weather",
+        "The PatOS account can turn on Speak as PatOS with Félix: what it says is true for him (checked by the PatOS server), and it stays in that conversation, forgotten when you start a new one",
+        "Pat Intelligence's computer is faster: each kind of request keeps its instructions ready, so Félix usually answers in 4 to 7 seconds. Its code is now TypeScript"
+      ],
+      "fr": [
+        "Pat Intelligence a un deuxième personnage : Félix (Réglages › Pat Intelligence › Personnage), 19 ans, de Verdun, avec sa vie, ses souvenirs et ses émotions. Il texte comme une vraie personne, en anglais ou en français québécois, et se souvient de ce dont vous parlez. Pat, l’assistant, ne change pas",
+        "Les émotions de Félix changent à chaque message et durent : elles influencent comment il prend ce que tu dis, pas juste son ton",
+        "Félix connaît le vrai monde, avec les dates : le prix de l’essence au Québec, le prix des pièces d’ordi chez Canada Computers, les résultats du Barça et du Canadien, la météo",
+        "Le compte PatOS peut activer Parler en tant que PatOS avec Félix : ce qu’il dit est vrai pour lui (vérifié par le serveur PatOS), et ça reste dans cette conversation, oublié quand tu en commences une nouvelle",
+        "L’ordinateur de Pat Intelligence est plus rapide : chaque genre de demande garde ses instructions prêtes, alors Félix répond en général en 4 à 7 secondes. Son code est maintenant en TypeScript"
+      ]
+    }
+  },
+  {
     "version": "4.4.0",
     "date": "2026-11-20",
     "title": {

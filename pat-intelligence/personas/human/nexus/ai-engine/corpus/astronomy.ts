@@ -1,0 +1,121 @@
+import { KnowledgeItem } from '../../types';
+
+export const ASTRONOMY_CORPUS: KnowledgeItem[] = [
+  {
+    id: 'kb-astronomy-solar-system',
+    title: 'The Solar System',
+    category: 'Astronomy',
+    keywords: ['solar system', 'planets', 'Sun', 'Earth', 'Jupiter', 'Saturn', 'Mars', 'asteroid', 'comet', 'orbit', 'Moon'],
+    content: `The solar system consists of the Sun and everything gravitationally bound to it. The Sun contains 99.86% of the system's total mass and is a G-type main-sequence star that generates energy through nuclear fusion of hydrogen into helium. The eight planets orbit the Sun in nearly circular, coplanar orbits. The inner terrestrial planets — Mercury, Venus, Earth, Mars — are rocky and dense. The outer gas giants — Jupiter (largest, with the Great Red Spot storm) and Saturn (with its spectacular ring system made of ice and rock) — and ice giants Uranus and Neptune. Earth is the only known world with liquid surface water and life. The asteroid belt between Mars and Jupiter contains millions of rocky bodies. The Kuiper Belt beyond Neptune holds dwarf planets including Pluto, Eris, and Makemake. The Oort Cloud, a spherical shell of icy bodies extending 50,000–100,000 AU from the Sun, is thought to be the source of long-period comets. Planetary formation occurred ~4.6 billion years ago from a solar nebula — a rotating disk of gas and dust.`,
+    createdAt: Date.now(),
+  },
+  {
+    id: 'kb-astronomy-stars-stellar-evolution',
+    title: 'Stars and Stellar Evolution',
+    category: 'Astronomy',
+    keywords: ['stars', 'stellar evolution', 'red giant', 'supernova', 'neutron star', 'white dwarf', 'fusion', 'main sequence', 'black hole'],
+    content: `Stars form when dense regions in molecular clouds collapse under gravity, heating until nuclear fusion begins in the core. A star's life depends on its mass. The Sun, a medium-mass star, will spend ~10 billion years on the main sequence (currently at 4.6 billion years), fusing hydrogen into helium. When hydrogen is exhausted, the core contracts and the outer layers expand, forming a red giant. The Sun will eventually shed its outer layers as a planetary nebula, leaving a dense white dwarf — the crystallised remnant. Massive stars (>8 solar masses) evolve faster, fusing elements up to iron. When iron builds up, the core collapses catastrophically in milliseconds, triggering a supernova explosion that can outshine an entire galaxy. The remnant is either a neutron star (a city-sized sphere of nuclear density, possibly a pulsar) or, for the most massive stars, a black hole. The Hertzsprung-Russell diagram plots stars by luminosity versus temperature, revealing the main sequence, giants, supergiants, and white dwarfs. Stars are classified by spectral type: O, B, A, F, G, K, M (from hottest-bluest to coolest-reddest).`,
+    createdAt: Date.now(),
+  },
+  {
+    id: 'kb-astronomy-black-holes',
+    title: 'Black Holes',
+    category: 'Astronomy',
+    keywords: ['black hole', 'event horizon', 'gravity', 'Schwarzschild', 'Hawking radiation', 'singularity', 'neutron star', 'accretion', 'co to jest czarna dziura', 'czarna dziura'],
+    content: `A black hole is a region of spacetime where gravity is so strong that nothing — not even light — can escape. The boundary of no return is the event horizon; its size is the Schwarzschild radius (r_s = 2GM/c²). Black holes form from collapsed massive stars, or through the merger of compact objects. Supermassive black holes (millions to billions of solar masses) reside at the centre of most galaxies, including the Milky Way (Sagittarius A*, 4 million solar masses). The first image of a black hole shadow — M87* — was captured in 2019 by the Event Horizon Telescope. Despite the popular conception, black holes are not cosmic vacuum cleaners; they only capture matter that comes very close. Accretion disks of superheated gas spiralling inward glow brilliantly as quasars or active galactic nuclei. Stephen Hawking theorised that black holes emit thermal radiation (Hawking radiation) due to quantum effects near the event horizon, slowly losing mass over cosmic timescales. Tidal forces near stellar-mass black holes are extreme (spaghettification); supermassive black holes have gentler gradients at the event horizon.`,
+    createdAt: Date.now(),
+  },
+  {
+    id: 'kb-astronomy-big-bang',
+    title: 'The Big Bang and the Origin of the Universe',
+    category: 'Astronomy',
+    keywords: ['Big Bang', 'universe', 'cosmology', 'CMB', 'dark matter', 'dark energy', 'inflation', 'expansion', 'Hubble', 'hydrogen', 'helium'],
+    content: `The Big Bang theory describes the universe's origin ~13.8 billion years ago from an extremely hot, dense state. It is supported by three key observations: the expansion of the universe (Hubble's law: galaxies recede at velocities proportional to distance), the cosmic microwave background (CMB — relic radiation from ~380,000 years after the Big Bang, when the universe cooled enough for hydrogen to form), and the observed abundance of light elements (hydrogen ~75%, helium ~25%, trace lithium) matching Big Bang nucleosynthesis predictions. In the first second, the universe was a quark-gluon plasma. Within minutes, protons and neutrons fused into light nuclei. After ~380,000 years, electrons combined with nuclei (recombination), and the universe became transparent. Over millions of years, gravity pulled matter into structures: stars, galaxies, galaxy clusters, and the cosmic web. Cosmic inflation — a period of exponential expansion in the first 10⁻³² seconds — explains the universe's flatness and uniformity. The universe is ~68% dark energy (causing accelerating expansion), ~27% dark matter, and only ~5% ordinary matter.`,
+    createdAt: Date.now(),
+  },
+  {
+    id: 'kb-astronomy-galaxies-milky-way',
+    title: 'Galaxies and the Milky Way',
+    category: 'Astronomy',
+    keywords: ['galaxy', 'Milky Way', 'Andromeda', 'spiral', 'dark matter', 'stars', 'light years', 'supercluster', 'black hole', 'cosmic web'],
+    content: `A galaxy is a gravitationally bound system of stars, gas, dust, and dark matter. The observable universe contains an estimated 2 trillion galaxies. Galaxies are classified by shape: spiral (like the Milky Way and Andromeda), elliptical (spheroidal, containing older stars), lenticular (disc without spiral arms), and irregular. The Milky Way is a barred spiral galaxy ~100,000 light-years across, containing 200–400 billion stars. Our Sun lies ~26,000 light-years from the galactic centre in the Orion Arm. The galactic centre harbours a supermassive black hole (Sagittarius A*) and a dense nuclear bulge. Spiral arms are regions of enhanced star formation, marked by blue young stars and nebulae. Galaxies cluster together: the Milky Way and Andromeda are the largest in the Local Group (~50 galaxies). The Local Group belongs to the Virgo Supercluster, part of the Laniakea Supercluster. Galaxies collide and merge over billions of years — the Milky Way and Andromeda will collide in ~4.5 billion years. Dark matter, which cannot be directly observed, constitutes ~85% of a galaxy's total mass and is inferred from galaxy rotation curves.`,
+    createdAt: Date.now(),
+  },
+  {
+    id: 'kb-astro-moon-phases-tides',
+    title: "The Moon's Phases and How It Causes Ocean Tides",
+    category: 'Astronomy',
+    keywords: [
+      'moon phases explained', 'why does the moon have phases', 'how does the moon cause tides',
+      'tidal forces', 'new moon full moon', 'lunar cycle',
+    ],
+    content: `The Moon doesn't produce its own light — it reflects sunlight, and its "phases" are simply how much of its sunlit half is visible from Earth at a given point in its roughly 29.5-day orbit. A new moon occurs when the Moon sits between Earth and the Sun, so its sunlit side faces entirely away from us (making it essentially invisible in the sky); a full moon occurs when Earth sits between the Moon and Sun, so the Moon's fully lit side faces us directly. Between these, the visible sliver grows ("waxes") or shrinks ("wanes") through crescent, quarter, and gibbous phases as the Moon's position relative to Earth and the Sun steadily changes — the same half of the Moon is always lit by the Sun at any given moment, it's only the angle from which Earth views that lit half that changes throughout the cycle. Ocean tides are caused primarily by the Moon's gravitational pull, which is strong enough at Earth's scale to noticeably stretch the ocean (and, to a much smaller degree, the solid Earth itself) into a slight elongated bulge — one bulge roughly facing the Moon (where its gravity pulls water toward it most strongly) and, counterintuitively, a second bulge on the opposite side of Earth, caused by the Moon's gravity pulling less strongly on the far side than on Earth's center, leaving relatively more water behind there. As Earth rotates through these two bulges roughly once a day, most coastal locations experience two high tides and two low tides daily. The Sun also contributes gravitationally to tides, though less than the Moon (despite the Sun's far greater mass, it's also far more distant, and tidal force falls off faster with distance than mass alone would suggest) — when the Sun and Moon align (new and full moon), their combined pull creates especially strong "spring tides," while at the Moon's quarter phases their pulls partially cancel, producing weaker "neap tides."`,
+    createdAt: Date.now(),
+  },
+  {
+    id: 'kb-astro-exoplanets-search-for-life',
+    title: 'Exoplanets: Finding Worlds Around Other Stars',
+    category: 'Astronomy',
+    keywords: [
+      'exoplanets explained', 'how do we find exoplanets', 'goldilocks zone', 'habitable zone planets',
+      'kepler telescope', 'james webb exoplanets',
+    ],
+    content: `An exoplanet is any planet orbiting a star other than our Sun — the first confirmed exoplanet orbiting a Sun-like star was discovered in 1995, and the count has since grown to well over 5,000 confirmed exoplanets, with thousands more candidates awaiting confirmation, thanks largely to dedicated space telescopes like Kepler (launched 2009) and its successor missions. Since exoplanets are far too distant and faint to photograph directly in almost all cases, astronomers detect them mainly through two indirect methods. The transit method looks for a tiny, regular dip in a star's measured brightness as a planet passes directly in front of it from our viewing angle — the size of the dip reveals the planet's approximate size, and the interval between dips reveals its orbital period; this was Kepler's primary detection method and remains the most productive technique for finding exoplanets in bulk. The radial velocity (or "wobble") method instead measures tiny, periodic shifts in a star's light spectrum caused by the gravitational tug of an orbiting planet pulling the star itself slightly back and forth — larger planets orbiting closer to their star produce a more detectable wobble, which is part of why early exoplanet discoveries skewed heavily toward large, close-orbiting "hot Jupiters" before detection techniques improved enough to find smaller, more Earth-like worlds. The "habitable zone" (sometimes called the "Goldilocks zone") is the range of orbital distance from a star where a planet's surface temperature could plausibly allow liquid water to exist — not too hot (water boils/evaporates away) and not too cold (water stays permanently frozen) — considered a key, though not sole, factor in assessing a planet's potential to support life as we understand it. The James Webb Space Telescope (launched 2021) has significantly advanced this field by directly analyzing the atmospheric composition of some exoplanets (detecting specific gas signatures in starlight filtering through a planet's atmosphere during transit), a major step toward eventually identifying potential biosignatures — chemical signs that could indicate biological activity — on a distant world.`,
+    createdAt: Date.now(),
+  },
+  {
+    id: 'kb-astro-comets-vs-asteroids-meteors',
+    title: 'Comets vs. Asteroids vs. Meteors: What Actually Separates Them',
+    category: 'Astronomy',
+    keywords: [
+      'comet vs asteroid vs meteor', 'difference between meteor meteorite meteoroid', 'what is a comet made of',
+      'shooting star explained', 'halleys comet',
+    ],
+    content: `Asteroids are rocky (sometimes metallic) leftover bodies from the early solar system's formation, mostly concentrated in the asteroid belt between Mars and Jupiter, and generally lacking the ice content that defines a comet — they don't develop tails, since there's no volatile material to vaporize as they warm. Comets, by contrast, are icy bodies — often described as "dirty snowballs" of ice, dust, and rocky material — that mostly originate from much colder, more distant regions of the solar system (the Kuiper Belt and the far more distant Oort Cloud); when a comet's elongated orbit brings it close enough to the Sun, solar heat vaporizes some of its surface ice, releasing gas and dust that form the glowing coma (a temporary atmosphere around the comet's nucleus) and the characteristic tail — notably, a comet's tail always points away from the Sun regardless of the comet's direction of travel, since it's shaped by solar wind and radiation pressure rather than the comet's own motion. Halley's Comet, the most famous periodic comet, returns to the inner solar system roughly every 76 years and has been documented in recorded history for over two thousand years. The meteor/meteorite/meteoroid terminology describes the same object at different stages: a meteoroid is a small rocky or metallic fragment (often debris shed from asteroids or comets) traveling through space; when it enters Earth's atmosphere and burns up from friction with the air, producing the visible streak of light, it's called a meteor (colloquially, a "shooting star"); if any fragment survives the fiery descent and actually reaches the ground, that surviving piece is called a meteorite. Meteor showers happen when Earth's orbit regularly passes through a trail of debris left behind by a specific comet's previous passages — this is why major meteor showers (like the Perseids or Geminids) recur predictably around the same dates each year, as Earth crosses the same debris trail on the same point in its orbit annually.`,
+    createdAt: Date.now(),
+  },
+  {
+    id: 'kb-astro-space-telescopes',
+    title: 'Space Telescopes: Why We Put Telescopes in Orbit',
+    category: 'Astronomy',
+    keywords: [
+      'why put telescopes in space', 'hubble vs james webb', 'space telescope basics', 'infrared telescope',
+      'atmospheric distortion telescopes',
+    ],
+    content: `Ground-based telescopes, no matter how large or well-built, face a fundamental limitation: Earth's atmosphere blurs and distorts incoming light (the same effect that makes stars visibly "twinkle" to the naked eye) and completely blocks large portions of the electromagnetic spectrum — including most infrared, ultraviolet, and X-ray wavelengths — from ever reaching the ground at all. Space telescopes orbit above the atmosphere entirely, eliminating both problems: they capture sharper images without atmospheric blur, and they can observe wavelengths of light that never reach Earth's surface, revealing objects and phenomena ground-based telescopes simply cannot detect regardless of size or technology. The Hubble Space Telescope (launched 1990) observes primarily in visible and ultraviolet light and has produced some of astronomy's most iconic images (like the Hubble Deep Field, revealing thousands of previously unseen distant galaxies in what looked like an empty patch of sky) — famously, a flaw in Hubble's main mirror was discovered shortly after launch, requiring a dramatic 1993 space shuttle servicing mission to install corrective optics, after which it became one of the most scientifically productive instruments in the history of astronomy. The James Webb Space Telescope (launched December 2021, positioned roughly 1.5 million km from Earth at a gravitationally stable point called L2, far beyond Hubble's much closer orbit) observes primarily in infrared light, which lets it peer through obscuring dust clouds that block visible light (revealing star and planet formation happening inside them) and detect extremely distant, ancient galaxies whose light has been stretched into infrared wavelengths by the universe's ongoing expansion (a redshift effect) over billions of years of travel. Because infrared detection requires extreme cold to avoid the telescope's own heat overwhelming faint signals, Webb operates at temperatures around -230°C, maintained by a large multi-layer sunshield roughly the size of a tennis court that permanently blocks heat from the Sun, Earth, and Moon.`,
+    createdAt: Date.now(),
+  },
+  {
+    id: 'kb-astro-life-cycle-of-the-moon-formation',
+    title: "How the Moon Formed: The Giant-Impact Hypothesis",
+    category: 'Astronomy',
+    keywords: [
+      'how did the moon form', 'giant impact hypothesis', 'theia moon formation', 'origin of the moon',
+      'moon formation theory',
+    ],
+    content: `The leading scientific explanation for the Moon's origin is the giant-impact hypothesis: roughly 4.5 billion years ago, not long after Earth itself formed, a Mars-sized protoplanet (often given the informal name "Theia") is thought to have collided with the early Earth in a massive, glancing impact — the collision was violent enough to eject an enormous quantity of vaporized and molten debris from both bodies into orbit around Earth, which then gradually coalesced under its own gravity into the Moon over a relatively short astronomical timescale (potentially just decades to a few centuries, extremely fast by planetary formation standards). This hypothesis is well-supported by several independent lines of evidence: the Moon's overall density is notably lower than Earth's, consistent with it being made largely from Earth's outer mantle material rather than Earth's dense metallic core; Apollo mission moon rock samples show striking similarity in oxygen isotope ratios to Earth rocks, suggesting a shared origin rather than the Moon being an unrelated body simply captured by Earth's gravity later; and the Moon has a surprisingly small or possibly nonexistent iron core relative to its size, consistent with forming from material that had already separated from Theia and Earth's dense cores during the collision itself. Before the giant-impact hypothesis became the dominant scientific consensus (largely following analysis of Apollo program lunar samples), other theories were seriously considered, including the idea that the Moon formed independently elsewhere and was later gravitationally "captured" by Earth, or that it split directly off a rapidly spinning early Earth — both largely superseded by evidence better matching the giant-impact scenario. The Moon has been slowly drifting away from Earth ever since, at a measured rate of roughly 3.8 cm per year (confirmed through laser-reflecting instruments left on the lunar surface by Apollo astronauts), meaning it was significantly closer to Earth in the ancient past than it is today.`,
+    createdAt: Date.now(),
+  },
+  {
+    id: 'kb-astro-fermi-paradox',
+    title: 'The Fermi Paradox: If Aliens Exist, Where Is Everybody?',
+    category: 'Astronomy',
+    keywords: [
+      'fermi paradox explained', 'where are the aliens', 'drake equation', 'great filter theory',
+      'search for extraterrestrial life',
+    ],
+    content: `The Fermi Paradox, informally named after physicist Enrico Fermi's famous 1950 lunchtime question "where is everybody?", points out an apparent contradiction: given the sheer number of stars and potentially habitable planets in our galaxy alone (hundreds of billions of stars, with a significant fraction now thought to host planets), and given the vast amount of time (billions of years) life has had to potentially arise and spread, we should statistically expect at least some evidence of intelligent extraterrestrial civilizations by now — yet we've observed none, despite decades of dedicated search efforts. The Drake Equation (formulated in 1961 by astronomer Frank Drake) is a framework, not a strict prediction, for estimating the number of potentially detectable civilizations in our galaxy by multiplying together a chain of probability factors — the rate of star formation, the fraction of stars with planets, the fraction of those planets that could support life, the fraction where life actually develops intelligence, and so on — highlighting just how much genuine uncertainty exists in nearly every one of those factors, since we currently have direct data for essentially none of them beyond our own single example. Proposed explanations for the paradox span a wide range: intelligent life (or even just life at all) might be far rarer than assumed once every step of the chain is accounted for realistically; civilizations might reliably self-destruct or collapse before achieving detectable interstellar communication or travel (the "Great Filter" hypothesis, which raises the unsettling possibility that humanity's own filter might still be ahead of us rather than behind); interstellar distances and communication delays might simply make detection genuinely difficult even between civilizations that do exist; or advanced civilizations might exist but choose not to broadcast their presence, for reasons ranging from the mundane to the speculative. It's worth being clear that the Fermi Paradox is not evidence against extraterrestrial life existing at all — it's specifically a puzzle about the apparent absence of detectable, communicating, technologically advanced civilizations, which is a much narrower and stricter bar than the simple existence of life (including microbial or simple life) elsewhere in the universe, which many astrobiologists consider plausible or even likely.`,
+    createdAt: Date.now(),
+  },
+  {
+    id: 'kb-astro-sun-moon-size-comparison',
+    title: 'How Much Bigger Is the Sun Than the Moon? (And Why Solar Eclipses Work)',
+    category: 'Astronomy',
+    keywords: [
+      'how much bigger is the sun than the moon', 'sun vs moon size', 'sun moon size ratio', 'why does the moon look big',
+      'why do solar eclipses happen', 'sun 400 times bigger than moon', 'sun and moon same size in sky',
+    ],
+    content: `The Sun's diameter is about 1.39 million km, versus the Moon's roughly 3,474 km — the Sun is approximately **400 times wider** than the Moon (not to be confused with the separate, smaller fact that the Sun is about 109 times wider than Earth — a different comparison entirely, easy to mix up since both involve the Sun and a "109-ish" or "400-ish" multiple). What makes this genuinely remarkable is a coincidence of scale: the Sun also happens to be almost exactly 400 times FARTHER from Earth than the Moon is (about 150 million km vs. about 384,000 km). Because apparent size in the sky depends on both actual size and distance, these two 400x ratios very nearly cancel out — which is why the Sun and Moon appear almost exactly the same size in Earth's sky, despite one being vastly larger than the other. This near-perfect coincidence is also specifically why total solar eclipses look the way they do: when the Moon passes directly between Earth and the Sun, it's able to almost precisely cover the Sun's visible disk, revealing the faint outer corona around the edges — no other planet-moon pairing in the solar system is known to line up this precisely, making Earth's solar eclipses a genuine astronomical rarity rather than something that would happen just as dramatically anywhere with any moon. The Moon's orbit is also slightly elliptical, so the exact match varies slightly over time — during a "supermoon" the Moon is close enough to appear slightly larger than the Sun (resulting in a total eclipse with no visible ring), while at other points in its orbit it appears slightly smaller (resulting in an "annular" eclipse, a bright ring of sunlight visible around the Moon's silhouette).`,
+    createdAt: Date.now(),
+  },
+];

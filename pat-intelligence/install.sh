@@ -2,7 +2,8 @@
 # Pat Intelligence (PatOS 4.2): sets up this Mac to run Pat's model for the PatOS website. Run from the PatOS folder:
 #   sh pat-intelligence/install.sh [path to a llama.cpp build folder, e.g. ~/Downloads/llama-b12426]
 # What it does (everything goes in ~/Documents/Projects/PatIntelligence.nosync, nothing is installed system-wide):
-#   1. Node.js 22 (its own copy), to run pat-intelligence/server.js
+#   1. Node.js 22.18 or newer (its own copy), to run pat-intelligence/server.ts (TypeScript, run directly since 4.5), and
+#      esbuild (to bundle the human persona's conversation engine, personas/human/nexus) when the PatOS folder has none
 #   2. llama.cpp (the folder you give, or the latest macOS arm64 release)
 #   3. the models: Ministral 3 8B (Q4_K_M, 5.2 GB) and bge-m3 (0.6 GB), then pat-intelligence-v1 made from Ministral
 #   4. config.json: the PatOS server address and a new secret key (put the same key in Railway as PAT_AGENT_KEY)
@@ -15,13 +16,23 @@ RELAY="${PAT_RELAY:-https://realistic-production.up.railway.app}"
 mkdir -p "$H/models" "$H/llama"
 echo "Pat Intelligence → $H"
 
-# 1. Node.js
+# 1. Node.js (22.18 or newer: it runs TypeScript itself)
+if [ -x "$H/node/bin/node" ] && ! "$H/node/bin/node" -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=18)?0:1)'; then
+  echo "· Node.js is older than 22.18: replacing it"; rm -rf "$H/node"
+fi
 if [ ! -x "$H/node/bin/node" ]; then
   echo "· Node.js"
   V=$(curl -fsSL https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt | grep -oE "node-v22[0-9.]+-darwin-arm64.tar.gz" | head -1)
   curl -fsSL -o "$H/node.tgz" "https://nodejs.org/dist/latest-v22.x/$V"
   curl -fsSL https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt | grep " $V\$" | sed "s|$V|$H/node.tgz|" | shasum -a 256 -c -
   mkdir -p "$H/node" && tar xzf "$H/node.tgz" -C "$H/node" --strip-components 1 && rm "$H/node.tgz"
+fi
+
+# esbuild, for the human persona's engine (4.5): PatOS's own if it is installed, otherwise a copy here
+if [ ! -d "$REPO/node_modules/esbuild" ] && [ ! -d "$H/npm/node_modules/esbuild" ]; then
+  echo "· esbuild"
+  mkdir -p "$H/npm" && echo '{"private":true}' > "$H/npm/package.json"
+  PATH="$H/node/bin:$PATH" "$H/node/bin/npm" install --prefix "$H/npm" --no-audit --no-fund --silent esbuild@0.28.2
 fi
 
 # 2. llama.cpp
@@ -65,11 +76,11 @@ KEY=$(sed -n 's/.*"key": *"\([^"]*\)".*/\1/p' "$H/config.json")
 mkdir -p "$H/logs"
 cat > "$H/run.sh" <<RUN
 #!/bin/sh
-# Pat Intelligence: keeps pat-intelligence/server.js running (made by install.sh)
-pgrep -f "pat-intelligence/server.js" >/dev/null && exit 0
+# Pat Intelligence: keeps pat-intelligence/server.ts running (made by install.sh)
+pgrep -f "pat-intelligence/server.(js|ts)" >/dev/null && exit 0
 export PAT_HOME="$H"
 while true; do
-  "$H/node/bin/node" "$REPO/pat-intelligence/server.js" >> "$H/logs/pat-intelligence.log" 2>&1
+  "$H/node/bin/node" "$REPO/pat-intelligence/server.ts" >> "$H/logs/pat-intelligence.log" 2>&1
   sleep 5
 done
 RUN
@@ -82,7 +93,7 @@ if mkdir -p "$HOME/Library/LaunchAgents" 2>/dev/null && [ -w "$HOME/Library/Laun
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>ca.patos.pat-intelligence</string>
-  <key>ProgramArguments</key><array><string>$H/node/bin/node</string><string>$REPO/pat-intelligence/server.js</string></array>
+  <key>ProgramArguments</key><array><string>$H/node/bin/node</string><string>$REPO/pat-intelligence/server.ts</string></array>
   <key>EnvironmentVariables</key><dict><key>PAT_HOME</key><string>$H</string></dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>

@@ -1,0 +1,101 @@
+#!/usr/bin/env node
+/* Pat Intelligence (PatOS 4.2, TypeScript since 4.5): the service that runs Pat's model on this Mac, for the PatOS website.
+   - The model (pat-intelligence-v1, made from Ministral 3 8B; see model/) runs in llama.cpp's llama-server, on the Mac's GPU
+     (inference/). It is NOT loaded until someone talks to Pat, and it is unloaded after 60 seconds without a message
+     (idleSeconds; 0 or "keepLoaded" keeps it loaded). Loaded and answering, it takes about 6 GB in all, always under 8 GB.
+   - Two personas share that one model (personas/): the original Pat, PatOS's AI assistant (personas/assistant), and the human
+     persona (personas/human, 4.5), a person with his own identity, memories and emotions, kept on this Mac (<HOME>/persona).
+   - Knowledge questions also load bge-m3 (0.6 GB) for a moment, to find the right facts; unloaded the same way.
+   - Kind to the chip: one answer at a time, a length limit per kind of answer, 4 threads, at most 60 answers per 10 minutes.
+   - The website reaches it without opening anything on this Mac: this service connects OUT to the PatOS server on Railway and
+     waits for messages there (long polling), with a secret key (PAT_AGENT_KEY on Railway = "key" in config.json).
+   - For testing, it also answers on http://127.0.0.1:11435 (this Mac only): POST /v1/pat, GET /status.
+   No picture model, by design: Pat neither makes nor reads images.
+   Settings: ~/Documents/Projects/PatIntelligence.nosync/config.json (see install.sh). Logs never contain what people wrote.
+   Run with Node 22.18 or newer (it runs TypeScript directly): node pat-intelligence/server.ts */
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { HOME, config, log, wait, type Config } from './config.ts';
+import { createRuntime } from './inference/runtime.ts';
+import { stopLinuxModel } from './inference/linux-models.ts';
+import { startOllamaCompat } from './inference/ollama-compat.ts';
+import { createPersonas, personaOf, PERSONAS } from './personas/index.ts';
+import type { Emit, Job } from './personas/types.ts';
+
+export const VERSION = '1.1.0'; // (1.1: two personas, TypeScript)
+let CFG: Config = config();
+const rt = createRuntime(() => CFG);
+const personas = createPersonas(rt);
+
+/* ---------- one job at a time, never too many ---------- */
+interface Queued { job: Job; emit: Emit; resolve: () => void }
+const queue: Queued[] = []; let running = false; const recent: number[] = [];
+export function enqueue(job: Job, emit: Emit): Promise<void> {
+  return new Promise((resolve) => {
+    const now = Date.now(); while (recent.length && now - recent[0] > 600000) recent.shift();
+    if (job.forget) { queue.unshift({ job, emit, resolve }); pump(); return; } // (forgetting is quick, never refused)
+    if (!job.warm && !job.local && recent.length >= CFG.maxPer10Min) { /* (the Mac's own test API, used by the benchmark, isn't counted) */ emit({ type: 'error', error: 'busy' }); return resolve(); }
+    if (queue.length >= 8) { emit({ type: 'error', error: 'busy' }); return resolve(); }
+    // (already there; the human persona still reads its own instructions, so its first answer starts as fast as Pat's)
+    if (job.warm && (rt.chat.starting || (rt.chat.loaded && personaOf(job.ctx) !== 'human'))) { emit({ type: 'done', warm: true }); return resolve(); }
+    // a fine-tuning run is using this Mac's memory (train/TRAINING exists): the model isn't loaded, PatOS answers the classic way
+    if (!process.env.PAT_NO_RELAY && fs.existsSync(path.join(HOME, 'train', 'TRAINING'))) { /* (the benchmark's own copy is what's being tested) */ emit(job.warm ? { type: 'done', warm: true } : { type: 'error', error: 'busy' }); return resolve(); }
+    queue.push({ job, emit, resolve }); pump();
+  });
+}
+async function pump(): Promise<void> {
+  if (running) return; const it = queue.shift(); if (!it) return; running = true; if (!it.job.warm && !it.job.local && !it.job.forget) recent.push(Date.now());
+  try { await personas.answer(it.job, it.emit); } catch (e) { log('answer failed:', (e as Error).message); it.emit({ type: 'error', error: 'failed' }); }
+  finally { running = false; it.resolve(); void pump(); }
+}
+
+/* ---------- the website: waiting for messages on the PatOS server (no open port on this Mac) ---------- */
+async function agent(): Promise<void> {
+  let backoff = 2000;
+  for (;;) {
+    CFG = config();
+    if (!CFG.relay || !CFG.key) { await wait(30000); continue; }
+    try {
+      const r = await fetch(CFG.relay.replace(/\/+$/, '') + '/api/pat/agent/next', { headers: { Authorization: 'Bearer ' + CFG.key, 'X-Pat-Agent': VERSION }, signal: AbortSignal.timeout(40000) });
+      if (r.status === 204) { backoff = 2000; continue; }
+      if (r.status === 401 || r.status === 403) { log('the PatOS server refused the key (check PAT_AGENT_KEY on Railway and "key" in config.json)'); await wait(60000); continue; }
+      if (r.status === 503) { await wait(30000); continue; }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const job = await r.json() as Job; backoff = 2000;
+      handleRelayJob(job); // (the next message is waited for while this one is answered; answers still go one at a time)
+    } catch (e) { if ((e as Error).name !== 'TimeoutError') log('PatOS server not reachable:', (e as Error).message); await wait(backoff); backoff = Math.min(backoff * 2, 60000); }
+  }
+}
+function handleRelayJob(job: Job): void {
+  const out: unknown[] = []; let sending: Promise<unknown> = Promise.resolve(), flushT: NodeJS.Timeout | null = null, ended = false;
+  const post = (): Promise<unknown> => { const events = out.splice(0); if (!events.length) return sending; sending = sending.then(() => fetch(CFG.relay.replace(/\/+$/, '') + '/api/pat/agent/events', { method: 'POST', headers: { Authorization: 'Bearer ' + CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ job: job.id, events }), signal: AbortSignal.timeout(15000) }).catch(() => {})); return sending; };
+  const emit: Emit = (ev) => { if (ended) return; out.push(ev); if (ev.type === 'done' || ev.type === 'error') { ended = true; if (flushT) clearTimeout(flushT); void post(); } else if (!flushT) flushT = setTimeout(() => { flushT = null; void post(); }, 80); };
+  void enqueue(job, emit).then(() => { if (!ended) emit({ type: 'error', error: 'failed' }); });
+}
+
+/* ---------- on this Mac only: a test API ---------- */
+const server = http.createServer(async (req, res) => {
+  const ip = req.socket.remoteAddress || ''; if (!/^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(ip)) { res.writeHead(403); return res.end(); }
+  if (req.method === 'GET' && req.url === '/status') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ version: VERSION, model: rt.chat.name, personas: PERSONAS, human: personas.human.status(), lora: CFG.lora ? path.basename(CFG.lora) : null, chat: rt.chat.loaded, embed: rt.embed.loaded, queue: queue.length, running, relay: !!(CFG.relay && CFG.key) })); }
+  if (req.method === 'POST' && (req.url === '/v1/pat' || req.url === '/v1/forget')) {
+    let s = ''; req.on('data', (d: Buffer) => { s += d; if (s.length > 200000) req.destroy(); });
+    req.on('end', async () => {
+      let job: Job; try { job = JSON.parse(s); job.local = true; } catch { res.writeHead(400); return res.end(); }
+      if (req.url === '/v1/forget') job = { forget: { conversation: String((job.forget && job.forget.conversation) || (job.ctx && job.ctx.conversation) || '') }, ctx: job.ctx, local: true };
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
+      await enqueue(job, (ev) => res.write('data: ' + JSON.stringify(ev) + '\n\n')); res.end();
+    });
+    return;
+  }
+  res.writeHead(404); res.end();
+});
+
+if (import.meta.main) {
+  for (const f of [CFG.llama, CFG.model, CFG.embedModel]) if (!fs.existsSync(f)) { console.error('Missing: ' + f + '\nRun pat-intelligence/install.sh first.'); process.exit(1); }
+  server.listen(CFG.port, '127.0.0.1', () => log('Pat Intelligence ' + VERSION + ' · personas: ' + PERSONAS.join(', ') + ' · test API on http://127.0.0.1:' + CFG.port + ' · PatOS server: ' + (CFG.relay || '(not set)') + ' · ' + (CFG.keepLoaded || CFG.idleSeconds <= 0 ? 'kept loaded' : 'unloads after ' + CFG.idleSeconds + 's idle')));
+  startOllamaCompat(rt, CFG.port + 5); // (the human persona's Nexus engine talks to the model through this: inference/ollama-compat.ts)
+  if (!process.env.PAT_NO_RELAY) void agent();
+  if (CFG.keepLoaded || CFG.idleSeconds <= 0) rt.chat.ensure().catch((e: Error) => log('could not preload the model:', e.message)); // (kept loaded: ready before the first message)
+  const bye = (): void => { personas.human.flush(); rt.stop(); stopLinuxModel(); process.exit(0); }; process.on('SIGINT', bye); process.on('SIGTERM', bye);
+}

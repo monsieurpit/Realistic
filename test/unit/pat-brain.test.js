@@ -1,4 +1,4 @@
-/* Pat Intelligence's brain (pat-intelligence/brain.js, 4.2): which specialist answers, the language, never swearing, the
+/* Pat Intelligence's brain (pat-intelligence/personas/assistant/brain.ts, 4.2; TypeScript since 4.5): which specialist answers, the language, never swearing, the
    tools, the notes (facts, Québécois words), and the knowledge from Nexus (filtered: no Barça, no crude slang, no lore). */
 'use strict';
 const test = require('node:test');
@@ -6,7 +6,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
-const b = require('../../pat-intelligence/brain.js');
+const b = require('../../pat-intelligence/personas/assistant/brain.ts');
 
 test('the router picks one specialist per message, in English and in French', () => {
   const cases = { 'hey whats up': 'chat', 'salut ça va-tu': 'chat', 'what is 487 times 23': 'maths', 'combien font 12 fois 7': 'maths', 'write an email to my teacher': 'writing', 'traduis bonjour en espagnol': 'writing',

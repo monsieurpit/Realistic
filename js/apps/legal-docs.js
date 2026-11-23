@@ -2,7 +2,7 @@
    (copied word for word from their files in vendor/). Generated: edit the sources, not this file. Loaded only when the
    page opens (PatOS.lazyExports in js/legal.js). */
 PatOS.legalDocs = {
-"updated": "2026-11-14",
+"updated": "2026-11-22",
 "docs": {
 "notices": {
 "en": {
@@ -773,8 +773,12 @@ PatOS.legalDocs = {
 "Nothing: a message stays in memory until its answer is written and is not written to logs. Only if you turn on Share Pat Conversations (Settings › Privacy & Security) are your conversations with Pat sent in a separate report, to help train and improve Pat Intelligence’s model; see Analytics."
 ],
 [
+"Félix, the human persona (4.5, beta)",
+"In Settings › Pat Intelligence › Persona you can talk with Félix instead of Pat: a persona with an invented life, memories and feelings, played by the same model on the same computer. He does nothing in PatOS, and he swears now and then, like the young man he plays. Unlike Pat, he keeps what he takes from your conversations (what you told him, what he said about his own life, how he felt) on that computer, under an identifier made from your account (never your account, name or email itself), so he can remember it later. Starting a new conversation does not erase what he remembers, except what was said with the PatOS account’s “Speak as PatOS”, which stays in that conversation and is forgotten when it is deleted. To have what he remembers about you erased, contact the PatOS project. For prices, news, scores and the weather he uses web services (search engines, ESPN, Open-Meteo) with words from your message, never your name."
+],
+[
 "Answers can be wrong",
-"Answers are written by a computer program from patterns in text. They can be wrong, incomplete or out of date, and Pat Intelligence does not give professional advice: check anything that matters. Pat never swears, and a reply with a swear word is rewritten before you see it."
+"Answers are written by a computer program from patterns in text. They can be wrong, incomplete or out of date, and Pat Intelligence does not give professional advice: check anything that matters. Pat never swears, and a reply with a swear word is rewritten before you see it (Félix, the persona, may)."
 ]
 ]
 },
@@ -802,8 +806,12 @@ PatOS.legalDocs = {
 "Rien : un message reste en mémoire jusqu’à ce que sa réponse soit écrite et n’est pas inscrit dans des journaux. Seulement si vous activez Partager les conversations avec Pat (Réglages › Confidentialité et sécurité), vos conversations avec Pat sont envoyées dans un rapport à part, pour aider à entraîner et à améliorer le modèle de Pat Intelligence; voir Statistiques."
 ],
 [
+"Félix, le personnage humain (4.5, bêta)",
+"Dans Réglages › Pat Intelligence › Personnage, vous pouvez parler avec Félix au lieu de Pat : un personnage avec une vie, des souvenirs et des émotions inventés, joué par le même modèle sur le même ordinateur. Il ne fait rien dans PatOS, et il sacre de temps en temps, comme le jeune homme qu’il joue. Contrairement à Pat, il garde ce qu’il retient de vos conversations (ce que vous lui avez dit, ce qu’il a raconté de sa vie, ce qu’il a ressenti) sur cet ordinateur, sous un identifiant tiré de votre compte (jamais votre compte, votre nom ni votre courriel eux-mêmes), pour s’en souvenir plus tard. Commencer une nouvelle conversation n’efface pas ce dont il se souvient, sauf ce qui a été dit avec « Parler en tant que PatOS » du compte PatOS, qui reste dans cette conversation et est oublié quand elle est supprimée. Pour faire effacer ce dont il se souvient à votre sujet, communiquez avec le projet PatOS. Pour les prix, les nouvelles, les scores et la météo, il utilise des services Web (moteurs de recherche, ESPN, Open-Meteo) avec des mots de votre message, jamais votre nom."
+],
+[
 "Les réponses peuvent être fausses",
-"Les réponses sont écrites par un programme informatique à partir de régularités dans des textes. Elles peuvent être fausses, incomplètes ou dépassées, et Pat Intelligence ne donne pas de conseils professionnels : vérifiez ce qui compte. Pat ne sacre jamais, et une réponse avec un gros mot est réécrite avant que vous la voyiez."
+"Les réponses sont écrites par un programme informatique à partir de régularités dans des textes. Elles peuvent être fausses, incomplètes ou dépassées, et Pat Intelligence ne donne pas de conseils professionnels : vérifiez ce qui compte. Pat ne sacre jamais, et une réponse avec un gros mot est réécrite avant que vous la voyiez (Félix, le personnage, peut sacrer)."
 ]
 ]
 }

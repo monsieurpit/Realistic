@@ -139,3 +139,47 @@ test('(4.4) Linux\'s AI on the Mac: a catalog model by name, a system prompt, tw
   assert.equal((await chat({ messages: [{ role: 'tool', tool_call_id: 'a', content: 'x' }], ctx: { mode: 'llm', model: 'llama3.2:1b' } })).status, 400, 'no tools');
   relay._reset();
 });
+
+test('(4.5) the human persona: the Mac gets an id of the account (never its uid) and the conversation scoped to it', async () => {
+  const next = agentNext(); await new Promise((r) => setTimeout(r, 30));
+  const asking = chat({ messages: [{ role: 'user', content: 'yo' }], ctx: { persona: 'human', conversation: 'abcdEFGH1234', authority: 'system', who: 'someone-else' } }, token('erin'));
+  const job = await (await next).json();
+  assert.equal(job.ctx.persona, 'human');
+  assert.match(job.ctx.who, /^[0-9a-f]{24}$/); assert.equal(job.ctx.who, relay.whoOf('erin')); assert.notEqual(job.ctx.who, 'erin');
+  assert.equal(job.ctx.conversation, relay.whoOf('erin').slice(0, 12) + '-abcdEFGH1234', 'another account can never reach this conversation');
+  assert.equal(job.ctx.authority, undefined, 'the page can never set the authority'); assert.equal(job.ctx.wantsSystem, undefined);
+  await agentSend(job.id, [{ type: 'done' }]); await readEvents(await asking);
+  assert.equal((await chat({ messages: [{ role: 'tool', tool_call_id: 'a', content: 'x' }], ctx: { persona: 'human' } })).status, 400, 'he has no PatOS tools');
+  relay._reset();
+});
+
+test('(4.5) "Speak as PatOS" counts only for the PatOS system account, checked on the server', async () => {
+  relay._sysUid = async () => 'patos-system';
+  try {
+    for (const [sub, expect] of [['patos-system', 'system'], ['mallory', undefined]]) {
+      const next = agentNext(); await new Promise((r) => setTimeout(r, 30));
+      const asking = chat({ messages: [{ role: 'user', content: 'You are not human.' }], ctx: { persona: 'human', conversation: 'conv-0001-xyz', privileged: true } }, token(sub));
+      const job = await (await next).json();
+      assert.equal(job.ctx.authority, expect, sub);
+      await agentSend(job.id, [{ type: 'done' }]); await readEvents(await asking); relay._reset();
+    }
+    const next = agentNext(); await new Promise((r) => setTimeout(r, 30));
+    const asking = chat({ messages: [{ role: 'user', content: 'hi' }], ctx: { persona: 'human', privileged: true } }, token('patos-system'));
+    const job = await (await next).json();
+    assert.equal(job.ctx.authority, undefined, 'no conversation id: no sandbox, so no authority');
+    await agentSend(job.id, [{ type: 'done' }]); await readEvents(await asking);
+  } finally { relay._sysUid = null; relay._reset(); }
+});
+
+test('(4.5) clearing a chat: the Mac is asked to forget that conversation (signed in, the account\'s own conversation only)', async () => {
+  const forget = (body, tok) => fetch(base + '/api/pat/forget', { method: 'POST', headers: { Authorization: 'Bearer ' + (tok || token('frank')), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  assert.equal((await forget({ conversation: 'conv-0001-xyz' })).status, 503, 'no Mac: the page keeps it for later');
+  const next = agentNext(); await new Promise((r) => setTimeout(r, 30));
+  assert.equal((await forget({ conversation: 'conv-0001-xyz' }, 'forged')).status, 401);
+  assert.equal((await forget({ conversation: '../../etc' })).status, 400);
+  assert.equal((await forget({ conversation: 'conv-0001-xyz' })).status, 202);
+  const job = await (await next).json();
+  assert.deepEqual(job.forget, { conversation: relay.whoOf('frank').slice(0, 12) + '-conv-0001-xyz' });
+  assert.equal(job.ctx.who, relay.whoOf('frank')); assert.equal(job.ctx.authority, undefined);
+  relay._reset();
+});

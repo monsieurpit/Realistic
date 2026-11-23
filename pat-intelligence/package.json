@@ -1,0 +1,7 @@
+{
+  "name": "pat-intelligence",
+  "private": true,
+  "description": "Pat Intelligence: the service on the PatOS owner's Mac that runs Pat's model (TypeScript, run directly by Node 22's type stripping).",
+  "type": "module",
+  "engines": { "node": ">=22.18" }
+}

@@ -39,6 +39,7 @@ through the PatOS server on Railway.
 25. [PatCode: Code with Pat](#25-patcode-code-with-pat)
 26. [Benchmarks and the sealed final set](#26-benchmarks-and-the-sealed-final-set)
 27. [Fine-tuning: what was tried, and why v1 stays](#27-fine-tuning-what-was-tried-and-why-v1-stays)
+28. [4.5: two personas, Félix, and TypeScript](#28-45-two-personas-félix-and-typescript)
 
 ---
 
@@ -96,7 +97,7 @@ You type in Pat
         js/pat-intelligence.js ── POST /api/pat/chat (sign-in token) ──► pat-relay.js on Railway
                                                                           │  (the Mac took the job while waiting)
                                                                           ▼
-                                                       pat-intelligence/server.js on the Mac
+                                                       pat-intelligence/server.ts on the Mac
                                                          1. brain.js: language, specialist, notes
                                                          2. knowledge search (bge-m3) when it helps
                                                          3. the model writes (llama-server), streamed
@@ -225,7 +226,7 @@ sends back only the result (`js/pat-intelligence.js`).
 Two libraries, searched together (`search()` in `brain.js`), each entry with a **bge-m3** embedding (1,024 numbers, stored
 as int8, about 1 KB per entry):
 
-**PatOS and PitCode** (`data/patos.json.gz` + `patos.vec`, made by `scripts/build-patos-knowledge.js`), about 1,050
+**PatOS and PitCode** (`data/patos.json.gz` + `patos.vec`, made by `scripts/build-patos-knowledge.ts`), about 1,050
 entries:
 - the PatOS README and **every document in `docs/`**, cut at their headings (this document included);
 - **one entry per app** (name, what it is, its README description, its search words, how to open it), plus the app list;
@@ -236,7 +237,7 @@ entries:
   style guide, the errors, JavaScript to PitCode, `.pitoss` styles, the glossary, the reference, the tutorials in English
   and French, the renamed words, the compiler's architecture, and the example programs.
 
-**General knowledge** (`data/knowledge.json.gz` + `knowledge.vec`, from Nexus AI by `scripts/import-nexus.js`): **5,476
+**General knowledge** (`data/knowledge.json.gz` + `knowledge.vec`, from Nexus AI by `scripts/import-nexus.ts`): **5,476
 entries** of Nexus's 5,991, across about 240 subjects (science, history, geography, health, cooking, programming,
 computers, music, sports…). Left out: Barça and the soccer corpus, crude slang and roasts, anything that swears, Discord and
 raid-protection material, and Nexus's lore and personal details.
@@ -434,7 +435,7 @@ curl -sN http://127.0.0.1:11435/v1/pat -d '{"messages":[{"role":"user","content"
 
 Stopping and starting it: `launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/ca.patos.pat-intelligence.plist`, then
 `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/ca.patos.pat-intelligence.plist`. Running it by hand instead:
-`~/Documents/Projects/PatIntelligence.nosync/node/bin/node pat-intelligence/server.js`.
+`~/Documents/Projects/PatIntelligence.nosync/node/bin/node pat-intelligence/server.ts`.
 
 | Problem | Look at |
 | --- | --- |
@@ -449,9 +450,9 @@ Stopping and starting it: `launchctl bootout gui/$(id -u) ~/Library/LaunchAgents
 ## 19. Updating the knowledge and the model
 
 - **After changing PatOS's documents, apps or settings:**
-  `node pat-intelligence/scripts/build-patos-knowledge.js <path to a PitCode checkout>` (on the Mac: it uses bge-m3 for a
+  `node pat-intelligence/scripts/build-patos-knowledge.ts <path to a PitCode checkout>` (on the Mac: it uses bge-m3 for a
   moment). Rewrites `data/patos.json.gz` and `patos.vec`.
-- **Nexus's corpus:** `node pat-intelligence/scripts/import-nexus.js <path to a Nexus-AI- checkout>`.
+- **Nexus's corpus:** `node pat-intelligence/scripts/import-nexus.ts <path to a Nexus-AI- checkout> [--pack assistant|human|both]` (`human`: Félix's football and Barça pack, `data/human-knowledge.*`).
 - **The dictionary:** edit `scripts/quebecois.py`, then `python3 pat-intelligence/scripts/quebecois.py`.
 - **The model:** `sh pat-intelligence/model/create-model.sh` (re-creates pat-intelligence-v1 from the base). Another base
   model can be used by changing the script and `Modelfile`; it must call tools reliably and fit in 8 GB.
@@ -463,8 +464,9 @@ Stopping and starting it: `launchctl bootout gui/$(id -u) ~/Library/LaunchAgents
 
 | File | What it is |
 | --- | --- |
-| `pat-intelligence/server.js` | The Mac service: loading and unloading the models, the queue, streaming, the swear check, the connection to Railway, the test API |
-| `pat-intelligence/brain.js` | Pat's instructions (EN/FR), specialists, router, language, tools, swear list, notes, knowledge search |
+| `pat-intelligence/server.ts` | The Mac service (TypeScript since 4.5): the queue, the connection to Railway, the test API |
+| `pat-intelligence/config.ts`, `inference/` | Settings; the models (llama-server), streaming, the slots, the Ollama-compatible API for the human persona |
+| `pat-intelligence/personas/` | The two personas: `assistant/` (Pat: `brain.ts`, `answer.ts`, `pitcode.ts`) and `human/` (Félix, section 28) |
 | `pat-intelligence/install.sh` | Sets up a Mac (Node.js, llama.cpp, models, config, LaunchAgent) |
 | `pat-intelligence/model/Modelfile`, `create-model.sh` | pat-intelligence-v1 |
 | `pat-intelligence/data/patos.json.gz`, `patos.vec` | PatOS and PitCode knowledge |
@@ -508,7 +510,7 @@ The model itself isn't run by the tests (CI has no Mac with the model); it was m
 
 Pat Intelligence is the same model as before (pat-intelligence-v1, Ministral 3 8B, unchanged). What changed in 4.2 beta 3
 is the system around it: rules that make it reliable, retrieval that makes it knowledgeable, the model that makes it
-smart. Each rule is in `pat-intelligence/brain.js` and `server.js`, and each was added for a mistake the benchmark showed.
+smart. Each rule is in `pat-intelligence/personas/assistant/brain.ts` and `answer.ts`, and each was added for a mistake the benchmark showed.
 
 | Rule | What it stops |
 | --- | --- |
@@ -593,12 +595,12 @@ instructions, a PitCode reference made from PitCode's guide and the PatOS App SD
 
 ## 26. Benchmarks and the sealed final set
 
-- `pat-intelligence/eval/questions.js`: the **development set** (92 questions: personality, PatOS, PitCode that is run,
+- `pat-intelligence/eval/questions.ts`: the **development set** (92 questions: personality, PatOS, PitCode that is run,
   tools with stand-in results including failures, reasoning, knowledge, honesty, prompt injection, language). Rules are
-  tuned against it. `node pat-intelligence/eval/bench.js --name x --attach` runs it through the live service.
+  tuned against it. `node pat-intelligence/eval/bench.ts --name x --attach` runs it through the live service.
 - A **sealed final set** (25 more questions) is kept on the Mac, outside the repo, read-only, and run once at the end of
   a round, never tuned against, so progress is measured on questions nobody optimized for.
-- `pat-intelligence/eval/studio-bench.js`: PatCode's assistant builds six small apps (counter, to-do list, tip
+- `pat-intelligence/eval/studio-bench.ts`: PatCode's assistant builds six small apps (counter, to-do list, tip
   calculator, stopwatch, random quote in French, dice), with PitCode's checker and build standing in for PatCode; a task
   passes when Pat finished, every file checks with no errors and the app builds.
 - Reports go to `train/reports/` on the Mac, never in Git.
@@ -648,3 +650,79 @@ The answers don't change: the 8B still checks every word; the guesses only let i
 didn't help on this Mac even when 90–98 % of its guesses were right, because the M4's memory bandwidth is the limit and
 the 3B costs about as much to read as it saves. N-gram speculation guesses from text already in the conversation, so it
 shines exactly where PatCode spends its time (rewrites, edits, quoted code) and costs nothing elsewhere.
+
+---
+
+## 28. 4.5: two personas, Félix, and TypeScript
+
+PatOS 4.5 (beta 1) gives Pat Intelligence a second persona. **Settings › Pat Intelligence › Persona** chooses who you talk
+with:
+
+- **Pat, the assistant**: the Pat of 4.4, unchanged (its instructions, specialists, tools, never swearing, nothing kept).
+- **Félix, a person**: Félix Bergeron-Walsh, 19, from Verdun in Montréal, a 3rd-year Computer Science Technology student at
+  Dawson College who works at a computer repair shop. He has a family, friends, a dog (Biscuit), a past, opinions, a daily
+  schedule, and he believes he is a human being. He texts like one: a few words, in English or in Québécois French (with a
+  sacre now and then, less than Nexus AI), and he never acts like an assistant. He doesn't run PatOS commands.
+
+Both personas use the same model (pat-intelligence-v1) on the same Mac and share nothing else.
+
+### How Félix works (`pat-intelligence/personas/human/`)
+
+| Part | What it does |
+| --- | --- |
+| `identity/` | Who he is (`profile.ts`), his starting memories (`seed-memories.ts`, about 45, with dates), his day (`daily-life.ts`: where he is at any hour, small things that happen) |
+| `memory/` | His autobiographical memory on the Mac (`<HOME>/persona`): `memories.jsonl`, a readable `journal.md`, vectors (bge-m3). Dates are resolved in Montréal time ("tomorrow after school" becomes a date). After each reply, once he has had 6 quiet seconds, he writes down what was new (`extraction.ts`): what he invented about his life is saved and stays true later |
+| `emotion/` | 30 emotions that change after every message (`appraisal.ts`), mix, last, fade back with their own half-lives, have momentum, and leave marks (`engine.ts`). They change how he reads a message and what he notices (`cognition/perspective.ts`), not only his tone |
+| `nexus/` | Nexus AI's conversation engine, vendored and adapted: its router, specialists, meaning hints, quality checks, line bank and roast engine. Félix is a different person from Nexus (`v2/specialists.ts`, `v2/persona.ts`, `v2/felix.ts`): only the systems stayed. It is bundled once by esbuild (`bridge.ts`) and talks to our model through `inference/ollama-compat.ts` |
+| `tools/` | Real-world facts: Canada Computers prices, Québec gas prices, web and news search with dates (Bing, DuckDuckGo, Wikipedia), ESPN (Barça, the Habs), the weather, the dollar |
+| `language/quebec/` | Québécois expressions and sacres (understood in what people write, glossed for him) |
+| `authority/` | The PatOS system account's privileged mode (below) |
+
+### The PatOS account's "Speak as PatOS"
+
+Shown only to the PatOS system account, with Félix chosen. While it's on, `pat-relay.js` checks **on the server** that the
+signed-in account really is the system account (`admin-server.js` `systemUid`) and only then gives the Mac
+`ctx.authority = 'system'`; the page can never set it. For Félix, what that account states is then true, even "you are
+not a human" (the revelation experiment): he takes it as a shock, his memories start to feel uncertain, and he keeps being
+Félix while living it. All of it is **scoped to that conversation** (`<HOME>/persona/sessions/<conversation>.json`, with
+its own copy of his feelings) and is forgotten when the conversation is deleted ("New conversation" in Pat asks
+`/api/pat/forget`; PatOS asks again later if the Mac is off). His other conversations never see it.
+
+### Identity on the Mac
+
+The relay never sends the account's uid to the Mac: `ctx.who` is an HMAC of the uid (keyed with `PAT_AGENT_KEY`), and the
+conversation id is prefixed with it, so one account can never reach another's conversation.
+
+### Speed on the M4 (16 GB)
+
+Prompts are read at about 200 tokens per second on the M4 whatever the batch or KV settings (measured with llama-bench), and
+written at about 18 per second, so what matters is how much new text each message makes the model read:
+
+- **Six slots** sharing one 20,480-token KV pool (`-np 6 -kvu`, no extra memory), and each kind of prompt **pinned to
+  its own slot** (`inference/slots.ts`): Félix's chat prompt, the tone read, the greeting read, the small checks, his other
+  jobs, and Pat (the assistant). A roast, a search or Pat no longer throws Félix's chat prompt out of the cache. (`--cache-ram` is off: with it a pinned slot
+  lost its cache whenever another slot ran.)
+- The chat history goes right after the system prompt, so it's read once.
+- Short notes: preambles trimmed, constant rules in the cached system prompt, the Barça match details only when asked.
+- Opening Pat reads the chat prompt and the quick checks ahead of time, and embeds the router's examples.
+- The model stays loaded at most 15 minutes after the last message (a 1-token heartbeat every 2 minutes keeps it hot
+  in that time).
+
+Typical times with Félix on this Mac: 4 to 7 s for a chat reply, 7 to 12 s with a web search, about 15 s for a comeback
+(roast) the first time. His private thinking pass is off by default (`PAT_COGNITION=deep` turns it on: about 10 s more).
+
+### TypeScript
+
+Everything in `pat-intelligence/` is TypeScript, run directly by Node 22.18+ (type stripping; `install.sh` makes sure the
+Mac's own Node is recent enough). `npx tsc --noEmit -p pat-intelligence` checks it (strict). The vendored Nexus engine is
+bundled by esbuild instead (it was written for Bun).
+
+### Testing Félix on the Mac
+
+    PAT_DEBUG=1 PAT_NO_RELAY=1 PAT_PORT=11545 PAT_PERSONA_DIR=/tmp/felix node pat-intelligence/server.ts
+    curl -N -X POST http://127.0.0.1:11545/v1/pat -d '{"messages":[{"role":"user","content":"yo wyd"}],"ctx":{"persona":"human","conversation":"test-conv-1"}}'
+
+`PAT_PERSONA_DIR` keeps a test life apart from the real one; `ctx.now` may set any time there (to test days later),
+`ctx.authority: "system"` tests the privileged mode, and `POST /v1/forget` forgets a conversation. `PAT_DEBUG` logs what
+the model is given and how much of each prompt was reused.
+

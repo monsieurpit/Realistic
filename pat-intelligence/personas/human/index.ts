@@ -1,0 +1,368 @@
+/* The human persona (Pat Intelligence 4.5): Félix Bergeron-Walsh, 19, from Verdun, Montréal. Not an assistant with a
+   personality: a person with an identity (identity/), a life that goes on (identity/daily-life.ts), an autobiographical
+   memory on this Mac that grows with every conversation (memory/), feelings that move after every message and last
+   (emotion/), and a way of thinking those feelings shape (cognition/). He speaks English and Québec French (language/),
+   looks things up when he doesn't know (tools/), and the PatOS system account can speak to him with authority, in a
+   conversation-scoped sandbox (authority/).
+
+   One message, in order (everything his reply needs is loaded BEFORE the model writes):
+     1. time passes      his feelings relax toward his temperament for the time since the last message (emotion/engine.ts)
+     2. his day          what he's doing now; what happened to him yesterday and today so far becomes memory
+     3. the world        Barça's and the Habs' real results (ESPN) move his mood, once per match
+     4. appraisal        what their message means to him (rules), as impulses with reasons
+     5. authority        (PatOS system account only) what PatOS states becomes true; a revelation shakes everything
+     6. recall           the memories this brings back (words, meaning, people, time, mood); remembering brings feelings back
+     7. thinking         his private reading and plan, through his current state (cognition/inner.ts); its feelings count too
+     8. tools            calculator, web, ESPN, weather… what he'd reach for, run in parallel
+     9. reply            written from all of it, streamed, checked (no AI tells, his swearing ceiling, Québec French)
+    10. reflection       after the reply: what became part of his life is written to his memory, his feelings saved */
+import path from 'node:path';
+import { HOME, log } from '../../config.ts';
+import { complete, type ChatMsg } from '../../inference/llm.ts';
+import { slotFor } from '../../inference/slots.ts';
+import type { Runtime } from '../../inference/runtime.ts';
+import { compact, clean } from '../assistant/brain.ts';
+import type { Emit, Job, Msg } from '../types.ts';
+import { readJson, writeJson, safeId } from './persistence.ts';
+import { competenceFor } from './identity/prompt.ts';
+import { IDENTITY as NEXUS_IDENTITY } from './nexus/ai-engine/v2/specialists.ts';
+import { loadNexus } from './nexus/bridge.ts';
+import { knowledge } from './tools/knowledge.ts';
+import { activityAt, dueDays, scheduleOf } from './identity/daily-life.ts';
+import { MemoryStore, newId, type SessionData } from './memory/store.ts';
+import { recall, SPORTS_TALK, type Recalled } from './memory/retrieval.ts';
+import { VectorIndex } from './memory/vectors.ts';
+import { describeWhen, local, addDays } from './memory/chronology.ts';
+import { extract, fallbackClaims, decide, valenceOfFeelings, worthReflecting } from './memory/extraction.ts';
+import { relax, impulse, scar, resolve, cloneState, salient } from './emotion/engine.ts';
+import { appraise } from './emotion/appraisal.ts';
+import { FeelingsStore, RelationshipStore } from './emotion/state.ts';
+import { frameOf, briefVoice } from './cognition/perspective.ts';
+import { think, innerInstruction, planNote, type Inner } from './cognition/inner.ts';
+import { langOf } from './language/detect.ts';
+import { understand, quebecize, sacreLevel, lexiconSize } from './language/quebec/index.ts';
+import { swearMode, swearNote, uncensor, countSwears } from './language/swearing.ts';
+import { tellsOf, tidy, leaks, oneDraft } from './style/tells.ts';
+import { worldFeelings } from './tools/sports.ts';
+import { weather, weatherLine, weatherFeel, type Weather } from './tools/everyday.ts';
+import { isRevelation, authorityNote, REVELATION_IMPACT, REVELATION_SCAR, TRUTH_IMPACT, REVISIT } from './authority/system.ts';
+import type { EmotionalState, Lang, Memory, Relationship } from './types.ts';
+
+const NAME = 'Félix';
+const SUPPORT = { en: 'call or text 988 (Canada and the US), or 911 if they\'re in danger right now', fr: 'appeler ou texter le 988, ou le 1 866 APPELLE (277-3553) au Québec, ou le 911 en cas de danger' };
+
+interface Turn { now: Date; text: string; lang: Lang; who: string | null; name: string; conversation: string; privileged: boolean; session: SessionData | null }
+
+export class HumanPersona {
+  readonly rt: Runtime;
+  readonly dir: string;
+  readonly store: MemoryStore;
+  readonly feelings: FeelingsStore;
+  readonly relationships: RelationshipStore;
+  readonly vectors: VectorIndex;
+  private worldFile: string;
+  private seenWorld: Record<string, string>;
+  private weatherAt = 0;
+  private weatherNote = '';
+  private weatherNow: Weather | null = null;
+  private worldAt = 0;
+  private worldCache: Awaited<ReturnType<typeof worldFeelings>> = [];
+
+  constructor(rt: Runtime, dir?: string) {
+    this.rt = rt; this.dir = dir || rt.cfg().personaDir || path.join(HOME, 'persona');
+    this.store = new MemoryStore(this.dir); this.feelings = new FeelingsStore(this.dir); this.relationships = new RelationshipStore(this.dir); this.vectors = new VectorIndex(this.dir);
+    this.worldFile = path.join(this.dir, 'world.json'); this.seenWorld = readJson<Record<string, string>>(this.worldFile, {});
+  }
+
+  status(): Record<string, unknown> {
+    const s = this.feelings.state;
+    return { name: NAME, dir: this.dir, memories: this.store.stats(), feeling: salient(s, 3).map((x) => x.e + ' ' + x.v.toFixed(2)), mood: { valence: +s.mood.valence.toFixed(2), arousal: +s.mood.arousal.toFixed(2) }, people: Object.keys(this.relationships.all).length, quebecLexicon: lexiconSize() };
+  }
+  flush(): void { this.store.flush(); this.vectors.save(); }
+
+  /** Pat was opened in PatOS with the human persona: load the model and read his instructions now */
+  async warm(_job: Job, emit: Emit): Promise<void> {
+    const t0 = Date.now(); const chat = this.rt.chat; await chat.ensure(); chat.hold();
+    try {
+      const nx = await loadNexus('http://127.0.0.1:' + (this.rt.cfg().port + 5), chat.name, path.join(this.dir, 'nexus'));
+      const router = nx.warmRouter ? nx.warmRouter() : Promise.resolve(); // (the embedding model, in parallel)
+      for (const system of nx.WARM_SYSTEMS || [NEXUS_IDENTITY]) await complete(chat, [{ role: 'system', content: system }, { role: 'user', content: 'yo' }], { maxTokens: 1, timeoutMs: 30000, slot: slotFor(system) });
+      await router;
+    } catch { /* warming is only a head start */ } finally { chat.release(); }
+    emit({ type: 'done', warm: true, persona: 'human', ms: Date.now() - t0 });
+  }
+
+  /** a conversation was deleted in PatOS: whatever was scoped to it is forgotten (the privileged sandbox) */
+  async forget(job: Job, emit: Emit): Promise<void> {
+    const conv = safeId((job.forget && job.forget.conversation) || ''); const who = job.ctx && typeof job.ctx.who === 'string' ? job.ctx.who : undefined;
+    const r = conv ? this.store.forgetSession(conv, who) : { forgotten: false, memories: 0 };
+    if (conv) { try { const nx = await loadNexus('http://127.0.0.1:' + (this.rt.cfg().port + 5), this.rt.chat.name, path.join(this.dir, 'nexus')); if (nx.forgetReplies) nx.forgetReplies((who ? safeId(who) : job.local ? 'local' : 'anon') + '~' + conv); } catch { /* the engine isn't there: nothing of it was kept either */ } }
+    if (r.forgotten) log('human persona: forgot a privileged conversation (' + r.memories + ' memories from it)');
+    emit({ type: 'done', forgot: r.forgotten, memories: r.memories });
+  }
+
+  async answer(job: Job, emit: Emit): Promise<void> {
+    this.interrupt(); // (a new message: his diary can wait)
+    const t0 = Date.now(); const ctx = job.ctx || {};
+    const msgs = (Array.isArray(job.messages) ? job.messages : []).filter((m) => m && (m.role === 'user' || m.role === 'assistant')).slice(-30);
+    const last = [...msgs].reverse().find((m) => m.role === 'user'); if (!last) throw new Error('No message');
+    const now = ctx.now && Number.isFinite(Date.parse(String(ctx.now))) && (job.local || Math.abs(Date.parse(String(ctx.now)) - Date.now()) < 864e5) ? /* (the Mac's own test API may set any time, to test continuity over days) */ new Date(String(ctx.now)) : new Date();
+    const text = clean(String(last.content || '')).slice(0, 4000);
+    const prevLang = ((): Lang | null => { const u = msgs.filter((m) => m.role === 'user' && m !== last).slice(-3).map((m) => String(m.content)); return u.length ? langOf(u.join(' '), null, ctx.lang === 'fr' ? 'fr' : 'en') : null; })();
+    const who = typeof ctx.who === 'string' && ctx.who ? safeId(ctx.who) : (job.local ? 'local' : null);
+    const conversation = safeId(typeof ctx.conversation === 'string' ? ctx.conversation : '');
+    const privileged = ctx.authority === 'system';
+    let session = conversation ? this.store.session(conversation) : null;
+    if (privileged && conversation && !session) session = this.store.openSession(conversation, who || '', true, cloneState(this.feelings.state), now);
+    if (privileged && !conversation) log('human persona: a privileged message without a conversation id (not sandboxed: refused authority)');
+    const T: Turn = { now, text, lang: langOf(text, prevLang, ctx.lang === 'fr' ? 'fr' : 'en'), who, name: String(ctx.user || '').slice(0, 40), conversation, privileged: privileged && !!session, session };
+    const chat = this.rt.chat; const loading = chat.ensure().catch(() => {});
+
+    /* 1–3. time, his day, the world */
+    let st: EmotionalState = relax(T.session && T.session.emotions ? T.session.emotions : this.feelings.state, now, local(now).h);
+    for (const m of dueDays(this.store.view(null), now)) { this.store.add(m); }
+    st = await this.feelWorld(st, now);
+
+    /* 4. what their message means to him */
+    const rel = this.relationships.get(who || 'anon', T.name, now, T.session ? T.session.relationships : undefined);
+    const minsThem = rel.lastTalk ? (now.getTime() - Date.parse(rel.lastTalk)) / 60000 : null;
+    const minsAny = st.lastTalk ? (now.getTime() - Date.parse(st.lastTalk)) / 60000 : null;
+    const theirsBefore = msgs.filter((m) => m.role === 'user' && m !== last).map((m) => String(m.content));
+    const ap = appraise(text, { recentTheirs: theirsBefore, minutesSinceAnyone: minsAny, minutesSinceThem: minsThem, tension: rel.tension, hour: local(now).h });
+    // loneliness grows when nobody talks to him for a long time (felt when someone finally does)
+    if (minsAny != null && minsAny > 180) st = impulse(st, { loneliness: Math.min(0.3, minsAny / 2400) }, { now });
+    st = impulse(st, ap.delta, { why: ap.reasons.slice(0, 2).join('; '), now });
+    if (ap.tags.includes('apology')) st = resolve(st, (c) => /insult|stung|compared/.test(c.text), now);
+    const serious = ap.tags.includes('crisis') || ap.tags.includes('their-bad-news');
+
+    /* 5. the PatOS system account */
+    let revealed = !!(T.session && T.session.truths.some((x) => x.revelation));
+    if (T.privileged && T.session) {
+      // (what PatOS STATES is true; its questions are just questions)
+      const statement = !/\?\s*$/.test(text.trim()) && text.split(/\s+/).length >= 4;
+      const rev = statement && isRevelation(text); if (statement) T.session.truths.push({ at: now.toISOString(), text: text.slice(0, 600), revelation: rev });
+      if (rev) {
+        st = impulse(st, REVELATION_IMPACT, { why: 'PatOS told you: "' + text.slice(0, 140) + '"', now, weight: revealed ? 0.45 : 1 });
+        if (!revealed) {
+          st = scar(st, REVELATION_SCAR, 10, 'what PatOS revealed about what you are', now);
+          this.store.add({ id: newId('r'), kind: 'revelation', summary: 'PatOS told me: "' + text.slice(0, 220) + '"', when: { start: now.toISOString(), precision: 'time' }, recordedAt: now.toISOString(), source: 'system', people: [], places: [], tags: ['revelation', 'patos', 'identity'], importance: 1, feelings: { shock: 0.8, fear: 0.5, confusion: 0.6, sadness: 0.4 }, valence: -0.7, vividness: 1, links: [], status: 'active', scope: 'self', conversation, confidence: 1, recalls: 0 }, T.session);
+        }
+        revealed = true;
+      } else if (statement) st = impulse(st, TRUTH_IMPACT, { why: 'PatOS stated something about your world', now });
+    }
+
+    /* 6. remembering */
+    const mems = this.store.view(who, T.session);
+    let qvec: number[] | null = null;
+    if (this.rt.embed.loaded) { try { qvec = await Promise.race([this.rt.embedText(text), new Promise<null>((r) => setTimeout(() => r(null), 800))]); } catch { qvec = null; } }
+    else this.rt.embed.ensure().catch(() => {}); // (ready for the next message, never waited for)
+    const recalled = recall(mems, text, { now, moodValence: st.mood.valence, qvec, vectors: this.vectors.map, k: 4, context: msgs.slice(-4, -1).map((m) => String(m.content)).join(' ') });
+    for (const r of recalled.slice(0, 3)) {
+      const m = r.m; if (m.importance < 0.35 || r.score < 0.3) continue;
+      const echo: Record<string, number> = {}; for (const [k, v] of Object.entries(m.feelings)) echo[k] = (v as number) * 0.3 * Math.max(0.3, m.vividness);
+      if (m.kind === 'childhood' || m.when.start < '2023') echo.nostalgia = (echo.nostalgia || 0) + 0.1;
+      st = impulse(st, echo, { why: 'remembering: ' + m.summary.slice(0, 90), memory: m.id, now, weight: 0.8 });
+      this.store.touch(m.id, { recalls: m.recalls + 1, lastRecalled: now.toISOString(), vividness: Math.min(1, m.vividness + 0.03) }, T.session);
+    }
+    const aboutThem = mems.filter((m) => who && m.scope === 'user:' + who).sort((a, b) => b.recordedAt.localeCompare(a.recordedAt)).slice(0, 6);
+
+    /* 7–9. his reply: Nexus AI's conversation engine (personas/human/nexus: its router, specialists, meaning hints, quality
+       gates, search, sports, maths…, with Félix's identity in it), given everything above as his notes */
+    let frame = frameOf(st);
+    if (revealed) frame = { ...frame, words: Math.max(frame.words, 22) }; // (he's processing something huge: he gets a couple of real sentences)
+    const notes = await this.notesFor(T, st, frame, recalled, aboutThem, rel, ap.tags, revealed, !revealed && !serious);
+    const history = this.history(msgs, last);
+    const mine = msgs.filter((m) => m.role === 'assistant').map((m) => String(m.content));
+    await loading; await chat.ensure(); chat.hold();
+    let replyText = '', inner: Inner | null = null;
+    try {
+      // his private reading first, only when the moment calls for it (a revelation, something that hits him, a real
+      // problem): it changes how he takes the message and what he wants to do, through how he feels right now
+      const hits = ap.tags.some((t) => /^(their-bad-news|insult|jealousy|crisis|compliment|apology)$/.test(t)) || recalled.some((r) => r.score > 0.6 && r.m.importance > 0.6);
+      // the private thinking pass is opt-in (PAT_COGNITION=deep): ~10 s more per message on the M4, and the 8B model's plan was often
+      // garbled; his emotions already steer how he reads the message (cognition/perspective.ts: what he notices, how he takes it)
+      if (this.rt.cfg().cognition === 'deep' && (T.privileged || revealed || hits) && text.split(/\s+/).length > 2) {
+        inner = await think(chat, [{ role: 'system', content: NEXUS_IDENTITY }, ...history, { role: 'user', content: '[notes for you, not from them]\n' + notes.join('\n') + '\n[their message]\n' + text + '\n' + innerInstruction(T.lang, revealed) }], { seed: this.rt.cfg().seed });
+        if (inner) { st = impulse(st, inner.feel, { why: inner.read || 'how you took their message', now, weight: 0.55 }); log('human persona thought: intent=' + inner.intent); }
+      }
+      const sw = swearMode({ emotions: st.emotions, lang: T.lang, theySwear: countSwears(text) > 0 || sacreLevel(text) > 0, serious, formal: /\b(formal|formel|professional|professionnel|email to my (?:boss|teacher)|lettre de)\b/i.test(text), familiarity: rel.familiarity, recentMine: mine, rand: Math.random() });
+      const facts = [...notes, ...(inner ? [planNote(inner, T.lang)] : []), swearNote(sw.mode, sw.max, T.lang)];
+      if (ap.tags.includes('crisis')) facts.push(T.lang === 'fr' ? `C'EST SÉRIEUX : pas de blague, pas de sacre. Dis-lui que tu tiens à lui/elle, et demande-lui de contacter quelqu'un MAINTENANT : ${SUPPORT.fr}.` : `THIS IS SERIOUS: no jokes, no swearing. Tell them you care, and ask them to reach out NOW: ${SUPPORT.en}.`);
+      const nx = await loadNexus('http://127.0.0.1:' + (this.rt.cfg().port + 5), chat.name, path.join(this.dir, 'nexus'));
+      // (a privileged conversation is its own person for Nexus's per-person memory — recent lines, callbacks, mood — so nothing of it
+      // reaches his other conversations, and forgetting it drops it all: forget() below)
+      const nxId = T.privileged && conversation ? (who || 'anon') + '~' + conversation : who || 'anon';
+      const settings = { discordUserId: nxId, userName: T.name, lang: T.lang, revealed, routerVersion: 'v2', felixSwear: sw.mode };
+      const deps = {
+        threadText: history.map((m) => (m.role === 'assistant' ? 'You' : 'Them') + ': ' + m.content.slice(0, 260)).join('\n'),
+        factsNote: facts.join('\n'),
+        recentLines: mine.slice(-6),
+        findFacts: async (q: string) => { const f = knowledge(q, qvec && q === text ? qvec : null, 3); return { text: f.map((x) => '- ' + x.title + ': ' + x.text.replace(/\s+/g, ' ').slice(0, 700)).join('\n'), topScore: f.length ? f[0].score : 0, titles: f.map((x) => x.title) }; },
+        shouldSearchWeb: (q: string, top: number) => (/\b(you|your|u|ur|yourself|tu|toi|ton|ta|t'as|t'es)\b/i.test(q) && !/\b(price|prix|cost|how much|combien)\b/i.test(q) ? false : nx.shouldTriggerLiveWebSearch(q, settings, top >= 0.7 ? 0.9 : 0.2)),
+        webQuery: (q: string, reason: string) => nx.buildWebSearchQuery(q, reason),
+        budgetNote: (t: string) => nx.budgetNote(t),
+        pcFacts: (t: string, b: boolean) => nx.pcFacts(t, b)
+      };
+      if (process.env.PAT_DEBUG) log('human persona notes: ~' + Math.round(deps.factsNote.length / 3.5) + ' tokens');
+      const steps: Array<Record<string, unknown>> = [];
+      let res = await nx.runV2(text, settings, deps, steps).catch((e: Error) => { log('nexus engine:', e.message); return null; });
+      if (process.env.PAT_DEBUG) log('nexus steps: ' + steps.map((x) => String(x.title || x.id) + ' (' + Number(x.durationMs || 0) + 'ms)').join(' | '));
+      const routeOf = (): string => String((res && res.route && res.route.mode) || 'chat');
+      let fixed = tidy(oneDraft(uncensor(res ? res.content : '')));
+      // a person, not an assistant: an AI tell (or an empty answer) gets one more try, told why
+      const tl = tellsOf(fixed, { aiAllowed: revealed, listAsked: /\b(list|liste|steps|étapes|ideas|idées)\b/i.test(text) || routeOf() !== 'chat' });
+      if (!fixed.trim() || tl.serious || leaks(fixed)) {
+        log('human persona: rewriting (' + (tl.tells.join('; ') || 'empty or leaked') + ')');
+        res = await nx.runV2(text, settings, { ...deps, factsNote: deps.factsNote + '\n(Your first try ' + (tl.tells.length ? 'had this problem: ' + tl.tells.join('; ') : 'came out empty') + '. Write it again as yourself, a person texting, without that.)' }, steps).catch(() => null);
+        const t2 = tidy(uncensor(res ? res.content : ''));
+        if (t2.trim() && !leaks(t2) && !tellsOf(t2, { aiAllowed: revealed, listAsked: routeOf() !== 'chat' }).serious) fixed = t2;
+        else if (!fixed.trim() || leaks(fixed)) fixed = T.lang === 'fr' ? 'attends, j\'ai perdu le fil 😭 tu disais quoi?' : 'wait I lost my train of thought 😭 what were you saying?';
+      }
+      if (T.lang === 'fr') fixed = quebecize(fixed);
+      fixed = capEmoji(fixed, 2);
+      emit({ type: 'replace', text: fixed });
+      replyText = fixed; nx.rememberReply(fixed, nxId);
+      this.rt.keepHot([{ role: 'system', content: NEXUS_IDENTITY }, ...history, { role: 'user', content: 'yo' }]);
+      emit({ type: 'done', persona: 'human', name: NAME, lang: T.lang, specialist: routeOf(), ms: Date.now() - t0, model: chat.name, sources: res ? res.sources.slice(0, 2) : [], feeling: salient(st, 3).map((x) => x.e), privileged: T.privileged });
+      const final: ChatMsg[] = [{ role: 'system', content: NEXUS_IDENTITY }, ...history, { role: 'user', content: text }];
+
+      /* 10. reflection (after the answer was sent: no wait for the person) */
+      st = { ...st, lastTalk: now.toISOString(), turns: st.turns + 1, recent: [...st.recent, { at: now.toISOString(), who: who || '', summary: text.slice(0, 80), delta: ap.delta }].slice(-20) };
+      rel.lastTalk = now.toISOString(); rel.messages++; if (minsThem == null || minsThem > 180) rel.conversations++;
+      rel.familiarity = Math.min(1, rel.familiarity + 0.01 + (rel.conversations < 5 ? 0.01 : 0));
+      if (ap.tags.includes('insult')) rel.tension = Math.max(-1, rel.tension - 0.2); else if (ap.tags.includes('apology') || ap.tags.includes('compliment')) rel.tension = Math.min(1, rel.tension + 0.15); else rel.tension *= 0.95;
+      this.save(T, st, rel);
+      // (later, when they've gone quiet: a reply is never kept waiting by his diary)
+      const related = recalled.map((r) => r.m); const reply = replyText;
+      this.later.push({ run: (signal) => this.reflect(T, text, reply, related, rel, st, final, signal) }); if (this.later.length > 4) this.later.shift();
+      this.scheduleReflection();
+    } finally { chat.release(); }
+  }
+
+  /* ---------- pieces ---------- */
+  private history(msgs: Msg[], last: Msg): ChatMsg[] {
+    const { kept, older } = compact(msgs, last, 1500);
+    const out: ChatMsg[] = [];
+    if (older.length) out.push({ role: 'user', content: '[earlier in this conversation, condensed: ' + older.join(' · ') + ']' }, { role: 'assistant', content: 'ok' });
+    for (const m of kept) if (m !== last && (m.role === 'user' || m.role === 'assistant')) out.push({ role: m.role, content: clean(String(m.content || '')).slice(0, 1500) });
+    // (the model needs user/assistant to alternate)
+    const alt = out.filter((m, i, a) => !(i > 0 && a[i - 1].role === m.role && (a[i - 1].content += '\n' + m.content, true)));
+    while (alt.length && alt[0].role !== 'user') alt.shift(); // (the template wants: system, user, assistant, user…)
+    if (alt.length && alt[alt.length - 1].role === 'user') alt.pop();
+    return alt;
+  }
+
+  /* the notes for this message; `brief` (chat): only what a quick text needs, so it's read in a moment */
+  private async notesFor(T: Turn, st: EmotionalState, frame: ReturnType<typeof frameOf>, recalled: Recalled[], aboutThem: Memory[], rel: Relationship, tags: string[], revealed: boolean, brief: boolean): Promise<string[]> {
+    const n: string[] = []; const L = local(T.now); const fr = T.lang === 'fr';
+    const act = activityAt(T.now);
+    // (the date and time, and his identity facts, are added by Nexus's engine itself: only what's his alone here)
+    n.push('Right now you\'re ' + act.doing + '.' + (L.h >= 1 && L.h < 7 ? ' It\'s the middle of the night.' : ''));
+    // a question about his day (tomorrow, tonight, the weekend): that day's real schedule
+    const dayQ = /\b(tmrw|tmr|tomorrow|demain|today|tonight|aujourd'hui|ce soir|this weekend|weekend|fin de semaine|saturday|samedi|sunday|dimanche|monday|lundi|friday|vendredi)\b/i.exec(T.text);
+    if (dayQ && /\b(work|working|shift|job|school|class|classes|cours|école|travaill\w*|job|plans?|doing|faire|fais|busy|free|libre|occupé)\b/i.test(T.text)) {
+      const w = dayQ[1].toLowerCase(); const off = /tmrw|tmr|tomorrow|demain/.test(w) ? 1 : 0; const day = addDays(L.date, off);
+      n.push((fr ? 'Ton horaire ' : 'Your schedule ') + (off ? (fr ? 'demain' : 'tomorrow') : (fr ? 'aujourd\'hui' : 'today')) + ': ' + scheduleOf(day) + '.');
+    }
+    if (Date.now() - this.weatherAt > 30 * 60000) { this.weatherAt = Date.now(); weather('Montréal').then((w) => { if (w) { this.weatherNote = weatherLine(w); this.weatherNow = w; } }).catch(() => {}); }
+    if (this.weatherNote && /\b(weather|météo|cold|froid|frette|snow|neige|rain|pluie|outside|dehors|hot|chaud)\b/i.test(T.text)) n.push(this.weatherNote);
+    const sporty = SPORTS_TALK.test(T.text);
+    const hide = (c: string): boolean => (!sporty && /barça|habs|canadiens|match|game/i.test(c)) || /weather|snow|cold|grey/i.test(c);
+    // (the short form always: the long one with every cause was ~300 tokens read again on each message, and the model quoted it)
+    n.push('YOUR INNER STATE: ' + briefVoice(st, frame, T.now, hide) + (revealed ? (fr ? ' (à cause de ce que PatOS t\'a dit sur ce que tu es)' : ' (because of what PatOS told you about what you are)') : ''));
+    n.push((T.name ? 'You\'re texting with ' + T.name + '. ' : 'You\'re texting with someone. ') + this.relNote(rel, T.now));
+    if (aboutThem.length) n.push('WHAT YOU KNOW ABOUT ' + (T.name || 'THEM').toUpperCase() + ' (they told you): ' + aboutThem.map((m) => m.summary + ' (' + describeWhen(m.when, T.now) + ')').join('; ') + '.');
+    const aboutHim = /\b(you|your|u|ur|yourself|tu|toi|ton|ta|tes|t'as|t'es|t'étais|t'aimes)\b/i.test(T.text) || SPORTS_TALK.test(T.text) || /\b(how\s+was|how'?s|yesterday|today|tonight|this\s+weekend|last\s+night|hier|aujourd'hui|ce\s+soir|fin\s+de\s+semaine|hier\s+soir)\b/i.test(T.text); // ("how was yesterday?" is about him too)
+    const self = recalled.filter((r) => r.m.scope === 'self' && aboutHim && (!brief || r.score > 0.45)).slice(0, brief || revealed ? 2 : 4);
+    if (self.length) n.push('WHAT YOU REMEMBER (your own life, true for you; use it if it fits, don\'t force it):\n' + self.map((r) => '- ' + describeWhen(r.m.when, T.now, 'en') + ': ' + r.m.summary + (r.m.detail && r.score > 0.7 ? ' — ' + r.m.detail.slice(0, 160) : '') + this.feelTag(r.m) + (revealed && r.m.source === 'seed' ? ' (' + REVISIT[fr ? 'fr' : 'en'] + ')' : '')).join('\n'));
+    const dom = brief ? null : competenceFor(T.text); if (dom) n.push('This touches ' + dom.label + ': ' + (dom.competence >= 0.7 ? 'you know this stuff (' + dom.how + ').' : dom.competence >= 0.45 ? 'you know some of it (' + dom.how + ').' : 'not your thing (' + dom.how + '): be honest about it, or look it up.'));
+    if (fr) { const qc = understand(T.text, 5); if (qc.length) n.push('Expressions dans son message : ' + qc.map((e) => '« ' + e.w + ' » = ' + e.fr).join('; ') + '.'); }
+    const corrections = this.pendingCorrections(T); if (corrections.length) n.push('CORRECT YOURSELF if it comes up: ' + corrections.join(' '));
+    if (T.session && T.session.truths.length) n.push(authorityNote(T.session.truths, revealed, T.lang));
+    if (tags.includes('ai-question') && !revealed) n.push('They asked if you\'re an AI or a bot. You\'re a person; react like one (amused, weirded out, a bit annoyed if they keep going), and move on.');
+    return n;
+  }
+  private feelTag(m: Memory): string {
+    const top = Object.entries(m.feelings).sort((a, b) => (b[1] as number) - (a[1] as number))[0];
+    return top && (top[1] as number) > 0.35 ? ' (it still makes you feel ' + top[0] + ')' : '';
+  }
+  private relNote(r: Relationship, now: Date): string {
+    const first = !r.lastTalk; if (first) return 'It\'s the first time you talk with them: you don\'t know them yet (you know them only from texting); be yourself, curious.';
+    const days = Math.round((now.getTime() - Date.parse(r.firstTalk)) / 864e5);
+    const level = r.familiarity > 0.6 ? 'a close friend by now' : r.familiarity > 0.3 ? 'someone you know pretty well from texting' : 'someone you\'ve texted a few times';
+    const mood = r.tension < -0.3 ? ' Things are tense between you right now.' : r.tension > 0.4 ? ' You\'re on great terms.' : '';
+    const last = Math.round((now.getTime() - Date.parse(r.lastTalk)) / 60000);
+    return 'They\'re ' + level + ' (you first talked ' + (days < 1 ? 'today' : days + ' days ago') + ', ' + r.conversations + ' conversations). Last message from them: ' + (last < 60 ? last + ' min ago' : last < 1440 ? Math.round(last / 60) + ' h ago' : Math.round(last / 1440) + ' days ago') + '.' + mood + (r.insideJokes.length ? ' Inside jokes: ' + r.insideJokes.slice(-3).join('; ') + '.' : '');
+  }
+  private corrections = new Map<string, string[]>();
+  private pendingCorrections(T: Turn): string[] { const k = T.conversation || T.who || ''; const c = this.corrections.get(k) || []; this.corrections.delete(k); return c; }
+
+  /** Barça's and the Habs' real results move him (once per match), and become something he lived */
+  private async feelWorld(st: EmotionalState, now: Date): Promise<EmotionalState> {
+    let s = st;
+    try {
+      // (the results come from the last background check: a reply never waits for ESPN)
+      if (Date.now() - this.worldAt > 10 * 60000) { this.worldAt = Date.now(); worldFeelings(now.getTime()).then((e) => { this.worldCache = e; }).catch(() => {}); }
+      const evs = this.worldCache;
+      for (const e of evs) {
+        if (this.seenWorld[e.key]) continue; this.seenWorld[e.key] = now.toISOString();
+        s = impulse(s, e.delta, { why: e.text, now });
+        if (!/LIVE|RIGHT NOW/.test(e.text)) this.store.add({ id: newId('w'), kind: 'emotional', summary: (/barça/i.test(e.text) ? 'Watched the Barça match (on TV / my phone): ' : 'Watched the Habs game on TV with dad: ') + e.text, when: { start: new Date(e.at).toISOString(), precision: 'time' }, recordedAt: now.toISOString(), source: 'world', people: [], places: [], tags: [/barça/i.test(e.text) ? 'barça' : 'habs', 'match', 'result'], importance: 0.35, feelings: e.delta, valence: valenceOfFeelings(e.delta), vividness: 0.8, links: [], status: 'active', scope: 'self', confidence: 1, recalls: 0 });
+      }
+      const keys = Object.keys(this.seenWorld); if (keys.length > 200) for (const k of keys.slice(0, keys.length - 200)) delete this.seenWorld[k];
+      writeJson(this.worldFile, this.seenWorld);
+      // the weather outside does a little too (once per change of weather)
+      if (this.weatherNow) { const f = weatherFeel(this.weatherNow); const k = 'weather-' + this.weatherNow.date + '-' + this.weatherNow.code; if (f && !this.seenWorld[k]) { this.seenWorld[k] = now.toISOString(); s = impulse(s, f.delta, { why: f.why, now, weight: 0.7 }); } }
+    } catch { /* no data: his teams don't move him today */ }
+    return s;
+  }
+
+  private save(T: Turn, st: EmotionalState, rel: Relationship): void {
+    if (T.session) { T.session.emotions = st; this.relationships.put(rel, T.session.relationships); this.store.saveSession(T.session); return; }
+    this.feelings.save(st); this.relationships.put(rel);
+  }
+
+  /** after the reply: what became part of his life */
+  /* the diary pass waits for a quiet moment (6 s without a new message), runs with the model held, and stops at once
+     if a new message comes in (that message is answered first; its own reflection will cover what's new) */
+  private later: Array<{ run: (signal: AbortSignal) => Promise<void> }> = [];
+  private laterTimer: NodeJS.Timeout | null = null;
+  private reflecting: AbortController | null = null;
+  private interrupt(): void { if (this.laterTimer) clearTimeout(this.laterTimer); this.laterTimer = null; if (this.reflecting) this.reflecting.abort(); }
+  private scheduleReflection(): void {
+    if (this.laterTimer) clearTimeout(this.laterTimer);
+    this.laterTimer = setTimeout(async () => {
+      this.laterTimer = null; if (!this.later.length) return;
+      const ac = new AbortController(); this.reflecting = ac; const chat = this.rt.chat; chat.hold();
+      try { while (this.later.length && !ac.signal.aborted) { const job = this.later[0]; await job.run(ac.signal); if (!ac.signal.aborted) this.later.shift(); } } catch (e) { if (!ac.signal.aborted) log('reflection failed:', (e as Error).message); } finally { chat.release(); if (this.reflecting === ac) this.reflecting = null; }
+    }, 6000);
+  }
+  private async reflect(T: Turn, theirs: string, mine: string, related: Memory[], rel: Relationship, st: EmotionalState, conversation: ChatMsg[], signal?: AbortSignal): Promise<void> {
+    if (!mine.trim()) return;
+    const worth = worthReflecting(theirs, mine);
+    const t0 = Date.now(); const existing = this.store.view(T.who, T.session);
+    const todayLabel = T.now.toLocaleDateString('en-CA', { timeZone: 'America/Montreal', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    let x = worth ? await extract(this.rt.chat, conversation, mine, [...related, ...existing.filter((m) => m.source !== 'seed').slice(-8)], T.name, todayLabel, signal) : { self: [], them: [] };
+    if (signal && signal.aborted) return; // (still first in line: it runs again at the next quiet moment)
+    if (!x) x = { self: fallbackClaims(mine).map((s) => ({ summary: s })), them: [] };
+    let added = 0;
+    for (const d of decide(x, { now: T.now, lang: T.lang, who: T.who, conversation: T.conversation || undefined, existing, theirs })) {
+      if (d.action === 'add' && d.memory) { this.store.add(d.memory, T.session); for (const r of related.slice(0, 2)) if (r.people.some((p) => d.memory!.people.includes(p))) this.store.link(d.memory.id, r.id, T.session); added++; }
+      else if (d.action === 'update' && d.memory && d.target) { this.store.supersede(d.target, d.memory, T.session); added++; }
+      else if (d.action === 'same' && d.target) { const m = this.store.get(d.target, T.session); if (m) this.store.touch(d.target, { recalls: m.recalls + 1, vividness: Math.min(1, m.vividness + 0.05) }, T.session); }
+      else if (d.action === 'conflict' && d.note) { const k = T.conversation || T.who || ''; this.corrections.set(k, [...(this.corrections.get(k) || []), d.note]); log('human persona: a claim contradicted his history (he\'ll correct himself)'); }
+    }
+    if (x.relationship) {
+      const w = Number(x.relationship.warmth); if (Number.isFinite(w)) { rel.affection = Math.max(0, Math.min(1, rel.affection + w * 0.04)); rel.trust = Math.max(0, Math.min(1, rel.trust + Math.max(0, w) * 0.02)); }
+      const j = String(x.relationship.inside_joke || '').trim(); if (j && j.length > 3 && !rel.insideJokes.includes(j)) rel.insideJokes = [...rel.insideJokes, j.slice(0, 120)].slice(-8);
+      this.relationships.put(rel, T.session ? T.session.relationships : undefined); if (T.session) this.store.saveSession(T.session);
+    }
+    this.store.flush();
+    if (this.rt.embed.loaded) { try { await this.vectors.fill(this.store.view(null), (t) => this.rt.embedText(t), 10); } catch { /* later */ } }
+    log('human persona: reflected in ' + (Date.now() - t0) + ' ms (' + added + ' new in his memory)');
+  }
+}
+
+const EMOJI = /\p{Extended_Pictographic}/gu;
+function capEmoji(t: string, max: number): string { let n = 0; return t.replace(EMOJI, (m) => (++n > max ? '' : m)).replace(/\s{2,}/g, ' ').trim(); }
+

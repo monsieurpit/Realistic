@@ -1,4 +1,4 @@
-/* Pat Intelligence's relay on the PatOS server (PatOS 4.2). Pat's model runs on the owner's Mac (pat-intelligence/server.js),
+/* Pat Intelligence's relay on the PatOS server (PatOS 4.2). Pat's model runs on the owner's Mac (pat-intelligence/server.ts),
    which has no open port: it connects OUT to here and waits for messages (long polling). This file passes each message
    from a PatOS user to that Mac, and streams the answer back.
 
@@ -16,6 +16,16 @@
      GET  /api/pat/agent/next        Authorization: Bearer <PAT_AGENT_KEY>         -> a job, or 204 after ~25 s
      POST /api/pat/agent/events      Authorization: Bearer <PAT_AGENT_KEY>         body { job, events }
      GET  /api/pat/resume?job=&from= Authorization: Bearer <Firebase ID token>     -> text/event-stream (4.4, below)
+     POST /api/pat/forget            Authorization: Bearer <Firebase ID token>     body { conversation } -> 202 (4.5, below)
+
+   (4.5) Two personas: ctx.persona 'human' asks for the human persona (Settings › Pat Intelligence › Persona); anything else
+   is the original Pat. For the human persona the page also sends a conversation id (random, made by the page; a new one
+   when the chat is cleared). Here, the Mac is given instead of the account's uid an id of its own (ctx.who, an HMAC of the
+   uid with PAT_AGENT_KEY: the same person always, never the uid), and the conversation id is prefixed with it, so nobody
+   can reach another account's conversation. "Speak as PatOS" (ctx.privileged, the system account's switch in Settings) is
+   checked HERE: only when the signed-in account IS the PatOS system account (admin-server.js systemUid) does the Mac get
+   ctx.authority = 'system'; the page can never set it. When the chat is cleared, the page asks /api/pat/forget, and the
+   Mac forgets what was scoped to that conversation (its privileged sandbox).
 
    (4.4) An answer survives the asker going offline: the stream starts with { type: 'job', id }, and every event of the answer
    is also kept with the job. If the page's connection drops, the job is NOT cancelled: the Mac finishes it, and the answer
@@ -49,6 +59,19 @@ function emit(job, ev) {
 }
 const online = () => !!AGENT_KEY() && Date.now() - agentSeen < 45000;
 
+/* ---------- (4.5) the human persona: who is asking, without the uid; conversations per account ---------- */
+const convId = (v) => (/^[A-Za-z0-9_-]{8,64}$/.test(String(v || '')) ? String(v) : '');
+const whoOf = (uid) => crypto.createHmac('sha256', AGENT_KEY() || 'pat').update('pat-who:' + uid).digest('hex').slice(0, 24);
+// the human persona's ctx, after the sign-in check: ctx.who, the conversation scoped to the account, and the system authority
+// only for the PatOS system account (checked with its own token, like the release)
+async function vouch(ctx, uid, token, sysUid) {
+  if (ctx.persona !== 'human') return ctx;
+  const who = whoOf(uid); ctx.who = who; ctx.conversation = ctx.conversation ? who.slice(0, 12) + '-' + ctx.conversation : '';
+  const wants = ctx.wantsSystem; delete ctx.wantsSystem;
+  if (wants && ctx.conversation) { let sys = ''; try { sys = await (sysUid || admin.systemUid)(token); } catch (e) {} if (sys && sys === uid) ctx.authority = 'system'; }
+  return ctx;
+}
+
 /* ---------- limits ---------- */
 const hits = new Map(); // key -> [times]
 function over(key, n, ms) { const now = Date.now(); const l = (hits.get(key) || []).filter((t) => now - t < ms); l.push(now); hits.set(key, l); if (hits.size > 20000) hits.clear(); return l.length > n; }
@@ -67,6 +90,11 @@ function clean(j) {
   }
   const c = j.ctx || {};
   const ctx = { lang: c.lang === 'fr' ? 'fr' : 'en', user: String(c.user || '').slice(0, 40), now: String(c.now || '').slice(0, 40), tz: String(c.tz || '').slice(0, 60), device: String(c.device || '').slice(0, 40), length: c.length === 'detailed' ? 'detailed' : 'short' };
+  // (4.5) the human persona: a conversation id from the page; who is asking and with what authority are added after the sign-in check
+  if (c.persona === 'human' && c.mode !== 'studio' && c.mode !== 'llm') {
+    if (messages.some((m) => m.role === 'tool' || m.tool_calls)) return null; // (he has no PatOS tools)
+    ctx.persona = 'human'; ctx.conversation = convId(c.conversation); if (c.privileged === true) ctx.wantsSystem = true;
+  }
   if (studio) {
     // PatCode: the project's outline only (names, sizes, permissions); files themselves come through its tools
     const p = c.project || {};
@@ -93,6 +121,7 @@ function give() {
     const w = waiting.shift(); clearTimeout(w.timer); if (w.res.writableEnded) continue;
     const job = queue.shift(); if (!jobs.has(job.id)) continue; jobs.get(job.id).taken = true;
     if (job.warm) { jobs.delete(job.id); clearTimeout(job.timer); send(w.res, 200, { id: job.id, warm: true, ctx: job.ctx }); continue; }
+    if (job.forget) { jobs.delete(job.id); clearTimeout(job.timer); send(w.res, 200, { id: job.id, forget: job.forget, ctx: job.ctx }); continue; } // (4.5)
     send(w.res, 200, { id: job.id, messages: job.messages, ctx: job.ctx });
   }
 }
@@ -142,9 +171,9 @@ async function handle(req, res, url) {
       if (over('ip:' + ipOf(req), 30, 60000)) return send(res, 429, { error: 'busy' });
       if (!online()) return send(res, 503, { error: 'offline' });
       let claims; try { claims = await admin.verifyIdToken(bearer(req)); } catch (e) { return send(res, 401, { error: 'signin' }); }
-      let lang = 'en'; try { lang = JSON.parse(await body(req, 200)).lang === 'fr' ? 'fr' : 'en'; } catch (e) {}
+      let lang = 'en', persona; try { const w = JSON.parse(await body(req, 200)); lang = w.lang === 'fr' ? 'fr' : 'en'; if (w.persona === 'human') persona = 'human'; } catch (e) {}
       if (over('w:' + claims.sub, 2, 60000) || queue.some((q) => q.warm)) return send(res, 202, { ok: true }); // (one is enough)
-      const job = { id: crypto.randomBytes(12).toString('hex'), res: null, warm: true, done: false, taken: false, ctx: { lang } };
+      const job = { id: crypto.randomBytes(12).toString('hex'), res: null, warm: true, done: false, taken: false, ctx: persona ? { lang, persona } : { lang } };
       job.timer = setTimeout(() => { jobs.delete(job.id); const i = queue.indexOf(job); if (i >= 0) queue.splice(i, 1); }, 20000);
       jobs.set(job.id, job); queue.push(job); give();
       return send(res, 202, { ok: true });
@@ -161,6 +190,7 @@ async function handle(req, res, url) {
       let j; try { const raw = await body(req, 64000); const parsed = JSON.parse(raw); if (raw.length > 24000 && !(parsed && parsed.ctx && parsed.ctx.mode === 'studio')) throw Object.assign(new Error('big'), { status: 413 }); j = clean(parsed); } /* (64 KB for PatCode's files, 24 KB otherwise) */ catch (e) { return send(res, e.status === 413 ? 413 : 400, { error: 'Bad request' }); }
       if (!j) return send(res, 400, { error: 'Bad request' });
       if (queue.length >= 20) return send(res, 429, { error: 'busy' });
+      await vouch(j.ctx, uid, token, module.exports._sysUid);
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', Connection: 'keep-alive' });
       res.write(': pat\n\n');
       const job = { id: crypto.randomBytes(12).toString('hex'), res, done: false, taken: false, messages: j.messages, ctx: j.ctx, uid, log: [], logBytes: 0 };
@@ -173,6 +203,21 @@ async function handle(req, res, url) {
       req.on('close', () => { if (job.res === res) job.res = null; });
       give();
       return;
+    }
+
+    /* ---------- (4.5) a human-persona chat was cleared: the Mac forgets what was scoped to that conversation ---------- */
+    if (p === '/api/pat/forget' && req.method === 'POST') {
+      if (over('ip:' + ipOf(req), 30, 60000)) return send(res, 429, { error: 'busy' });
+      if (!online()) return send(res, 503, { error: 'offline' }); // (the page keeps it and asks again later)
+      const token = bearer(req); let claims; try { claims = await admin.verifyIdToken(token); } catch (e) { return send(res, 401, { error: 'signin' }); }
+      let conv = ''; try { conv = convId(JSON.parse(await body(req, 400)).conversation); } catch (e) {}
+      if (!conv) return send(res, 400, { error: 'Bad request' });
+      if (over('f:' + claims.sub, 20, 60000)) return send(res, 429, { error: 'busy' });
+      const ctx = await vouch({ persona: 'human', conversation: conv }, claims.sub, token, () => Promise.resolve(''));
+      const job = { id: crypto.randomBytes(12).toString('hex'), res: null, forget: { conversation: ctx.conversation }, done: false, taken: false, ctx };
+      job.timer = setTimeout(() => { jobs.delete(job.id); const i = queue.indexOf(job); if (i >= 0) queue.splice(i, 1); }, 60000);
+      jobs.set(job.id, job); queue.push(job); give();
+      return send(res, 202, { ok: true });
     }
 
     /* ---------- (4.4) a page back online, for the rest of its answer ---------- */
@@ -194,4 +239,4 @@ async function handle(req, res, url) {
   } catch (e) { if (!res.headersSent) send(res, e.status || 500, { error: 'Server error' }); }
 }
 
-module.exports = { handle, _state: () => ({ queue: queue.length, waiting: waiting.length, jobs: jobs.size, online: online() }), _reset: () => { agentSeen = 0; queue.length = 0; waiting.length = 0; jobs.clear(); kept.clear(); hits.clear(); } };
+module.exports = { handle, whoOf, _sysUid: null, _state: () => ({ queue: queue.length, waiting: waiting.length, jobs: jobs.size, online: online() }), _reset: () => { agentSeen = 0; queue.length = 0; waiting.length = 0; jobs.clear(); kept.clear(); hits.clear(); } };

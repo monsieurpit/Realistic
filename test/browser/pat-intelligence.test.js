@@ -71,3 +71,67 @@ test('Pat Intelligence off, or its computer offline: Pat answers the classic way
   assert.equal(asked, 0, 'offline: nothing is sent'); assert.ok(await page.evaluate(() => document.querySelectorAll('.pat3-pat').length >= 1), 'Pat still answers');
   assert.deepEqual(errors.filter((e) => !/Failed to load|status of/.test(e)), []); await page.close();
 });
+
+test('(4.5) Félix: every message goes to the human persona with its conversation; a new conversation forgets the old one', { skip: skipNoBrowser }, async () => {
+  const page = await b.newPage({ viewport: { width: 1280, height: 800 } }); const errors = await boot(page, srv.base, { fresh: true });
+  const sent = [], forgot = [];
+  await page.route('**/api/pat/status', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"online":true}' }));
+  await page.route('**/api/pat/warm', (r) => r.fulfill({ status: 202, contentType: 'application/json', body: '{"ok":true}' }));
+  await page.route('**/api/pat/forget', (r) => { forgot.push(JSON.parse(r.request().postData())); return r.fulfill({ status: 202, contentType: 'application/json', body: '{"ok":true}' }); });
+  await page.route('**/api/pat/chat', async (r) => {
+    const body = JSON.parse(r.request().postData()); sent.push(body);
+    await r.fulfill({ status: 200, contentType: 'text/event-stream', body: [{ type: 'delta', text: 'yo, rocket league w jay' }, { type: 'done', persona: 'human' }].map((e) => 'data: ' + JSON.stringify(e) + '\n\n').join('') });
+  });
+  await page.evaluate(() => {
+    PatOS.setSetting('patAIApproved', true); PatOS.setSetting('patIntelligence', true); PatOS.setSetting('patPersona', 'human'); PatOS.setSetting('patAsPatOS', true);
+    // a signed-in account (not the PatOS system account), stood in for
+    PatOS.account.signedIn = () => true; PatOS.account.info = () => ({ uid: 'test-uid', username: 'tester' }); PatOS.account.isSystem = () => false;
+    PatOS.account.cloud = async () => ({ currentToken: async () => 'test-token', spacesListen: () => () => {}, invitesListen: () => () => {} });
+    PatOS.store.set('chatLog', [{ from: 'me', text: 'open notes', t: Date.now() }, { from: 'pat', text: 'Opening Notes.', t: Date.now() }]);
+    PatOS.pat.open();
+  });
+  await page.waitForFunction(() => PatOS.patAI && PatOS.patAI.online(), null, { timeout: 10000 });
+  assert.match(await page.textContent('.pat3-title b'), /Félix/);
+  assert.doesNotMatch(await page.textContent('.pat3-list'), /Opening Notes/, 'Pat’s conversation is not his');
+  await page.fill('.pat3-in', 'open notes'); await page.press('.pat3-in', 'Enter'); // (a PatOS command: for Félix it's just a message)
+  await page.waitForFunction(() => /rocket league/.test(document.querySelector('.pat3-list').textContent), null, { timeout: 10000 });
+  assert.equal(sent.length, 1); assert.equal(sent[0].ctx.persona, 'human');
+  const conv = sent[0].ctx.conversation; assert.match(conv, /^[A-Za-z0-9]{12}$/);
+  assert.equal(sent[0].ctx.privileged, undefined, '"Speak as PatOS" only for the PatOS system account');
+  assert.equal(await page.evaluate(() => PatOS.wm.isRunning('notes')), false, 'he doesn’t run PatOS commands');
+  // a new conversation: the old one is forgotten on the Mac, and the next message has a new id
+  await page.evaluate(() => PatOS.pat.open()); await page.click('.pat3-hb[aria-label="New conversation"]'); await page.click('.dlg-layer button.primary, .dlg-layer .btn-primary, .dlg-layer button:last-child');
+  await page.waitForFunction(() => !document.querySelector('.pat3-list .pat3-me'), null, { timeout: 5000 });
+  await page.waitForFunction(() => true); for (let i = 0; i < 20 && !forgot.length; i++) await page.waitForTimeout(100);
+  assert.deepEqual(forgot, [{ conversation: conv }]);
+  await page.fill('.pat3-in', 'yo'); await page.press('.pat3-in', 'Enter');
+  await page.waitForFunction(() => document.querySelectorAll('.pat3-list .pat3-ai').length === 1, null, { timeout: 10000 });
+  assert.notEqual(sent[1].ctx.conversation, conv);
+  assert.deepEqual(errors, []); await page.close();
+});
+
+test('(4.5) the PatOS system account: Speak as PatOS is offered with Félix, and asked for in each message (the server decides)', { skip: skipNoBrowser }, async () => {
+  const page = await b.newPage({ viewport: { width: 1280, height: 800 } }); const errors = await boot(page, srv.base, { fresh: true });
+  const sent = [];
+  await page.route('**/api/pat/status', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"online":true}' }));
+  await page.route('**/api/pat/warm', (r) => r.fulfill({ status: 202, contentType: 'application/json', body: '{"ok":true}' }));
+  await page.route('**/api/pat/chat', async (r) => { sent.push(JSON.parse(r.request().postData())); await r.fulfill({ status: 200, contentType: 'text/event-stream', body: 'data: {"type":"delta","text":"wait what"}\n\ndata: {"type":"done"}\n\n' }); });
+  await page.evaluate(() => {
+    PatOS.setSetting('patAIApproved', true); PatOS.setSetting('patIntelligence', true); PatOS.setSetting('patPersona', 'assistant');
+    PatOS.account.signedIn = () => true; PatOS.account.info = () => ({ uid: 'sys-uid', username: 'patos' }); PatOS.account.isSystem = () => true;
+    PatOS.account.cloud = async () => ({ currentToken: async () => 'test-token', spacesListen: () => () => {}, invitesListen: () => () => {} });
+    PatOS.launch('settings', { pane: 'patai' });
+  });
+  await page.waitForSelector('select[aria-label="patPersona"]');
+  assert.doesNotMatch(await page.textContent('.st-main'), /Speak as PatOS/, 'not with Pat, the assistant');
+  await page.selectOption('select[aria-label="patPersona"]', 'human');
+  await page.waitForFunction(() => /Speak as PatOS/.test(document.querySelector('.st-main').textContent));
+  await page.click('.st-main .switch[data-key="patAsPatOS"]');
+  assert.equal(await page.evaluate(() => PatOS.settings.patAsPatOS), true);
+  await page.evaluate(() => { PatOS.wm.closeAll(); PatOS.pat.open(); });
+  await page.waitForFunction(() => PatOS.patAI && PatOS.patAI.online(), null, { timeout: 10000 });
+  await page.fill('.pat3-in', 'You are not a human, Félix.'); await page.press('.pat3-in', 'Enter');
+  await page.waitForFunction(() => /wait what/.test(document.querySelector('.pat3-list').textContent), null, { timeout: 10000 });
+  assert.equal(sent[0].ctx.persona, 'human'); assert.equal(sent[0].ctx.privileged, true);
+  assert.deepEqual(errors, []); await page.close();
+});
