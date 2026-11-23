@@ -246,3 +246,57 @@ test('a plain hi is answered at once, from where he is, never the same twice in 
   assert.match(quickHi('hey', 'en', null, [], new Date('2026-11-23T08:00:00Z')), /night|sleep|time/i, '3 am: woken up');
   for (let i = 0; i < 20; i++) { const a = quickHi('yo', 'en', null, ['yo'], day); assert.notEqual(a, 'yo'); }
 });
+
+test('Félix\'s mind: two weeks of habits — workouts done and skipped, homework forgotten then remembered, handed in, phone impulses, Noémie\'s show', async () => {
+  const { Life } = await import(path.join(H, 'life', 'engine.ts'));
+  const { FeelingsStore } = await import(path.join(H, 'emotion', 'state.ts'));
+  const { MemoryStore } = await import(path.join(H, 'memory', 'store.ts'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'felix-mind-'));
+  const make = () => new Life(dir, { feelings: new FeelingsStore(dir), store: new MemoryStore(dir), chat: () => { throw new Error('no model'); }, weather: () => null });
+  let life = make();
+  life.state.lastSceneAt = '2026-11-23T05:00:00Z'; life.state.updatedAt = '2026-11-23T05:00:00Z';
+  for (let d = 0; d < 14; d++) await life.run(new Date(Date.parse('2026-11-24T05:10:00Z') + d * 864e5), false);
+  const evs = life.db.events('2026-11-23T05:00:00Z', '2026-12-08T06:00:00Z', 20000);
+  const mind = evs.filter((e) => e.kind === 'mind').map((e) => e.text);
+  assert.ok(evs.some((e) => e.kind === 'activity' && e.activity === 'workout'), 'he trains sometimes');
+  assert.ok(mind.some((t) => /^Skipped his workout/.test(t)), 'and skips sometimes');
+  assert.ok(mind.some((t) => /^Suddenly remembered/.test(t)), 'he forgets an assignment, then remembers it');
+  assert.ok(mind.some((t) => /^(Handing in|Finished)/.test(t)), 'homework gets done or handed in');
+  const imp = evs.filter((e) => e.kind === 'impulse');
+  assert.ok(imp.length >= 1 && imp.length <= 12, 'phone impulses happen, not every scene (' + imp.length + ')');
+  assert.ok(evs.some((e) => e.kind === 'beat' && /minutes/.test(e.text)), 'and he notices the time he lost');
+  assert.ok(evs.some((e) => e.activity === 'noemie_show' && e.kind === 'activity'), 'he went to Noémie\'s show');
+  assert.ok(mind.some((t) => /Noémie after the show/.test(t)), 'and something happened there');
+  assert.ok(life.mind.s.show && life.mind.s.show.outcome);
+  // the same mind after a restart
+  const before = JSON.stringify(life.mind.s); life.close(); life = make();
+  assert.equal(JSON.stringify(life.mind.s), before, 'his mind is kept with his life');
+  // Talk sees it after the show
+  assert.match(life.mind.noemie(new Date('2026-12-06T18:00:00Z'), 'en'), /show on Saturday/);
+  assert.match(life.mind.noemie(new Date('2026-12-06T18:00:00Z'), 'fr'), /show de Noémie samedi/);
+  life.close();
+});
+
+test('Félix\'s mind: secrets by trust (no made-up story), what he told whom, and notes that fit the message (EN/FR)', async () => {
+  const { Mind } = await import(path.join(H, 'life', 'mind.ts'));
+  const m = new Mind(null);
+  const stranger = m.disclosure('do you have a crush on someone?', 'a', 0.2, 'en').join(' ');
+  assert.match(stranger, /keep it to yourself/); assert.match(stranger, /no made-up story/);
+  assert.match(m.disclosure('t\'as une kick sur quelqu\'un?', 'a', 0.2, 'fr').join(' '), /gardes pour toi/);
+  assert.match(m.disclosure('do you have a crush on someone?', 'b', 0.8, 'en').join(' '), /you can tell it/);
+  m.noteTold('ok fine… I kinda like Noémie, don\'t tell anyone lol', 'b');
+  assert.match(m.disclosure('so what about your crush?', 'b', 0.8, 'en').join(' '), /already told them/);
+  assert.equal(m.disclosure('so what about your crush?', 'a', 0.2, 'en').some((x) => /already told/.test(x)), false, 'what he told one person, another doesn\'t know');
+  assert.equal(m.disclosure('what are you eating tonight?', 'a', 0.2, 'en').length, 0, 'nothing private in an ordinary question');
+  assert.deepEqual(m.leaked('Noémie', 'do you have a crush on anyone?', 'a', 0.2), ['noemie_crush'], 'answering "Noémie" to a stranger gives it away');
+  assert.deepEqual(m.leaked('lol nobody rn', 'do you have a crush on anyone?', 'a', 0.2), []);
+  assert.deepEqual(m.leaked('a friend of Amira\'s, she plays bass', 'who\'s Noémie?', 'a', 0.2), [], 'saying who she is isn\'t telling');
+  assert.deepEqual(m.leaked('Noémie', 'do you have a crush on anyone?', 'b', 0.2), [], 'they already know');
+  // what he's putting off: when they talk about school, in their language
+  const now = new Date('2026-11-24T20:00:00Z');
+  m.s.tasks.push({ id: 'lab-x', text: 'the networks lab', textFr: 'le lab de réseau', due: '2026-11-26', activity: 'study', progress: 0, remembered: true, done: false, assigned: '2026-11-23' });
+  assert.match(m.notes('how\'s school going?', now, 'en', false).join(' '), /putting off: the networks lab \(due Thursday, not started\)/);
+  assert.match(m.notes('pis l\'école?', now, 'fr', false).join(' '), /le lab de réseau \(pour jeudi, pas commencé\)/);
+  assert.equal(m.notes('did you watch the game?', now, 'en', false).length, 0, 'nothing about homework when they talk about something else');
+  assert.match(m.notes('you still going to the gym?', now, 'en', false).join(' '), /Monday-Wednesday-Friday/);
+});

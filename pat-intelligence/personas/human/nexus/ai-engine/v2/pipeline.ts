@@ -96,6 +96,7 @@ export interface V2Deps {
   recentLines: string[]; // his own recent replies to this person
   findFacts: (query: string) => Promise<{ text: string; topScore: number; titles: string[] }>;
   shouldSearchWeb: (query: string, topScore: number) => string | false; // reason or false
+  aboutHisLife?: (text: string) => boolean; // (Félix) the message is about someone in his own life: chat, never a search
   webQuery: (query: string, reason: string) => string;
   budgetNote: (text: string) => string;
   pcFacts: (text: string, wantsBuild: boolean) => string;
@@ -1551,6 +1552,9 @@ export async function runV2(rawPrompt: string, settings: AISettings, deps: V2Dep
   } else if ((route.mode === 'search' || route.mode === 'question' || route.mode === 'helper') && barcaChatRoute(text || '')) {
     // Barça match talk ("why did Barca lose today bro", a pasted "PSG 4 - 2 BAR") is chat with the real match facts — not a web search
     route = { mode: 'chat', by: 'rule', reason: `Barça match talk (was ${route.mode})`, confidence: 1 };
+  } else if ((route.mode === 'search' || route.mode === 'question' || route.mode === 'helper') && deps.aboutHisLife?.(text || '')) {
+    // someone from his own life ("c'est qui Noémie?", "how's Jay"): he answers from his life, not from the web
+    route = { mode: 'chat', by: 'rule', reason: `about someone in his life (was ${route.mode})`, confidence: 1 };
   } else if (route.mode === 'roast' && readCorrection(text || '', settings.replyTo?.isNexus && settings.replyTo.text ? settings.replyTo.text : ([...(deps.threadText || '').split('\n')].reverse().find((l) => l.startsWith('You: ')) || '').slice(5))) {
     // "Olmo not olise you donut" is a correction of him, not an insult to roast back
     route = { mode: 'chat', by: 'rule', reason: `a correction of him (was ${route.mode})`, confidence: 1 };

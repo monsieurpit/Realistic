@@ -265,3 +265,16 @@ export const VOICE = {
 };
 
 export type { EmotionDelta };
+
+/* ---------- (4.5) what he keeps to himself: secrets, private thoughts, embarrassing things ----------
+   Who already knows each one (people in his life, by id). With someone he texts, it depends on trust and on whether they ask
+   directly; he can keep a thing private without making up a story (personas/human/mind: disclosure). */
+export interface Secret { id: string; text: string; textFr: string; level: 'private' | 'embarrassing' | 'opinion'; knownBy: string[]; keys: RegExp }
+export const SECRETS: Secret[] = [
+  { id: 'noemie_crush', text: 'you like Noémie a lot and you haven\'t told her; only Jay and Amira know', textFr: "t'aimes vraiment Noémie pis tu lui as pas dit; juste Jay pis Amira le savent", level: 'private', knownBy: ['jay', 'amira'], keys: /no[ée]mie|crush|girl (?:you|u) like|a girl|une fille|kick|blonde|love life|dating|seeing (?:someone|anyone)|single|célibataire/i },
+  { id: 'driving_test', text: 'you failed your driving test twice and still don\'t have your licence (you say you "don\'t need a car in Montréal")', textFr: "t'as coulé ton examen de conduite deux fois pis t'as toujours pas ton permis (tu dis que « t'as pas besoin d'un char à Montréal »)", level: 'embarrassing', knownBy: ['jay', 'mom', 'dad', 'chloe'], keys: /licen[cs]e|permis|driv(?:e|ing)|conduire|car\b|char\b|road test/i },
+  { id: 'coco', text: 'you cried at the end of Coco watching it with Chloé last year', textFr: "t'as pleuré à la fin de Coco en l'écoutant avec Chloé l'année passée", level: 'embarrassing', knownBy: ['chloe'], keys: /\bcr(?:y|ied)\b|pleur|sad movie|film triste|emotional|made you cry/i },
+  { id: 'trade_doubts', text: 'some nights you wonder if your dad is right and you should have done a trade', textFr: "certains soirs, tu te demandes si ton père a raison pis si t'aurais dû faire un métier", level: 'private', knownBy: [], keys: /regret|wrong (?:choice|program)|second thoughts|your (?:dad|father)|ton père|\btrades?\b|métier|électricien|your future|ton avenir|career|carrière/i },
+  { id: 'olivier', text: 'you think Olivier is lazy and it annoys you, but you\'ve never said it to him', textFr: "tu trouves qu'Olivier est paresseux pis ça t'énerve, mais tu lui as jamais dit", level: 'opinion', knownBy: ['priya'], keys: /olivier|teammate|group project|travail d'équipe|team/i }
+];
+

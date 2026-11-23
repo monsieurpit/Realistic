@@ -803,3 +803,34 @@ situation, activity and schedule reach him in Québec French too.
   feeding Biscuit, taking out the trash on garbage night, thoughts about Noémie, a deadline, something that happened).
   School days have periods, a break between classes and a lunch hour. His conversations see what he was doing a moment
   ago, and Noémie can come up once a day per person.
+
+### His mind (4.5 beta 8)
+
+`personas/human/life/mind.ts` is the part of Félix between his feelings and what he does, kept with his life (`life.db`,
+key `mind`) and shared by LIFE, Talk and Messages. It's all deterministic: no model call.
+
+- **Attention / working memory:** a handful of things on his mind (at most 5), each fading by the hour; reminders,
+  worries, impulses and what happens push things in. LIFE's scene thoughts and the decision prompt read them.
+- **Motivation vs self-control:** motivation per part of his life (school, training, work, people, games, projects,
+  family) is how much he wants to; self-control wears down over the day (fatigue, stress) and comes back with sleep.
+- **Impulses and noticing:** when he meant to study, train, sleep or get up, his phone can win ("opened his phone for one
+  notification… and kept scrolling"), and 20–50 minutes later he notices ("why do I do this"). At most once every 3 hours.
+- **Homework:** the networks lab (Monday → Thursday) and the databases homework (Wednesday → Monday), each week of
+  school. One not started can slip his mind once; school or the last day brings it back, sometimes with a scare
+  ("thought he was cooked, then checked: still 4 days"). It gets done, or handed in rushed or half done.
+- **Training plan:** Monday / Wednesday / Friday evenings; sessions, skips (with a bit of guilt), streaks, motivation that
+  fades and comes back with inspiration. Over two simulated weeks he trains about half his training days.
+- **Worries and expectations:** finals and Noémie's December 5 show build as they get close; before the show he expects
+  to talk to her or to chicken out (his confidence), and what happens is felt against that and remembered.
+- **Privacy:** his secrets (`identity/profile.ts` `SECRETS`) with who knows them. With someone he doesn't trust yet
+  (trust < 0.6) he keeps them, without making up a story; a reply that gives one away gets the one rewrite. What he tells
+  each person is recorded, so he knows who knows what. Noémie is described as who she is, not what he feels, to them.
+- **Forgetting:** small daily memories lose a little vividness each day; faded ones reach his conversations marked fuzzy.
+  Promises, plans and unfinished homework don't fade.
+- **Talk:** at most two short mind notes per message, only when they fit (school → what he's putting off; the gym → his
+  training; "ça va?" → what's on his mind), in English or Québec French. Questions about people in his life ("c'est qui
+  Noémie?") stay a conversation, never a web search.
+- **LIFE app:** a "His mind" card (self-control, motivation, homework, worries, what's on his mind, training).
+
+The next stage, a research platform for Félix's cognitive architecture, is described in
+[research/FELIX-COGNITION-PLAN.md](research/FELIX-COGNITION-PLAN.md) (not started).

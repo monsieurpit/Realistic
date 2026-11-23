@@ -16,6 +16,7 @@
      8. tools            calculator, web, ESPN, weather… what he'd reach for, run in parallel
      9. reply            written from all of it, streamed, checked (no AI tells, his swearing ceiling, Québec French)
     10. reflection       after the reply: what became part of his life is written to his memory, his feelings saved */
+import { SECRETS, PEOPLE } from './identity/profile.ts';
 import path from 'node:path';
 import { HOME, log } from '../../config.ts';
 import { complete, type ChatMsg } from '../../inference/llm.ts';
@@ -261,8 +262,9 @@ export class HumanPersona {
         threadText: history.map((m) => (m.role === 'assistant' ? 'You' : 'Them') + ': ' + m.content.slice(0, 260)).join('\n'),
         factsNote: facts.join('\n'),
         recentLines: mine.slice(-6),
-        findFacts: async (q: string) => { const f = knowledge(q, qvec && q === text ? qvec : null, 3); return { text: f.map((x) => '- ' + x.title + ': ' + x.text.replace(/\s+/g, ' ').slice(0, 700)).join('\n'), topScore: f.length ? f[0].score : 0, titles: f.map((x) => x.title) }; },
-        shouldSearchWeb: (q: string, top: number) => (/\b(you|your|u|ur|yourself|tu|toi|ton|ta|t'as|t'es)\b/i.test(q) && !/\b(price|prix|cost|how much|combien)\b/i.test(q) ? false : nx.shouldTriggerLiveWebSearch(q, settings, top >= 0.7 ? 0.9 : 0.2)),
+        findFacts: async (q: string) => { if (inHisLife(q)) return { text: '', topScore: 0, titles: [] }; const f = knowledge(q, qvec && q === text ? qvec : null, 3); return { text: f.map((x) => '- ' + x.title + ': ' + x.text.replace(/\s+/g, ' ').slice(0, 700)).join('\n'), topScore: f.length ? f[0].score : 0, titles: f.map((x) => x.title) }; },
+        aboutHisLife: (q: string) => inHisLife(q),
+        shouldSearchWeb: (q: string, top: number) => (inHisLife(q) ? false : /\b(you|your|u|ur|yourself|tu|toi|ton|ta|t'as|t'es)\b/i.test(q) && !/\b(price|prix|cost|how much|combien)\b/i.test(q) ? false : nx.shouldTriggerLiveWebSearch(q, settings, top >= 0.7 ? 0.9 : 0.2)),
         webQuery: (q: string, reason: string) => nx.buildWebSearchQuery(q, reason),
         budgetNote: (t: string) => nx.budgetNote(t),
         pcFacts: (t: string, b: boolean) => nx.pcFacts(t, b)
@@ -286,6 +288,7 @@ export class HumanPersona {
         if (!t.trim() || leaks(t)) out.push(T.lang === 'fr' ? 'elle était vide' : 'it came out empty');
         if (tl.serious) out.push(...tl.tells);
         const said = mainLanguage(t); if (said && said !== T.lang && mainLanguage(text) !== said) out.push(T.lang === 'fr' ? 'elle était en anglais : la personne t\'écrit en français' : 'it was in French: they\'re writing to you in English (a Québec word is fine, not a whole French sentence)');
+        if (!T.privileged && this.life.mind.leaked(t, text, who || 'anon', rel.trust).length) out.push(T.lang === 'fr' ? 'tu viens de dire à cette personne quelque chose que tu gardes pour toi (tu la connais pas assez) : esquive, une blague ou « bof, pas grand-chose à dire », sans inventer d\'histoire' : 'you just told them something you keep private (you don\'t know them that well): dodge it, a joke or "eh, nothing to report", no made-up story');
         const bad = unknownWords(t); if (bad.length && t.split(/\s+/).length <= 80) out.push((T.lang === 'fr' ? 'un mot qui existe pas : « ' : 'a word that doesn\'t exist: "') + bad.join(T.lang === 'fr' ? ' », « ' : '", "') + (T.lang === 'fr' ? ' »' : '"'));
         return out;
       };
@@ -302,6 +305,7 @@ export class HumanPersona {
       fixed = capEmoji(fixed, 2);
       emit({ type: 'replace', text: fixed });
       replyText = fixed; nx.rememberReply(fixed, nxId);
+      if (!T.privileged) this.life.mind.noteTold(replyText, who || 'anon'); // (what he just told them is now something they know)
       this.life.onChat(now, { name: T.name, conversation: T.conversation || undefined, privileged: T.privileged }); // (someone texted him: a little of his social need met, and a line on his timeline)
       this.rt.keepHot([{ role: 'system', content: NEXUS_IDENTITY }, ...history, { role: 'user', content: 'yo' }]);
       if (thread) thread.lang = T.lang;
@@ -368,10 +372,18 @@ export class HumanPersona {
       if (sit.beat && !sit.busy) n.push((fr ? 'Il y a deux minutes : ' : 'Just now: ') + sit.beat.charAt(0).toLowerCase() + sit.beat.slice(1) + '.');
       // Noémie: on his mind a lot lately — she can come up, once a day per person, when the talk is light or personal
       const dayKey = key + ':' + L.date;
-      if (!this.noemieDay.has(dayKey) && !/no[ée]mie/i.test(T.text) && /\b(weekend|fin de semaine|plans?|wyd|what'?s new|quoi de neuf|bored|tanné|music|musique|show|concert|girl|fille|crush|love|amour|feel|sens|how are you|ça va|mood|tonight|ce soir|lately|dernièrement)\b/i.test(T.text) && Math.random() < 0.5) {
+      // (4.5: where she is in his story — before her show, after it — and how much she's on his mind decide it, the same way each time)
+      const mind = this.life.mind; const fresh2 = !this.noemieDay.has(dayKey);
+      const openNoemie = mind.opensUp('noemie_crush', T.who || 'anon', rel.trust); const crushTalk = SECRETS[0].keys.test(T.text);
+      if (/no[ée]mie/i.test(T.text)) n.push(mind.noemie(T.now, T.lang, openNoemie));
+      else if (fresh2 && (openNoemie || !crushTalk) && /\b(weekend|fin de semaine|plans?|wyd|what'?s new|quoi de neuf|bored|tanné|music|musique|show|concert|girl|fille|crush|love|amour|feel|sens|how are you|ça va|mood|tonight|ce soir|lately|dernièrement|saturday|samedi)\b/i.test(T.text) && hash01(dayKey + ':' + T.text.length) < mind.noemieWeight(T.now)) {
         this.noemieDay.add(dayKey);
-        n.push(fr ? 'Noémie t\'occupe la tête ces temps-ci (son show le 5 décembre; tu lui as toujours pas dit que tu l\'aimes bien) : elle peut sortir dans la conversation si ça adonne.' : 'Noémie\'s been on your mind a lot lately (her show on December 5; you still haven\'t told her you like her): she can come up if it fits.');
+        n.push(mind.noemie(T.now, T.lang, openNoemie) + (fr ? ' Elle peut sortir dans la conversation si ça adonne (pas forcé).' : ' She can come up if it fits (don\'t force it).'));
       }
+      // his mind (life/mind.ts): what he's putting off, his training, what he's chewing on — only what fits their message
+      n.push(...mind.notes(T.text, T.now, T.lang, light));
+      // his secrets: what he keeps to himself with this person (trust), what he already told them
+      n.push(...mind.disclosure(T.text, T.who || 'anon', rel.trust, T.lang));
       if (sit.plansToday.length && /\b(plans?|tonight|later|after|ce soir|tantôt|plus tard|après|wyd|doing|faire|fais)\b/i.test(T.text)) n.push((fr ? 'Tes plans aujourd\'hui (tu l\'as dit à du monde) : ' : 'Your plans today (you told people): ') + sit.plansToday.join('; ') + '.');
       if (/\b(school|class|project|exam|exams|finals|final|study|studying|dawson|internship|stage|école|cours|projet|examens?|étudier)\b/i.test(T.text)) n.push((fr ? 'Tes objectifs : ' : 'Your goals: ') + this.life.state.goals.filter((g) => g.progress < 1).map((g) => g.text + (g.due ? ' (by ' + g.due + ')' : '') + ' — ' + (g.progress < 0.3 ? 'barely started' : g.progress < 0.7 ? 'halfway' : 'almost there')).join('; ') + '.');
     }
@@ -387,8 +399,8 @@ export class HumanPersona {
     // a question about his day (tomorrow, tonight, the weekend): that day's real schedule
     const dayQ = /\b(tmrw|tmr|tomorrow|demain|today|tonight|after school|later|aujourd'hui|ce soir|à soir|après l'école|après les cours|tantôt|this weekend|weekend|fin de semaine|saturday|samedi|sunday|dimanche|monday|lundi|friday|vendredi)\b/i.exec(T.text);
     if (dayQ && /\b(work|working|shift|job|school|class|classes|cours|école|travaill\w*|job|plans?|doing|do|faire|fais|busy|free|libre|occupé|up to)\b/i.test(T.text)) {
-      const w = dayQ[1].toLowerCase(); const off = /tmrw|tmr|tomorrow|demain/.test(w) ? 1 : 0; const day = addDays(L.date, off);
-      n.push((fr ? 'Ton horaire ' : 'Your schedule ') + (off ? (fr ? 'demain' : 'tomorrow') : (fr ? 'aujourd\'hui' : 'today')) + ' : ' + scheduleOf(day, fr ? 'fr' : 'en') + '.');
+      const w = dayQ[1].toLowerCase(); const wdNow = new Date(L.date + 'T12:00:00Z').getUTCDay(); const named = ['sunday|dimanche', 'monday|lundi', '', '', '', 'friday|vendredi', 'saturday|samedi|weekend|fin de semaine'].findIndex((x) => x && new RegExp('^(?:' + x + ')').test(w)); const off = /tmrw|tmr|tomorrow|demain/.test(w) ? 1 : named >= 0 ? (named - wdNow + 7) % 7 : 0; const day = addDays(L.date, off);
+      n.push((fr ? 'Ton horaire ' : 'Your schedule ') + (off === 1 ? (fr ? 'demain' : 'tomorrow') : off > 1 ? (fr ? 'le ' : 'on ') + day : (fr ? 'aujourd\'hui' : 'today')) + ' : ' + scheduleOf(day, fr ? 'fr' : 'en') + '.');
     }
     if (Date.now() - this.weatherAt > 30 * 60000) { this.weatherAt = Date.now(); weather('Montréal').then((w) => { if (w) { this.weatherNote = weatherLine(w); this.weatherNow = w; } }).catch(() => {}); }
     if (this.weatherNote && /\b(weather|météo|cold|froid|frette|snow|neige|rain|pluie|outside|dehors|hot|chaud)\b/i.test(T.text)) n.push(this.weatherNote);
@@ -400,7 +412,7 @@ export class HumanPersona {
     if (aboutThem.length) n.push('WHAT YOU KNOW ABOUT ' + (T.name || 'THEM').toUpperCase() + ' (they told you): ' + aboutThem.map((m) => m.summary + ' (' + describeWhen(m.when, T.now) + ')').join('; ') + '.');
     const aboutHim = /\b(you|your|u|ur|yourself|tu|toi|ton|ta|tes|t'as|t'es|t'étais|t'aimes)\b/i.test(T.text) || SPORTS_TALK.test(T.text) || /\b(how\s+was|how'?s|yesterday|today|tonight|this\s+weekend|last\s+night|hier|aujourd'hui|ce\s+soir|fin\s+de\s+semaine|hier\s+soir)\b/i.test(T.text); // ("how was yesterday?" is about him too)
     const self = recalled.filter((r) => r.m.scope === 'self' && aboutHim && (!brief || r.score > 0.45)).slice(0, brief || revealed ? 2 : 4);
-    if (self.length) n.push('WHAT YOU REMEMBER (your own life, true for you; use it if it fits, don\'t force it):\n' + self.map((r) => '- ' + describeWhen(r.m.when, T.now, 'en') + ': ' + r.m.summary + (r.m.detail && r.score > 0.7 ? ' — ' + r.m.detail.slice(0, 160) : '') + this.feelTag(r.m) + (revealed && r.m.source === 'seed' ? ' (' + REVISIT[fr ? 'fr' : 'en'] + ')' : '')).join('\n'));
+    if (self.length) n.push('WHAT YOU REMEMBER (your own life, true for you; use it if it fits, don\'t force it):\n' + self.map((r) => '- ' + describeWhen(r.m.when, T.now, 'en') + ': ' + r.m.summary + (r.m.source === 'life' && r.m.vividness < 0.4 ? ' (fuzzy: you remember it happened, not the details)' : '') + (r.m.detail && r.score > 0.7 ? ' — ' + r.m.detail.slice(0, 160) : '') + this.feelTag(r.m) + (revealed && r.m.source === 'seed' ? ' (' + REVISIT[fr ? 'fr' : 'en'] + ')' : '')).join('\n'));
     const dom = brief ? null : competenceFor(T.text); if (dom) n.push('This touches ' + dom.label + ': ' + (dom.competence >= 0.7 ? 'you know this stuff (' + dom.how + ').' : dom.competence >= 0.45 ? 'you know some of it (' + dom.how + ').' : 'not your thing (' + dom.how + '): be honest about it, or look it up.'));
     if (fr) { const qc = understand(T.text, 5); if (qc.length) n.push('Expressions dans son message : ' + qc.map((e) => '« ' + e.w + ' » = ' + e.fr).join('; ') + '.'); }
     const corrections = this.pendingCorrections(T); if (corrections.length) n.push('CORRECT YOURSELF if it comes up: ' + corrections.join(' '));
@@ -508,3 +520,12 @@ export function quickHi(text: string, lang: Lang, sit: { busy: string | null; tr
   return list[Math.floor(Math.random() * list.length)];
 }
 
+/** a number in [0, 1) from a string (the same string, the same number) */
+function hash01(s: string): number { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; }
+
+/** does the message name someone from his own life (Noémie, Jay, Amira, his family…)? */
+let lifeNames: RegExp | null = null;
+function inHisLife(q: string): boolean {
+  if (!lifeNames) { const ws = new Set<string>(); for (const p of PEOPLE) { for (const c of (p.calls || '').split(',')) { const w = c.replace(/\(.*?\)/g, '').replace(/["“”]/g, '').trim(); if (w.length > 2) ws.add(w); } const first = p.name.split(' ')[0]; if (first.length > 2 && first !== 'Madame') ws.add(first); } lifeNames = new RegExp('(?<!\\p{L})(?:' + [...ws].map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[ée]/gi, '[ée]')).join('|') + ')(?!\\p{L})', 'iu'); }
+  return lifeNames.test(q);
+}

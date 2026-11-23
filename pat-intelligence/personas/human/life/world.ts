@@ -19,7 +19,8 @@ export const PLACES: Place[] = [
   { id: 'tims', name: 'the Tim Hortons on Wellington', area: 'verdun', open: between(5 * 60, 23 * 60) },
   { id: 'library', name: 'the Verdun library', area: 'verdun', open: (wd, m) => wd !== 0 && m >= 10 * 60 && m < 20 * 60 },
   { id: 'park', name: 'the park by the river (Arthur-Therrien)', area: 'verdun', open: between(6 * 60, 23 * 60) },
-  { id: 'jay', name: "Jay's place", area: 'jay', open: between(12 * 60, 24 * 60) }
+  { id: 'jay', name: "Jay's place", area: 'jay', open: between(12 * 60, 24 * 60) },
+  { id: 'mile_end', name: 'a bar in the Mile End (Noémie\'s show)', area: 'downtown', open: (_wd, m) => m >= 19 * 60 + 30 || m < 60 }
 ];
 export const place = (id: string): Place | undefined => PLACES.find((p) => p.id === id);
 
@@ -34,9 +35,9 @@ export type Need = 'energy' | 'hunger' | 'social' | 'fun';
 export type Needs = Record<Need, number>;
 export const NEEDS: Need[] = ['energy', 'hunger', 'social', 'fun'];
 /** how needs drift per hour when nothing feeds them (awake) */
-export const DRIFT: Needs = { energy: -0.055, hunger: -0.11, social: -0.035, fun: -0.045 };
+export const DRIFT: Needs = { energy: -0.042, hunger: -0.11, social: -0.035, fun: -0.045 };
 
-export type Tag = 'rest' | 'sleep' | 'food' | 'social' | 'fun' | 'explore' | 'learn' | 'study' | 'work' | 'obligation' | 'outside' | 'screen' | 'chore' | 'family';
+export type Tag = 'rest' | 'sleep' | 'food' | 'social' | 'fun' | 'explore' | 'learn' | 'study' | 'work' | 'obligation' | 'outside' | 'screen' | 'chore' | 'family' | 'training';
 export interface Activity {
   id: string;
   /** what he's doing, said the way his notes say it: "at Dawson in class" */
@@ -76,10 +77,12 @@ const awakeHours = (_wd: number, m: number): boolean => m >= 6 * 60 + 30 || m < 
 export const ACTIVITIES: Activity[] = [
   { id: 'sleep', doing: 'asleep', doingFr: "en train de dormir", past: 'Slept', places: ['home'], tags: ['sleep', 'rest'], needs: { energy: 0.14, hunger: 0.06, social: 0.03, fun: 0.04 }, feel: { fatigue: -0.1 } },
   { id: 'nap', doing: 'napping on your bed', doingFr: "en train de faire une sieste sur ton lit", past: 'Took a nap', places: ['home'], tags: ['rest'], needs: { energy: 0.1 }, feel: { fatigue: -0.08 }, when: (_wd, m) => m >= 12 * 60 && m < 20 * 60 },
-  { id: 'classes', doing: 'in class at Dawson', doingFr: "en cours à Dawson", past: 'Went to class at Dawson', places: ['dawson'], tags: ['learn', 'obligation'], needs: { energy: -0.04, fun: -0.03, social: 0.04 }, feel: { boredom: 0.04, curiosity: 0.03 }, when: classTime, laptop: true },
+  { id: 'classes', doing: 'in class at Dawson', doingFr: "en cours à Dawson", past: 'Went to class at Dawson', places: ['dawson'], tags: ['learn', 'obligation'], needs: { energy: -0.025, fun: -0.03, social: 0.04 }, feel: { boredom: 0.04, curiosity: 0.03 }, when: classTime, laptop: true },
   { id: 'shift', doing: 'working at the shop', doingFr: "à la job à la shop", past: 'Worked a shift at Haddad Informatique', places: ['shop'], tags: ['work', 'obligation', 'social'], needs: { energy: -0.04, social: 0.05, fun: 0.01 }, feel: { confidence: 0.05, pride: 0.03 }, pay: 16.1, when: shiftTime },
   { id: 'get_ready', doing: 'getting ready for school (shower, clothes, Biscuit)', doingFr: "en train de te préparer pour l'école (douche, linge, Biscuit)", past: 'Got ready for school', places: ['home'], tags: ['chore'], needs: { energy: 0.02 }, feel: { fatigue: -0.03 }, when: (wd, m, date) => weekday(wd) && m >= 6 * 60 + 30 && m < 8 * 60 + 40 && !offSchool(date) },
   { id: 'lunch_break', doing: 'on lunch break at Dawson (the cafeteria, or outside with classmates)', doingFr: "en pause dîner à Dawson (à la cafétéria ou dehors avec du monde de ta classe)", past: 'Had lunch at Dawson', places: ['dawson'], tags: ['food', 'social', 'rest'], needs: { hunger: 0.8, social: 0.15, fun: 0.06, energy: 0.03 }, feel: { happiness: 0.02, boredom: -0.03 }, cost: 9, when: lunchTime },
+  { id: 'workout', doing: 'working out in the basement (push-ups, squats, his dad\'s old dumbbells)', doingFr: "en train de t'entraîner dans le sous-sol (push-ups, squats, les vieux haltères de ton père)", past: 'Worked out in the basement', places: ['home'], tags: ['training'], needs: { energy: -0.08, fun: 0.03 }, feel: { pride: 0.06, confidence: 0.05, fatigue: 0.05 }, when: (_wd, m) => m >= 7 * 60 && m < 22 * 60 + 30 },
+  { id: 'noemie_show', doing: 'at Noémie\'s show in the Mile End (her band is playing)', doingFr: "au show de Noémie dans le Mile End (son band joue)", past: 'Went to Noémie\'s show in the Mile End', places: ['mile_end'], tags: ['social', 'fun', 'outside'], needs: { social: 0.35, fun: 0.3, energy: -0.04 }, feel: { excitement: 0.12, anxiety: 0.1 }, cost: 15, when: (_wd, m, date) => date === '2026-12-05' && m >= 19 * 60 + 30 },
   { id: 'breakfast', doing: 'eating breakfast in the kitchen', doingFr: "en train de déjeuner dans la cuisine", past: 'Had breakfast at home', places: ['home'], tags: ['food'], needs: { hunger: 0.9 }, feel: { happiness: 0.02 }, when: (_wd, m) => m >= 6 * 60 && m < 11 * 60 },
   { id: 'eat_home', doing: 'eating something at home', doingFr: "en train de manger quelque chose à la maison", past: 'Ate at home', places: ['home'], tags: ['food'], needs: { hunger: 0.8 }, feel: {}, when: awakeHours },
   { id: 'family_supper', doing: 'having supper with your family', doingFr: "en train de souper avec ta famille", past: 'Had supper with the family', places: ['home'], tags: ['food', 'family', 'social'], needs: { hunger: 0.9, social: 0.25 }, feel: { affection: 0.05, happiness: 0.03 }, when: (_wd, m) => m >= 17 * 60 + 15 && m < 19 * 60 + 15, with: 'family' },
@@ -191,7 +194,9 @@ export const BEATS: Record<string, string[]> = {
   text_friends: ['texting the group chat', 'sending a meme', 'reading old messages'],
   scroll: ['scrolling TikTok in bed', 'thinking about {thought}', 'setting his alarm'],
   nap: ['lying on his bed', 'falling asleep'],
-  travel: ['walking to the metro', 'waiting on the platform', 'scrolling on the metro', 'walking the last block']
+  travel: ['walking to the metro', 'waiting on the platform', 'scrolling on the metro', 'walking the last block'],
+  workout: ['doing push-ups', 'a set of squats', 'resting between sets, checking his phone', 'one more set, barely', 'stretching'],
+  noemie_show: ['standing near the stage with Amira', 'watching Noémie play bass', 'trying to look chill', 'Noémie waving at them between songs']
 };
 /** chores the world adds at home on some evenings (garbage night in Verdun is Monday and Thursday) */
 export function chores(wd: number, min: number): string[] {
