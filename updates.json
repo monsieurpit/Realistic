@@ -1,7 +1,7 @@
 [
   {
     "version": "4.5.0",
-    "beta": 11,
+    "beta": 12,
     "date": "2026-11-23",
     "title": {
       "en": "PatOS 4.5: Meet Félix",
@@ -30,7 +30,8 @@
         "Félix has a mind of his own now: his homework comes every week and he sometimes forgets it until the last minute, his workouts happen or get skipped, he picks up his phone when he meant to study (and notices), he worries before things and feels better after. He keeps some things to himself until he knows you better, and remembers what he told whom. The LIFE app shows all of it",
         "Félix's mind now works as one system: what happens in his day competes for his attention, and what wins reaches all of him at once (his feelings, memories, motivation and plans), so a memory can change how he takes something. It's the start of a research project on his cognitive architecture, with experiments anyone can rerun",
         "Félix wakes up neutral: yesterday's mood mostly stays in yesterday (bad days linger a little more than good ones, like for people), and a short night makes a crankier morning. He also has a picture of himself that can be wrong (\"I stick to my training\"), and sometimes realizes it",
-        "Félix expects things and learns when they don't happen: how long the metro takes, how fun something will really be (he starts out too optimistic, like everyone), how long homework takes. A big surprise sticks with him for a moment"
+        "Félix expects things and learns when they don't happen: how long the metro takes, how fun something will really be (he starts out too optimistic, like everyone), how long homework takes. A big surprise sticks with him for a moment",
+        "Between scenes, Félix keeps thinking about what's unresolved (something he read too fast, homework due tomorrow) and only then; while he sleeps, his day becomes one memory"
       ],
       "fr": [
         "Pat Intelligence a un deuxième personnage : Félix (Réglages › Pat Intelligence › Personnage), 19 ans, de Verdun, avec sa vie, ses souvenirs et ses émotions. Il texte comme une vraie personne, en anglais ou en français québécois, et se souvient de ce dont vous parlez. Pat, l’assistant, ne change pas",
@@ -54,7 +55,8 @@
         "Félix a maintenant sa propre tête : ses devoirs arrivent chaque semaine pis il lui arrive de les oublier jusqu’à la dernière minute, ses entraînements, il les fait ou il les saute, il prend son cell quand il voulait étudier (pis il s’en rend compte), il s’inquiète avant pis ça va mieux après. Il garde certaines choses pour lui tant qu’il te connaît pas assez, pis il se souvient de ce qu’il a dit à qui. L’app LIFE montre tout ça",
         "La tête de Félix fonctionne maintenant comme un seul système : ce qui arrive dans sa journée se bat pour son attention, pis ce qui gagne rejoint tout en même temps (ses émotions, ses souvenirs, sa motivation, ses plans), faque un souvenir peut changer sa façon de prendre quelque chose. C’est le début d’un projet de recherche sur son architecture cognitive, avec des expériences que n’importe qui peut refaire",
         "Félix se réveille neutre : l’humeur d’hier reste surtout dans hier (une mauvaise journée traîne un peu plus qu’une bonne, comme pour le monde), pis une courte nuit donne un matin plus marabout. Il a aussi une image de lui-même qui peut être fausse (« je suis constant avec mon entraînement »), pis des fois il s’en rend compte",
-        "Félix s’attend à des affaires pis il apprend quand ça arrive pas : combien de temps prend le métro, à quel point quelque chose va vraiment être le fun (au début il est trop optimiste, comme tout le monde), combien de temps prennent ses devoirs. Une grosse surprise lui reste dans la tête un bout"
+        "Félix s’attend à des affaires pis il apprend quand ça arrive pas : combien de temps prend le métro, à quel point quelque chose va vraiment être le fun (au début il est trop optimiste, comme tout le monde), combien de temps prennent ses devoirs. Une grosse surprise lui reste dans la tête un bout",
+        "Entre ses scènes, Félix repense à ce qui est pas réglé (quelque chose qu’il a lu trop vite, un devoir pour demain), pis seulement là; pendant qu’il dort, sa journée devient un seul souvenir"
       ]
     }
   },

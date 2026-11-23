@@ -857,3 +857,8 @@ he pulls a drifting mind back). Notes: [research/PHASE-3-SELF-MODEL.md](research
 `cognition/predict.ts`: he predicts travel times, how good activities will feel, how long homework takes and whether
 he will train; errors (precision-weighted) can win his workspace, and what he learns feeds LIFE's choices. Notes:
 [research/PHASE-4-PREDICTION.md](research/PHASE-4-PREDICTION.md).
+
+### Autonomous cognition (4.5 beta 12, research Phase 5)
+
+Between scenes he thinks only when something is unresolved (`Life.idle`, from the server's LIFE tick); asleep, his day
+consolidates into a gist. Notes: [research/PHASE-5-AUTONOMY.md](research/PHASE-5-AUTONOMY.md).

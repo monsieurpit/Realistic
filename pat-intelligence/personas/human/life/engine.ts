@@ -34,6 +34,7 @@ import { Mind, type MindState, type Happening } from './mind.ts';
 import { Core, topicOf } from '../cognition/core/workspace.ts';
 import { SelfModel, gapContent, type SelfState } from '../cognition/self.ts';
 import { Predictor, type PredictState } from '../cognition/predict.ts';
+import { unresolved, consolidate, IDLE_EVERY_MIN } from '../cognition/autonomy.ts';
 import type { Content, CoreMode, CoreState, CycleTrace } from '../cognition/core/types.ts';
 import { lastScene, nextScene, scenesBetween, sceneNow, type Scene } from './schedule.ts';
 import { ACTIVITIES, BEATS, BREAKS, DRIFT, INCIDENTS, NEEDS, PLACES, START_GOALS, START_OBJECTS, activity, chores, place, travelMinutes, type Activity, type Goal, type Needs } from './world.ts';
@@ -48,6 +49,8 @@ export interface LifeState {
   body?: Record<string, string>;
   /** (beta 9) his usual night's sleep, hours (a running average: a short night is short for HIM) */
   sleepAvg?: number;
+  /** (Phase 5) the last idle moment, and when each unresolved thing was last revisited */
+  idleAt?: string; revisited?: Record<string, string>;
   /** his last activities, newest last (variety: the same kind of thing over and over gets old) */
   recent?: string[];
   /** on his way somewhere: until when, and where to */
@@ -216,6 +219,13 @@ export class Life {
 
   /* night: still asleep — a dream, a moment awake, or just sleep */
   private async night(sc: Scene, useModel: boolean, ev: (k: string, t: string, d?: Record<string, unknown>) => number): Promise<string> {
+    // (Phase 5) once a night, his memory consolidates the day that just ended
+    const day = local(new Date(sc.start.getTime() - 12 * 3600e3)).date; // (any night scene, 00:00–05:59: the day that just ended)
+    if (local(sc.start).h >= 1 && local(sc.start).h < 6 && !this.s.lived['consolidated:' + day]) {
+      this.s.lived['consolidated:' + day] = sc.start.toISOString();
+      const c = consolidate(this.deps.store, this.predictor, day, sc.start, Object.fromEntries(ACTIVITIES.map((a) => [a.id, a.doing.replace(/^(?:in|at|on) /, '')])));
+      if (c.gist || c.preferences.length) ev('consolidation', 'While he slept: ' + (c.gist ? 'his day became one memory' : '') + (c.gist && c.preferences.length ? '; ' : '') + c.preferences.map((p) => p.summary.toLowerCase()).join('; '), { gist: c.gist ? c.gist.id : null, preferences: c.preferences.length, faded: c.faded });
+    }
     const e = this.deps.feelings.state.emotions; const r = dice(sc.key + ':night');
     const wake = clamp(0.06 + e.anxiety * 0.35 + (1 - this.s.needs.hunger) * 0.08 + e.excitement * 0.1);
     if (r < wake) {
@@ -497,6 +507,20 @@ export class Life {
       for (const [kk, v] of Object.entries(talks)) if (now.getTime() - Date.parse(v) > 2 * 864e5) delete talks[kk];
     }
     this.save();
+  }
+  /** (Phase 5) a moment between scenes: if something is unresolved (an unsettled reading, homework due soon, the show),
+   *  his core takes it up; otherwise nothing happens at all. At most one every IDLE_EVERY_MIN minutes, never asleep. */
+  idle(now = new Date()): CycleTrace | null {
+    if (this.core.mode === 'off' || this.s.activity === 'sleep') return null;
+    if (this.s.idleAt && now.getTime() - Date.parse(this.s.idleAt) < IDLE_EVERY_MIN * 60000) return null;
+    this.s.idleAt = now.toISOString();
+    const seen = this.s.revisited || (this.s.revisited = {});
+    const seeds = unresolved(this.core.s, this.mind, now, seen);
+    if (!seeds.length) return null; // (nothing to think about: idle)
+    for (const k of Object.keys(seen)) if (now.getTime() - Date.parse(seen[k]) > 2 * 864e5) delete seen[k];
+    const cs = seeds.map(({ key, ...c }) => { seen[key] = now.toISOString(); return this.core.percept({ ...c, at: now }); });
+    const t = this.core.cycle(now, cs, { scene: 'idle', activity: this.s.activity }); if (t) this.lastCycle = t;
+    this.save(); return t;
   }
   /** (research) a message someone sent him, after he answered: a percept for his core (what they said, as they said it) */
   heard(text: string, now = new Date()): void {

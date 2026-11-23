@@ -208,4 +208,40 @@ export async function experimentF(days = 28): Promise<Result> {
   };
 }
 
-export async function runAll(): Promise<Result[]> { return [await experimentA(), experimentC(), experimentD(), await experimentE(), await experimentF(), experimentM()]; }
+/* ---------- N: autonomous cognition — thinking between scenes only when something is unresolved; consolidation ---------- */
+export async function experimentN(): Promise<Result> {
+  const make = (): Life => { const dir = tmp('n'); const life = new Life(dir, { feelings: new FeelingsStore(dir), store: new MemoryStore(dir), chat: () => { throw new Error('no model'); }, weather: () => null }); life.state.lastSceneAt = NOW.toISOString(); life.state.updatedAt = NOW.toISOString(); life.state.activity = 'youtube'; return life; };
+  const glance = (life: Life): string => {
+    (life as unknown as { deps: { feelings: FeelingsStore } }).deps.feelings.save(impulse((life as unknown as { deps: { feelings: FeelingsStore } }).deps.feelings.state, { anxiety: 0.2 }, { now: NOW }));
+    life.core.mode = 'feedforward'; // (he saw it in passing: one quick read, no time to think)
+    const p = life.core.percept({ at: NOW, kind: 'social', topic: 'noemie', text: 'Noémie left his message on read for three hours', provenance: 'observed', confidence: 1, strength: 0.65, valence: -0.2, people: ['noemie'], ambiguous: true });
+    life.core.cycle(NOW, [p], { activity: 'youtube' }); life.core.mode = 'recurrent'; return p.id;
+  };
+  // (a) the same glance; one twin has idle moments over the next 3 hours, the other doesn't
+  const a1 = make(), a2 = make(); const id1 = glance(a1), id2 = glance(a2);
+  let worked = 0, empty = 0; const t0 = performance.now();
+  for (let i = 1; i <= 18; i++) { const t = a1.idle(new Date(NOW.getTime() + i * 10 * 60000)); if (t) worked++; else empty++; }
+  const idleMs = +(performance.now() - t0).toFixed(1);
+  const r1 = a1.core.s.readings[id1], r2 = a2.core.s.readings[id2];
+  // (b) nothing unresolved: no cycle at all
+  const b = make(); let bCycles = 0; for (let i = 1; i <= 18; i++) if (b.idle(new Date(NOW.getTime() + i * 10 * 60000))) bCycles++;
+  // (c) consolidation over three nights
+  const dir = tmp('n-c'); const store = new MemoryStore(dir); const c = new Life(dir, { feelings: new FeelingsStore(dir), store, chat: () => { throw new Error('no model'); }, weather: () => null });
+  c.state.lastSceneAt = '2026-11-02T05:00:00Z'; c.state.updatedAt = '2026-11-02T05:00:00Z';
+  for (let d = 0; d < 10; d++) await c.run(new Date(Date.parse('2026-11-03T05:10:00Z') + d * 864e5), false);
+  const gists = store.view(null).filter((m) => m.tags.includes('gist')); const prefs = store.view(null).filter((m) => m.tags.some((t) => t.startsWith('pref:')));
+  const out = { rumination: { withIdle: r1 ? { valence: r1.valence, confidence: r1.confidence, history: r1.history } : null, withoutIdle: r2 ? { valence: r2.valence, confidence: r2.confidence, history: r2.history } : null, idleMoments: 18, worked, empty, ms: idleMs },
+    nothingUnresolved: { idleMoments: 18, cycles: bCycles },
+    consolidation: { days: 10, gists: gists.length, example: gists[0] ? gists[0].summary.slice(0, 160) : null, allInferred: gists.every((g) => g.provenance === 'inferred'), minLinks: gists.length ? Math.min(...gists.map((g) => g.links.length)) : 0, preferences: prefs.map((p) => p.summary + ' [' + p.status + ']') } };
+  a1.close(); a2.close(); b.close(); c.close();
+  const ok = !!r1 && !!r2 && r1.confidence > r2.confidence && r1.valence !== r2.valence && bCycles === 0 && worked >= 1 && worked < 18 && gists.length >= 5 && out.consolidation.allInferred && out.consolidation.minLinks >= 3;
+  return {
+    id: 'N', question: 'Does his mind keep working between scenes when — and only when — something is unresolved, and does it consolidate what he lived?',
+    setup: '(a) The same ambiguous message taken in at a glance (one feedforward pass) by two identical Félix; one has an idle moment every 10 minutes for 3 hours, the other none. (b) 18 idle moments with nothing unresolved. (c) 10 simulated days and nights: consolidation while he sleeps.',
+    data: out, supports: ok,
+    reading: '(a) Thinking about it later moved his reading ' + (r1 ? r1.history.join(' → ') : '?') + ' (confidence ' + (r1 ? r1.confidence : '?') + ') vs ' + (r2 ? r2.history.join(' → ') : '?') + ' (' + (r2 ? r2.confidence : '?') + ') without; ' + worked + ' of 18 idle moments did work (' + empty + ' found nothing worth revisiting), ' + idleMs + ' ms in all. (b) With nothing unresolved: ' + bCycles + ' cycles. (c) ' + gists.length + ' day gists, each linked to its episodes and marked as his summary; learned preferences: ' + (prefs.length ? prefs.map((p) => '"' + p.summary + '"').join(', ') : 'none yet') + '.',
+    limits: ['What counts as "unresolved" is a fixed list (unsettled readings, near deadlines, the show): a richer system would find its own open questions.', 'Rumination here can only revisit; it can\'t invent new possibilities (counterfactual thinking, planning ahead) — that would be a place where the language model could genuinely help.', 'The gist is a list of what happened, not an abstraction of it; consolidation in brains is far richer, and the evidence on what sleep does to emotional memory is mixed (no emotional change is applied).']
+  };
+}
+
+export async function runAll(): Promise<Result[]> { return [await experimentA(), experimentC(), experimentD(), await experimentE(), await experimentF(), experimentM(), await experimentN()]; }

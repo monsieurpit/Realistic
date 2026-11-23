@@ -123,3 +123,8 @@ test('Experiment F: he predicts, compares, learns; learning changes his choices;
   const { experimentF } = await import(path.join(C, 'experiments.ts'));
   const r = await experimentF(); assert.ok(r.supports, r.reading); assert.equal(r.data.learning.predictionsAsMemories, 0);
 });
+test('Experiment N: he thinks between scenes only when something is unresolved; asleep, his days consolidate into gists', { timeout: 120000 }, async () => {
+  const { experimentN } = await import(path.join(C, 'experiments.ts'));
+  const r = await experimentN(); assert.ok(r.supports, r.reading);
+  assert.equal(r.data.nothingUnresolved.cycles, 0);
+});

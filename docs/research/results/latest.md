@@ -1,6 +1,6 @@
 # Félix: experiment results
 
-Ran 2026-11-23T23:08:43.449Z on commit `f1eb3b4` (v22.23.5, 13763 ms). Reproducible: fresh seed self, fixed times, no model. Numbers in `latest.json`.
+Ran 2026-11-23T23:16:47.407Z on commit `a952947` (v22.23.5, 15406 ms). Reproducible: fresh seed self, fixed times, no model. Numbers in `latest.json`.
 
 ## A. With no messages for days, does his cognitive state persist, change meaningfully, stay idle when nothing happens, and survive a restart?
 
@@ -38,7 +38,7 @@ Ran 2026-11-23T23:08:43.449Z on commit `f1eb3b4` (v22.23.5, 13763 ms). Reproduci
 
 **Setup:** 21 simulated days (rules only). Beliefs update with a good-news/bad-news asymmetry (0.25 vs 0.08). Aware: a well-founded gap (≥ 0.22, ≥ 4 outcomes) becomes a content that must win his workspace; if it wins, the belief moves 60% toward the record and he weighs bad news fully for 3 days. Blind: gaps never reach the workspace.
 
-**Result:** supported. Held in 2 of 3 replications (mean gap aware vs blind: 0.113 vs 0.205; 0.07 vs 0.17; 0.15 vs 0.192). First run: gaps opened (largest 0.25). Aware: 6 insights out of 14 cycles where a gap competed (it mostly lost to louder things), mean |belief − record| 0.113. Blind: 0.205, no insight. Noticing, which depends on winning the workspace, made his self-model more accurate.
+**Result:** supported. Held in 2 of 3 replications (mean gap aware vs blind: 0.12 vs 0.205; 0.07 vs 0.17; 0.15 vs 0.192). First run: gaps opened (largest 0.25). Aware: 4 insights out of 8 cycles where a gap competed, mean |belief − record| 0.12. Blind: 0.205, no insight. Noticing, which depends on winning the workspace, made his self-model more accurate.
 
 **What this does not show:**
 - The asymmetry and the 60% correction are chosen parameters (the optimism bias in belief updating is real but debated in size and generality): the experiment shows the architecture, not human values.
@@ -64,3 +64,14 @@ Ran 2026-11-23T23:08:43.449Z on commit `f1eb3b4` (v22.23.5, 13763 ms). Reproduci
 
 **What this does not show:**
 - The monitor is a higher-order process in a functional sense (it takes his own processing as its input and acts on it). Whether that is a higher-order REPRESENTATION in Rosenthal's or Lau's sense is a theoretical question this doesn't settle.
+
+## N. Does his mind keep working between scenes when — and only when — something is unresolved, and does it consolidate what he lived?
+
+**Setup:** (a) The same ambiguous message taken in at a glance (one feedforward pass) by two identical Félix; one has an idle moment every 10 minutes for 3 hours, the other none. (b) 18 idle moments with nothing unresolved. (c) 10 simulated days and nights: consolidation while he sleeps.
+
+**Result:** supported. (a) Thinking about it later moved his reading -0.2 → -0.2 → 0.07 → 0.31 (confidence 0.5) vs -0.2 (0.35) without; 1 of 18 idle moments did work (17 found nothing worth revisiting), 2.2 ms in all. (b) With nothing unresolved: 0 cycles. (c) 9 day gists, each linked to its episodes and marked as his summary; learned preferences: none yet.
+
+**What this does not show:**
+- What counts as "unresolved" is a fixed list (unsettled readings, near deadlines, the show): a richer system would find its own open questions.
+- Rumination here can only revisit; it can't invent new possibilities (counterfactual thinking, planning ahead) — that would be a place where the language model could genuinely help.
+- The gist is a list of what happened, not an abstraction of it; consolidation in brains is far richer, and the evidence on what sleep does to emotional memory is mixed (no emotional change is applied).

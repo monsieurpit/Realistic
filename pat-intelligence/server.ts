@@ -86,7 +86,10 @@ let lifeBusy = false; let lifeYield: AbortController | null = null;
 function lifeTick(): void {
   if (process.env.PAT_NO_LIFE || lifeBusy) return;
   const now = new Date(); const sc = lastScene(now);
-  if (personas.human.life.state.lastScene === sc.key) return;
+  if (personas.human.life.state.lastScene === sc.key) { // (no scene due: a moment between scenes — he thinks only if something is unresolved, and only when nobody's waiting)
+    if (!queue.length && !running) { try { personas.human.life.idle(now); } catch (e) { log('idle: ' + (e as Error).message); } }
+    return;
+  }
   lifeBusy = true;
   lifeYield = new AbortController();
   void enqueue({ life: { run: true, rules: !sceneNow(now) }, local: true, yield: lifeYield.signal }, () => {}).finally(() => { lifeBusy = false; lifeYield = null; });

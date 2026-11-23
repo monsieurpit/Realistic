@@ -99,7 +99,7 @@ export const emotion: Processor = {
 export const memory: Processor = {
   name: 'memory',
   react(c, x) {
-    if (c.kind === 'memory' || c.kind === 'thought' || c.kind === 'activity') return null;
+    if (c.kind === 'memory' || (c.kind === 'thought' && !c.ref) || c.kind === 'activity') return null; // (a thought about something specific — rumination — does bring memories back)
     // (about someone: memories with that person — a shared word like "left" isn't a reason to remember a scar)
     const mems = x.memories().filter((m) => m.scope === 'self' && m.status === 'active' && m.kind !== 'dream' && !x.surfaced.has(m.id) && m.id !== c.ref);
     const about = (m: Memory): boolean => !(c.people || []).length || (c.people || []).some((p) => m.people.includes(p));
