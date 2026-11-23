@@ -1,9 +1,9 @@
 {
   "meta": {
-    "ranAt": "2026-11-23T22:40:27.514Z",
-    "commit": "814fb92",
+    "ranAt": "2026-11-23T22:58:26.379Z",
+    "commit": "60c1642",
     "node": "v22.23.5",
-    "ms": 277,
+    "ms": 10278,
     "coreMode": "per experiment"
   },
   "results": [
@@ -32,19 +32,20 @@
           {
             "day": "2026-11-24",
             "scenes": 32,
-            "cycles": 4,
+            "cycles": 6,
             "wm": [
-              "c:body",
               "impulse",
+              "c:body",
               "c:phone"
             ],
             "bias": {
               "day": 0.03,
               "school": 0.06,
               "training": 0.04,
-              "friends": 0.04,
+              "friends": 0.25,
               "body": 0.12,
-              "phone": 0.04
+              "family": 0.18,
+              "phone": 0.07
             },
             "pending": 0
           },
@@ -60,8 +61,9 @@
               "day": 0.04,
               "school": 0.04,
               "training": 0.31,
-              "friends": 0.03,
+              "friends": 0.04,
               "body": 0.26,
+              "family": 0.04,
               "phone": 0.03,
               "work": 0.23
             },
@@ -70,13 +72,13 @@
         ],
         "total": {
           "scenes": 96,
-          "cycles": 16
+          "cycles": 18
         },
-        "idleScenes": 80,
+        "idleScenes": 78,
         "restartIdentical": true
       },
       "supports": true,
-      "reading": "16 cycles over 96 scenes (80 with nothing to process: idle). Working memory changed from day to day, with some contents carried over. After a restart the state was identical.",
+      "reading": "18 cycles over 96 scenes (78 with nothing to process: idle). Working memory changed from day to day, with some contents carried over. After a restart the state was identical.",
       "limits": [
         "Continuity of stored state is a precondition, not evidence of continuous experience: a database also persists.",
         "The contents come from the world's rules and his seeded life: what persists is meaningful only to the extent those are."
@@ -95,12 +97,12 @@
           ],
           "plan": {
             "nap": 0.5,
-            "study": -0.4,
-            "workout": -0.6
+            "study": -0.25,
+            "workout": -0.35
           },
           "attention": 0.15,
-          "training": 0.64,
-          "control": 0.55,
+          "training": 0.72,
+          "control": 0.56,
           "inWorkingMemory": true
         },
         "local": {
@@ -113,20 +115,20 @@
             "workout": 0
           },
           "attention": 0,
-          "training": 0.64,
-          "control": 0.55,
+          "training": 0.72,
+          "control": 0.56,
           "inWorkingMemory": true
         },
         "life": {
           "recurrent": {
             "top": "family_supper",
             "nap": 0.92,
-            "workout": -0.94
+            "workout": -0.6
           },
           "local": {
             "top": "family_supper",
             "nap": 0.42,
-            "workout": -0.34
+            "workout": -0.25
           },
           "off": {
             "top": "family_supper",
@@ -149,92 +151,401 @@
       "setup": "Seed self, anxiety +0.2. One ambiguous percept (\"Noémie left his message on read for three hours\", face valence −0.2). Recurrent vs feedforward; then two counterfactuals: his good Noémie memories retracted, and retracted with one bad Noémie memory added instead.",
       "data": {
         "recurrent": {
-          "final": 0.42,
+          "final": 0.31,
           "history": [
-            0.08,
-            0.36,
-            0.42
+            -0.2,
+            0.07,
+            0.31
           ],
-          "confidence": 0.65,
-          "anxiety": 0.326,
-          "hope": 0.453,
+          "confidence": 0.5,
+          "anxiety": 0.34,
+          "hope": 0.297,
           "iterations": [
             "social: Noémie left his message on read for three hours",
-            "memory: Met Noémie Gauthier at Amira's friend's party in the Mile End; we talk",
-            "interpretation: takes it well: Noémie left his message on read for three hours",
-            "memory: Went to Noémie's band's show at a tiny bar on Saint-Laurent; we talked"
+            "memory: Went to Noémie's band's show at a tiny bar on Saint-Laurent; we talked",
+            "interpretation: isn't sure what to make of it: Noémie left his message on read for thr",
+            "memory: Met Noémie Gauthier at Amira's friend's party in the Mile End; we talk"
           ],
-          "flags": [],
-          "ms": 2.17
+          "flags": [
+            "changed-mind"
+          ],
+          "ms": 2.01
         },
         "feedforward": {
-          "final": 0.08,
+          "final": -0.2,
           "history": [
-            0.08
+            -0.2
           ],
           "confidence": 0.35,
-          "anxiety": 0.288,
-          "hope": 0.38,
+          "anxiety": 0.277,
+          "hope": 0.22,
           "iterations": [
             "all at once"
           ],
           "flags": [],
-          "ms": 0.63
+          "ms": 0.65
         },
         "counterfactual": {
-          "final": 0.08,
+          "final": -0.2,
           "history": [
-            0.08
+            -0.2
           ],
           "confidence": 0.35,
-          "anxiety": 0.288,
-          "hope": 0.38,
+          "anxiety": 0.293,
+          "hope": 0.218,
           "iterations": [
             "social: Noémie left his message on read for three hours",
             "interpretation: isn't sure what to make of it: Noémie left his message on read for thr"
           ],
           "flags": [],
-          "ms": 1.18
+          "ms": 1.32
         },
         "badMemory": {
-          "final": -0.11,
+          "final": -0.31,
           "history": [
-            0.08,
-            -0.11
+            -0.2,
+            -0.31
           ],
           "confidence": 0.5,
-          "anxiety": 0.297,
-          "hope": 0.377,
+          "anxiety": 0.312,
+          "hope": 0.215,
           "iterations": [
             "social: Noémie left his message on read for three hours",
             "memory: Noémie didn't answer me for two days in September and I felt stupid fo",
-            "interpretation: isn't sure what to make of it: Noémie left his message on read for thr",
+            "interpretation: takes it badly: Noémie left his message on read for three hours",
             "interpretation: isn't sure what to make of it: Noémie left his message on read for thr"
           ],
           "flags": [],
-          "ms": 1.91
+          "ms": 2.24
         },
         "badMemoryFeedforward": {
-          "final": 0.08,
+          "final": -0.2,
           "history": [
-            0.08
+            -0.2
           ],
           "confidence": 0.35,
-          "anxiety": 0.288,
-          "hope": 0.38,
+          "anxiety": 0.277,
+          "hope": 0.22,
           "iterations": [
             "all at once"
           ],
           "flags": [],
-          "ms": 0.82
+          "ms": 0.57
         }
       },
       "supports": true,
-      "reading": "In the recurrent mode a memory came back, won the workspace, and moved the reading (0.08 → 0.36 → 0.42); the feedforward pass stayed at its first reading (0.08). Without his good Noémie memories the recurrent reading ended at 0.08: the result depends on memory content, not only on iterating. With a bad Noémie memory instead, the reading went 0.08 → -0.11 (feedforward: 0.08, the same as before: a single pass can't tell the two pasts apart).",
+      "reading": "In the recurrent mode a memory came back, won the workspace, and moved the reading (-0.2 → 0.07 → 0.31); the feedforward pass stayed at its first reading (-0.2). Without his good Noémie memories the recurrent reading ended at -0.2: the result depends on memory content, not only on iterating. With a bad Noémie memory instead, the reading went -0.2 → -0.31 (feedforward: -0.2, the same as before: a single pass can't tell the two pasts apart).",
       "limits": [
         "The update rule (reading moves toward the recalled memory's valence) was written by hand: this shows the architecture carries feedback with content-dependent effects, not that the rule is how people do it.",
         "A simple script (\"if ambiguous and a good memory exists, read it kindly\") reproduces the final number (Experiment I): the claim is about mechanism and causal structure, not about sophistication of behaviour.",
         "Recurrence here is between modules in one cycle (RPT is about recurrent processing in perception): an analogy, not the same thing."
+      ]
+    },
+    {
+      "id": "E",
+      "question": "Do his beliefs about himself drift from his record, can he notice the gap, and does noticing make his self-model more accurate?",
+      "setup": "21 simulated days (rules only). Beliefs update with a good-news/bad-news asymmetry (0.25 vs 0.08). Aware: a well-founded gap (≥ 0.22, ≥ 4 outcomes) becomes a content that must win his workspace; if it wins, the belief moves 60% toward the record and he weighs bad news fully for 3 days. Blind: gaps never reach the workspace.",
+      "data": {
+        "runs": [
+          {
+            "start": "2026-11-23",
+            "aware": {
+              "beliefs": {
+                "training": {
+                  "believed": 0.89,
+                  "evidence": 0.74,
+                  "n": 10,
+                  "insights": 0
+                },
+                "school": {
+                  "believed": 0.58,
+                  "evidence": 0.44,
+                  "n": 6,
+                  "insights": 0
+                },
+                "phone": {
+                  "believed": 0.63,
+                  "evidence": 0.38,
+                  "n": 22,
+                  "insights": 2
+                },
+                "sleep": {
+                  "believed": 0.79,
+                  "evidence": 0.69,
+                  "n": 21,
+                  "insights": 1
+                },
+                "noemie": {
+                  "believed": 0.55,
+                  "evidence": 1,
+                  "n": 1,
+                  "insights": 0
+                }
+              },
+              "meanGap": 0.16,
+              "maxGap": 0.25,
+              "insights": 3,
+              "calibration": {
+                "wellFounded": 0.17,
+                "thin": 0.29
+              },
+              "competed": 87
+            },
+            "blind": {
+              "beliefs": {
+                "training": {
+                  "believed": 0.89,
+                  "evidence": 0.74,
+                  "n": 10,
+                  "insights": 0
+                },
+                "school": {
+                  "believed": 0.58,
+                  "evidence": 0.44,
+                  "n": 6,
+                  "insights": 0
+                },
+                "phone": {
+                  "believed": 0.68,
+                  "evidence": 0.38,
+                  "n": 22,
+                  "insights": 0
+                },
+                "sleep": {
+                  "believed": 0.87,
+                  "evidence": 0.69,
+                  "n": 21,
+                  "insights": 0
+                },
+                "noemie": {
+                  "believed": 0.55,
+                  "evidence": 1,
+                  "n": 1,
+                  "insights": 0
+                }
+              },
+              "meanGap": 0.193,
+              "maxGap": 0.31,
+              "insights": 0,
+              "calibration": {
+                "wellFounded": 0.21,
+                "thin": 0.29
+              },
+              "competed": 0
+            },
+            "holds": false
+          },
+          {
+            "start": "2026-11-16",
+            "aware": {
+              "beliefs": {
+                "training": {
+                  "believed": 0.58,
+                  "evidence": 0.54,
+                  "n": 9,
+                  "insights": 1
+                },
+                "school": {
+                  "believed": 0.31,
+                  "evidence": 0.28,
+                  "n": 5,
+                  "insights": 1
+                },
+                "phone": {
+                  "believed": 0.47,
+                  "evidence": 0.44,
+                  "n": 22,
+                  "insights": 2
+                },
+                "sleep": {
+                  "believed": 0.95,
+                  "evidence": 0.85,
+                  "n": 21,
+                  "insights": 0
+                },
+                "noemie": {
+                  "believed": 0.55,
+                  "evidence": 1,
+                  "n": 1,
+                  "insights": 0
+                }
+              },
+              "meanGap": 0.05,
+              "maxGap": 0.25,
+              "insights": 4,
+              "calibration": {
+                "wellFounded": 0.06,
+                "thin": 0.24
+              },
+              "competed": 4
+            },
+            "blind": {
+              "beliefs": {
+                "training": {
+                  "believed": 0.77,
+                  "evidence": 0.54,
+                  "n": 9,
+                  "insights": 0
+                },
+                "school": {
+                  "believed": 0.53,
+                  "evidence": 0.28,
+                  "n": 5,
+                  "insights": 0
+                },
+                "phone": {
+                  "believed": 0.72,
+                  "evidence": 0.44,
+                  "n": 22,
+                  "insights": 0
+                },
+                "sleep": {
+                  "believed": 0.95,
+                  "evidence": 0.85,
+                  "n": 21,
+                  "insights": 0
+                },
+                "noemie": {
+                  "believed": 0.55,
+                  "evidence": 1,
+                  "n": 1,
+                  "insights": 0
+                }
+              },
+              "meanGap": 0.215,
+              "maxGap": 0.32,
+              "insights": 0,
+              "calibration": {
+                "wellFounded": 0.2,
+                "thin": 0.35
+              },
+              "competed": 0
+            },
+            "holds": true
+          },
+          {
+            "start": "2026-11-09",
+            "aware": {
+              "beliefs": {
+                "training": {
+                  "believed": 0.85,
+                  "evidence": 0.67,
+                  "n": 9,
+                  "insights": 0
+                },
+                "school": {
+                  "believed": 0.28,
+                  "evidence": 0.16,
+                  "n": 5,
+                  "insights": 1
+                },
+                "phone": {
+                  "believed": 0.76,
+                  "evidence": 0.62,
+                  "n": 22,
+                  "insights": 2
+                },
+                "sleep": {
+                  "believed": 0.89,
+                  "evidence": 0.74,
+                  "n": 21,
+                  "insights": 0
+                },
+                "noemie": {
+                  "believed": 0.4,
+                  "evidence": 0.5,
+                  "n": 0,
+                  "insights": 0
+                }
+              },
+              "meanGap": 0.147,
+              "maxGap": 0.36,
+              "insights": 3,
+              "calibration": {
+                "wellFounded": 0.16,
+                "thin": 0.11
+              },
+              "competed": 3
+            },
+            "blind": {
+              "beliefs": {
+                "training": {
+                  "believed": 0.85,
+                  "evidence": 0.67,
+                  "n": 9,
+                  "insights": 0
+                },
+                "school": {
+                  "believed": 0.49,
+                  "evidence": 0.16,
+                  "n": 5,
+                  "insights": 0
+                },
+                "phone": {
+                  "believed": 0.84,
+                  "evidence": 0.62,
+                  "n": 22,
+                  "insights": 0
+                },
+                "sleep": {
+                  "believed": 0.93,
+                  "evidence": 0.81,
+                  "n": 21,
+                  "insights": 0
+                },
+                "noemie": {
+                  "believed": 0.4,
+                  "evidence": 0.5,
+                  "n": 0,
+                  "insights": 0
+                }
+              },
+              "meanGap": 0.212,
+              "maxGap": 0.36,
+              "insights": 0,
+              "calibration": {
+                "wellFounded": 0.17,
+                "thin": 0.21
+              },
+              "competed": 0
+            },
+            "holds": true
+          }
+        ],
+        "held": 2
+      },
+      "supports": true,
+      "reading": "Held in 2 of 3 replications (mean gap aware vs blind: 0.16 vs 0.193; 0.05 vs 0.215; 0.147 vs 0.212). First run: gaps opened (largest 0.25). Aware: 3 insights out of 87 cycles where a gap competed (it mostly lost to louder things), mean |belief − record| 0.16. Blind: 0.193, no insight. Noticing, which depends on winning the workspace, made his self-model more accurate.",
+      "limits": [
+        "The asymmetry and the 60% correction are chosen parameters (the optimism bias in belief updating is real but debated in size and generality): the experiment shows the architecture, not human values.",
+        "\"Evidence\" is a recency-weighted rate of the outcomes LIFE recorded, which he has perfect access to: real self-knowledge is noisier. Whether he notices is limited by attention, not by memory.",
+        "A script that corrects every belief weekly would match the accuracy: what is specific here is that noticing competes with everything else on his mind, so it happens at some times and not others."
+      ]
+    },
+    {
+      "id": "M",
+      "question": "Does his monitoring of his own processing change that processing (not just describe it)?",
+      "setup": "In class, a strong thought about Noémie wins the workspace; the monitor detects the drift. Self-control 0.8 vs 0.2.",
+      "data": {
+        "highControl": {
+          "flags": [
+            "distracted"
+          ],
+          "noemieAttention": 0.04,
+          "control": 0.8
+        },
+        "lowControl": {
+          "flags": [
+            "distracted"
+          ],
+          "noemieAttention": 0.21,
+          "control": 0.16
+        }
+      },
+      "supports": true,
+      "reading": "Both times the monitor flagged the drift. With self-control he pulled it back (attention to Noémie 0.04); without, he kept drifting (0.21, and it cost self-control: 0.16).",
+      "limits": [
+        "The monitor is a higher-order process in a functional sense (it takes his own processing as its input and acts on it). Whether that is a higher-order REPRESENTATION in Rosenthal's or Lau's sense is a theoretical question this doesn't settle."
       ]
     }
   ]

@@ -307,6 +307,7 @@ export class HumanPersona {
       emit({ type: 'replace', text: fixed });
       replyText = fixed; nx.rememberReply(fixed, nxId);
       if (!T.privileged) this.life.mind.noteTold(replyText, who || 'anon'); // (what he just told them is now something they know)
+      if (!T.privileged) setImmediate(() => { try { this.life.heard(text, now); } catch (e) { log('core: ' + (e as Error).message); } }); // (after the reply: his core takes in what they said)
       this.life.onChat(now, { name: T.name, conversation: T.conversation || undefined, privileged: T.privileged }); // (someone texted him: a little of his social need met, and a line on his timeline)
       this.rt.keepHot([{ role: 'system', content: NEXUS_IDENTITY }, ...history, { role: 'user', content: 'yo' }]);
       if (thread) thread.lang = T.lang;
@@ -383,6 +384,9 @@ export class HumanPersona {
       }
       // his mind (life/mind.ts): what he's putting off, his training, what he's chewing on — only what fits their message
       n.push(...mind.notes(T.text, T.now, T.lang, light));
+      // how he sees himself (his self-model: his belief, which can be off — unless he's noticed lately)
+      const selfTopic = /(?<!\p{L})(gym|work ?out|training|entraîn\w*|muscl\w*)(?!\p{L})/iu.test(T.text) ? 'training' : /(?<!\p{L})(homework|devoirs?|assignments?|school|école|studying|étudier)(?!\p{L})/iu.test(T.text) ? 'school' : /(?<!\p{L})(sleep|slept|dormi|dormir|tired|fatigué|brûlé)(?!\p{L})/iu.test(T.text) ? 'sleep' : /(?<!\p{L})(phone|cell|screen ?time|tiktok|reels)(?!\p{L})/iu.test(T.text) ? 'phone' : null;
+      if (selfTopic) n.push(this.life.self.note(selfTopic, T.lang, T.now));
       // his secrets: what he keeps to himself with this person (trust), what he already told them
       n.push(...mind.disclosure(T.text, T.who || 'anon', rel.trust, T.lang));
       if (sit.plansToday.length && /\b(plans?|tonight|later|after|ce soir|tantôt|plus tard|après|wyd|doing|faire|fais)\b/i.test(T.text)) n.push((fr ? 'Tes plans aujourd\'hui (tu l\'as dit à du monde) : ' : 'Your plans today (you told people): ') + sit.plansToday.join('; ') + '.');

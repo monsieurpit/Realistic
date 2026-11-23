@@ -24,7 +24,7 @@ import { local, TZ } from '../memory/chronology.ts';
 import type { MemoryStore } from '../memory/store.ts';
 import { newId } from '../memory/store.ts';
 import type { FeelingsStore } from '../emotion/state.ts';
-import { impulse, relax, salient } from '../emotion/engine.ts';
+import { impulse, relax, salient, wake } from '../emotion/engine.ts';
 import { IDENTITY, INTERESTS } from '../identity/profile.ts';
 import type { EmotionDelta, Emotion, EmotionalState } from '../types.ts';
 import type { Weather } from '../tools/everyday.ts';
@@ -32,6 +32,7 @@ import { LifeDb, type LifeEvent } from './db.ts';
 import { dice } from '../cognition/core/dice.ts';
 import { Mind, type MindState, type Happening } from './mind.ts';
 import { Core, topicOf } from '../cognition/core/workspace.ts';
+import { SelfModel, gapContent, type SelfState } from '../cognition/self.ts';
 import type { Content, CoreMode, CoreState, CycleTrace } from '../cognition/core/types.ts';
 import { lastScene, nextScene, scenesBetween, sceneNow, type Scene } from './schedule.ts';
 import { ACTIVITIES, BEATS, BREAKS, DRIFT, INCIDENTS, NEEDS, PLACES, START_GOALS, START_OBJECTS, activity, chores, place, travelMinutes, type Activity, type Goal, type Needs } from './world.ts';
@@ -44,6 +45,8 @@ export interface LifeState {
   lived: Record<string, string>;
   /** (research) when he last felt each body signal (perception: once in a while, not every scene) */
   body?: Record<string, string>;
+  /** (beta 9) his usual night's sleep, hours (a running average: a short night is short for HIM) */
+  sleepAvg?: number;
   /** his last activities, newest last (variety: the same kind of thing over and over gets old) */
   recent?: string[];
   /** on his way somewhere: until when, and where to */
@@ -52,7 +55,7 @@ export interface LifeState {
   talks?: Record<string, string>;
 }
 export interface Option { act: Activity; place: string; travel: number; score: number; why: string[] }
-interface Deps { feelings: FeelingsStore; store: MemoryStore; chat: () => Model; weather: () => Weather | null; coreMode?: CoreMode }
+interface Deps { feelings: FeelingsStore; store: MemoryStore; chat: () => Model; weather: () => Weather | null; coreMode?: CoreMode; /** (experiments) false: gaps in his self-model never reach his workspace */ selfAware?: boolean }
 
 const clamp = (n: number): number => (n < 0 ? 0 : n > 1 ? 1 : n);
 const round = (n: number): number => Math.round(n * 100) / 100;
@@ -69,10 +72,14 @@ export class Life {
   readonly mind: Mind;
   /** (research, beta 9) his cognitive core: perception, workspace, broadcast, bounded recurrence (cognition/core/) */
   readonly core: Core;
+  /** (research, Phase 3) what he believes about himself vs. what his record shows (cognition/self.ts) */
+  readonly self: SelfModel;
   /** what reached him during the scene being lived (processed together at its end) */
   private seen: Content[] = [];
   /** the last cycle (tests and the research view read it) */
   lastCycle: CycleTrace | null = null;
+  /** hours of his last night's sleep (the self-model reads it) */
+  lastSleep: number | null = null;
   constructor(dir: string, deps: Deps) {
     this.db = new LifeDb(dir); this.deps = deps;
     const now = new Date();
@@ -83,11 +90,12 @@ export class Life {
     };
     if (!this.db.objects().length) for (const o of START_OBJECTS) this.db.putObject(o);
     this.mind = new Mind(this.db.get<MindState | null>('mind', null));
-    this.core = new Core(this.db.get<CoreState | null>('core', null), { feelings: deps.feelings, store: deps.store, mind: () => this.mind, mode: deps.coreMode, trace: (t) => this.db.cycle(t) });
+    this.self = new SelfModel(this.db.get<SelfState | null>('self', null));
+    this.core = new Core(this.db.get<CoreState | null>('core', null), { feelings: deps.feelings, store: deps.store, mind: () => this.mind, self: () => this.self, mode: deps.coreMode, trace: (t) => this.db.cycle(t) });
     if (!this.mind.s.lastDay && local(now).h >= 5) { this.mind.newDay(local(now).date, now, this.deps.store); this.db.set('mind', this.mind.s); } // (a new mind: today's already started)
   }
   get state(): LifeState { return this.s; }
-  private save(): void { this.db.set('state', this.s); this.db.set('mind', this.mind.s); this.db.set('core', this.core.s); }
+  private save(): void { this.db.set('state', this.s); this.db.set('mind', this.mind.s); this.db.set('core', this.core.s); this.db.set('self', this.self.s); }
   saveMind(): void { this.db.set('mind', this.mind.s); }
   private laptopAt(): string { return (this.db.objects().find((o) => o.id === 'laptop') || { location: 'home' }).location; }
 
@@ -256,7 +264,7 @@ export class Life {
       const imp = this.mind.impulse(chosen.act.id, sc.start, { boredom: em.boredom, fatigue: Math.max(em.fatigue, 1 - this.s.needs.energy) }, sc.key);
       const alt = imp && (opts.find((x) => x.act.id === imp.activity) || opts.find((x) => x.act.id === 'youtube'));
       if (imp && alt) {
-        ev('impulse', imp.text, { meant: chosen.act.id });
+        ev('impulse', imp.text, { meant: chosen.act.id }); this.self.observe('phone', 0, sc.start);
         this.seen.push(this.core.percept({ at: sc.start, kind: 'activity', topic: 'phone', text: imp.text, textFr: imp.textFr, provenance: 'observed', confidence: 1, strength: 0.35, valence: -0.2 }));
         this.db.event({ at: new Date(sc.start.getTime() + imp.afterMin * 60000).toISOString(), scene: sc.key, kind: 'beat', place: this.s.place, activity: alt.act.id, text: imp.after });
         this.mind.think('impulse', 'wasting time on his phone instead of doing stuff', 'perdre son temps sur son cell au lieu de faire ses affaires', 0.4, sc.start);
@@ -305,6 +313,11 @@ export class Life {
       if ((from.area === 'downtown' || to.area === 'downtown') && dice(sc.key + ':metro') < 0.15) this.incident(sc, INCIDENTS.travel_downtown[0], ev);
     }
     const continuing = a.id === this.s.activity && to.id === from.id;
+    if (!continuing && this.s.activity === 'sleep' && a.id !== 'sleep') {
+      // (beta 9) he wakes up close to neutral: yesterday mostly stays in yesterday (emotion/engine.ts › wake)
+      const slept = Math.max(0, (sc.start.getTime() - Date.parse(this.s.since)) / 3600e3); const usual = this.s.sleepAvg ?? 7.5;
+      if (slept >= 3) { this.deps.feelings.save(wake(this.deps.feelings.state, sc.start, local(sc.start).h, slept, usual)); this.s.sleepAvg = round(usual * 0.8 + Math.min(12, slept) * 0.2); this.lastSleep = slept; this.self.observe('sleep', slept >= 7.5 ? 1 : slept >= 6.5 ? 0.5 : 0, sc.start); }
+    }
     if (!continuing) { this.s.activity = a.id; this.s.since = sc.start.toISOString(); }
     this.s.recent = [...(this.s.recent || []), a.id].slice(-6);
     if (a.cost) { this.s.money = round(this.s.money - a.cost); }
@@ -372,17 +385,27 @@ export class Life {
    *  suddenly remembers, a skipped workout */
   private mindScene(sc: Scene, ev: (k: string, t: string, d?: Record<string, unknown>) => number): void {
     const L = local(sc.start); const out: Happening[] = [];
+    if (L.h >= 5 && this.mind.s.lastDay && this.mind.s.lastDay !== L.date) { // (a new day: yesterday without a phone impulse counts for him)
+      const imp = this.mind.s.impulseAt ? local(new Date(this.mind.s.impulseAt)).date : ''; if (imp !== this.mind.s.lastDay) this.self.observe('phone', 1, sc.start);
+    }
     if (L.h >= 5) out.push(...this.mind.newDay(L.date, sc.start, this.deps.store));
     out.push(...this.mind.upcoming(sc.start, this.deps.feelings.state.emotions.confidence));
     if (this.s.activity !== 'sleep') out.push(...this.mind.reminders(sc.start, this.s.place));
     out.push(...this.mind.checkSkipped(sc.start));
     this.happen(sc, out, ev);
+    // (Phase 3) the biggest well-founded gap between what he believes about himself and his record can come to mind
+    // (it still has to win his workspace)
+    if (this.deps.selfAware !== false && this.s.activity !== 'sleep') { const g = this.self.gaps(sc.start)[0]; if (g) { const c = gapContent(g.b, g.gap, sc.start); this.seen.push(this.core.percept({ at: sc.start, kind: 'self', topic: g.b.topic, text: c.text, textFr: c.textFr, provenance: 'inferred', confidence: Math.min(0.9, 0.4 + g.b.n * 0.05), strength: c.strength, valence: c.valence, belief: g.b.id })); } }
   }
   /** what happened in his head: on his timeline, in his feelings, and the bigger ones in his memory */
   private happen(sc: Scene, hs: Happening[], ev: (k: string, t: string, d?: Record<string, unknown>) => number, importance = 0, people: string[] = []): void {
     for (const h of hs) {
       ev('mind', h.text);
       const task = /^Suddenly remembered|^Handing in|^Finished/.test(h.text);
+      const t = h.text; // (Phase 3: what this outcome says about him)
+      if (/^Workout done/.test(t)) this.self.observe('training', 1, sc.start); else if (/^Skipped his workout/.test(t)) this.self.observe('training', 0, sc.start);
+      else if (/^Finished /.test(t)) this.self.observe('school', 1, sc.start); else if (/^Handing in .*rushed/.test(t)) this.self.observe('school', 0.6, sc.start); else if (/^Handing in .*(half done|barely started)/.test(t)) this.self.observe('school', 0, sc.start); else if (/^Suddenly remembered .*barely started/.test(t)) this.self.observe('school', 0.2, sc.start);
+      else if (/^Talked to Noémie after the show/.test(t)) this.self.observe('noemie', 1, sc.start); else if (/^Saw Noémie after the show/.test(t)) this.self.observe('noemie', 0, sc.start);
       this.seen.push(this.core.percept({ at: sc.start, kind: task ? 'task' : /worr/i.test(h.text) ? 'worry' : 'event', topic: topicOf(h.text, people), text: h.text, provenance: /^Suddenly remembered/.test(h.text) ? 'recalled' : 'observed', confidence: 1, strength: 0.35 + (importance || (task ? 0.3 : 0.1)), valence: valenceOfFeel(h.feel || {}), feel: h.feel, people }));
       if (h.feel) this.deps.feelings.save(impulse(this.deps.feelings.state, h.feel, { why: h.text.toLowerCase(), now: sc.start, weight: 0.8 }));
       const imp = importance || (/^Suddenly remembered|^Finished/.test(h.text) ? 0.3 : 0);
@@ -449,6 +472,13 @@ export class Life {
       this.db.event({ at: now.toISOString(), scene: ls.key, kind: 'talk', place: this.s.place, activity: this.s.activity, text: 'Texted with ' + (o.name || 'someone') + ' (while ' + ((activity(this.s.activity) || { doing: 'around' }).doing) + ')' });
       for (const [kk, v] of Object.entries(talks)) if (now.getTime() - Date.parse(v) > 2 * 864e5) delete talks[kk];
     }
+    this.save();
+  }
+  /** (research) a message someone sent him, after he answered: a percept for his core (what they said, as they said it) */
+  heard(text: string, now = new Date()): void {
+    if (this.core.mode === 'off' || !text.trim()) return;
+    const c = this.core.percept({ at: now, kind: 'message', topic: topicOf(text), text: text.slice(0, 200), provenance: 'reported', confidence: 0.8, strength: 0.35 });
+    const t = this.core.cycle(now, [c], { scene: 'talk', activity: this.s.activity }); if (t) this.lastCycle = t;
     this.save();
   }
   /** he texted someone first (outreach.ts): it's part of his day */

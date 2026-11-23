@@ -1,6 +1,6 @@
 # PROJECT FÉLIX — ARTIFICIAL COGNITION & CONSCIOUSNESS RESEARCH
 
-> The brief for the next stage of Félix (after PatOS 4.5.0 beta 8), saved as given. Started: Phase 1 and 2 in beta 9 (PHASE-1-ARCHITECTURE-REVIEW.md, PHASE-2-COGNITIVE-CORE.md).
+> The brief for the next stage of Félix (after PatOS 4.5.0 beta 8), saved as given. Started: Phases 1–2 in beta 9, Phase 3 in beta 10 (PHASE-1-ARCHITECTURE-REVIEW.md, PHASE-2-COGNITIVE-CORE.md, PHASE-3-SELF-MODEL.md).
 
 ## 1. The overarching goal
 

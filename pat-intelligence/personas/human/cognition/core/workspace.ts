@@ -22,6 +22,7 @@ import { newId } from '../../memory/store.ts';
 import type { FeelingsStore } from '../../emotion/state.ts';
 import type { MemoryStore } from '../../memory/store.ts';
 import type { Mind, Domain } from '../../life/mind.ts';
+import type { SelfModel } from '../self.ts';
 import type { EmotionDelta } from '../../types.ts';
 import { PROCESSORS, HOME, type Ctx, type Processor } from './processors.ts';
 import type { Content, CoreMode, CoreState, CycleTrace, IterationTrace, Reaction, Snapshot, Topic } from './types.ts';
@@ -33,7 +34,7 @@ const r2 = (n: number): number => Math.round(n * 100) / 100;
 
 export function newCore(): CoreState { return { v: 1, bias: {}, pending: [], plan: {}, readings: {}, lastCycleAt: null, cycles: 0, seq: 0 }; }
 
-export interface CoreDeps { feelings: FeelingsStore; store: MemoryStore; mind: () => Mind; trace?: (t: CycleTrace) => void; mode?: CoreMode }
+export interface CoreDeps { feelings: FeelingsStore; store: MemoryStore; mind: () => Mind; self?: () => SelfModel | null; trace?: (t: CycleTrace) => void; mode?: CoreMode }
 
 export class Core {
   s: CoreState;
@@ -73,7 +74,7 @@ export class Core {
     // (the top of working memory competes too: what he was already thinking about can come back to the front)
     const top = mind.top(); if (top && top.salience >= 0.3) cands.push({ id: 'w:' + top.key, at: top.at, kind: 'thought', topic: topicOf(top.text), text: top.text, textFr: top.textFr, provenance: 'recalled', confidence: 1, strength: r2(top.salience * 0.6) });
     const surfaced = new Set<string>(); const availability: Record<string, string[]> = {}; const flags: string[] = []; const its: IterationTrace[] = [];
-    const ctx = (): Ctx => ({ now, emotions: this.deps.feelings.state, mind, memories: () => this.deps.store.view(null), core: this.s, surfaced, activity: o.activity || '', next: (pre) => pre + (++this.s.seq).toString(36) });
+    const ctx = (): Ctx => ({ now, emotions: this.deps.feelings.state, mind, memories: () => this.deps.store.view(null), core: this.s, surfaced, activity: o.activity || '', self: this.deps.self ? this.deps.self() : null, next: (pre) => pre + (++this.s.seq).toString(36) });
     let stop: CycleTrace['stop'] = 'limit';
 
     if (mode === 'feedforward' || mode === 'local') {
@@ -136,6 +137,9 @@ export class Core {
       d += Math.abs(it.valence - (old ? old.valence : 0));
     }
     if (r.flag && !flags.includes(r.flag)) flags.push(r.flag);
+    if (r.readingConfidence) { const rd = this.s.readings[r.readingConfidence.ref]; if (rd) { const o = rd.confidence; rd.confidence = r2(clamp(o + r.readingConfidence.by, 0.1, 0.95)); d += Math.abs(rd.confidence - o); } }
+    if (r.thought) { mind.think(r.thought.key, r.thought.text, r.thought.textFr, r.thought.salience, now); d += 0.01; }
+    if (r.insight && this.deps.self) { const sm = this.deps.self(); const got = sm && sm.insight(r.insight as never, now); if (got) { d += Math.abs(got.before - got.after); if (!flags.includes('insight:' + r.insight)) flags.push('insight:' + r.insight); } }
     if (fresh && r.candidates) fresh.push(...r.candidates);
     return d;
   }

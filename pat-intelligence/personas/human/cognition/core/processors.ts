@@ -8,8 +8,12 @@
    the others can use it. That is what makes "global availability" a testable property here and not a label. */
 import { valenceOf } from '../../emotion/engine.ts';
 import { recall } from '../../memory/retrieval.ts';
+import { TEMPERAMENT } from '../../identity/profile.ts';
+/** how much a neutral thing reads as slightly good (the positivity offset; lower in depression, in the literature) */
+export const POSITIVITY_OFFSET = 0.05;
 import type { EmotionalState, Memory } from '../../types.ts';
 import type { Mind } from '../../life/mind.ts';
+import type { SelfModel, BeliefId } from '../self.ts';
 import type { Content, CoreState, Reaction, Topic } from './types.ts';
 
 export interface Ctx {
@@ -23,6 +27,8 @@ export interface Ctx {
   /** what he's doing (an obligation: class, his shift) */
   activity: string;
   next: (prefix: string) => string;
+  /** his self-model (cognition/self.ts), when there is one */
+  self?: SelfModel | null;
 }
 export interface Processor { name: string; react(c: Content, x: Ctx): Reaction | null }
 
@@ -46,7 +52,8 @@ export const interpretation: Processor = {
   react(c, x) {
     const cur = valenceOf(x.emotions.emotions); const anx = x.emotions.emotions.anxiety;
     if (c.ambiguous) {
-      const v = r2(clamp((c.valence || 0) * 0.4 + cur * 0.5 - (anx - 0.3) * 0.4));
+      // (a small positivity offset — Cacioppo et al.: people read neutral things as slightly positive; anxiety above his resting level pulls the other way)
+      const v = r2(clamp(POSITIVITY_OFFSET + (c.valence || 0) * 0.4 + cur * 0.5 - (anx - TEMPERAMENT.baseline.anxiety) * 0.6));
       const text = describe(c.text, v);
       return { by: 'interpretation', interpretation: { ref: c.id, valence: v, confidence: 0.35, text }, candidates: [reading(x, c, v, 0.35, text)], note: 'first reading of "' + c.text.slice(0, 40) + '": ' + v };
     }
@@ -109,7 +116,8 @@ export const memory: Processor = {
 export const motivation: Processor = {
   name: 'motivation',
   react(c, x) {
-    if (c.kind === 'body' && (c.valence || 0) < 0) return { by: 'motivation', motivation: { school: -0.06, training: -0.08, projects: -0.04 }, control: -0.05, note: 'worn out: less drive for effortful things' };
+    // (worn out: willpower for now — restored by sleep — not how much he cares about things)
+    if (c.kind === 'body' && (c.valence || 0) < 0) return { by: 'motivation', control: -0.04, note: 'worn out: less willpower for effortful things right now' };
     if (c.kind === 'task') return x.mind.s.control > 0.4 ? { by: 'motivation', motivation: { school: r2(0.05 * c.strength) }, note: 'a deadline: a bit more drive for school' } : { by: 'motivation', control: -0.02, note: 'a deadline, and no willpower left' };
     if (c.kind === 'interpretation' && c.topic === 'noemie') return { by: 'motivation', motivation: { social: (c.valence || 0) > 0 ? 0.05 : -0.03 }, note: 'Noémie: ' + ((c.valence || 0) > 0 ? 'wants to see people' : 'wants to hide a bit') };
     if (c.kind === 'worry' && c.topic === 'school') return { by: 'motivation', motivation: { school: 0.03 }, note: 'worried about school' };
@@ -123,7 +131,7 @@ export const planning: Processor = {
   react(c) {
     const plan: Record<string, number> = {};
     if (c.bears) for (const [a, v] of Object.entries(c.bears)) plan[a] = r2(v * c.strength);
-    if (c.kind === 'body' && (c.valence || 0) < 0) Object.assign(plan, { nap: 0.5, youtube: 0.2, sleep: 0.3, study: -0.4, workout: -0.6 });
+    if (c.kind === 'body' && (c.valence || 0) < 0) Object.assign(plan, { nap: 0.5, youtube: 0.2, sleep: 0.3, study: -0.25, workout: -0.35 });
     if (c.kind === 'task') plan.study = r2((plan.study || 0) + 0.4 * c.strength);
     if (c.kind === 'worry' && c.topic === 'school') plan.study = r2((plan.study || 0) + 0.2 * c.strength);
     if (c.kind === 'interpretation' && c.topic === 'noemie') { const v = c.valence || 0; if (v < -0.2) Object.assign(plan, { text_friends: 0.3, scroll: 0.2 }); else if (v > 0.2) plan.text_friends = 0.2; }
@@ -131,21 +139,44 @@ export const planning: Processor = {
   }
 };
 
-/* ---------- monitor (first-pass metacognition; Phase 3 deepens it): watching his own processing ---------- */
+/* ---------- monitor (metacognition, Phase 3): watching his own processing, and acting on it ---------- */
 export const monitor: Processor = {
   name: 'monitor',
   react(c, x) {
     if (c.kind === 'interpretation' && c.ref) {
       const r = x.core.readings[c.ref]; const h = r ? r.history : [];
-      if (h.length >= 1 && Math.sign(h[h.length - 1]) !== Math.sign(c.valence || 0) && Math.abs(c.valence || 0) >= 0.1) return { by: 'monitor', flag: 'changed-mind', note: 'noticed he changed his mind about it' };
+      // he changed his mind: he trusts his reading less (and knows he isn't sure)
+      if (h.length >= 1 && Math.sign(h[h.length - 1]) !== Math.sign(c.valence || 0) && Math.abs(c.valence || 0) >= 0.1) {
+        const about = (r ? r.about : c.text).slice(0, 80);
+        return { by: 'monitor', flag: 'changed-mind', readingConfidence: { ref: c.ref, by: -0.15 }, thought: { key: 'meta:' + c.ref, text: 'not sure what to think about it: ' + about, textFr: 'sait pas trop quoi penser de ça : ' + about, salience: 0.45 }, note: 'noticed he changed his mind about it: trusts the reading less' };
+      }
       if (c.confidence < 0.4 && Math.abs(c.valence || 0) > 0.3) return { by: 'monitor', flag: 'uncertain-reading', note: 'a strong reading on little evidence' };
     }
-    if (['classes', 'shift'].includes(x.activity) && !['school', 'work', 'body'].includes(c.topic) && c.strength > 0.4) return { by: 'monitor', flag: 'distracted', note: 'his mind is on ' + c.topic + ', not on ' + (x.activity === 'classes' ? 'class' : 'work') };
+    // his mind wanders in class or at work: with self-control left he pulls it back (the topic loses attention), without it
+    // he keeps drifting (and it costs him a little more)
+    if (['classes', 'shift'].includes(x.activity) && !['school', 'work', 'body'].includes(c.topic) && c.strength > 0.4) {
+      return x.mind.s.control > 0.5
+        ? { by: 'monitor', flag: 'distracted', bias: { [c.topic]: -0.1 }, note: 'caught his mind drifting to ' + c.topic + ', pulled it back to ' + (x.activity === 'classes' ? 'class' : 'work') }
+        : { by: 'monitor', flag: 'distracted', control: -0.02, note: 'his mind is on ' + c.topic + ' and he lets it drift' };
+    }
     return null;
   }
 };
 
+/* ---------- self (Phase 3): a gap between what he believes about himself and his record, noticed ---------- */
+const RESOLVE: Record<BeliefId, { domain?: 'training' | 'school' | 'social'; plan: Record<string, number> }> = {
+  training: { domain: 'training', plan: { workout: 0.5 } }, school: { domain: 'school', plan: { study: 0.45 } }, phone: { plan: { scroll: -0.4, youtube: -0.2 } }, sleep: { plan: { sleep: 0.35, scroll: -0.3 } }, noemie: { domain: 'social', plan: { text_friends: 0.2 } }
+};
+export const selfProcessor: Processor = {
+  name: 'self',
+  react(c, x) {
+    if (c.kind !== 'self' || !c.belief || !x.self) return null;
+    const id = c.belief as BeliefId; const over = (c.valence || 0) < 0; const r = RESOLVE[id];
+    return { by: 'self', insight: id, emotion: over ? { guilt: 0.06, disappointment: 0.05, motivation: 0.04 } : { pride: 0.07, confidence: 0.04 }, motivation: r.domain ? { [r.domain]: over ? 0.08 : 0.03 } : undefined, plan: over ? r.plan : undefined, note: (over ? 'facing it: ' : 'giving himself credit: ') + c.text };
+  }
+};
+
 /** every processor, in a fixed order (they all see the same state: order changes nothing within an iteration) */
-export const PROCESSORS: Processor[] = [attention, interpretation, emotion, memory, motivation, planning, monitor];
+export const PROCESSORS: Processor[] = [attention, interpretation, emotion, memory, motivation, planning, monitor, selfProcessor];
 /** in the "local" ablation, a content only reaches the processor that would handle it first (no global broadcast) */
-export const HOME: Partial<Record<Content['kind'], string>> = { body: 'motivation', task: 'planning', event: 'interpretation', social: 'interpretation', worry: 'emotion', memory: 'emotion', interpretation: 'emotion', thought: 'attention', activity: 'attention' };
+export const HOME: Partial<Record<Content['kind'], string>> = { body: 'motivation', task: 'planning', event: 'interpretation', social: 'interpretation', worry: 'emotion', memory: 'emotion', interpretation: 'emotion', thought: 'attention', activity: 'attention', self: 'self' };

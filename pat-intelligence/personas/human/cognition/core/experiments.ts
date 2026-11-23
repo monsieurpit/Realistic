@@ -119,4 +119,55 @@ export async function experimentA(days = 3): Promise<Result> {
   };
 }
 
-export async function runAll(): Promise<Result[]> { return [await experimentA(), experimentC(), experimentD()]; }
+/* ---------- E: self-model accuracy, and whether noticing the gap matters ---------- */
+export async function experimentE(days = 21): Promise<Result> {
+  const live = async (aware: boolean, week = 0) => {
+    const off = week * 7 * 864e5;
+    const dir = tmp('e-' + aware); const life = new Life(dir, { feelings: new FeelingsStore(dir), store: new MemoryStore(dir), chat: () => { throw new Error('no model'); }, weather: () => null, selfAware: aware });
+    life.state.lastSceneAt = new Date(Date.parse('2026-11-23T05:00:00Z') - off).toISOString(); life.state.updatedAt = life.state.lastSceneAt;
+    let maxGap = 0;
+    for (let d = 0; d < days; d++) { await life.run(new Date(Date.parse('2026-11-24T05:10:00Z') - off + d * 864e5), false); }
+    // (the largest gap at any observation — a daily sample missed gaps he noticed and corrected the same day; fixed after the first run)
+    for (const b of Object.values(life.self.s.beliefs)) b.history.forEach((h, i) => { if (i >= 3) maxGap = Math.max(maxGap, Math.abs(h.believed - h.evidence)); });
+    const bs = Object.values(life.self.s.beliefs).filter((b) => b.n >= 4);
+    const out = { beliefs: Object.fromEntries(Object.values(life.self.s.beliefs).map((b) => [b.id, { believed: b.believed, evidence: b.evidence, n: b.n, insights: b.insights.length }])), meanGap: +(bs.reduce((x, b) => x + Math.abs(b.believed - b.evidence), 0) / Math.max(1, bs.length)).toFixed(3), maxGap: +maxGap.toFixed(2), insights: bs.reduce((x, b) => x + b.insights.length, 0), calibration: life.self.calibration(),
+      competed: life.db.cycles<CycleTrace>(5000).filter((c) => c.iterations.some((i) => (i.winner && i.winner.kind === 'self') || i.competitors.some((x) => x.kind === 'self'))).length };
+    life.close(); return out;
+  };
+  // (replicated from three start weeks; the criterion was set before the first run: insights only when aware, and a mean
+  // gap at least 0.05 smaller; supported if it holds in at least 2 of 3)
+  const runs: Array<{ start: string; aware: Awaited<ReturnType<typeof live>>; blind: Awaited<ReturnType<typeof live>>; holds: boolean }> = [];
+  for (const week of [0, 1, 2]) { const a = await live(true, week), b = await live(false, week); runs.push({ start: new Date(Date.parse('2026-11-23T05:00:00Z') - week * 7 * 864e5).toISOString().slice(0, 10), aware: a, blind: b, holds: a.maxGap >= 0.22 && a.insights >= 1 && b.insights === 0 && a.meanGap < b.meanGap - 0.05 }); }
+  const aware = runs[0].aware, blind = runs[0].blind; const held = runs.filter((r) => r.holds).length;
+  const supports = held >= 2;
+  return {
+    id: 'E', question: 'Do his beliefs about himself drift from his record, can he notice the gap, and does noticing make his self-model more accurate?',
+    setup: days + ' simulated days (rules only). Beliefs update with a good-news/bad-news asymmetry (0.25 vs 0.08). Aware: a well-founded gap (≥ 0.22, ≥ 4 outcomes) becomes a content that must win his workspace; if it wins, the belief moves 60% toward the record and he weighs bad news fully for 3 days. Blind: gaps never reach the workspace.',
+    data: { runs, held },
+    supports,
+    reading: 'Held in ' + held + ' of 3 replications (mean gap aware vs blind: ' + runs.map((r) => r.aware.meanGap + ' vs ' + r.blind.meanGap).join('; ') + '). First run: gaps opened (largest ' + aware.maxGap + '). Aware: ' + aware.insights + ' insights out of ' + aware.competed + ' cycles where a gap competed (it mostly lost to louder things), mean |belief − record| ' + aware.meanGap + '. Blind: ' + blind.meanGap + ', no insight. ' + (supports ? 'Noticing, which depends on winning the workspace, made his self-model more accurate.' : 'No clear effect.'),
+    limits: ['The asymmetry and the 60% correction are chosen parameters (the optimism bias in belief updating is real but debated in size and generality): the experiment shows the architecture, not human values.', '"Evidence" is a recency-weighted rate of the outcomes LIFE recorded, which he has perfect access to: real self-knowledge is noisier. Whether he notices is limited by attention, not by memory.', 'A script that corrects every belief weekly would match the accuracy: what is specific here is that noticing competes with everything else on his mind, so it happens at some times and not others.']
+  };
+}
+
+/* ---------- M: does monitoring change processing? (metacognitive regulation of distraction, and of a changed mind) ---------- */
+export function experimentM(): Result {
+  const distract = (control: number) => {
+    const r = rig('recurrent'); r.mind.s.control = control;
+    const p = r.core.percept({ at: NOW, kind: 'event', topic: 'noemie', text: 'Thinks about Noémie in the middle of class', textFr: 'Pense à Noémie en plein cours', provenance: 'recalled', confidence: 1, strength: 0.6 });
+    const t = r.core.cycle(NOW, [p], { activity: 'classes' })!;
+    return { flags: t.flags, noemieAttention: r.core.s.bias.noemie || 0, control: r.mind.s.control };
+  };
+  const hi = distract(0.8), lo = distract(0.2);
+  const regulates = hi.flags.includes('distracted') && lo.flags.includes('distracted') && hi.noemieAttention < lo.noemieAttention - 0.05;
+  return {
+    id: 'M', question: 'Does his monitoring of his own processing change that processing (not just describe it)?',
+    setup: 'In class, a strong thought about Noémie wins the workspace; the monitor detects the drift. Self-control 0.8 vs 0.2.',
+    data: { highControl: hi, lowControl: lo },
+    supports: regulates,
+    reading: 'Both times the monitor flagged the drift. With self-control he pulled it back (attention to Noémie ' + hi.noemieAttention + '); without, he kept drifting (' + lo.noemieAttention + ', and it cost self-control: ' + lo.control + ').',
+    limits: ['The monitor is a higher-order process in a functional sense (it takes his own processing as its input and acts on it). Whether that is a higher-order REPRESENTATION in Rosenthal\'s or Lau\'s sense is a theoretical question this doesn\'t settle.']
+  };
+}
+
+export async function runAll(): Promise<Result[]> { return [await experimentA(), experimentC(), experimentD(), await experimentE(), experimentM()]; }

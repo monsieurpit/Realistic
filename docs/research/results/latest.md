@@ -1,12 +1,12 @@
 # Félix: experiment results
 
-Ran 2026-11-23T22:40:27.514Z on commit `814fb92` (v22.23.5, 277 ms). Reproducible: fresh seed self, fixed times, no model. Numbers in `latest.json`.
+Ran 2026-11-23T22:58:26.379Z on commit `60c1642` (v22.23.5, 10278 ms). Reproducible: fresh seed self, fixed times, no model. Numbers in `latest.json`.
 
 ## A. With no messages for days, does his cognitive state persist, change meaningfully, stay idle when nothing happens, and survive a restart?
 
 **Setup:** 3 simulated days of LIFE (rules only, no model, no conversations), core recurrent; state compared before and after reopening the database.
 
-**Result:** supported. 16 cycles over 96 scenes (80 with nothing to process: idle). Working memory changed from day to day, with some contents carried over. After a restart the state was identical.
+**Result:** supported. 18 cycles over 96 scenes (78 with nothing to process: idle). Working memory changed from day to day, with some contents carried over. After a restart the state was identical.
 
 **What this does not show:**
 - Continuity of stored state is a precondition, not evidence of continuous experience: a database also persists.
@@ -27,9 +27,29 @@ Ran 2026-11-23T22:40:27.514Z on commit `814fb92` (v22.23.5, 277 ms). Reproducibl
 
 **Setup:** Seed self, anxiety +0.2. One ambiguous percept ("Noémie left his message on read for three hours", face valence −0.2). Recurrent vs feedforward; then two counterfactuals: his good Noémie memories retracted, and retracted with one bad Noémie memory added instead.
 
-**Result:** supported. In the recurrent mode a memory came back, won the workspace, and moved the reading (0.08 → 0.36 → 0.42); the feedforward pass stayed at its first reading (0.08). Without his good Noémie memories the recurrent reading ended at 0.08: the result depends on memory content, not only on iterating. With a bad Noémie memory instead, the reading went 0.08 → -0.11 (feedforward: 0.08, the same as before: a single pass can't tell the two pasts apart).
+**Result:** supported. In the recurrent mode a memory came back, won the workspace, and moved the reading (-0.2 → 0.07 → 0.31); the feedforward pass stayed at its first reading (-0.2). Without his good Noémie memories the recurrent reading ended at -0.2: the result depends on memory content, not only on iterating. With a bad Noémie memory instead, the reading went -0.2 → -0.31 (feedforward: -0.2, the same as before: a single pass can't tell the two pasts apart).
 
 **What this does not show:**
 - The update rule (reading moves toward the recalled memory's valence) was written by hand: this shows the architecture carries feedback with content-dependent effects, not that the rule is how people do it.
 - A simple script ("if ambiguous and a good memory exists, read it kindly") reproduces the final number (Experiment I): the claim is about mechanism and causal structure, not about sophistication of behaviour.
 - Recurrence here is between modules in one cycle (RPT is about recurrent processing in perception): an analogy, not the same thing.
+
+## E. Do his beliefs about himself drift from his record, can he notice the gap, and does noticing make his self-model more accurate?
+
+**Setup:** 21 simulated days (rules only). Beliefs update with a good-news/bad-news asymmetry (0.25 vs 0.08). Aware: a well-founded gap (≥ 0.22, ≥ 4 outcomes) becomes a content that must win his workspace; if it wins, the belief moves 60% toward the record and he weighs bad news fully for 3 days. Blind: gaps never reach the workspace.
+
+**Result:** supported. Held in 2 of 3 replications (mean gap aware vs blind: 0.16 vs 0.193; 0.05 vs 0.215; 0.147 vs 0.212). First run: gaps opened (largest 0.25). Aware: 3 insights out of 87 cycles where a gap competed (it mostly lost to louder things), mean |belief − record| 0.16. Blind: 0.193, no insight. Noticing, which depends on winning the workspace, made his self-model more accurate.
+
+**What this does not show:**
+- The asymmetry and the 60% correction are chosen parameters (the optimism bias in belief updating is real but debated in size and generality): the experiment shows the architecture, not human values.
+- "Evidence" is a recency-weighted rate of the outcomes LIFE recorded, which he has perfect access to: real self-knowledge is noisier. Whether he notices is limited by attention, not by memory.
+- A script that corrects every belief weekly would match the accuracy: what is specific here is that noticing competes with everything else on his mind, so it happens at some times and not others.
+
+## M. Does his monitoring of his own processing change that processing (not just describe it)?
+
+**Setup:** In class, a strong thought about Noémie wins the workspace; the monitor detects the drift. Self-control 0.8 vs 0.2.
+
+**Result:** supported. Both times the monitor flagged the drift. With self-control he pulled it back (attention to Noémie 0.04); without, he kept drifting (0.21, and it cost self-control: 0.16).
+
+**What this does not show:**
+- The monitor is a higher-order process in a functional sense (it takes his own processing as its input and acts on it). Whether that is a higher-order REPRESENTATION in Rosenthal's or Lau's sense is a theoretical question this doesn't settle.

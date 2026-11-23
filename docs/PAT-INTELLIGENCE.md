@@ -843,3 +843,11 @@ interpretation, emotion, memory, motivation, planning and a first metacognitive 
 (at most 4 iterations). Deterministic, ~2 ms a cycle, idle when nothing happened. Traced in `life.db › cycles`, readable
 at `GET /research` on the Mac (read-only). Research notes: [research/PHASE-1-ARCHITECTURE-REVIEW.md](research/PHASE-1-ARCHITECTURE-REVIEW.md),
 [research/PHASE-2-COGNITIVE-CORE.md](research/PHASE-2-COGNITIVE-CORE.md), results in [research/results/latest.md](research/results/latest.md).
+
+### Neutral mood, self-model, metacognition (4.5 beta 10, research Phase 3)
+
+His resting mood is neutral and he wakes up close to it (`emotion/engine.ts › wake`: bad feelings carry over a night
+more than good ones; a short night relative to his usual makes a worse morning). `cognition/self.ts` keeps five beliefs
+about himself next to what LIFE recorded; beliefs drift (good news counts more), and a well-founded gap can win his
+workspace and correct the belief. His monitor acts on his processing (a changed mind lowers confidence; with self-control
+he pulls a drifting mind back). Notes: [research/PHASE-3-SELF-MODEL.md](research/PHASE-3-SELF-MODEL.md).

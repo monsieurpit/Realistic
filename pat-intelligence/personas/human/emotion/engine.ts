@@ -72,11 +72,11 @@ const AROUSAL: Partial<Record<Emotion, number>> = {
 export function baselineVector(): EmotionVector { return { ...TEMPERAMENT.baseline }; }
 
 export function newState(now = new Date()): EmotionalState {
-  return { v: 1, at: now.toISOString(), emotions: baselineVector(), momentum: {}, mood: { valence: 0.2, arousal: 0.3 }, scars: [], causes: [], recent: [], lastTalk: null, turns: 0 };
+  return { v: 1, at: now.toISOString(), emotions: baselineVector(), momentum: {}, mood: { valence: 0, arousal: 0.3 }, scars: [], causes: [], recent: [], lastTalk: null, turns: 0 };
 }
 
 export function valenceOf(e: EmotionVector): number {
-  let s = 0, w = 0; for (const k of EMOTIONS) { const v = VALENCE[k] || 0; if (!v) continue; const x = e[k] - TEMPERAMENT.baseline[k] * 0.5; s += v * x; w += Math.abs(v) * Math.max(0.05, e[k]); }
+  let s = 0, w = 0; for (const k of EMOTIONS) { const v = VALENCE[k] || 0; if (!v) continue; const x = e[k] - TEMPERAMENT.baseline[k]; s += v * x; w += Math.abs(v) * Math.max(0.05, e[k]); }
   return Math.max(-1, Math.min(1, w ? (s / w) * 1.6 : 0));
 }
 export function arousalOf(e: EmotionVector): number {
@@ -187,6 +187,32 @@ export function salient(state: EmotionalState, n = 5, min = 0.06): Array<{ e: Em
   return EMOTIONS.map((e) => ({ e, v: state.emotions[e], above: state.emotions[e] - TEMPERAMENT.baseline[e] }))
     .filter((x) => x.above > min || (x.v > 0.55 && x.e !== 'curiosity' && x.e !== 'confidence'))
     .sort((a, b) => b.above - a.above).slice(0, n);
+}
+
+/** waking up (beta 9). Most of yesterday's feelings don't survive the night: he wakes close to neutral, low in arousal
+ *  (sleep inertia), and the day colours him as it happens. Grounded in, and limited by, the research:
+ *  - negative affect tends to carry over a night more than positive affect does (experience-sampling studies), so bad
+ *    feelings keep half their excess over his resting state and good ones a fifth;
+ *  - whether sleep takes the edge off emotional memories is mixed in the literature (Walker & van der Helm's "sleep to
+ *    forget, sleep to remember" vs. studies where emotional response is kept): only part of it goes, and his memories
+ *    themselves are untouched;
+ *  - sleeping less than his own usual means a worse, less motivated morning; more than usual, a slightly better one
+ *    (what counts is relative to his average, not a fixed number of hours).
+ *  Affection toward people isn't a mood: most of it stays. */
+export function wake(state: EmotionalState, now: Date, hour: number, slept: number, usual: number): EmotionalState {
+  const base = baselineNow(state, now, hour); const e = { ...state.emotions };
+  for (const k of EMOTIONS) {
+    if (k === 'fatigue') continue;
+    const gap = e[k] - base[k]; const v = VALENCE[k] || 0;
+    const keep = k === 'affection' ? 0.7 : gap < 0 ? 0.3 : v < 0 ? 0.5 : v > 0 ? 0.2 : 0.35;
+    e[k] = clamp01(base[k] + gap * keep);
+  }
+  const debt = usual - slept;
+  const d: EmotionDelta = debt > 0.75 ? { irritation: 0.04 * debt, fatigue: 0.07 * debt, motivation: -0.03 * debt } : debt < -0.5 ? { happiness: 0.03, motivation: 0.03 } : {};
+  e.fatigue = clamp01(Math.max(e.fatigue, base.fatigue) + 0.1); // (sleep inertia: groggy for a while)
+  let next: EmotionalState = { ...state, at: now.toISOString(), emotions: e, momentum: {}, mood: { valence: state.mood.valence < 0 ? state.mood.valence * 0.5 : state.mood.valence * 0.2, arousal: 0.15 } };
+  if (Object.keys(d).length) next = impulse(next, d, { now, why: debt > 0 ? 'didn\'t sleep enough' : 'slept well' });
+  return next;
 }
 
 /** a fresh copy (sessions fork the global state and throw the copy away when the conversation is deleted) */

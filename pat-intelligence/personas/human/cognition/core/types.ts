@@ -7,7 +7,7 @@ import type { EmotionDelta, Provenance } from '../../types.ts';
 import type { Domain } from '../../life/mind.ts';
 
 export type { Provenance };
-export type ContentKind = 'event' | 'body' | 'task' | 'worry' | 'memory' | 'social' | 'thought' | 'interpretation' | 'expectation' | 'message' | 'activity';
+export type ContentKind = 'event' | 'body' | 'task' | 'worry' | 'memory' | 'social' | 'thought' | 'interpretation' | 'expectation' | 'message' | 'activity' | 'self';
 /** what a content is about (attention is biased by topic) */
 export type Topic = 'noemie' | 'school' | 'training' | 'body' | 'family' | 'work' | 'friends' | 'phone' | 'money' | 'self' | 'day';
 
@@ -30,6 +30,8 @@ export interface Content {
   ref?: string;
   /** an ambiguous event: what it means depends on how he reads it */
   ambiguous?: boolean;
+  /** (self contents) the belief about himself it's about */
+  belief?: string;
   /** an activity it bears on (for planning) */
   bears?: Record<string, number>;
 }
@@ -47,6 +49,12 @@ export interface Reaction {
   interpretation?: { ref: string; valence: number; confidence: number; text: string };
   encode?: { text: string; importance: number; provenance: Provenance; people: string[]; ref: string };
   flag?: string;
+  /** (self) he noticed the gap between this belief and his record */
+  insight?: string;
+  /** (monitor) how sure he is of a reading changes */
+  readingConfidence?: { ref: string; by: number };
+  /** (monitor) a thought about his own processing, for working memory */
+  thought?: { key: string; text: string; textFr: string; salience: number };
   note: string;
 }
 

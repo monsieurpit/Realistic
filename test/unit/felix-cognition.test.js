@@ -41,6 +41,8 @@ test('provenance: his reading of something is stored as his inference, never as 
   const { core, store, feelings } = await rig('recurrent');
   const { impulse } = await import(path.join(H, 'emotion', 'engine.ts'));
   feelings.save(impulse(feelings.state, { anxiety: 0.2 }, { now: NOW }));
+  for (const m of store.view(null)) if (m.people.includes('noemie') && m.valence > 0) store.touch(m.id, { status: 'retracted' });
+  store.add({ id: 'bad-n', kind: 'relationship', summary: 'Noémie ignored me at Amira\'s party in October and I went home early', when: { start: '2026-10-10', precision: 'day' }, recordedAt: NOW.toISOString(), source: 'seed', provenance: 'seed', people: ['noemie'], places: [], tags: [], importance: 0.6, feelings: { sadness: 0.2 }, valence: -0.9, vividness: 0.8, links: [], status: 'active', scope: 'self', confidence: 1, recalls: 0 });
   core.cycle(NOW, [core.percept({ at: NOW, kind: 'social', topic: 'noemie', text: 'Noémie left his message on read for three hours', provenance: 'observed', confidence: 1, strength: 0.65, valence: -0.2, people: ['noemie'], ambiguous: true })]);
   const inf = store.view(null).filter((m) => m.provenance === 'inferred');
   assert.ok(inf.length >= 1, 'a settled reading became a memory');
@@ -69,4 +71,41 @@ test('Pat the assistant never reaches Félix\'s mind (no import of the human per
   const dir = path.join(ROOT, 'pat-intelligence', 'personas', 'assistant');
   const files = fs.readdirSync(dir, { recursive: true }).filter((f) => /\.ts$/.test(f));
   for (const f of files) assert.doesNotMatch(fs.readFileSync(path.join(dir, f), 'utf8'), /personas\/human|\.\.\/human\//, f);
+});
+
+test('neutral mood: at rest he is neither happy nor sad; he wakes up close to neutral (bad feelings carry over more than good ones)', async () => {
+  const E = await import(path.join(H, 'emotion', 'engine.ts'));
+  const s0 = E.newState(NOW);
+  assert.equal(Math.round(E.valenceOf(s0.emotions) * 100) / 100, 0, 'resting state: valence 0'); assert.equal(s0.mood.valence, 0);
+  const night = new Date('2026-11-25T12:00:00Z'); // (7 am)
+  const happy = E.impulse(s0, { happiness: 0.5, excitement: 0.4 }, { now: NOW }), sad = E.impulse(s0, { sadness: 0.5, anxiety: 0.4 }, { now: NOW });
+  const wh = E.wake(happy, night, 7, 8, 8), ws = E.wake(sad, night, 7, 8, 8);
+  const ex = (s, k) => s.emotions[k] - E.baselineNow(s, night, 7)[k];
+  assert.ok(ex(wh, 'happiness') < (happy.emotions.happiness - s0.emotions.happiness) * 0.25, 'yesterday\'s good mood mostly gone');
+  const keptBad = ex(ws, 'sadness') / (sad.emotions.sadness - s0.emotions.sadness), keptGood = ex(wh, 'happiness') / (happy.emotions.happiness - s0.emotions.happiness);
+  assert.ok(keptBad > keptGood, 'bad feelings carry over more (' + keptBad.toFixed(2) + ' vs ' + keptGood.toFixed(2) + ')');
+  assert.ok(Math.abs(E.valenceOf(wh.emotions)) < Math.abs(E.valenceOf(happy.emotions)) * 0.5, 'he wakes up closer to neutral');
+  const short = E.wake(s0, night, 7, 5, 8);
+  assert.ok(short.emotions.irritation > E.wake(s0, night, 7, 8, 8).emotions.irritation, 'a short night (for him) makes a crankier morning');
+});
+
+test('self-model: good news about himself counts more than bad, so beliefs drift above the record; noticing corrects', async () => {
+  const { SelfModel, GAP } = await import(path.join(H, 'cognition', 'self.ts'));
+  const m = new SelfModel(null); let t = NOW.getTime();
+  for (const o of [1, 0, 0, 1, 0, 0, 0]) m.observe('training', o, new Date(t += 864e5));
+  const b = m.s.beliefs.training; assert.ok(b.believed - b.evidence >= GAP, 'he thinks he\'s more consistent than he is (' + b.believed + ' vs ' + b.evidence + ')');
+  assert.equal(m.gaps(new Date(t))[0].b.id, 'training');
+  const ins = m.insight('training', new Date(t)); assert.ok(ins.after < ins.before);
+  assert.equal(m.gaps(new Date(t)).filter((g) => g.b.id === 'training').length, 0, 'noticed: not noticed again while he pays attention');
+  assert.match(m.note('training', 'en', new Date(t)), /realized lately/); assert.match(m.note('training', 'fr', new Date(t)), /réalisé/);
+});
+
+test('Experiment E: self-beliefs drift from the record; noticing (which has to win the workspace) makes them more accurate', { timeout: 120000 }, async () => {
+  const { experimentE } = await import(path.join(C, 'experiments.ts'));
+  const r = await experimentE(); assert.ok(r.supports, r.reading);
+  for (const x of r.data.runs) { assert.equal(x.blind.insights, 0); assert.ok(x.aware.meanGap < x.blind.meanGap, 'noticing helps in every replication'); }
+});
+test('Experiment M: his monitor changes processing — with self-control he pulls a drifting mind back', async () => {
+  const { experimentM } = await import(path.join(C, 'experiments.ts'));
+  const r = experimentM(); assert.ok(r.supports, r.reading);
 });

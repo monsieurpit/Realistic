@@ -65,6 +65,8 @@ export function tidy(text: string): string {
 /** several drafts sent as one message ("1. \"…\"\n2. \"…\"", the engine's multi-draft turn leaking through a retry): keep the first */
 export function oneDraft(text: string): string {
   text = String(text || '').split(/\s*\((?:or|ou|alt(?:ernative)?)\s*:?\)\s*/i)[0].replace(/["”]?\s*\(?\b(?:réponse|response|reply|ton|tone)\s+(?:courte|brève|short|casual|sarcastique|sarcastic|chaleureuse|warm|drôle|funny)\b[^\n]*$/i, '').trim();
+  // two drafts on one line, glued by quotes ('one thing" "another thing'): the first one
+  { const m = /^(.{4,}?)["”]\s+["“](.{4,})$/s.exec(text.trim()); if (m && !/["“”]/.test(m[1].replace(/^["“]/, ''))) text = m[1].replace(/^["“]/, '').trim(); }
   const lines = String(text || '').split(/\n+/).map((l) => l.trim()).filter(Boolean);
   if (lines.length < 2 || lines.filter((l) => /^(?:\d+[.)]\s*|[-•]\s*)?["“]/.test(l) || /^\d+[.)]\s/.test(l)).length < 2) return text;
   return lines.map((l) => l.replace(/^(?:\d+[.)]|[-•])\s*/, '').replace(/^["“]|["”]$/g, '').trim()).find((l) => l.length > 1) || text;

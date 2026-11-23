@@ -300,3 +300,9 @@ test('Félix\'s mind: secrets by trust (no made-up story), what he told whom, an
   assert.equal(m.notes('did you watch the game?', now, 'en', false).length, 0, 'nothing about homework when they talk about something else');
   assert.match(m.notes('you still going to the gym?', now, 'en', false).join(' '), /Monday-Wednesday-Friday/);
 });
+
+test('two drafts glued by quotes on one line become one reply; a real quote stays', async () => {
+  const { oneDraft } = await import(path.join(H, 'style', 'tells.ts'));
+  assert.equal(oneDraft('non crisse, j\'ai pas fermé l\'œil depuis hier" "tu dors quand pis t\'as pas le goût?'), 'non crisse, j\'ai pas fermé l\'œil depuis hier');
+  assert.equal(oneDraft('he said "yo" to me'), 'he said "yo" to me');
+});

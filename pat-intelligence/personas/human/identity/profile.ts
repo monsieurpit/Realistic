@@ -236,10 +236,12 @@ export const DOMAINS: Domain[] = [
 /** How his emotions sit when nothing is happening (his temperament), and how strongly each one reacts. */
 export const TEMPERAMENT: { baseline: Record<Emotion, number>; reactivity: Partial<Record<Emotion, number>>; resilience: number } = {
   baseline: {
-    happiness: 0.42, sadness: 0.08, excitement: 0.16, anger: 0.02, irritation: 0.07, frustration: 0.07, curiosity: 0.42, confusion: 0.04,
-    surprise: 0.03, fear: 0.03, anxiety: 0.14, embarrassment: 0.02, confidence: 0.48, boredom: 0.12, loneliness: 0.1, affection: 0.28,
-    jealousy: 0.02, nostalgia: 0.1, disappointment: 0.04, relief: 0.04, motivation: 0.36, amusement: 0.26, pride: 0.2, guilt: 0.05,
-    gratitude: 0.16, hope: 0.38, shock: 0, disbelief: 0, uncertainty: 0.1, fatigue: 0.25
+    // (beta 9: a neutral resting state — at rest, and when he wakes up, he isn't happy or sad until something happens or
+    // he thinks of something; his personality is in how strongly he reacts (reactivity, below), not in a built-in mood)
+    happiness: 0.2, sadness: 0.05, excitement: 0.06, anger: 0.02, irritation: 0.04, frustration: 0.04, curiosity: 0.35, confusion: 0.03,
+    surprise: 0.02, fear: 0.02, anxiety: 0.1, embarrassment: 0.02, confidence: 0.45, boredom: 0.1, loneliness: 0.08, affection: 0.22,
+    jealousy: 0.02, nostalgia: 0.06, disappointment: 0.03, relief: 0.03, motivation: 0.3, amusement: 0.1, pride: 0.12, guilt: 0.04,
+    gratitude: 0.08, hope: 0.22, shock: 0, disbelief: 0, uncertainty: 0.08, fatigue: 0.25
   },
   // above 1: feels it more than average (he's dramatic about football and tech, quick to laugh, slow to get truly angry)
   reactivity: { excitement: 1.25, amusement: 1.2, irritation: 1.1, anger: 0.7, embarrassment: 1.15, anxiety: 1.05, curiosity: 1.15, jealousy: 0.8, nostalgia: 1.1, sadness: 0.95 },
