@@ -17,6 +17,7 @@
      9. reply            written from all of it, streamed, checked (no AI tells, his swearing ceiling, Québec French)
     10. reflection       after the reply: what became part of his life is written to his memory, his feelings saved */
 import { SECRETS, PEOPLE } from './identity/profile.ts';
+import { dice } from './cognition/core/dice.ts';
 import path from 'node:path';
 import { HOME, log } from '../../config.ts';
 import { complete, type ChatMsg } from '../../inference/llm.ts';
@@ -376,7 +377,7 @@ export class HumanPersona {
       const mind = this.life.mind; const fresh2 = !this.noemieDay.has(dayKey);
       const openNoemie = mind.opensUp('noemie_crush', T.who || 'anon', rel.trust); const crushTalk = SECRETS[0].keys.test(T.text);
       if (/no[ée]mie/i.test(T.text)) n.push(mind.noemie(T.now, T.lang, openNoemie));
-      else if (fresh2 && (openNoemie || !crushTalk) && /\b(weekend|fin de semaine|plans?|wyd|what'?s new|quoi de neuf|bored|tanné|music|musique|show|concert|girl|fille|crush|love|amour|feel|sens|how are you|ça va|mood|tonight|ce soir|lately|dernièrement|saturday|samedi)\b/i.test(T.text) && hash01(dayKey + ':' + T.text.length) < mind.noemieWeight(T.now)) {
+      else if (fresh2 && (openNoemie || !crushTalk) && /\b(weekend|fin de semaine|plans?|wyd|what'?s new|quoi de neuf|bored|tanné|music|musique|show|concert|girl|fille|crush|love|amour|feel|sens|how are you|ça va|mood|tonight|ce soir|lately|dernièrement|saturday|samedi)\b/i.test(T.text) && dice(dayKey + ':' + T.text.length) < mind.noemieWeight(T.now)) {
         this.noemieDay.add(dayKey);
         n.push(mind.noemie(T.now, T.lang, openNoemie) + (fr ? ' Elle peut sortir dans la conversation si ça adonne (pas forcé).' : ' She can come up if it fits (don\'t force it).'));
       }
@@ -519,9 +520,6 @@ export function quickHi(text: string, lang: Lang, sit: { busy: string | null; tr
   const list = fresh.length ? fresh : pool;
   return list[Math.floor(Math.random() * list.length)];
 }
-
-/** a number in [0, 1) from a string (the same string, the same number) */
-function hash01(s: string): number { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; }
 
 /** does the message name someone from his own life (Noémie, Jay, Amira, his family…)? */
 let lifeNames: RegExp | null = null;

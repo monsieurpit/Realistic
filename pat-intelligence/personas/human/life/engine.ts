@@ -29,7 +29,10 @@ import { IDENTITY, INTERESTS } from '../identity/profile.ts';
 import type { EmotionDelta, Emotion, EmotionalState } from '../types.ts';
 import type { Weather } from '../tools/everyday.ts';
 import { LifeDb, type LifeEvent } from './db.ts';
+import { dice } from '../cognition/core/dice.ts';
 import { Mind, type MindState, type Happening } from './mind.ts';
+import { Core, topicOf } from '../cognition/core/workspace.ts';
+import type { Content, CoreMode, CoreState, CycleTrace } from '../cognition/core/types.ts';
 import { lastScene, nextScene, scenesBetween, sceneNow, type Scene } from './schedule.ts';
 import { ACTIVITIES, BEATS, BREAKS, DRIFT, INCIDENTS, NEEDS, PLACES, START_GOALS, START_OBJECTS, activity, chores, place, travelMinutes, type Activity, type Goal, type Needs } from './world.ts';
 
@@ -39,6 +42,8 @@ export interface LifeState {
   lastScene: string | null; lastSceneAt: string | null; updatedAt: string;
   /** incidents already lived (text → day), so the same thing doesn't happen every week */
   lived: Record<string, string>;
+  /** (research) when he last felt each body signal (perception: once in a while, not every scene) */
+  body?: Record<string, string>;
   /** his last activities, newest last (variety: the same kind of thing over and over gets old) */
   recent?: string[];
   /** on his way somewhere: until when, and where to */
@@ -47,12 +52,10 @@ export interface LifeState {
   talks?: Record<string, string>;
 }
 export interface Option { act: Activity; place: string; travel: number; score: number; why: string[] }
-interface Deps { feelings: FeelingsStore; store: MemoryStore; chat: () => Model; weather: () => Weather | null }
+interface Deps { feelings: FeelingsStore; store: MemoryStore; chat: () => Model; weather: () => Weather | null; coreMode?: CoreMode }
 
 const clamp = (n: number): number => (n < 0 ? 0 : n > 1 ? 1 : n);
 const round = (n: number): number => Math.round(n * 100) / 100;
-/** a number from a string, always the same for the same string (the world's dice: a scene replays the same way) */
-function dice(s: string): number { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; }
 const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const clock = (d: Date): string => { const L = local(d); const h = L.h % 12 || 12; return h + ':' + String(L.min).padStart(2, '0') + (L.h < 12 ? ' am' : ' pm'); };
 
@@ -64,6 +67,12 @@ export class Life {
   private s: LifeState;
   /** (4.5) his mind: attention, motivation and self-control, what he's putting off, his worries, his secrets (mind.ts) */
   readonly mind: Mind;
+  /** (research, beta 9) his cognitive core: perception, workspace, broadcast, bounded recurrence (cognition/core/) */
+  readonly core: Core;
+  /** what reached him during the scene being lived (processed together at its end) */
+  private seen: Content[] = [];
+  /** the last cycle (tests and the research view read it) */
+  lastCycle: CycleTrace | null = null;
   constructor(dir: string, deps: Deps) {
     this.db = new LifeDb(dir); this.deps = deps;
     const now = new Date();
@@ -74,10 +83,11 @@ export class Life {
     };
     if (!this.db.objects().length) for (const o of START_OBJECTS) this.db.putObject(o);
     this.mind = new Mind(this.db.get<MindState | null>('mind', null));
+    this.core = new Core(this.db.get<CoreState | null>('core', null), { feelings: deps.feelings, store: deps.store, mind: () => this.mind, mode: deps.coreMode, trace: (t) => this.db.cycle(t) });
     if (!this.mind.s.lastDay && local(now).h >= 5) { this.mind.newDay(local(now).date, now, this.deps.store); this.db.set('mind', this.mind.s); } // (a new mind: today's already started)
   }
   get state(): LifeState { return this.s; }
-  private save(): void { this.db.set('state', this.s); this.db.set('mind', this.mind.s); }
+  private save(): void { this.db.set('state', this.s); this.db.set('mind', this.mind.s); this.db.set('core', this.core.s); }
   saveMind(): void { this.db.set('mind', this.mind.s); }
   private laptopAt(): string { return (this.db.objects().find((o) => o.id === 'laptop') || { location: 'home' }).location; }
 
@@ -101,6 +111,7 @@ export class Life {
     if (Object.keys(d).length) st = impulse(st, d, { why: 'how his body and his day feel', now: to, weight: 0.8 });
     this.deps.feelings.save(st);
     const em = this.deps.feelings.state.emotions;
+    this.core.passTime(h, to);
     this.mind.passTime(h, { sleeping: !!a && a.id === 'sleep', stress: em.anxiety, fatigue: Math.max(em.fatigue, 1 - n.energy) });
   }
 
@@ -147,6 +158,7 @@ export class Life {
       if (has('screen')) sc += love('pc') * 0.15; if (a.id === 'rocket_league') sc += love('games') * 0.3; if (a.id === 'code') sc += love('code') * 0.25; if (a.id === 'poutine') sc += love('food') * 0.2;
       for (const pl of plans) if (pl.activity === a.id && pl.date === L.date && !this.s.lived['plan:' + pl.text] && (pl.minute == null || Math.abs(pl.minute - min) <= 75)) { sc += pl.minute == null ? 1.2 : 2.6; why.push('he said he would'); }
       const mp = this.mind.pull(a.id, now, { boredom: e.boredom, fatigue: Math.max(e.fatigue, 1 - n.energy), anxiety: e.anxiety }); sc += mp.score; if (mp.why) why.push(mp.why);
+      const pb = this.core.planBias(a.id, now); if (pb) { sc += pb; if (pb > 0.15) why.push('on his mind'); }
       if (a.cost) sc -= a.cost / 40;
       sc -= best.t / 60;
       sc += (dice(L.date + ':' + min + ':' + a.id) - 0.5) * 0.2; // (a little of the unexpected, the same each time)
@@ -175,10 +187,14 @@ export class Life {
     const t = sc.start; this.advance(t);
     const at = t.toISOString(); const ev = (kind: string, text: string, data?: Record<string, unknown>): number => this.db.event({ at, scene: sc.key, kind, place: this.s.place, activity: this.s.activity, text, data });
     ev('scene', (sc.night ? 'Night scene ' : 'Scene ') + sc.key.slice(11), { needs: this.s.needs, by: useModel ? 'model' : 'rules' });
-    if (!sc.night) this.mindScene(sc, ev);
+    this.seen = [];
+    if (!sc.night) { this.mindScene(sc, ev); this.feelBody(sc); }
     let summary = '';
     if (sc.night && this.s.activity === 'sleep') summary = await this.night(sc, useModel, ev);
     else summary = await this.decide(sc, useModel, ev);
+    // (research) what reached him in this scene goes through his cognitive core: competition, broadcast, recurrence
+    if (this.seen.length || this.core.s.pending.length) { this.lastCycle = this.core.cycle(sc.start, this.seen, { scene: sc.key, activity: this.s.activity }) || this.lastCycle; }
+    this.seen = [];
     this.s.lastScene = sc.key; this.s.lastSceneAt = at; this.s.until = nextScene(new Date(t.getTime() + 60000)).start.toISOString();
     this.save();
     return summary;
@@ -241,6 +257,7 @@ export class Life {
       const alt = imp && (opts.find((x) => x.act.id === imp.activity) || opts.find((x) => x.act.id === 'youtube'));
       if (imp && alt) {
         ev('impulse', imp.text, { meant: chosen.act.id });
+        this.seen.push(this.core.percept({ at: sc.start, kind: 'activity', topic: 'phone', text: imp.text, textFr: imp.textFr, provenance: 'observed', confidence: 1, strength: 0.35, valence: -0.2 }));
         this.db.event({ at: new Date(sc.start.getTime() + imp.afterMin * 60000).toISOString(), scene: sc.key, kind: 'beat', place: this.s.place, activity: alt.act.id, text: imp.after });
         this.mind.think('impulse', 'wasting time on his phone instead of doing stuff', 'perdre son temps sur son cell au lieu de faire ses affaires', 0.4, sc.start);
         this.deps.feelings.save(impulse(this.deps.feelings.state, { guilt: 0.05, boredom: -0.03 }, { why: 'scrolled instead of what he meant to do', now: sc.start, weight: 0.7 }));
@@ -365,14 +382,30 @@ export class Life {
   private happen(sc: Scene, hs: Happening[], ev: (k: string, t: string, d?: Record<string, unknown>) => number, importance = 0, people: string[] = []): void {
     for (const h of hs) {
       ev('mind', h.text);
+      const task = /^Suddenly remembered|^Handing in|^Finished/.test(h.text);
+      this.seen.push(this.core.percept({ at: sc.start, kind: task ? 'task' : /worr/i.test(h.text) ? 'worry' : 'event', topic: topicOf(h.text, people), text: h.text, provenance: /^Suddenly remembered/.test(h.text) ? 'recalled' : 'observed', confidence: 1, strength: 0.35 + (importance || (task ? 0.3 : 0.1)), valence: valenceOfFeel(h.feel || {}), feel: h.feel, people }));
       if (h.feel) this.deps.feelings.save(impulse(this.deps.feelings.state, h.feel, { why: h.text.toLowerCase(), now: sc.start, weight: 0.8 }));
       const imp = importance || (/^Suddenly remembered|^Finished/.test(h.text) ? 0.3 : 0);
       if (imp) this.remember(sc.start, 'daily', h.text, people, imp, h.feel || {}, ['life', 'mind']);
     }
   }
 
-  private incident(sc: Scene, x: { text: string; feel: EmotionDelta; importance: number; needs?: Partial<Needs>; people?: string[] }, ev: (k: string, t: string, d?: Record<string, unknown>) => number): void {
+  /** (research) his body, as he feels it: running on empty, starving — noticed now and then, not every scene */
+  private feelBody(sc: Scene): void {
+    const n = this.s.needs; const felt = this.s.body || (this.s.body = {});
+    const sig: Array<[string, boolean, string, string, number]> = [['empty', n.energy < 0.2, 'Running on empty', 'Complètement brûlé', 0.2 - n.energy], ['hungry', n.hunger < 0.2, 'Starving', 'Crève de faim', 0.2 - n.hunger]];
+    for (const [k, on, text, textFr, by] of sig) {
+      if (!on) { delete felt[k]; continue; }
+      if (felt[k] && sc.start.getTime() - Date.parse(felt[k]) < 3 * 3600e3) continue;
+      felt[k] = sc.start.toISOString();
+      this.seen.push(this.core.percept({ at: sc.start, kind: 'body', topic: 'body', text, textFr, provenance: 'interoceptive', confidence: 0.9, strength: 0.4 + by * 2, valence: -0.6 }));
+    }
+  }
+
+  private incident(sc: Scene, x: { text: string; feel: EmotionDelta; importance: number; needs?: Partial<Needs>; people?: string[]; ambiguous?: boolean; valence?: number; textFr?: string }, ev: (k: string, t: string, d?: Record<string, unknown>) => number): void {
     ev('incident', x.text, { importance: x.importance });
+    const T = x.text.charAt(0).toUpperCase() + x.text.slice(1);
+    this.seen.push(this.core.percept({ at: sc.start, kind: (x.people || []).length ? 'social' : 'event', topic: topicOf(x.text, x.people), text: T, textFr: x.textFr, provenance: 'observed', confidence: 1, strength: 0.3 + x.importance, valence: x.valence ?? valenceOfFeel(x.feel), feel: x.feel, people: x.people, ambiguous: x.ambiguous }));
     this.s.lived[x.text] = sc.start.toISOString();
     this.deps.feelings.save(impulse(this.deps.feelings.state, x.feel, { why: x.text, now: sc.start }));
     if (x.needs) for (const k of NEEDS) this.s.needs[k] = round(clamp(this.s.needs[k] + (x.needs[k] || 0)));
@@ -381,7 +414,7 @@ export class Life {
 
   private remember(at: Date, kind: 'daily' | 'dream', summary: string, people: string[], importance: number, feelings: EmotionDelta, tags: string[], detail?: string): void {
     const v = Object.entries(feelings).reduce((s, [k, n]) => s + (['happiness', 'pride', 'relief', 'amusement', 'excitement', 'affection', 'confidence', 'gratitude', 'hope'].includes(k) ? 1 : ['sadness', 'anger', 'irritation', 'frustration', 'anxiety', 'fear', 'loneliness', 'embarrassment', 'disappointment', 'guilt'].includes(k) ? -1 : 0) * (n || 0), 0);
-    this.deps.store.add({ id: newId('l'), kind, summary, detail, lang: 'en', when: { start: at.toISOString(), precision: 'time' }, recordedAt: new Date().toISOString(), source: 'life', people, places: [this.s.place], tags, importance, feelings, valence: Math.max(-1, Math.min(1, v * 4)), vividness: 0.7, links: [], status: 'active', scope: 'self', confidence: 1, recalls: 0 });
+    this.deps.store.add({ id: newId('l'), kind, summary, detail, lang: 'en', when: { start: at.toISOString(), precision: 'time' }, recordedAt: new Date().toISOString(), source: 'life', provenance: kind === 'dream' ? 'dream' : 'observed', people, places: [this.s.place], tags, importance, feelings, valence: Math.max(-1, Math.min(1, v * 4)), vividness: 0.7, links: [], status: 'active', scope: 'self', confidence: 1, recalls: 0 });
   }
   private prune(): void { const cut = Date.now() - 30 * 864e5; for (const [k, v] of Object.entries(this.s.lived)) if (Date.parse(v) < cut) delete this.s.lived[k]; }
 
@@ -501,3 +534,9 @@ const PLAN_MAP: Array<[RegExp, string]> = [
 ];
 export function planActivity(text: string): string | null { for (const [re, id] of PLAN_MAP) if (re.test(text)) return id; return null; }
 
+/** −1…1: how a set of feelings reads (pleasant minus unpleasant) */
+function valenceOfFeel(f: EmotionDelta): number {
+  const good = ['happiness', 'pride', 'relief', 'amusement', 'excitement', 'affection', 'confidence', 'gratitude', 'hope'], bad = ['sadness', 'anger', 'irritation', 'frustration', 'anxiety', 'fear', 'loneliness', 'embarrassment', 'disappointment', 'guilt', 'confusion'];
+  let v = 0; for (const [k, n] of Object.entries(f)) v += (good.includes(k) ? 1 : bad.includes(k) ? -1 : 0) * (n || 0);
+  return Math.max(-1, Math.min(1, Math.round(v * 400) / 100));
+}

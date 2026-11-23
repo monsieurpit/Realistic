@@ -65,7 +65,7 @@ export function seedMemories(): Memory[] {
   return SEEDS.map((x): Memory => ({
     id: x.id, kind: x.kind, summary: x.s, detail: x.d, lang: 'en',
     when: { start: x.when, precision: x.when.length === 4 ? 'year' : x.when.length === 7 ? 'month' : 'day', age: x.age, approximate: x.approx },
-    recordedAt: '2026-11-01T00:00:00.000Z', source: 'seed', people: x.who || [], places: x.where || [], tags: x.tags || [],
+    recordedAt: '2026-11-01T00:00:00.000Z', source: 'seed', provenance: 'seed', people: x.who || [], places: x.where || [], tags: x.tags || [],
     importance: x.imp, feelings: x.feel, valence: x.val, vividness: x.vivid ?? 0.6, links: x.links || [], status: 'active', scope: 'self',
     confidence: 1, recalls: 0
   }));

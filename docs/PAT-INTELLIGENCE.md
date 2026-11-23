@@ -833,4 +833,13 @@ key `mind`) and shared by LIFE, Talk and Messages. It's all deterministic: no mo
 - **LIFE app:** a "His mind" card (self-control, motivation, homework, worries, what's on his mind, training).
 
 The next stage, a research platform for Félix's cognitive architecture, is described in
-[research/FELIX-COGNITION-PLAN.md](research/FELIX-COGNITION-PLAN.md) (not started).
+[research/FELIX-COGNITION-PLAN.md](research/FELIX-COGNITION-PLAN.md) (started in beta 9, below).
+
+### His cognitive core (4.5 beta 9, research)
+
+`personas/human/cognition/core/` organises his existing systems around a limited-capacity workspace: what happens in
+LIFE becomes percepts (with provenance and confidence), which compete; the winner is broadcast to attention,
+interpretation, emotion, memory, motivation, planning and a first metacognitive monitor; their outputs compete again
+(at most 4 iterations). Deterministic, ~2 ms a cycle, idle when nothing happened. Traced in `life.db › cycles`, readable
+at `GET /research` on the Mac (read-only). Research notes: [research/PHASE-1-ARCHITECTURE-REVIEW.md](research/PHASE-1-ARCHITECTURE-REVIEW.md),
+[research/PHASE-2-COGNITIVE-CORE.md](research/PHASE-2-COGNITIVE-CORE.md), results in [research/results/latest.md](research/results/latest.md).

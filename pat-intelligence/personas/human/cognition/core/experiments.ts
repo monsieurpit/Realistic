@@ -1,0 +1,122 @@
+/* Experiments on Félix's cognitive core (research: docs/research/FELIX-COGNITION-PLAN.md §14). Each one is reproducible:
+   a fresh copy of his starting self (seed memories, baseline feelings, a new mind) in a temporary folder, fixed times, no
+   model, no randomness in what's measured. Each returns what was asked, what was set up, the numbers, and what they do
+   and don't show. They never touch his real state. Run them all: node pat-intelligence/scripts/felix-experiments.ts
+
+   Phase 2 (the core):
+     A  continuity: does his cognitive state persist and change across days with no messages, and survive a restart?
+     C  global workspace: does an important percept become available to several processors, and does that change what
+        he does? Compared with "local" (no broadcast).
+     D  recurrent processing: does feedback between processors change his final reading of an ambiguous event, compared
+        with a feedforward pass? And does the result depend on what he remembers (a counterfactual without the memories)? */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { FeelingsStore } from '../../emotion/state.ts';
+import { impulse } from '../../emotion/engine.ts';
+import { MemoryStore } from '../../memory/store.ts';
+import { Mind } from '../../life/mind.ts';
+import { Life } from '../../life/engine.ts';
+import { Core } from './workspace.ts';
+import type { CoreMode, CycleTrace } from './types.ts';
+
+export interface Result { id: string; question: string; setup: string; data: Record<string, unknown>; supports: boolean; reading: string; limits: string[] }
+const tmp = (tag: string): string => fs.mkdtempSync(path.join(os.tmpdir(), 'felix-exp-' + tag + '-'));
+const NOW = new Date('2026-11-24T22:00:00Z'); // (a Tuesday, 5 pm in Montréal)
+
+function rig(mode: CoreMode, prep?: (store: MemoryStore, feelings: FeelingsStore) => void): { core: Core; mind: Mind; feelings: FeelingsStore; store: MemoryStore; dir: string } {
+  const dir = tmp(mode); const store = new MemoryStore(dir); const feelings = new FeelingsStore(dir); const mind = new Mind(null);
+  if (prep) prep(store, feelings);
+  const core = new Core(null, { feelings, store, mind: () => mind, mode });
+  return { core, mind, feelings, store, dir };
+}
+
+/* ---------- D: recurrent vs feedforward, and the counterfactual ---------- */
+export function experimentD(): Result {
+  const worried = (_s: MemoryStore, f: FeelingsStore): void => { f.save(impulse(f.state, { anxiety: 0.2 }, { now: NOW })); };
+  const withoutGoodNoemie = (s: MemoryStore, f: FeelingsStore): void => { worried(s, f); for (const m of s.view(null)) if (m.people.includes('noemie') && m.valence > 0) s.touch(m.id, { status: 'retracted' }); };
+  const badInstead = (s: MemoryStore, f: FeelingsStore): void => { withoutGoodNoemie(s, f); s.add({ id: 'exp-bad-noemie', kind: 'relationship', summary: 'Noémie didn\'t answer me for two days in September and I felt stupid for texting her', lang: 'en', when: { start: '2026-09-14', precision: 'day' }, recordedAt: NOW.toISOString(), source: 'seed', provenance: 'seed', people: ['noemie'], places: [], tags: ['noemie'], importance: 0.5, feelings: { embarrassment: 0.2, sadness: 0.1 }, valence: -0.6, vividness: 0.7, links: [], status: 'active', scope: 'self', confidence: 1, recalls: 0 }); };
+  const run = (mode: CoreMode, prep: typeof worried) => {
+    const r = rig(mode, prep);
+    const p = r.core.percept({ at: NOW, kind: 'social', topic: 'noemie', text: 'Noémie left his message on read for three hours', provenance: 'observed', confidence: 1, strength: 0.65, valence: -0.2, people: ['noemie'], ambiguous: true });
+    const t = r.core.cycle(NOW, [p], { activity: 'youtube' })!;
+    const reading = r.core.s.readings[p.id];
+    return { final: reading ? reading.valence : null, history: reading ? reading.history : [], confidence: reading ? reading.confidence : null, anxiety: +r.feelings.state.emotions.anxiety.toFixed(3), hope: +r.feelings.state.emotions.hope.toFixed(3), iterations: t.iterations.map((i) => (i.winner ? i.winner.kind + ': ' + i.winner.text.slice(0, 70) : 'all at once')), flags: t.flags, ms: t.durationMs };
+  };
+  const rec = run('recurrent', worried), ff = run('feedforward', worried), cf = run('recurrent', withoutGoodNoemie), bad = run('recurrent', badInstead), badFf = run('feedforward', badInstead);
+  const differs = rec.final != null && ff.final != null && Math.abs(rec.final - ff.final) >= 0.1;
+  const depends = rec.final != null && cf.final != null && Math.abs(rec.final - cf.final) >= 0.1;
+  const follows = bad.final != null && rec.final != null && bad.final < 0 && rec.final > 0 && badFf.final === ff.final; // (the direction follows what the memory says; feedforward can't tell the two apart)
+  return {
+    id: 'D', question: 'Does feedback between processors change his final reading of an ambiguous event, and does it depend on what he remembers?',
+    setup: 'Seed self, anxiety +0.2. One ambiguous percept ("Noémie left his message on read for three hours", face valence −0.2). Recurrent vs feedforward; then two counterfactuals: his good Noémie memories retracted, and retracted with one bad Noémie memory added instead.',
+    data: { recurrent: rec, feedforward: ff, counterfactual: cf, badMemory: bad, badMemoryFeedforward: badFf },
+    supports: differs && depends && follows,
+    reading: differs && depends
+      ? 'In the recurrent mode a memory came back, won the workspace, and moved the reading (' + rec.history.join(' → ') + '); the feedforward pass stayed at its first reading (' + ff.final + '). Without his good Noémie memories the recurrent reading ended at ' + cf.final + ': the result depends on memory content, not only on iterating. With a bad Noémie memory instead, the reading went ' + bad.history.join(' → ') + ' (feedforward: ' + badFf.final + ', the same as before: a single pass can\'t tell the two pasts apart).'
+      : 'No reliable difference: recurrent ' + rec.final + ', feedforward ' + ff.final + ', counterfactual ' + cf.final + '.',
+    limits: ['The update rule (reading moves toward the recalled memory\'s valence) was written by hand: this shows the architecture carries feedback with content-dependent effects, not that the rule is how people do it.', 'A simple script ("if ambiguous and a good memory exists, read it kindly") reproduces the final number (Experiment I): the claim is about mechanism and causal structure, not about sophistication of behaviour.', 'Recurrence here is between modules in one cycle (RPT is about recurrent processing in perception): an analogy, not the same thing.']
+  };
+}
+
+/* ---------- C: global availability, and what broadcast changes ---------- */
+export function experimentC(): Result {
+  const run = (mode: CoreMode) => {
+    const r = rig(mode);
+    const p = r.core.percept({ at: NOW, kind: 'body', topic: 'body', text: 'Running on empty', textFr: 'Complètement brûlé', provenance: 'interoceptive', confidence: 0.9, strength: 0.6, valence: -0.6 });
+    const t = r.core.cycle(NOW, [p], { activity: 'youtube' })!;
+    return { usedBy: t.availability[p.id] || [], plan: { nap: r.core.planBias('nap', NOW), study: r.core.planBias('study', NOW), workout: r.core.planBias('workout', NOW) }, attention: r.core.s.bias.body || 0, training: r.mind.s.motivation.training, control: r.mind.s.control, inWorkingMemory: r.mind.s.wm.some((w) => w.key === 'c:body') };
+  };
+  const g = run('recurrent'), l = run('local');
+  // and in his life: the same evening, does it change what he'd pick?
+  const pick = (mode: CoreMode): { top: string; nap: number; workout: number } => {
+    const dir = tmp('c-life-' + mode); const store = new MemoryStore(dir); const feelings = new FeelingsStore(dir);
+    const life = new Life(dir, { feelings, store, chat: () => { throw new Error('no model'); }, weather: () => null, coreMode: mode });
+    life.state.lastSceneAt = NOW.toISOString(); life.state.updatedAt = NOW.toISOString(); life.state.activity = 'youtube';
+    const p = life.core.percept({ at: NOW, kind: 'body', topic: 'body', text: 'Running on empty', textFr: 'Complètement brûlé', provenance: 'interoceptive', confidence: 0.9, strength: 0.6, valence: -0.6 });
+    life.core.cycle(NOW, [p], { activity: 'youtube' });
+    const at = new Date('2026-11-24T23:00:00Z'); // (an hour later: Tuesday 6 pm, not a training evening)
+    const o = life.options(at); const sc = (id: string): number => (o.find((x) => x.act.id === id) || { score: NaN }).score;
+    const out = { top: o[0].act.id, nap: sc('nap'), workout: sc('workout') }; life.close(); return out;
+  };
+  const lg = pick('recurrent'), ll = pick('local'), lo = pick('off');
+  const wide = g.usedBy.length >= 3 && l.usedBy.length <= 1;
+  const matters = Number.isFinite(lg.nap) && Number.isFinite(ll.nap) && lg.nap - ll.nap > 0.2 && Math.abs(ll.nap - lo.nap) < 0.05;
+  return {
+    id: 'C', question: 'Does an important percept become available to several systems at once, and does that availability change his decisions?',
+    setup: 'Seed self. One interoceptive percept ("Running on empty", strength 0.6). Workspace broadcast vs "local" (each content only to its home processor). Then LIFE\'s option scores an hour later, with the core recurrent, local, and off.',
+    data: { broadcast: g, local: l, life: { recurrent: lg, local: ll, off: lo } },
+    supports: wide && matters,
+    reading: 'Broadcast: used by ' + g.usedBy.join(', ') + '. Local: ' + (l.usedBy.join(', ') || 'none') + '. A nap scores ' + lg.nap + ' an hour later with broadcast, ' + ll.nap + ' without it (off: ' + lo.nap + '): ' + (matters ? 'what he does depends on the content having been globally available.' : 'no clear decision effect.'),
+    limits: ['"Available to a processor" means its function was called with the content and returned a reaction: GNWT\'s ignition (sustained, self-amplifying activity) is approximated by working-memory persistence and attention capture, not reproduced.', 'In a single program, nothing physically prevents a module from reading any variable; "local" is enforced by the architecture. That is the property tested.', 'A body signal lowering motivation and favouring rest would also come from one hard-coded rule: the test is that, in this architecture, it only happens through broadcast.']
+  };
+}
+
+/* ---------- A: continuity without messages ---------- */
+export async function experimentA(days = 3): Promise<Result> {
+  const dir = tmp('a'); const make = (): Life => new Life(dir, { feelings: new FeelingsStore(dir), store: new MemoryStore(dir), chat: () => { throw new Error('no model'); }, weather: () => null, coreMode: 'recurrent' });
+  let life = make(); life.state.lastSceneAt = '2026-11-23T05:00:00Z'; life.state.updatedAt = '2026-11-23T05:00:00Z';
+  const perDay: Array<{ day: string; scenes: number; cycles: number; wm: string[]; bias: Record<string, number>; pending: number }> = [];
+  for (let d = 0; d < days; d++) {
+    const end = new Date(Date.parse('2026-11-24T05:10:00Z') + d * 864e5); const start = new Date(end.getTime() - 864e5);
+    await life.run(end, false);
+    const scenes = life.db.events(start.toISOString(), end.toISOString(), 5000).filter((e) => e.kind === 'scene').length;
+    const cycles = life.db.cycles<CycleTrace>(500, start.toISOString()).filter((c) => c.at < end.toISOString()).length;
+    perDay.push({ day: start.toISOString().slice(0, 10), scenes, cycles, wm: life.mind.s.wm.map((w) => w.key), bias: { ...life.core.s.bias } as Record<string, number>, pending: life.core.s.pending.length });
+  }
+  const before = JSON.stringify({ core: life.core.s, mind: life.mind.s }); life.close(); life = make();
+  const after = JSON.stringify({ core: life.core.s, mind: life.mind.s }); life.close();
+  const all = perDay.reduce((s, d) => ({ scenes: s.scenes + d.scenes, cycles: s.cycles + d.cycles }), { scenes: 0, cycles: 0 });
+  const changes = perDay.some((d, i) => i > 0 && JSON.stringify(d.wm) !== JSON.stringify(perDay[i - 1].wm));
+  const carried = perDay.some((d, i) => i > 0 && d.wm.some((k) => perDay[i - 1].wm.includes(k)));
+  return {
+    id: 'A', question: 'With no messages for days, does his cognitive state persist, change meaningfully, stay idle when nothing happens, and survive a restart?',
+    setup: days + ' simulated days of LIFE (rules only, no model, no conversations), core recurrent; state compared before and after reopening the database.',
+    data: { perDay, total: all, idleScenes: all.scenes - all.cycles, restartIdentical: before === after },
+    supports: before === after && changes && carried && all.cycles < all.scenes,
+    reading: all.cycles + ' cycles over ' + all.scenes + ' scenes (' + (all.scenes - all.cycles) + ' with nothing to process: idle). Working memory ' + (changes ? 'changed from day to day' : 'did not change') + (carried ? ', with some contents carried over' : '') + '. After a restart the state was ' + (before === after ? 'identical' : 'different') + '.',
+    limits: ['Continuity of stored state is a precondition, not evidence of continuous experience: a database also persists.', 'The contents come from the world\'s rules and his seeded life: what persists is meaningful only to the extent those are.']
+  };
+}
+
+export async function runAll(): Promise<Result[]> { return [await experimentA(), experimentC(), experimentD()]; }

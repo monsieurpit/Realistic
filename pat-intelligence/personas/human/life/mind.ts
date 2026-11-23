@@ -25,6 +25,7 @@ import type { MemoryStore } from '../memory/store.ts';
 import type { EmotionDelta } from '../types.ts';
 import { SECRETS } from '../identity/profile.ts';
 import { offSchool } from './world.ts';
+import { dice } from '../cognition/core/dice.ts';
 
 export type Domain = 'school' | 'training' | 'work' | 'social' | 'gaming' | 'projects' | 'family';
 export interface Thought { key: string; text: string; textFr: string; salience: number; at: string }
@@ -46,7 +47,6 @@ export const DOMAIN_OF: Record<string, Domain> = { study: 'school', project: 'sc
 const BASE: Record<Domain, number> = { school: 0.45, training: 0.5, work: 0.55, social: 0.6, gaming: 0.75, projects: 0.6, family: 0.55 };
 const clamp = (n: number): number => (n < 0 ? 0 : n > 1 ? 1 : n);
 const round = (n: number): number => Math.round(n * 100) / 100;
-function dice(s: string): number { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; }
 const addDays = (d: string, n: number): string => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const daysTo = (due: string, now: Date): number => (Date.parse(due + 'T23:59:00') - now.getTime()) / 864e5;
 const WEEKDAY_FR = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'], WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];

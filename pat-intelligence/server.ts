@@ -9,7 +9,7 @@
    - Kind to the chip: one answer at a time, a length limit per kind of answer, 4 threads, at most 60 answers per 10 minutes.
    - The website reaches it without opening anything on this Mac: this service connects OUT to the PatOS server on Railway and
      waits for messages there (long polling), with a secret key (PAT_AGENT_KEY on Railway = "key" in config.json).
-   - For testing, it also answers on http://127.0.0.1:11435 (this Mac only): POST /v1/pat, GET /status.
+   - For testing, it also answers on http://127.0.0.1:11435 (this Mac only): POST /v1/pat, GET /status, GET /research (Félix's cognitive core, read-only).
    No picture model, by design: Pat neither makes nor reads images.
    Settings: ~/Documents/Projects/PatIntelligence.nosync/config.json (see install.sh). Logs never contain what people wrote.
    Run with Node 22.18 or newer (it runs TypeScript directly): node pat-intelligence/server.ts */
@@ -112,6 +112,11 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && req.url && req.url.startsWith('/felix')) { // (the shared conversation, as Messages sees it; ?who=)
     const u = new URL(req.url, 'http://x'); let data: unknown = null;
     await enqueue({ felix: { view: true, read: u.searchParams.get('read') === '1' ? new Date().toISOString() : undefined }, ctx: { persona: 'human', who: u.searchParams.get('who') || 'local' }, local: true }, (ev) => { if (ev.type === 'felix') data = ev.data; });
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify(data));
+  }
+  if (req.method === 'GET' && req.url && req.url.startsWith('/research')) { // (research: Félix's cognitive core, read-only — reading it changes nothing in him)
+    const u = new URL(req.url, 'http://x'); const life = personas.human.life; const n = Math.min(200, Number(u.searchParams.get('n')) || 20);
+    const data = { mode: life.core.mode, core: life.core.s, mind: { control: life.mind.s.control, motivation: life.mind.s.motivation, wm: life.mind.s.wm }, cycles: life.db.cycles(n) };
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify(data));
   }
   if (req.method === 'GET' && req.url && req.url.startsWith('/life')) { // (Project LIFE's state, as the LIFE app sees it)

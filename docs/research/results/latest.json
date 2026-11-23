@@ -1,0 +1,241 @@
+{
+  "meta": {
+    "ranAt": "2026-11-23T22:40:27.514Z",
+    "commit": "814fb92",
+    "node": "v22.23.5",
+    "ms": 277,
+    "coreMode": "per experiment"
+  },
+  "results": [
+    {
+      "id": "A",
+      "question": "With no messages for days, does his cognitive state persist, change meaningfully, stay idle when nothing happens, and survive a restart?",
+      "setup": "3 simulated days of LIFE (rules only, no model, no conversations), core recurrent; state compared before and after reopening the database.",
+      "data": {
+        "perDay": [
+          {
+            "day": "2026-11-23",
+            "scenes": 32,
+            "cycles": 5,
+            "wm": [
+              "c:body"
+            ],
+            "bias": {
+              "day": 0.04,
+              "school": 0.06,
+              "training": 0.12,
+              "friends": 0.12,
+              "body": 0.09
+            },
+            "pending": 0
+          },
+          {
+            "day": "2026-11-24",
+            "scenes": 32,
+            "cycles": 4,
+            "wm": [
+              "c:body",
+              "impulse",
+              "c:phone"
+            ],
+            "bias": {
+              "day": 0.03,
+              "school": 0.06,
+              "training": 0.04,
+              "friends": 0.04,
+              "body": 0.12,
+              "phone": 0.04
+            },
+            "pending": 0
+          },
+          {
+            "day": "2026-11-25",
+            "scenes": 32,
+            "cycles": 7,
+            "wm": [
+              "c:body",
+              "skip:2026-11-25"
+            ],
+            "bias": {
+              "day": 0.04,
+              "school": 0.04,
+              "training": 0.31,
+              "friends": 0.03,
+              "body": 0.26,
+              "phone": 0.03,
+              "work": 0.23
+            },
+            "pending": 0
+          }
+        ],
+        "total": {
+          "scenes": 96,
+          "cycles": 16
+        },
+        "idleScenes": 80,
+        "restartIdentical": true
+      },
+      "supports": true,
+      "reading": "16 cycles over 96 scenes (80 with nothing to process: idle). Working memory changed from day to day, with some contents carried over. After a restart the state was identical.",
+      "limits": [
+        "Continuity of stored state is a precondition, not evidence of continuous experience: a database also persists.",
+        "The contents come from the world's rules and his seeded life: what persists is meaningful only to the extent those are."
+      ]
+    },
+    {
+      "id": "C",
+      "question": "Does an important percept become available to several systems at once, and does that availability change his decisions?",
+      "setup": "Seed self. One interoceptive percept (\"Running on empty\", strength 0.6). Workspace broadcast vs \"local\" (each content only to its home processor). Then LIFE's option scores an hour later, with the core recurrent, local, and off.",
+      "data": {
+        "broadcast": {
+          "usedBy": [
+            "attention",
+            "motivation",
+            "planning"
+          ],
+          "plan": {
+            "nap": 0.5,
+            "study": -0.4,
+            "workout": -0.6
+          },
+          "attention": 0.15,
+          "training": 0.64,
+          "control": 0.55,
+          "inWorkingMemory": true
+        },
+        "local": {
+          "usedBy": [
+            "motivation"
+          ],
+          "plan": {
+            "nap": 0,
+            "study": 0,
+            "workout": 0
+          },
+          "attention": 0,
+          "training": 0.64,
+          "control": 0.55,
+          "inWorkingMemory": true
+        },
+        "life": {
+          "recurrent": {
+            "top": "family_supper",
+            "nap": 0.92,
+            "workout": -0.94
+          },
+          "local": {
+            "top": "family_supper",
+            "nap": 0.42,
+            "workout": -0.34
+          },
+          "off": {
+            "top": "family_supper",
+            "nap": 0.42,
+            "workout": -0.25
+          }
+        }
+      },
+      "supports": true,
+      "reading": "Broadcast: used by attention, motivation, planning. Local: motivation. A nap scores 0.92 an hour later with broadcast, 0.42 without it (off: 0.42): what he does depends on the content having been globally available.",
+      "limits": [
+        "\"Available to a processor\" means its function was called with the content and returned a reaction: GNWT's ignition (sustained, self-amplifying activity) is approximated by working-memory persistence and attention capture, not reproduced.",
+        "In a single program, nothing physically prevents a module from reading any variable; \"local\" is enforced by the architecture. That is the property tested.",
+        "A body signal lowering motivation and favouring rest would also come from one hard-coded rule: the test is that, in this architecture, it only happens through broadcast."
+      ]
+    },
+    {
+      "id": "D",
+      "question": "Does feedback between processors change his final reading of an ambiguous event, and does it depend on what he remembers?",
+      "setup": "Seed self, anxiety +0.2. One ambiguous percept (\"Noémie left his message on read for three hours\", face valence −0.2). Recurrent vs feedforward; then two counterfactuals: his good Noémie memories retracted, and retracted with one bad Noémie memory added instead.",
+      "data": {
+        "recurrent": {
+          "final": 0.42,
+          "history": [
+            0.08,
+            0.36,
+            0.42
+          ],
+          "confidence": 0.65,
+          "anxiety": 0.326,
+          "hope": 0.453,
+          "iterations": [
+            "social: Noémie left his message on read for three hours",
+            "memory: Met Noémie Gauthier at Amira's friend's party in the Mile End; we talk",
+            "interpretation: takes it well: Noémie left his message on read for three hours",
+            "memory: Went to Noémie's band's show at a tiny bar on Saint-Laurent; we talked"
+          ],
+          "flags": [],
+          "ms": 2.17
+        },
+        "feedforward": {
+          "final": 0.08,
+          "history": [
+            0.08
+          ],
+          "confidence": 0.35,
+          "anxiety": 0.288,
+          "hope": 0.38,
+          "iterations": [
+            "all at once"
+          ],
+          "flags": [],
+          "ms": 0.63
+        },
+        "counterfactual": {
+          "final": 0.08,
+          "history": [
+            0.08
+          ],
+          "confidence": 0.35,
+          "anxiety": 0.288,
+          "hope": 0.38,
+          "iterations": [
+            "social: Noémie left his message on read for three hours",
+            "interpretation: isn't sure what to make of it: Noémie left his message on read for thr"
+          ],
+          "flags": [],
+          "ms": 1.18
+        },
+        "badMemory": {
+          "final": -0.11,
+          "history": [
+            0.08,
+            -0.11
+          ],
+          "confidence": 0.5,
+          "anxiety": 0.297,
+          "hope": 0.377,
+          "iterations": [
+            "social: Noémie left his message on read for three hours",
+            "memory: Noémie didn't answer me for two days in September and I felt stupid fo",
+            "interpretation: isn't sure what to make of it: Noémie left his message on read for thr",
+            "interpretation: isn't sure what to make of it: Noémie left his message on read for thr"
+          ],
+          "flags": [],
+          "ms": 1.91
+        },
+        "badMemoryFeedforward": {
+          "final": 0.08,
+          "history": [
+            0.08
+          ],
+          "confidence": 0.35,
+          "anxiety": 0.288,
+          "hope": 0.38,
+          "iterations": [
+            "all at once"
+          ],
+          "flags": [],
+          "ms": 0.82
+        }
+      },
+      "supports": true,
+      "reading": "In the recurrent mode a memory came back, won the workspace, and moved the reading (0.08 → 0.36 → 0.42); the feedforward pass stayed at its first reading (0.08). Without his good Noémie memories the recurrent reading ended at 0.08: the result depends on memory content, not only on iterating. With a bad Noémie memory instead, the reading went 0.08 → -0.11 (feedforward: 0.08, the same as before: a single pass can't tell the two pasts apart).",
+      "limits": [
+        "The update rule (reading moves toward the recalled memory's valence) was written by hand: this shows the architecture carries feedback with content-dependent effects, not that the rule is how people do it.",
+        "A simple script (\"if ambiguous and a good memory exists, read it kindly\") reproduces the final number (Experiment I): the claim is about mechanism and causal structure, not about sophistication of behaviour.",
+        "Recurrence here is between modules in one cycle (RPT is about recurrent processing in perception): an analogy, not the same thing."
+      ]
+    }
+  ]
+}

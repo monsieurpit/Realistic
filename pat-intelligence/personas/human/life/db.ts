@@ -4,7 +4,8 @@
      state     k → JSON (his state, the world's)
      events    the timeline: scene starts, activities, things that happened, dreams, purchases, pay
      actions   each decision: the options, who chose (the model or the rules), his thought, valid or not and why
-     objects   things that stay where they were left */
+     objects   things that stay where they were left
+     cycles    (research) each cycle of his cognitive core: what won, what reacted, what moved */
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { ensureDir } from '../persistence.ts';
@@ -33,7 +34,9 @@ export class LifeDb {
       CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, scene TEXT NOT NULL, kind TEXT NOT NULL, place TEXT, activity TEXT, text TEXT NOT NULL, data TEXT);
       CREATE INDEX IF NOT EXISTS events_at ON events (at);
       CREATE TABLE IF NOT EXISTS actions (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, scene TEXT NOT NULL, options TEXT NOT NULL, chosen TEXT NOT NULL, by TEXT NOT NULL, thought TEXT, valid INTEGER NOT NULL, note TEXT);
-      CREATE TABLE IF NOT EXISTS objects (id TEXT PRIMARY KEY, name TEXT NOT NULL, location TEXT NOT NULL);`);
+      CREATE TABLE IF NOT EXISTS objects (id TEXT PRIMARY KEY, name TEXT NOT NULL, location TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS cycles (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, scene TEXT, mode TEXT NOT NULL, iterations INTEGER NOT NULL, ms REAL NOT NULL, data TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS cycles_at ON cycles (at);`);
   }
   get<T>(k: string, fallback: T): T { const r = this.db.prepare('SELECT v FROM state WHERE k = ?').get(k) as { v: string } | undefined; if (!r) return fallback; try { return JSON.parse(r.v) as T; } catch { return fallback; } }
   set(k: string, v: unknown): void { this.db.prepare('INSERT INTO state (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').run(k, JSON.stringify(v)); }
@@ -47,6 +50,12 @@ export class LifeDb {
   }
   recentEvents(n = 30): LifeEvent[] { return (this.db.prepare('SELECT * FROM events ORDER BY at DESC, id DESC LIMIT ?').all(n) as Array<LifeEvent & { data: string | null }>).map((r) => ({ ...r, data: r.data ? JSON.parse(String(r.data)) : undefined })); }
   actions(n = 30): LifeAction[] { return (this.db.prepare('SELECT * FROM actions ORDER BY id DESC LIMIT ?').all(n) as Array<Record<string, unknown>>).map((r) => ({ ...r, options: JSON.parse(String(r.options)), valid: !!r.valid }) as unknown as LifeAction); }
+  /** (research) one cycle of his cognitive core (cognition/core/workspace.ts), kept 30 days */
+  cycle(t: { at: string; scene: string; mode: string; durationMs: number; iterations: unknown[] }): void {
+    this.db.prepare('INSERT INTO cycles (at, scene, mode, iterations, ms, data) VALUES (?, ?, ?, ?, ?, ?)').run(t.at, t.scene, t.mode, t.iterations.length, t.durationMs, JSON.stringify(t));
+    if (Math.random() < 0.02) this.db.prepare('DELETE FROM cycles WHERE at < ?').run(new Date(Date.now() - 30 * 864e5).toISOString());
+  }
+  cycles<T = unknown>(n = 50, fromIso = ''): T[] { return (this.db.prepare('SELECT data FROM cycles WHERE at >= ? ORDER BY at DESC, id DESC LIMIT ?').all(fromIso, n) as Array<{ data: string }>).map((r) => JSON.parse(r.data) as T); }
   objects(): Array<{ id: string; name: string; location: string }> { return this.db.prepare('SELECT * FROM objects ORDER BY id').all() as Array<{ id: string; name: string; location: string }>; }
   putObject(o: { id: string; name: string; location: string }): void { this.db.prepare('INSERT INTO objects (id, name, location) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, location = excluded.location').run(o.id, o.name, o.location); }
   close(): void { try { this.db.close(); } catch { /* already closed */ } }
