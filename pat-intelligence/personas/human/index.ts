@@ -131,7 +131,7 @@ export class HumanPersona {
 
   /** (Phase 0) once a day, when nobody's waiting: a snapshot of FELIX_HOME, then an integrity check (server.ts asks) */
   maintenance(now = new Date()): void {
-    if (this.dir.endsWith('/persona') || !backupDue(this.dir, now)) return; // (still on the old folder: no FELIX_HOME to snapshot)
+    if (EVAL || this.dir.endsWith('/persona') || !backupDue(this.dir, now)) return; // (never on the language evaluation's copy) // (still on the old folder: no FELIX_HOME to snapshot)
     try { const s = snapshot(this.dir, 'daily', now); log('FELIX_HOME: daily snapshot ' + s.id + ' (' + Math.round(s.bytes / 1024) + ' KB, ' + s.files.length + ' files)'); } catch (e) { log('FELIX_HOME: snapshot failed: ' + (e as Error).message); }
     this.integrity = checkIntegrity(this.dir, now); if (!this.integrity.ok) log('FELIX_HOME: integrity problems: ' + this.integrity.problems.join('; '));
   }
@@ -229,6 +229,16 @@ export class HumanPersona {
     const via = ctx.via === 'messages' ? 'messages' as const : 'talk' as const;
     if (thread) this.threads.add(whoT!, { from: 'them', text, at: now.toISOString(), via }, T.name);
 
+    // (language evaluation's copy only, Félix plan 2.2: the bare model with his identity and the conversation, nothing else)
+    if (EVAL && EVAL_VARIANT === 'base' && !T.privileged) {
+      const chat0 = this.rt.chat; await chat0.ensure(); chat0.hold();
+      try {
+        const r = await complete(chat0, [{ role: 'system', content: NEXUS_IDENTITY }, ...this.history(msgs, last), { role: 'user', content: text }], { temperature: 0.6, maxTokens: 120, slot: slotFor(NEXUS_IDENTITY), seed: this.rt.cfg().seed });
+        const out = String(r.text || '').trim(); emit({ type: 'replace', text: out }); emit({ type: 'eval', data: { variant: 'base', raw: out, cleaned: out, issues: [], rewrite: null, final: out, route: 'base', ms: Date.now() - t0 } });
+        emit({ type: 'done', persona: 'human', name: NAME, lang: T.lang, ms: Date.now() - t0 });
+      } finally { chat0.release(); }
+      return;
+    }
     // a plain hi ("yo", "allo", "hey félix"): answered at once, the way he'd answer from where he is — no model, no wait (4.5)
     const quick = !T.privileged && !(T.session && T.session.truths.length) ? quickHi(text, T.lang, this.life.situation(now), thread ? thread.messages.filter((m) => m.from === 'felix').slice(-4).map((m) => m.text) : msgs.filter((m) => m.role === 'assistant').slice(-4).map((m) => String(m.content)), now) : null;
     if (quick) {
@@ -292,7 +302,7 @@ export class HumanPersona {
        gates, search, sports, maths…, with Félix's identity in it), given everything above as his notes */
     let frame = frameOf(st);
     if (revealed) frame = { ...frame, words: Math.max(frame.words, 22) }; // (he's processing something huge: he gets a couple of real sentences)
-    const notes = await this.notesFor(T, st, frame, recalled, aboutThem, rel, ap.tags, revealed, !revealed && !serious);
+    const notes = EVAL && EVAL_VARIANT === 'nonotes' ? [] : await this.notesFor(T, st, frame, recalled, aboutThem, rel, ap.tags, revealed, !revealed && !serious); // (eval variant: without his notes)
     const history = this.history(msgs, last);
     const mine = msgs.filter((m) => m.role === 'assistant').map((m) => String(m.content));
     await loading; await chat.ensure(); chat.hold();
@@ -332,6 +342,7 @@ export class HumanPersona {
       let res = await nx.runV2(text, settings, deps, steps).catch((e: Error) => { log('nexus engine:', e.message); return null; });
       if (process.env.PAT_DEBUG) log('nexus steps: ' + steps.map((x) => String(x.title || x.id) + ' (' + Number(x.durationMs || 0) + 'ms)').join(' | '));
       const routeOf = (): string => String((res && res.route && res.route.mode) || 'chat');
+      const evalRaw = res ? String(res.content || '') : '';
       let fixed = tidy(oneDraft(uncensor(res ? res.content : '')));
       // a plain hi gets a plain hi back ("Hello" → "morning… what's crackin'" read like an AI playing a teenager); a performed
       // opener ("morning…", "uhhh…") is dropped
@@ -352,12 +363,12 @@ export class HumanPersona {
         const bad = unknownWords(t); if (bad.length && t.split(/\s+/).length <= 80) out.push((T.lang === 'fr' ? 'un mot qui existe pas : « ' : 'a word that doesn\'t exist: "') + bad.join(T.lang === 'fr' ? ' », « ' : '", "') + (T.lang === 'fr' ? ' »' : '"'));
         return out;
       };
-      const issues = problems(fixed);
+      const issues = problems(fixed); const evalCleaned = fixed; let evalRewrite: string | null = null;
       if (issues.length) {
         log('human persona: rewriting once (' + issues.length + ' problem' + (issues.length > 1 ? 's' : '') + ')');
         const again = await nx.runV2(text, settings, { ...deps, factsNote: deps.factsNote + '\n' + (T.lang === 'fr' ? '(Ta première réponse avait un problème : ' + issues.join('; ') + '. Écris-la encore, comme toi, en vrais mots.)' : '(Your first try had a problem: ' + issues.join('; ') + '. Write it again, as you, in real words.)') }, steps).catch(() => null);
         if (again) res = again;
-        const t2 = again ? tidy(oneDraft(uncensor(again.content || ''))) : '';
+        const t2 = again ? tidy(oneDraft(uncensor(again.content || ''))) : ''; evalRewrite = t2;
         if (t2.trim() && problems(t2).length < issues.length) fixed = t2;
         if (!fixed.trim() || leaks(fixed)) fixed = T.lang === 'fr' ? 'attends, j\'ai perdu le fil 😭 tu disais quoi?' : 'wait I lost my train of thought 😭 what were you saying?';
       }
@@ -365,6 +376,7 @@ export class HumanPersona {
       if (T.lang === 'fr') fixed = quebecize(fixed);
       fixed = capEmoji(fixed, 2);
       emit({ type: 'replace', text: fixed });
+      if (EVAL) emit({ type: 'eval', data: { variant: EVAL_VARIANT || 'full', raw: evalRaw, cleaned: evalCleaned, issues, rewrite: evalRewrite, final: fixed, route: routeOf(), notesChars: deps.factsNote.length, ms: Date.now() - t0 } }); // (language evaluation's copy only)
       replyText = fixed; nx.rememberReply(fixed, nxId);
       if (!T.privileged) this.life.mind.noteTold(replyText, who || 'anon'); // (what he just told them is now something they know)
       if (!T.privileged) setImmediate(() => { try { this.life.heard(text, now, who || ''); } catch (e) { log('core: ' + (e as Error).message); } }); // (after the reply: his core takes in what they said)
@@ -616,3 +628,8 @@ function inHisLife(q: string): boolean {
 
 /** Québec sacres (in an English message, they read as filler) */
 const FR_SACRE = /(?<!\p{L})(tabarn\w*|tabar\w*|c[aâ]li(?:ss|c)\w*|criss?e?|ost(?:i|ie)|esti|ciboir\w*|calvaire|sacrament\w*)(?!\p{L})/iu;
+
+/** (Félix plan 2.1–2.2) the language evaluation runs its own copy of the service with PAT_EVAL=1: each reply's stages are
+ *  reported, and PAT_FELIX_VARIANT can remove his notes ('nonotes') or everything but the bare model ('base'). Never set on
+ *  the real service. */
+const EVAL = process.env.PAT_EVAL === '1'; const EVAL_VARIANT = process.env.PAT_FELIX_VARIANT || '';

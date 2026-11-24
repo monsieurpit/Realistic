@@ -16,10 +16,11 @@ export function personaOf(ctx: Ctx | undefined): PersonaId { return ctx && ctx.p
 export interface Personas { answer(job: Job, emit: Emit): Promise<void>; human: HumanPersona }
 
 export function createPersonas(rt: Runtime): Personas {
-  const human = new HumanPersona(rt);
-  return {
-    human,
+  // (the human persona can be rebuilt by the language evaluation's own copy of the service: server.ts, PAT_EVAL only)
+  const p: Personas = {
+    human: new HumanPersona(rt),
     async answer(job, emit) {
+      const human = p.human;
       if (job.forget) return human.forget(job, emit); // (a conversation deleted in PatOS: only the human persona keeps anything)
       if (job.life) return job.life.run ? human.lifeRun(job, emit) : human.lifeView(job, emit); // (4.5: Project LIFE)
       if (job.felix) return human.felixThread(job, emit); // (4.5: the shared conversation)
@@ -31,6 +32,7 @@ export function createPersonas(rt: Runtime): Personas {
       return assistant.answer(rt, job, emit);
     }
   };
+  return p;
 }
 
 export { brain };

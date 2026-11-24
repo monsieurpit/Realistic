@@ -35,6 +35,7 @@ export type PatEvent =
   | { type: 'debug'; [k: string]: unknown }
   | { type: 'life'; data: Record<string, unknown> } // (4.5: Project LIFE, for the LIFE app)
   | { type: 'felix'; data: Record<string, unknown> } // (4.5: the shared Félix conversation, for Messages and Talk)
+  | { type: 'eval'; data: Record<string, unknown> } // (Félix plan 2.2: a reply's stages, on the language evaluation's copy only)
   | { type: 'done'; [k: string]: unknown }
   | { type: 'error'; error: string };
 

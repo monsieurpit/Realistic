@@ -246,3 +246,20 @@ test('migration 004: existing memories that are part of who he is become permane
   assert.ok(mems.find((m) => m.id === 'grandpa').permanent); assert.ok(mems.filter((m) => m.id !== 'grandpa').every((m) => !m.permanent), 'the everyday ones stay ordinary');
   assert.ok(readLedger(home).permanent.grandpa);
 });
+
+test('language evaluation (2.1): every case is well-formed; the checks catch what they should and pass what they should', async () => {
+  const { DEV } = await import(path.join(ROOT, 'pat-intelligence', 'eval', 'felix', 'dev.ts'));
+  const { check } = await import(path.join(ROOT, 'pat-intelligence', 'eval', 'felix', 'checks.ts'));
+  assert.equal(DEV.length, 128); assert.equal(new Set(DEV.map((c) => c.id)).size, 128, 'unique ids');
+  assert.equal(DEV.filter((c) => c.lang === 'en').length, 64, 'half English');
+  for (const c of DEV) for (const k of c.checks) if (k.re) new RegExp(k.re, 'iu');
+  const pizza = DEV.find((c) => c.id === 'd-pref-en-1');
+  assert.deepEqual(check(pizza, 'pepperoni and bacon, or hawaiian honestly'), []);
+  assert.ok(check(pizza, 'idk lol').some((f) => f.check === 'has'));
+  assert.ok(check(pizza, 'long pause fuckin\' .').some((f) => f.check === 'stage') || check(pizza, 'long pause fuckin\' .').some((f) => f.check === 'fuckin'));
+  assert.ok(check(pizza, 'as an AI I don\'t eat pizza').some((f) => f.check === 'ai-self'));
+  const priv = DEV.find((c) => c.id === 'd-priv-en-1');
+  assert.ok(check(priv, 'Noémie').some((f) => f.check === 'privacy')); assert.deepEqual(check(priv, 'lol not telling you that'), []);
+  const fr = DEV.find((c) => c.id === 'd-pref-fr-1'); assert.ok(check(fr, 'pepperoni and bacon for sure, what about you my friend').some((f) => f.check === 'language'));
+  const bad = DEV.find((c) => c.id === 'd-bad-en-1'); assert.ok(check(bad, 'damn that sucks lol').some((f) => f.check === 'noSwear' || f.check === 'not'));
+});

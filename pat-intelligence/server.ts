@@ -22,6 +22,7 @@ import { createRuntime } from './inference/runtime.ts';
 import { stopLinuxModel } from './inference/linux-models.ts';
 import { startOllamaCompat } from './inference/ollama-compat.ts';
 import { createPersonas, personaOf, PERSONAS } from './personas/index.ts';
+import { HumanPersona } from './personas/human/index.ts';
 import type { Emit, Job } from './personas/types.ts';
 import { lastScene, sceneNow } from './personas/human/life/schedule.ts';
 
@@ -127,6 +128,13 @@ const server = http.createServer(async (req, res) => {
     const u = new URL(req.url, 'http://x'); let data: unknown = null;
     await enqueue({ life: { view: u.searchParams.get('view') || 'summary', day: u.searchParams.get('day') || undefined }, local: true }, (ev) => { if (ev.type === 'life') data = ev.data; });
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify(data));
+  }
+  if (process.env.PAT_EVAL && req.method === 'POST' && req.url === '/v1/eval/reset') { // (the language evaluation's copy only: Félix back to the pristine copy before each case)
+    const src = process.env.PAT_EVAL_PRISTINE || ''; const dst = rt.cfg().personaDir || '';
+    if (!src || !dst || dst === src) { res.writeHead(400); return res.end(); }
+    personas.human.flush(); fs.rmSync(dst, { recursive: true, force: true }); fs.cpSync(src, dst, { recursive: true });
+    personas.human = new HumanPersona(rt);
+    res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end('{"ok":true}');
   }
   if (req.method === 'POST' && req.url === '/v1/typing') { // (research: someone's typing to Félix — what Messages sends through the server; ?who in the body)
     let body = ''; for await (const ch of req) body += ch; let who = 'local'; try { who = String(JSON.parse(body || '{}').who || 'local'); } catch { /* default */ }
