@@ -68,6 +68,11 @@ export function validateEgo(): { benchmarks: Benchmark[]; heldOut: { passed: num
     for (let i = 0; i < 30; i++) { const e = person('h2-' + i); a.push(e.s.trait); live(e, 'h2-' + i, 365); b.push(e.s.trait); ch.push(Math.abs(b[i] - a[i])); }
     const r = corr(a, b); const m = ch.reduce((x, y) => x + y, 0) / ch.length;
     B.push({ id: 'H2', split: 'held-out', kind: 'emergent', claim: 'Self-esteem is relatively stable (rank order) but not immutable (v1 missed: r = −0.24, lives didn\'t depend on who the person was; v2 is post-hoc)', source: 'Trzesniewski et al. 2003 (≈ .55 over four years at 18; the one-year figure UNVERIFIED); Orth & Robins 2014', criterion: '0.4 < r(1 year) < 0.95 and mean |change| > 0.02', measured: 'r = ' + r2(r) + ', mean |change| ' + r2(m * 1000) / 1000, pass: r > 0.4 && r < 0.95 && m > 0.02 }); }
+  // H9 (written before G6b's fix was applied; never seen by it): rank-order stability over FOUR years, around .55 at 18
+  { const a: number[] = [], b: number[] = []; const ch: number[] = [];
+    for (let i = 0; i < 30; i++) { const e = person('h9-' + i); a.push(e.s.trait); live(e, 'h9-' + i, 4 * 365); b.push(e.s.trait); ch.push(Math.abs(b[i] - a[i])); }
+    const r = corr(a, b); const m = ch.reduce((x, y) => x + y, 0) / ch.length;
+    B.push({ id: 'H9', split: 'held-out', kind: 'emergent', claim: 'Over four years from 18, self-esteem keeps its rank order moderately (about .55), and people still change', source: 'Trzesniewski et al. 2003', criterion: '0.4 < r(4 years) < 0.75 and mean |change| > 0.02', measured: 'r = ' + r2(r) + ', mean |change| ' + r2(m * 1000) / 1000, pass: r > 0.4 && r < 0.75 && m > 0.02 }); }
   // H3: domain self-concept predicts domain behaviour better than global self-esteem
   { const lv: number[] = [], gl: number[] = [], ap: number[] = [];
     for (let i = 0; i < 60; i++) { const e = person('h3-' + i); live(e, 'h3-' + i, 30); lv.push(e.s.domains.programming.level); gl.push(e.esteem(day(31))); ap.push(e.approach('project', day(31, 12)).score); }

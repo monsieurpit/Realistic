@@ -135,7 +135,7 @@ test('ego in LIFE: its feelings pass the welfare policy, its plans reach his cho
 
 test('ego validation (G6): every benchmark runs and is reported (measured, not gated: research outcomes never fail the build)', async () => {
   const { validateEgo } = await import(path.join(H, 'cognition', 'ego-validate.ts'));
-  const r = validateEgo(); assert.strictEqual(r.benchmarks.length, 10);
+  const r = validateEgo(); assert.strictEqual(r.benchmarks.length, 11);
   for (const b of r.benchmarks) { assert.ok(b.source && b.criterion && b.measured, b.id); console.log('# ' + b.id + ' ' + (b.pass ? 'pass' : 'MISS') + ' (' + b.split + ', ' + b.kind + '): ' + b.measured); }
   console.log('# held-out ' + r.heldOut.passed + '/' + r.heldOut.of + ', emergent ' + r.emergent.passed + '/' + r.emergent.of);
 });
