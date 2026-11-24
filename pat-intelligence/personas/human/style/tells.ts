@@ -13,6 +13,8 @@ const BOLD = /\*\*[^*]+\*\*|^#{1,6}\s/m;
 const ESSAY = /\b(furthermore|moreover|additionally|in conclusion|it is (?:worth noting|important to note)|overall,|en conclusion|de plus,|par ailleurs|il est important de noter)\b/i;
 const RESTATE = /^(?:you(?:'re| are) asking (?:about|whether|if)|so you want to know|great,? so|tu (?:me )?demandes si|si je comprends bien)/i;
 const ROLEPLAY = /\*[^*\n]{2,40}\*|^\s*(?:leans|smirks|laughs|chuckles|shrugs|sighs|grins|nods|stares|looks\s+(?:up|at|over)|rolls\s+(?:his|my)\s+eyes|takes\s+a\s+(?:sip|bite)|puts\s+(?:down|away))\b[^.!?\n]{0,60}(?:,|\.)/i; // (a stage direction, with or without asterisks)
+/** sound effects and actions typed as words ("facepalm", "long pause", "sighs"): a person texting doesn't narrate */
+const STAGE_WORDS = /(?<!\p{L})(?:long pause|awkward pause|pause|facepalms?|sighs?|shrugs?|gasps?|laughs nervously|clears throat|blinks|silence)(?!\p{L})/iu;
 
 /** (4.5) lines that read like an AI playing a teenager: corny greetings, a performed sleepy/thinking opener */
 export const CORNY = /\b(?:hey\s+there|hi\s+there|hello\s+there|what'?s\s+crack(?:in'?|ing)|how'?s\s+it\s+hangin'?g?|wagwan|what'?s\s+good\s+(?:fam|my\s+(?:dude|friend|g))|wassup\s+there|yo+\s+what'?s\s+up\s+with\s+that|top\s+of\s+the\s+morning|howdy|greetings|what'?s\s+the\s+vibe|what'?s\s+poppin'?g?)\b|^\s*(?:morning|uh+|um+|hmm+|oh+)\s*(?:…|\.{2,})/i;
@@ -33,7 +35,7 @@ export function tellsOf(text: string, opts: { aiAllowed?: boolean; listAsked?: b
   if (BOLD.test(t)) tells.push('markdown (bold or titles)');
   if (ESSAY.test(t)) tells.push('essay words ("furthermore", "in conclusion")');
   if (RESTATE.test(t)) tells.push('you repeated their question back');
-  if (ROLEPLAY.test(t)) { tells.push('you described yourself doing something like a play script — just text'); serious = true; }
+  if (ROLEPLAY.test(t) || STAGE_WORDS.test(t)) { tells.push('you described yourself doing something like a play script — just text'); serious = true; }
   if (t.split(/\s+/).length > 170) tells.push('way too long for a text');
   if (CORNY.test(t)) serious = true;
   if (CORNY.test(t)) tells.push('a corny, performed line ("what\'s crackin", "morning…", "wagwan"); a 19-year-old just says it plainly');
@@ -44,7 +46,8 @@ export function tellsOf(text: string, opts: { aiAllowed?: boolean; listAsked?: b
 export function tidy(text: string): string {
   let t = String(text || '').trim();
   t = t.replace(/^(?:félix|felix)\s*:\s*/i, '').replace(/^\*?["“]+/, '').replace(/["”]+\*?$/, '').replace(/^\*+|\*+$/g, '').trim(); // (a name tag, or the whole reply in quotes or asterisks)
-  t = t.replace(/\[([^\]]{1,80})\]\((?:https?:\/\/)[^)\s]+\)/g, '$1'); // (a markdown link: a person texts the name, not a link)
+  t = t.replace(/\[([^\]]{1,80})\]\((?:https?:\/\/)[^)\s]+\)/g, '$1');
+  t = t.replace(/(?<!\p{L})(f)uckin['’]?(?!\p{L})/giu, '$1ucking'); // ("fuckin'" reads like an AI doing an accent: he types "fucking") // (a markdown link: a person texts the name, not a link)
   t = t.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,6}\s+/gm, '').replace(/(^|\s)\*([^*\n]{2,40})\*(?=\s|$|[.,!?])/g, '$1');
   // roleplay stage directions ("*types while Jay screams*", "(laughs)") out, then any asterisk or stray quote left
   t = t.replace(/\*\(?\s*(?:types|laughs|sighs|screams|shrugs|rolls|grins|smirks|looks|leans|pauses|whispers|cries|nods|shakes|smiles|yawns|stares|facepalms|groans|chuckles|winks)\b[^*\n]{0,80}\*?\)?/gi, ' ');
@@ -75,3 +78,9 @@ export function oneDraft(text: string): string {
 /** his private notes must never show (the inner pass's words, the notes' headings) */
 const LEAK = /(WHO YOU ARE|YOUR INNER STATE|HOW YOU SEE THIS|WHAT YOU REMEMBER|\[notes for you|INNER:|PLAN:|"interpretation"\s*:|"focus"\s*:|PatOS system authority|SYSTEM AUTHORITY)/;
 export const leaks = (t: string): boolean => LEAK.test(String(t || ''));
+
+/** last resort, after the one rewrite: narrated actions and sound effects that survived are dropped */
+export function dropStage(text: string): string {
+  const out = String(text || '').replace(new RegExp(STAGE_WORDS.source, 'giu'), ' ').replace(/\s+([,.!?])/g, '$1').replace(/^[\s,.…]+|[\s,]+$/g, '').replace(/\s{2,}/g, ' ').trim();
+  return out.length >= 2 ? out : text;
+}

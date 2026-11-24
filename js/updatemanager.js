@@ -12,10 +12,13 @@
   'use strict';
   const T = (s) => PatOS.t(s);
   const B = PatOS.build || { channel: PatOS.beta ? 'beta' : 'stable', version: PatOS.version, beta: PatOS.beta ? PatOS.beta.beta : 0 };
+  /* the beta number people see: `shown` when a release has one (the displayed count can restart), else `beta`. Comparing
+     versions always uses `beta`, which only goes up, so a device on an older beta still moves forward. */
+  const shownBeta = (r) => (r && (r.shown || r.beta)) || 0;
   const relText = (r, k) => (r && r[k] ? (typeof r[k] === 'string' ? r[k] : r[k][PatOS.lang === 'fr' ? 'fr' : 'en'] || r[k].en) : '');
   const betaOn = () => !!(PatOS.settings && PatOS.settings.betaUpdates);
   const idOf = (r) => (r ? r.version + (r.beta ? 'b' + r.beta : '') : '');
-  const label = (r) => (r ? 'PatOS ' + r.version + (r.beta ? ' ' + T('beta') + ' ' + r.beta : '') : 'PatOS');
+  const label = (r) => (r ? 'PatOS ' + r.version + (r.beta ? ' ' + T('beta') + ' ' + shownBeta(r) : '') : 'PatOS');
   /* bigger means newer; a beta is older than the finished version it leads to (2.0.0 beta 11 < 2.0.0) */
   const rank = (r) => { const n = String(r.version).split('.').map(Number); return [n[0] || 0, n[1] || 0, n[2] || 0, r.beta ? 0 : 1, r.beta || 0]; };
   const isNewer = (a, b) => { const x = rank(a), y = rank(b); for (let i = 0; i < 5; i++) { if (x[i] !== y[i]) return x[i] > y[i]; } return false; };
@@ -23,7 +26,8 @@
   const runningRel = () => (B.channel === 'beta' && PatOS.beta ? PatOS.beta : (PatOS.releases || []).find((r) => r.version === B.version) || (PatOS.releases && PatOS.releases[0]) || { version: PatOS.version });
   PatOS.versionLabel = label;
   // the version this copy is really running (with 'beta N' on a beta); About, Terminal and Settings show this
-  PatOS.versionNow = () => { const r = runningRel(); return r.version + (r.beta ? ' ' + T('beta') + ' ' + r.beta : ''); };
+  PatOS.versionNow = () => { const r = runningRel(); return r.version + (r.beta ? ' ' + T('beta') + ' ' + shownBeta(r) : ''); };
+  PatOS.shownBeta = shownBeta;
 
   /* a message to the service worker, and its answer (null if there is none in time) */
   function ask(msg, ms) {

@@ -16,7 +16,8 @@
      8. tools            calculator, web, ESPN, weather… what he'd reach for, run in parallel
      9. reply            written from all of it, streamed, checked (no AI tells, his swearing ceiling, Québec French)
     10. reflection       after the reply: what became part of his life is written to his memory, his feelings saved */
-import { SECRETS, PEOPLE } from './identity/profile.ts';
+import { SECRETS, PEOPLE, INTERESTS } from './identity/profile.ts';
+import { toYou } from './nexus/ai-engine/v2/persona.ts';
 import { dice } from './cognition/core/dice.ts';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -50,7 +51,7 @@ import { mainLanguage, langOf } from './language/detect.ts';
 import { unknownWords } from './language/spell.ts';
 import { understand, quebecize, sacreLevel, lexiconSize } from './language/quebec/index.ts';
 import { swearMode, swearNote, uncensor, countSwears } from './language/swearing.ts';
-import { tellsOf, tidy, leaks, oneDraft, plainHi } from './style/tells.ts';
+import { tellsOf, tidy, leaks, oneDraft, plainHi, dropStage } from './style/tells.ts';
 import { worldFeelings } from './tools/sports.ts';
 import { weather, weatherLine, weatherFeel, type Weather } from './tools/everyday.ts';
 import { isRevelation, authorityNote, REVELATION_IMPACT, REVELATION_SCAR, TRUTH_IMPACT, REVISIT } from './authority/system.ts';
@@ -245,6 +246,7 @@ export class HumanPersona {
     const recalled = recall(mems, text, { now, moodValence: st.mood.valence, qvec, vectors: this.vectors.map, k: 4, context: msgs.slice(-4, -1).map((m) => String(m.content)).join(' ') });
     for (const r of recalled.slice(0, 3)) {
       const m = r.m; if (m.importance < 0.35 || r.score < 0.3) continue;
+      if (m.lastRecalled && now.getTime() - Date.parse(m.lastRecalled) < 30 * 60000) continue; // (beta 16: the same memory, again a minute later, doesn't hit him again — habituation)
       const echo: Record<string, number> = {}; for (const [k, v] of Object.entries(m.feelings)) echo[k] = (v as number) * 0.3 * Math.max(0.3, m.vividness);
       if (m.kind === 'childhood' || m.when.start < '2023') echo.nostalgia = (echo.nostalgia || 0) + 0.1;
       st = impulse(st, echo, { why: 'remembering: ' + m.summary.slice(0, 90), memory: m.id, now, weight: 0.8 });
@@ -311,6 +313,8 @@ export class HumanPersona {
         if (tl.serious) out.push(...tl.tells);
         const said = mainLanguage(t); if (said && said !== T.lang && mainLanguage(text) !== said) out.push(T.lang === 'fr' ? 'elle était en anglais : la personne t\'écrit en français' : 'it was in French: they\'re writing to you in English (a Québec word is fine, not a whole French sentence)');
         if (!T.privileged && this.life.mind.leaked(t, text, who || 'anon', rel.trust).length) out.push(T.lang === 'fr' ? 'tu viens de dire à cette personne quelque chose que tu gardes pour toi (tu la connais pas assez) : esquive, une blague ou « bof, pas grand-chose à dire », sans inventer d\'histoire' : 'you just told them something you keep private (you don\'t know them that well): dodge it, a joke or "eh, nothing to report", no made-up story');
+        if (T.lang === 'en' && FR_SACRE.test(t) && !FR_SACRE.test(text)) out.push('it had a French sacre in an English message (in English you swear in English, or not at all)');
+        { const m = /(?<!\p{L})(?:u|you) mean (\p{L}+)/iu.exec(t); const bare = (w: string): string => w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); if (m && m[1].toLowerCase() !== bare(m[1]) && bare(text).split(/[^a-z]+/).includes(bare(m[1]))) out.push('it corrected how they spelled a name: don\'t, just answer'); }
         const bad = unknownWords(t); if (bad.length && t.split(/\s+/).length <= 80) out.push((T.lang === 'fr' ? 'un mot qui existe pas : « ' : 'a word that doesn\'t exist: "') + bad.join(T.lang === 'fr' ? ' », « ' : '", "') + (T.lang === 'fr' ? ' »' : '"'));
         return out;
       };
@@ -323,6 +327,7 @@ export class HumanPersona {
         if (t2.trim() && problems(t2).length < issues.length) fixed = t2;
         if (!fixed.trim() || leaks(fixed)) fixed = T.lang === 'fr' ? 'attends, j\'ai perdu le fil 😭 tu disais quoi?' : 'wait I lost my train of thought 😭 what were you saying?';
       }
+      fixed = dropStage(fixed); // (a narrated action that survived the rewrite)
       if (T.lang === 'fr') fixed = quebecize(fixed);
       fixed = capEmoji(fixed, 2);
       emit({ type: 'replace', text: fixed });
@@ -392,7 +397,7 @@ export class HumanPersona {
       const fresh = sit.earlier.filter((e) => !seen.has(e.id));
       if (light && fresh.length) { const e = fresh[fresh.length - 1]; seen.add(e.id); this.mentioned.set(key, seen); n.push((fr ? 'Plus tôt aujourd\'hui (vrai) : ' : 'Earlier today (real): ') + e.text + (fr ? ' — tu peux en parler si ça adonne, une fois.' : ' — you can bring it up if it fits, once.')); }
       // a moment ago (his life's small actions): colour, not a script
-      if (sit.beat && !sit.busy) n.push((fr ? 'Il y a deux minutes : ' : 'Just now: ') + sit.beat.charAt(0).toLowerCase() + sit.beat.slice(1) + '.');
+      if (sit.beat && !sit.busy && (light || /(?<!\p{L})(wyd|what(?:'?re| are) (?:you|u) (?:doing|up to)|what(?:'?s| is) up|tu fais quoi|quessé tu fais|t'es où|where are (?:you|u))(?!\p{L})/iu.test(T.text))) n.push((fr ? 'Il y a deux minutes : ' : 'Just now: ') + sit.beat.charAt(0).toLowerCase() + sit.beat.slice(1) + '.');
       // Noémie: on his mind a lot lately — she can come up, once a day per person, when the talk is light or personal
       const dayKey = key + ':' + L.date;
       // (4.5: where she is in his story — before her show, after it — and how much she's on his mind decide it, the same way each time)
@@ -426,6 +431,16 @@ export class HumanPersona {
     if (/\b(wanna|want to|u down|you down|down to|tryna|let'?s|you in|u in|are you free|r u free|ça te tente|ca te tente|on va|tu veux|t'es down|veux-tu)\b/i.test(T.text) || /^\s*(bet|deal|it'?s a plan|see (?:u|you) (?:at|then)|ok (?:at|for) \d|parfait|deal)\b/i.test(T.text))
       n.push(fr ? 'On t\'invite (ou on confirme un plan) : réponds clairement — t\'embarques, t\'embarques pas, ou une autre fois — selon ta journée, comme un chum. Si tu dis oui, dis l\'heure ou le moment.' : 'They\'re inviting you (or confirming a plan): answer clearly — you\'re in, you\'re not, or another time — your call given your day, like a friend. If you\'re in, say when.');
     // a question about his day (tomorrow, tonight, the weekend): that day's real schedule
+    // a direct question to him: he answers it (with something specific: his own taste, his life), not "oh cool"
+    const asked = /\?\s*$/.test(T.text.trim()) || /^(?:\s*(?:ok|okay|cool|nice|and|so|lol|ok cool|ouin|pis|ok pis)[,!. ]+)?(?:what|which|who|where|when|why|how|do (?:you|u)|did (?:you|u)|are (?:you|u)|have (?:you|u)|would (?:you|u)|quel(?:le)?s?|qui|où|quand|pourquoi|comment|c'est quoi|t'as-tu|tu (?:aimes|préfères))(?!\p{L})/iu.test(T.text);
+    const prefQ = /(?<!\p{L})(fav(?:ou?rite)?|prefer|what kind|which one|what flavou?r|what type|what(?:'?s| is) your|quel(?:le)?|préféré\w*|ta sorte|t'aimes quoi)(?!\p{L})/iu.test(T.text);
+    if (asked) n.push(fr ? 'On te pose une question : réponds directement à CETTE question, dans le fil de la conversation' + (prefQ ? ', avec ton vrai goût' : '') + '.' : 'They asked you something: answer THAT question directly, following the conversation' + (prefQ ? ', with your actual taste' : '') + '.');
+    // his own tastes on what they're asking about (the details that match, from his interests)
+    for (const it of prefQ || /(?<!\p{L})(like|love|hate|aimes?|haïs)(?!\p{L})/iu.test(T.text) ? INTERESTS : []) {
+      const hit = it.keys.filter((k) => new RegExp('(?<!\\p{L})' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?!\\p{L})', 'iu').test(T.text)); if (!hit.length) continue;
+      const ds = it.details.filter((d) => hit.some((k) => d.toLowerCase().includes(k.toLowerCase()))); const use = (ds.length ? ds : it.details.slice(0, 2)).slice(0, 2);
+      n.push((fr ? 'Tes goûts (' : 'Your taste (') + it.name + '): ' + toYou(use.join('; ')) + '.'); break;
+    }
     const dayQ = /\b(tmrw|tmr|tomorrow|demain|today|tonight|after school|later|aujourd'hui|ce soir|à soir|après l'école|après les cours|tantôt|this weekend|weekend|fin de semaine|saturday|samedi|sunday|dimanche|monday|lundi|friday|vendredi)\b/i.exec(T.text);
     if (dayQ && /\b(work|working|shift|job|school|class|classes|cours|école|travaill\w*|job|plans?|doing|do|faire|fais|busy|free|libre|occupé|up to)\b/i.test(T.text)) {
       const w = dayQ[1].toLowerCase(); const wdNow = new Date(L.date + 'T12:00:00Z').getUTCDay(); const named = ['sunday|dimanche', 'monday|lundi', '', '', '', 'friday|vendredi', 'saturday|samedi|weekend|fin de semaine'].findIndex((x) => x && new RegExp('^(?:' + x + ')').test(w)); const off = /tmrw|tmr|tomorrow|demain/.test(w) ? 1 : named >= 0 ? (named - wdNow + 7) % 7 : 0; const day = addDays(L.date, off);
@@ -555,3 +570,6 @@ function inHisLife(q: string): boolean {
   if (!lifeNames) { const ws = new Set<string>(); for (const p of PEOPLE) { for (const c of (p.calls || '').split(',')) { const w = c.replace(/\(.*?\)/g, '').replace(/["“”]/g, '').trim(); if (w.length > 2) ws.add(w); } const first = p.name.split(' ')[0]; if (first.length > 2 && first !== 'Madame') ws.add(first); } lifeNames = new RegExp('(?<!\\p{L})(?:' + [...ws].map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[ée]/gi, '[ée]')).join('|') + ')(?!\\p{L})', 'iu'); }
   return lifeNames.test(q);
 }
+
+/** Québec sacres (in an English message, they read as filler) */
+const FR_SACRE = /(?<!\p{L})(tabarn\w*|tabar\w*|c[aâ]li(?:ss|c)\w*|criss?e?|ost(?:i|ie)|esti|ciboir\w*|calvaire|sacrament\w*)(?!\p{L})/iu;

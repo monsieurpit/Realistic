@@ -31,6 +31,8 @@ export interface EmotionalState {
   recent: Array<{ at: string; who: string; summary: string; delta: EmotionDelta }>;
   lastTalk: string | null;
   turns: number;
+  /** (beta 16) when his feelings last spread to each other: spreading is paced by time, not by how many impulses arrive */
+  spreadAt?: string;
 }
 
 /* ---------- memories ---------- */

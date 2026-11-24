@@ -92,7 +92,7 @@ function create(options) {
     if (name === 'beta') {
       if (!u.beta) return null;
       const files = filesWithHashes(root);
-      return { id: u.beta.version + '-beta.' + u.beta.beta + '.' + treeFingerprint(files), channel: 'beta', version: u.beta.version, beta: u.beta.beta, dir: root, files, date: u.beta.date };
+      return { id: u.beta.version + '-beta.' + u.beta.beta + '.' + treeFingerprint(files), channel: 'beta', version: u.beta.version, beta: u.beta.beta, shown: u.beta.shown || u.beta.beta, dir: root, files, date: u.beta.date };
     }
     if (STABLE_ID.test(name)) {
       const frozen = stableDirOf(name);
@@ -108,7 +108,7 @@ function create(options) {
     return null;
   }
 
-  const manifestOf = (r) => ({ id: r.id, channel: r.channel, version: r.version, beta: r.beta || 0, date: r.date || null, files: r.files });
+  const manifestOf = (r) => ({ id: r.id, channel: r.channel, version: r.version, beta: r.beta || 0, shown: r.shown || r.beta || 0, date: r.date || null, files: r.files }); // (shown: the beta number people see; beta: the one compared, which only goes up)
 
   /* a file of a version, as a path on disk (null when it is not one of that version's public files) */
   function fileOf(r, rel) {
@@ -171,7 +171,7 @@ function create(options) {
 function versionJS(all) {
   const rel = all.filter((r) => !r.beta), beta = all.find((r) => r.beta) || null;
   // PatOS.build says what THESE files are: the beta being built, or a finished version (the update manager uses it, see js/updatemanager.js)
-  const build = beta ? { channel: 'beta', version: beta.version, beta: beta.beta } : { channel: 'stable', version: rel[0].version, beta: 0 };
+  const build = beta ? { channel: 'beta', version: beta.version, beta: beta.beta, shown: beta.shown || beta.beta } : { channel: 'stable', version: rel[0].version, beta: 0 };
   // (3.2: only the newest version keeps its notes here, since this file loads at every start; the older ones are in
   //  js/release-notes.js, which Software Update loads when it shows the history)
   const short = rel.map((r, i) => (i === 0 ? r : Object.assign({}, r, { notes: undefined, more: true })));

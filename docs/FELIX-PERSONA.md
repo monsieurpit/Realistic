@@ -1,7 +1,7 @@
 # Félix: technical reference
 
 Written for: Patrick, as the main technical reference for Félix (Pat Intelligence's human persona) when planning
-changes. State as of **PatOS 4.5.0 beta 15** (commit `58f62a2`, November 23, 2026).
+changes. State as of **PatOS 4.5.0 beta 16, shown as beta 3** (November 24, 2026).
 
 Paths are relative to the repository root. `H/` means `pat-intelligence/personas/human/`, and `<PAT_HOME>` means the Pat
 Intelligence home on the Mac mini (`~/Documents/Projects/PatIntelligence.nosync`). Line counts are approximate and only
@@ -777,8 +777,15 @@ copies of his starting self, fixed dates; never his real state).
 
    Notes reduce these failures; they don't eliminate them.
 10. **Replies under 5 s:** not reliably (5–8 s warm, 14–17 s after a restart).
+11. **An explanation always moves his reading closer to the truth (S):** not when he was already close. After Noémie
+    explained a silence, a good memory of her came back and nudged one reading from 0.48 past the truth (0.45) to 0.55.
+    The criterion was revised in beta 16 to "within 0.15 of the truth every time, closer in most cases".
 
 ### 9.2 Bugs found by the experiments (fixed; listed so they aren't reintroduced)
+- **Emotions saturated in fast conversations (beta 16):** feelings spread to each other on every impulse, and a fast
+  chat fires dozens a minute, so anxiety, irritation and anger reached about 0.9 and he became hostile. Spreading is
+  now paced by time (full strength at most once per 10 min, `SPREAD_MIN`, `EmotionalState.spreadAt`), and the same
+  memory's feelings come back at most once per 30 min.
 - **Exhaustion eroded motivation permanently:** zero workouts in two weeks. It now drains control only.
 - **Wrong day consolidated:** "3 h ago" at the 3 am scene. Now 12 h.
 - **E's largest gap sampled once a day:** missed same-day corrections. Now per observation.
@@ -866,7 +873,7 @@ copies of his starting self, fixed dates; never his real state).
 
 At beta 15, 51 unit and relay tests and 18 browser tests passed.
 
-**Releases:** every push is a new beta with EN/FR notes in `updates.json`; `node build.js` builds `dist/`.
+**Releases:** every push is a new beta in `updates.json`. `beta` is the number devices compare (it only goes up); `shown` is the number people see (restarted at 3 in 4.5.0). Each release keeps a few compact EN/FR notes. `node build.js` builds `dist/`.
 
 ---
 

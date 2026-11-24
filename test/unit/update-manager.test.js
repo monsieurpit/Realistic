@@ -109,3 +109,9 @@ test('build.js does not write sw.js (it is the same for every version) and stops
   const c = copyProject();
   try { withBeta(c.dir); const sv = um.create({ root: c.dir }).info().stable.version; fs.rmSync(path.join(c.dir, 'releases'), { recursive: true }); let failed = false; try { execFileSync(process.execPath, ['build.js'], { cwd: c.dir, stdio: 'pipe' }); } catch (e) { failed = String(e.stderr).includes('releases/' + sv); } assert.equal(failed, true, 'build.js stops'); } finally { c.remove(); }
 });
+
+test('a beta can show a restarted number (shown) while the number devices compare (beta) keeps going up', () => {
+  const um = require('../../update-manager.js');
+  const js = um.versionJS([{ version: '4.5.0', beta: 16, shown: 3, date: '2026-11-24', title: { en: 'x', fr: 'x' }, notes: { en: [], fr: [] } }, { version: '4.4.0', date: '2026-11-01', title: { en: 'y', fr: 'y' }, notes: { en: [], fr: [] } }]);
+  assert.match(js, /PatOS\.build = \{"channel":"beta","version":"4\.5\.0","beta":16,"shown":3\}/);
+});

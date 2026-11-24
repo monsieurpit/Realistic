@@ -306,3 +306,18 @@ test('two drafts glued by quotes on one line become one reply; a real quote stay
   assert.equal(oneDraft('non crisse, j\'ai pas fermé l\'œil depuis hier" "tu dors quand pis t\'as pas le goût?'), 'non crisse, j\'ai pas fermé l\'œil depuis hier');
   assert.equal(oneDraft('he said "yo" to me'), 'he said "yo" to me');
 });
+
+test('feelings spread to each other at the pace of time: a burst of impulses in a fast chat doesn\'t make him furious from nothing', async () => {
+  const E = await import(path.join(H, 'emotion', 'engine.ts'));
+  let s = E.newState(new Date('2026-11-24T20:00:00Z')); let t = Date.parse('2026-11-24T20:00:00Z');
+  for (let i = 0; i < 120; i++) { t += 5000; const now = new Date(t); s = E.relax(s, now, 15); s = E.impulse(s, { anxiety: 0.03, irritation: 0.02 }, { now }); }
+  assert.ok(s.emotions.anger < 0.15, 'anger only through spreading, paced (' + s.emotions.anger.toFixed(2) + ')');
+  assert.ok(s.emotions.fear < 0.15, 'no anxiety ↔ fear runaway (' + s.emotions.fear.toFixed(2) + ')');
+});
+test('his texts: no narrated actions, "fucking" not "fuckin\'", sacres in English are caught', async () => {
+  const T = await import(path.join(H, 'style', 'tells.ts'));
+  assert.equal(T.tellsOf(T.tidy('long pause fuckin\' .'), {}).serious, true);
+  assert.equal(T.tellsOf('facepalm mondays', {}).serious, true);
+  assert.equal(T.tidy('yeah fuckin\' right'), 'yeah fucking right');
+  assert.equal(T.dropStage('long pause, that sucks'), 'that sucks');
+});

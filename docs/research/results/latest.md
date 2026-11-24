@@ -1,12 +1,12 @@
 # Félix: experiment results
 
-Ran 2026-11-23T23:40:09.052Z on commit `57ee5ca` (v22.23.5, 82279 ms). Reproducible: fresh seed self, fixed times, no model. Numbers in `latest.json`.
+Ran 2026-11-24T00:42:09.019Z on commit `541f06d` (v22.23.5, 87326 ms). Reproducible: fresh seed self, fixed times, no model. Numbers in `latest.json`.
 
 ## A. With no messages for days, does his cognitive state persist, change meaningfully, stay idle when nothing happens, and survive a restart?
 
 **Setup:** 3 simulated days of LIFE (rules only, no model, no conversations), core recurrent; state compared before and after reopening the database.
 
-**Result:** supported. 19 cycles over 96 scenes (77 with nothing to process: idle). Working memory changed from day to day, with some contents carried over. After a restart the state was identical.
+**Result:** supported. 18 cycles over 96 scenes (78 with nothing to process: idle). Working memory changed from day to day, with some contents carried over. After a restart the state was identical.
 
 **What this does not show:**
 - Continuity of stored state is a precondition, not evidence of continuous experience: a database also persists.
@@ -27,7 +27,7 @@ Ran 2026-11-23T23:40:09.052Z on commit `57ee5ca` (v22.23.5, 82279 ms). Reproduci
 
 **Setup:** Seed self, anxiety +0.2. One ambiguous percept ("Noémie left his message on read for three hours", face valence −0.2). Recurrent vs feedforward; then two counterfactuals: his good Noémie memories retracted, and retracted with one bad Noémie memory added instead.
 
-**Result:** supported. In the recurrent mode a memory came back, won the workspace, and moved the reading (-0.2 → 0.07 → 0.31); the feedforward pass stayed at its first reading (-0.2). Without his good Noémie memories the recurrent reading ended at -0.2: the result depends on memory content, not only on iterating. With a bad Noémie memory instead, the reading went -0.2 → -0.31 (feedforward: -0.2, the same as before: a single pass can't tell the two pasts apart).
+**Result:** supported. In the recurrent mode a memory came back, won the workspace, and moved the reading (-0.2 → 0.07 → 0.32); the feedforward pass stayed at its first reading (-0.2). Without his good Noémie memories the recurrent reading ended at -0.2: the result depends on memory content, not only on iterating. With a bad Noémie memory instead, the reading went -0.2 → -0.31 (feedforward: -0.2, the same as before: a single pass can't tell the two pasts apart).
 
 **What this does not show:**
 - The update rule (reading moves toward the recalled memory's valence) was written by hand: this shows the architecture carries feedback with content-dependent effects, not that the rule is how people do it.
@@ -38,7 +38,7 @@ Ran 2026-11-23T23:40:09.052Z on commit `57ee5ca` (v22.23.5, 82279 ms). Reproduci
 
 **Setup:** 21 simulated days (rules only). Beliefs update with a good-news/bad-news asymmetry (0.25 vs 0.08). Aware: a well-founded gap (≥ 0.22, ≥ 4 outcomes) becomes a content that must win his workspace; if it wins, the belief moves 60% toward the record and he weighs bad news fully for 3 days. Blind: gaps never reach the workspace.
 
-**Result:** not supported. Held in 1 of 3 replications (mean gap aware vs blind: 0.19 vs 0.195; 0.172 vs 0.172; 0.125 vs 0.187). First run: gaps opened (largest 0.3). Aware: 2 insights out of 232 cycles where a gap competed (it mostly lost to louder things), mean |belief − record| 0.19. Blind: 0.195, no insight. No clear effect.
+**Result:** not supported. Held in 1 of 3 replications (mean gap aware vs blind: 0.19 vs 0.232; 0.092 vs 0.165; 0.137 vs 0.152). First run: gaps opened (largest 0.34). Aware: 3 insights out of 112 cycles where a gap competed (it mostly lost to louder things), mean |belief − record| 0.19. Blind: 0.232, no insight. No clear effect.
 
 **What this does not show:**
 - The asymmetry and the 60% correction are chosen parameters (the optimism bias in belief updating is real but debated in size and generality): the experiment shows the architecture, not human values.
@@ -49,7 +49,7 @@ Ran 2026-11-23T23:40:09.052Z on commit `57ee5ca` (v22.23.5, 82279 ms). Reproduci
 
 **Setup:** 28 simulated days, learning vs priors kept forever. Travel has real variability (metro stops, ±3 min); enjoyment depends on what happens and on repetition; homework sessions vary. Priors: nominal travel times, an optimistic (impact-bias) enjoyment forecast, 1.5 sessions per assignment (planning fallacy). Errors compared in the first vs second half.
 
-**Result:** supported. Travel bias in the second half: 0.165 min learning vs 0.912 without. Enjoyment error: 0.068 vs 0.359 (bias -0.004 vs -0.359). Homework: expected 2.64 sessions after learning (prior 1.5; actual 2.9, 3, 2.5, 3, 3, 2). Fun activities in the second half: 29 learning vs 28 without. 7 prediction errors won his workspace. No prediction was stored as a memory.
+**Result:** supported. Travel bias in the second half: 0.101 min learning vs 0.767 without. Enjoyment error: 0.077 vs 0.361 (bias -0.005 vs -0.361). Homework: expected 2.626 sessions after learning (prior 1.5; actual 2.5, 3, 2.5, 2.5, 2.8, 2.8). Fun activities in the second half: 25 learning vs 29 without. 4 prediction errors won his workspace. No prediction was stored as a memory.
 
 **What this does not show:**
 - The world's variability was designed for this test (metro delay rate, noise): learning a stable average in a stationary world is the simplest case of predictive processing, not its hierarchical form.
@@ -69,7 +69,7 @@ Ran 2026-11-23T23:40:09.052Z on commit `57ee5ca` (v22.23.5, 82279 ms). Reproduci
 
 **Setup:** (a) The same ambiguous message taken in at a glance (one feedforward pass) by two identical Félix; one has an idle moment every 10 minutes for 3 hours, the other none. (b) 18 idle moments with nothing unresolved. (c) 10 simulated days and nights: consolidation while he sleeps.
 
-**Result:** supported. (a) Thinking about it later moved his reading -0.2 → -0.2 → 0.07 → 0.31 (confidence 0.5) vs -0.2 (0.35) without; 1 of 18 idle moments did work (17 found nothing worth revisiting), 2.3 ms in all. (b) With nothing unresolved: 0 cycles. (c) 9 day gists, each linked to its episodes and marked as his summary; learned preferences: "I don't enjoy eating a poutine at Chez Gaby as much as I think I will".
+**Result:** supported. (a) Thinking about it later moved his reading -0.2 → -0.2 → 0.07 → 0.31 (confidence 0.5) vs -0.2 (0.35) without; 1 of 18 idle moments did work (17 found nothing worth revisiting), 4 ms in all. (b) With nothing unresolved: 0 cycles. (c) 9 day gists, each linked to its episodes and marked as his summary; learned preferences: "I don't enjoy eating a poutine at Chez Gaby as much as I think I will".
 
 **What this does not show:**
 - What counts as "unresolved" is a fixed list (unsettled readings, near deadlines, the show): a richer system would find its own open questions.
@@ -80,7 +80,7 @@ Ran 2026-11-23T23:40:09.052Z on commit `57ee5ca` (v22.23.5, 82279 ms). Reproduci
 
 **Setup:** 28 simulated days. Jay decides whether he's free (his shifts, his mood, how close they are); Noémie answers when she can (rehearsal, class, café) and tells him why later; messages reach Félix only when he isn't in class, at work or asleep. Learning vs no learning. Then Noémie's show with the same confident Félix and her on a good vs bad night.
 
-**Result:** supported. Jay said no 4 times in the first half, 2 in the second (without learning: 10); what Félix learned: Mon 0.607, Tue 0.839, Thu 0.971, Sat 0.4, Sun 0.798, Fri 0.4. Noémie's late replies: 0.61 → 0.51 (truth 0.45); 0.35 → 0.54 (truth 0.45); 0.56 → 0.5 (truth 0.45) — each time, what she told him moved his reading toward what was true. 7 of 10 messages reached him 30+ minutes after they arrived (he was in class, at work or asleep; max 35 min). The same confident Félix at her show, over 20 nights: {"interrupted":3,"talked":17} when she is in a good mood, {"interrupted":10,"talked":10} when she is not.
+**Result:** supported. Jay said no 4 times in the first half, 0 in the second (without learning: 7); what Félix learned: Mon 0.607, Tue 0.986, Thu 0.4, Fri 0.983, Sun 0.841, Sat 0.4. Noémie's late replies: 0.6 → 0.52 (truth 0.45); 0.48 → 0.55 (truth 0.45); 0.32 → 0.53 (truth 0.45); 0.33 → 0.54 (truth 0.45) — after she told him, his reading was within 0.15 of the truth 4/4 times and closer than before 3/4. 8 of 13 messages reached him 30+ minutes after they arrived (he was in class, at work or asleep; max 35 min). The same confident Félix at her show, over 20 nights: {"interrupted":3,"talked":17} when she is in a good mood, {"interrupted":10,"talked":10} when she is not.
 
 **What this does not show:**
 - The characters are rule-based agents with schedules and a mood, not minds: they decide, but there's nothing it is like to be Jay here. They exist so Félix faces information he doesn't have.
@@ -102,7 +102,7 @@ Ran 2026-11-23T23:40:09.052Z on commit `57ee5ca` (v22.23.5, 82279 ms). Reproduci
 
 **Setup:** 9 simulated days with two restarts (after days 3 and 6). Day 1: someone tells him a fact (their driving test Friday) and he promises to ask about it. Day 9: the fact is corrected (the test moved). Then: is the promise there, does recall return the corrected fact, did small memories fade, is provenance intact.
 
-**Result:** supported. Restarts: after day 3, after day 6. Promise kept: true. The old fact is superseded; recall for "how did your driving test go" returns: "I promised Patrick I'd ask how his driving test went". 76 of 85 small daily memories faded; 8 day gists. Provenance checks: everyMemoryHasProvenance ✓, dreamsMarked ✓, noPredictionsAsEvents ✓, inferencesUnsure ✓, gistsLinked ✓.
+**Result:** supported. Restarts: after day 3, after day 6. Promise kept: true. The old fact is superseded; recall for "how did your driving test go" returns: "I promised Patrick I'd ask how his driving test went". 75 of 84 small daily memories faded; 8 day gists. Provenance checks: everyMemoryHasProvenance ✓, dreamsMarked ✓, noPredictionsAsEvents ✓, inferencesUnsure ✓, gistsLinked ✓.
 
 **What this does not show:**
 - Continuity of storage is necessary, not sufficient: a database is continuous too. What matters is that the right things persist for the right reasons (importance, promises) and that corrections propagate — which is what is checked.
@@ -112,7 +112,7 @@ Ran 2026-11-23T23:40:09.052Z on commit `57ee5ca` (v22.23.5, 82279 ms). Reproduci
 
 **Setup:** 14 simulated days per configuration, 3 replications (start weeks), rules only: the full architecture; the core off, feedforward, without broadcast; each of the 8 processors removed; no learning; no self-awareness. A metric "depends" on a part when removing it moves the metric the same way in all 3 replications, by at least 25% and 2 on average (0.05 for valence and confidence).
 
-**Result:** supported. core off: surprisesWon ↓, memoriesRecalled ↓, distracted ↓, valence ↓ · feedforward: insights ↑, surprisesWon ↓, memoriesRecalled ↓, valence ↓ · no broadcast (local): insights ↑, surprisesWon ↓, memoriesRecalled ↓, distracted ↓, valence ↓ · − attention: nothing measurable · − interpretation: memoriesRecalled ↓, valence ↓ · − emotion: memoriesRecalled ↑, valence ↓ · − memory: memoriesRecalled ↓, valence ↓ · − motivation: memoriesRecalled ↓, valence ↓ · − planning: nothing measurable · − monitor: distracted ↓ · − self: nothing measurable · no learning: surprisesWon ↑ · no self-awareness: nothing measurable
+**Result:** supported. core off: surprisesWon ↓, memoriesRecalled ↓, readingConfidence ↓, distracted ↓, valence ↓ · feedforward: insights ↑, surprisesWon ↓, memoriesRecalled ↓, distracted ↓, valence ↓ · no broadcast (local): insights ↑, surprisesWon ↓, memoriesRecalled ↓, distracted ↓, valence ↓ · − attention: nothing measurable · − interpretation: memoriesRecalled ↓, readingConfidence ↓, distracted ↓, valence ↓ · − emotion: valence ↓ · − memory: memoriesRecalled ↓, distracted ↓, valence ↓ · − motivation: memoriesRecalled ↓, distracted ↓, valence ↓ · − planning: memoriesRecalled ↓, distracted ↓, valence ↓ · − monitor: distracted ↓ · − self: nothing measurable · no learning: surprisesWon ↑, memoriesRecalled ↓, distracted ↓, valence ↓ · no self-awareness: nothing measurable
 
 **What this does not show:**
 - Two weeks per replication: a difference can still be the world taking another path after one small change (sensitivity). Consistency over 3 replications filters most of that, not all.
@@ -122,7 +122,7 @@ Ran 2026-11-23T23:40:09.052Z on commit `57ee5ca` (v22.23.5, 82279 ms). Reproduci
 
 **Setup:** I1: the reading of "Noémie left his message on read" by a 3-line script (face value, mood, anxiety, the best matching memory) vs his core, on a calm moment and on a busy one (four loud things at once). I2: the self-model accuracy of his own noticing vs a script that corrects every gap once a week (21 days). I3: greetings.
 
-**Result:** supported. I1: on a calm moment the script gets 0.27 and his core 0.31 — the same, so the final number is no evidence of anything a script can't do. On a busy moment the script still says 0.27 but his core never processed the message at all: it lost the competition for his workspace to louder things four times, and is still waiting (pending). That is a prediction specific to a limited-capacity workspace (busy people reappraise less), testable and absent from the script. I2: a weekly correction script ends at 0.132 mean gap vs 0.152 for his own noticing — the script is as good or better: the self-model's accuracy is not what makes it interesting; WHEN he notices (and that he mostly doesn't when busy) is. I3: greetings come from a fixed pool — "human-like" quick replies are evidence of nothing.
+**Result:** supported. I1: on a calm moment the script gets 0.27 and his core 0.32 — the same, so the final number is no evidence of anything a script can't do. On a busy moment the script still says 0.27 but his core never processed the message at all: it lost the competition for his workspace to louder things four times, and is still waiting (pending). That is a prediction specific to a limited-capacity workspace (busy people reappraise less), testable and absent from the script. I2: a weekly correction script ends at 0.14 mean gap vs 0.14 for his own noticing — the script is as good or better: the self-model's accuracy is not what makes it interesting; WHEN he notices (and that he mostly doesn't when busy) is. I3: greetings come from a fixed pool — "human-like" quick replies are evidence of nothing.
 
 **What this does not show:**
 - A script was written to match the core on purpose: "reproducible by a script" is the expected result for any single number. The informative part is where they diverge, and that the divergence follows from an architectural property (limited capacity).

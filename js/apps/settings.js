@@ -346,7 +346,7 @@
               try { beta = await (await fetch('/api/updates/beta', { cache: 'no-store' })).json(); ready = (await (await fetch('/api/admin/status', { cache: 'no-store' })).json()).release; } catch (e) {}
               const p = box.querySelector('.su-small');
               if (!beta) { p.textContent = T('There is no beta being built right now.'); return; }
-              p.textContent = T('Make') + ' ' + beta.version + ' ' + T('beta') + ' ' + beta.beta + ' ' + T('the finished version: everyone gets “Update available”, not only people with Beta updates on.') + (ready ? '' : ' ' + T('(The server isn’t set up for this yet: GITHUB_TOKEN, see docs/SYSTEM-ACCOUNT.md.)'));
+              p.textContent = T('Make') + ' ' + beta.version + ' ' + T('beta') + ' ' + (beta.shown || beta.beta) + ' ' + T('the finished version: everyone gets “Update available”, not only people with Beta updates on.') + (ready ? '' : ' ' + T('(The server isn’t set up for this yet: GITHUB_TOKEN, see docs/SYSTEM-ACCOUNT.md.)'));
               const go = h('button', { class: 'btn primary', disabled: !ready }, T('Release') + ' PatOS ' + beta.version);
               go.onclick = async () => {
                 const pw = await PatOS.ask(T('Release') + ' PatOS ' + beta.version + '?', '', { password: true, icon: 'about', ok: T('Release'), text: T('Enter the PatOS account’s password to confirm.') });
@@ -638,7 +638,7 @@
               ...section(T('Acknowledgements'), [item(T('Open-Source Licenses'), () => show('oss'))]),
               h('h3', { class: 'st-lr-h' }, T('Regulatory Information')),
               h('div', { class: 'st-lr-g st-lr-card' },
-                kv(T('Software'), 'PatOS ' + (b.version || PatOS.version || '') + (b.beta ? ' beta ' + b.beta : '')),
+                kv(T('Software'), 'PatOS ' + (b.version || PatOS.version || '') + (b.beta ? ' beta ' + (b.shown || b.beta) : '')),
                 kv(T('Release channel'), b.beta ? T('Beta') : T('Release')),
                 kv(T('Running on'), browser()),
                 kv(T('Terms accepted'), at ? at.toLocaleDateString(PatOS.locale, { year: 'numeric', month: 'long', day: 'numeric' }) + ' (' + L.VERSION + ')' : '—'),

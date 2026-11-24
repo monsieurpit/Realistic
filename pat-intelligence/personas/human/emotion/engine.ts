@@ -140,7 +140,12 @@ export function impulse(state: EmotionalState, delta: EmotionDelta, opt: Impulse
     mom[k] = round(Math.max(-0.5, Math.min(0.5, (m * 0.5) + moved)));
   }
   let next: EmotionalState = { ...state, emotions: e, momentum: mom };
-  next = interact(next);
+  // (beta 16) feelings feed each other at the pace of time, not of how many impulses arrive: a fast conversation fires
+  // dozens of small impulses a minute (appraisal, memories coming back, his core's reactions), and spreading on each one
+  // compounded until everything saturated (anxiety, irritation, anger ~0.9). Full strength at most once per 10 minutes.
+  const since = state.spreadAt ? (now.getTime() - Date.parse(state.spreadAt)) / 60000 : 10;
+  const f = Math.max(0, Math.min(1, since / SPREAD_MIN));
+  if (f > 0.02) next = { ...interact(next, f), spreadAt: now.toISOString() };
   if (opt.why && Object.keys(applied).length) {
     const weight = Object.values(applied).reduce((s, v) => s + Math.abs(v || 0), 0);
     if (weight > 0.04) {
@@ -152,11 +157,13 @@ export function impulse(state: EmotionalState, delta: EmotionDelta, opt: Impulse
 }
 
 /** the feelings act on each other (one step) */
-export function interact(state: EmotionalState): EmotionalState {
+/** minutes for feelings to spread fully to each other once */
+export const SPREAD_MIN = 10;
+export function interact(state: EmotionalState, f = 1): EmotionalState {
   const e = { ...state.emotions }; const base = TEMPERAMENT.baseline; const add: EmotionDelta = {};
   for (const [src, targets] of Object.entries(INFLUENCE) as Array<[Emotion, EmotionDelta]>) {
     const excess = state.emotions[src] - base[src]; if (excess <= 0.05) continue;
-    for (const [t, c] of Object.entries(targets) as Array<[Emotion, number]>) add[t] = (add[t] || 0) + excess * c;
+    for (const [t, c] of Object.entries(targets) as Array<[Emotion, number]>) add[t] = (add[t] || 0) + excess * c * f;
   }
   // (damped near the top, so feelings that feed each other — anxiety and fear — settle instead of pinning at 1)
   for (const [k, v] of Object.entries(add) as Array<[Emotion, number]>) e[k] = Math.min(0.97, clamp01(e[k] + (v > 0 ? v * Math.pow(1 - e[k], 1.5) : v)));
