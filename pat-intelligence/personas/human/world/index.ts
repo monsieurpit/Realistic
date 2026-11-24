@@ -8,7 +8,7 @@
 import { log } from '../../../config.ts';
 import type { Weather } from '../tools/everyday.ts';
 import { WorldDb, type Applied, type Entity, type HistoryRow } from './store.ts';
-import { ALL_SEEDS, ACTIVITY_PRICE, SEED_VERSION, type Hours } from './verdun.ts';
+import { ALL_SEEDS, ACTIVITY_PRICE, SEED_PATCHES, SEED_VERSION, type Hours } from './verdun.ts';
 import { RouteGraph, routeWords, type Route } from './routes.ts';
 import { openAt, worldNow } from './time.ts';
 import { changedEnough, conditionsAt, iceOf, leavesOf, type Conditions } from './environment.ts';
@@ -37,7 +37,13 @@ export class World {
       const r = this.store.apply({ kind: 'create', entity: s.id, type: s.type, name: s.name, props: s.props, at: at.toISOString(), cause: 'authored world (Verdun, v' + SEED_VERSION + ')', source: 'authored', key: 'seed:' + s.id + ':v' + SEED_VERSION }, now);
       if (r.ok && !r.duplicate) made++; else if (!r.ok) log('world: seed ' + s.id + ' refused: ' + (r.reasons || []).join('; '));
     }
-    if (made) log('world: ' + made + ' authored entities created');
+    for (const pt of SEED_PATCHES) {
+      const e = this.store.get(pt.id); if (!e || Object.entries(pt.props).every(([k, v]) => JSON.stringify(e.props[k]) === JSON.stringify(v))) continue;
+      const last = this.store.lastAt(pt.id); const when = last && last > at.toISOString() ? new Date(Math.max(Date.parse(last), Math.min(now.getTime(), Date.parse(last)))) : at;
+      const r = this.store.apply({ kind: 'update', entity: pt.id, props: pt.props, at: when.toISOString(), cause: 'authored world v' + pt.version + ': ' + pt.why, source: 'authored', key: 'seed-patch:' + pt.id + ':v' + pt.version }, now);
+      if (r.ok && !r.duplicate) made++;
+    }
+    if (made) log('world: ' + made + ' authored entities created or updated');
     this.graph = null;
   }
 

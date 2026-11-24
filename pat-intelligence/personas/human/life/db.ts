@@ -6,13 +6,35 @@
      actions   each decision: the options, who chose (the model or the rules), his thought, valid or not and why
      objects   things that stay where they were left
      cycles    (research) each cycle of his cognitive core: what won, what reacted, what moved
-     transitions  (Félix plan 1.7) structured state changes: subsystem, entity (typed id), change, from, to, cause */
+     transitions  (Félix plan 1.7) structured state changes: subsystem, entity (typed id), change, from, to, cause
+     experiences  (Félix plan 4.1) what HE experienced: perceived, took part in, was told, dreamt, inferred; with how
+                  (channel), how clearly, where, and a link to what happened in the world (world.db history) or in his
+                  life (events). Separate from world truth: the world can change without him knowing; his memories
+                  from LIFE are made from experiences only (perception/) */
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { ensureDir } from '../persistence.ts';
 
 export interface LifeEvent { id?: number; at: string; scene: string; kind: string; place: string; activity: string; text: string; data?: Record<string, unknown> }
 export interface LifeAction { id?: number; at: string; scene: string; options: Array<{ id: string; score: number }>; chosen: string; by: 'model' | 'rules'; thought: string; valid: boolean; note: string }
+
+export interface Experience {
+  id: string; at: string;
+  /** how he came to it */
+  mode: 'perceived' | 'took-part' | 'told' | 'dreamt' | 'inferred' | 'felt';
+  /** through what: sight, hearing, smell, body (interoception), a message, a conversation, a thought */
+  channel: 'sight' | 'hearing' | 'smell' | 'body' | 'message' | 'conversation' | 'thought';
+  text: string; place: string;
+  /** what it was in the world or his life: "world:<history seq>", "event:<life event id>", "npc:<message id>" */
+  ref: string | null;
+  /** the knowledge contract's provenance (storage/knowledge.ts) */
+  provenance: string;
+  /** 0–1: how clearly (attention, light, distance) */
+  clarity: number;
+  /** the memory made from it, if one was */
+  memory?: string | null;
+  data?: Record<string, unknown>;
+}
 
 export interface Stmt { run(...a: unknown[]): unknown; get(...a: unknown[]): unknown; all(...a: unknown[]): unknown[] }
 export interface Db { exec(sql: string): void; prepare(sql: string): Stmt; close(): void }
@@ -42,7 +64,10 @@ export class LifeDb {
       CREATE INDEX IF NOT EXISTS cycles_at ON cycles (at);
       CREATE TABLE IF NOT EXISTS transitions (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, subsystem TEXT NOT NULL, entity TEXT NOT NULL, change TEXT NOT NULL, data TEXT);
       CREATE INDEX IF NOT EXISTS transitions_at ON transitions (at);
-      CREATE INDEX IF NOT EXISTS transitions_entity ON transitions (entity);`);
+      CREATE INDEX IF NOT EXISTS transitions_entity ON transitions (entity);
+      CREATE TABLE IF NOT EXISTS experiences (id TEXT PRIMARY KEY, at TEXT NOT NULL, mode TEXT NOT NULL, channel TEXT NOT NULL, text TEXT NOT NULL, place TEXT, ref TEXT, provenance TEXT NOT NULL, clarity REAL NOT NULL, memory TEXT, data TEXT);
+      CREATE INDEX IF NOT EXISTS experiences_at ON experiences (at);
+      CREATE INDEX IF NOT EXISTS experiences_ref ON experiences (ref);`);
   }
   get<T>(k: string, fallback: T): T { const r = this.db.prepare('SELECT v FROM state WHERE k = ?').get(k) as { v: string } | undefined; if (!r) return fallback; try { return JSON.parse(r.v) as T; } catch { return fallback; } }
   set(k: string, v: unknown): void { this.db.prepare('INSERT INTO state (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').run(k, JSON.stringify(v)); }
@@ -72,7 +97,21 @@ export class LifeDb {
     const rows = this.db.prepare('SELECT * FROM transitions WHERE at >= ? AND (? = \'\' OR subsystem = ?) AND (? = \'\' OR entity = ?) ORDER BY at DESC, id DESC LIMIT ?').all(o.fromIso || '', o.subsystem || '', o.subsystem || '', o.entity || '', o.entity || '', n) as Array<{ at: string; subsystem: string; entity: string; change: string; data: string }>;
     return rows.map((r) => ({ at: r.at, subsystem: r.subsystem, entity: r.entity, change: r.change, ...(JSON.parse(r.data || '{}') as object) }));
   }
+  /** (4.1) one experience; returns its id */
+  experience(e: Experience): string {
+    this.db.prepare('INSERT INTO experiences (id, at, mode, channel, text, place, ref, provenance, clarity, memory, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(e.id, e.at, e.mode, e.channel, e.text, e.place, e.ref, e.provenance, e.clarity, e.memory || null, e.data ? JSON.stringify(e.data) : null);
+    return e.id;
+  }
+  linkExperience(id: string, memory: string): void { this.db.prepare('UPDATE experiences SET memory = ? WHERE id = ?').run(memory, id); }
+  getExperience(id: string): Experience | null { const r = this.db.prepare('SELECT * FROM experiences WHERE id = ?').get(id) as Record<string, unknown> | undefined; return r ? expRow(r) : null; }
+  experiences(o: { fromIso?: string; toIso?: string; ref?: string; limit?: number } = {}): Experience[] {
+    return (this.db.prepare('SELECT * FROM experiences WHERE at >= ? AND at < ? AND (? = \'\' OR ref = ?) ORDER BY at DESC, id DESC LIMIT ?').all(o.fromIso || '', o.toIso || '9999', o.ref || '', o.ref || '', o.limit || 200) as Array<Record<string, unknown>>).map(expRow);
+  }
+  /** the world changes he experienced (refs "world:<seq>"), for the creator view's "noticed" column */
+  noticedWorld(fromSeq = 0): Set<number> { return new Set((this.db.prepare('SELECT ref FROM experiences WHERE ref LIKE \'world:%\'').all() as Array<{ ref: string }>).map((r) => Number(r.ref.slice(6))).filter((n) => n > fromSeq)); }
   objects(): Array<{ id: string; name: string; location: string }> { return this.db.prepare('SELECT * FROM objects ORDER BY id').all() as Array<{ id: string; name: string; location: string }>; }
   putObject(o: { id: string; name: string; location: string }): void { this.db.prepare('INSERT INTO objects (id, name, location) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, location = excluded.location').run(o.id, o.name, o.location); }
   close(): void { try { this.db.close(); } catch { /* already closed */ } }
 }
+
+const expRow = (r: Record<string, unknown>): Experience => ({ id: String(r.id), at: String(r.at), mode: r.mode as Experience['mode'], channel: r.channel as Experience['channel'], text: String(r.text), place: String(r.place || ''), ref: r.ref ? String(r.ref) : null, provenance: String(r.provenance), clarity: Number(r.clarity), memory: r.memory ? String(r.memory) : null, data: r.data ? JSON.parse(String(r.data)) : undefined });

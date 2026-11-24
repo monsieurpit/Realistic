@@ -9,7 +9,8 @@
    To change a store's shape later: bump its version in SCHEMAS, add a migration that moves the data, add a test. */
 import fs from 'node:fs';
 import path from 'node:path';
-import { openSqlite } from '../life/db.ts';
+import { openSqlite, LifeDb } from '../life/db.ts';
+import { newTypedId } from './ids.ts';
 import { readManifest, writeManifest } from './home.ts';
 import type { Memory, Provenance } from '../types.ts';
 import { PROVENANCE } from './knowledge.ts';
@@ -17,10 +18,10 @@ import { permanentReason, readLedger, writeLedger } from './permanence.ts';
 
 /** the current version of every store (docs/FELIX-DATA.md describes each) */
 export const SCHEMAS: Record<string, number> = {
-  'memories.jsonl': 2, 'permanent.json': 1, 'emotions.json': 1, 'relationships.json': 1, 'threads': 1, 'outbox.json': 1, 'world.json': 1, 'conversation-state.json': 1,
+  'memories.jsonl': 3, 'permanent.json': 1, 'emotions.json': 1, 'relationships.json': 1, 'threads': 1, 'outbox.json': 1, 'world.json': 1, 'conversation-state.json': 1,
   'life.db:state': 1, 'life.db:mind': 1, 'life.db:core': 1, 'life.db:self': 1, 'life.db:predict': 1, 'life.db:npcs': 1,
   'life.db:events': 1, 'life.db:actions': 1, 'life.db:objects': 1, 'life.db:cycles': 1, 'life.db:transitions': 1, 'sessions': 1,
-  'world.db:entities': 1, 'world.db:history': 1, 'world.db:rejections': 1
+  'world.db:entities': 1, 'world.db:history': 1, 'world.db:rejections': 1, 'life.db:experiences': 1
 };
 
 /** how he came to hold a memory, for memories written before provenance existed (honest about who wrote what) */
@@ -97,6 +98,22 @@ export const MIGRATIONS: Migration[] = [
         delete m.permanent; delete l.permanent[m.id]; l.removed[m.id] = { at, reason: 'migration 005: the stricter rule for model-written memories', what: 'unpinned' }; return true;
       });
       writeLedger(home, l);
+      return { changed };
+    }
+  },
+  {
+    id: '006-experiences', about: '(Félix plan 4.3) every memory from his life points to the experience it was made from: older ones get theirs, marked backfilled',
+    run(home) {
+      if (!fs.existsSync(path.join(home, 'memories.jsonl'))) return { changed: 0 };
+      const db = new LifeDb(home); let changed = 0;
+      try {
+        changed = rewriteMemories(path.join(home, 'memories.jsonl'), (m) => {
+          if (m.source !== 'life' || m.provenance === 'inferred' || m.experience) return false; // (inferred: a gist or a preference, put together from his own records, not lived)
+          const at = (m.when && m.when.start) || m.recordedAt; const id = newTypedId('experience', new Date(Date.parse(at) || Date.now()));
+          db.experience({ id, at, mode: m.kind === 'dream' ? 'dreamt' : 'took-part', channel: m.kind === 'dream' ? 'thought' : 'sight', text: m.summary, place: m.places && m.places[0] ? 'place:' + m.places[0] : '', ref: null, provenance: m.provenance || provenanceOf(m), clarity: 1, memory: m.id, data: { backfilled: true } });
+          m.experience = id; return true;
+        });
+      } finally { db.close(); }
       return { changed };
     }
   }

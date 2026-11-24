@@ -46,6 +46,8 @@ export function checkIntegrity(home: string, now = new Date()): IntegrityReport 
   const unlisted = mems.filter((x) => x.permanent && x.status === 'active' && !ledger.permanent[x.id] && !ledger.removed[x.id]).length; if (unlisted) warnings.push(unlisted + ' permanent memories not in the ledger yet');
   stats.permanent = mems.filter((x) => x.permanent && x.status !== 'retracted').length;
   stats.memories = mems.length;
+  // (Félix plan 4.3) memories from his life come from experiences
+  const noExp = mems.filter((x) => x.source === 'life' && x.provenance !== 'inferred' && !x.experience).length; if (noExp) problems.push(noExp + ' memories from his life have no experience');
   // SQLite
   const db = path.join(home, 'life.db');
   if (fs.existsSync(db)) {

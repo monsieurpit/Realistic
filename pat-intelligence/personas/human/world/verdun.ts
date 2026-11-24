@@ -70,6 +70,7 @@ export const PLACE_SEEDS: Seed[] = [
   { id: 'place:natatorium', type: 'place', name: 'the Natatorium', props: { basis: 'real', kind: 'public', area: 'area:verdun', street: 'street:lasalle_blvd', coord: [45.4561, -73.5684], hours: daily(H(11), H(19)), season: ['06-20', '08-24'], about: 'the outdoor public pool by the river, open in summer' } },
   { id: 'place:jay', type: 'place', name: 'Jay\'s place', props: { basis: 'fictional', kind: 'residence', area: 'area:verdun', coord: [45.4587, -73.5737], hours: daily(H(12), H(24)), resident: 'person:jay', about: 'Jay\'s family\'s place, near Verdun metro' } },
   { id: 'place:dawson', type: 'place', name: 'Dawson College', props: { basis: 'real', kind: 'school', area: 'area:downtown', street: 'street:de_maisonneuve', coord: [45.4888, -73.5866], hours: days(1, 5, [[H(7), H(22)]]), about: 'his CEGEP, connected to Atwater metro' } },
+  { id: 'place:gas_station', type: 'place', name: 'the gas station near De l\'Église metro', props: { basis: 'real-type', kind: 'business', area: 'area:verdun', street: 'street:eglise', coord: [45.4608, -73.5675], hours: daily(H(6), H(23)), lit: true, about: 'its lit price sign faces the street: he passes it on the way to the metro' } },
   { id: 'place:mile_end', type: 'place', name: 'a bar in the Mile End (Noémie\'s show)', props: { basis: 'fictional', kind: 'venue', area: 'area:mile_end', street: 'street:saint_laurent', coord: [45.5226, -73.5960], hours: daily(H(19, 30), H(25)), about: 'a small bar with a stage, where Noémie\'s band plays' } }
 ];
 
@@ -80,7 +81,7 @@ export const FEATURES: Seed[] = [
 ];
 
 export const PRICES: Seed[] = [
-  { id: 'price:gas_regular', type: 'price', name: 'regular gas in Montréal', props: { basis: 'estimate', amount: 1.62, unit: 'litre', currency: 'CAD' } },
+  { id: 'price:gas_regular', type: 'price', name: 'regular gas in Montréal', props: { basis: 'estimate', amount: 1.62, unit: 'litre', currency: 'CAD', at: 'place:gas_station', posted: true } },
   { id: 'price:stm_fare', type: 'price', name: 'a single STM metro fare', props: { basis: 'estimate', amount: 3.75, unit: 'trip', currency: 'CAD' } },
   { id: 'price:stm_monthly_student', type: 'price', name: 'his reduced-fare monthly pass (OPUS, student)', props: { basis: 'estimate', amount: 58.75, unit: 'month', currency: 'CAD' } },
   { id: 'price:poutine_gaby', type: 'price', name: 'a poutine at Chez Gaby', props: { basis: 'fictional', amount: 13, unit: 'item', currency: 'CAD', at: 'place:gaby' } },
@@ -105,7 +106,11 @@ export const PEOPLE_SEEDS: Seed[] = [
   { id: 'person:felix', type: 'person', name: 'Félix Bergeron-Walsh', props: { location: 'place:home' } }
 ];
 
-export const SEED_VERSION = 1;
+export const SEED_VERSION = 2;
+/** (seed v2, Félix plan 4.5) changes to authored entities that already exist on the Mac: applied once, recorded */
+export const SEED_PATCHES: Array<{ id: string; props: Record<string, unknown>; version: number; why: string }> = [
+  { id: 'price:gas_regular', props: { at: 'place:gas_station', posted: true }, version: 2, why: 'the gas price is posted on the sign of the station near De l\'Église' }
+];
 export const ALL_SEEDS: Seed[] = [...AREAS, ...STREETS, ...LINES, ...STATIONS, ...PLACE_SEEDS, ...FEATURES, ...PRICES, ...CONDITIONS, ...PEOPLE_SEEDS];
 
 /** for life/world.ts: the authored hours of a place (its fallback when the world database isn't open) */

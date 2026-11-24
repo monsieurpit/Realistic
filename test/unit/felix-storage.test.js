@@ -50,7 +50,7 @@ test('migrations: in order, once, snapshot first; old memories get honest proven
   const { snapshot, listSnapshots } = await import(path.join(S, 'backup.ts'));
   const { pat } = await legacyHome(); const home = resolveFelixHome(pat).dir;
   const ran = runMigrations(home, { snapshot: (r) => snapshot(home, r) });
-  assert.deepEqual(ran.map((x) => x.id), ['001-provenance', '002-life-state-versions', '003-confidence-by-provenance', '004-permanent-memories', '005-permanent-generated-stricter']);
+  assert.deepEqual(ran.map((x) => x.id), ['001-provenance', '002-life-state-versions', '003-confidence-by-provenance', '004-permanent-memories', '005-permanent-generated-stricter', '006-experiences']);
   const prov = Object.fromEntries(fs.readFileSync(path.join(home, 'memories.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).map((m) => [m.id, m.provenance]));
   assert.deepEqual(prov, { a: 'seed', b: 'generated', c: 'reported', d: 'inferred', e: 'observed', f: 'dream' });
   assert.equal(listSnapshots(home).filter((s) => s.reason === 'pre-migration').length, 1);
@@ -219,7 +219,7 @@ test('permanent ≠ untouchable: a correction keeps the old version and stays pe
   const { checkIntegrity } = await import(path.join(S, 'integrity.ts'));
   const { pat } = await legacyHome(); const home = resolveFelixHome(pat).dir; runMigrations(home, { snapshot: (x) => snapshot(home, x) });
   const store = new MemoryStore(home);
-  const mk = (id, extra = {}) => ({ id, kind: 'life-event', summary: 'Got into Computer Science at Dawson ' + id, when: { start: '2024-03-01', precision: 'day' }, recordedAt: '2024-03-01T00:00:00Z', source: 'life', provenance: 'observed', people: [], places: [], tags: [], importance: 0.7, feelings: {}, valence: 0.6, vividness: 0.7, links: [], status: 'active', scope: 'self', confidence: 0.9, recalls: 0, ...extra });
+  const mk = (id, extra = {}) => ({ id, kind: 'life-event', summary: 'Got into Computer Science at Dawson ' + id, when: { start: '2024-03-01', precision: 'day' }, recordedAt: '2024-03-01T00:00:00Z', source: 'life', provenance: 'observed', experience: 'experience:test-' + id, people: [], places: [], tags: [], importance: 0.7, feelings: {}, valence: 0.6, vividness: 0.7, links: [], status: 'active', scope: 'self', confidence: 0.9, recalls: 0, ...extra });
   store.add(mk('m1')); assert.ok(store.get('m1').permanent);
   const fixed = store.supersede('m1', mk('m1b', { summary: 'Got into Computer Science at Dawson (in April, not March)' }));
   assert.equal(store.get('m1').status, 'superseded', 'the old version stays on disk'); assert.ok(fixed.permanent, 'the corrected version is permanent');

@@ -38,6 +38,10 @@ import { unresolved, consolidate, IDLE_EVERY_MIN } from '../cognition/autonomy.t
 import { Npcs, whereIs, type NpcsState, type NpcId } from './npcs.ts';
 import { transition } from '../storage/transitions.ts';
 import { World } from '../world/index.ts';
+import { attentionFor, could, notices, type Observer, type Stimulus } from '../perception/perceive.ts';
+import { arriving, changeStimulus, initialKnown, passing, visibleState, type Known } from '../perception/observe.ts';
+import { newTypedId } from '../storage/ids.ts';
+import type { Experience } from './db.ts';
 /** how long he keeps expecting a message once someone started typing (minutes) */
 export const ANTICIPATION_MIN = 3;
 import type { Content, CoreMode, CoreState, CycleTrace } from '../cognition/core/types.ts';
@@ -60,6 +64,10 @@ export interface LifeState {
   recent?: string[];
   /** on his way somewhere: until when, and where to */
   travelUntil?: string; travelTo?: string;
+  /** (Félix plan 4.4) what he knows of the world: the state he last saw of each thing (the world can differ) */
+  known?: Known;
+  /** the last world change (world.db history seq) his perception has gone through */
+  worldSeq?: number;
   /** the last time each conversation was logged on his timeline (one line per conversation per hour, not every message) */
   talks?: Record<string, string>;
 }
@@ -141,6 +149,39 @@ export class Life {
     const em = this.deps.feelings.state.emotions;
     this.core.passTime(h, to);
     this.mind.passTime(h, { sleeping: !!a && a.id === 'sleep', stress: em.anxiety, fatigue: Math.max(em.fatigue, 1 - n.energy) });
+  }
+
+  /** (4.4) what he knows of the world (the first time: the world as authored, which he grew up in) */
+  private knownWorld(at: Date): Known { if (!this.s.known) this.s.known = initialKnown(this.world, at.toISOString()); return this.s.known; }
+  /** where he is and what state he's in, for perception */
+  private observer(at: Date, moving: 'walk' | 'metro' | null, placeKey = this.s.place): Observer {
+    const wp = this.world.get('place:' + placeKey); const env = this.world.conditions(); const a = activity(this.s.activity);
+    const outdoors = !!moving || (!!wp && wp.props.kind === 'park') || (!!a && a.tags.includes('outside'));
+    return { at, place: 'place:' + placeKey, coord: wp && Array.isArray(wp.props.coord) ? (wp.props.coord as [number, number]) : null, asleep: !moving && this.s.activity === 'sleep', indoors: !outdoors, dark: !!env.dark, moving, attention: attentionFor(moving ? 'travel' : this.s.activity, moving, this.deps.feelings.state.emotions) };
+  }
+  /** (4.2) what reaches him of these: only what he could perceive and does notice becomes an experience (and, when it
+   *  stands out, a memory); the rest stays in the world, unnoticed */
+  private sense(stims: Stimulus[], o: Observer, ev: (k: string, t: string, d?: Record<string, unknown>) => number): void {
+    const known = this.knownWorld(o.at);
+    for (const st of stims) {
+      const p = could(o, st); if (!notices(o, st, p)) continue;
+      const id = this.db.experience({ id: newTypedId('experience', o.at), at: o.at.toISOString(), mode: 'perceived', channel: p.channel, text: st.text, place: o.place, ref: st.ref, provenance: 'observed', clarity: round(p.clarity), data: { why: p.why, salience: st.salience, entity: st.entity, passAt: st.passAt, lit: st.lit, observer: { place: o.place, asleep: o.asleep, indoors: o.indoors, dark: o.dark, moving: o.moving, attention: round(o.attention) } } });
+      const e = this.world.get(st.entity); if (e) known[st.entity] = { seen: o.at.toISOString(), state: visibleState(e) };
+      ev('noticed', st.text, { experience: id, ref: st.ref, entity: st.entity });
+      this.seen.push(this.core.percept({ at: o.at, kind: 'event', topic: 'day', text: st.text, provenance: 'observed', confidence: round(p.clarity), strength: round(st.salience * 0.5), ref: id }));
+      if (st.salience >= 0.8) this.remember(o.at, 'daily', st.text, [], 0.3, {}, ['world', 'noticed'], undefined, id);
+    }
+  }
+  /** (4.4) the world's changes since the last scene, each perceived or not from where he is */
+  private perceiveWorld(sc: Scene, ev: (k: string, t: string, d?: Record<string, unknown>) => number): void {
+    try {
+      const top = this.world.store.history({ limit: 1 })[0]; const last = this.s.worldSeq;
+      if (last === undefined) { this.s.worldSeq = top ? top.seq : 0; this.knownWorld(sc.start); return; } // (the first time: what exists now is what he grew up with)
+      const rows = this.world.store.history({ fromSeq: last, limit: 500 }).reverse(); if (!rows.length) return;
+      this.s.worldSeq = rows[rows.length - 1].seq;
+      const known = this.knownWorld(sc.start); const o = this.observer(sc.start, null);
+      this.sense(rows.map((h) => changeStimulus(this.world, h, known)).filter((x): x is Stimulus => !!x), o, ev);
+    } catch (e) { log('perception: ' + (e as Error).message); }
   }
 
   /** minutes from one place to another (the world's route; the old area table if the world doesn't know one of them) */
@@ -234,6 +275,7 @@ export class Life {
     const at = t.toISOString(); const ev = (kind: string, text: string, data?: Record<string, unknown>): number => this.db.event({ at, scene: sc.key, kind, place: this.s.place, activity: this.s.activity, text, data });
     ev('scene', (sc.night ? 'Night scene ' : 'Scene ') + sc.key.slice(11), { needs: this.s.needs, by: useModel ? 'model' : 'rules' });
     this.seen = [];
+    this.perceiveWorld(sc, ev); // (4.4: what changed in the world since the last scene, where he could perceive it)
     if (!sc.night) { this.mindScene(sc, ev); this.feelBody(sc); this.inbox(sc, ev); }
     let summary = '';
     if (sc.night && this.s.activity === 'sleep') summary = await this.night(sc, useModel, ev);
@@ -375,6 +417,9 @@ export class Life {
       ev('travel', how + (to.id === 'home' ? ' home' : ' to ' + to.name.split(' (')[0]) + ' (' + t + ' min)', { from: from.id, to: to.id, minutes: t, nominal: base });
       this.s.place = to.id; this.s.travelUntil = new Date(sc.start.getTime() + t * 60000).toISOString(); this.s.travelTo = to.id === 'home' ? 'home' : to.name.split(' (')[0];
       if (stopped) this.incident(sc, INCIDENTS.travel_downtown[0], ev);
+      // (4.5) what he passes on the way, and what he finds when he gets there
+      if (way) { const known = this.knownWorld(sc.start); this.sense(passing(this.world, way, known), this.observer(sc.start, way.metro && !way.legs.some((l) => l.mode === 'walk') ? 'metro' : 'walk', from.id), ev); }
+      { const arrive = new Date(sc.start.getTime() + t * 60000); this.sense(arriving(this.world, 'place:' + to.id, this.knownWorld(arrive)), this.observer(arrive, null, to.id), ev); }
       const pe = this.predictor.resolve(rk, t, sc.start, sc.key);
       if (pe && pe.surprise >= 1.5) this.seen.push(this.core.percept({ at: sc.start, kind: 'expectation', topic: 'day', text: pe.error > 0 ? 'The trip took ' + Math.round(pe.error) + ' minutes longer than he expected' : 'Got there ' + Math.round(-pe.error) + ' minutes sooner than he expected', textFr: pe.error > 0 ? 'Le trajet a pris ' + Math.round(pe.error) + ' minutes de plus que prévu' : 'Arrivé ' + Math.round(-pe.error) + ' minutes plus tôt que prévu', provenance: 'observed', confidence: 1, strength: 0.25 + Math.min(0.5, Math.abs(pe.error) / 40), valence: pe.error > 0 ? -0.3 : 0.2 }));
     }
@@ -502,6 +547,7 @@ export class Life {
     this.npcs.take(got.map((m) => m.id));
     for (const m of got) {
       ev('social', m.text, { npc: m.from, delayMin: Math.round((sc.start.getTime() - Date.parse(m.deliverAt)) / 60000) });
+      this.db.experience({ id: newTypedId('experience', sc.start), at: sc.start.toISOString(), mode: 'told', channel: 'message', text: m.text, place: 'place:' + this.s.place, ref: 'npc:' + m.id, provenance: 'reported', clarity: 1, data: { from: 'person:' + m.from, sentAt: m.deliverAt } }); // (4.1: what he was told, as he got it)
       let ref: string | undefined;
       if (m.explains) { const open = Object.entries(this.core.s.readings).filter(([, r]) => r.topic === 'noemie' && /on read/.test(r.about)).sort((a, b) => b[1].at.localeCompare(a[1].at))[0]; if (open) { ref = open[0]; this.npcs.s.inferences = [...this.npcs.s.inferences, { at: sc.start.toISOString(), ref: open[0], before: open[1].valence, after: null, truth: m.valence, delayMin: Math.round((sc.start.getTime() - Date.parse(m.deliverAt)) / 60000) }].slice(-50); } }
       this.seen.push(this.core.percept({ at: sc.start, kind: 'social', topic: m.from === 'noemie' ? 'noemie' : 'friends', text: m.text, textFr: m.textFr, provenance: 'reported', confidence: 1, strength: 0.55, valence: m.valence, people: [m.from], ref }));
@@ -538,9 +584,14 @@ export class Life {
     if (x.importance >= 0.25) this.remember(sc.start, 'daily', x.text.charAt(0).toUpperCase() + x.text.slice(1), x.people || [], x.importance, x.feel, ['life']);
   }
 
-  private remember(at: Date, kind: 'daily' | 'dream', summary: string, people: string[], importance: number, feelings: EmotionDelta, tags: string[], detail?: string): void {
+  /** (4.3) a memory from his life is made from an experience: the experience first (what he lived, how, where), then the
+   *  memory pointing to it. `exp`: an experience already recorded (something he noticed), or how this one came to him */
+  private remember(at: Date, kind: 'daily' | 'dream', summary: string, people: string[], importance: number, feelings: EmotionDelta, tags: string[], detail?: string, exp?: string | Partial<Experience>): void {
+    const xid = typeof exp === 'string' ? exp : this.db.experience({ id: newTypedId('experience', at), at: at.toISOString(), mode: kind === 'dream' ? 'dreamt' : 'took-part', channel: kind === 'dream' ? 'thought' : 'sight', text: summary, place: 'place:' + this.s.place, ref: null, provenance: kind === 'dream' ? 'dream' : 'observed', clarity: 1, ...(exp || {}) });
+    const mid = newId('l');
     const v = Object.entries(feelings).reduce((s, [k, n]) => s + (['happiness', 'pride', 'relief', 'amusement', 'excitement', 'affection', 'confidence', 'gratitude', 'hope'].includes(k) ? 1 : ['sadness', 'anger', 'irritation', 'frustration', 'anxiety', 'fear', 'loneliness', 'embarrassment', 'disappointment', 'guilt'].includes(k) ? -1 : 0) * (n || 0), 0);
-    this.deps.store.add({ id: newId('l'), kind, summary, detail, lang: 'en', when: { start: at.toISOString(), precision: 'time' }, recordedAt: new Date().toISOString(), source: 'life', provenance: kind === 'dream' ? 'dream' : 'observed', people, places: [this.s.place], tags, importance, feelings, valence: Math.max(-1, Math.min(1, v * 4)), vividness: 0.7, links: [], status: 'active', scope: 'self', confidence: 1, recalls: 0 });
+    this.deps.store.add({ id: mid, experience: xid, kind, summary, detail, lang: 'en', when: { start: at.toISOString(), precision: 'time' }, recordedAt: new Date().toISOString(), source: 'life', provenance: kind === 'dream' ? 'dream' : 'observed', people, places: [this.s.place], tags, importance, feelings, valence: Math.max(-1, Math.min(1, v * 4)), vividness: 0.7, links: [], status: 'active', scope: 'self', confidence: 1, recalls: 0 });
+    if (this.deps.store.get(mid)) this.db.linkExperience(xid, mid);
   }
   private prune(): void { const cut = Date.now() - 30 * 864e5; for (const [k, v] of Object.entries(this.s.lived)) if (Date.parse(v) < cut) delete this.s.lived[k]; }
 
@@ -679,7 +730,8 @@ export class Life {
       mind: { attention: this.core.s.bias, workingMemory: this.mind.s.wm, pending: this.core.s.pending.map((c) => ({ kind: c.kind, topic: c.topic, text: c.text, strength: c.strength, provenance: c.provenance })), readings: this.core.s.readings, expecting: this.core.s.expecting || {}, self: this.self.s.beliefs, calibration: this.self.calibration(), control: this.mind.s.control, motivation: this.mind.s.motivation, feelings: salient(st, 6).map((x) => ({ e: x.e, v: round(x.v), above: round(x.above) })), mood: st.mood, worries: this.mind.s.worries, tasks: this.mind.pending(now) },
       cognition: { cycles: cyc.slice(0, 25), predictions: { models: this.predictor.s.models, open: this.predictor.s.open, recent: this.predictor.s.log.slice(-25).reverse() }, anticipations: (this.core.s.anticipations || []).slice(-10).reverse(), decisions: this.db.actions(10) },
       memory: { total: mems.length, byProvenance: byProv, recent: mems.slice(-25).reverse().map((m) => ({ id: m.id, kind: m.kind, summary: m.summary, provenance: m.provenance || m.source, confidence: m.confidence, vividness: m.vividness, when: m.when.start })), fuzzy: mems.filter((m) => m.vividness < 0.4).length, gists: mems.filter((m) => m.tags.includes('gist')).length, permanent: mems.filter((m) => m.permanent).map((m) => ({ id: m.id, summary: m.summary, reason: m.permanent!.reason, by: m.permanent!.by, provenance: m.provenance || m.source })), learned: mems.filter((m) => m.tags.includes('learned')).map((m) => m.summary) },
-      worldState: this.world.summary(15),
+      worldState: ((ws) => { const seen = this.db.noticedWorld(); return { ...ws, history: ws.history.map((h) => ({ ...h, noticed: seen.has(h.seq) })) }; })(this.world.summary(15)), // (the creator view: world truth, each change marked noticed by him or not)
+      experiences: this.db.experiences({ limit: 20 }),
       world: { place: (place(this.s.place) || { name: this.s.place }).name, doing: a ? a.doing : this.s.activity, needs: this.s.needs, sleepAvg: this.s.sleepAvg ?? null, people: Object.fromEntries((Object.keys(this.npcs.s.people) as NpcId[]).map((id) => [id, { ...this.npcs.s.people[id], now: whereIs(id, now).doing }])), inbox: this.npcs.s.inbox.length, inferences: this.npcs.s.inferences.slice(-10), social: this.db.recentEvents(80).filter((e) => e.kind === 'social').slice(0, 12) },
       performance: { avgCycleMs: cyc.length ? round(cyc.reduce((x, c) => x + c.durationMs, 0) / cyc.length) : null, maxCycleMs: cyc.length ? Math.max(...cyc.map((c) => c.durationMs)) : null, ...extra },
     };

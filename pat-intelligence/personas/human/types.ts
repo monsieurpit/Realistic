@@ -93,6 +93,8 @@ export interface Memory {
   lastRecalled?: string;
   /** (permanent autobiographical memory) kept indefinitely, never faded: since when, why, who decided (storage/permanence.ts) */
   permanent?: { since: string; reason: string; by: 'rule' | 'felix' | 'system' };
+  /** (Félix plan 4.3) the experience it was made from (life.db › experiences): memories from his life come from experiences only */
+  experience?: string;
   /** (after a revelation) how he sees this memory now */
   reinterpretation?: string;
 }

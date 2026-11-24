@@ -286,4 +286,4 @@ export async function experimentS(days = 28): Promise<Result> {
   };
 }
 
-export async function runAll(): Promise<Result[]> { return [await experimentA(), experimentC(), experimentD(), await experimentE(), await experimentF(), experimentM(), await experimentN(), await experimentS()]; }
+export async function runAll(): Promise<Result[]> { return [await experimentA(), experimentC(), experimentD(), await experimentE(), await experimentF(), experimentM(), await experimentN(), await experimentS(), await (await import('../../perception/experiment.ts')).experimentP()]; }
