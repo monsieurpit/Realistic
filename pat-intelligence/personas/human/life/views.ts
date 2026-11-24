@@ -1,0 +1,68 @@
+/* LIFE as the window into the world (Félix plan 7.1, 7.3, 7.4): read-only views for the LIFE app (PatOS system account).
+   Each view shows only what exists (a part of his life that isn't built shows nothing), and two kinds of truth are kept
+   apart on screen as they are in the records: the WORLD (what happened, whether he knew or not) and HIM (what he
+   experienced, remembers, believes, wonders). Nothing here writes anything: watching never changes him (a test checks).
+
+     map        places (with coordinates, open now, closed, signs), the metro lines, where he and the others are
+     world      the world's latest changes (each marked noticed by him or not), events going on, the weather, prices
+     people     the characters: where they are in their week, mood, what's between them and him, what they know
+     timelines  one day, two columns: the world's history and his experiences
+     mind       his questions, readings of people, strategies, "what if"s, his life story, his dreams (as he recalls them)
+     health     his body and skills (from batch 8 on)
+     computer   his computer (from batch 9 on)
+     creator    the machinery: refused proposals and why, the World Persona's calls, model turns */
+import { local } from '../memory/chronology.ts';
+import { CHARACTERS, CHARACTER_IDS } from '../social/characters.ts';
+import type { Life } from './engine.ts';
+
+type Any = Record<string, unknown>;
+const r2 = (n: number): number => Math.round(n * 100) / 100;
+
+export function lifeView(life: Life, view: string, day?: string): Any {
+  const now = new Date(); const W = life.world;
+  if (view === 'map') {
+    const places = W.store.all('place').map((p) => ({ id: p.id, name: p.name, coord: p.props.coord, kind: p.props.kind, basis: p.props.basis, area: p.props.area, status: p.props.status, sign: p.props.sign || null, open: W.isOpen(p.id, now) }));
+    const stations = W.store.all('station').map((s) => ({ id: s.id, name: s.name, coord: s.props.coord, lines: s.props.lines }));
+    const lines = W.store.all('line').map((l) => ({ id: l.id, name: l.name, stations: l.props.stations }));
+    const people = CHARACTERS.map((c) => { const w = c.where(now); return { id: c.id, name: c.name, doing: w.doing, place: w.place }; });
+    return { map: { places, stations, lines, felix: { place: 'place:' + life.state.place, travelling: life.state.travelUntil && Date.parse(life.state.travelUntil) > now.getTime() ? life.state.travelTo : null }, people } };
+  }
+  if (view === 'world') {
+    const seen = life.db.noticedWorld();
+    const history = W.store.history({ limit: 60 }).filter((h) => h.source !== 'authored').map((h) => ({ seq: h.seq, at: h.at, entity: h.entity, change: h.change, cause: h.cause, source: h.source, noticedByHim: seen.has(h.seq) }));
+    const events = W.store.all('event').filter((e) => e.props.status === 'active' || Date.parse(e.updatedAt) > now.getTime() - 3 * 864e5).map((e) => ({ id: e.id, what: e.props.what, kind: e.props.kind, place: e.props.place, people: e.props.people, status: e.props.status, endsAt: e.props.endsAt, by: e.props.by, visibility: e.props.visibility }));
+    const prices = W.store.all('price').map((p) => ({ id: p.id, name: p.name, amount: p.props.amount, unit: p.props.unit, basis: p.props.basis }));
+    return { world: { conditions: W.conditions(), events, history, prices, counts: W.summary(0).entities } };
+  }
+  if (view === 'people') {
+    const C = life.npcs.chars.s;
+    return { people: CHARACTER_IDS.map((id) => { const c = C[id]; const def = CHARACTERS.find((x) => x.id === id)!; return { id, name: def.name, now: def.where(now).doing, goals: def.goals, mood: c.mood, stress: c.stress, closeness: c.closeness, trust: c.trust, lastWithFelix: c.lastWithFelix, knows: Object.entries(c.knows).map(([k, v]) => ({ entity: k, how: v.how, since: v.since })).slice(-12), memoriesOfHim: c.memories.slice(-8).reverse() }; }), commitments: life.commitments.s.items.slice(-20).reverse().map((c) => ({ id: c.id, kind: c.kind, text: c.text, to: c.to && c.to.startsWith('user:') ? 'someone he talks with' : c.to, date: c.date, minute: c.minute, status: c.status, why: c.why })) };
+  }
+  if (view === 'timelines') {
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(day || '') ? day! : local(now).date;
+    const from = new Date(Date.parse(d + 'T00:00:00Z') + 4 * 3600e3).toISOString(), to = new Date(Date.parse(d + 'T00:00:00Z') + 28 * 3600e3).toISOString();
+    const seen = life.db.noticedWorld();
+    const world = W.store.history({ limit: 2000 }).filter((h) => h.at >= from && h.at < to && h.source !== 'authored' && !h.entity.startsWith('person:felix')).reverse().map((h) => ({ at: h.at, entity: h.entity, cause: h.cause, noticedByHim: seen.has(h.seq) }));
+    const his = life.db.experiences({ fromIso: from, toIso: to, limit: 400 }).reverse().map((x) => ({ at: x.at, mode: x.mode, channel: x.channel, text: x.text, provenance: x.provenance, ref: x.ref }));
+    return { day: d, timelines: { world, his } };
+  }
+  if (view === 'mind') {
+    const nowMs = now.getTime();
+    return { mindView: {
+      questions: life.questions.s.items.slice(-15).reverse().map((q) => ({ text: q.text, status: q.status, thoughts: q.thoughts, answer: q.answer || null })),
+      readings: life.readings.s.items.slice(-10).reverse(), readingAccuracy: life.readings.accuracy(),
+      strategies: life.strategies.s.strategies.map((s) => ({ id: s.id, situation: s.situation, activity: s.activity, effect: s.effect, n: s.n, version: s.version, retired: s.retired || null })),
+      counterfactuals: life.counterfactuals.items.slice(-8).reverse().map((c) => ({ at: c.at, text: c.text, lesson: c.lesson || null })),
+      story: life.narrative.chapters.slice(-6).reverse().map((c) => ({ week: c.week, text: c.text })),
+      dreams: life.dreamer.recent(nowMs).map((x) => ({ dream: x.trace.dream, level: x.level, recollection: x.text, kind: life.dreamer.kindOf(x.trace.dream) })),
+      beliefs: life.dreamer.active().map((b) => ({ text: b.text, kind: b.kind, confidence: b.confidence })),
+      core: { delayed: life.core.s.delayed || {}, typing: life.core.s.typingStats ? Object.keys(life.core.s.typingStats).length : 0 }
+    } };
+  }
+  if (view === 'health') return { health: { ...life.body.view(now), skills: life.skills.view() } };
+  if (view === 'computer') return { computer: life.computer.view() };
+  if (view === 'creator') {
+    return { creator: { rejections: W.store.rejections(30), persona: life.worldPersona.calls.slice(-15).reverse(), worldCounts: W.summary(0).entities, experiences: life.db.experiences({ limit: 5 }).length, dreams: life.db.dreams({ limit: 1 }).length, chars: Object.fromEntries(CHARACTER_IDS.map((id) => [id, r2(life.npcs.chars.s[id].trust)])) } };
+  }
+  return {};
+}

@@ -301,10 +301,10 @@ async function handle(req, res, url) {
       let sys = ''; try { sys = await (module.exports._sysUid || admin.systemUid)(token); } catch (e) {}
       if (!sys || sys !== claims.sub) return send(res, 403, { error: 'system' });
       if (!online()) return send(res, 503, { error: 'offline' });
-      const view = ['summary', 'timeline', 'memories', 'research'].includes(url.searchParams.get('view')) ? url.searchParams.get('view') : 'summary'; // (research: the Félix Research app, read-only)
+      const view = ['summary', 'timeline', 'memories', 'research', 'map', 'world', 'people', 'timelines', 'mind', 'health', 'computer', 'creator'].includes(url.searchParams.get('view')) ? url.searchParams.get('view') : 'summary'; const lang = url.searchParams.get('lang') === 'fr' ? 'fr' : 'en'; // (Félix plan 7: the LIFE app's views, read-only) // (research: the Félix Research app, read-only)
       const day = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('day') || '') ? url.searchParams.get('day') : undefined;
       let data = null;
-      const job = { id: crypto.randomBytes(12).toString('hex'), res: null, life: { view, day }, ctx: { persona: 'human' }, done: false, taken: false,
+      const job = { id: crypto.randomBytes(12).toString('hex'), res: null, life: { view, day, lang }, ctx: { persona: 'human' }, done: false, taken: false,
         collect: (ev) => { if (ev.type === 'life') data = ev.data; },
         finish: (ev) => { if (res.writableEnded) return; if (data) send(res, 200, data); else send(res, 502, { error: (ev && ev.error) || (job.taken ? 'failed' : 'offline') }); } };
       job.timer = setTimeout(() => end(job, { type: 'error', error: job.taken ? 'timeout' : 'offline' }), 20000); job.timer.unref?.();

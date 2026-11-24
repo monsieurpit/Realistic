@@ -90,7 +90,7 @@ export function passing(world: World, route: Route, known: Known): Stimulus[] {
 /** arriving somewhere: the place itself and the prices there */
 export function arriving(world: World, placeId: string, known: Known): Stimulus[] {
   const out: Stimulus[] = []; const p = world.get(placeId); if (!p) return out;
-  for (const x of [p, ...world.store.all('price').filter((q) => q.props.at === placeId)]) {
+  for (const x of [p, ...world.store.all('price').filter((q) => q.props.at === placeId && q.props.posted !== false)]) { // (only prices people can see there: a menu, a sign; not his own wage)
     const d = describe(x, known[x.id] ? known[x.id].state : null); if (!d) continue;
     out.push({ entity: x.id, ref: 'arriving:' + x.id, place: placeId, coord: p.props.coord as [number, number], salience: d.salience, text: d.text });
   }

@@ -162,13 +162,15 @@ export class Mind {
   }
 
   /* ---------- after he did something: progress, motivation, his streak, relief ---------- */
+  /** (Félix plan 8.3) how much his skill speeds up a work session (1 = as before): set by LIFE from his skills */
+  skillFactor: (activityId: string) => number = () => 1;
   did(activityId: string, now: Date, people: string[] = []): Happening[] {
     const out: Happening[] = []; const L = local(now); const d = DOMAIN_OF[activityId];
     for (const p of people) { const x = this.s.people[p] || { last: '', what: '', times: 0 }; this.s.people[p] = { last: now.toISOString(), what: activityId, times: x.times + 1 }; }
     if (activityId === 'study' || activityId === 'project') {
       const t = this.pending(now).find((x) => x.activity === 'study' && x.remembered) || (activityId === 'project' ? null : this.pending(now).find((x) => x.activity === 'study'));
       if (t && activityId === 'study') {
-        t.progress = round(Math.min(1, t.progress + 0.25 + dice(t.id + ':s:' + now.toISOString()) * 0.25)); t.remembered = true; t.sessions = (t.sessions || 0) + 1; /* (a session gets a quarter to a half of it done) */
+        t.progress = round(Math.min(1, t.progress + (0.25 + dice(t.id + ':s:' + now.toISOString()) * 0.25) * this.skillFactor(activityId))); t.remembered = true; t.sessions = (t.sessions || 0) + 1; /* (a session gets a quarter to a half of it done) */
         if (t.progress >= 1) { t.done = true; transition({ at: now.toISOString(), subsystem: 'mind', entity: 'task:' + t.id, change: 'done', to: { sessions: t.sessions || 1 } }); this.s.motivation.school = round(clamp(this.s.motivation.school + 0.08)); out.push({ kind: 'mind', text: 'Finished ' + t.text + ' (due ' + dayName(t.due) + ')', feel: { relief: 0.15, pride: 0.08, anxiety: -0.1 }, at: now, data: { sessions: t.sessions || 1 } }); this.relieve('task:' + t.id); this.s.wm = this.s.wm.filter((w) => w.key !== 'task:' + t.id); }
       }
       if (d) this.s.motivation[d] = round(clamp(this.s.motivation[d] - 0.02));

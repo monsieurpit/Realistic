@@ -126,7 +126,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === 'GET' && req.url && req.url.startsWith('/life')) { // (Project LIFE's state, as the LIFE app sees it)
     const u = new URL(req.url, 'http://x'); let data: unknown = null;
-    await enqueue({ life: { view: u.searchParams.get('view') || 'summary', day: u.searchParams.get('day') || undefined }, local: true }, (ev) => { if (ev.type === 'life') data = ev.data; });
+    await enqueue({ life: { view: u.searchParams.get('view') || 'summary', day: u.searchParams.get('day') || undefined, lang: u.searchParams.get('lang') || undefined }, local: true }, (ev) => { if (ev.type === 'life') data = ev.data; });
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify(data));
   }
   if (process.env.PAT_EVAL && req.method === 'POST' && req.url === '/v1/eval/reset') { // (the language evaluation's copy only: Félix back to the pristine copy before each case)

@@ -21,6 +21,7 @@ import { toYou } from './nexus/ai-engine/v2/persona.ts';
 import { conversationNotes, ABOUT_THEM } from './conversation/track.ts';
 import { factProblems } from './conversation/facts.ts';
 import { evaluate, isSuggestion, refused } from './social/suggestions.ts';
+import { Translations } from './translate.ts';
 import { dice } from './cognition/core/dice.ts';
 import { resolveFelixHome } from './storage/home.ts';
 import { runMigrations } from './storage/schema.ts';
@@ -72,6 +73,8 @@ const SUPPORT = { en: 'call or text 988 (Canada and the US), or 911 if they\'re 
 interface Turn { now: Date; text: string; lang: Lang; who: string | null; name: string; conversation: string; privileged: boolean; session: SessionData | null }
 
 export class HumanPersona {
+  /** (Félix plan 7.2) LIFE's French: translated once, cached, never written back */
+  translations!: Translations;
   readonly rt: Runtime;
   readonly dir: string;
   readonly store: MemoryStore;
@@ -113,6 +116,7 @@ export class HumanPersona {
     this.cstate = new ConversationStateStore(this.dir);
     this.store = new MemoryStore(this.dir); this.feelings = new FeelingsStore(this.dir); this.relationships = new RelationshipStore(this.dir); this.vectors = new VectorIndex(this.dir);
     this.threads = new Threads(this.dir);
+    this.translations = new Translations(this.dir);
     this.life = new Life(this.dir, { feelings: this.feelings, store: this.store, chat: () => this.rt.chat, weather: () => this.weatherNow, turns: this.rt.turns });
     this.outreach = new Outreach(this.dir, { threads: this.threads, life: this.life, store: this.store, feelings: this.feelings, relationships: this.relationships, chat: () => this.rt.chat });
     this.worldFile = path.join(this.dir, 'world.json'); this.seenWorld = readJson<Record<string, string>>(this.worldFile, {});
@@ -146,6 +150,7 @@ export class HumanPersona {
     if (useModel) { await chat.ensure(); chat.hold(); }
     try { const what = await this.life.run(new Date(), useModel, job.yield); log('life: ' + what.slice(0, 160));
       // after a scene he's living (not one caught up by the rules): maybe he texts someone first
+      if (useModel && !(job.yield && job.yield.aborted) && this.translations.pending()) await this.translations.fill(chat, 4, job.yield); // (7.2: a few of LIFE's texts into French, while the model is up anyway)
       if (useModel && !(job.yield && job.yield.aborted)) { const o = await this.outreach.consider(new Date(), job.yield); if (o) emit({ type: 'status', text: 'texted someone first' }); } emit({ type: 'done', life: true, ms: Date.now() - t0 }); }
     finally { if (useModel) chat.release(); }
   }
@@ -169,7 +174,9 @@ export class HumanPersona {
   lifeView(job: Job, emit: Emit): void {
     const v = (job.life && job.life.view) || 'summary';
     if (v === 'research') { emit({ type: 'life', data: this.researchView() }); emit({ type: 'done', life: true }); return; }
-    emit({ type: 'life', data: this.life.summary(v, job.life && job.life.day) });
+    const data = this.life.summary(v, job.life && job.life.day) as Record<string, unknown>;
+    if (job.life && job.life.lang === 'fr') data.fr = this.translations.forView(data); // (7.2: what's translated so far; the rest is queued)
+    emit({ type: 'life', data });
     emit({ type: 'done', life: true });
   }
 

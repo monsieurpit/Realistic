@@ -17,7 +17,7 @@ export interface Job {
   /** (4.5) a conversation was deleted in PatOS: forget what was scoped to it */
   forget?: { conversation: string };
   /** (4.5) Project LIFE: run the scenes that are due (rules: without the model), or report his state for the LIFE app */
-  life?: { run?: boolean; rules?: boolean; view?: string; day?: string };
+  life?: { run?: boolean; rules?: boolean; view?: string; day?: string; /** (7.2) the LIFE app's language */ lang?: string };
   /** (local only) aborted when someone sends a message: a life scene gives way to people */
   yield?: AbortSignal;
   /** (4.5) the conversation with Félix shared by Talk and Messages: read it (and mark it read up to a time) */

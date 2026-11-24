@@ -95,7 +95,7 @@ export const PRICES: Seed[] = [
   { id: 'price:ketchup_chips', type: 'price', name: 'a bag of ketchup chips at the dep', props: { basis: 'estimate', amount: 5, unit: 'item', currency: 'CAD', at: 'place:dep' } },
   { id: 'price:lunch_dawson', type: 'price', name: 'lunch at the Dawson cafeteria', props: { basis: 'estimate', amount: 9, unit: 'meal', currency: 'CAD', at: 'place:dawson' } },
   { id: 'price:cover_mile_end', type: 'price', name: 'the cover at the Mile End bar', props: { basis: 'fictional', amount: 15, unit: 'entry', currency: 'CAD', at: 'place:mile_end' } },
-  { id: 'price:shop_wage', type: 'price', name: 'his hourly pay at the shop', props: { basis: 'estimate', amount: 16.1, unit: 'hour', currency: 'CAD', at: 'place:shop', about: 'Québec\'s minimum wage' } },
+  { id: 'price:shop_wage', type: 'price', name: 'his hourly pay at the shop', props: { basis: 'estimate', amount: 16.1, unit: 'hour', currency: 'CAD', at: 'place:shop', posted: false, about: 'Québec\'s minimum wage' } },
   { id: 'price:ram_ddr5_32', type: 'price', name: '32 GB of DDR5 RAM', props: { basis: 'estimate', amount: 150, unit: 'kit', currency: 'CAD', about: 'what Karim complains about' } }
 ];
 
@@ -115,6 +115,7 @@ export const PEOPLE_SEEDS: Seed[] = [
 export const SEED_VERSION = 3;
 /** (seed v2, Félix plan 4.5) changes to authored entities that already exist on the Mac: applied once, recorded */
 export const SEED_PATCHES: Array<{ id: string; props: Record<string, unknown>; version: number; why: string }> = [
+  { id: 'price:shop_wage', props: { posted: false }, version: 4, why: 'his wage isn\'t posted anywhere: he learns of a change when Karim tells him or on his pay' },
   { id: 'price:gas_regular', props: { at: 'place:gas_station', posted: true }, version: 2, why: 'the gas price is posted on the sign of the station near De l\'Église' }
 ];
 export const ALL_SEEDS: Seed[] = [...AREAS, ...STREETS, ...LINES, ...STATIONS, ...PLACE_SEEDS, ...FEATURES, ...PRICES, ...CONDITIONS, ...PEOPLE_SEEDS];

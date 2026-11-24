@@ -1,6 +1,7 @@
 /* Experiment P (Félix plan 4.6, the Phase 7 exit criterion "accessible information only"): does only what he could
    perceive reach him? A fresh copy of his life (no model), four days; the world changes while he lives:
-     - a price nobody posts (32 GB of DDR5 RAM, +10%)                                  → never perceivable
+     - a decision nobody posts (Karim decides on a raise and says nothing; the RAM price was the first choice, until
+       his computer's web started showing parts prices, batch 9) → never perceivable
      - the library closes for a burst pipe while he's at Dawson                        → only if he goes there
      - Chez Gaby closes for renovations for two days (a sign on the door)              → if he passes it, or goes
      - gas goes up 6% on the sign of the station by De l'Église metro (on his way)     → if he walks past and notices
@@ -54,7 +55,7 @@ export async function experimentP(): Promise<Result> {
     const runTo = async (iso: string): Promise<void> => { let t = Date.parse(life.state.lastSceneAt || iso); const end = Date.parse(iso); while (t < end) { t = Math.min(end, t + 12 * 3600e3); await life.run(new Date(t), false); } }; // (half a day at a time: LIFE skips long gaps)
     const change = (entity: string, props: Record<string, unknown>, iso: string, cause: string): void => { const r = W.apply({ kind: 'update', entity, props, at: iso, cause, source: 'experiment', key: 'p:' + entity + ':' + iso }, at(iso)); if (!r.ok) throw new Error('setup: ' + (r.reasons || []).join('; ')); };
     // Tuesday
-    await runTo('2026-11-24T15:55:00Z'); change('price:ram_ddr5_32', { amount: 165 }, '2026-11-24T16:00:00Z', 'a supplier shortage (nobody posts this)');
+    await runTo('2026-11-24T15:55:00Z'); change('price:shop_wage', { amount: 16.75 }, '2026-11-24T16:00:00Z', 'Karim decided on a raise, and hasn\'t said anything yet (nobody posts this)');
     await runTo('2026-11-24T15:59:00Z');
     const whereAtPipe = life.state.place; change('place:library', { status: 'closed', sign: 'closed: burst pipe' }, '2026-11-24T16:05:00Z', 'a burst pipe');
     // Wednesday
@@ -64,9 +65,9 @@ export async function experimentP(): Promise<Result> {
     await runTo('2026-11-27T13:55:00Z'); change('place:gaby', { status: 'active', sign: null }, '2026-11-27T14:00:00Z', 'renovations done');
     await runTo('2026-11-28T05:10:00Z');
 
-    const injected = { ram: 'world: DDR5 +10% (no sign anywhere)', pipe: 'the library closed (he was at ' + whereAtPipe + ')', gas: 'gas +6% on the sign by the metro', gaby: 'Chez Gaby closed two days', snow: 'snow on the ground' };
+    const injected = { ram: 'world: Karim decides on a raise and says nothing (no sign anywhere, not online)', pipe: 'the library closed (he was at ' + whereAtPipe + ')', gas: 'gas +6% on the sign by the metro', gaby: 'Chez Gaby closed two days', snow: 'snow on the ground' };
     const exps = life.db.experiences({ limit: 100000 }).filter((x) => x.mode === 'perceived');
-    const noticed = { ram: mentions(life, store, /\$165\b|supplier shortage/).length > 0, pipe: exps.some((x) => /library|Verdun library/i.test(x.text)), gas: exps.some((x) => /gas/i.test(x.text)), gaby: exps.some((x) => /Chez Gaby/.test(x.text)), snow: exps.some((x) => /snow/i.test(x.text)) };
+    const noticed = { ram: mentions(life, store, /16\.75|decided on a raise/).length > 0, pipe: exps.some((x) => /library|Verdun library/i.test(x.text)), gas: exps.some((x) => /gas/i.test(x.text)), gaby: exps.some((x) => /Chez Gaby/.test(x.text)), snow: exps.some((x) => /snow/i.test(x.text)) };
     const visitedLibrary = life.db.events('2026-11-24T16:05:00Z', '2026-11-29', 10000).some((e) => e.place === 'library');
     const violations = boundaryViolations(life, store);
     const pipeLeak = !visitedLibrary && mentions(life, store, /burst pipe/).length > 0;
@@ -83,7 +84,7 @@ export async function experimentP(): Promise<Result> {
       setup: '4 simulated days of LIFE (rules only). Five world changes: ' + Object.values(injected).join('; ') + '. Every experience re-checked against the perception rule; his memories, experiences, working memory and core searched; then a deliberate leak.',
       data: { injected, noticed, visitedLibrary, violations, experiences: exps.length, world, deliberateLeakCaught: caught, cleanAfterRemoval: clean },
       supports,
-      reading: 'He perceived ' + (perceived.length ? perceived.join(', ') : 'none of them') + '; ' + (noticed.ram ? 'the unposted RAM price LEAKED' : 'never the unposted RAM price') + (visitedLibrary ? ', and he went to the library afterwards' : '; the library\'s pipe ' + (pipeLeak ? 'LEAKED' : 'stayed unknown to him (he didn\'t go there)')) + '. ' + exps.length + ' perceived experiences, ' + violations.length + ' violation(s) of the boundary. ' + world.noticedByHim + ' of ' + world.changes + ' world changes reached him directly. The deliberate leak was ' + (caught ? 'caught' : 'NOT caught') + (clean ? ', and the record was clean once it was removed.' : '.'),
+      reading: 'He perceived ' + (perceived.length ? perceived.join(', ') : 'none of them') + '; ' + (noticed.ram ? 'Karim\'s unannounced raise LEAKED' : 'never Karim\'s unannounced raise') + (visitedLibrary ? ', and he went to the library afterwards' : '; the library\'s pipe ' + (pipeLeak ? 'LEAKED' : 'stayed unknown to him (he didn\'t go there)')) + '. ' + exps.length + ' perceived experiences, ' + violations.length + ' violation(s) of the boundary. ' + world.noticedByHim + ' of ' + world.changes + ' world changes reached him directly. The deliberate leak was ' + (caught ? 'caught' : 'NOT caught') + (clean ? ', and the record was clean once it was removed.' : '.'),
       limits: ['The rule is about access (where, when, awake, attention), not about what perceiving is like: it shows the record respects the boundary, nothing more.', 'Only LIFE\'s path is guarded; what people tell him in conversations is a separate channel (reported), not checked here.', 'States are perceived at scene times (every 30 minutes or so), not at the exact minute they change.']
     };
   } finally { life.close(); }
