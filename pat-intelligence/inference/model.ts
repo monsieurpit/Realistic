@@ -21,12 +21,15 @@ export class Model {
    *  --slot-save-path): the prompts read before come back in a fraction of a second instead of being read again
    *  (~200 tokens/s on the M4: ~10 s for Félix's). Nothing stays in memory between: the 15-minute rule holds. */
   keepSlots: number[] = []; slotDir = '';
+  /** (language evaluation) attached to a model server another process runs: never started, stopped, saved or restored here */
+  external = false;
   private cfg: () => Config;
 
   constructor(name: string, args: string[], port: number, cfg: () => Config) { this.name = name; this.args = args; this.port = port; this.cfg = cfg; }
   url(p: string): string { return 'http://127.0.0.1:' + this.port + p; }
   async healthy(): Promise<boolean> { try { const r = await fetch(this.url('/health'), { signal: AbortSignal.timeout(1500) }); return r.ok; } catch { return false; } }
   async ensure(): Promise<void> {
+    if (this.external) { if (await this.healthy()) return; throw new Error(this.name + ' (attached) is not running on port ' + this.port); }
     if (this.timer) clearTimeout(this.timer);
     if (this.proc && !this.starting) return;
     if (this.starting) return this.starting;
@@ -48,22 +51,22 @@ export class Model {
   /** when it was last used for a real answer (the keep-hot heartbeat only runs for 15 minutes after that) */
   lastUse = 0;
   idle(): void {
-    if (this.timer) clearTimeout(this.timer); if (this.busy) return;
+    if (this.timer) clearTimeout(this.timer); if (this.busy || this.external) return;
     const s = idleSecondsOf(this.cfg());
     this.timer = setTimeout(async () => { if (this.busy) return; await this.saveSlots(); if (this.busy) return; log('unloading', this.name, '(idle ' + s + 's)'); this.stop(); }, s * 1000);
   }
-  stop(): void { if (this.timer) clearTimeout(this.timer); const p = this.proc; this.proc = null; if (p) { p.kill('SIGTERM'); setTimeout(() => { try { p.kill('SIGKILL'); } catch { /* already gone */ } }, 5000); } }
-  get loaded(): boolean { return !!this.proc && !this.starting; }
+  stop(): void { if (this.external) return; if (this.timer) clearTimeout(this.timer); const p = this.proc; this.proc = null; if (p) { p.kill('SIGTERM'); setTimeout(() => { try { p.kill('SIGKILL'); } catch { /* already gone */ } }, 5000); } }
+  get loaded(): boolean { return this.external || (!!this.proc && !this.starting); }
   private file(id: number): string { return this.name.replace(/[^\w.-]/g, '_') + '-slot' + id + '.bin'; }
   /** the prepared prompts, to disk (before unloading) */
   async saveSlots(): Promise<void> {
-    if (!this.keepSlots.length || !this.slotDir || !this.proc) return; const t0 = Date.now(); let n = 0;
+    if (this.external || !this.keepSlots.length || !this.slotDir || !this.proc) return; const t0 = Date.now(); let n = 0;
     for (const id of this.keepSlots) { try { const r = await fetch(this.url('/slots/' + id + '?action=save'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename: this.file(id) }), signal: AbortSignal.timeout(15000) }); if (r.ok) n++; } catch { /* that slot was empty */ } }
     if (n) log(this.name + ': saved ' + n + ' prepared prompts in ' + (Date.now() - t0) + ' ms');
   }
   /** and back (after loading): only files that exist; a stale one (other model, other prompt) just doesn't match later */
   async restoreSlots(): Promise<void> {
-    if (!this.keepSlots.length || !this.slotDir) return; const t0 = Date.now(); let n = 0;
+    if (this.external || !this.keepSlots.length || !this.slotDir) return; const t0 = Date.now(); let n = 0;
     const fs = await import('node:fs'); const path = await import('node:path');
     for (const id of this.keepSlots) {
       if (!fs.existsSync(path.join(this.slotDir, this.file(id)))) continue;

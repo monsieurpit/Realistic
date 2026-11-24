@@ -13,7 +13,10 @@
               which separates what post-processing contributes.
      nonotes  the whole pipeline without his notes (what his state, memories, situation and rules add)
      base     the bare model: his identity prompt and the conversation, nothing else
-   Two copies of the model are loaded while it runs: run it when nobody is talking to Félix.
+   The model: by default this copy uses the model the real service runs (attached), because two copies don't fit in the
+   M4's GPU memory (llama.cpp answers "Compute error"); nothing of Félix's state is shared, only the model server, whose
+   prompt cache the real service then rebuilds. Real replies are slower while it runs: run it when it's quiet. --separate
+   loads a second copy instead (only when the real model is unloaded).
    Reports: FELIX_HOME/eval/reports/<time>-<variant>-<set>.json (every reply) and .md (summary). */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -28,6 +31,7 @@ const arg = (k: string, d = ''): string => { const i = process.argv.indexOf('--'
 const PAT_HOME = process.env.PAT_HOME || path.join(os.homedir(), 'Documents', 'Projects', 'PatIntelligence.nosync');
 const FELIX_HOME = process.env.FELIX_HOME || path.join(PAT_HOME, 'felix');
 const PORT = 11445, NOW = '2026-11-25T23:00:00.000Z'; // (a Wednesday, 6 pm in Montréal)
+const separate = process.argv.includes('--separate'); // (load a second model copy: only when the real service's model isn't loaded)
 const variant = arg('variant', 'full'), set = arg('set', 'all'), only = arg('only') ? arg('only').split(',') : null, limit = +arg('limit', '0');
 
 function heldout(): Case[] {
@@ -46,7 +50,7 @@ fs.cpSync(path.join(FELIX_HOME, 'backups', snap.id), pristine, { recursive: true
 const outDir = path.join(FELIX_HOME, 'eval', 'reports'); fs.mkdirSync(outDir, { recursive: true });
 const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15); const base = path.join(outDir, stamp + '-' + variant + '-' + set);
 
-const env: NodeJS.ProcessEnv = { ...process.env, PAT_HOME, PAT_PORT: String(PORT), PAT_NO_RELAY: '1', PAT_NO_LIFE: '1', PAT_EVAL: '1', PAT_EVAL_PRISTINE: pristine, PAT_PERSONA_DIR: work, PAT_SEED: '7', PAT_FELIX_VARIANT: variant === 'full' ? '' : variant };
+const env: NodeJS.ProcessEnv = { ...process.env, PAT_HOME, PAT_PORT: String(PORT), PAT_NO_RELAY: '1', PAT_NO_LIFE: '1', PAT_EVAL: '1', PAT_EVAL_PRISTINE: pristine, PAT_PERSONA_DIR: work, PAT_SEED: '7', PAT_SLOT_DIR: path.join(tmp, 'slots'), PAT_ATTACH_MODELS: separate ? '' : '1', PAT_FELIX_VARIANT: variant === 'full' ? '' : variant };
 const node = process.execPath; const log = fs.openSync(base + '.server.log', 'a');
 const srv = spawn(node, [path.join(import.meta.dirname, '..', '..', 'server.ts')], { env, stdio: ['ignore', log, log] });
 const stop = (): void => { try { srv.kill('SIGTERM'); } catch { /* gone */ } };
@@ -63,6 +67,10 @@ async function ask(c: Case): Promise<{ text: string; stages: Record<string, unkn
   return { text, stages, ms: Date.now() - t0 };
 }
 
+// (attached: the real service's model must be loaded, and stay loaded while this runs: a "warm" request every 4 minutes
+// keeps its 15-minute idle timer from unloading it, since requests from this copy don't count as its own activity)
+const warm = async (): Promise<void> => { try { await (await fetch('http://127.0.0.1:11435/v1/pat', { method: 'POST', body: JSON.stringify({ warm: true, ctx: { persona: 'human' } }), signal: AbortSignal.timeout(120000) })).text(); } catch { /* the real service isn't running: the copy will say so */ } };
+if (!separate) { await warm(); setInterval(() => { void warm(); }, 4 * 60000).unref(); }
 await up();
 const rows: Array<Record<string, unknown>> = [];
 for (const [i, c] of cases.entries()) {

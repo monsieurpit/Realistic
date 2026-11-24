@@ -35,10 +35,14 @@ export function createRuntime(cfg: () => Config): Runtime {
   // whole pool (PatCode's long prompts). About +0.7 GB of KV cache (q8) over 4.4. Each family of prompt is pinned to its own
   // slot (inference/slots.ts); llama.cpp's RAM prompt cache (--cache-ram) is off: with it, a pinned slot lost its cache as soon
   // as another slot ran (measured: 0 tokens reused instead of 1,495).
-  const slotDir = path.join(HOME, 'cache', 'slots'); fs.mkdirSync(slotDir, { recursive: true }); // (4.5: prepared prompts kept on disk between loads)
+  // (the language evaluation's copy uses its own slot folder: it never reads or writes the real service's prepared prompts)
+  const slotDir = process.env.PAT_SLOT_DIR || path.join(HOME, 'cache', 'slots'); fs.mkdirSync(slotDir, { recursive: true }); // (4.5: prepared prompts kept on disk between loads)
   const chat = new Model(C.modelName || 'pat-intelligence-v1', ['-m', C.model, '-c', String(C.ctx * 2), '-np', '6', '-kvu', '--slot-save-path', slotDir, '-fa', 'on', '--cache-type-k', 'q8_0', '--cache-type-v', 'q8_0', '--jinja', '--cache-ram', '0', '--spec-type', 'ngram-simple'].concat(C.lora ? ['--lora', C.lora] : [], C.llamaArgs || [], common), C.chatPort, cfg);
   chat.keepSlots = [0, 1, 2, 4, 5]; chat.slotDir = slotDir; // (Félix's chat, his quick reads, his other jobs, Pat: inference/slots.ts)
   const embed = new Model('bge-m3', ['-m', C.embedModel, '--embedding', '--pooling', 'cls', '-c', '1024', '-ub', '1024', '-np', '1'].concat(common), C.embedPort, cfg);
+  // (language evaluation, PAT_ATTACH_MODELS=1: use the model servers the real service runs, instead of loading a second copy
+  // that doesn't fit beside it in the M4's GPU memory; nothing is saved to or restored from their prompt caches)
+  if (process.env.PAT_ATTACH_MODELS === '1') { chat.external = true; embed.external = true; chat.keepSlots = []; chat.port = +(process.env.PAT_ATTACH_CHAT_PORT || 11436); embed.port = +(process.env.PAT_ATTACH_EMBED_PORT || 11437); }
   async function embedText(text: string): Promise<number[]> {
     await embed.ensure(); embed.hold();
     try {
