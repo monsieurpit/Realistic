@@ -56,7 +56,8 @@ export function lifeView(life: Life, view: string, day?: string): Any {
       story: life.narrative.chapters.slice(-6).reverse().map((c) => ({ week: c.week, text: c.text })),
       dreams: life.dreamer.recent(nowMs).map((x) => ({ dream: x.trace.dream, level: x.level, recollection: x.text, kind: life.dreamer.kindOf(x.trace.dream) })),
       beliefs: life.dreamer.active().map((b) => ({ text: b.text, kind: b.kind, confidence: b.confidence })),
-      core: { delayed: life.core.s.delayed || {}, typing: life.core.s.typingStats ? Object.keys(life.core.s.typingStats).length : 0 }
+      core: { delayed: life.core.s.delayed || {}, typing: life.core.s.typingStats ? Object.keys(life.core.s.typingStats).length : 0 },
+      ego: life.egoOn() ? life.ego.view(now) : null // (track G: his self-concept, as records)
     } };
   }
   if (view === 'health') return { health: { ...life.body.view(now), skills: life.skills.view() } };

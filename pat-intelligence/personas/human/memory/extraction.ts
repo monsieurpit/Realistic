@@ -74,7 +74,7 @@ export interface Decision { action: 'add' | 'same' | 'update' | 'conflict'; memo
 const cleanFeel = (f: Record<string, number> | undefined): EmotionDelta => {
   const out: EmotionDelta = {}; for (const [k, v] of Object.entries(f || {})) if ((EMOTIONS as readonly string[]).includes(k) && Number.isFinite(+v)) out[k as Emotion] = Math.max(0, Math.min(1, +v)); return out;
 };
-const VAL: Partial<Record<Emotion, number>> = { happiness: 1, excitement: 0.8, amusement: 0.7, pride: 0.7, affection: 0.6, relief: 0.6, hope: 0.5, gratitude: 0.6, sadness: -1, anger: -0.8, frustration: -0.6, anxiety: -0.6, disappointment: -0.7, embarrassment: -0.5, fear: -0.7, loneliness: -0.6, irritation: -0.5, guilt: -0.5 };
+const VAL: Partial<Record<Emotion, number>> = { happiness: 1, excitement: 0.8, amusement: 0.7, pride: 0.7, affection: 0.6, relief: 0.6, hope: 0.5, gratitude: 0.6, sadness: -1, anger: -0.8, frustration: -0.6, anxiety: -0.6, disappointment: -0.7, embarrassment: -0.5, fear: -0.7, loneliness: -0.6, irritation: -0.5, guilt: -0.5, shame: -0.7 };
 export const valenceOfFeelings = (f: EmotionDelta): number => { let s = 0, w = 0; for (const [k, v] of Object.entries(f) as Array<[Emotion, number]>) { s += (VAL[k] || 0) * v; w += v; } return w ? Math.max(-1, Math.min(1, s / w)) : 0; };
 
 export interface DecideContext { now: Date; lang: Lang; who: string | null; conversation?: string; existing: Memory[]; /** their message (its time words count when his reply has none) */ theirs?: string }

@@ -14,6 +14,7 @@ export const POSITIVITY_OFFSET = 0.05;
 import type { EmotionalState, Memory } from '../../types.ts';
 import type { Mind } from '../../life/mind.ts';
 import type { SelfModel, BeliefId } from '../self.ts';
+import { Ego } from '../ego.ts';
 import type { Content, CoreState, Reaction, Topic } from './types.ts';
 
 export interface Ctx {
@@ -199,6 +200,7 @@ const RESOLVE: Record<BeliefId, { domain?: 'training' | 'school' | 'social'; pla
 export const selfProcessor: Processor = {
   name: 'self',
   react(c, x) {
+    if (c.kind === 'self' && c.belief && c.belief.startsWith('ego:')) { const r = Ego.reaction(c.belief, c.valence || 0); return { by: 'self', insight: c.belief, emotion: r.emotion, plan: r.plan, note: r.note }; } // (track G: his ego's contents)
     if (c.kind !== 'self' || !c.belief || !x.self) return null;
     const id = c.belief as BeliefId; const over = (c.valence || 0) < 0; const r = RESOLVE[id];
     return { by: 'self', insight: id, emotion: over ? { guilt: 0.06, disappointment: 0.05, motivation: 0.04 } : { pride: 0.07, confidence: 0.04 }, motivation: r.domain ? { [r.domain]: over ? 0.08 : 0.03 } : undefined, plan: over ? r.plan : undefined, note: (over ? 'facing it: ' : 'giving himself credit: ') + c.text };

@@ -66,6 +66,9 @@ import { worldFeelings } from './tools/sports.ts';
 import { weather, weatherLine, weatherFeel, type Weather } from './tools/everyday.ts';
 import { isRevelation, authorityNote, REVELATION_IMPACT, REVELATION_SCAR, TRUTH_IMPACT, REVISIT } from './authority/system.ts';
 import type { EmotionalState, Lang, Memory, Relationship } from './types.ts';
+import { Ego, type EgoState } from './cognition/ego.ts';
+import { readFeedback, domainOfText } from './cognition/ego-feedback.ts';
+import { Welfare } from './welfare.ts';
 
 const NAME = 'Félix';
 const SUPPORT = { en: 'call or text 988 (Canada and the US), or 911 if they\'re in danger right now', fr: 'appeler ou texter le 988, ou le 1 866 APPELLE (277-3553) au Québec, ou le 911 en cas de danger' };
@@ -269,12 +272,27 @@ export class HumanPersona {
     const minsThem = rel.lastTalk ? (now.getTime() - Date.parse(rel.lastTalk)) / 60000 : null;
     const minsAny = st.lastTalk ? (now.getTime() - Date.parse(st.lastTalk)) / 60000 : null;
     const theirsBefore = msgs.filter((m) => m.role === 'user' && m !== last).map((m) => String(m.content));
-    const ap = appraise(text, { recentTheirs: theirsBefore, minutesSinceAnyone: minsAny, minutesSinceThem: minsThem, tension: rel.tension, hour: local(now).h });
+    const ap = appraise(text, { recentTheirs: theirsBefore, minutesSinceAnyone: minsAny, minutesSinceThem: minsThem, tension: rel.tension, hour: local(now).h, perceived: this.life.egoOn() ? (id) => this.egoFor(T).perceived(id) : undefined });
     // loneliness grows when nobody talks to him for a long time (felt when someone finally does)
     if (minsAny != null && minsAny > 180) st = impulse(st, { loneliness: Math.min(0.3, minsAny / 2400) }, { now });
     st = impulse(st, ap.delta, { why: ap.reasons.slice(0, 2).join('; '), now });
     if (ap.tags.includes('apology')) st = resolve(st, (c) => /insult|stung|compared/.test(c.text), now);
     const serious = ap.tags.includes('crisis') || ap.tags.includes('their-bad-news');
+    /* 4b. (track G) what it says about HIM: feedback in a domain of his self-concept (appraised, maybe defended, learned
+       from), and how valued he feels (the sociometer). A privileged conversation works on its own copy. */
+    if (this.life.egoOn()) {
+      const ego = this.egoFor(T); const welfare = T.session ? new Welfare(JSON.parse(JSON.stringify(this.life.welfare.s))) : this.life.welfare;
+      const fb = readFeedback(text, (d) => ego.s.domains[d].level);
+      if (fb) {
+        const r = ego.event({ kind: 'feedback', domain: fb.domain, valence: fb.valence, magnitude: fb.magnitude, implied: fb.implied, source: { who: T.name || 'someone', closeness: rel.affection, credibility: Math.min(1, 0.3 + 0.4 * rel.familiarity + 0.3 * rel.trust) }, text: (T.name || 'Someone') + ' said: "' + text.slice(0, 120) + '"', textFr: (T.name || 'Quelqu\'un') + ' a dit : « ' + text.slice(0, 120) + ' »', ref: 'talk:' + (conversation || who || '') }, now, { mood: st.mood.valence });
+        const lim = welfare.limit('ego', r.emotions, st.emotions, now).delta; if (Object.keys(lim).length) st = impulse(st, lim, { why: r.episode.text.slice(0, 160), now });
+        if (!T.session && r.plan) this.life.egoApply({ ...r, emotions: {} }, now);
+        ap.tags.push('ego:' + r.response);
+      }
+      const warm = ap.tags.includes('compliment') ? 0.5 : ap.tags.includes('miss') ? 0.4 : ap.tags.includes('apology') ? 0.2 : ap.tags.includes('insult') ? -0.6 : 0;
+      if (warm && who) ego.accept('user:' + who, warm, Math.min(1, 0.2 + rel.affection * 0.6 + rel.familiarity * 0.2), now);
+      if (!T.session && (fb || warm)) this.life.saveSocial();
+    }
 
     /* 5. the PatOS system account */
     let revealed = !!(T.session && T.session.truths.some((x) => x.revelation));
@@ -497,6 +515,7 @@ export class HumanPersona {
       // how he sees himself (his self-model: his belief, which can be off — unless he's noticed lately)
       const selfTopic = /(?<!\p{L})(gym|work ?out|training|entraîn\w*|muscl\w*)(?!\p{L})/iu.test(T.text) ? 'training' : /(?<!\p{L})(homework|devoirs?|assignments?|school|école|studying|étudier)(?!\p{L})/iu.test(T.text) ? 'school' : /(?<!\p{L})(sleep|slept|dormi|dormir|tired|fatigué|brûlé)(?!\p{L})/iu.test(T.text) ? 'sleep' : /(?<!\p{L})(phone|cell|screen ?time|tiktok|reels)(?!\p{L})/iu.test(T.text) ? 'phone' : null;
       if (selfTopic) put(2, this.life.self.note(selfTopic, T.lang, T.now));
+      if (this.life.egoOn()) { const eg = this.egoFor(T).note(domainOfText(T.text), T.lang, T.now); if (eg) put(2, eg); } // (track G: how he feels about himself there, derived from his self-concept)
       // his secrets: what he keeps to himself with this person (trust), what he already told them
       put(1, ...mind.disclosure(T.text, T.who || 'anon', rel.trust, T.lang));
       if (sit.plansToday.length && /\b(plans?|tonight|later|after|ce soir|tantôt|plus tard|après|wyd|doing|faire|fais)\b/i.test(T.text)) put(2, (fr ? 'Tes plans aujourd\'hui (tu l\'as dit à du monde) : ' : 'Your plans today (you told people): ') + sit.plansToday.join('; ') + '.');
@@ -607,6 +626,12 @@ export class HumanPersona {
     return s;
   }
 
+  /** (track G) his ego for this turn: a privileged conversation works on its own copy, thrown away with the conversation */
+  private egoFor(T: Turn): Ego {
+    if (!T.session) return this.life.ego;
+    const sd = T.session as typeof T.session & { ego?: EgoState }; if (!sd.ego) sd.ego = JSON.parse(JSON.stringify(this.life.ego.s)) as EgoState;
+    return new Ego(sd.ego);
+  }
   private save(T: Turn, st: EmotionalState, rel: Relationship): void {
     if (T.session) { T.session.emotions = st; this.relationships.put(rel, T.session.relationships); this.store.saveSession(T.session); return; }
     this.feelings.save(st); this.relationships.put(rel);
@@ -645,6 +670,7 @@ export class HumanPersona {
     if (!x) x = { self: fallbackClaims(mine).map((s) => ({ summary: s })), them: [] };
     let added = 0;
     for (const d of decide(x, { now: T.now, lang: T.lang, who: T.who, conversation: T.conversation || undefined, existing, theirs })) {
+      if (d.action === 'add' && d.memory && this.life.egoOn()) { const f = this.egoFor(T).encodingFactor(T.now); if (f < 1) { d.memory.importance = Math.round(d.memory.importance * f * 100) / 100; d.memory.tags = [...(d.memory.tags || []), 'self-protected']; } } // (track G: criticism he defended is encoded shallowly: kept, harder to recall)
       if (d.action === 'add' && d.memory) { this.store.add(d.memory, T.session); if (!T.session && d.memory.scope === 'self' && (d.memory.kind === 'plan' || d.memory.importance >= 0.35)) this.life.fromTalk(d.memory, T.now); for (const r of related.slice(0, 2)) if (r.people.some((p) => d.memory!.people.includes(p))) this.store.link(d.memory.id, r.id, T.session); added++; }
       else if (d.action === 'update' && d.memory && d.target) { this.store.supersede(d.target, d.memory, T.session); added++; }
       else if (d.action === 'same' && d.target) { const m = this.store.get(d.target, T.session); if (m) this.store.touch(d.target, { recalls: m.recalls + 1, vividness: Math.min(1, m.vividness + 0.05) }, T.session); }

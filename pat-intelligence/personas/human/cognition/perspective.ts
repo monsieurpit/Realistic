@@ -79,7 +79,7 @@ export function frameOf(s: EmotionalState): Frame {
 const EMO_WORD: Partial<Record<Emotion, string>> = {
   happiness: 'in a good mood', sadness: 'down', excitement: 'hyped', anger: 'angry', irritation: 'irritated', frustration: 'frustrated', curiosity: 'curious', confusion: 'confused',
   surprise: 'surprised', fear: 'scared', anxiety: 'anxious', embarrassment: 'embarrassed', confidence: 'sure of himself', boredom: 'bored', loneliness: 'a bit lonely', affection: 'fond of them',
-  jealousy: 'jealous', nostalgia: 'nostalgic', disappointment: 'disappointed', relief: 'relieved', motivation: 'motivated', amusement: 'amused', pride: 'proud', guilt: 'guilty',
+  jealousy: 'jealous', nostalgia: 'nostalgic', disappointment: 'disappointed', relief: 'relieved', motivation: 'motivated', amusement: 'amused', pride: 'proud', guilt: 'guilty', shame: 'ashamed',
   gratitude: 'grateful', hope: 'hopeful', shock: 'in shock', disbelief: 'in disbelief', uncertainty: 'unsure of what\'s real', fatigue: 'tired'
 };
 const level = (v: number): string => (v > 0.75 ? 'really ' : v > 0.5 ? '' : v > 0.3 ? 'a bit ' : 'slightly ');

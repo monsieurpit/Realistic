@@ -18,6 +18,8 @@ export interface AppraisalContext {
   /** −1 … 1: how things are with this person */
   tension: number;
   hour: number;
+  /** (track G) his perceived competence in a domain, from his self-concept (null: use the profile's) */
+  perceived?: (domain: string) => number | null;
 }
 
 const has = (re: RegExp, t: string): boolean => re.test(t);
@@ -80,8 +82,9 @@ export function appraise(text: string, cx: AppraisalContext): Appraisal {
   const dom = DOMAINS.filter((x) => x.keys.test(raw)).sort((a, b) => a.competence - b.competence)[0];
   const question = /\?\s*$|^(what|who|why|how|when|where|which|is|are|can|could|explain|calculate|solve|c'est quoi|qu'est-ce|pourquoi|comment|combien|calcule|explique)\b/i.test(raw.trim());
   if (dom && question) {
-    if (dom.competence < 0.4) add({ anxiety: 0.08, confidence: -0.1, amusement: 0.06, uncertainty: 0.08 }, 'it\'s a question about ' + dom.label + ', which is not his thing', 'hard:' + dom.id);
-    else if (dom.competence > 0.75) add({ confidence: 0.1, excitement: 0.05, pride: 0.04 }, 'it\'s a question about ' + dom.label + ', which he knows', 'strong:' + dom.id);
+    const comp = (cx.perceived && cx.perceived(dom.id)) ?? dom.competence; // (what he THINKS he can do decides how the question lands)
+    if (comp < 0.4) add({ anxiety: 0.08, confidence: -0.1, amusement: 0.06, uncertainty: 0.08 }, 'it\'s a question about ' + dom.label + ', which is not his thing', 'hard:' + dom.id);
+    else if (comp > 0.7) add({ confidence: 0.1, excitement: 0.05, pride: 0.04 }, 'it\'s a question about ' + dom.label + ', which he knows', 'strong:' + dom.id);
   }
   if (/(\d[\d.,]*\s*[-+*/×÷^x]\s*){2,}\d|\b(integral|derivative|dérivée|intégrale|solve for|résous|equation|équation)\b/i.test(raw)) add({ anxiety: 0.06, amusement: 0.06 }, 'there\'s real math in it', 'math');
 

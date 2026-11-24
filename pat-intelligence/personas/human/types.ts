@@ -5,7 +5,7 @@
 export const EMOTIONS = [
   'happiness', 'sadness', 'excitement', 'anger', 'irritation', 'frustration', 'curiosity', 'confusion', 'surprise', 'fear',
   'anxiety', 'embarrassment', 'confidence', 'boredom', 'loneliness', 'affection', 'jealousy', 'nostalgia', 'disappointment',
-  'relief', 'motivation', 'amusement', 'pride', 'guilt', 'gratitude', 'hope', 'shock', 'disbelief', 'uncertainty', 'fatigue'
+  'relief', 'motivation', 'amusement', 'pride', 'guilt', 'shame', 'gratitude', 'hope', 'shock', 'disbelief', 'uncertainty', 'fatigue'
 ] as const;
 export type Emotion = (typeof EMOTIONS)[number];
 export type EmotionVector = Record<Emotion, number>;

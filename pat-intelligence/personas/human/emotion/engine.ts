@@ -22,7 +22,7 @@ export const HALF_LIFE_MIN: Record<Emotion, number> = {
   surprise: 6, shock: 90, amusement: 12, confusion: 15, irritation: 40, anger: 90, frustration: 60, excitement: 70,
   embarrassment: 45, fear: 60, anxiety: 180, curiosity: 40, boredom: 25, relief: 60, happiness: 150, sadness: 360,
   disappointment: 300, loneliness: 480, affection: 1440, jealousy: 240, nostalgia: 120, motivation: 200, confidence: 600,
-  pride: 240, guilt: 600, gratitude: 300, hope: 600, disbelief: 120, uncertainty: 720, fatigue: 240
+  pride: 240, guilt: 600, shame: 420, gratitude: 300, hope: 600, disbelief: 120, uncertainty: 720, fatigue: 240
 };
 
 /** how one feeling pushes others, per unit of its excess over baseline, per step (small: they add up over messages) */
@@ -46,6 +46,8 @@ const INFLUENCE: Partial<Record<Emotion, EmotionDelta>> = {
   pride: { confidence: 0.07, happiness: 0.03 },
   hope: { anxiety: -0.04, motivation: 0.04 },
   guilt: { happiness: -0.04, anxiety: 0.03 },
+  // (the ego system: shame is about the whole self, guilt about one thing done; shame pulls toward hiding, not repair)
+  shame: { confidence: -0.1, sadness: 0.04, motivation: -0.04, loneliness: 0.03, embarrassment: 0.03 },
   jealousy: { irritation: 0.05, sadness: 0.03, confidence: -0.03 },
   disappointment: { sadness: 0.06, motivation: -0.05, hope: -0.04 },
   shock: { confusion: 0.08, disbelief: 0.06, fear: 0.04, uncertainty: 0.06 },
@@ -60,12 +62,12 @@ export const VALENCE: Partial<Record<Emotion, number>> = {
   happiness: 1, excitement: 0.8, amusement: 0.8, affection: 0.7, relief: 0.6, pride: 0.7, gratitude: 0.7, hope: 0.6, curiosity: 0.3,
   confidence: 0.4, motivation: 0.3, nostalgia: 0.1,
   sadness: -1, anger: -0.8, irritation: -0.5, frustration: -0.6, fear: -0.8, anxiety: -0.7, embarrassment: -0.5, boredom: -0.3,
-  loneliness: -0.7, jealousy: -0.6, disappointment: -0.7, guilt: -0.6, shock: -0.6, disbelief: -0.3, uncertainty: -0.4, confusion: -0.2, fatigue: -0.2, surprise: 0
+  loneliness: -0.7, jealousy: -0.6, disappointment: -0.7, guilt: -0.6, shame: -0.8, shock: -0.6, disbelief: -0.3, uncertainty: -0.4, confusion: -0.2, fatigue: -0.2, surprise: 0
 };
 const AROUSAL: Partial<Record<Emotion, number>> = {
   excitement: 1, anger: 0.9, fear: 0.9, shock: 1, surprise: 0.8, amusement: 0.6, irritation: 0.6, frustration: 0.6, anxiety: 0.7,
   embarrassment: 0.6, jealousy: 0.6, curiosity: 0.4, happiness: 0.4, disbelief: 0.6, confusion: 0.3, pride: 0.4, motivation: 0.5, hope: 0.3,
-  sadness: -0.4, boredom: -0.5, fatigue: -0.8, loneliness: -0.3, nostalgia: -0.2, relief: -0.2, affection: 0, gratitude: 0, guilt: 0.1,
+  sadness: -0.4, boredom: -0.5, fatigue: -0.8, loneliness: -0.3, nostalgia: -0.2, relief: -0.2, affection: 0, gratitude: 0, guilt: 0.1, shame: -0.1,
   disappointment: -0.2, uncertainty: 0.2, confidence: 0.2
 };
 

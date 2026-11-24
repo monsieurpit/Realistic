@@ -23,6 +23,7 @@ import type { FeelingsStore } from '../../emotion/state.ts';
 import type { MemoryStore } from '../../memory/store.ts';
 import type { Mind, Domain } from '../../life/mind.ts';
 import type { SelfModel } from '../self.ts';
+import type { Ego } from '../ego.ts';
 import type { EmotionDelta } from '../../types.ts';
 import { PROCESSORS, HOME, type Ctx, type Processor } from './processors.ts';
 import type { Content, CoreMode, CoreState, CycleTrace, IterationTrace, Reaction, Snapshot, Topic } from './types.ts';
@@ -34,7 +35,7 @@ const r2 = (n: number): number => Math.round(n * 100) / 100;
 
 export function newCore(): CoreState { return { v: 1, bias: {}, pending: [], plan: {}, readings: {}, lastCycleAt: null, cycles: 0, seq: 0 }; }
 
-export interface CoreDeps { /** (10.4) how often his readings of people turned out right (null: too few checked) */ accuracy?: () => number | null; feelings: FeelingsStore; store: MemoryStore; mind: () => Mind; self?: () => SelfModel | null; trace?: (t: CycleTrace) => void; mode?: CoreMode; /** (experiments, ablation) processors switched off */ disabled?: string[] }
+export interface CoreDeps { /** (10.4) how often his readings of people turned out right (null: too few checked) */ accuracy?: () => number | null; feelings: FeelingsStore; store: MemoryStore; mind: () => Mind; self?: () => SelfModel | null; /** (track G) his ego and self-concept */ ego?: () => Ego | null; trace?: (t: CycleTrace) => void; mode?: CoreMode; /** (experiments, ablation) processors switched off */ disabled?: string[] }
 
 export class Core {
   s: CoreState;
@@ -142,7 +143,8 @@ export class Core {
     if (r.delay) { this.s.delayed = { ...(this.s.delayed || {}), [r.delay.topic]: new Date(now.getTime() + r.delay.hours * 3600e3).toISOString() }; d += 0.02; }
     if (r.readingConfidence) { const rd = this.s.readings[r.readingConfidence.ref]; if (rd) { const o = rd.confidence; rd.confidence = r2(clamp(o + r.readingConfidence.by, 0.1, 0.95)); d += Math.abs(rd.confidence - o); } }
     if (r.thought) { mind.think(r.thought.key, r.thought.text, r.thought.textFr, r.thought.salience, now); d += 0.01; }
-    if (r.insight && this.deps.self) { const sm = this.deps.self(); const got = sm && sm.insight(r.insight as never, now); if (got) { d += Math.abs(got.before - got.after); if (!flags.includes('insight:' + r.insight)) flags.push('insight:' + r.insight); } }
+    if (r.insight && r.insight.startsWith('ego:')) { const eg = this.deps.ego ? this.deps.ego() : null; const got = eg && eg.insight(r.insight, now); if (got) { d += Math.abs(got.before - got.after); if (!flags.includes('insight:' + r.insight)) flags.push('insight:' + r.insight); } }
+    else if (r.insight && this.deps.self) { const sm = this.deps.self(); const got = sm && sm.insight(r.insight as never, now); if (got) { d += Math.abs(got.before - got.after); if (!flags.includes('insight:' + r.insight)) flags.push('insight:' + r.insight); } }
     if (fresh && r.candidates) fresh.push(...r.candidates);
     return d;
   }
