@@ -393,7 +393,9 @@ export class Life {
   clockMode(): 'scenes' | 'events' { return this.deps.clock || 'events'; }
   /** (E2) the clock's state for the scheduler */
   private clockState(): Parameters<typeof nextPoint>[1] {
-    return { activity: this.s.activity, since: this.s.since, expectedEnd: this.s.expectedEnd || null, needs: this.s.needs, asleep: this.s.activity === 'sleep', pending: this.s.pending || [], plans: this.commitments.open().filter((c) => c.activity && c.minute !== null).map((c) => ({ date: c.date, minute: c.minute, text: c.text })), energy: this.s.needs.energy, nightDone: this.s.nightDone || null, ready: (at) => this.options(at).some((o) => o.act.tags.includes('obligation')) };
+    // (an activity begun before the event clock, or without an end: it gets its length from when it started)
+    const end = this.s.expectedEnd || (this.s.activity !== 'sleep' ? new Date(Date.parse(this.s.since) + lengthOf(this.s.activity, new Date(this.s.since), { boredom: 0, fatigue: 0 }) * 60000).toISOString() : null);
+    return { activity: this.s.activity, since: this.s.since, expectedEnd: end, needs: this.s.needs, asleep: this.s.activity === 'sleep', pending: this.s.pending || [], plans: this.commitments.open().filter((c) => c.activity && c.minute !== null).map((c) => ({ date: c.date, minute: c.minute, text: c.text })), energy: this.s.needs.energy, nightDone: this.s.nightDone || null, ready: (at) => this.options(at).some((o) => o.act.tags.includes('obligation')) };
   }
   /** (E2) is a decision point due (and is it happening now, or a missed one the rules catch up on)? The server asks */
   due(now = new Date()): { due: boolean; live: boolean } {

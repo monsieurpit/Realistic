@@ -62,3 +62,11 @@ test('E2: the old scene clock still runs (for comparisons), and both clocks give
   assert.ok(a.cost.decisionsPerDay > b.cost.decisionsPerDay, 'fewer decision points');
   assert.ok(jsd(a.time.share, b.time.share) < 0.2, 'similar time use: ' + jsd(a.time.share, b.time.share));
 });
+
+test('E2: an activity begun before the event clock (no end recorded) still ends: his next moment comes from when it started', async () => {
+  const life = await newLife();
+  try {
+    life.state.activity = 'text_friends'; life.state.since = '2026-11-24T17:30:00Z'; life.state.lastSceneAt = '2026-11-24T17:30:00Z'; life.state.expectedEnd = undefined; life.state.next = undefined;
+    assert.strictEqual(life.due(new Date('2026-11-24T18:15:00Z')).due, true, 'texting friends doesn\'t last three hours');
+  } finally { life.close(); }
+});
