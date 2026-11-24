@@ -1,9 +1,10 @@
 /* LIFE (PatOS 4.5, beta): watch Félix live. Félix is Pat Intelligence's human persona; between conversations his life goes
-   on, simulated on PatOS's Mac (pat-intelligence/personas/human/life): a scene every 45 minutes (once an hour at night),
+   on, simulated on PatOS's Mac (pat-intelligence/personas/human/life): he decides at the moments that matter (E2),
    a world that decides what's possible and what happens, needs and emotions kept as numbers by fixed rules, and the model
    choosing, in character, among what the world allows. This app only watches: it never makes him do anything.
    For the PatOS system account only (pat-relay.js checks it: /api/pat/life). Opened from Settings › Pat Intelligence.
-   It asks for fresh data every minute while its window is open, and stops when it closes. */
+   While its window is open it listens to his life live (E2: each decision point, streamed by the relay) and falls back
+   to asking every minute; it stops when it closes. */
 (function () {
   'use strict';
   const { h } = PatOS;
@@ -181,8 +182,21 @@
         computer(d) { const x = d.computer; if (!x) return message(L('Not part of his life yet.', 'Pas encore dans sa vie.')); main.appendChild(h('div', { class: 'lf-grid' }, card(L('Projects', 'Projets'), ...(x.projects || []).map((p) => row(p.name, Math.round(p.progress * 100) + '% · ' + (p.lastChange || '')))), card(L('Files', 'Fichiers'), ...(x.files || []).slice(0, 20).map((f) => row(f.size + ' B', f.path))), card(L('Recent', 'Récent'), ...(x.log || []).slice(0, 12).map((l) => row(t(l.at), tr(l.text)))))); },
         creator(d) { const c = d.creator || {}; main.appendChild(h('div', { class: 'lf-grid' }, card(L('Refused by the world (and why)', 'Refusé par le monde (pis pourquoi)'), ...((c.rejections || []).length ? c.rejections.slice(0, 15).map((x) => row(t(x.at), x.entity + ': ' + (x.reasons || []).join('; '))) : [h('p', { class: 'lf-meta' }, '—')])), card(L('World Persona', 'Persona du monde'), ...((c.persona || []).length ? c.persona.map((x) => row(t(x.at), (x.ok ? '' : '✗ ') + x.accepted + '/' + x.proposed + L(' accepted · ', ' acceptés · ') + Math.round(x.ms / 1000) + ' s')) : [h('p', { class: 'lf-meta' }, L('No call yet (rules only so far).', 'Aucun appel encore (règles seulement).'))])), card(L('Counts', 'Comptes'), ...Object.entries(c.worldCounts || {}).map(([k, v]) => row(k, String(v)))), ...(c.welfare ? [card(L('Welfare policy', 'Politique de bien-être'), h('p', { class: 'lf-meta' }, c.welfare.flagged ? L('Sustained distress flagged since ', 'Détresse prolongée signalée depuis ') + t(c.welfare.flagged) : L('No sustained distress.', 'Pas de détresse prolongée.')), ...(c.welfare.log || []).slice(0, 10).map((x) => row(t(x.at) + ' · ' + x.kind, x.detail)))] : []))); }
       };
-      load(); timer = setInterval(() => { if (tab !== 'timeline' || !day || day === (new Date().toISOString().slice(0, 10))) load(); }, 60000);
-      win.on('closed', () => clearInterval(timer));
+      // (E2) live: the relay streams each decision point of his life while this window is open; without it, every minute
+      let live = null, liveOn = false; const fresh = () => { if (tab !== 'timeline' || !day || day === (new Date().toISOString().slice(0, 10))) load(); };
+      async function listen() {
+        if (!win.el.isConnected || !(PatOS.account && PatOS.account.signedIn && PatOS.account.signedIn())) return;
+        try {
+          const F = await PatOS.account.cloud(); const token = await F.currentToken(); live = new AbortController();
+          const r = await fetch('/api/pat/life/stream', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', signal: live.signal });
+          if (!r.ok || !r.body) throw new Error('no stream');
+          liveOn = true; const rd = r.body.getReader(); const dec = new TextDecoder(); let buf = ''; let first = true;
+          for (;;) { const { value, done } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true }); let i; while ((i = buf.indexOf('\n\n')) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 2); if (line.startsWith('data: ')) { if (first) first = false; else fresh(); } } }
+        } catch (e) { /* closed, or not available: the minute poll carries on */ }
+        liveOn = false; if (win.el.isConnected) setTimeout(listen, 5000);
+      }
+      load(); listen(); timer = setInterval(() => { if (!liveOn) fresh(); }, 60000);
+      win.on('closed', () => { clearInterval(timer); if (live) live.abort(); });
     }
   });
 })();

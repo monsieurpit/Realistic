@@ -16,7 +16,7 @@ import { createRequire } from 'node:module';
 import { ensureDir } from '../persistence.ts';
 
 export interface LifeEvent { id?: number; at: string; scene: string; kind: string; place: string; activity: string; text: string; data?: Record<string, unknown> }
-export interface LifeAction { id?: number; at: string; scene: string; options: Array<{ id: string; score: number; why?: string[] }>; chosen: string; by: 'model' | 'rules'; thought: string; valid: boolean; note: string }
+export interface LifeAction { id?: number; at: string; scene: string; options: Array<{ id: string; score: number; why?: string[]; travel?: number }>; chosen: string; by: 'model' | 'rules'; thought: string; valid: boolean; note: string }
 
 export interface Experience {
   id: string; at: string;

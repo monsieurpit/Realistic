@@ -300,3 +300,30 @@ like human dreaming.** Results as of November 24, 2026.
 - **The model writes only the original dream's telling,** for research. His recollection is built from what he can
   reach.
 - **One person:** Félix is an "average recaller", and inter-individual differences are a single trait.
+
+## 13. The event clock changed his nights (E2, beta 16)
+
+- **What changed:**
+  - **On the 45-minute scene clock,** his nights were broken by an artifact: the clock kept re-deciding while he slept.
+    He often went to bed at 23:00, was up scrolling at 23:45, then back to sleep, or he woke at the grid's 6:30.
+  - **The event clock gives him whole nights:** about 23:15 to 7:15 on weekdays (his profile's 7:20), later on weekends.
+  - **So:** part of the earlier validation (§9) rested on artificially broken nights.
+- **Same benchmarks, 4 simulated months:**
+
+| | B1 | B2 | B3 (calibration) | B4 | B5 | B6 |
+|---|---|---|---|---|---|---|
+| Scene clock, recall 0.6 (as validated before) | 0.91 ✓ | 0.20 ✗ | 0.27 ✓ | 3.2 ✓ | 0.20 ✓ | 0.66 ✓ |
+| Event clock, recall 0.6 | 0.91 ✓ | 0.20 ✗ | **0.17 ✗** | 3.9 ✓ | 0.20 ✓ | 0.49 ✗ |
+| Event clock, recall **0.55** (adopted) | 0.83 ✓ | 0.15 ✗ | 0.26 ✓ | 3.5 ✓ | 0.60 ✗ | 0.50 ✗ |
+
+- **The recalibration:** `RECALL_PARAMS.recaller` went from 0.6 to 0.55, set on B3 (a calibration target), as the
+  protocol allows.
+  - I tried 0.5 first. It met B3 but broke Experiment Q: he realized a dream wasn't real by reflection no slower than
+    by checking his phone.
+  - 0.55 meets B1 and B3 and keeps R, Q, Z, X and T supported.
+- **Held-out:** 1 of 4 now pass (B4).
+  - B5, nightmare months, is coarse over 4 months (steps of 0.25).
+  - None of these is a clean test any more: they were seen while choosing between 0.5 and 0.55.
+- **Honestly:** the dream system's agreement with human data is weaker on whole nights than it looked on broken ones.
+  E3 (sleep from homeostatic pressure plus circadian rhythm) will change his nights again. The dream validation should
+  be redone then, with new held-out targets.

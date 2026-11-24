@@ -194,7 +194,7 @@ test('(4.5) Project LIFE: only the PatOS system account can see Félix\'s life; 
     const next = agentNext(); await new Promise((r) => setTimeout(r, 30));
     const asking = life(token('patos-system'), '?view=timeline&day=2026-11-23');
     const job = await (await next).json();
-    assert.deepEqual(job.life, { view: 'timeline', day: '2026-11-23' }); assert.equal(job.life.run, undefined, 'the page can never make his life run');
+    assert.deepEqual(job.life, { view: 'timeline', day: '2026-11-23', lang: 'en' }); // (batch 7: the page's language, for the translated views) assert.equal(job.life.run, undefined, 'the page can never make his life run');
     await agentSend(job.id, [{ type: 'life', data: { scene: { live: true }, state: { doing: 'in class at Dawson' } } }, { type: 'done' }]);
     const r = await asking; assert.equal(r.status, 200);
     assert.equal((await r.json()).state.doing, 'in class at Dawson');
@@ -238,10 +238,27 @@ test('(research) typing to Félix: signed in only; only the event reaches the Ma
   const next = agentNext(); await new Promise((r) => setTimeout(r, 30));
   assert.equal((await typing(token('carol'), { text: 'secret draft' })).status, 202);
   const job = await (await next).json();
-  assert.deepEqual(job.felix, { typing: true }, 'the event only');
+  assert.deepEqual(Object.keys(job.felix).sort(), ['state', 'typing'], 'the event only (batch 10: started or stopped), never text'); assert.strictEqual(job.felix.typing, true);
   assert.ok(!JSON.stringify(job).includes('secret draft'), 'never the text');
   assert.ok(job.ctx.who && job.ctx.who !== 'carol', 'an id of the account, not its uid');
   assert.equal((await (await typing(token('carol'))).json()).skipped, true, 'again within 15 s: skipped');
   relay._sysUid = async () => 'patos-system';
   try { assert.equal((await fetch(base + '/api/pat/life?view=research', { headers: { Authorization: 'Bearer ' + token('mallory') } })).status, 403); } finally { relay._sysUid = null; }
+});
+
+test('(E2) LIFE live: the Mac sends each change of his life; only the PatOS system account can listen, and gets it at once', async () => {
+  relay._sysUid = async () => 'patos-system';
+  try {
+    const listen = (tok) => fetch(base + '/api/pat/life/stream', { headers: { Authorization: 'Bearer ' + tok } });
+    assert.equal((await listen('forged')).status, 401);
+    assert.equal((await listen(token('mallory'))).status, 403, 'another account: refused');
+    assert.equal((await fetch(base + '/api/pat/agent/life', { method: 'POST', headers: { Authorization: 'Bearer wrong-key-wrong-key-wrong-key', 'Content-Type': 'application/json' }, body: '{}' })).status, 401, 'only the Mac sends');
+    const r = await listen(token('patos-system')); assert.equal(r.status, 200); const rd = r.body.getReader(); const dec = new TextDecoder();
+    const sent = await fetch(base + '/api/pat/agent/life', { method: 'POST', headers: { Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ at: '2026-12-01T15:00:00Z', activity: 'classes', doing: 'in class at Dawson', place: 'dawson', until: '2026-12-01T15:30:00Z', next: { at: '2026-12-01T15:30:00Z', cause: 'end' }, extra: 'x'.repeat(10) }) });
+    assert.equal((await sent.json()).listeners, 1);
+    let buf = ''; while (!buf.includes('data: ')) { const { value } = await rd.read(); buf += dec.decode(value); }
+    const got = JSON.parse(buf.slice(buf.indexOf('data: ') + 6, buf.indexOf('\n\n', buf.indexOf('data: '))));
+    assert.equal(got.activity, 'classes'); assert.equal(got.next.cause, 'end'); assert.ok(!('extra' in got), 'only the fields it knows');
+    await rd.cancel();
+  } finally { relay._sysUid = null; relay._reset(); }
 });

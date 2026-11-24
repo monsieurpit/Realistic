@@ -68,6 +68,7 @@ import type { Experience } from './db.ts';
 export const ANTICIPATION_MIN = 3;
 import type { Content, CoreMode, CoreState, CycleTrace } from '../cognition/core/types.ts';
 import { lastScene, nextScene, scenesBetween, sceneNow, type Scene } from './schedule.ts';
+import { nextPoint, sceneAt, lengthOf, type Point, type PointCause } from './clock.ts';
 import { ACTIVITIES, BEATS, BREAKS, DRIFT, INCIDENTS, NEEDS, PLACES, START_GOALS, START_OBJECTS, activity, chores, place, travelMinutes, type Activity, type Goal, type Needs } from './world.ts';
 
 type LifeCF = CounterfactualsState & { queue?: Array<{ id: string; about: string; at: string; felt?: number }> };
@@ -79,6 +80,8 @@ export interface LifeState {
   lived: Record<string, string>;
   /** (research) when he last felt each body signal (perception: once in a while, not every scene) */
   body?: Record<string, string>;
+  /** (E2) when the activity he's doing should end; the next decision point and why; things that reached him; the night done */
+  expectedEnd?: string | null; next?: { at: string; cause: PointCause; detail?: string } | null; pending?: Array<{ at: string; cause: PointCause; detail?: string }>; nightDone?: string | null;
   /** (beta 9) his usual night's sleep, hours (a running average: a short night is short for HIM) */
   sleepAvg?: number;
   /** (Phase 5) the last idle moment, and when each unresolved thing was last revisited */
@@ -95,7 +98,7 @@ export interface LifeState {
   talks?: Record<string, string>;
 }
 export interface Option { act: Activity; place: string; travel: number; score: number; why: string[] }
-interface Deps { /** (Félix plan 6.6) taking turns on the model with Félix (inference/turns.ts) */ turns?: { asWorld<T>(model: Model, fn: (signal?: AbortSignal) => Promise<T>, signal?: AbortSignal): Promise<T | null> }; /** (Félix plan 6.9) who moves the world: the World Persona (with the model; rules when it can't), rules only, or nothing */ worldMind?: 'persona' | 'rules' | 'off'; feelings: FeelingsStore; store: MemoryStore; chat: () => Model; weather: () => Weather | null; coreMode?: CoreMode; /** (experiments) false: gaps in his self-model never reach his workspace */ selfAware?: boolean; /** (experiments) false: he never updates his predictions */ learn?: boolean; /** (experiments, track G) false: no ego and self-concept system */ ego?: boolean; /** (experiments) processors of his core switched off */ disabled?: string[] }
+interface Deps { /** (Félix plan 6.6) taking turns on the model with Félix (inference/turns.ts) */ turns?: { asWorld<T>(model: Model, fn: (signal?: AbortSignal) => Promise<T>, signal?: AbortSignal): Promise<T | null> }; /** (Félix plan 6.9) who moves the world: the World Persona (with the model; rules when it can't), rules only, or nothing */ worldMind?: 'persona' | 'rules' | 'off'; feelings: FeelingsStore; store: MemoryStore; chat: () => Model; weather: () => Weather | null; coreMode?: CoreMode; /** (experiments) false: gaps in his self-model never reach his workspace */ selfAware?: boolean; /** (experiments) false: he never updates his predictions */ learn?: boolean; /** (experiments, track G) false: no ego and self-concept system */ ego?: boolean; /** (E2) when he decides: at the moments that matter (events, the default) or on the old 45-minute scene clock */ clock?: 'scenes' | 'events'; /** (experiments) processors of his core switched off */ disabled?: string[] }
 
 const clamp = (n: number): number => (n < 0 ? 0 : n > 1 ? 1 : n);
 const round = (n: number): number => Math.round(n * 100) / 100;
@@ -373,6 +376,7 @@ export class Life {
       for (const pl of plans) if (pl.activity === a.id && pl.date === L.date && !this.s.lived['plan:' + pl.text] && (pl.minute == null || Math.abs(pl.minute - min) <= 75)) { sc += pl.minute == null ? 1.2 : 2.6; why.push('he said he would'); }
       const mp = this.mind.pull(a.id, now, { boredom: e.boredom, fatigue: Math.max(e.fatigue, 1 - n.energy), anxiety: e.anxiety, sessions: this.predictor.expect('task:sessions', 1.5) }); sc += mp.score; if (mp.why) why.push(mp.why);
       const pb = this.core.planBias(a.id, now); if (pb) { sc += pb; if (pb > 0.15) why.push('on his mind'); }
+      if (this.clockMode() === 'events' && a.id === this.s.activity && a.id !== 'sleep' && this.s.expectedEnd && Date.parse(this.s.expectedEnd) > now.getTime() + 5 * 60000) { sc += 0.7; why.push('in the middle of it'); } // (E2: a person finishes what they started, unless something matters more)
       if (this.deps.ego !== false) { const ap = this.ego.approach(a.id, now); sc += ap.score; if (ap.why) why.push(ap.why); } // (track G: approach, self-protection, persistence)
       if (a.cost) sc -= cost / 40;
       // (Phase 4) what he expects: how long the trip takes, how good it'll feel (his learned models, not the world's numbers)
@@ -385,8 +389,23 @@ export class Life {
   }
 
   /* ---------- the whole cycle, for every scene since the last one ---------- */
+  /** (E2) which clock runs his life */
+  clockMode(): 'scenes' | 'events' { return this.deps.clock || 'events'; }
+  /** (E2) the clock's state for the scheduler */
+  private clockState(): Parameters<typeof nextPoint>[1] {
+    return { activity: this.s.activity, since: this.s.since, expectedEnd: this.s.expectedEnd || null, needs: this.s.needs, asleep: this.s.activity === 'sleep', pending: this.s.pending || [], plans: this.commitments.open().filter((c) => c.activity && c.minute !== null).map((c) => ({ date: c.date, minute: c.minute, text: c.text })), energy: this.s.needs.energy, nightDone: this.s.nightDone || null, ready: (at) => this.options(at).some((o) => o.act.tags.includes('obligation')) };
+  }
+  /** (E2) is a decision point due (and is it happening now, or a missed one the rules catch up on)? The server asks */
+  due(now = new Date()): { due: boolean; live: boolean } {
+    if (this.clockMode() === 'scenes') { const sc = lastScene(now); return { due: this.s.lastScene !== sc.key, live: !!sceneNow(now) }; }
+    const n = this.s.next ? new Date(this.s.next.at) : this.s.lastSceneAt ? nextPoint(new Date(this.s.lastSceneAt), this.clockState()).at : now;
+    return { due: n.getTime() <= now.getTime(), live: now.getTime() - n.getTime() < 15 * 60000 };
+  }
+  /** (E2) something reached him that he can look at now: a decision point right away */
+  arrive(now: Date, detail: string): void { const sit = this.situation(now); if (sit && sit.busy) return; this.s.pending = [...(this.s.pending || []).filter((p) => Date.parse(p.at) > now.getTime() - 3600e3), { at: now.toISOString(), cause: 'arrival' as PointCause, detail: detail.slice(0, 80) }].slice(-5); this.s.next = null; }
   async run(now = new Date(), useModel = true, yieldSignal?: AbortSignal): Promise<string> {
     this.yieldSignal = yieldSignal;
+    if (this.clockMode() === 'events') return this.runEvents(now, useModel);
     const from = this.s.lastSceneAt ? new Date(this.s.lastSceneAt) : new Date(now.getTime() - 3 * 3600e3);
     let todo = scenesBetween(from, now, 400);
     if (!todo.length) return 'no new scene';
@@ -400,8 +419,40 @@ export class Life {
     return last;
   }
 
+  /** (E2) live the decision points up to now, each at its moment */
+  private async runEvents(now: Date, useModel: boolean): Promise<string> {
+    let from = this.s.lastSceneAt ? new Date(this.s.lastSceneAt) : new Date(now.getTime() - 3 * 3600e3);
+    if (now.getTime() - from.getTime() > 2 * 864e5) { // (off for more than two days: time just passes, then he picks his life up again)
+      const at = new Date(now.getTime() - 3600e3); this.advance(at); this.db.event({ at: at.toISOString(), scene: sceneAt(at).key, kind: 'gap', place: this.s.place, activity: this.s.activity, text: 'A stretch of days went by the way they usually do' });
+      this.s.lastSceneAt = at.toISOString(); this.s.expectedEnd = null; this.s.pending = []; from = at;
+    }
+    let last = 'no decision point due'; let p: Point = this.s.next && Date.parse(this.s.next.at) > from.getTime() ? { at: new Date(this.s.next.at), cause: this.s.next.cause, detail: this.s.next.detail } : nextPoint(from, this.clockState());
+    for (let i = 0; i < 400 && p.at.getTime() <= now.getTime(); i++) {
+      this.point = p; this.s.pending = (this.s.pending || []).filter((x) => Date.parse(x.at) > p.at.getTime());
+      last = await this.scene(sceneAt(p.at, p.cause === 'night'), useModel && now.getTime() - p.at.getTime() < 15 * 60000);
+      p = nextPoint(p.at, this.clockState()); this.s.next = { at: p.at.toISOString(), cause: p.cause, detail: p.detail }; this.s.until = this.s.expectedEnd && this.s.activity !== 'sleep' ? this.s.expectedEnd : p.at.toISOString(); this.save();
+    }
+    this.point = null; return last;
+  }
+  /** (E2) the decision point being lived (null on the scene clock) */
+  private point: Point | null = null;
+  /** (E2) the activity that just ended its stretch: what that time did (practice, his project), by how long it really lasted */
+  private closeStretch(to: Date, ev: (k: string, t: string, d?: Record<string, unknown>) => number): void {
+    if (this.clockMode() !== 'events' || !this.s.lastSceneAt) return;
+    const h = Math.min(4, Math.max(0, (to.getTime() - Date.parse(this.s.lastSceneAt)) / 3600e3)); if (h < 0.1) return;
+    const a = activity(this.s.activity); if (a) this.work(a, new Date(this.s.lastSceneAt), h, sceneAt(new Date(this.s.lastSceneAt)).key, ev);
+  }
+  /** what an hour or so of an activity does: his project moves, his skills grow (by the hours it really took) */
+  private work(a: Activity, at: Date, hours: number, key: string, ev: (k: string, t: string, d?: Record<string, unknown>) => number): void {
+    void key;
+    if (a.id === 'project' || a.id === 'code') { const w = this.computer.session(a.id === 'project' ? 'gym-app' : 'biscuit-bot', at, { skill: this.skills.level('programming'), focus: this.mind.s.control, hours }); if (w && w.feature) { ev('computer', (a.id === 'project' ? 'The gym app: ' : 'Biscuit Bot: ') + 'got ' + w.feature + ' working (tests ' + w.tests.passing + '/' + w.tests.total + ')', { progress: w.progress }); const ok = w.tests.total ? w.tests.passing / w.tests.total : 1; this.egoEvent({ kind: 'outcome', domain: 'programming', valence: ok >= 0.6 ? 1 : -1, magnitude: ok >= 0.6 ? 0.35 : 0.25, cause: this.skills.level('programming') > 0.5 ? 'ability' : 'effort', text: 'Got ' + w.feature + ' working' + (ok >= 0.6 ? '' : ', but half the tests fail'), ref: 'computer:' + key }, at); } }
+    for (const g of this.skills.practise(a.id, hours, at, Math.max(0.4, this.mind.s.control))) { ev('skill', 'Getting better at ' + g.skill.replace('_', ' ') + ' (' + g.from.toFixed(2) + ' → ' + g.to.toFixed(2) + ')', g); const dom = SKILL_DOMAIN[g.skill]; if (dom) this.egoEvent({ kind: 'outcome', domain: dom, valence: 1, magnitude: 0.15, cause: 'effort', text: 'Getting better at ' + g.skill.replace('_', ' ') }, at); } // (8.3; track G: noticing he's improving)
+  }
+
   private async scene(sc: Scene, useModel: boolean): Promise<string> {
-    const t = sc.start; this.advance(t);
+    const t = sc.start;
+    { const at0 = t.toISOString(); this.closeStretch(t, (kind, text, data) => this.db.event({ at: at0, scene: sc.key, kind, place: this.s.place, activity: this.s.activity, text, data })); }
+    this.advance(t);
     try { for (const c of this.world.tick(t, this.deps.weather())) transition({ at: t.toISOString(), subsystem: 'world', entity: c.entity, change: 'changed', cause: c.cause }); } catch (e) { log('world tick: ' + (e as Error).message); }
     const at = t.toISOString(); const ev = (kind: string, text: string, data?: Record<string, unknown>): number => this.db.event({ at, scene: sc.key, kind, place: this.s.place, activity: this.s.activity, text, data });
     ev('scene', (sc.night ? 'Night scene ' : 'Scene ') + sc.key.slice(11), { needs: this.s.needs, by: useModel ? 'model' : 'rules' });
@@ -445,7 +496,9 @@ export class Life {
         ev('narrative', c.text, { week: wk });
       } }
     const e = this.deps.feelings.state.emotions; const r = dice(sc.key + ':night');
-    const wake = clamp(0.06 + e.anxiety * 0.35 + (1 - this.s.needs.hunger) * 0.08 + e.excitement * 0.1);
+    const w1 = clamp(0.06 + e.anxiety * 0.35 + (1 - this.s.needs.hunger) * 0.08 + e.excitement * 0.1);
+    const wake = this.point ? 1 - Math.pow(1 - w1, 4) : w1; // (E2: one night point stands for the four hourly scenes: the same chance of a moment awake in the night)
+    if (this.point) this.s.nightDone = local(sc.start).date;
     if (r < wake) {
       const text = ['Woke up for a minute, checked my phone, went back to sleep', 'Woke up thirsty, drank water in the dark kitchen, back to bed', 'Woke up from Biscuit snoring and couldn\'t fall back asleep right away'][Math.floor(dice(sc.key + ':w') * 3)];
       ev('awake', text); this.deps.feelings.save(impulse(this.deps.feelings.state, { fatigue: 0.04 }, { why: 'woke up in the night', now: sc.start, weight: 0.6 }));
@@ -499,7 +552,7 @@ export class Life {
         if (alt) { note = 'Jay said no (' + ans.why + '): ' + alt.act.id; chosen = alt; }
       } else { this.npcs.together('jay', sc.start, chosen.act.id); this.tellAbout(['jay'], sc.start); this.hearFrom(['jay'], sc.start, ev); for (const rd of this.readings.open('jay')) this.reveal(rd.id, sc.start, ev); }
     }
-    this.db.action({ at: sc.start.toISOString(), scene: sc.key, options: [...top, ...(top.includes(chosen) ? [] : [chosen])].map((o) => ({ id: o.act.id, score: o.score, why: o.why.slice(0, 4) })), chosen: chosen.act.id, by, thought, valid: !note.startsWith('refused') && !note.startsWith('the model gave'), note });
+    this.db.action({ at: sc.start.toISOString(), scene: sc.key, options: [...top, ...(top.includes(chosen) ? [] : [chosen])].map((o) => ({ id: o.act.id, score: o.score, why: o.why.slice(0, 4), travel: o.travel })), chosen: chosen.act.id, by, thought, valid: !note.startsWith('refused') && !note.startsWith('the model gave'), note });
     return this.execute(sc, chosen, thought, ev);
   }
 
@@ -560,9 +613,9 @@ export class Life {
       if (slept >= 3) this.wakeDreams(sc, new Date(this.s.since), before, ['get_ready', 'classes', 'shift'].includes(a.id), ev); // (after waking up near neutral: the dream's mood is on top)
     }
     // (batch 9) on his computer: a session on his project moves it (skill, focus); on his phone he sometimes reads the web
-    if (a.id === 'project' || a.id === 'code') { const w = this.computer.session(a.id === 'project' ? 'gym-app' : 'biscuit-bot', sc.start, { skill: this.skills.level('programming'), focus: this.mind.s.control, hours: 0.75 }); if (w && w.feature) { ev('computer', (a.id === 'project' ? 'The gym app: ' : 'Biscuit Bot: ') + 'got ' + w.feature + ' working (tests ' + w.tests.passing + '/' + w.tests.total + ')', { progress: w.progress }); const ok = w.tests.total ? w.tests.passing / w.tests.total : 1; this.egoEvent({ kind: 'outcome', domain: 'programming', valence: ok >= 0.6 ? 1 : -1, magnitude: ok >= 0.6 ? 0.35 : 0.25, cause: this.skills.level('programming') > 0.5 ? 'ability' : 'effort', text: (ok >= 0.6 ? 'Got ' : 'Got ') + w.feature + ' working' + (ok >= 0.6 ? '' : ', but half the tests fail'), ref: 'computer:' + sc.key }, sc.start); } }
+    if (this.clockMode() === 'scenes') this.work(a, sc.start, 0.75, sc.key, ev); // (the scene clock: 45 minutes each time; the event clock counts the real stretch when it ends)
     if (a.id === 'scroll' && dice(sc.key + ':browse') < 0.35) this.browse(sc, ev);
-    for (const g of this.skills.practise(a.id, 0.75, sc.start, Math.max(0.4, this.mind.s.control))) { ev('skill', 'Getting better at ' + g.skill.replace('_', ' ') + ' (' + g.from.toFixed(2) + ' → ' + g.to.toFixed(2) + ')', g); const dom = SKILL_DOMAIN[g.skill]; if (dom) this.egoEvent({ kind: 'outcome', domain: dom, valence: 1, magnitude: 0.15, cause: 'effort', text: 'Getting better at ' + g.skill.replace('_', ' ') }, sc.start); } // (8.3; track G: noticing he's improving)
+    if (this.clockMode() === 'events') { const e1 = this.deps.feelings.state.emotions; const ends = this.s.expectedEnd ? Date.parse(this.s.expectedEnd) : 0; if (a.id === 'sleep') this.s.expectedEnd = null; else if (!continuing || ends <= sc.start.getTime() + 60000) this.s.expectedEnd = new Date(sc.start.getTime() + (o.travel || 0) * 60000 + lengthOf(a.id, sc.start, { boredom: e1.boredom, fatigue: Math.max(e1.fatigue, 1 - this.s.needs.energy) }) * (continuing ? 0.5 : 1) * 60000).toISOString(); } // (E2: how long this stretch should last)
     if (!continuing) { const e0 = this.deps.feelings.state.emotions; this.strategies.start(sc.start, situationsOf({ anxiety: e0.anxiety, fatigue: Math.max(e0.fatigue, 1 - this.s.needs.energy), loneliness: e0.loneliness, boredom: e0.boredom }, local(sc.start).h), a.id, valenceOf(e0)); } // (10.5: how this choice goes is an episode)
     if (!continuing) { transition({ at: sc.start.toISOString(), subsystem: 'life', entity: 'person:felix', change: 'activity', from: { activity: this.s.activity, place: from.id }, to: { activity: a.id, place: to.id }, cause: thought ? 'his choice: ' + thought.slice(0, 120) : undefined, ref: 'event:scene-' + sc.key.replace(/[^0-9]/g, '') }); this.s.activity = a.id; this.s.since = sc.start.toISOString(); }
     this.s.recent = [...(this.s.recent || []), a.id].slice(-6);
@@ -622,7 +675,8 @@ export class Life {
       const off = i < travelBeats ? Math.round((i * travelMin * 60000) / Math.max(1, travelBeats)) : travelMin * 60000 + Math.round(((i - travelBeats) * 5 * 60000) / Math.max(1, picked.length - travelBeats));
       this.db.event({ at: new Date(sc.start.getTime() + off).toISOString(), scene: sc.key, kind: 'beat', place: this.s.place, activity: a.id, text: text.charAt(0).toUpperCase() + text.slice(1) });
     });
-    if (a.id === 'classes') for (const [b0, b1, kind] of BREAKS) if (kind === 'break' && b0 > min && b0 < min + 45) this.db.event({ at: new Date(sc.start.getTime() + (b0 - min) * 60000).toISOString(), scene: sc.key, kind: 'beat', place: this.s.place, activity: a.id, text: 'Break between classes (' + (b1 - b0) + ' min): the vending machine, his phone, a quick chat in the hallway' });
+    const seg = this.clockMode() === 'events' && this.s.expectedEnd ? Math.max(15, (Date.parse(this.s.expectedEnd) - sc.start.getTime()) / 60000) : 45; // (E2: the stretch's real length)
+    if (a.id === 'classes') for (const [b0, b1, kind] of BREAKS) if (kind === 'break' && b0 > min && b0 < min + seg) this.db.event({ at: new Date(sc.start.getTime() + (b0 - min) * 60000).toISOString(), scene: sc.key, kind: 'beat', place: this.s.place, activity: a.id, text: 'Break between classes (' + (b1 - b0) + ' min): the vending machine, his phone, a quick chat in the hallway' });
   }
   /** what's on his mind right now (seeded): Noémie most of all, a deadline, something that happened, a memory */
   private thought(sc: Scene, i: number): string {
@@ -798,6 +852,7 @@ export class Life {
       talks[k] = now.toISOString(); const ls = lastScene(now);
       this.db.event({ at: now.toISOString(), scene: ls.key, kind: 'talk', place: this.s.place, activity: this.s.activity, text: 'Texted with ' + (o.name || 'someone') + ' (while ' + ((activity(this.s.activity) || { doing: 'around' }).doing) + ')' });
       for (const [kk, v] of Object.entries(talks)) if (now.getTime() - Date.parse(v) > 2 * 864e5) delete talks[kk];
+      if (this.clockMode() === 'events') this.arrive(now, 'a message from ' + (o.name || 'someone')); // (E2: if he can look, it's a moment to decide: he may stay on his phone)
     }
     this.save();
   }
@@ -921,6 +976,12 @@ export class Life {
     for (const t of this.mind.s.tasks) if (!t.done && t.due >= L.date) this.commitments.add({ id: 'task:school-' + t.id.replace(/[^A-Za-z0-9_-]/g, '_'), kind: 'task', text: t.text, to: null, activity: t.activity, date: t.due, minute: 23 * 60 + 59, source: 'mind', ref: t.id, createdAt: now.toISOString() }, now);
   }
   /** (5.4) the commitments whose time passed: kept or not, with what that means (for him, and for the person) */
+  /** (E2) minutes he spent doing an activity in a window: each stretch lasts until the next decision */
+  private minutesDoing(id: string, from: Date, to: Date, now: Date): number {
+    const evs = this.db.events(new Date(from.getTime() - 12 * 3600e3).toISOString(), to.toISOString(), 2000).filter((e) => e.kind === 'activity' || e.kind === 'continue' || e.kind === 'sleep' || e.kind === 'stay');
+    let m = 0; for (let i = 0; i < evs.length; i++) { const e = evs[i]; const act = e.data && e.data.activity ? e.data.activity : e.activity; if (act !== id) continue; const a0 = Math.max(Date.parse(e.at), from.getTime()); const a1 = Math.min(evs[i + 1] ? Date.parse(evs[i + 1].at) : now.getTime(), to.getTime(), now.getTime()); if (a1 > a0) m += (a1 - a0) / 60000; }
+    return m;
+  }
   private reviewCommitments(sc: Scene, ev: (k: string, t: string, d?: Record<string, unknown>) => number): void {
     this.syncCommitments(sc.start);
     for (const c of this.commitments.overdue(sc.start)) {
@@ -928,8 +989,8 @@ export class Life {
       if (!c.activity) { this.commitments.resolve(c.id, 'lapsed', sc.start, 'nothing in his life to check it against'); continue; }
       if (c.durationMin && c.minute !== null) { // (something that lasts, like a shift: kept if he spent most of the window doing it)
         const start = new Date(Date.parse(c.date + 'T12:00:00Z') + (c.minute - 12 * 60) * 60000 - (local(new Date(c.date + 'T12:00:00Z')).h - 12) * 3600e3);
-        const evs = this.db.events(start.toISOString(), new Date(start.getTime() + c.durationMin * 60000).toISOString(), 200).filter((e) => (e.kind === 'activity' || e.kind === 'continue') && e.data && e.data.activity === c.activity);
-        if (evs.length * 45 >= c.durationMin * 0.6) { this.commitments.resolve(c.id, 'kept', sc.start, 'was there for it (' + evs.length + ' scenes)'); continue; }
+        const mins = this.minutesDoing(c.activity, start, new Date(start.getTime() + c.durationMin * 60000), sc.start); // (E2: the time he really spent, whatever the clock)
+        if (mins >= c.durationMin * 0.6) { this.commitments.resolve(c.id, 'kept', sc.start, 'was there for it (' + Math.round(mins) + ' min)'); continue; }
       }
       this.broken(sc, c, ev, 'the time came and went and he didn\'t do it');
     }
@@ -1144,7 +1205,7 @@ export class Life {
     const a = activity(this.s.activity);
     const base = {
       now: now.toISOString(), tz: TZ, today: L.date,
-      scene: { live: !!sn, current: sn ? sn.key : null, last: ls.key, next: nx.key, nextAt: nx.start.toISOString(), night: !!sn && sn.night },
+      scene: this.clockMode() === 'events' ? { live: false, current: null, last: this.s.lastScene, next: this.s.next ? sceneAt(new Date(this.s.next.at)).key : null, nextAt: this.s.next ? this.s.next.at : null, night: false, why: this.s.next ? this.s.next.cause : null, clock: 'events' } : { live: !!sn, current: sn ? sn.key : null, last: ls.key, next: nx.key, nextAt: nx.start.toISOString(), night: !!sn && sn.night },
       state: { place: this.s.place, placeName: (place(this.s.place) || { name: this.s.place }).name, activity: this.s.activity, doing: a ? a.doing : this.s.activity, since: this.s.since, until: this.s.until, needs: this.s.needs, money: this.s.money, laptop: this.laptopAt() },
       emotions: Object.fromEntries(Object.entries(named).map(([k, v]) => [k, round(v)])),
       allEmotions: Object.fromEntries(Object.entries(e).map(([k, v]) => [k, round(v as number)])) as Record<Emotion, number>,

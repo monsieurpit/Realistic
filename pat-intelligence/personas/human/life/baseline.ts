@@ -30,6 +30,8 @@ export interface BaselineReport {
   couplings: Array<{ date: string; sleep: number | null; valence: number; control: number; offTask: number | null }>;
   sleepCorrelations: { valence: number | null; control: number | null; offTask: number | null; n: number };
   cost: { decisionsPerDay: number; cyclesPerDay: number; msPerDay: number };
+  /** (E2) time use: share of his waking hours per activity, its entropy, and how long free-time stretches last */
+  time: { share: Record<string, number>; entropyBits: number; medianFreeStretchMin: number | null; distinctStretchLengths: number };
 }
 
 const TASK_TOPICS: Record<string, string[]> = { classes: ['school'], study: ['school'], project: ['school'], code: ['school', 'self'], shift: ['work'], workout: ['training', 'body'] };
@@ -37,6 +39,9 @@ const r2 = (n: number): number => Math.round(n * 100) / 100;
 const corr = (a: number[], b: number[]): number | null => { const n = a.length; if (n < 4) return null; const ma = a.reduce((x, y) => x + y, 0) / n, mb = b.reduce((x, y) => x + y, 0) / n; let s = 0, sa = 0, sb = 0; for (let i = 0; i < n; i++) { s += (a[i] - ma) * (b[i] - mb); sa += (a[i] - ma) ** 2; sb += (b[i] - mb) ** 2; } return sa && sb ? r2(s / Math.sqrt(sa * sb)) : null; };
 
 /** run `days` simulated days from `start` (rules only) on a temporary copy, and measure */
+/** Jensen–Shannon divergence (bits) between two time-use distributions */
+export function jsd(p: Record<string, number>, q: Record<string, number>): number { const ks = new Set([...Object.keys(p), ...Object.keys(q)]); let d = 0; for (const k of ks) { const a = p[k] || 0, b = q[k] || 0, m = (a + b) / 2; if (a > 0) d += 0.5 * a * Math.log2(a / m); if (b > 0) d += 0.5 * b * Math.log2(b / m); } return r2(d * 1000) / 1000; }
+
 export async function baseline(o: { days?: number; start?: string; clock?: 'scenes' | 'events' } = {}): Promise<BaselineReport> {
   const days = o.days ?? 14; const start = o.start ?? '2026-11-30T05:00:00Z';
   const { Life } = await import('./engine.ts'); const { FeelingsStore } = await import('../emotion/state.ts'); const { MemoryStore } = await import('../memory/store.ts');
@@ -90,15 +95,23 @@ export async function baseline(o: { days?: number; start?: string; clock?: 'scen
     for (const s of samples) { const x = offByDay.get(s.date); s.offTask = x && x.n ? r2(x.off / x.n) : null; }
     // latency: obligations (the first minute it could start vs when he got there), plans
     const obligations: BaselineReport['latency']['obligations'] = [];
+    // (lateness = when he gets there − when it really starts: the first class at 9:00; his shift at 17:30 on Wednesdays,
+    //  10:00 on Saturdays (identity/profile.ts); the window before includes the trip, so leaving early isn't late)
+    const REAL: Record<string, (wd: number) => number | null> = { classes: (wd) => (wd >= 1 && wd <= 5 ? 9 * 60 : null), shift: (wd) => (wd === 3 ? 17 * 60 + 30 : wd === 6 ? 10 * 60 : null) };
     for (const d of dayList) for (const id of ['classes', 'shift']) {
       const A = ACTIVITIES.find((x) => x.id === id)!; if (!A.when) continue;
-      const noon = new Date(d + 'T17:00:00Z'); const wd = local(noon).wd; let first: number | null = null;
-      for (let m = 5 * 60; m < 24 * 60; m += 5) if (A.when(wd, m, d)) { first = m; break; }
-      if (first === null) continue;
+      const wd = local(new Date(d + 'T17:00:00Z')).wd; const real = REAL[id](wd); if (real === null || !A.when(wd, real, d)) continue;
       const got = acts.find((a) => dayOf(a.at) === d && a.chosen === id); if (!got) continue;
-      const L = local(new Date(got.at)); obligations.push({ activity: id, date: d, lateMin: L.h * 60 + L.min - first });
+      const tr = ((got.options || []).find((x) => x.id === id) || { travel: 0 }).travel || 0; const L = local(new Date(got.at));
+      obligations.push({ activity: id, date: d, lateMin: Math.max(0, L.h * 60 + L.min + tr - real) });
     }
     const plans = life.commitments.s.items.filter((c) => c.minute !== null && c.activity).slice(0, 20).map((c) => { const done = acts.find((a) => a.chosen === c.activity && dayOf(a.at) === c.date); if (!done) return { text: c.text, lateMin: null }; const L = local(new Date(done.at)); return { text: c.text, lateMin: L.h * 60 + L.min - (c.minute as number) }; });
+    // (E2) time use: each choice lasts until the next one changes what he's doing
+    const tShare: Record<string, number> = {}; const stretches: number[] = []; let runStart: string | null = null;
+    for (let i = 0; i < acts.length; i++) { const a = acts[i]; const nx = acts[i + 1]; const end = nx ? Date.parse(nx.at) : s0 + days * 864e5; const m = (end - Date.parse(a.at)) / 60000; if (a.chosen !== 'sleep') tShare[a.chosen] = (tShare[a.chosen] || 0) + m;
+      if (!runStart) runStart = a.at; if (!nx || nx.chosen !== a.chosen) { const A = ACTIVITIES.find((x) => x.id === a.chosen); if (A && !A.tags.includes('obligation') && !A.tags.includes('sleep')) stretches.push(Math.round((end - Date.parse(runStart)) / 60000)); runStart = null; } }
+    const tTot = Object.values(tShare).reduce((x, y) => x + y, 0) || 1; let tH = 0; for (const k of Object.keys(tShare)) { tShare[k] = r2(tShare[k] / tTot * 1000) / 1000; if (tShare[k] > 0) tH -= tShare[k] * Math.log2(tShare[k]); }
+    stretches.sort((a, b) => a - b);
     const withSleep = samples.filter((s) => s.sleep !== null);
     return {
       clock: o.clock || 'default', days, start,
@@ -108,7 +121,8 @@ export async function baseline(o: { days?: number; start?: string; clock?: 'scen
       latency: { obligations, meanObligationMin: obligations.length ? r2(obligations.reduce((s, x) => s + x.lateMin, 0) / obligations.length) : null, plans },
       couplings: samples,
       sleepCorrelations: { valence: corr(withSleep.map((s) => s.sleep!), withSleep.map((s) => s.valence)), control: corr(withSleep.map((s) => s.sleep!), withSleep.map((s) => s.control)), offTask: corr(withSleep.filter((s) => s.offTask !== null).map((s) => s.sleep!), withSleep.filter((s) => s.offTask !== null).map((s) => s.offTask!)), n: withSleep.length },
-      cost: { decisionsPerDay: r2(acts.length / days), cyclesPerDay: r2(cycles.length / days), msPerDay: r2(ms / days) }
+      cost: { decisionsPerDay: r2(acts.length / days), cyclesPerDay: r2(cycles.length / days), msPerDay: r2(ms / days) },
+      time: { share: tShare, entropyBits: r2(tH), medianFreeStretchMin: stretches.length ? stretches[Math.floor(stretches.length / 2)] : null, distinctStretchLengths: new Set(stretches).size }
     };
   } finally { life.close(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* temp */ } }
 }

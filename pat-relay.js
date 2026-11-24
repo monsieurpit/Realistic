@@ -22,6 +22,13 @@
      GET  /api/pat/felix/status       Authorization: Bearer <Firebase ID token>     -> { unread, last, at } (no Mac needed)
      POST /api/pat/felix/typing       Authorization: Bearer <Firebase ID token>     -> 202 (research: someone's typing to Félix; the event only)
      POST /api/pat/agent/notify       Authorization: Bearer <PAT_AGENT_KEY>         body { items: [{ id, who, name, text, at }] }
+     POST /api/pat/agent/life         Authorization: Bearer <PAT_AGENT_KEY>         body { at, activity, doing, place, until, next } (E2)
+     GET  /api/pat/life/stream        Authorization: Bearer <Firebase ID token>     -> text/event-stream (E2: the PatOS system account only)
+
+   (E2) LIFE live: at each decision point of his life, the Mac sends what changed (what he's doing, where, until when,
+   and the next moment he'll decide, with why). Only the latest is kept, in memory. The LIFE app, while its window is
+   open, listens on /api/pat/life/stream (at most 4 listeners, each closed after 10 minutes; the app reconnects) and
+   reloads its view when something changes; if the stream can't be opened, it keeps asking every minute.
 
    (4.5) Félix as a contact. Each account has ONE conversation with Félix, kept on the Mac and shared by Pat (Félix Talk) and the
    Messages app: a chat message with ctx.thread = true is added to it, and GET /api/pat/felix reads it (the account's own
@@ -58,6 +65,8 @@ const ipOf = (req) => String(req.headers['x-forwarded-for'] || req.socket.remote
 const body = (req, max) => new Promise((ok, bad) => { let s = '', over = false; req.on('data', (d) => { if (over) return; s += d; if (s.length > max) { over = true; s = ''; } }); req.on('end', () => (over ? bad(Object.assign(new Error('Too big'), { status: 413 })) : ok(s))); req.on('error', bad); });
 
 /* ---------- state (memory only) ---------- */
+let lifeLast = null; let lifeSeq = 0; const lifeListeners = new Set(); // (E2: the latest change of his life, and the LIFE windows listening)
+function lifeSend(res, x) { try { res.write('data: ' + JSON.stringify(x) + '\n\n'); } catch (e) {} }
 let agentSeen = 0;                 // when the Mac last asked for work
 const waiting = [];                // the Mac's open "next" requests: [{ res, timer }]
 const queue = [];                  // jobs no Mac has taken yet
@@ -167,7 +176,7 @@ async function handle(req, res, url) {
     if (p === '/api/pat/status' && req.method === 'GET') return send(res, 200, { online: online() });
 
     /* ---------- the Mac ---------- */
-    if (p === '/api/pat/agent/next' || p === '/api/pat/agent/events' || p === '/api/pat/agent/notify') {
+    if (p === '/api/pat/agent/next' || p === '/api/pat/agent/events' || p === '/api/pat/agent/notify' || p === '/api/pat/agent/life') {
       if (!AGENT_KEY() || AGENT_KEY().length < 24) return send(res, 503, { error: 'PAT_AGENT_KEY is not set on this server (24 characters or more).' });
       if (!sameKey(bearer(req), AGENT_KEY())) return send(res, 401, { error: 'Wrong key' });
       agentSeen = Date.now();
@@ -176,6 +185,13 @@ async function handle(req, res, url) {
         const w = { res, timer: setTimeout(() => { const i = waiting.indexOf(w); if (i >= 0) waiting.splice(i, 1); if (!res.writableEnded) { res.writeHead(204); res.end(); } }, 25000) };
         waiting.push(w); req.on('close', () => { const i = waiting.indexOf(w); if (i >= 0) { waiting.splice(i, 1); clearTimeout(w.timer); } });
         return;
+      }
+      if (p === '/api/pat/agent/life' && req.method === 'POST') { // (E2) a decision point of his life: what changed
+        let j; try { j = JSON.parse(await body(req, 4000)); } catch (e) { return send(res, 400, { error: 'Bad request' }); }
+        const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : null);
+        lifeLast = { seq: ++lifeSeq, at: str(j.at, 40), activity: str(j.activity, 40), doing: str(j.doing, 200), place: str(j.place, 80), until: str(j.until, 40), next: j.next && typeof j.next === 'object' ? { at: str(j.next.at, 40), cause: str(j.next.cause, 20) } : null };
+        for (const l of lifeListeners) lifeSend(l, lifeLast);
+        return send(res, 200, { ok: true, listeners: lifeListeners.size });
       }
       if (p === '/api/pat/agent/notify' && req.method === 'POST') { // (4.5) Félix texted someone first
         let j; try { j = JSON.parse(await body(req, 60000)); } catch (e) { return send(res, 400, { error: 'Bad request' }); }
@@ -312,6 +328,22 @@ async function handle(req, res, url) {
       return;
     }
 
+    /* ---------- (E2) LIFE live: the changes of his life as they happen (the PatOS system account only) ---------- */
+    if (p === '/api/pat/life/stream' && req.method === 'GET') {
+      if (over('ip:' + ipOf(req), 30, 60000)) return send(res, 429, { error: 'busy' });
+      const token = bearer(req); let claims; try { claims = await admin.verifyIdToken(token); } catch (e) { return send(res, 401, { error: 'signin' }); }
+      let sys = ''; try { sys = await (module.exports._sysUid || admin.systemUid)(token); } catch (e) {}
+      if (!sys || sys !== claims.sub) return send(res, 403, { error: 'system' });
+      if (lifeListeners.size >= 4) return send(res, 429, { error: 'busy' });
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', Connection: 'keep-alive' });
+      res.write(': life\n\n'); if (lifeLast) lifeSend(res, lifeLast);
+      lifeListeners.add(res);
+      const ping = setInterval(() => { try { res.write(': ping\n\n'); } catch (e) {} }, 20000); ping.unref?.();
+      const stop = setTimeout(() => { try { res.end(); } catch (e) {} }, 10 * 60000); stop.unref?.();
+      req.on('close', () => { lifeListeners.delete(res); clearInterval(ping); clearTimeout(stop); });
+      return;
+    }
+
     /* ---------- (4.4) a page back online, for the rest of its answer ---------- */
     if (p === '/api/pat/resume' && req.method === 'GET') {
       if (over('ip:' + ipOf(req), 30, 60000)) return send(res, 429, { error: 'busy' });
@@ -331,4 +363,4 @@ async function handle(req, res, url) {
   } catch (e) { if (!res.headersSent) send(res, e.status || 500, { error: 'Server error' }); }
 }
 
-module.exports = { handle, whoOf, _fx: () => fx(), _sysUid: null, _state: () => ({ queue: queue.length, waiting: waiting.length, jobs: jobs.size, online: online() }), _reset: () => { felix = { who: {}, unread: {}, pushed: [] }; agentSeen = 0; queue.length = 0; waiting.length = 0; jobs.clear(); kept.clear(); hits.clear(); } };
+module.exports = { handle, whoOf, _fx: () => fx(), _sysUid: null, _state: () => ({ queue: queue.length, waiting: waiting.length, jobs: jobs.size, online: online() }), _reset: () => { lifeLast = null; for (const l of lifeListeners) { try { l.end(); } catch (e) {} } lifeListeners.clear(); felix = { who: {}, unread: {}, pushed: [] }; agentSeen = 0; queue.length = 0; waiting.length = 0; jobs.clear(); kept.clear(); hits.clear(); } };

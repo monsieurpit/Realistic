@@ -1,0 +1,104 @@
+/* E2: the event-driven clock of his life (FELIX-EMBODIMENT-RESEARCH.md §7.1; docs/FELIX-LIFE-EVENTS.md).
+
+   The scene clock decided every 45 minutes (hourly at night), whatever was happening: an activity lasted 45 minutes,
+   a shift could start 45 minutes late, and a quiet afternoon cost as much as a busy one. Here, he decides at the
+   moments that matter, like a person does:
+     end          the activity he's doing comes to its end (each has a length: a match lasts longer than breakfast)
+     obligation   a class or a shift can start (their windows already include the trip)
+     plan         a plan with a time comes due
+     threshold    a need crosses a line (hunger, energy, fun, people): computed ahead from how fast it's moving
+     late         the evening gets late (his sleep pressure rises): every 45 minutes after 22:30 while he's up
+     wake         asleep: one night point for what the night does (consolidation, waking up for a minute), then his
+                  morning (from his day's first obligation, or from how rested he is on a free day)
+     arrival      something reached him (a message he can look at)
+     heartbeat    at most 3 hours awake without a moment to take stock (the world still moves around him)
+   Between moments, nothing runs: his state is integrated over the gap when the next moment comes (needs, body,
+   feelings already move by elapsed time). Deterministic: the world's dice, keyed by time. */
+import { local } from '../memory/chronology.ts';
+import { dice } from '../cognition/core/dice.ts';
+import { ACTIVITIES, DRIFT, NEEDS, activity, type Needs } from './world.ts';
+import type { Scene } from './schedule.ts';
+
+export type PointCause = 'end' | 'obligation' | 'plan' | 'threshold' | 'late' | 'night' | 'wake' | 'arrival' | 'heartbeat';
+export interface Point { at: Date; cause: PointCause; detail?: string }
+
+/** how long each activity tends to last, in minutes [shortest, longest] (an obligation lasts its window) */
+export const DURATION: Record<string, [number, number]> = {
+  nap: [25, 60], get_ready: [15, 30], lunch_break: [30, 60], workout: [30, 60], noemie_show: [120, 180], breakfast: [15, 30], eat_home: [20, 40],
+  family_supper: [40, 75], poutine: [30, 60], coffee: [20, 45], dep_run: [10, 25], study: [40, 110], project: [50, 150], code: [40, 130], rocket_league: [45, 150],
+  youtube: [25, 100], netflix: [45, 120], walk_biscuit: [20, 40], park_walk: [30, 70], read: [25, 80], hang_jay: [90, 240], text_friends: [10, 40], scroll: [10, 45]
+};
+export const MIN_GAP = 15, HEARTBEAT = 180, THRESHOLD: Needs = { energy: 0.18, hunger: 0.3, social: 0.25, fun: 0.25 };
+
+/** a decision point as a scene (the processing unit the engine already has), at any minute */
+export function sceneAt(at: Date, night = false): Scene {
+  const L = local(at); const key = L.date + ' ' + String(L.h).padStart(2, '0') + ':' + String(L.min).padStart(2, '0');
+  return { key, date: L.date, minute: L.h * 60 + L.min, start: at, end: new Date(at.getTime() + 15 * 60000), night };
+}
+const minuteOf = (d: Date): { wd: number; m: number; date: string } => { const L = local(d); return { wd: L.wd, m: L.h * 60 + L.min, date: L.date }; };
+/** the first time from `from` (5-minute steps, up to `hours`) when `test` holds */
+function first(from: Date, hours: number, test: (wd: number, m: number, date: string) => boolean): Date | null {
+  const start = Math.ceil(from.getTime() / 300000) * 300000;
+  for (let t = start; t <= from.getTime() + hours * 3600e3; t += 300000) { const x = minuteOf(new Date(t)); if (test(x.wd, x.m, x.date)) return new Date(t); }
+  return null;
+}
+
+/** how long this stretch of the activity will last (deterministic; a bored or tired person stops sooner) */
+export function lengthOf(activityId: string, start: Date, o: { boredom: number; fatigue: number }): number {
+  const a = activity(activityId); const d = DURATION[activityId];
+  if (a && a.when && (a.tags.includes('obligation') || !d)) { const end = first(new Date(start.getTime() + 5 * 60000), 14, (wd, m, date) => !a.when!(wd, m, date)); return end ? Math.max(MIN_GAP, Math.round((end.getTime() - start.getTime()) / 60000)) : 60; }
+  if (!d) return 60;
+  const r = dice('len:' + activityId + ':' + start.toISOString().slice(0, 16));
+  const len = d[0] + r * (d[1] - d[0]);
+  return Math.max(MIN_GAP, Math.round(len * (1 - 0.3 * Math.max(0, Math.min(1, a && a.tags.includes('fun') ? o.boredom : o.fatigue * 0.5)))));
+}
+
+export interface ClockState {
+  /** (from LIFE) can he actually start an obligation at that moment (the place open, the trip possible)? */
+  ready?: (at: Date) => boolean;
+  activity: string; since: string; expectedEnd: string | null; needs: Needs; asleep: boolean; pending: Array<{ at: string; cause: PointCause; detail?: string }>; plans: Array<{ date: string; minute: number | null; text: string }>; energy: number; nightDone: string | null }
+
+/** the next moment worth deciding at, after `after` */
+/** the window opens with the trip included, but the obligation may start a little later (the shop opens at 10): the first moment LIFE says it can */
+function readyAt(w: Date | null, s: ClockState): Date | null { if (!w || !s.ready) return w; for (let t = w.getTime(); t <= w.getTime() + 2 * 3600e3; t += 300000) if (s.ready(new Date(t))) return new Date(t); return w; }
+export function nextPoint(after: Date, s: ClockState): Point {
+  const cands: Point[] = []; const t0 = after.getTime(); const soon = (d: Date | null, cause: PointCause, detail?: string): void => { if (d && d.getTime() > t0) cands.push({ at: d, cause, detail }); };
+  for (const p of s.pending) soon(new Date(Math.max(Date.parse(p.at), t0 + 60000)), p.cause, p.detail);
+  if (s.asleep) {
+    const L = local(after); const today = L.h < 12 ? L.date : null;
+    // one night point (the night's work: consolidation, a moment awake), around 3 am, if not done yet for this night
+    const night3 = first(after, 20, (_wd, m) => m === 180); if (night3 && s.nightDone !== local(night3).date) soon(night3, 'night');
+    // the morning: his first obligation's window, less time to get ready; on a free day, when he's rested (energy +0.14/h asleep)
+    const obl = first(after, 20, (wd, m, date) => m >= 5 * 60 && m < 14 * 60 && ACTIVITIES.some((a) => a.tags.includes('obligation') && a.when && a.when(wd, m, date)));
+    const rested = new Date(t0 + Math.max(0.5, (0.92 - s.energy) / 0.14) * 3600e3);
+    const lateFree = first(after, 20, (_wd, m) => m === 11 * 60 + 30);
+    let wake: Date | null = obl && (!lateFree || obl < lateFree) ? new Date(obl.getTime() - (40 + Math.round(dice('wake:' + local(obl).date) * 20)) * 60000) : null;
+    if (!wake) { // (a free day: about eight hours, or until he's rested, whichever is later; not before 6:30, not after 11:30)
+      const eight = new Date(Date.parse(s.since) + (7.5 + dice('sleep-len:' + local(after).date) * 1.5) * 3600e3); const earliest = first(after, 20, (_wd, m) => m === 6 * 60 + 30);
+      wake = rested > eight ? rested : eight; if (earliest && wake < earliest) wake = earliest; if (lateFree && wake > lateFree) wake = lateFree;
+    }
+    if (wake.getTime() <= t0) wake = new Date(t0 + MIN_GAP * 60000); // (overslept his alarm: he wakes up now, late)
+    soon(wake, 'wake'); void today;
+    if (obl) soon(readyAt(obl, s), 'obligation'); // (asleep when a class or a shift can start: that moment still comes)
+  } else {
+    if (s.expectedEnd) soon(new Date(Math.max(Date.parse(s.expectedEnd), t0 + MIN_GAP * 60000)), 'end');
+    const cur = activity(s.activity);
+    // an obligation that can start (not the one he's in)
+    const obl = first(new Date(t0 + 60000), 18, (wd, m, date) => ACTIVITIES.some((a) => a.id !== s.activity && a.tags.includes('obligation') && a.when && a.when(wd, m, date)) && !(cur && cur.tags.includes('obligation') && cur.when && cur.when(wd, m, date)));
+    soon(readyAt(obl, s), 'obligation');
+    // plans with a time
+    { const N = minuteOf(after); for (const p of s.plans) { if (p.minute === null || p.date < N.date || (p.date === N.date && (p.minute as number) <= N.m)) continue; const at = first(new Date(t0 + 60000), 30, (_wd, m, date) => date === p.date && m >= (p.minute as number)); if (at) soon(at, 'plan', p.text); } }
+    // needs crossing their line, from how fast they're moving now
+    for (const k of NEEDS) { const rate = DRIFT[k] + ((cur && cur.needs[k]) || 0); if (rate >= 0) continue; const h = (s.needs[k] - THRESHOLD[k]) / -rate; if (h > 0 && h < 24) soon(new Date(t0 + Math.max(MIN_GAP, h * 60) * 60000), 'threshold', k); }
+    // late at night: sleep pressure
+    const L = local(after); const m = L.h * 60 + L.min;
+    if (m >= 22 * 60 + 30 || m < 4 * 60) soon(new Date(t0 + 45 * 60000), 'late'); else soon(first(after, 20, (_wd, mm) => mm === 22 * 60 + 30), 'late');
+    soon(new Date(t0 + HEARTBEAT * 60000), 'heartbeat');
+  }
+  cands.sort((a, b) => a.at.getTime() - b.at.getTime());
+  const p = cands[0] || { at: new Date(t0 + HEARTBEAT * 60000), cause: 'heartbeat' as PointCause };
+  // never two points closer than the minimum gap (except something arriving)
+  // (a fixed time, a class, a shift or a plan, isn't pushed back: only the soft ones wait)
+  if (!['arrival', 'obligation', 'plan', 'wake'].includes(p.cause) && p.at.getTime() - t0 < MIN_GAP * 60000) return { ...p, at: new Date(t0 + MIN_GAP * 60000) };
+  return p;
+}

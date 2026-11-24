@@ -1118,6 +1118,9 @@ before building).
 
 ### E2: event-driven LIFE (L)
 
+**Done in beta 16:** `docs/FELIX-LIFE-EVENTS.md`. Six of seven benchmarks met. Reasons recorded: 67%, against 69%.
+The new clock gave him whole nights, which weakened the dream validation (`FELIX-DREAMS.md` §13).
+
 - **E2.1** The activity lifecycle model and a discrete-event scheduler.
 - **E2.2** Analytic state integration between events.
 - **E2.3** Decision triggers (thresholds, arrivals, plan steps), interruptions.

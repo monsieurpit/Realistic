@@ -1,0 +1,99 @@
+# Félix's life on an event clock (E2)
+
+Roadmap step E2 of `docs/research/FELIX-EMBODIMENT-RESEARCH.md` (§7.1). Its benchmarks were fixed beforehand in
+`docs/research/E1-BASELINES.md` (E1.3).
+
+- **Code:**
+  - `pat-intelligence/personas/human/life/clock.ts` (the scheduler and activity lengths);
+  - `life/engine.ts` (`runEvents`, `due`, `arrive`, stretches);
+  - `life/baseline.ts` (measures, shadow comparison);
+  - `pat-relay.js` and `js/apps/life.js` (live).
+- **Tests:**
+  - `test/unit/felix-life-events.test.js`;
+  - `test/unit/pat-relay.test.js` (the live stream);
+  - `test/unit/pat-felix.test.js` (a believable day on both clocks).
+
+## 1. What changed
+
+**Before:** his life ran on a 45-minute clock (hourly at night). Every 45 minutes he decided again, whatever was
+happening:
+- every activity lasted 45 minutes;
+- a shift could start up to 45 minutes late;
+- a quiet afternoon cost as much computation as a busy one;
+- the clock even re-decided while he slept.
+
+**Now:** he decides at the moments that matter.
+
+| Moment | When |
+|---|---|
+| `end` | The activity reaches its length. Each has a range (breakfast 15–30 min, a match 45–150, an evening at Jay's 90–240); boredom or tiredness cuts it short; obligations last their window |
+| `obligation` | A class or a shift can actually start (its window includes the trip; LIFE checks the place is open) |
+| `plan` | A plan with a time comes due |
+| `threshold` | A need will cross its line (hunger, energy, fun, people), computed ahead from how fast it's moving |
+| `late` | After 22:30, every 45 minutes while he's up (sleep pressure, until E3 models it) |
+| `night` | Asleep: one point around 3 am for what the night does (consolidation, strategies, a moment awake, with the chance of four hourly checks) |
+| `wake` | His morning: 40–60 min before his first obligation, or, on a free day, about 8 hours of sleep (not before 6:30, not after 11:30) |
+| `arrival` | A message reaches him and he can look (not in class, at work or asleep) |
+| `heartbeat` | At most 3 hours awake without one |
+
+- **Between moments, nothing runs.** His state is integrated over the gap when the next moment comes: needs, body and
+  feelings already move by elapsed time.
+- **What an activity did** (practice, his project's progress) is counted by the time it really lasted, when the stretch
+  ends.
+- **In the middle of something,** he has a recorded pull to keep going ("in the middle of it"), so a moment that isn't
+  about his activity doesn't make him drop it for no reason.
+- **Kept clocks:** the old clock is kept (`clock: 'scenes'`) for comparisons. The event clock is the default, and the
+  server asks LIFE whether a moment is due (`due()`).
+- **LIFE live:**
+  - At each moment, the Mac sends the relay a small change: what he's doing, where, until when, and the next moment
+    with its reason.
+  - The LIFE app, while its window is open, listens to the stream and refreshes its view. Without the stream it keeps
+    asking every minute.
+  - The relay keeps only the latest change, in memory, for the PatOS system account only.
+
+## 2. Results against the benchmarks fixed beforehand
+
+14 simulated days from Monday, November 30, 2026, rules only, same days on both clocks.
+
+| Id | Benchmark | Scene clock | Event clock | |
+|---|---|---|---|---|
+| E2-a | Obligations on time (mean ≤ 5 min, none > 15) | 4.6 min mean; Saturday shifts 23 min late | **0.6 min mean, 3 at most** | ✓ |
+| E2-b | Plans with a time at their time (±15 min) | On the grid: 0 or 45 | A test plan at 8 pm is weighed at 8 pm | ✓ (test) |
+| E2-c | Quiet time costs nothing | 28 decisions a day; hourly at night | **21 a day; at most 2 points a night** | ✓ |
+| E2-d | His life stays his life | | Time-use divergence 0.05 bits (≤ 0.15); entropy 3.94 vs 3.96 bits | ✓ |
+| | Reasons recorded ≥ 69% | 69% | **67%** | **✗ miss** |
+| E2-e | Activities last like activities (median 30–120 min, varied) | Always 45 (5 lengths) | **50 min median, 80 lengths** | ✓ |
+| E2-f | A message reaches him at once if he can look; class isn't interrupted | At the next scene | Due within a minute; class untouched | ✓ (test) |
+| E2-g | ≤ 240 ms per simulated day | 145 | **218** | ✓ |
+
+**Measurement corrections, found while doing this, and applied to both clocks:**
+- **Lateness:** it was first measured from when a window opens, which includes the trip. Leaving early counted as late.
+  It's now measured from the real start (9:00 class, 10:00 / 17:30 shift), with the trip.
+- **The E1 baseline** still lists shifts as 45 minutes late, measured the old way. Measured the new way, the scene
+  clock's Saturday shifts are 23 minutes late.
+
+**The miss:** 67% of choices with a recorded reason, against 69%.
+- The rest are decided by scores alone (needs and preferences). They're traceable in principle, but carry no named
+  reason.
+- I didn't count "why he decided now" (the moment's cause) as "why he chose this", which would have passed it.
+- E7.5 (causal coverage enforced) is where this gets fixed.
+
+## 3. Side effects, reported
+
+- **Whole nights:**
+  - The scene clock had been breaking his nights (in bed at 23:00, up scrolling at 23:45, back to sleep).
+  - On the event clock, he sleeps about 23:15 to 7:15 on weekdays. His profile says bed around 1 am; that's for E3's
+    sleep model.
+  - This changed the dream results: see `docs/FELIX-DREAMS.md` §13. One recall parameter was recalibrated on its
+    calibration target. The held-out agreement is weaker than before (1 of 4), and none of it is a clean test any more.
+- **Faster everywhere:** local times are now computed with one cached formatter per time zone. That made both clocks
+  faster (the scene clock from 240 to 145 ms per simulated day) without changing any result.
+- **Two relay tests had been out of date since earlier batches:** the language in LIFE requests, and typing start/stop.
+  They were updated to the current protocol.
+
+## 4. Limits
+
+- **The activity lengths** are ranges I set from ordinary experience, not from time-use data.
+- **"Late" is a stand-in** for sleep pressure until E3 (two-process sleep).
+- **The arrival moment** only knows that a message came, not what it says.
+- **The live stream** carries what he's doing and the next moment. The views reload from the Mac as before.

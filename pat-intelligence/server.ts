@@ -24,7 +24,6 @@ import { startOllamaCompat } from './inference/ollama-compat.ts';
 import { createPersonas, personaOf, PERSONAS } from './personas/index.ts';
 import { HumanPersona } from './personas/human/index.ts';
 import type { Emit, Job } from './personas/types.ts';
-import { lastScene, sceneNow } from './personas/human/life/schedule.ts';
 
 export const VERSION = '1.1.0'; // (1.1: two personas, TypeScript)
 let CFG: Config = config();
@@ -81,20 +80,33 @@ function handleRelayJob(job: Job): void {
 }
 
 /* ---------- (4.5) Project LIFE: Félix's life goes on between conversations ----------
-   At each scene (personas/human/life/schedule.ts: every 45 minutes by day, once an hour at night) his life engine runs once,
+   At each decision point (E2, personas/human/life/clock.ts: when an activity ends, a class or shift can start, a plan comes
+   due, a need crosses a line, a message reaches him… or, with clock 'scenes', every 45 minutes) his life engine runs once,
    in the same queue as the answers (one thing at a time). A scene that already ended (the Mac was asleep or off) is lived by
    the rules alone, without loading the model. PAT_NO_LIFE=1 turns it off. */
 let lifeBusy = false; let lifeYield: AbortController | null = null;
 function lifeTick(): void {
   if (process.env.PAT_NO_LIFE || lifeBusy) return;
-  const now = new Date(); const sc = lastScene(now);
-  if (personas.human.life.state.lastScene === sc.key) { // (no scene due: a moment between scenes — he thinks only if something is unresolved, and only when nobody's waiting)
+  const now = new Date(); const due = personas.human.life.due(now); // (E2: a decision point is due — the event clock, or the old scene clock)
+  if (!due.due) { // (no scene due: a moment between scenes — he thinks only if something is unresolved, and only when nobody's waiting)
     if (!queue.length && !running) { try { personas.human.life.idle(now); } catch (e) { log('idle: ' + (e as Error).message); } try { personas.human.maintenance(now); } catch (e) { log('maintenance: ' + (e as Error).message); } }
     return;
   }
   lifeBusy = true;
   lifeYield = new AbortController();
-  void enqueue({ life: { run: true, rules: !sceneNow(now) }, local: true, yield: lifeYield.signal }, () => {}).finally(() => { lifeBusy = false; lifeYield = null; });
+  void enqueue({ life: { run: true, rules: !due.live }, local: true, yield: lifeYield.signal }, () => {}).finally(() => { lifeBusy = false; lifeYield = null; void lifeLive(); });
+}
+/* (E2) LIFE live: after a decision point, what changed goes to the relay, for the LIFE windows listening (pat-relay.js) */
+let lifeSent = '';
+async function lifeLive(): Promise<void> {
+  if (!CFG.relay || !CFG.key) return;
+  try {
+    const L = personas.human.life; const st = L.state; const sit = L.situation(new Date());
+    const x = { at: st.lastSceneAt, activity: st.activity, doing: sit ? sit.doing : st.activity, place: st.place, until: st.until, next: st.next ? { at: st.next.at, cause: st.next.cause } : null };
+    const k = JSON.stringify(x); if (k === lifeSent) return;
+    const r = await fetch(CFG.relay.replace(/\/+$/, '') + '/api/pat/agent/life', { method: 'POST', headers: { Authorization: 'Bearer ' + CFG.key, 'Content-Type': 'application/json' }, body: k, signal: AbortSignal.timeout(10000) });
+    if (r.ok) lifeSent = k;
+  } catch { /* the relay is restarting, or offline: the next point sends it */ }
 }
 
 /* ---------- (4.5) messages Félix sent first: handed to the PatOS server, which notifies the person ----------

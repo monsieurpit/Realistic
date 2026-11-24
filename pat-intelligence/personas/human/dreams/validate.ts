@@ -59,8 +59,8 @@ function lab(kind: 'REM' | 'N2', n: number): number {
 }
 
 /** his own life, at home: months of mornings, by the rules */
-async function home(months: number): Promise<{ mornings: number; content: number; contentless: number; perWeek: number; monthsWithNightmare: number; months: number; negShare: number; emotional: number }> {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'felix-val-home-')); const life = new Life(dir, { feelings: new FeelingsStore(dir), store: new MemoryStore(dir), chat: () => { throw new Error('no model'); }, weather: () => null });
+async function home(months: number, clock?: 'scenes' | 'events'): Promise<{ mornings: number; content: number; contentless: number; perWeek: number; monthsWithNightmare: number; months: number; negShare: number; emotional: number }> {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'felix-val-home-')); const life = new Life(dir, { feelings: new FeelingsStore(dir), store: new MemoryStore(dir), chat: () => { throw new Error('no model'); }, weather: () => null, clock });
   try {
     life.state.lastSceneAt = '2026-11-23T05:00:00Z'; life.state.updatedAt = '2026-11-23T05:00:00Z';
     let t = Date.parse('2026-11-23T05:00:00Z'); const end = t + months * 30 * 864e5; while (t < end) { t += 12 * 3600e3; await life.run(new Date(t), false); }
@@ -76,8 +76,8 @@ async function home(months: number): Promise<{ mornings: number; content: number
   } finally { life.close(); }
 }
 
-export async function validate(o: { months?: number; lab?: number } = {}): Promise<{ results: Array<Benchmark & { model: number; pass: boolean }>; detail: Record<string, unknown> }> {
-  const b1 = lab('REM', o.lab ?? 120), b2 = lab('N2', o.lab ?? 120); const h = await home(o.months ?? 4);
+export async function validate(o: { months?: number; lab?: number; clock?: 'scenes' | 'events' } = {}): Promise<{ results: Array<Benchmark & { model: number; pass: boolean }>; detail: Record<string, unknown> }> {
+  const b1 = lab('REM', o.lab ?? 120), b2 = lab('N2', o.lab ?? 120); const h = await home(o.months ?? 4, o.clock);
   const model: Record<string, number> = { B1: b1, B2: b2, B3: Math.round((h.contentless / Math.max(1, h.mornings)) * 100) / 100, B4: h.perWeek, B5: Math.round((h.monthsWithNightmare / Math.max(1, h.months)) * 100) / 100, B6: h.negShare };
   return { results: BENCHMARKS.map((b) => ({ ...b, model: model[b.id], pass: model[b.id] >= b.target[0] && model[b.id] <= b.target[1] })), detail: { home: h } };
 }
