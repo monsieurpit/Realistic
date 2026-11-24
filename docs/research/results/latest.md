@@ -1,6 +1,6 @@
 # Félix: experiment results
 
-Ran 2026-11-24T00:42:09.019Z on commit `541f06d` (v22.23.5, 87326 ms). Reproducible: fresh seed self, fixed times, no model. Numbers in `latest.json`.
+Ran 2026-11-24T03:51:51.619Z on commit `af39fb1` (v22.23.5, 84889 ms). Reproducible: fresh seed self, fixed times, no model. Numbers in `latest.json`.
 
 ## A. With no messages for days, does his cognitive state persist, change meaningfully, stay idle when nothing happens, and survive a restart?
 
@@ -38,7 +38,7 @@ Ran 2026-11-24T00:42:09.019Z on commit `541f06d` (v22.23.5, 87326 ms). Reproduci
 
 **Setup:** 21 simulated days (rules only). Beliefs update with a good-news/bad-news asymmetry (0.25 vs 0.08). Aware: a well-founded gap (≥ 0.22, ≥ 4 outcomes) becomes a content that must win his workspace; if it wins, the belief moves 60% toward the record and he weighs bad news fully for 3 days. Blind: gaps never reach the workspace.
 
-**Result:** not supported. Held in 1 of 3 replications (mean gap aware vs blind: 0.19 vs 0.232; 0.092 vs 0.165; 0.137 vs 0.152). First run: gaps opened (largest 0.34). Aware: 3 insights out of 112 cycles where a gap competed (it mostly lost to louder things), mean |belief − record| 0.19. Blind: 0.232, no insight. No clear effect.
+**Result:** not supported. Held in 1 of 3 replications (mean gap aware vs blind: 0.188 vs 0.232; 0.092 vs 0.165; 0.137 vs 0.152). First run: gaps opened (largest 0.34). Aware: 3 insights out of 115 cycles where a gap competed (it mostly lost to louder things), mean |belief − record| 0.188. Blind: 0.232, no insight. No clear effect.
 
 **What this does not show:**
 - The asymmetry and the 60% correction are chosen parameters (the optimism bias in belief updating is real but debated in size and generality): the experiment shows the architecture, not human values.
@@ -69,7 +69,7 @@ Ran 2026-11-24T00:42:09.019Z on commit `541f06d` (v22.23.5, 87326 ms). Reproduci
 
 **Setup:** (a) The same ambiguous message taken in at a glance (one feedforward pass) by two identical Félix; one has an idle moment every 10 minutes for 3 hours, the other none. (b) 18 idle moments with nothing unresolved. (c) 10 simulated days and nights: consolidation while he sleeps.
 
-**Result:** supported. (a) Thinking about it later moved his reading -0.2 → -0.2 → 0.07 → 0.31 (confidence 0.5) vs -0.2 (0.35) without; 1 of 18 idle moments did work (17 found nothing worth revisiting), 4 ms in all. (b) With nothing unresolved: 0 cycles. (c) 9 day gists, each linked to its episodes and marked as his summary; learned preferences: "I don't enjoy eating a poutine at Chez Gaby as much as I think I will".
+**Result:** supported. (a) Thinking about it later moved his reading -0.2 → -0.2 → 0.07 → 0.31 (confidence 0.5) vs -0.2 (0.35) without; 1 of 18 idle moments did work (17 found nothing worth revisiting), 2.3 ms in all. (b) With nothing unresolved: 0 cycles. (c) 9 day gists, each linked to its episodes and marked as his summary; learned preferences: "I don't enjoy eating a poutine at Chez Gaby as much as I think I will".
 
 **What this does not show:**
 - What counts as "unresolved" is a fixed list (unsettled readings, near deadlines, the show): a richer system would find its own open questions.
@@ -112,7 +112,7 @@ Ran 2026-11-24T00:42:09.019Z on commit `541f06d` (v22.23.5, 87326 ms). Reproduci
 
 **Setup:** 14 simulated days per configuration, 3 replications (start weeks), rules only: the full architecture; the core off, feedforward, without broadcast; each of the 8 processors removed; no learning; no self-awareness. A metric "depends" on a part when removing it moves the metric the same way in all 3 replications, by at least 25% and 2 on average (0.05 for valence and confidence).
 
-**Result:** supported. core off: surprisesWon ↓, memoriesRecalled ↓, readingConfidence ↓, distracted ↓, valence ↓ · feedforward: insights ↑, surprisesWon ↓, memoriesRecalled ↓, distracted ↓, valence ↓ · no broadcast (local): insights ↑, surprisesWon ↓, memoriesRecalled ↓, distracted ↓, valence ↓ · − attention: nothing measurable · − interpretation: memoriesRecalled ↓, readingConfidence ↓, distracted ↓, valence ↓ · − emotion: valence ↓ · − memory: memoriesRecalled ↓, distracted ↓, valence ↓ · − motivation: memoriesRecalled ↓, distracted ↓, valence ↓ · − planning: memoriesRecalled ↓, distracted ↓, valence ↓ · − monitor: distracted ↓ · − self: nothing measurable · no learning: surprisesWon ↑, memoriesRecalled ↓, distracted ↓, valence ↓ · no self-awareness: nothing measurable
+**Result:** supported. core off: memoriesRecalled ↓, readingConfidence ↓, distracted ↓, valence ↓ · feedforward: insights ↑, memoriesRecalled ↓, distracted ↓, valence ↓ · no broadcast (local): insights ↑, memoriesRecalled ↓, distracted ↓, valence ↓ · − attention: nothing measurable · − interpretation: memoriesRecalled ↓, readingConfidence ↓, distracted ↓, valence ↓ · − emotion: valence ↓ · − memory: memoriesRecalled ↓, distracted ↓, valence ↓ · − motivation: memoriesRecalled ↓, distracted ↓, valence ↓ · − planning: memoriesRecalled ↓, distracted ↓, valence ↓ · − monitor: distracted ↓ · − self: nothing measurable · no learning: surprisesWon ↑, memoriesRecalled ↓, distracted ↓, valence ↓ · no self-awareness: nothing measurable
 
 **What this does not show:**
 - Two weeks per replication: a difference can still be the world taking another path after one small change (sensitivity). Consistency over 3 replications filters most of that, not all.

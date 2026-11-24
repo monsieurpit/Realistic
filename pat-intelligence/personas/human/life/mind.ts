@@ -26,6 +26,7 @@ import type { EmotionDelta } from '../types.ts';
 import { SECRETS } from '../identity/profile.ts';
 import { offSchool } from './world.ts';
 import { dice } from '../cognition/core/dice.ts';
+import { transition } from '../storage/transitions.ts';
 
 export type Domain = 'school' | 'training' | 'work' | 'social' | 'gaming' | 'projects' | 'family';
 export interface Thought { key: string; text: string; textFr: string; salience: number; at: string }
@@ -106,9 +107,9 @@ export class Mind {
       if (wd === 3) this.assign('db-' + date, 'the databases homework', 'le devoir de bases de données', addDays(date, 5), date, 'study');
     }
     // after a day or so, an assignment not started can slip his mind (more when he's tired or stressed)
-    for (const t of this.s.tasks) if (!t.done && !t.forgot && t.remembered && t.progress < 0.2 && date > t.assigned && dice(t.id + ':forget:' + date) < 0.35) { t.remembered = false; t.forgot = true; } // (once: after the scare he doesn't forget it again)
+    for (const t of this.s.tasks) if (!t.done && !t.forgot && t.remembered && t.progress < 0.2 && date > t.assigned && dice(t.id + ':forget:' + date) < 0.35) { t.remembered = false; t.forgot = true; transition({ at: now.toISOString(), subsystem: 'mind', entity: 'task:' + t.id, change: 'forgotten', cause: 'not started, a day later' }); } // (once: after the scare he doesn't forget it again)
     // the due date came: he handed it in, finished or not
-    for (const t of this.s.tasks) if (!t.done && t.due <= date) { t.done = true; this.relieve('task:' + t.id); this.s.wm = this.s.wm.filter((w) => w.key !== 'task:' + t.id); const data = { sessions: t.sessions || 0, progress: t.progress }; out.push(t.progress >= 0.7 ? { kind: 'mind', text: 'Handing in ' + t.text + ' today (rushed the end, but it\'s done)', feel: { relief: 0.1 }, at: now, data } : { kind: 'mind', text: 'Handing in ' + t.text + ' today ' + (t.progress < 0.3 ? 'barely started — winged it' : 'half done') + ', not his best', feel: { guilt: 0.08, disappointment: 0.06 }, at: now, data }); }
+    for (const t of this.s.tasks) if (!t.done && t.due <= date) { t.done = true; transition({ at: now.toISOString(), subsystem: 'mind', entity: 'task:' + t.id, change: 'handed-in', to: { progress: t.progress, sessions: t.sessions || 0 } }); this.relieve('task:' + t.id); this.s.wm = this.s.wm.filter((w) => w.key !== 'task:' + t.id); const data = { sessions: t.sessions || 0, progress: t.progress }; out.push(t.progress >= 0.7 ? { kind: 'mind', text: 'Handing in ' + t.text + ' today (rushed the end, but it\'s done)', feel: { relief: 0.1 }, at: now, data } : { kind: 'mind', text: 'Handing in ' + t.text + ' today ' + (t.progress < 0.3 ? 'barely started — winged it' : 'half done') + ', not his best', feel: { guilt: 0.08, disappointment: 0.06 }, at: now, data }); }
     // the project and finals: real deadlines, never forgotten
     // small daily memories fade a little each day (the important ones, plans and promises don't)
     for (const m of store.view(null)) if (m.source === 'life' && m.kind === 'daily' && m.importance < 0.3 && m.vividness > 0.2) store.touch(m.id, { vividness: round(m.vividness * 0.88) });
@@ -119,6 +120,7 @@ export class Mind {
   private assign(id: string, text: string, textFr: string, due: string, assigned: string, activity: 'study' | 'project'): void {
     if (this.s.tasks.some((t) => t.id === id)) return;
     this.s.tasks.push({ id, text, textFr, due, activity, progress: 0, remembered: true, done: false, assigned });
+    transition({ at: assigned + 'T12:00:00.000Z', subsystem: 'mind', entity: 'task:' + id, change: 'assigned', to: { due, text } });
     this.s.tasks = this.s.tasks.filter((t) => !t.done || daysTo(t.due, new Date()) > -7).slice(-12);
   }
   pending(now: Date): Task[] { return this.s.tasks.filter((t) => !t.done && daysTo(t.due, now) > -1).sort((a, b) => a.due.localeCompare(b.due)); }
@@ -167,12 +169,12 @@ export class Mind {
       const t = this.pending(now).find((x) => x.activity === 'study' && x.remembered) || (activityId === 'project' ? null : this.pending(now).find((x) => x.activity === 'study'));
       if (t && activityId === 'study') {
         t.progress = round(Math.min(1, t.progress + 0.25 + dice(t.id + ':s:' + now.toISOString()) * 0.25)); t.remembered = true; t.sessions = (t.sessions || 0) + 1; /* (a session gets a quarter to a half of it done) */
-        if (t.progress >= 1) { t.done = true; this.s.motivation.school = round(clamp(this.s.motivation.school + 0.08)); out.push({ kind: 'mind', text: 'Finished ' + t.text + ' (due ' + dayName(t.due) + ')', feel: { relief: 0.15, pride: 0.08, anxiety: -0.1 }, at: now, data: { sessions: t.sessions || 1 } }); this.relieve('task:' + t.id); this.s.wm = this.s.wm.filter((w) => w.key !== 'task:' + t.id); }
+        if (t.progress >= 1) { t.done = true; transition({ at: now.toISOString(), subsystem: 'mind', entity: 'task:' + t.id, change: 'done', to: { sessions: t.sessions || 1 } }); this.s.motivation.school = round(clamp(this.s.motivation.school + 0.08)); out.push({ kind: 'mind', text: 'Finished ' + t.text + ' (due ' + dayName(t.due) + ')', feel: { relief: 0.15, pride: 0.08, anxiety: -0.1 }, at: now, data: { sessions: t.sessions || 1 } }); this.relieve('task:' + t.id); this.s.wm = this.s.wm.filter((w) => w.key !== 'task:' + t.id); }
       }
       if (d) this.s.motivation[d] = round(clamp(this.s.motivation[d] - 0.02));
     }
     if (activityId === 'workout') {
-      const tr = this.s.training; tr.sessions++; tr.streak++; tr.last = L.date;
+      const tr = this.s.training; tr.sessions++; tr.streak++; tr.last = L.date; transition({ at: now.toISOString(), subsystem: 'mind', entity: 'person:felix', change: 'workout', to: { sessions: tr.sessions, streak: tr.streak } });
       this.s.motivation.training = round(clamp(this.s.motivation.training - 0.07)); this.s.control = round(clamp(this.s.control - 0.05));
       out.push({ kind: 'mind', text: 'Workout done (' + tr.streak + ' in a row)', feel: { pride: 0.08, confidence: 0.04 }, at: now });
     }
@@ -184,7 +186,7 @@ export class Mind {
   checkSkipped(now: Date): Happening[] {
     const L = local(now); const wd = new Date(L.date + 'T12:00:00Z').getUTCDay(); const tr = this.s.training;
     if (!tr.days.includes(wd) || tr.last === L.date || L.h < 22 || this.s.wm.some((w) => w.key === 'skip:' + L.date)) return [];
-    tr.skipped++; tr.streak = 0; this.s.motivation.training = round(clamp(this.s.motivation.training - 0.08));
+    tr.skipped++; tr.streak = 0; transition({ at: now.toISOString(), subsystem: 'mind', entity: 'person:felix', change: 'skipped-workout', to: { skipped: tr.skipped } }); this.s.motivation.training = round(clamp(this.s.motivation.training - 0.08));
     this.think('skip:' + L.date, 'skipped his workout again', "a encore sauté son entraînement", 0.4, now);
     return [{ kind: 'mind', text: 'Skipped his workout tonight (told himself tomorrow)', feel: { disappointment: 0.08, guilt: 0.06 }, at: now }];
   }
@@ -197,7 +199,7 @@ export class Mind {
       const days = daysTo(t.due, now);
       const cue = at === 'dawson' ? 0.35 : 0.15; // (being at school reminds you)
       if (days < 1.2 || dice(t.id + ':remember:' + now.toISOString().slice(0, 13)) < cue) {
-        t.remembered = true; const left = Math.max(0, Math.floor(days));
+        t.remembered = true; const left = Math.max(0, Math.floor(days)); transition({ at: now.toISOString(), subsystem: 'mind', entity: 'task:' + t.id, change: 'remembered', cause: at === 'dawson' ? 'being at school' : days < 1.2 ? 'the deadline is close' : 'it came back to him' });
         if (left >= 2 && !t.panicked) { t.panicked = true; out.push({ kind: 'mind', text: 'Suddenly remembered ' + t.text + ' — thought he was cooked, then checked: still ' + left + ' days', feel: { anxiety: 0.12, relief: 0.1, embarrassment: 0.03 }, at: now }); }
         else out.push({ kind: 'mind', text: 'Suddenly remembered ' + t.text + ', due ' + (left < 1 ? 'tomorrow' : dayName(t.due)) + (t.progress < 0.2 ? ' and barely started' : ' and not finished'), feel: { anxiety: 0.2, fear: 0.05 }, at: now });
         this.worry('task:' + t.id, t.text + ' due ' + dayName(t.due), t.textFr + ' pour ' + dayName(t.due, true), left < 1 ? 0.7 : 0.45, now);

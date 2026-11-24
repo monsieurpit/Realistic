@@ -42,7 +42,7 @@ export type MemoryKind =
 /** who established it: his original identity, himself in a conversation, the person he talked with, or the PatOS system account */
 export type MemorySource = 'seed' | 'self' | 'user' | 'system' | 'world' | 'life';
 /** (research) how he came to hold it: saw it happen, was told, worked it out, remembered, expected, dreamt, or the model wrote it */
-export type Provenance = 'observed' | 'reported' | 'inferred' | 'recalled' | 'predicted' | 'dream' | 'generated' | 'interoceptive' | 'seed';
+export type Provenance = 'observed' | 'reported' | 'inferred' | 'recalled' | 'predicted' | 'dream' | 'generated' | 'interoceptive' | 'seed' | 'hypothetical' | 'world'; // (rules for each: storage/knowledge.ts)
 
 export interface MemoryTime {
   /** the event's own date: YYYY, YYYY-MM or YYYY-MM-DD (or a full ISO time for things that happened today) */

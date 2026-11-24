@@ -120,7 +120,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === 'GET' && req.url && req.url.startsWith('/research')) { // (research: Félix's cognitive core, read-only — reading it changes nothing in him)
     const u = new URL(req.url, 'http://x'); const life = personas.human.life; const n = Math.min(200, Number(u.searchParams.get('n')) || 20);
-    const data = { mode: life.core.mode, core: life.core.s, mind: { control: life.mind.s.control, motivation: life.mind.s.motivation, wm: life.mind.s.wm }, self: life.self.s, calibration: life.self.calibration(), predict: { models: life.predictor.s.models, open: life.predictor.s.open, recent: life.predictor.s.log.slice(-30) }, npcs: life.npcs.s, cycles: life.db.cycles(n) };
+    const data = { mode: life.core.mode, core: life.core.s, mind: { control: life.mind.s.control, motivation: life.mind.s.motivation, wm: life.mind.s.wm }, self: life.self.s, calibration: life.self.calibration(), transitions: life.db.transitions(n), predict: { models: life.predictor.s.models, open: life.predictor.s.open, recent: life.predictor.s.log.slice(-30) }, npcs: life.npcs.s, cycles: life.db.cycles(n) };
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify(data));
   }
   if (req.method === 'GET' && req.url && req.url.startsWith('/life')) { // (Project LIFE's state, as the LIFE app sees it)

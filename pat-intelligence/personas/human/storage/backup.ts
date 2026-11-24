@@ -16,6 +16,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { openSqlite } from '../life/db.ts';
 import { listFiles, readManifest, writeManifest } from './home.ts';
+import { transition } from './transitions.ts';
 
 export interface SnapshotInfo { id: string; at: string; reason: string; files: Array<{ rel: string; size: number; sha256: string }>; bytes: number }
 const KEEP: Record<string, number> = { daily: 7 }; const KEEP_OTHER = 5;
@@ -38,6 +39,7 @@ export function snapshot(home: string, reason = 'manual', now = new Date()): Sna
     const info: SnapshotInfo = { id, at: now.toISOString(), reason, files, bytes: files.reduce((s, f) => s + f.size, 0) };
     fs.writeFileSync(path.join(staging, 'snapshot.json'), JSON.stringify(info, null, 1) + '\n', { mode: 0o600 });
     fs.renameSync(staging, dir);
+    transition({ at: now.toISOString(), subsystem: 'storage', entity: 'snapshot:' + id, change: 'snapshot', to: { files: files.length, bytes: info.bytes }, cause: reason });
     const m = readManifest(home); if (m) { m.lastBackup = now.toISOString(); writeManifest(home, m); }
     prune(home);
     return info;
@@ -74,6 +76,7 @@ export function restore(home: string, id: string): { preRestore: string; restore
   // (everything except backups/ is replaced; the pre-restore snapshot holds what was there)
   for (const e of fs.readdirSync(home)) if (e !== 'backups') fs.rmSync(path.join(home, e), { recursive: true, force: true });
   for (const f of info.files) { const dst = path.join(home, f.rel); fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.copyFileSync(path.join(dir, f.rel), dst); }
+  transition({ subsystem: 'storage', entity: 'snapshot:' + id, change: 'restored', cause: 'restore (what was there: ' + pre.id + ')' });
   return { preRestore: pre.id, restored: info.files.length };
 }
 

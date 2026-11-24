@@ -14,6 +14,7 @@
    people: they're characters in his world. */
 import { local } from '../memory/chronology.ts';
 import { dice } from '../cognition/core/dice.ts';
+import { transition } from '../storage/transitions.ts';
 
 export type NpcId = 'jay' | 'noemie' | 'amira';
 export interface NpcState { mood: number; closeness: number; lastWithFelix: string | null; log: Array<{ at: string; what: string }> }
@@ -61,7 +62,7 @@ export class Npcs {
     }
   }
   /** they spent time with him */
-  together(id: NpcId, at: Date, what: string): void { const p = this.s.people[id]; p.lastWithFelix = at.toISOString(); p.closeness = r2(clamp(p.closeness + 0.02)); p.log = [...p.log, { at: at.toISOString(), what }].slice(-20); }
+  together(id: NpcId, at: Date, what: string): void { const p = this.s.people[id]; p.lastWithFelix = at.toISOString(); const was = p.closeness; p.closeness = r2(clamp(p.closeness + 0.02)); transition({ at: at.toISOString(), subsystem: 'npc', entity: 'person:' + id, change: 'closeness', from: was, to: p.closeness, cause: 'time together: ' + what }); p.log = [...p.log, { at: at.toISOString(), what }].slice(-20); }
 
   /** Jay's own decision when Félix asks to play or hang out: free or not, and willing or not */
   jayAnswers(at: Date): { yes: boolean; why: string; whyFr: string } {

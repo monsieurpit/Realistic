@@ -24,6 +24,7 @@ import { runMigrations } from './storage/schema.ts';
 import { snapshot, backupDue, listSnapshots } from './storage/backup.ts';
 import { checkIntegrity, type IntegrityReport } from './storage/integrity.ts';
 import { ConversationStateStore, type PendingReflection } from './storage/state.ts';
+import { setTransitionSink, transition, type Transition } from './storage/transitions.ts';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -81,6 +82,8 @@ export class HumanPersona {
   /** which things from his day he already brought up with whom (he doesn't tell the same story twice) */
   /** (Phase 0) what used to live only in memory: told stories, Noémie today, corrections, pending reflections */
   readonly cstate: ConversationStateStore;
+  /** what storage did at start (logged once the state-change log is open) */
+  private startup: Transition[] = [];
   /** (Phase 0) the last integrity check of FELIX_HOME */
   integrity: IntegrityReport | null = null;
   /** who he already talked to about Noémie today */
@@ -101,7 +104,8 @@ export class HumanPersona {
     else if (rt.cfg().personaDir) this.dir = rt.cfg().personaDir!;
     else {
       const h = resolveFelixHome(HOME, (rt.cfg() as { felixHome?: string }).felixHome, log); this.dir = h.dir;
-      if (h.event !== 'migration-failed') { try { runMigrations(this.dir, { snapshot: (r) => snapshot(this.dir, r), log }); } catch (e) { log('FELIX_HOME: migrations failed: ' + (e as Error).message); } }
+      this.startup = h.event === 'ready' ? [] : [{ subsystem: 'storage', entity: 'person:felix', change: 'home-' + h.event, to: { dir: h.dir }, cause: (h.problems || []).slice(0, 3).join('; ') || undefined }];
+      if (h.event !== 'migration-failed') { try { for (const r of runMigrations(this.dir, { snapshot: (x) => snapshot(this.dir, x), log })) this.startup.push({ subsystem: 'storage', entity: 'person:felix', change: 'migration', to: { id: r.id, changed: r.changed } }); } catch (e) { log('FELIX_HOME: migrations failed: ' + (e as Error).message); } }
     }
     this.cstate = new ConversationStateStore(this.dir);
     this.store = new MemoryStore(this.dir); this.feelings = new FeelingsStore(this.dir); this.relationships = new RelationshipStore(this.dir); this.vectors = new VectorIndex(this.dir);
@@ -109,6 +113,10 @@ export class HumanPersona {
     this.life = new Life(this.dir, { feelings: this.feelings, store: this.store, chat: () => this.rt.chat, weather: () => this.weatherNow });
     this.outreach = new Outreach(this.dir, { threads: this.threads, life: this.life, store: this.store, feelings: this.feelings, relationships: this.relationships, chat: () => this.rt.chat });
     this.worldFile = path.join(this.dir, 'world.json'); this.seenWorld = readJson<Record<string, string>>(this.worldFile, {});
+    if (!dir) { // (Félix plan 1.7: the state-change log, for the real service only; then what storage did at start)
+      setTransitionSink((t) => this.life.db.transition(t));
+      if (this.startup) for (const t of this.startup) transition(t);
+    }
     if (!dir) { this.integrity = checkIntegrity(this.dir); log('FELIX_HOME ' + this.dir + ': ' + (this.integrity.ok ? 'healthy' : this.integrity.problems.length + ' problem(s): ' + this.integrity.problems.slice(0, 3).join('; ')) + (this.integrity.warnings.length ? ' · ' + this.integrity.warnings.join('; ') : '')); }
     // (Phase 0) conversations not yet turned into memories before the last restart: queued again
     for (const p of this.cstate.s.reflections) this.later.push({ id: p.at + ':' + p.conversation, run: (signal) => this.reflectPending(p, signal) });
@@ -172,7 +180,7 @@ export class HumanPersona {
     try { history = fs.readFileSync(path.join(resDir, 'history.jsonl'), 'utf8').trim().split('\n').slice(-20).map((l) => JSON.parse(l)); } catch { /* none */ }
     const health = { felixHome: this.dir, integrity: this.integrity, snapshots: listSnapshots(this.dir).slice(0, 10).map((x) => ({ id: x.id, at: x.at, reason: x.reason, kb: Math.round(x.bytes / 1024) })) };
     const r = this.life.research(new Date(), { health, rssMB: Math.round(mu.rss / 1048576), heapMB: Math.round(mu.heapUsed / 1048576), cpuUserS: Math.round(cpu.user / 1e6), cpuSystemS: Math.round(cpu.system / 1e6), load: os.loadavg().map((x) => Math.round(x * 100) / 100), uptimeH: Math.round(process.uptime() / 360) / 10, lifeDbMB: Math.round(dbBytes / 104857.6) / 10, model: this.rt.chat.name, gpu: 'not measured (Metal counters need admin rights)', freeMemMB: Math.round(os.freemem() / 1048576), totalMemMB: Math.round(os.totalmem() / 1048576) });
-    return { ...r, experiments, history };
+    return { ...r, experiments, history, transitions: this.life.db.transitions(60) };
   }
 
   /** Pat was opened in PatOS with the human persona: load the model and read his instructions now */

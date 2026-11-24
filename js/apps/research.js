@@ -68,7 +68,8 @@
           grid.append(card(L('Predictions', 'Prédictions'), ...Object.entries((c.predictions || {}).models || {}).map(([k, x]) => row(k, x.mean + ' (n ' + x.n + ', prior ' + x.prior + ')'))),
             card(L('Prediction errors (recent)', 'Erreurs de prédiction (récentes)'), ...((c.predictions || {}).recent || []).slice(0, 12).map((x) => it(x.key, L('expected ', 'prévu ') + x.expected + ' · ' + L('got ', 'obtenu ') + x.actual + ' · surprise ' + x.surprise))),
             card(L('Anticipations', 'Anticipations'), ...(c.anticipations || []).map((x) => it(x.outcome + ': ' + x.expected + (x.got ? ' → ' + x.got : ''), t(x.at)))),
-            card(L('Decisions', 'Décisions'), ...(c.decisions || []).map((x) => it(x.scene.slice(11) + ' · ' + x.chosen, x.by + (x.note ? ' — ' + x.note : '')))));
+            card(L('Decisions', 'Décisions'), ...(c.decisions || []).map((x) => it(x.scene.slice(11) + ' · ' + x.chosen, x.by + (x.note ? ' — ' + x.note : '')))),
+            card(L('State changes', 'Changements d’état'), ...(d.transitions || []).slice(0, 25).map((x) => it(x.subsystem + ' · ' + x.entity + ' · ' + x.change + (x.to !== undefined ? ' → ' + JSON.stringify(x.to).slice(0, 80) : ''), t(x.at) + (x.cause ? ' — ' + x.cause : '')))));
           main.appendChild(h('h3', {}, L('Recent cycles', 'Cycles récents')));
           for (const cy of (c.cycles || []).slice(0, 15)) main.appendChild(h('div', { class: 'rs-cy' }, h('b', {}, t(cy.at) + ' · ' + (cy.scene || '') + ' · ' + cy.mode + ' · ' + cy.stop + ' · ' + cy.durationMs + ' ms' + (cy.flags && cy.flags.length ? ' · ' + cy.flags.join(', ') : '')),
             h('ol', {}, ...(cy.iterations || []).map((i) => h('li', {}, i.winner ? i.winner.kind + ' (' + i.winner.provenance + '): ' + i.winner.text + ' → ' + i.reactions.map((r) => r.by).join(', ') : L('all at once', 'tout d’un coup')))),

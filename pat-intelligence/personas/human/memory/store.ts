@@ -11,6 +11,11 @@ import fs from 'node:fs';
 import { readJsonl, writeJsonl, appendText, readJson, writeJson, removeFile, safeId, ensureDir } from '../persistence.ts';
 import { seedMemories } from '../identity/seed-memories.ts';
 import { describeWhen } from './chronology.ts';
+import { provenanceOf } from '../storage/schema.ts';
+import { memoryViolations, onlyConfidence, PROVENANCE } from '../storage/knowledge.ts';
+import { transition } from '../storage/transitions.ts';
+import { log } from '../../../config.ts';
+const safeKey = (id: string): string => id.replace(/[^A-Za-z0-9_-]/g, '_');
 import type { Memory, EmotionalState, Relationship } from '../types.ts';
 
 export interface SessionData {
@@ -93,15 +98,28 @@ export class MemoryStore {
   }
 
   /* ---------- writing ---------- */
+  /** (Félix plan 1.8) a memory goes in only if the knowledge contract allows it: provenance filled in when the writer
+   *  didn't give one, confidence capped to what its provenance allows, and refused when it's something that may never be
+   *  a memory (a prediction, an imagined alternative, a world record). Returns null when refused. */
+  admit(m: Memory): Memory | null {
+    if (!m.provenance) m.provenance = provenanceOf(m);
+    const v = memoryViolations(m); if (!v.length) return m;
+    if (onlyConfidence(v)) { m.confidence = PROVENANCE[m.provenance].maxConfidence; return m; }
+    log('memory refused (' + v.join('; ') + '): ' + m.summary.slice(0, 80)); transition({ subsystem: 'memory', entity: 'memory:' + safeKey(m.id), change: 'refused', cause: v.join('; ') });
+    return null;
+  }
   add(m: Memory, session?: SessionData | null): Memory {
+    if (!this.admit(m)) return m; // (refused: not stored; the caller's object is returned unchanged)
     if (session && session.privileged) { session.memories.push(m); this.saveSession(session); return m; }
     this.all.push(m); this.byId.set(m.id, m); this.dirty = true; this.flush();
     this.journal(m);
+    transition({ subsystem: 'memory', entity: 'memory:' + safeKey(m.id), change: m.supersedes ? 'superseded-by' : 'added', to: { kind: m.kind, provenance: m.provenance, confidence: m.confidence, scope: m.scope.startsWith('user:') ? 'user' : m.scope }, ref: m.supersedes ? 'memory:' + safeKey(m.supersedes) : undefined });
     return m;
   }
   /** a newer version of a fact: the old one stays in the file, marked superseded */
   supersede(oldId: string, m: Memory, session?: SessionData | null): Memory {
     m.supersedes = oldId; m.links = Array.from(new Set([...(m.links || []), oldId]));
+    if (!this.admit(m)) return m; // (a refused correction never marks the old memory superseded)
     if (session && session.privileged) { session.memories.push(m); this.saveSession(session); return m; }
     const old = this.byId.get(oldId); if (old) { old.status = 'superseded'; }
     return this.add(m);

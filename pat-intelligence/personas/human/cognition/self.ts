@@ -17,6 +17,7 @@
    few days (bad news then counts fully), and his motivation and plans react. If it loses (his attention is elsewhere),
    nothing changes: the gap stays. Whether he notices is a question of his cognitive state, not a rule that fires. */
 import type { Topic } from './core/types.ts';
+import { transition } from '../storage/transitions.ts';
 
 export type BeliefId = 'training' | 'school' | 'phone' | 'sleep' | 'noemie';
 export interface Belief {
@@ -78,6 +79,7 @@ export class SelfModel {
     const gap = r2(b.believed - b.evidence); const before = b.believed;
     b.believed = r2(b.believed - gap * 0.6); b.aware = new Date(now.getTime() + 3 * 864e5).toISOString();
     b.insights = [...b.insights, { at: now.toISOString(), gap }].slice(-10);
+    transition({ at: now.toISOString(), subsystem: 'self', entity: 'belief:' + id, change: 'insight', from: { believed: before }, to: { believed: b.believed }, cause: 'noticed his record says ' + b.evidence + ' (' + b.n + ' outcomes)' });
     return { before, after: b.believed, gap };
   }
 

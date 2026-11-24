@@ -1,7 +1,7 @@
 [
   {
     "version": "4.5.0",
-    "beta": 17,
+    "beta": 18,
     "date": "2026-11-23",
     "title": {
       "en": "PatOS 4.5: Meet Félix",
@@ -25,7 +25,7 @@
         "Pour le compte PatOS : Parler en tant que PatOS (ce que tu lui dis est vrai pour lui, dans cette conversation seulement) pis Recherche sur Félix, une plateforme de recherche qui montre sa tête en marche (attention, mémoire, image de soi, attentes) avec des expériences que n’importe qui peut refaire; ses données sont gardées dans un seul dossier sur l’ordinateur de PatOS, vérifiées pis sauvegardées chaque jour"
       ]
     },
-    "shown": 4
+    "shown": 5
   },
   {
     "version": "4.4.0",

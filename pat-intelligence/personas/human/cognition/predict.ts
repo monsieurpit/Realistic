@@ -15,6 +15,8 @@
 
    Predictions are kept HERE, as predictions: never written to his memory as events. When an outcome comes, the
    prediction is resolved with it (and both stay in the log for research). */
+import { transition } from '../storage/transitions.ts';
+
 export interface Estimate { mean: number; v: number; n: number; prior: number }
 export interface Prediction { id: string; key: string; at: string; expected: number; ref?: string; resolved?: string; actual?: number; error?: number; surprise?: number }
 export interface PredictState { v: 1; models: Record<string, Estimate>; open: Prediction[]; log: Array<{ key: string; at: string; expected: number; actual: number; error: number; surprise: number }>; seq: number }
@@ -53,7 +55,7 @@ export class Predictor {
     this.s.open = this.s.open.filter((o) => o !== p);
     const m = this.model(key, p.expected); const nz = NOISE[kind(key)] || NOISE.self;
     const error = r3(actual - p.expected); const surprise = r3(Math.abs(error) / Math.sqrt(m.v + nz.R));
-    if (this.learn) { const K = m.v / (m.v + nz.R); m.mean = r3(m.mean + K * (actual - m.mean)); m.v = r3((1 - K) * m.v + nz.Q); }
+    if (this.learn) { const K = m.v / (m.v + nz.R); const was = m.mean; m.mean = r3(m.mean + K * (actual - m.mean)); m.v = r3((1 - K) * m.v + nz.Q); transition({ at: at.toISOString(), subsystem: 'prediction', entity: 'prediction:' + key.replace(/[^A-Za-z0-9_-]/g, '_'), change: 'updated', from: { mean: was }, to: { mean: m.mean }, cause: 'expected ' + p.expected + ', got ' + r3(actual) + ' (surprise ' + surprise + ')' }); }
     m.n++;
     this.s.log = [...this.s.log, { key, at: at.toISOString(), expected: p.expected, actual: r3(actual), error, surprise }].slice(-400);
     return { expected: p.expected, error, surprise };

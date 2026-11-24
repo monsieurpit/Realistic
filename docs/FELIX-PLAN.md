@@ -1084,5 +1084,8 @@ Stable IDs in this file avoid collisions between the original Accepted document 
 | 1.4 Snapshots and restore | COMPLETED | (this commit) | daily, pre-migration, pre-restore; restore tested |
 | 1.5 Integrity check | COMPLETED | (this commit) | healthy on the Mac |
 | 1.6 Keychain | COMPLETED | (this commit) | done with the security fix |
-| 1.7 Log rotation (structured state-transition logs: not done) | IN PROGRESS | (this commit) | rotation done; structured logs remain |
-| 1.8, 1.9 and Phases 2–11 (the Félix plan proper) | AWAITING USER APPROVAL | — | waiting for authorization to start the plan |
+| 1.7 Log rotation and structured state-change log | COMPLETED | (batch 1 commit) | `storage/transitions.ts`, `life.db › transitions`; running on the Mac |
+| 1.8 Unified provenance and knowledge contract | COMPLETED | (batch 1 commit) | `storage/knowledge.ts`, enforced in `MemoryStore.add`; migration 003 |
+| 1.9 Stable ids | COMPLETED | (batch 1 commit) | `storage/ids.ts`; registry valid and unique (tested) |
+| Batch 2: 2.1 language test suite, 2.2 baseline | AWAITING USER APPROVAL | — | approved, to start when you say so |
+| Batches 3–15 | NOT STARTED | — | order: FELIX-PHASE-0.md §7, batches as agreed |

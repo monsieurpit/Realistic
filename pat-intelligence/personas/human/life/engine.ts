@@ -36,6 +36,7 @@ import { SelfModel, gapContent, type SelfState } from '../cognition/self.ts';
 import { Predictor, type PredictState } from '../cognition/predict.ts';
 import { unresolved, consolidate, IDLE_EVERY_MIN } from '../cognition/autonomy.ts';
 import { Npcs, whereIs, type NpcsState, type NpcId } from './npcs.ts';
+import { transition } from '../storage/transitions.ts';
 /** how long he keeps expecting a message once someone started typing (minutes) */
 export const ANTICIPATION_MIN = 3;
 import type { Content, CoreMode, CoreState, CycleTrace } from '../cognition/core/types.ts';
@@ -299,7 +300,7 @@ export class Life {
     }
     // (Phase 6) plans with Jay need Jay: he decides for himself (and Félix learns when Jay tends to be free)
     if (chosen.act.with === 'jay' && this.s.activity !== chosen.act.id) {
-      const ans = this.npcs.jayAnswers(sc.start); const wd = new Date(local(sc.start).date + 'T12:00:00Z').getUTCDay();
+      const ans = this.npcs.jayAnswers(sc.start); transition({ at: sc.start.toISOString(), subsystem: 'npc', entity: 'person:jay', change: 'decision', to: { yes: ans.yes }, cause: ans.why }); const wd = new Date(local(sc.start).date + 'T12:00:00Z').getUTCDay();
       this.predictor.resolve('social:jay-free:' + wd, ans.yes ? 1 : 0, sc.start, undefined, 0.8);
       if (!ans.yes) {
         ev('social', 'Texted Jay to ' + (chosen.act.id === 'rocket_league' ? 'play' : 'hang out') + ': ' + ans.why, { npc: 'jay', yes: false });
@@ -348,6 +349,7 @@ export class Life {
       const t = Math.max(3, base + (stopped ? 15 : 0) + Math.round((dice(sc.key + ':jitter') - 0.5) * 6));
       const rk = 'travel:' + route(from.area, to.area); this.predictor.predict(rk, base, sc.start, sc.key);
       const how = metro ? 'Took the green line' : 'Walked';
+      transition({ at: sc.start.toISOString(), subsystem: 'life', entity: 'person:felix', change: 'moved', from: { place: from.id }, to: { place: to.id }, cause: how.toLowerCase() + ', ' + t + ' min (nominal ' + base + ')' });
       ev('travel', how + (to.id === 'home' ? ' home' : ' to ' + to.name.split(' (')[0]) + ' (' + t + ' min)', { from: from.id, to: to.id, minutes: t, nominal: base });
       this.s.place = to.id; this.s.travelUntil = new Date(sc.start.getTime() + t * 60000).toISOString(); this.s.travelTo = to.id === 'home' ? 'home' : to.name.split(' (')[0];
       if (stopped) this.incident(sc, INCIDENTS.travel_downtown[0], ev);
@@ -360,7 +362,7 @@ export class Life {
       const slept = Math.max(0, (sc.start.getTime() - Date.parse(this.s.since)) / 3600e3); const usual = this.s.sleepAvg ?? 7.5;
       if (slept >= 3) { this.deps.feelings.save(wake(this.deps.feelings.state, sc.start, local(sc.start).h, slept, usual)); this.s.sleepAvg = round(usual * 0.8 + Math.min(12, slept) * 0.2); this.lastSleep = slept; this.self.observe('sleep', slept >= 7.5 ? 1 : slept >= 6.5 ? 0.5 : 0, sc.start); }
     }
-    if (!continuing) { this.s.activity = a.id; this.s.since = sc.start.toISOString(); }
+    if (!continuing) { transition({ at: sc.start.toISOString(), subsystem: 'life', entity: 'person:felix', change: 'activity', from: { activity: this.s.activity, place: from.id }, to: { activity: a.id, place: to.id }, cause: thought ? 'his choice: ' + thought.slice(0, 120) : undefined, ref: 'event:scene-' + sc.key.replace(/[^0-9]/g, '') }); this.s.activity = a.id; this.s.since = sc.start.toISOString(); }
     this.s.recent = [...(this.s.recent || []), a.id].slice(-6);
     if (a.cost) { this.s.money = round(this.s.money - a.cost); }
     const short = to.name.split(' (')[0]; const named = a.past.toLowerCase().includes(short.split(' ').slice(-1)[0].toLowerCase()) || a.past.toLowerCase().includes(short.split(' ')[0].toLowerCase());

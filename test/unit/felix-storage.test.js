@@ -50,7 +50,7 @@ test('migrations: in order, once, snapshot first; old memories get honest proven
   const { snapshot, listSnapshots } = await import(path.join(S, 'backup.ts'));
   const { pat } = await legacyHome(); const home = resolveFelixHome(pat).dir;
   const ran = runMigrations(home, { snapshot: (r) => snapshot(home, r) });
-  assert.deepEqual(ran.map((x) => x.id), ['001-provenance', '002-life-state-versions']);
+  assert.deepEqual(ran.map((x) => x.id), ['001-provenance', '002-life-state-versions', '003-confidence-by-provenance']);
   const prov = Object.fromEntries(fs.readFileSync(path.join(home, 'memories.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).map((m) => [m.id, m.provenance]));
   assert.deepEqual(prov, { a: 'seed', b: 'generated', c: 'reported', d: 'inferred', e: 'observed', f: 'dream' });
   assert.equal(listSnapshots(home).filter((s) => s.reason === 'pre-migration').length, 1);
@@ -123,4 +123,51 @@ test('what used to live only in memory survives a restart (told stories, Noémie
   const a = new ConversationStateStore(dir); a.s.mentioned.p = [1, 2]; a.s.noemieDay.push('p:' + new Date().toISOString().slice(0, 10), 'p:2020-01-01'); a.s.corrections.c = ['fix']; a.s.reflections.push({ at: 'x', who: 'p', name: 'P', lang: 'en', conversation: 'c', theirs: 'hi', mine: 'yo', related: [], final: [] }); a.save();
   const b = new ConversationStateStore(dir);
   assert.deepEqual(b.s.mentioned.p, [1, 2]); assert.equal(b.s.noemieDay.length, 1, 'old days dropped'); assert.deepEqual(b.s.corrections.c, ['fix']); assert.equal(b.s.reflections.length, 1);
+});
+
+test('stable ids (1.9): typed ids for everything that exists, valid and unique; bare keys that collide stay distinct', async () => {
+  const { registry, typed, isTypedId, parseId, newTypedId } = await import(path.join(S, 'ids.ts'));
+  const all = registry(); assert.equal(new Set(all).size, all.length, 'unique'); assert.ok(all.every(isTypedId), 'valid');
+  assert.ok(all.includes('person:jay') && all.includes('place:jay'), 'Jay the person and Jay\'s house are two ids');
+  assert.ok(all.includes('activity:noemie_show') && all.includes('goal:noemie_show'));
+  assert.throws(() => typed('person', 'Jay Bergeron')); assert.equal(isTypedId('nothing:x'), false); assert.equal(isTypedId('person:'), false);
+  assert.deepEqual(parseId('user:ab12-CD'), { kind: 'user', key: 'ab12-CD' });
+  const a = newTypedId('event', new Date('2026-11-24T00:00:00Z')), b = newTypedId('event', new Date('2026-11-24T00:00:01Z'));
+  assert.ok(isTypedId(a) && a !== b && a < b, 'new ids are valid, unique and time-ordered');
+});
+
+test('knowledge contract (1.8): predictions, imagined things and world records never become memories; confidence capped; provenance always set', async () => {
+  const { memoryViolations, PROVENANCE } = await import(path.join(S, 'knowledge.ts'));
+  const { MemoryStore } = await import(path.join(H, 'memory', 'store.ts'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'felix-know-')); const store = new MemoryStore(dir);
+  const mem = (id, extra) => ({ id, kind: 'daily', summary: id, when: { start: '2026-11-24', precision: 'day' }, recordedAt: '2026-11-24T00:00:00Z', source: 'life', people: [], places: [], tags: [], importance: 0.2, feelings: {}, valence: 0, vividness: 0.7, links: [], status: 'active', scope: 'self', confidence: 1, recalls: 0, ...extra });
+  for (const p of ['predicted', 'hypothetical', 'world']) { store.add(mem('x-' + p, { provenance: p })); assert.equal(store.get('x-' + p), undefined, p + ' refused'); }
+  store.add(mem('dream-wrong', { provenance: 'dream' })); assert.equal(store.get('dream-wrong'), undefined, 'a dream must be a dream memory');
+  store.add(mem('said', { source: 'self' })); assert.equal(store.get('said').provenance, 'generated', 'filled in from who wrote it'); assert.equal(store.get('said').confidence, PROVENANCE.generated.maxConfidence, 'and capped');
+  store.add(mem('read', { provenance: 'inferred', confidence: 0.95 })); assert.equal(store.get('read').confidence, 0.85);
+  store.add(mem('orig', { provenance: 'observed' })); store.supersede('orig', mem('bad-fix', { provenance: 'predicted' }));
+  assert.equal(store.get('orig').status, 'active', 'a refused correction never marks the old memory superseded');
+  assert.deepEqual(memoryViolations(mem('ok', { provenance: 'observed' })), []);
+});
+
+test('state-change log (1.7): one structured row per meaningful change (memory, relationship, life, mind, self, prediction), none without the recorder', async () => {
+  const { setTransitionSink, transition } = await import(path.join(S, 'transitions.ts'));
+  const { Life } = await import(path.join(H, 'life', 'engine.ts'));
+  const { FeelingsStore, RelationshipStore } = await import(path.join(H, 'emotion', 'state.ts'));
+  const { MemoryStore } = await import(path.join(H, 'memory', 'store.ts'));
+  transition({ subsystem: 'x', entity: 'person:felix', change: 'nothing' }); // (no recorder: nothing happens, nothing breaks)
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'felix-tr-')); const store = new MemoryStore(dir);
+  const life = new Life(dir, { feelings: new FeelingsStore(dir), store, chat: () => { throw new Error('no model'); }, weather: () => null });
+  setTransitionSink((t) => life.db.transition(t));
+  try {
+    life.state.lastSceneAt = '2026-11-23T05:00:00Z'; life.state.updatedAt = '2026-11-23T05:00:00Z';
+    for (const d of ['2026-11-24T05:10:00Z', '2026-11-25T05:10:00Z', '2026-11-26T05:10:00Z']) await life.run(new Date(d), false); // (through a Wednesday: an assignment)
+    const rel = new RelationshipStore(dir); const r = rel.get('who1', 'Sam'); rel.put(r); r.trust = 0.5; rel.put(r); rel.put(r);
+    life.self.observe('training', 0, new Date()); for (let i = 0; i < 6; i++) life.self.observe('training', 0, new Date()); life.self.s.beliefs.training.believed = 0.9; life.self.insight('training', new Date());
+    const all = life.db.transitions(5000); const kinds = new Set(all.map((t) => t.subsystem + ':' + t.change));
+    for (const k of ['life:activity', 'life:moved', 'memory:added', 'mind:assigned', 'relationship:first-contact', 'relationship:relationship', 'self:insight']) assert.ok(kinds.has(k), 'logged: ' + k);
+    assert.equal(all.filter((t) => t.entity === 'user:who1').length, 2, 'a relationship saved without a change logs nothing');
+    const act = all.find((t) => t.change === 'activity'); assert.ok(act.from && act.to && act.entity === 'person:felix');
+    assert.ok(life.db.transitions(10, { subsystem: 'mind' }).every((t) => t.subsystem === 'mind'));
+  } finally { setTransitionSink(null); life.close(); }
 });

@@ -11,6 +11,7 @@ import { readManifest } from './home.ts';
 import { SCHEMAS } from './schema.ts';
 import { listSnapshots } from './backup.ts';
 import type { Memory } from '../types.ts';
+import { memoryViolations } from './knowledge.ts';
 
 export interface IntegrityReport { at: string; ok: boolean; problems: string[]; warnings: string[]; stats: Record<string, number | string | null> }
 
@@ -34,6 +35,7 @@ export function checkIntegrity(home: string, now = new Date()): IntegrityReport 
   const broken = mems.filter((x) => (x.links || []).some((l) => !ids.has(l))).length; if (broken) problems.push(broken + ' memories link to memories that don\'t exist');
   const badSup = mems.filter((x) => x.supersedes && !ids.has(x.supersedes)).length; if (badSup) problems.push(badSup + ' memories supersede memories that don\'t exist');
   const noProv = mems.filter((x) => !x.provenance).length; if (noProv) warnings.push(noProv + ' memories without provenance');
+  const breaks = mems.filter((x) => x.provenance && memoryViolations(x).length).length; if (breaks) problems.push(breaks + ' memories break the knowledge contract (storage/knowledge.ts)');
   stats.memories = mems.length;
   // SQLite
   const db = path.join(home, 'life.db');

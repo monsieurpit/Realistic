@@ -12,12 +12,13 @@ import path from 'node:path';
 import { openSqlite } from '../life/db.ts';
 import { readManifest, writeManifest } from './home.ts';
 import type { Memory, Provenance } from '../types.ts';
+import { PROVENANCE } from './knowledge.ts';
 
 /** the current version of every store (docs/FELIX-DATA.md describes each) */
 export const SCHEMAS: Record<string, number> = {
   'memories.jsonl': 1, 'emotions.json': 1, 'relationships.json': 1, 'threads': 1, 'outbox.json': 1, 'world.json': 1, 'conversation-state.json': 1,
   'life.db:state': 1, 'life.db:mind': 1, 'life.db:core': 1, 'life.db:self': 1, 'life.db:predict': 1, 'life.db:npcs': 1,
-  'life.db:events': 1, 'life.db:actions': 1, 'life.db:objects': 1, 'life.db:cycles': 1, 'sessions': 1
+  'life.db:events': 1, 'life.db:actions': 1, 'life.db:objects': 1, 'life.db:cycles': 1, 'life.db:transitions': 1, 'sessions': 1
 };
 
 /** how he came to hold a memory, for memories written before provenance existed (honest about who wrote what) */
@@ -68,6 +69,12 @@ export const MIGRATIONS: Migration[] = [
         }
       } finally { db.close(); }
       return { changed };
+    }
+  },
+  {
+    id: '003-confidence-by-provenance', about: 'no memory is held more surely than its provenance allows (storage/knowledge.ts)',
+    run(home) {
+      return { changed: rewriteMemories(path.join(home, 'memories.jsonl'), (m) => { const rule = m.provenance ? PROVENANCE[m.provenance] : null; if (!rule || !(m.confidence > rule.maxConfidence)) return false; m.confidence = rule.maxConfidence; return true; }) };
     }
   }
 ];

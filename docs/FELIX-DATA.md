@@ -36,11 +36,64 @@ Pat the assistant keeps nothing in FELIX_HOME.
 | `world.json` | JSON | match results he has already felt | `index.ts` | 1 |
 | `conversation-state.json` | JSON | **new**: stories already told to each person, Noémie today, pending corrections, pending reflections | `storage/state.ts` | 1 |
 | `sessions/` | JSON per conversation | privileged (PatOS account) sandboxes, thrown away with the conversation | `memory/store.ts` | 1 |
-| `life.db` (+ `-wal`, `-shm`) | SQLite | `state` rows: `state` (LIFE), `mind`, `core`, `self`, `predict`, `npcs` (each with `v: 1`); tables `events`, `actions`, `objects`, `cycles` | `life/db.ts` and the engines | 1 each |
+| `life.db` (+ `-wal`, `-shm`) | SQLite | `state` rows: `state` (LIFE), `mind`, `core`, `self`, `predict`, `npcs` (each with `v: 1`); tables `events`, `actions`, `objects`, `cycles`, **`transitions`** (the state-change log, below) | `life/db.ts` and the engines | 1 each |
 | `nexus/` | various | Nexus AI's own data for him (router cache, recent replies, stances, archive) | Nexus | Nexus's own |
 | `backups/` | folders | snapshots (below) | `storage/backup.ts` | — |
 
 Size on Nov 24, 2026: about 10 MB (`nexus/` 8.5 MB of it).
+
+## Ids, provenance, state changes (steps 1.7–1.9)
+
+### Stable ids (`storage/ids.ts`)
+- **Form:** `<kind>:<key>`, e.g. `person:jay`, `place:jay`, `activity:noemie_show`, `goal:noemie_show`, `user:<who>`,
+  `memory:<id>`, `belief:training`, `task:<id>`, `event:…`, `snapshot:…`.
+- **Why the kind is part of the id:** bare keys already collide (`jay` is a person and a place).
+- **Rules:** ids never change and are never reused. `registry()` lists every id that exists, and a test checks they're
+  valid and unique.
+- **Existing fields:** they keep bare keys where the field already says the kind (`Memory.people`, `LifeState.place`).
+  Everything new from the world phase on uses typed ids.
+
+### The knowledge contract (`storage/knowledge.ts`)
+Every piece of information has one provenance:
+
+| Provenance | Lived? | Max confidence | May be a memory? |
+|---|---|---|---|
+| observed | yes | 1 | yes |
+| interoceptive | yes | 0.95 | yes |
+| reported | no | 0.9 | yes |
+| inferred | no | 0.85 | yes (his reading, not a fact) |
+| generated (written by the model) | no | 0.9 | yes |
+| seed | yes | 1 | yes |
+| dream | yes | 1 | only as a dream memory |
+| recalled | — | — | no (a memory coming back keeps its own) |
+| **predicted** | no | 0.8 | **never** |
+| **hypothetical** (imagined) | no | 0.5 | **never** |
+| **world** (the world's own record) | no | 1 | **never** |
+
+How it's enforced:
+- `MemoryStore.add` fills in a missing provenance from the source, caps confidence, and refuses what may never be a
+  memory (logged, and recorded in the state-change log).
+- A refused correction never marks the old memory superseded.
+- Migration 003 capped the 3 memories on the Mac that were over their limit.
+- The integrity check reports any violation on disk.
+
+### The state-change log (`storage/transitions.ts`, `life.db › transitions`)
+- **One row per meaningful change:** subsystem, entity (typed id), change, from, to, cause, ref.
+- **Logged:**
+  - LIFE activity changes and moves;
+  - memories added, superseded or refused;
+  - relationship changes (only real ones);
+  - self-model insights;
+  - prediction updates;
+  - homework (assigned, forgotten, remembered, done, handed in);
+  - workouts and skips;
+  - NPC decisions and closeness;
+  - storage (FELIX_HOME events, migrations, snapshots, restores).
+- **Not logged:** emotions (they change on every message; their causes are in `emotions.json`).
+- **Only the real service records.** Tests and experiments never write into his database.
+- **Kept** 180 days. Shown in Félix Research › Cognition › State changes and at `GET /research`.
+- **Known gap:** a brand-new mind's very first assignments happen before the log opens. That only affects a fresh
+  install's first day.
 
 ## Guarantees
 
@@ -54,6 +107,7 @@ Size on Nov 24, 2026: about 10 MB (`nexus/` 8.5 MB of it).
       wrote them; people's reports `reported`; LIFE events `observed`, his readings `inferred`, dreams `dream`, seeds
       `seed`.
     - **002:** schema versions on LIFE state and mind.
+    - **003:** no memory held more surely than its provenance allows (3 capped on the Mac).
 - **Snapshots** (`storage/backup.ts`):
   - **Taken:** daily (by the server, when idle), before migrations, before a restore, or on demand.
   - **Consistent:** `VACUUM INTO` for SQLite.

@@ -356,8 +356,8 @@ full inventory, schema versions, snapshots, integrity and commands.
   emotional, fact, plan, knowledge, revelation, dream), `summary`, `detail`, `lang`;
 - time: `when {start, end, precision, age, approximate}`, `recordedAt`;
 - origin: `source` (seed / self / user / system / world / life), **`provenance`** (observed / reported / inferred /
-  recalled / predicted / dream / generated / interoceptive / seed; new in beta 9, absent on older conversation
-  memories);
+  recalled / predicted / hypothetical / world / dream / generated / interoceptive / seed). Always set since the
+  foundation work; the rules for each are in `storage/knowledge.ts` and FELIX-DATA.md;
 - context: `people`, `places`, `tags`;
 - weight: `importance`, `feelings`, `valence`, `vividness`;
 - history: `links`, `supersedes`, `status` (active / superseded / retracted), `scope` (self or user:who),
