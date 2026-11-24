@@ -1106,6 +1106,9 @@ Couplings marked weak are built weak, or not at all.
 
 ### E1: baselines (S–M)
 
+**Done in beta 15:** `docs/research/E1-BASELINES.md` (baselines, indicator audit v2, benchmarks for E2–E6 fixed
+before building).
+
 - **E1.1** Measure today:
   - the variety metrics and causal coverage of his life;
   - the off-task share;
