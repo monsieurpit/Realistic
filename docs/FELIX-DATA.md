@@ -38,6 +38,7 @@ Pat the assistant keeps nothing in FELIX_HOME.
 | `conversation-state.json` | JSON | **new**: stories already told to each person, Noémie today, pending corrections, pending reflections | `storage/state.ts` | 1 |
 | `sessions/` | JSON per conversation | privileged (PatOS account) sandboxes, thrown away with the conversation | `memory/store.ts` | 1 |
 | `life.db` (+ `-wal`, `-shm`) | SQLite | `state` rows: `state` (LIFE), `mind`, `core`, `self`, `predict`, `npcs` (each with `v: 1`); tables `events`, `actions`, `objects`, `cycles`, **`transitions`** (the state-change log, below) | `life/db.ts` and the engines | 1 each |
+| `world.db` (+ `-wal`, `-shm`) | SQLite | **the world** (Phase 3): `entities` (places, streets, stations, lines, features, prices, conditions, Félix's position), `history` (every change in order, never overwritten), `rejections` (refused changes and why). See [FELIX-WORLD.md](FELIX-WORLD.md) | `world/store.ts` through `world/index.ts` | 1 each |
 | `nexus/` | various | Nexus AI's own data for him (router cache, recent replies, stances, archive) | Nexus | Nexus's own |
 | `backups/` | folders | snapshots (below) | `storage/backup.ts` | — |
 

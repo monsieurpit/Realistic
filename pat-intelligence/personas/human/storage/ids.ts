@@ -19,7 +19,7 @@ import crypto from 'node:crypto';
 import { PEOPLE, INTERESTS } from '../identity/profile.ts';
 import { PLACES, ACTIVITIES, START_OBJECTS, START_GOALS } from '../life/world.ts';
 
-export const KINDS = ['person', 'user', 'place', 'activity', 'object', 'goal', 'interest', 'memory', 'event', 'experience', 'belief', 'prediction', 'task', 'thread', 'snapshot'] as const;
+export const KINDS = ['person', 'user', 'place', 'activity', 'object', 'goal', 'interest', 'memory', 'event', 'experience', 'belief', 'prediction', 'task', 'thread', 'snapshot', 'area', 'street', 'station', 'line', 'feature', 'price', 'condition'] as const;
 export type Kind = (typeof KINDS)[number];
 export type TypedId = `${Kind}:${string}`;
 

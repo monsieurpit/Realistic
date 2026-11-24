@@ -1,0 +1,148 @@
+# Félix's world: the substrate (plan Phase 3)
+
+Written for: Patrick, and anyone working on Félix's world. This covers steps 3.1–3.8 of [FELIX-PLAN.md](FELIX-PLAN.md):
+what exists in the world, where it is, when it's open, how long it takes to get there, the weather and season, and
+what things cost. The code is in `pat-intelligence/personas/human/world/`.
+
+**Status:** implemented and running on the Mac since November 24, 2026. LIFE uses the world for opening hours,
+travel, prices and his position. Perception (what he notices of the world) is the next batch, so today nothing in
+the world reaches his memory except what LIFE already did before (his trips and activities).
+
+## 1. One clock (3.1), `world/time.ts`
+
+- **There is one time:** the real time in Montréal. LIFE's scenes, the world's changes and his conversations are all
+  views of it.
+- **Every change carries the moment it happened.** The history's sequence number orders changes made at the same
+  moment.
+- **Two rules on dates:**
+  - a change can't be dated before its entity's last change (the past isn't rewritten);
+  - a change can't be dated more than a minute after the clock.
+
+## 2. The record (3.2, 3.7), `world/store.ts`, `FELIX_HOME/world.db`
+
+| Table | What it holds |
+|---|---|
+| `entities` | One row per thing: typed id, type, name, properties, version |
+| `history` | Every change: order, time, entity, before and after, cause, source, idempotency key |
+| `rejections` | Changes that were refused, with the reasons |
+
+- **Every change goes through `apply()`:** validate, then commit the entity and its history row together.
+- **A refused change is never applied.** It is logged in `rejections` and in the state-change log.
+- **Nothing is deleted.** Removing something sets its status to `gone` and records the cause.
+- **What validation checks:**
+  - valid ids, and the id's kind matches the type;
+  - required properties for each type;
+  - references to things that exist;
+  - coordinates inside Montréal;
+  - well-formed opening hours;
+  - a cause on every change;
+  - prices move at most 25% per change;
+  - the date rules above;
+  - moves are possible (see §4).
+- **Integrity:** the start-up check runs `checkWorld()`. Every entity must be valid, and its history must be in order
+  and lead to its current row.
+
+## 3. Verdun (3.3), `world/verdun.ts`
+
+- **Written by hand, not generated.** It's checked by the same validator, and seeded once (a restart adds nothing).
+- **What's in it:**
+  - 4 areas, 7 streets;
+  - the green line (Verdun to Atwater) and the orange line (Lionel-Groulx to Laurier), with 7 stations;
+  - 12 places;
+  - the river, the river path and the park's trees;
+  - 10 prices;
+  - the weather and season record;
+  - Félix's position.
+- **What's real and what's invented** is recorded on everything (`basis`):
+
+| Basis | Meaning | Examples |
+|---|---|---|
+| real | The name and kind are real. Coordinates are approximate (± about 100 m); hours are a plausible model, not a listing | Dawson, the metro stations, rue Wellington, the beach, the Natatorium, the park |
+| real-type | That kind of place exists there; this particular one is invented | the dépanneur, the Tim Hortons on Wellington |
+| fictional | Invented for his life | his family's duplex, Haddad Informatique, Chez Gaby, Jay's place, the Mile End bar |
+
+- **Hours** are set per weekday and can run past midnight (the Mile End bar). The beach and the Natatorium open only
+  in summer.
+
+## 4. Routes and movement (3.4), `world/routes.ts`
+
+- **The fastest route wins,** combining walking and the metro:
+  - walking: straight-line distance × 1.3, at 80 m a minute;
+  - the metro: ride times per stretch, a 5-minute wait to board, 3 minutes to change lines;
+  - no metro outside its hours (about 5:30 am to 1 am; 1:30 am Saturday night).
+- **Typical times:**
+
+| Trip | Time | How |
+|---|---|---|
+| Home to Chez Gaby | ~2 min | walking |
+| Home to Dawson | ~20 min | green line |
+| Home to the Mile End | ~50 min | green line, then orange line |
+
+- **LIFE takes its trip times from these routes.** His timeline says how he went ("Took the green line, then the
+  orange line").
+- **Every move is checked.** It must start where he is, go to a place that exists, and take at least about 80% of the
+  route's time. He can't leave again while he's still on the way. A simulated week in the tests has no refused move,
+  and the world's record of where he is always matches LIFE's.
+
+## 5. Environment (3.5), `world/environment.ts`
+
+- **What's tracked:**
+  - season;
+  - sunrise and sunset (NOAA's approximation for Verdun, within a few minutes);
+  - darkness;
+  - the real weather, as LIFE already reads it;
+  - snow on the ground (it stays until it's 6 °C or warmer);
+  - ice along the river banks;
+  - the leaves on the park's trees.
+- **Recorded only when it changes,** with the cause: night fell, snow on the ground, the weather turned, a 5-degree
+  step, the leaves are turning.
+- **It affects his day:** a walk by the river is less likely in the dark or in slush, and the beach is closed outside
+  summer.
+
+## 6. Economy (3.6), `world/economy.ts`
+
+- **What things cost are world records:** gas, STM fares, the poutine at Gaby's, an Iced Capp, ketchup chips, lunch
+  at Dawson, the cover at the bar, his wage, RAM.
+- **They change only through recorded changes,** each with a cause, and never when someone mentions a price:
+
+| Price | How it changes |
+|---|---|
+| Gas | Every week, a few cents up or down for a reason (crude oil, the summer blend, a price war…), between $1.30 and $2.10 |
+| Food | Maybe once a season: a supplier raise of a few percent |
+| STM fares | Every July 1, about 3% |
+
+- **Deterministic:** the same week gives the same change, and a restart or a replay changes nothing.
+- **LIFE pays and earns at the world's prices** instead of fixed numbers.
+- **The starting prices are authored estimates for late 2026, not live data.**
+
+## 7. Tests (3.8), `test/unit/felix-world.test.js`
+
+- stable across restarts;
+- routes and metro hours;
+- opening hours (weekday, past midnight, season, closure);
+- nine kinds of invalid change rejected and logged, with nothing changed;
+- the past can't be rewritten; no move while on the way;
+- idempotent changes;
+- the economy over 8 weeks, plus July 1;
+- the environment (sun times, night, snow that stays and melts, leaves);
+- a simulated LIFE week with every move through the world and none refused.
+
+## 8. Limits (honest)
+
+- **The orange line is one 21-minute stretch.** The stations between Lionel-Groulx and Laurier aren't modelled yet.
+- **Only 12 places.** Buses, bikes and cars aren't modelled.
+- **No real street network.** Walking times come from distances, not streets.
+- **Catching up uses today's weather.** When LIFE catches up on past scenes, it uses the current weather (as before),
+  not the weather at those moments.
+- **Gas prices are a model,** not the real Montréal price.
+
+## 9. A side effect on Experiment S
+
+- **What changed:** real travel times changed his simulated days, so Experiment S ("he revises what he believed when
+  he learns more") changed too.
+- **What happened:** after Noémie explained her late replies, his reading was within 0.15 of the truth 5 times out of 5,
+  as before. But it was "closer than before" only 3 times out of 5.
+- **Why:** in the two other cases he was already within 0.05 of the truth before she explained, so "closer" could
+  only fail.
+- **The criterion is revised (the second time):** "closer than before" now counts only the readings that were off by
+  more than 0.15. The "within 0.15 every time" requirement is unchanged.

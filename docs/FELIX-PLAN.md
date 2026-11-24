@@ -1091,5 +1091,6 @@ Stable IDs in this file avoid collisions between the original Accepted document 
 | 2.1 Language evaluation suite | COMPLETED | 715c982 | 128 dev + 64 held-out (outside the repo), isolated runner, stage capture: docs/research/LANGUAGE-EVAL.md |
 | 2.2 Language baseline (full / no notes / bare model) | COMPLETED | (this commit) | bare 19%, no notes 65%, full 65%; notes hurt references and continuation: LANGUAGE-EVAL.md §4 |
 | Batch 3: 2.3, 2.4, 2.5, 2.7, 2.8 (no LoRA) | COMPLETED | (this commit) | all 65% → 72% (dev 77%, held-out 64%); crisis 83%, privacy 100%: LANGUAGE-EVAL.md §6 |
-| Batches 4–6: world substrate, Verdun, perception | AWAITING USER APPROVAL | — | next in the agreed order |
+| 3.1–3.8 World substrate: clock, entity registry and history, Verdun, routes, environment, economy, validation, tests | COMPLETED | (this commit) | [FELIX-WORLD.md](FELIX-WORLD.md); `world.db` live on the Mac (47 entities); Experiment S criterion revised (FELIX-WORLD.md, report) |
+| 4.1–4.6 Perception and experience boundary | IN PROGRESS | — | approved with the world batches |
 | Batches 3–15 | NOT STARTED | — | order: FELIX-PHASE-0.md §7, batches as agreed |

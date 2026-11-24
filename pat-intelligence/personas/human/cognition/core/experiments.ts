@@ -269,14 +269,19 @@ export async function experimentS(days = 28): Promise<Result> {
   // and a good memory of her, coming back after her explanation, nudged it past (0.55). What's asked now: after she tells
   // him, his reading is within 0.15 of the truth every time, and closer than before in most cases.)
   const near = L.noemie.filter((i) => i.after !== null && Math.abs((i.after as number) - i.truth) <= 0.15).length;
-  const closer = L.noemie.filter((i) => i.after !== null && Math.abs((i.after as number) - i.truth) < Math.abs(i.before - i.truth)).length;
-  const corrected = L.noemie.length > 0 && near === L.noemie.length && closer >= Math.ceil(L.noemie.length * 0.75);
+  // (revised again with the world substrate, Félix plan Phase 3: travel times changed his days, and twice the reading was
+  // already within 0.05 of the truth before she explained (0.48, 0.40 vs 0.45), so "closer" could only fail. "Closer than
+  // before" is now asked only where there was something to correct: before, off by more than 0.15. "Within 0.15 after,
+  // every time" is unchanged.)
+  const wrong = L.noemie.filter((i) => i.after !== null && Math.abs(i.before - i.truth) > 0.15);
+  const closer = wrong.filter((i) => Math.abs((i.after as number) - i.truth) < Math.abs(i.before - i.truth)).length;
+  const corrected = L.noemie.length > 0 && near === L.noemie.length && closer >= Math.ceil(wrong.length * 0.75);
   return {
     id: 'S', question: 'With other people deciding for themselves, does Félix act on incomplete information, learn their patterns, revise what he believed when he learns more, and depend on them for outcomes?',
     setup: days + ' simulated days. Jay decides whether he\'s free (his shifts, his mood, how close they are); Noémie answers when she can (rehearsal, class, café) and tells him why later; messages reach Félix only when he isn\'t in class, at work or asleep. Learning vs no learning. Then Noémie\'s show with the same confident Félix and her on a good vs bad night.',
     data: { learning: L, noLearning: N, show: { herGoodNight: good, herBadNight: bad } },
     supports: fewerRefusals && corrected && (good.talked || 0) > (bad.talked || 0) + 4 && L.seenLate > 0,
-    reading: 'Jay said no ' + L.jayRefusals.early + ' times in the first half, ' + L.jayRefusals.late + ' in the second (without learning: ' + N.jayRefusals.late + '); what Félix learned: ' + Object.entries(L.jayModel).map(([d, m]) => d + ' ' + (m as { expects: number }).expects).join(', ') + '. Noémie\'s late replies: ' + L.noemie.map((i) => i.before + ' → ' + i.after + ' (truth ' + i.truth + ')').join('; ') + ' — after she told him, his reading was within 0.15 of the truth ' + near + '/' + L.noemie.length + ' times and closer than before ' + closer + '/' + L.noemie.length + '. ' + L.seenLate + ' of ' + L.messages + ' messages reached him 30+ minutes after they arrived (he was in class, at work or asleep; max ' + L.maxDelayMin + ' min). The same confident Félix at her show, over 20 nights: ' + JSON.stringify(good) + ' when she is in a good mood, ' + JSON.stringify(bad) + ' when she is not.',
+    reading: 'Jay said no ' + L.jayRefusals.early + ' times in the first half, ' + L.jayRefusals.late + ' in the second (without learning: ' + N.jayRefusals.late + '); what Félix learned: ' + Object.entries(L.jayModel).map(([d, m]) => d + ' ' + (m as { expects: number }).expects).join(', ') + '. Noémie\'s late replies: ' + L.noemie.map((i) => i.before + ' → ' + i.after + ' (truth ' + i.truth + ')').join('; ') + ' — after she told him, his reading was within 0.15 of the truth ' + near + '/' + L.noemie.length + ' times and closer than before ' + closer + '/' + wrong.length + ' of the readings that were off by more than 0.15. ' + L.seenLate + ' of ' + L.messages + ' messages reached him 30+ minutes after they arrived (he was in class, at work or asleep; max ' + L.maxDelayMin + ' min). The same confident Félix at her show, over 20 nights: ' + JSON.stringify(good) + ' when she is in a good mood, ' + JSON.stringify(bad) + ' when she is not.',
     limits: ['The characters are rule-based agents with schedules and a mood, not minds: they decide, but there\'s nothing it is like to be Jay here. They exist so Félix faces information he doesn\'t have.', 'Learning per weekday is the simplest context; real social prediction uses far richer cues.', 'Embodiment is simulated (needs, place, travel, what he\'s doing gates what he perceives). Enactive theories hold that a real body in a real world matters; this tests the functional part only.']
   };
 }

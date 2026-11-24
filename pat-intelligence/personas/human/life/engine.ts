@@ -37,6 +37,7 @@ import { Predictor, type PredictState } from '../cognition/predict.ts';
 import { unresolved, consolidate, IDLE_EVERY_MIN } from '../cognition/autonomy.ts';
 import { Npcs, whereIs, type NpcsState, type NpcId } from './npcs.ts';
 import { transition } from '../storage/transitions.ts';
+import { World } from '../world/index.ts';
 /** how long he keeps expecting a message once someone started typing (minutes) */
 export const ANTICIPATION_MIN = 3;
 import type { Content, CoreMode, CoreState, CycleTrace } from '../cognition/core/types.ts';
@@ -86,6 +87,8 @@ export class Life {
   readonly predictor: Predictor;
   /** (research, Phase 6) the other people in his world, with lives and decisions of their own (life/npcs.ts) */
   readonly npcs: Npcs;
+  /** (Félix plan, Phase 3) the world: places, hours, routes, environment, prices (world/), separate from his life */
+  readonly world: World;
   /** what reached him during the scene being lived (processed together at its end) */
   private seen: Content[] = [];
   /** the last cycle (tests and the research view read it) */
@@ -101,6 +104,9 @@ export class Life {
       lastScene: null, lastSceneAt: null, updatedAt: now.toISOString(), lived: {}
     };
     if (!this.db.objects().length) for (const o of START_OBJECTS) this.db.putObject(o);
+    // (the world existed before the scenes LIFE may still catch up on: authored from an hour before the last one)
+    const since = new Date(Math.min(now.getTime(), (this.s.lastSceneAt ? Date.parse(this.s.lastSceneAt) : now.getTime()) - 3600e3));
+    this.world = new World(dir, since); this.world.syncLocation('person:felix', 'place:' + this.s.place, since);
     this.mind = new Mind(this.db.get<MindState | null>('mind', null));
     this.self = new SelfModel(this.db.get<SelfState | null>('self', null));
     this.npcs = new Npcs(this.db.get<NpcsState | null>('npcs', null));
@@ -121,7 +127,7 @@ export class Life {
     if (a && a.id === 'sleep') { n.energy += 0.14 * h; n.hunger += DRIFT.hunger * 0.4 * h; }
     else for (const k of NEEDS) n[k] += (DRIFT[k] + ((a && a.needs[k]) || 0)) * h;
     for (const k of NEEDS) n[k] = round(clamp(n[k]));
-    if (a && a.pay) { this.s.money = round(this.s.money + a.pay * h); }
+    if (a && a.pay) { this.s.money = round(this.s.money + this.world.activityPrice(a.id, a.pay) * h); }
     this.s.needs = n; this.s.updatedAt = to.toISOString();
     // needs move feelings (fixed rules)
     const w = Math.min(1, h); const d: EmotionDelta = {};
@@ -137,25 +143,38 @@ export class Life {
     this.mind.passTime(h, { sleeping: !!a && a.id === 'sleep', stress: em.anxiety, fatigue: Math.max(em.fatigue, 1 - n.energy) });
   }
 
+  /** minutes from one place to another (the world's route; the old area table if the world doesn't know one of them) */
+  private minutes(from: string, to: string, at: Date): number {
+    if (from === to) return 0; const r = this.world.route('place:' + from, 'place:' + to, at); if (r) return r.minutes;
+    const a = place(from), b = place(to); return a && b ? travelMinutes(a.area, b.area) : 30;
+  }
+  /** open then? (the world's hours, season and status; the place's own rule if the world doesn't know it) */
+  private openAt(id: string, at: Date, wd: number, min: number): boolean { return this.world.get('place:' + id) ? this.world.isOpen('place:' + id, at) : !!place(id) && place(id)!.open(wd, min); }
+
   /* ---------- 3: what he could do right now, scored ---------- */
   options(now: Date): Option[] {
     const L = local(now); const wd = new Date(L.date + 'T12:00:00Z').getUTCDay(); const min = L.h * 60 + L.min;
     const e = this.deps.feelings.state.emotions; const n = this.s.needs; const here = place(this.s.place) || PLACES[0];
     const weather = this.deps.weather(); const bad = !!weather && (weather.code >= 51 || weather.feelsC < -12);
+    const env = this.world.conditions(); // (the world's recorded environment: dark, snow on the ground, the season)
     const laptop = this.laptopAt(); const out: Option[] = []; const plans = this.plans(now);
     const love = (id: string): number => (INTERESTS.find((i) => i.id === id) || { love: 0 }).love;
+    let sc0 = 0;
     for (const a of ACTIVITIES) {
+      sc0 = 0;
       if (a.when && !a.when(wd, min, L.date)) continue;
       // where: here if possible, else the nearest open place
       const where = a.places.includes('anywhere') ? [here.id] : a.places;
       const best = where.map((id) => place(id)).filter((p): p is NonNullable<typeof p> => !!p)
-        .map((p) => ({ p, t: p.id === here.id ? 0 : travelMinutes(here.area, p.area) })).filter(({ p, t }) => t <= 35 && p.open(wd, (min + t) % 1440))
+        .map((p) => ({ p, t: p.id === here.id ? 0 : this.minutes(here.id, p.id, now) })).filter(({ p, t }) => t <= 60 && this.openAt(p.id, new Date(now.getTime() + t * 60000), wd, (min + t) % 1440))
         .sort((x, y) => (x.p.id === here.id ? -1 : y.p.id === here.id ? 1 : x.t - y.t))[0];
       if (!best) continue;
-      if (a.cost && a.cost > this.s.money) continue;
+      const cost = this.world.activityPrice(a.id, a.cost || 0); // (the world's price today, not a fixed number)
+      if (a.cost && cost > this.s.money) continue;
       if (a.laptop && laptop === 'home' && best.p.id !== 'home' && here.id !== 'home') continue; // (his laptop is at home)
       if (a.tags.includes('outside') && bad && a.id !== 'walk_biscuit') continue;
-      const why: string[] = []; let sc = 0;
+      if (a.tags.includes('outside') && a.tags.includes('explore') && (env.dark || env.groundSnow)) sc0 -= (env.dark ? 0.35 : 0) + (env.groundSnow ? 0.2 : 0); // (a walk by the river in the dark, or in the slush)
+      const why: string[] = []; let sc = sc0; sc0 = 0;
       for (const k of NEEDS) { const g = a.needs[k] || 0; const def = 1 - n[k]; if (g > 0) sc += g * Math.pow(def, 1.3) * 3; else sc += g * def * 2; if (g > 0.1 && def > 0.5) why.push(k); }
       const has = (t: string): boolean => (a.tags as string[]).includes(t);
       if (has('explore') || has('learn')) { sc += e.curiosity * 0.8; if (e.curiosity > 0.5) why.push('curiosity'); }
@@ -183,7 +202,7 @@ export class Life {
       for (const pl of plans) if (pl.activity === a.id && pl.date === L.date && !this.s.lived['plan:' + pl.text] && (pl.minute == null || Math.abs(pl.minute - min) <= 75)) { sc += pl.minute == null ? 1.2 : 2.6; why.push('he said he would'); }
       const mp = this.mind.pull(a.id, now, { boredom: e.boredom, fatigue: Math.max(e.fatigue, 1 - n.energy), anxiety: e.anxiety, sessions: this.predictor.expect('task:sessions', 1.5) }); sc += mp.score; if (mp.why) why.push(mp.why);
       const pb = this.core.planBias(a.id, now); if (pb) { sc += pb; if (pb > 0.15) why.push('on his mind'); }
-      if (a.cost) sc -= a.cost / 40;
+      if (a.cost) sc -= cost / 40;
       // (Phase 4) what he expects: how long the trip takes, how good it'll feel (his learned models, not the world's numbers)
       sc -= (best.t ? this.predictor.expect('travel:' + route(here.area, best.p.area), best.t) : 0) / 60;
       if (has('fun') || has('social')) { const pr = enjoyPrior(a); sc += (this.predictor.expect('enjoy:' + a.id, pr) - pr) * 0.8; }
@@ -211,6 +230,7 @@ export class Life {
 
   private async scene(sc: Scene, useModel: boolean): Promise<string> {
     const t = sc.start; this.advance(t);
+    try { for (const c of this.world.tick(t, this.deps.weather())) transition({ at: t.toISOString(), subsystem: 'world', entity: c.entity, change: 'changed', cause: c.cause }); } catch (e) { log('world tick: ' + (e as Error).message); }
     const at = t.toISOString(); const ev = (kind: string, text: string, data?: Record<string, unknown>): number => this.db.event({ at, scene: sc.key, kind, place: this.s.place, activity: this.s.activity, text, data });
     ev('scene', (sc.night ? 'Night scene ' : 'Scene ') + sc.key.slice(11), { needs: this.s.needs, by: useModel ? 'model' : 'rules' });
     this.seen = [];
@@ -343,12 +363,14 @@ export class Life {
       // his laptop goes with him when he'll need it, and comes back home with him
       if (a.laptop && from.id === 'home') this.db.putObject({ id: 'laptop', name: 'his laptop', location: 'felix' });
       if (to.id === 'home' && this.laptopAt() === 'felix') this.db.putObject({ id: 'laptop', name: 'his laptop', location: 'home' });
-      const base = travelMinutes(from.area, to.area); const metro = from.area === 'downtown' || to.area === 'downtown';
+      const way = this.world.route('place:' + from.id, 'place:' + to.id, sc.start); // (the world's map: walking, the metro, its hours)
+      const base = way ? way.minutes : travelMinutes(from.area, to.area); const metro = way ? way.metro : from.area === 'downtown' || to.area === 'downtown';
       // (Phase 4: the world's real time — a metro stop now and then, a few minutes either way — against what he expected)
       const stopped = metro && dice(sc.key + ':metro') < 0.15;
-      const t = Math.max(3, base + (stopped ? 15 : 0) + Math.round((dice(sc.key + ':jitter') - 0.5) * 6));
+      const t = Math.max(3, Math.ceil(base * 0.85), base + (stopped ? 15 : 0) + Math.round((dice(sc.key + ':jitter') - 0.5) * 6)); // (a little faster than usual at most: the route is the world's)
       const rk = 'travel:' + route(from.area, to.area); this.predictor.predict(rk, base, sc.start, sc.key);
-      const how = metro ? 'Took the green line' : 'Walked';
+      const how = way ? this.world.routeWords(way) : metro ? 'Took the green line' : 'Walked';
+      { const mv = this.world.move('person:felix', 'place:' + to.id, sc.start, t, how.toLowerCase() + ', ' + t + ' min'); if (!mv.ok) log('world: the move to ' + to.id + ' was refused: ' + (mv.reasons || []).join('; ')); }
       transition({ at: sc.start.toISOString(), subsystem: 'life', entity: 'person:felix', change: 'moved', from: { place: from.id }, to: { place: to.id }, cause: how.toLowerCase() + ', ' + t + ' min (nominal ' + base + ')' });
       ev('travel', how + (to.id === 'home' ? ' home' : ' to ' + to.name.split(' (')[0]) + ' (' + t + ' min)', { from: from.id, to: to.id, minutes: t, nominal: base });
       this.s.place = to.id; this.s.travelUntil = new Date(sc.start.getTime() + t * 60000).toISOString(); this.s.travelTo = to.id === 'home' ? 'home' : to.name.split(' (')[0];
@@ -364,16 +386,17 @@ export class Life {
     }
     if (!continuing) { transition({ at: sc.start.toISOString(), subsystem: 'life', entity: 'person:felix', change: 'activity', from: { activity: this.s.activity, place: from.id }, to: { activity: a.id, place: to.id }, cause: thought ? 'his choice: ' + thought.slice(0, 120) : undefined, ref: 'event:scene-' + sc.key.replace(/[^0-9]/g, '') }); this.s.activity = a.id; this.s.since = sc.start.toISOString(); }
     this.s.recent = [...(this.s.recent || []), a.id].slice(-6);
-    if (a.cost) { this.s.money = round(this.s.money - a.cost); }
+    const cost = a.cost ? this.world.activityPrice(a.id, a.cost) : 0;
+    if (cost) { this.s.money = round(this.s.money - cost); }
     const short = to.name.split(' (')[0]; const named = a.past.toLowerCase().includes(short.split(' ').slice(-1)[0].toLowerCase()) || a.past.toLowerCase().includes(short.split(' ')[0].toLowerCase());
     const text = continuing ? 'Still ' + a.doing.replace(/^(?:in|at|on) /, (m) => m) : a.past + (to.id === 'home' || named ? '' : ' (' + short + ')');
-    ev(continuing ? 'continue' : 'activity', text, { activity: a.id, thought, cost: a.cost || 0, money: this.s.money });
+    ev(continuing ? 'continue' : 'activity', text, { activity: a.id, thought, cost, money: this.s.money });
     said.push(text);
     this.deps.feelings.save(impulse(this.deps.feelings.state, a.feel, { why: a.past.toLowerCase(), now: sc.start, weight: 0.8 }));
     // the world may make something happen (seeded: the same scene, the same thing)
     const pool = (INCIDENTS[a.id] || []).filter((x) => !this.s.lived[x.text] || (sc.start.getTime() - Date.parse(this.s.lived[x.text])) / 864e5 > 10);
     if (pool.length && dice(sc.key + ':incident') < 0.3) { const x = pool[Math.floor(dice(sc.key + ':which') * pool.length)]; this.incident(sc, x, ev); said.push(x.text); }
-    this.beats(sc, a, to.id !== from.id ? travelMinutes(from.area, to.area) : 0, to.id);
+    this.beats(sc, a, to.id !== from.id ? this.minutes(from.id, to.id, sc.start) : 0, to.id);
     if (['text_friends', 'scroll', 'youtube'].includes(a.id)) this.textNoemie(sc, ev); // (he texts her from wherever he is on his phone)
     // (Phase 4) how good it actually was, against how good he expected it to be (fun and social things)
     if (!continuing && (a.tags.includes('fun') || a.tags.includes('social'))) {
@@ -656,6 +679,7 @@ export class Life {
       mind: { attention: this.core.s.bias, workingMemory: this.mind.s.wm, pending: this.core.s.pending.map((c) => ({ kind: c.kind, topic: c.topic, text: c.text, strength: c.strength, provenance: c.provenance })), readings: this.core.s.readings, expecting: this.core.s.expecting || {}, self: this.self.s.beliefs, calibration: this.self.calibration(), control: this.mind.s.control, motivation: this.mind.s.motivation, feelings: salient(st, 6).map((x) => ({ e: x.e, v: round(x.v), above: round(x.above) })), mood: st.mood, worries: this.mind.s.worries, tasks: this.mind.pending(now) },
       cognition: { cycles: cyc.slice(0, 25), predictions: { models: this.predictor.s.models, open: this.predictor.s.open, recent: this.predictor.s.log.slice(-25).reverse() }, anticipations: (this.core.s.anticipations || []).slice(-10).reverse(), decisions: this.db.actions(10) },
       memory: { total: mems.length, byProvenance: byProv, recent: mems.slice(-25).reverse().map((m) => ({ id: m.id, kind: m.kind, summary: m.summary, provenance: m.provenance || m.source, confidence: m.confidence, vividness: m.vividness, when: m.when.start })), fuzzy: mems.filter((m) => m.vividness < 0.4).length, gists: mems.filter((m) => m.tags.includes('gist')).length, permanent: mems.filter((m) => m.permanent).map((m) => ({ id: m.id, summary: m.summary, reason: m.permanent!.reason, by: m.permanent!.by, provenance: m.provenance || m.source })), learned: mems.filter((m) => m.tags.includes('learned')).map((m) => m.summary) },
+      worldState: this.world.summary(15),
       world: { place: (place(this.s.place) || { name: this.s.place }).name, doing: a ? a.doing : this.s.activity, needs: this.s.needs, sleepAvg: this.s.sleepAvg ?? null, people: Object.fromEntries((Object.keys(this.npcs.s.people) as NpcId[]).map((id) => [id, { ...this.npcs.s.people[id], now: whereIs(id, now).doing }])), inbox: this.npcs.s.inbox.length, inferences: this.npcs.s.inferences.slice(-10), social: this.db.recentEvents(80).filter((e) => e.kind === 'social').slice(0, 12) },
       performance: { avgCycleMs: cyc.length ? round(cyc.reduce((x, c) => x + c.durationMs, 0) / cyc.length) : null, maxCycleMs: cyc.length ? Math.max(...cyc.map((c) => c.durationMs)) : null, ...extra },
     };
@@ -688,7 +712,7 @@ export class Life {
     }
     return { ...base, recent: this.db.recentEvents(12) as LifeEvent[], decisions: this.db.actions(6) };
   }
-  close(): void { this.db.close(); }
+  close(): void { this.db.close(); this.world.close(); }
 }
 export type { EmotionalState };
 

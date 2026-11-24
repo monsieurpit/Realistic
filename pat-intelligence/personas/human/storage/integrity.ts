@@ -9,6 +9,8 @@ import path from 'node:path';
 import { openSqlite } from '../life/db.ts';
 import { readManifest } from './home.ts';
 import { SCHEMAS } from './schema.ts';
+import { WorldDb } from '../world/store.ts';
+import { checkWorld } from '../world/index.ts';
 import { listSnapshots } from './backup.ts';
 import type { Memory } from '../types.ts';
 import { memoryViolations } from './knowledge.ts';
@@ -49,6 +51,12 @@ export function checkIntegrity(home: string, now = new Date()): IntegrityReport 
   if (fs.existsSync(db)) {
     try { const d = openSqlite(db); try { const r = d.prepare('PRAGMA quick_check').get() as { quick_check: string }; if (r.quick_check !== 'ok') problems.push('life.db: ' + r.quick_check); stats.events = (d.prepare('SELECT COUNT(*) AS n FROM events').get() as { n: number }).n; } finally { d.close(); } }
     catch (e) { problems.push('life.db: ' + (e as Error).message); }
+  }
+  // the world (Félix plan 3.2–3.7): the database, and every entity valid and matching its history
+  const wdb = path.join(home, 'world.db');
+  if (fs.existsSync(wdb)) {
+    try { const w = new WorldDb(home); try { const r = w.db.prepare('PRAGMA quick_check').get() as { quick_check: string }; if (r.quick_check !== 'ok') problems.push('world.db: ' + r.quick_check); const wp = checkWorld(w); if (wp.length) problems.push(...wp.slice(0, 10).map((x) => 'world: ' + x)); stats.worldEntities = w.all().length; stats.worldChanges = Number((w.db.prepare('SELECT COUNT(*) AS n FROM history').get() as { n: number }).n); } finally { w.close(); } }
+    catch (e) { problems.push('world.db: ' + (e as Error).message); }
   }
   // backups
   const snaps = listSnapshots(home); stats.snapshots = snaps.length;
