@@ -92,6 +92,7 @@ import { countDistinctPartners, isBodyCountQuestion } from '../rules/bodyCount';
 // Helpers that live inside reasoningEngine.ts (they use its private state), handed in by the caller.
 export interface V2Deps {
   threadText: string; // "Them: ... / You: ..." last exchanges with this person, or ""
+  oneShot?: boolean; // (Félix's one rewrite) no extra redo passes inside: the problems are already named
   factsNote: string; // what they already told him in this chat (game, plans, names), or ""
   recentLines: string[]; // his own recent replies to this person
   findFacts: (query: string) => Promise<{ text: string; topScore: number; titles: string[] }>;
@@ -2555,7 +2556,7 @@ export async function runV2(rawPrompt: string, settings: AISettings, deps: V2Dep
   if (route.mode === 'chat' && isAckNow && content.trim().split(/\s+/).length > 14) content = (content.match(/^[^.!?\n]+[.!?]?/) || [content])[0].trim();
   // a short reaction that turned against the thing ("W" → "W absolute bullshit") or dragged in his hobby horse ("yeah" about Pedri →
   // "fuck vardrid's ass"): once more
-  if (route.mode === 'chat' && isAckNow) {
+  if (route.mode === 'chat' && isAckNow && !deps.oneShot) {
     const hype = /^\s*(?:w+|dub|huge|massive|lets+\s*go+|sheesh|fire|goated|congrats)\b/i.test(said(prompt));
     const lastMineA = ([...(deps.threadText || '').split('\n')].reverse().find((l) => l.startsWith('You: ')) || '').slice(5);
     const offTopicAck = deps.threadText && lastMineA ? (await makesSense(said(prompt), content, deps.threadText).catch(() => null)) === false : false;
@@ -2580,7 +2581,7 @@ export async function runV2(rawPrompt: string, settings: AISettings, deps: V2Dep
   // A chat reply that doesn't answer the message at all ("Dude 😭" → "blink-182 sound loud as shit", "let's revive chat" → "that
   // fucked up fucking shit", 2026-10-26 log): the model's sense check (14/18 on the log, 1 false alarm on a bare "nexus", so not
   // for a bare call / a short reaction) → up to two redos; if none makes sense, his first reply stays.
-  if (route.mode === 'chat' && !isBare && !isAckNow && inBudget() && actOf(said(prompt)) !== 'summon' && (await makesSense(said(prompt), content, deps.threadText).catch(() => null)) === false) {
+  if (route.mode === 'chat' && !deps.oneShot && !isBare && !isAckNow && inBudget() && actOf(said(prompt)) !== 'summon' && (await makesSense(said(prompt), content, deps.threadText).catch(() => null)) === false) {
     thoughtSteps.push({ id: 'step-v2-sense', type: 'reasoning', title: '🧠 Reply made no sense — redone', description: `"${content}" didn't answer "${said(prompt).slice(0, 80)}"` });
     for (let k = 0; k < 2; k++) {
       const again = await generateWith(toneSpec, `${userTurn}\n(Your reply "${content}" didn't respond to what they said. React to THEIR message — "${said(prompt).slice(0, 160)}" — so it makes sense.)`, lang).catch(() => null);

@@ -17,7 +17,7 @@ import { HOME, log } from '../../../config.ts';
 
 export interface NexusSettings { discordUserId?: string; userName?: string; lang?: 'en' | 'fr'; revealed?: boolean; routerVersion?: string; [k: string]: unknown }
 export interface NexusDeps {
-  threadText: string; factsNote: string; recentLines: string[];
+  threadText: string; factsNote: string; recentLines: string[]; oneShot?: boolean;
   findFacts: (q: string) => Promise<{ text: string; topScore: number; titles: string[] }>;
   shouldSearchWeb: (q: string, topScore: number) => string | false;
   webQuery: (q: string, reason: string) => string;

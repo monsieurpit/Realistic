@@ -333,7 +333,7 @@ export class HumanPersona {
         factsNote: facts.join('\n'),
         recentLines: mine.slice(-6),
         findFacts: async (q: string) => { if (inHisLife(q)) return { text: '', topScore: 0, titles: [] }; const f = knowledge(q, qvec && q === text ? qvec : null, 3); return { text: f.map((x) => '- ' + x.title + ': ' + x.text.replace(/\s+/g, ' ').slice(0, 700)).join('\n'), topScore: f.length ? f[0].score : 0, titles: f.map((x) => x.title) }; },
-        aboutHisLife: (q: string) => inHisLife(q),
+        aboutHisLife: (q: string) => inHisLife(q) || aboutHim(q),
         shouldSearchWeb: (q: string, top: number) => (inHisLife(q) ? false : /\b(you|your|u|ur|yourself|tu|toi|ton|ta|t'as|t'es)\b/i.test(q) && !/\b(price|prix|cost|how much|combien)\b/i.test(q) ? false : nx.shouldTriggerLiveWebSearch(q, settings, top >= 0.7 ? 0.9 : 0.2)),
         webQuery: (q: string, reason: string) => nx.buildWebSearchQuery(q, reason),
         budgetNote: (t: string) => nx.budgetNote(t),
@@ -342,7 +342,7 @@ export class HumanPersona {
       if (process.env.PAT_DEBUG) log('human persona notes: ~' + Math.round(deps.factsNote.length / 3.5) + ' tokens');
       const steps: Array<Record<string, unknown>> = [];
       let res = await nx.runV2(text, settings, deps, steps).catch((e: Error) => { log('nexus engine:', e.message); return null; });
-      if (process.env.PAT_DEBUG) log('nexus steps: ' + steps.map((x) => String(x.title || x.id) + ' (' + Number(x.durationMs || 0) + 'ms)').join(' | '));
+      if (process.env.PAT_DEBUG) log('nexus steps: ' + steps.map((x) => String(x.title || x.id) + (x.id === 'step-v2-timing' ? ' [' + String(x.description) + ']' : '') + ' (' + Number(x.durationMs || 0) + 'ms)').join(' | '));
       const routeOf = (): string => String((res && res.route && res.route.mode) || 'chat');
       const evalRaw = res ? String(res.content || '') : '';
       let fixed = tidy(oneDraft(uncensor(res ? res.content : '')));
@@ -366,13 +366,19 @@ export class HumanPersona {
         // (batch 3) a question about THEIR life he can't know, answered anyway ("what's my sister's name?" → "Elaine")
         if (ABOUT_THEM.test(text) && !aboutThem.length && !/don'?t know|dunno|no idea|idk|never told|didn'?t tell|tell me|sais pas|aucune idée|jsp|jamais dit|pas dit|dis-moi|me dis|guess\?|devine\?/i.test(t)) out.push(T.lang === 'fr' ? 'tu as répondu à quelque chose sur leur vie que tu peux pas savoir : dis que tu le sais pas' : 'you answered something about their life you can\'t know: say you don\'t know');
         if (!listAsked && t.trim().split(/\s+/).length > 70) out.push(T.lang === 'fr' ? 'elle était trop longue pour un texto : quelques lignes au plus' : 'it was too long for a text: a few lines at most');
-        const bad = unknownWords(t); if (bad.length && t.split(/\s+/).length <= 80) out.push((T.lang === 'fr' ? 'un mot qui existe pas : « ' : 'a word that doesn\'t exist: "') + bad.join(T.lang === 'fr' ? ' », « ' : '", "') + (T.lang === 'fr' ? ' »' : '"'));
+        const bad = unknownWords(t, text + "\n" + history.map((m) => m.content).join("\n")); if (bad.length && t.split(/\s+/).length <= 80) out.push((T.lang === 'fr' ? 'un mot qui existe pas : « ' : 'a word that doesn\'t exist: "') + bad.join(T.lang === 'fr' ? ' », « ' : '", "') + (T.lang === 'fr' ? ' »' : '"'));
         return out;
       };
+      // (fixed here without the model: each of these used to cost a whole rewrite, ~9 s)
+      if (T.lang === 'en' && FR_SACRE.test(fixed) && !FR_SACRE.test(text)) fixed = fixed.replace(new RegExp(FR_SACRE.source + '[,!.]?\\s*', 'giu'), '').replace(/\s{2,}/g, ' ').replace(/^\s*[,.!]\s*/, '').trim() || fixed;
+      if (!listAsked && fixed.trim().split(/\s+/).length > 70) fixed = shorten(fixed, 55);
       const issues = problems(fixed); const evalCleaned = fixed; let evalRewrite: string | null = null;
       if (issues.length) {
         log('human persona: rewriting once (' + issues.length + ' problem' + (issues.length > 1 ? 's' : '') + ')');
-        const again = await nx.runV2(text, settings, { ...deps, factsNote: deps.factsNote + '\n' + (T.lang === 'fr' ? '(Ta première réponse avait un problème : ' + issues.join('; ') + '. Écris-la encore, comme toi, en vrais mots.)' : '(Your first try had a problem: ' + issues.join('; ') + '. Write it again, as you, in real words.)') }, steps).catch(() => null);
+        // (the same route as the first try, and without Nexus's own redo loops: the problems are already named, and each
+        // extra pass costs seconds)
+        const force = res && res.route && res.route.mode ? { mode: res.route.mode, reason: 'rewrite (same route)' } : undefined;
+        const again = await nx.runV2(text, settings, { ...deps, oneShot: true, factsNote: deps.factsNote + '\n' + (T.lang === 'fr' ? '(Ta première réponse avait un problème : ' + issues.join('; ') + '. Écris-la encore, comme toi, en vrais mots.)' : '(Your first try had a problem: ' + issues.join('; ') + '. Write it again, as you, in real words.)') }, steps, false, force).catch(() => null);
         if (again) res = again;
         const t2 = again ? tidy(oneDraft(uncensor(again.content || ''))) : ''; evalRewrite = t2;
         if (t2.trim() && problems(t2).length < issues.length) fixed = t2;
@@ -624,6 +630,8 @@ export class HumanPersona {
 }
 
 const EMOJI = /\p{Extended_Pictographic}/gu;
+/** the first sentences of a reply, up to about `max` words (a text, not an essay) */
+function shorten(t: string, max: number): string { const parts = t.match(/[^.!?\n]+[.!?]*\s*/g) || [t]; let out = ''; for (const p of parts) { if (out && (out + p).split(/\s+/).length > max) break; out += p; } return out.trim() || t; }
 function capEmoji(t: string, max: number): string { let n = 0; return t.replace(EMOJI, (m) => (++n > max ? '' : m)).replace(/\s{2,}/g, ' ').trim(); }
 
 /** a bare greeting, answered from where he is (class, work, the metro, bed at 3 am) — varied, never the same twice in a row */
@@ -648,6 +656,12 @@ function inHisLife(q: string): boolean {
   if (!lifeNames) { const ws = new Set<string>(); for (const p of PEOPLE) { for (const c of (p.calls || '').split(',')) { const w = c.replace(/\(.*?\)/g, '').replace(/["“”]/g, '').trim(); if (w.length > 2) ws.add(w); } const first = p.name.split(' ')[0]; if (first.length > 2 && first !== 'Madame') ws.add(first); } lifeNames = new RegExp('(?<!\\p{L})(?:' + [...ws].map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[ée]/gi, '[ée]')).join('|') + ')(?!\\p{L})', 'iu'); }
   return lifeNames.test(q);
 }
+
+/** a question about HIM (his taste, his opinion, his life) that the web can't answer: "who's your favourite artist", "do you
+ *  like sushi", "t'aimes-tu le hockey" — never a web search, unless it asks for something current (a price, news, a score) */
+const ABOUT_HIM = /(?<!\p{L})(?:(?:your|ur|ta|ton|tes) (?:fav\w*|favou?rite|préféré\w*|go-to|top \d)|(?:do|did|have|would|are|were|can) (?:you|u) (?:like|love|hate|ever|prefer|think|play|watch|listen|know how|want|wanna)|what do (?:you|u) think|(?:t'aimes|tu aimes|t'as déjà|as-tu déjà|tu préfères|tu penses|t'en penses|tu joues|t'écoutes)|(?:you|u) into)(?!\p{L})/iu;
+const CURRENT = /(?<!\p{L})(?:price|prix|cost|coûte|news|nouvelles|score|tonight|ce soir|today|aujourd'hui|weather|météo|released?|sorti)(?!\p{L})/iu;
+function aboutHim(q: string): boolean { return ABOUT_HIM.test(q) && !CURRENT.test(q); }
 
 /** Québec sacres (in an English message, they read as filler) */
 const FR_SACRE = /(?<!\p{L})(tabarn\w*|tabar\w*|c[aâ]li(?:ss|c)\w*|criss?e?|ost(?:i|ie)|esti|ciboir\w*|calvaire|sacrament\w*)(?!\p{L})/iu;

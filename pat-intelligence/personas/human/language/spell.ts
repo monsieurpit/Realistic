@@ -42,7 +42,8 @@ function lists(): boolean {
   return false;
 }
 
-const TEXTING = 'lol lmao lmfao lmaoo ngl fr frfr tbh idk idc rn tn u ur ya yall bro bruh brah gonna wanna gotta kinda sorta tryna lowkey highkey sus cap rizz mid bet vibe vibes gg ez ok okay yeah yea yep yup nah nope sup wsg wyd hbu wbu hmu omg smh imo btw ikr tho cuz gimme lemme dunno aint haha hahaha hehe ugh uhh hmm meh yikes oof damn dang fuckin pls plz thx ty np wtf af irl dm dms pc gpu cpu ram ssd ddr5 fps noob og istg fml jk asap bday gf bf wifi ' +
+const TEXTING = 'rly srsly smth sth wtv wtvr whatev ppl abt nvm ofc wym idek bc bcuz cos ttyl gotchu gotcha ight aight finna ion iono ong deadass bruv mhm mmm ohh ahh ooh aww welp yessir nahh tmrw tmr tmrw tonite thru lil luv sry srry wassup whatcha shoulda coulda woulda outta kinda lotta ' +
+  'lol lmao lmfao lmaoo ngl fr frfr tbh idk idc rn tn u ur ya yall bro bruh brah gonna wanna gotta kinda sorta tryna lowkey highkey sus cap rizz mid bet vibe vibes gg ez ok okay yeah yea yep yup nah nope sup wsg wyd hbu wbu hmu omg smh imo btw ikr tho cuz gimme lemme dunno aint haha hahaha hehe ugh uhh hmm meh yikes oof damn dang fuckin pls plz thx ty np wtf af irl dm dms pc gpu cpu ram ssd ddr5 fps noob og istg fml jk asap bday gf bf wifi ' +
   'mdr ptdr jsp jpp tkt slt cc bcp pk pcq stp svp ' +
   'chu chus j\'va j\'vas va toé moé icitte pis faque ben bin tsé tantôt pantoute ouin astheure frette ostie osti esti estie câlice calice câlisse calisse crisse criss tabarnak tabarnac tabernak tabarouette ciboire calvaire sacrament maudit mautadine câline coudonc ayoye ish wô full nice chill weird anyway cute toune tounes dep blonde chum chums char job party fun cool';
 function known(): Set<string> {
@@ -52,33 +53,41 @@ function known(): Set<string> {
   for (const x of lexicon()) add(x.w);
   try { for (const line of fs.readFileSync(path.join(import.meta.dirname, 'quebec', 'wiktionary-qc.txt'), 'utf8').split('\n')) if (line && !line.startsWith('#')) add(line); } catch { /* no list */ }
   for (const p of PEOPLE) { add(p.name); if (p.calls) add(p.calls); for (const k of p.keys || []) add(k); }
-  for (const w of 'félix felix biscuit verdun dawson montréal montreal wellington haddad gaby barça barca messi yamal lamine pedri habs canadiens leafs jonquière kénogami pointe-claire atwater lionel-groulx stm opus tim hortons capp poutine confetti kaytranada fouki discord rocket league minecraft fifa ea fc ryzen radeon nvidia python javascript'.split(' ')) s.add(w);
+  for (const w of 'hochelaga rosemont plateau griffintown ndg mile-end longueuil laval uqam mcgill concordia cégep cegep dep metro elden malenia zelda valorant fortnite tiktok insta snap youtube twitch netflix spotify félix felix biscuit verdun dawson montréal montreal wellington haddad gaby barça barca messi yamal lamine pedri habs canadiens leafs jonquière kénogami pointe-claire atwater lionel-groulx stm opus tim hortons capp poutine confetti kaytranada fouki discord rocket league minecraft fifa ea fc ryzen radeon nvidia python javascript'.split(' ')) s.add(w);
   extra = s; return s;
 }
 
 function exists(w: string): boolean {
   const k = known(); const lw = w.toLowerCase();
   if (k.has(lw) || fr!.has(lw) || en!.has(lw)) return true;
-  const short = lw.replace(/(\p{L})\1{2,}/gu, '$1'); const two = lw.replace(/(\p{L})\1{2,}/gu, '$1$1'); // (ohhh, yesss, noooon)
-  return [short, two].some((x) => k.has(x) || fr!.has(x) || en!.has(x));
+  const short = lw.replace(/(\p{L})\1{1,}/gu, '$1'); const two = lw.replace(/(\p{L})\1{2,}/gu, '$1$1'); // (ohhh, ohh, yesss, noooon)
+  const forms = [short, two];
+  if (/in$/.test(lw)) forms.push(lw + 'g'); // (texting drops the g: doin, nothin, watchin)
+  if (/nt$/.test(lw)) forms.push(lw.slice(0, -1) + "'t"); // (didnt, doesnt)
+  return forms.some((x) => k.has(x) || fr!.has(x) || en!.has(x));
 }
 
 /** words in a reply that exist in neither language nor in Québec French (empty when the lists aren't built yet) */
-export function unknownWords(text: string): string[] {
+export function unknownWords(text: string, context = ''): string[] {
   if (!lists()) return [];
   const out: string[] = [];
   const t = String(text || '').replace(/[’]/g, "'").replace(/https?:\/\/\S+/g, ' ').replace(/@\w+/g, ' ');
   const tokens = t.split(/[^\p{L}'-]+/u).filter(Boolean);
+  // (a word they used themselves, or that came up in the conversation, is a word: "elden ring", "hochelaga", a friend's name)
+  const theirs = new Set(String(context || '').toLowerCase().replace(/[’]/g, "'").split(/[^\p{L}']+/u).flatMap((w) => [w, ...w.split("'")]).filter(Boolean));
   tokens.forEach((tok, i) => {
     if (tok.includes('-') && known().has(tok.toLowerCase().replace(/^'+|'+$/g, ''))) return; // (lionel-groulx, pointe-claire: known as a whole)
     for (let part of tok.split('-')) {
       part = part.replace(/^'+|'+$/g, '');
       if (!part) continue;
+      const whole = part.toLowerCase(); if (part.includes("'") && (fr!.has(whole) || en!.has(whole) || known().has(whole))) continue; // (didn't, aujourd'hui, isn't: whole words)
+      if (/^\p{L}+n'?t$/u.test(whole) && en!.has(whole.replace(/'?t$/, "'t"))) continue;
       // contractions: j'suis, t'as, c'est, l'école, qu'est-ce, y'a → the word after the apostrophe (and the pieces of "j'te")
       const pieces = part.split("'").filter(Boolean);
       for (const w of pieces) {
         if (w.length < 3 || /\d/.test(w)) continue;
         if (/^\p{Lu}/u.test(w) && i > 0) continue; // (a capitalized word mid-sentence: a name)
+        if (theirs.has(w.toLowerCase())) continue;
         if (!exists(w)) out.push(w);
       }
     }
