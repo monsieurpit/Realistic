@@ -470,6 +470,7 @@
       addEventListener('online', () => state(root.dataset.state)); addEventListener('offline', () => state(root.dataset.state));
       const grow = () => { input.style.height = 'auto'; input.style.height = Math.min(120, input.scrollHeight) + 'px'; send.disabled = !input.value.trim(); };
       input.addEventListener('input', grow);
+      input.addEventListener('input', () => { if (human && PatOS.felix && PatOS.felix.typing) PatOS.felix.typing(input.value.trim() ? 'start' : 'stop'); }); // (Félix plan 10.6: Félix Talk sends typing too — the event, never the text)
       /* the welcome: a greeting and things to try */
       function welcome() {
         if (human) return h('div', { class: 'pat3-welcome' }, ORB('po-big'), h('h2', {}, 'Félix'), h('p', {}, L('Say hi to Félix.', 'Dis allo à Félix.')));

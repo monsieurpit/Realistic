@@ -26,7 +26,7 @@ export interface CharacterDef {
   goals: string[];
   where: (at: Date) => Where;
 }
-export interface Known { since: string; how: 'saw' | 'told' | 'grew-up'; by?: string; ref?: string; state: Record<string, unknown>; observer?: Record<string, unknown> }
+export interface Known { since: string; how: 'saw' | 'told' | 'grew-up' | 'own'; by?: string; ref?: string; state: Record<string, unknown>; observer?: Record<string, unknown> }
 export interface CharacterState {
   id: CharacterId; mood: number; stress: number;
   /** toward Félix, 0–1 */
@@ -35,7 +35,7 @@ export interface CharacterState {
   /** world facts they know (entity id → the state they know, how and since when) */
   knows: Record<string, Known>;
   /** their memories of him (kept short: the last 30) */
-  memories: Array<{ at: string; what: string; valence: number; ref?: string }>;
+  memories: Array<{ at: string; what: string; valence: number; ref?: string; toldFelix?: boolean; own?: boolean }>;
 }
 
 const H = (h: number, m = 0): number => h * 60 + m;
@@ -112,6 +112,17 @@ export class Characters {
   learn(id: CharacterId, entity: string, k: Known): boolean {
     const c = this.s[id]; const had = c.knows[entity]; if (had && JSON.stringify(had.state) === JSON.stringify(k.state)) return false;
     c.knows[entity] = k; return true;
+  }
+  /** (6.7) something happens in their OWN life (a world event): their mood and stress move, they remember it, they know it */
+  happen(id: CharacterId, at: Date, what: string, effect: { mood?: number; stress?: number }, ref: string): void {
+    const c = this.s[id]; c.mood = r2(clamp(c.mood + (effect.mood || 0))); c.stress = r2(clamp(c.stress + (effect.stress || 0)));
+    c.memories = [...c.memories, { at: at.toISOString(), what, valence: Math.sign(effect.mood || 0), ref, own: true }].slice(-30);
+    c.knows[ref] = { since: at.toISOString(), how: 'own', ref, state: { what } };
+  }
+  /** their news Félix hasn't heard yet (the last few days), marked as told once they tell him */
+  newsFor(id: CharacterId, now: Date): Array<{ what: string; ref: string; valence: number }> {
+    const out = this.s[id].memories.filter((m) => m.own && !m.toldFelix && now.getTime() - Date.parse(m.at) < 4 * 864e5 && now.getTime() >= Date.parse(m.at));
+    for (const m of out) m.toldFelix = true; return out.map((m) => ({ what: m.what, ref: m.ref || '', valence: m.valence }));
   }
   /** (5.2) Félix tells them what he noticed lately, when they're together: they know it from him, not from seeing it */
   toldBy(id: CharacterId, at: Date, facts: Array<{ entity: string; state: Record<string, unknown>; ref: string }>): number {

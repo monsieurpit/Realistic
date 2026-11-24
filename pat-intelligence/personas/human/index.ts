@@ -113,7 +113,7 @@ export class HumanPersona {
     this.cstate = new ConversationStateStore(this.dir);
     this.store = new MemoryStore(this.dir); this.feelings = new FeelingsStore(this.dir); this.relationships = new RelationshipStore(this.dir); this.vectors = new VectorIndex(this.dir);
     this.threads = new Threads(this.dir);
-    this.life = new Life(this.dir, { feelings: this.feelings, store: this.store, chat: () => this.rt.chat, weather: () => this.weatherNow });
+    this.life = new Life(this.dir, { feelings: this.feelings, store: this.store, chat: () => this.rt.chat, weather: () => this.weatherNow, turns: this.rt.turns });
     this.outreach = new Outreach(this.dir, { threads: this.threads, life: this.life, store: this.store, feelings: this.feelings, relationships: this.relationships, chat: () => this.rt.chat });
     this.worldFile = path.join(this.dir, 'world.json'); this.seenWorld = readJson<Record<string, string>>(this.worldFile, {});
     if (!dir) { // (Félix plan 1.7: the state-change log, for the real service only; then what storage did at start)
@@ -157,7 +157,7 @@ export class HumanPersona {
     if (f.typing) { // (research, beta 15: they started typing to him — an event, never the text)
       const t = this.threads.get(who, String((job.ctx && job.ctx.user) || '').slice(0, 40)); const rel = this.relationships.get(who, String((job.ctx && job.ctx.user) || ''));
       const last = [...t.messages].reverse().find((m) => m.from === 'them');
-      try { this.life.typing(who, { name: rel.name || undefined, last: last ? last.text : undefined, tension: rel.tension, familiarity: rel.familiarity }); } catch (e) { log('typing: ' + (e as Error).message); }
+      try { if (f.state === 'stop') this.life.typingStopped(who, { name: rel.name || undefined }); else this.life.typing(who, { name: rel.name || undefined, last: last ? last.text : undefined, tension: rel.tension, familiarity: rel.familiarity }); } catch (e) { log('typing: ' + (e as Error).message); }
       emit({ type: 'done', felix: true }); return;
     }
     if (f.read) this.threads.read(who, typeof f.read === 'string' && f.read <= new Date().toISOString() ? f.read : new Date().toISOString());
@@ -529,6 +529,10 @@ export class HumanPersona {
     put(2, (T.name ? 'You\'re texting with ' + T.name + '. ' : 'You\'re texting with someone. ') + this.relNote(rel, T.now));
     if (aboutThem.length) put(2, 'WHAT YOU KNOW ABOUT ' + (T.name || 'THEM').toUpperCase() + ' (they told you): ' + aboutThem.map((m) => m.summary + ' (' + describeWhen(m.when, T.now) + ')').join('; ') + '.');
     const aboutHim = /\b(you|your|u|ur|yourself|tu|toi|ton|ta|tes|t'as|t'es|t'étais|t'aimes)\b/i.test(T.text) || SPORTS_TALK.test(T.text) || /\b(how\s+was|how'?s|yesterday|today|tonight|this\s+weekend|last\s+night|hier|aujourd'hui|ce\s+soir|fin\s+de\s+semaine|hier\s+soir)\b/i.test(T.text); // ("how was yesterday?" is about him too)
+    // (Félix plan 10.1) "how's life been?": his own story of the last weeks, compared with before
+    if (!revealed && /(?<!\p{L})(how('?s| is| has| have)? (life|things|your (week|month)|it been)|lately|these days|what'?s new|been up to|ces temps-ci|dernièrement|ta semaine|ton mois|quoi de neuf|comment ça va (ces|dernièrement))(?!\p{L})/iu.test(T.text)) {
+      const ch = this.life.narrative.chapters.slice(-2); if (ch.length) put(2, fr ? 'Comment tes dernières semaines ont été, selon toi (ton propre résumé, en anglais) : ' + ch.map((c) => c.text).join(' ') + ' Parles-en à ta façon, pas comme un rapport.' : 'How your last weeks have been, as you see them (your own summary): ' + ch.map((c) => c.text).join(' ') + ' Talk about it your way, not like a report.');
+    }
     // (dreams) last night, as far as he can reach it now; and what he currently believes happened (a dream taken for real is
     // HIS belief, so it's given to him as one: the record keeps the truth)
     if (!revealed) {

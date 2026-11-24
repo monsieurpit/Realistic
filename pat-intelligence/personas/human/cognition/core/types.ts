@@ -51,6 +51,8 @@ export interface Reaction {
   flag?: string;
   /** (self) he noticed the gap between this belief and his record */
   insight?: string;
+  /** (monitor, Félix plan 10.4) he decides to leave a topic for later: no more thinking about it until then (hours) */
+  delay?: { topic: Topic; hours: number; why: string };
   /** (monitor) how sure he is of a reading changes */
   readingConfidence?: { ref: string; by: number };
   /** (monitor) a thought about his own processing, for working memory */
@@ -71,6 +73,12 @@ export interface CoreState {
   /** his current reading of ambiguous things (ref → reading) */
   readings: Record<string, { valence: number; confidence: number; text: string; about: string; topic: Topic; at: string; history: number[]; encoded?: boolean }>;
   lastCycleAt: string | null; cycles: number; seq: number;
+  /** (Félix plan 10.4) the last things that won his workspace (the monitor watches for going in circles) */
+  winners?: Array<{ at: string; topic: Topic; kind: string; provenance: string }>;
+  /** (Félix plan 10.6) how each person types to him: started, stopped without sending, sent */
+  typingStats?: Record<string, { starts: number; stops: number; sent: number }>;
+  /** topics he decided to leave for later, until when */
+  delayed?: Partial<Record<Topic, string>>;
   /** (Phase 8) someone started typing to him: what he expects from them (who → expectation), for a few minutes */
   expecting?: Record<string, { at: string; topic: Topic; valence: number; text: string }>;
   /** (research) how the last few expectations turned out */

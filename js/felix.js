@@ -38,7 +38,7 @@
     return d;
   }
   /* a message to him, from Messages or Pat: on(ev) gets { type: 'delta' | 'replace' | 'done' | 'wait' } like Pat's answers */
-  async function send(text, on, via, signal) {
+  async function send(text, on, via, signal) { sentTyping();
     const ai = await PatOS.loadPatAI(); if (!ai) throw Object.assign(new Error('offline'), { code: 'offline' });
     const ctx = { lang: PatOS.lang, user: PatOS.settings.userName || '', now: new Date().toISOString(), tz: (Intl.DateTimeFormat().resolvedOptions() || {}).timeZone || '', device: PatOS.isMobile ? 'phone' : 'computer',
       persona: 'human', thread: true, via: via === 'messages' ? 'messages' : 'talk', conversation: 'felixthread' };
@@ -52,12 +52,18 @@
   }
   /* (research, PatOS 4.5 beta 15) someone's typing to him: the event only (never what's typed), at most every 20 s, so
      his Mac can form an expectation before the message arrives (pat-intelligence: Life.typing). Fire and forget. */
-  let typedAt = 0;
-  async function typing() {
-    if (!usable() || Date.now() - typedAt < 20000) return; typedAt = Date.now();
-    try { await fetch('/api/pat/felix/typing', { method: 'POST', headers: { Authorization: 'Bearer ' + (await token()) }, keepalive: true }); } catch (e) { /* offline: nothing */ }
+  // (Félix plan 10.6) also when they stop: the text cleared without sending ("stop"), so he knows they changed their mind
+  let typedAt = 0, typingNow = false;
+  async function typing(state) {
+    state = state === 'stop' ? 'stop' : 'start';
+    if (!usable()) return;
+    if (state === 'start') { typingNow = true; if (Date.now() - typedAt < 20000) return; typedAt = Date.now(); }
+    else { if (!typingNow) return; typingNow = false; typedAt = 0; }
+    try { await fetch('/api/pat/felix/typing', { method: 'POST', headers: { Authorization: 'Bearer ' + (await token()), 'Content-Type': 'application/json' }, body: JSON.stringify({ state }), keepalive: true }); } catch (e) { /* offline: nothing */ }
   }
-  PatOS.felix = { usable, check, start, thread, send, clear, typing, unread: () => status.unread, status: () => status, name: 'Félix', subtitle: () => (FR() ? 'Pat Intelligence' : 'Pat Intelligence') };
+  /** (10.6) a message went out: the typing that led to it isn't a "stop" */
+  function sentTyping() { typingNow = false; typedAt = 0; }
+  PatOS.felix = { usable, check, start, thread, send, clear, typing, sentTyping, unread: () => status.unread, status: () => status, name: 'Félix', subtitle: () => (FR() ? 'Pat Intelligence' : 'Pat Intelligence') };
   PatOS.on && PatOS.on('setting', (e) => { if (e && /^patI|^patAI/.test(e.key)) start(); });
   PatOS.on && PatOS.on('account', start);
   setTimeout(start, 4000);

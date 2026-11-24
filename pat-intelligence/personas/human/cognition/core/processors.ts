@@ -29,6 +29,8 @@ export interface Ctx {
   next: (prefix: string) => string;
   /** his self-model (cognition/self.ts), when there is one */
   self?: SelfModel | null;
+  /** (10.4) his track record reading people: share right (null: too few checked) */
+  accuracy?: number | null;
 }
 export interface Processor { name: string; react(c: Content, x: Ctx): Reaction | null }
 
@@ -94,6 +96,10 @@ export const emotion: Processor = {
       return Object.values(d).some((n) => Math.abs(n) >= 0.01) ? { by: 'emotion', emotion: d, note: 'remembering brings back how it felt' } : null;
     }
     if (c.kind === 'worry' && c.strength > 0.5) return { by: 'emotion', emotion: { anxiety: 0.04 }, note: 'the worry tightens' };
+    // (Félix plan 10.3) an imagined better alternative: regret (and a little resolve)
+    if (c.provenance === 'hypothetical' && (c.valence || 0) < 0) return { by: 'emotion', emotion: { disappointment: r2(0.05 * c.strength), guilt: r2(0.03 * c.strength) }, note: 'wishes he had done the other thing' };
+    // (a dream that comes back to mind: its feeling comes back with it, weaker each time — the nightmare that won't let go)
+    if (c.provenance === 'dream' && Math.abs(c.valence || 0) >= 0.3) { const v = c.valence || 0; return { by: 'emotion', emotion: v < 0 ? { anxiety: r2(-v * 0.1 * c.strength), fear: r2(-v * 0.06 * c.strength) } : { happiness: r2(v * 0.06 * c.strength) }, note: v < 0 ? 'the dream is still with him' : 'the dream left him in a good mood' }; }
     // (Phase 4) a prediction error: disappointment or annoyance when worse than expected, a pleasant surprise when better
     if (c.kind === 'expectation') return (c.valence || 0) < 0 ? { by: 'emotion', emotion: { disappointment: r2(0.08 * c.strength), frustration: r2(0.05 * c.strength), surprise: 0.04 }, note: 'worse than he expected' } : { by: 'emotion', emotion: { surprise: 0.06, happiness: r2(0.06 * c.strength) }, note: 'better than he expected' };
     return null;
@@ -104,7 +110,7 @@ export const emotion: Processor = {
 export const memory: Processor = {
   name: 'memory',
   react(c, x) {
-    if (c.kind === 'memory' || (c.kind === 'thought' && !c.ref) || c.kind === 'activity') return null; // (a thought about something specific — rumination — does bring memories back)
+    if (c.kind === 'memory' || (c.kind === 'thought' && !c.ref && c.provenance !== 'dream') || c.kind === 'activity') return null; // (a dream that stays with him does bring memories back: the people and places in it) // (a thought about something specific — rumination — does bring memories back)
     // (about someone: memories with that person — a shared word like "left" isn't a reason to remember a scar)
     const mems = x.memories().filter((m) => m.scope === 'self' && m.status === 'active' && m.kind !== 'dream' && !x.surfaced.has(m.id) && m.id !== c.ref);
     const about = (m: Memory): boolean => !(c.people || []).length || (c.people || []).some((p) => m.people.includes(p));
@@ -128,6 +134,7 @@ export const motivation: Processor = {
     if (c.kind === 'task') return x.mind.s.control > 0.4 ? { by: 'motivation', motivation: { school: r2(0.05 * c.strength) }, note: 'a deadline: a bit more drive for school' } : { by: 'motivation', control: -0.02, note: 'a deadline, and no willpower left' };
     if (c.kind === 'interpretation' && c.topic === 'noemie') return { by: 'motivation', motivation: { social: (c.valence || 0) > 0 ? 0.05 : -0.03 }, note: 'Noémie: ' + ((c.valence || 0) > 0 ? 'wants to see people' : 'wants to hide a bit') };
     if (c.kind === 'worry' && c.topic === 'school') return { by: 'motivation', motivation: { school: 0.03 }, note: 'worried about school' };
+    if (c.provenance === 'dream' && (c.valence || 0) <= -0.4) return { by: 'motivation', motivation: { social: r2(0.05 * c.strength) }, note: 'shaken: wants to be around people' };
     return null;
   }
 };
@@ -141,15 +148,30 @@ export const planning: Processor = {
     if (c.kind === 'body' && (c.valence || 0) < 0) Object.assign(plan, { nap: 0.5, youtube: 0.2, sleep: 0.3, study: -0.25, workout: -0.35 });
     if (c.kind === 'task') plan.study = r2((plan.study || 0) + 0.4 * c.strength);
     if (c.kind === 'worry' && c.topic === 'school') plan.study = r2((plan.study || 0) + 0.2 * c.strength);
+    if (c.provenance === 'dream' && (c.valence || 0) <= -0.4) Object.assign(plan, { text_friends: r2(0.3 * c.strength), family_supper: r2(0.2 * c.strength), hang_jay: r2(0.2 * c.strength), youtube: r2(0.15 * c.strength) }); // (after a nightmare: company, or something to take his mind off it)
     if (c.kind === 'interpretation' && c.topic === 'noemie') { const v = c.valence || 0; if (v < -0.2) Object.assign(plan, { text_friends: 0.3, scroll: 0.2 }); else if (v > 0.2) plan.text_friends = 0.2; }
     return Object.keys(plan).length ? { by: 'planning', plan, note: 'reconsiders: ' + Object.entries(plan).map(([a, v]) => a + (v > 0 ? ' +' : ' ') + v).join(', ') } : null;
   }
 };
 
 /* ---------- monitor (metacognition, Phase 3): watching his own processing, and acting on it ---------- */
+/** (research) the monitor's version: 2 adds loop detection, decide-to-delay and overconfidence checks (Félix plan 10.4) */
+export const MONITOR = { version: 2 };
 export const monitor: Processor = {
   name: 'monitor',
   react(c, x) {
+    if (MONITOR.version >= 2) {
+      // going in circles: the same topic keeps winning with nothing new (thoughts, worries, readings, memories, not news):
+      // he notices, lets it go for now, and leaves it for later (decide to delay)
+      const recent = (x.core.winners || []).filter((w) => x.now.getTime() - Date.parse(w.at) < 6 * 3600e3).slice(-8);
+      const same = recent.filter((w) => w.topic === c.topic && ['thought', 'worry', 'interpretation', 'memory'].includes(w.kind) && w.provenance !== 'observed').length;
+      if (same >= 4 && ['thought', 'worry', 'interpretation', 'memory'].includes(c.kind) && !['school', 'work', 'body'].includes(c.topic)) {
+        const what = c.topic === 'noemie' ? 'Noémie' : c.topic;
+        return { by: 'monitor', flag: 'loop', bias: { [c.topic]: -0.2 }, delay: { topic: c.topic, hours: 12, why: 'going in circles' }, plan: c.topic === 'noemie' ? { text_friends: -0.2 } : undefined, thought: { key: 'meta:loop:' + c.topic, text: 'going in circles about ' + what + ': leave it for now, deal with it tomorrow', textFr: 'tourne en rond avec ' + what + ' : laisse faire pour l\'instant, demain', salience: 0.4 }, note: 'noticed he keeps coming back to ' + what + ' with nothing new: leaves it for later' };
+      }
+      // overconfident: a confident reading of someone, when his readings of people have often been wrong
+      if (c.kind === 'interpretation' && c.ref && c.confidence >= 0.6 && x.accuracy != null && x.accuracy < 0.5) return { by: 'monitor', flag: 'overconfident', readingConfidence: { ref: c.ref, by: -0.2 }, note: 'he\'s been wrong about people often enough: holds this reading more loosely' };
+    }
     if (c.kind === 'interpretation' && c.ref) {
       const r = x.core.readings[c.ref]; const h = r ? r.history : [];
       // he changed his mind: he trusts his reading less (and knows he isn't sure)

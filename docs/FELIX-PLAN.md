@@ -1095,5 +1095,7 @@ Stable IDs in this file avoid collisions between the original Accepted document 
 | 4.1–4.6 Perception and experience boundary | COMPLETED | (this commit) | [FELIX-PERCEPTION.md](FELIX-PERCEPTION.md); experiences in `life.db`, migration 006 (9 backfilled on the Mac); Experiment P supports |
 | Batch 5: 5.1–5.8 characters, knowledge boundaries, event-caused relationships, commitments, suggestions, readings, outreach, Experiment K | COMPLETED | (this commit) | [FELIX-SOCIAL.md](FELIX-SOCIAL.md); Experiment K supports |
 | Dreaming system (requested Nov 24): sleep cycles, dreams from his memories, recall as a process, dream–reality confusion, nightmares | COMPLETED | (this commit) | [FELIX-DREAMS.md](FELIX-DREAMS.md); Experiments R, Q, N support |
-| Next: batch 6 (World Persona and autonomous events) | AWAITING USER APPROVAL | — | FELIX-PHASE-0.md §7 step 6 |
+| Batch 6: 6.2–6.8 events, World Persona, contract, context, validation, budget, model turns | COMPLETED | (this commit) | [FELIX-WORLD.md](FELIX-WORLD.md) §10; 6.1 measured (no 7th slot: the turn-taking instead); **6.9 ablation script ready, not yet run to completion** |
+| Batch 10: 10.1–10.6 life story, questions, counterfactuals, monitor v2, strategies, typing; fear propagation | COMPLETED | (this commit) | [FELIX-COGNITION-10.md](FELIX-COGNITION-10.md); L, V, Y, O support; U doesn't (questions too rare) |
+| 10.7 Revising the core from Experiment H | NOT STARTED | — | heavy run; needs a quiet moment and approval |
 | Batches 3–15 | NOT STARTED | — | order: FELIX-PHASE-0.md §7, batches as agreed |

@@ -146,3 +146,69 @@ the world reaches his memory except what LIFE already did before (his trips and 
   only fail.
 - **The criterion is revised (the second time):** "closer than before" now counts only the readings that were off by
   more than 0.15. The "within 0.15 every time" requirement is unchanged.
+
+## 10. Events and the World Persona (batch 6, steps 6.1–6.9)
+
+### Events (`world/events.ts`)
+
+- **An event is a world record** (type `event`): what happened, the place or the people, when it starts and ends, why
+  (its cause, and the earlier events it follows from), what a passer-by sees, and whether it's public or private.
+- **The contract is parsed strictly:** unknown fields, missing ends, unknown people and impossible times are refused,
+  never repaired.
+- **It must fit the world:** no closing what's already closed, no "closing" a home, causes must exist, and the same
+  thing can't happen twice at once.
+- **Every refusal is logged** with its reasons.
+- **Consequences go through the validator too:** a closure closes the place and puts up its sign.
+- **When an event ends,** what it changed goes back, on time, recorded ("reopened: … is over").
+- **Social events** (Jay and Maude fight; Chloé makes the line-up; Noémie's band gets a show) land in the characters'
+  own lives: their mood and stress change, they remember it, they know it.
+- **Félix hears about other people's lives only when he's with them** (an experience of being told, provenance
+  reported).
+- **The rules-only world** is a catalogue of ordinary Verdun life, seeded by the day:
+  - the dépanneur's inventory day, Gaby's fryer breaking, sidewalk work on Wellington;
+  - a snow-removal night, a green-line slowdown;
+  - a "help wanted" sign at the shop;
+  - people's own news.
+
+  It never proposes something the world refuses, and most days nothing happens.
+
+### The World Persona (`world/persona.ts`)
+
+- **The world's own intelligence,** in English: not Félix, not a storyteller, no drama for its own sake, never deciding
+  anything for him.
+- **It proposes 0–2 things,** as JSON in the event contract, and the validator decides.
+- **What it sees:** world state and people's public lives (where they are in their week, their goals, how their days
+  have been).
+- **What it never sees:** Félix's memories, mind, dreams, readings or emotions (a test checks).
+- **Budget:** at most once every 3 hours and 4 times a day, and only when LIFE runs with the model. It backs off for 6
+  hours after a failure or a call over 60 seconds. Without the model, the rules-only world runs instead.
+
+### Taking turns on the model (`inference/turns.ts`, your design)
+
+- **Félix steps aside:** his prepared prompts (slots 0, 1, 2, 4, 5) are saved to disk.
+- **The World Persona runs alone,** with the whole cache.
+- **Then Félix's prompts are restored,** so his next reply doesn't pay to read his identity again (about 8 seconds).
+- **A message interrupts it,** and Félix is restored before he answers. The service already does one thing at a time.
+- **Every hand-off is timed** in the log ("turns: Félix → world → Félix").
+
+### 6.1 measurement and 6.9 ablation
+
+- **Measured on your Mac (November 24):** 6 slots sharing one 20,480-token cache; the model process about 6.3 GB of
+  16 GB. A seventh slot would mean restarting the model server with new settings, which you asked to approve first. The
+  hand-off above makes it unnecessary.
+- **The ablation** (World Persona vs the rules-only world, on the same simulated days) is a script:
+  `node pat-intelligence/scripts/world-ablation.ts --days 7`. It needs about 28 model calls. **It hasn't been run to
+  completion yet:** the first run was stopped because the Mac got loud. It needs a quiet moment and your go-ahead.
+
+### Tests
+
+`test/unit/felix-world-events.test.js`:
+- strict parsing;
+- world sense;
+- closures that end and reopen;
+- the context without Félix's private state;
+- a fake model sending good and bad proposals;
+- the budget;
+- the hand-off;
+- four weeks of the world on its own with LIFE: consistent, every closure reopened, news only through people, the
+  perception boundary intact.

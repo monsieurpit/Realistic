@@ -65,7 +65,7 @@ export async function experimentF(): Promise<Result> {
   const I3 = nm.feltRecord;
   const I4 = true; // (every copy ran with chat() throwing: no model was ever called)
   return {
-    id: 'F', question: 'Does a nightmare\'s "fear" have the functional properties theories associate with conscious states (global availability, causal efficacy, self-representation), independent of anything he says? (Not: does he feel it. That is not testable here.)',
+    id: 'T', question: 'Does a nightmare\'s "fear" have the functional properties theories associate with conscious states (global availability, causal efficacy, self-representation), independent of anything he says? (Not: does he feel it. That is not testable here.)',
     setup: 'Three copies of his life, identical up to Friday night: an ordinary night; the same night with a forced REM fear surge; the same nightmare with its carryover into waking removed. The next day measured hour by hour; the core\'s workspace records read; no language model at any point.',
     data: { control, nightmare: nm, noCarryover: ablated, indicators: { I1_globalAvailability: I1, I2_causalEfficacy: I2, I3_selfRepresentation: I3, I4_reportIndependent: I4 } },
     supports: I1 && I2 && I3 && I4,

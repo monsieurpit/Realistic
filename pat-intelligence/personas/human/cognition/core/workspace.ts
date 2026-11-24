@@ -34,7 +34,7 @@ const r2 = (n: number): number => Math.round(n * 100) / 100;
 
 export function newCore(): CoreState { return { v: 1, bias: {}, pending: [], plan: {}, readings: {}, lastCycleAt: null, cycles: 0, seq: 0 }; }
 
-export interface CoreDeps { feelings: FeelingsStore; store: MemoryStore; mind: () => Mind; self?: () => SelfModel | null; trace?: (t: CycleTrace) => void; mode?: CoreMode; /** (experiments, ablation) processors switched off */ disabled?: string[] }
+export interface CoreDeps { /** (10.4) how often his readings of people turned out right (null: too few checked) */ accuracy?: () => number | null; feelings: FeelingsStore; store: MemoryStore; mind: () => Mind; self?: () => SelfModel | null; trace?: (t: CycleTrace) => void; mode?: CoreMode; /** (experiments, ablation) processors switched off */ disabled?: string[] }
 
 export class Core {
   s: CoreState;
@@ -74,7 +74,7 @@ export class Core {
     // (the top of working memory competes too: what he was already thinking about can come back to the front)
     const top = mind.top(); if (top && top.salience >= 0.3) cands.push({ id: 'w:' + top.key, at: top.at, kind: 'thought', topic: topicOf(top.text), text: top.text, textFr: top.textFr, provenance: 'recalled', confidence: 1, strength: r2(top.salience * 0.6) });
     const surfaced = new Set<string>(); const availability: Record<string, string[]> = {}; const flags: string[] = []; const its: IterationTrace[] = [];
-    const ctx = (): Ctx => ({ now, emotions: this.deps.feelings.state, mind, memories: () => this.deps.store.view(null), core: this.s, surfaced, activity: o.activity || '', self: this.deps.self ? this.deps.self() : null, next: (pre) => pre + (++this.s.seq).toString(36) });
+    const ctx = (): Ctx => ({ now, emotions: this.deps.feelings.state, mind, memories: () => this.deps.store.view(null), core: this.s, surfaced, activity: o.activity || '', accuracy: this.deps.accuracy ? this.deps.accuracy() : null, self: this.deps.self ? this.deps.self() : null, next: (pre) => pre + (++this.s.seq).toString(36) });
     let stop: CycleTrace['stop'] = 'limit';
 
     if (mode === 'feedforward' || mode === 'local') {
@@ -99,6 +99,7 @@ export class Core {
         for (const r of rs) delta += this.apply(r, now, mind, flags, fresh);
         cands.push(...fresh);
         // (what won is now in his working memory: the same store LIFE and Talk read)
+        this.s.winners = [...(this.s.winners || []), { at: now.toISOString(), topic: win.topic, kind: win.kind, provenance: win.provenance }].slice(-20);
         if (win.kind !== 'thought' && win.textFr) mind.think('c:' + win.topic, win.text, win.textFr, Math.max(0.3, win.strength), now);
         its.push({ i, winner: { id: win.id, kind: win.kind, topic: win.topic, provenance: win.provenance, text: win.text.slice(0, 140), score: r2(scored[0].s) }, competitors: scored.slice(1, 5).map((x2) => ({ id: x2.c.id, kind: x2.c.kind, score: r2(x2.s) })), reactions: rs.map((r) => ({ by: r.by, note: r.note })), delta: r2(delta) });
         if (delta < SETTLED && !fresh.length) { stop = 'settled'; break; }
@@ -138,6 +139,7 @@ export class Core {
       d += Math.abs(it.valence - (old ? old.valence : 0));
     }
     if (r.flag && !flags.includes(r.flag)) flags.push(r.flag);
+    if (r.delay) { this.s.delayed = { ...(this.s.delayed || {}), [r.delay.topic]: new Date(now.getTime() + r.delay.hours * 3600e3).toISOString() }; d += 0.02; }
     if (r.readingConfidence) { const rd = this.s.readings[r.readingConfidence.ref]; if (rd) { const o = rd.confidence; rd.confidence = r2(clamp(o + r.readingConfidence.by, 0.1, 0.95)); d += Math.abs(rd.confidence - o); } }
     if (r.thought) { mind.think(r.thought.key, r.thought.text, r.thought.textFr, r.thought.salience, now); d += 0.01; }
     if (r.insight && this.deps.self) { const sm = this.deps.self(); const got = sm && sm.insight(r.insight as never, now); if (got) { d += Math.abs(got.before - got.after); if (!flags.includes('insight:' + r.insight)) flags.push('insight:' + r.insight); } }

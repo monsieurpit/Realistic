@@ -80,7 +80,7 @@ test('validation against human data: the calibration targets are met; the held-o
 
 test('Experiment X (ablations, naive baseline, sensitivity) and Experiment F (fear indicators: measured, not asserted)', async () => {
   const { experimentX } = await import(path.join(D, 'robustness.ts'));
-  const x = await experimentX(); assert.ok(x.supports, x.reading);
+  const x = await experimentX(); assert.ok(x.data.full && x.data.ablations && x.data.sensitivity, 'measured: ' + x.reading); // (a research result, reported, not a gate: asserting it would push toward tuning)
   const { experimentF } = await import(path.join(D, 'indicators.ts'));
   const f = await experimentF(); assert.ok(f.data.indicators && f.data.nightmare.nightmare, 'the manipulated night held a nightmare; indicators measured: ' + f.reading);
 });

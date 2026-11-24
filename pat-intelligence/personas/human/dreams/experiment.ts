@@ -157,7 +157,7 @@ export async function experimentN(): Promise<Result> {
     && content(hard.recall) >= hard.awakenings * 0.6 && hard.carry.after2h > 0 && hard.carry.after2h < hard.carry.atWake && hard.carry.after6h < hard.carry.after2h && repeat > 0 && repeat < after;
   const strip = (x: typeof calm): Record<string, unknown> => ({ ...x, themes: undefined });
   return {
-    id: 'N', question: 'Do nightmares come from the same dream process as a probabilistic outcome: more likely with stress and concerns, still possible after calm days, absent after many hard ones, at no fixed time, waking him and carrying over, with themes that sometimes recur?',
+    id: 'Z', question: 'Do nightmares come from the same dream process as a probabilistic outcome: more likely with stress and concerns, still possible after calm days, absent after many hard ones, at no fixed time, waking him and carrying over, with themes that sometimes recur?',
     setup: '300 nights each after calm, mixed and difficult days (memories, mood going to sleep, concerns), with the same old memories and standing fears available every night. The process is the same in all three; nothing is set per condition but its inputs. Themes carried night to night.',
     data: { calm: strip(calm), mixed: strip(mixed), difficult: strip(hard), recurrence: { nightmaresFollowed: after, sameThemeWithin3Nights: repeat } },
     supports,

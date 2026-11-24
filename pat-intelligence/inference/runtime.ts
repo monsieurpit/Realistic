@@ -1,3 +1,4 @@
+import { Turns } from './turns.ts';
 import path from 'node:path';
 import fs from 'node:fs';
 /* The two models every persona shares: the chat model (pat-intelligence-v1, made from Ministral 3 8B) and bge-m3 (embeddings,
@@ -17,6 +18,8 @@ export interface Runtime {
   keepHot(messages: Array<{ role: string; content: string }>): void;
   /** unload everything (Ctrl-C, or the service stopping) */
   stop(): void;
+  /** (Félix plan 6.6) the World Persona and Félix take turns on the chat model (inference/turns.ts) */
+  turns: Turns;
 }
 
 export function createRuntime(cfg: () => Config): Runtime {
@@ -61,5 +64,5 @@ export function createRuntime(cfg: () => Config): Runtime {
     beating = true;
     try { await fetch(chat.url('/v1/chat/completions'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(30000), body: JSON.stringify({ messages: hotPrompt, max_tokens: 1, cache_prompt: true, id_slot: slotFor(String((hotPrompt[0] && hotPrompt[0].role === 'system' && hotPrompt[0].content) || '')) }) }); } catch { /* a missed beat */ } finally { beating = false; }
   }, 2 * 60000); beat.unref();
-  return { cfg, chat, embed, embedText, keepHot: (m) => { hotPrompt = m; }, stop: () => { clearInterval(beat); chat.stop(); embed.stop(); log('models stopped'); } };
+  return { turns: new Turns(), cfg, chat, embed, embedText, keepHot: (m) => { hotPrompt = m; }, stop: () => { clearInterval(beat); chat.stop(); embed.stop(); log('models stopped'); } };
 }

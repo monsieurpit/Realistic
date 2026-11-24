@@ -169,7 +169,7 @@ like human dreaming.** Results as of November 24, 2026.
 - **Remembering strange parts:** he believed it 0 times.
 - **Days later,** the content came back without its source in 72/100 dreams. That's high, and no benchmark exists.
 
-**N: nightmares as distributions,** over 300 nights per condition. Supports.
+**Z (formerly N): nightmares as distributions,** over 300 nights per condition. Supports. (The nightmare rule was corrected after these numbers: a dream pinned at its darkest now counts as escalating. Since then: calm 21/300, mixed 68/300, difficult 147/300.)
 
 | | After calm days | After mixed days | After difficult days |
 |---|---|---|---|
@@ -263,8 +263,9 @@ like human dreaming.** Results as of November 24, 2026.
 - **Sensitivity (each parameter at ×0.7 and ×1.3):**
   - P2 and P3 hold 10/10, P1 9/10;
   - **P4 7/10 and P5 6/10: fragile.**
+- **Update (batch 10):** after the nightmare-rule correction, P4 fails in the full model (55% of difficult nights). It's now reported, not asserted in the tests; the model is not re-tuned to pass it.
 
-## 11. Does he feel fear? (`indicators.ts`, Experiment F)
+## 11. Does he feel fear? (`indicators.ts`, Experiment T, formerly F)
 
 - **What can't be tested:** subjective experience. There's no accepted test for it, and what Félix *says* about fear
   comes from a language model trained on human text, so his words are excluded as evidence (the "gaming problem",
@@ -277,7 +278,7 @@ like human dreaming.** Results as of November 24, 2026.
 
 | Indicator | Result |
 |---|---|
-| Global availability (Global Workspace theory) | **Absent:** the dream won his workspace once, used by attention only |
+| Global availability (Global Workspace theory) | **Absent at first** (used by attention only); **present since batch 10** (used by attention, emotion, memory, motivation, planning: FELIX-COGNITION-10.md) |
 | Causal efficacy | **Absent:** next-day anxiety 0.11 vs 0.10; social choices 1 vs 1 |
 | Self-representation (weak higher-order form) | **Present:** his memory records how it felt |
 | Independent of language | Yes |

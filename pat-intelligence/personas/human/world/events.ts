@@ -1,0 +1,119 @@
+/* Things that happen in the world on their own (Félix plan 6.3, 6.5, 6.7). An event is a world record (type "event",
+   world.db) with what happened, who and where, when it starts and ends, why (its cause, and the earlier events or states
+   it follows from), and how it shows (a sign on a door, something people would see or only hear about). Applying an event
+   goes through the validator like every world change; its consequences (a place closed, a sign, a character's mood) are
+   world changes too, and an event that ends reverts what it changed, on time, with its own record.
+
+   Two sources propose events, through the SAME contract and checks:
+     rules         a deterministic catalogue (this file): ordinary life in Verdun — inventory days, a broken fryer,
+                   construction on Wellington, a green-line slowdown, a snow-removal night, a band booking, Jay and
+                   Maude fighting… (the "rules-only world", and the fallback when the model isn't available)
+     World Persona world/persona.ts: the model proposes, as JSON in this contract; the validator decides
+   Quiet days are normal: most days nothing happens beyond the economy and the weather. */
+import { dice } from '../cognition/core/dice.ts';
+import { local } from '../memory/chronology.ts';
+import type { World } from './index.ts';
+import type { Applied } from './store.ts';
+
+export type EventKind = 'closure' | 'sign' | 'construction' | 'disruption' | 'social' | 'opportunity';
+/** the contract (what any proposer must send) */
+export interface Proposal {
+  kind: EventKind;
+  what: string;                      // one plain sentence, canonical English
+  place?: string;                    // a place id where it happens (closure, sign, construction, disruption)
+  people?: string[];                 // characters involved (social, opportunity): jay, noemie, amira, mom, dad, chloe, karim
+  startsAt: string; endsAt?: string; // ISO; a closure or construction ends (and is reverted)
+  cause: string;                     // why, in the world's terms
+  because?: string[];                // earlier events or entities it follows from ("event:…", "place:…")
+  sign?: string;                     // what a passer-by sees (a closure, construction, a notice)
+  effect?: { mood?: number; stress?: number }; // on the characters involved (social), −0.3…0.3
+  visibility: 'public' | 'private';  // public: seen at the place; private: only those involved know (and whom they tell)
+}
+const KINDS: EventKind[] = ['closure', 'sign', 'construction', 'disruption', 'social', 'opportunity'];
+const PEOPLE = ['jay', 'noemie', 'amira', 'mom', 'dad', 'chloe', 'karim', 'kevin', 'maude'];
+const KEYS = ['kind', 'what', 'place', 'people', 'startsAt', 'endsAt', 'cause', 'because', 'sign', 'effect', 'visibility'];
+
+/** strict parsing: an object in the contract, or the reasons it isn't (nothing is guessed or repaired) */
+export function parseProposal(x: unknown, now: Date): { ok: true; p: Proposal } | { ok: false; reasons: string[] } {
+  const R: string[] = []; if (!x || typeof x !== 'object' || Array.isArray(x)) return { ok: false, reasons: ['not an object'] };
+  const o = x as Record<string, unknown>;
+  for (const k of Object.keys(o)) if (!KEYS.includes(k)) R.push('unknown field: ' + k);
+  if (!KINDS.includes(o.kind as EventKind)) R.push('kind must be one of ' + KINDS.join(', '));
+  if (typeof o.what !== 'string' || o.what.length < 8 || o.what.length > 200) R.push('what: one sentence, 8–200 characters');
+  if (typeof o.cause !== 'string' || o.cause.length < 4 || o.cause.length > 200) R.push('cause: required, up to 200 characters');
+  if (o.place !== undefined && (typeof o.place !== 'string' || !/^place:[a-z0-9_-]+$/.test(o.place))) R.push('place must be a place id');
+  if (o.people !== undefined && (!Array.isArray(o.people) || o.people.some((p) => !PEOPLE.includes(String(p))))) R.push('people must be among ' + PEOPLE.join(', '));
+  const t = Date.parse(String(o.startsAt)); if (!Number.isFinite(t)) R.push('startsAt must be an ISO time'); else if (t < now.getTime() - 6 * 3600e3 || t > now.getTime() + 3 * 864e5) R.push('startsAt must be within 6 hours before and 3 days after now');
+  if (o.endsAt !== undefined) { const e = Date.parse(String(o.endsAt)); if (!Number.isFinite(e) || e <= t || e - t > 30 * 864e5) R.push('endsAt must be after startsAt, within 30 days'); }
+  if (o.because !== undefined && (!Array.isArray(o.because) || o.because.some((b) => typeof b !== 'string'))) R.push('because must be a list of ids');
+  if (o.sign !== undefined && (typeof o.sign !== 'string' || o.sign.length > 80)) R.push('sign: up to 80 characters');
+  if (o.effect !== undefined) { const e = o.effect as Record<string, unknown>; if (typeof e !== 'object' || Object.keys(e).some((k) => !['mood', 'stress'].includes(k)) || Object.values(e).some((v) => typeof v !== 'number' || Math.abs(v) > 0.3)) R.push('effect: {mood, stress} each within ±0.3'); }
+  if (o.visibility !== 'public' && o.visibility !== 'private') R.push('visibility must be public or private');
+  if (['closure', 'sign', 'construction', 'disruption'].includes(String(o.kind)) && !o.place) R.push(o.kind + ' needs a place');
+  if (['social', 'opportunity'].includes(String(o.kind)) && !(Array.isArray(o.people) && o.people.length)) R.push(o.kind + ' needs people');
+  if (o.kind === 'closure' && !o.endsAt) R.push('a closure needs an end (endsAt)');
+  return R.length ? { ok: false, reasons: R } : { ok: true, p: o as unknown as Proposal };
+}
+
+/** world sense: does it fit what's true now? (the place exists and isn't gone; not closing what's closed; causes exist) */
+export function plausible(p: Proposal, world: World, now: Date): string[] {
+  const R: string[] = [];
+  if (p.place) { const e = world.get(p.place); if (!e) R.push('no such place: ' + p.place); else { if (e.props.status === 'gone') R.push(p.place + ' is gone'); if (p.kind === 'closure' && e.props.status === 'closed') R.push(p.place + ' is already closed'); if (p.kind === 'closure' && (e.props.kind === 'home' || e.props.kind === 'residence')) R.push('homes don\'t "close"'); if (p.kind === 'construction' && !['street', 'place'].includes(e.type)) R.push('construction happens at a place or street'); } }
+  for (const b of p.because || []) if (!world.get(b)) R.push('cause not in the world: ' + b);
+  const open = world.store.all('event').filter((e) => e.props.status === 'active' && e.props.place === p.place && p.place && e.props.kind === p.kind);
+  if (open.length) R.push('the same thing is already going on at ' + p.place);
+  if (Date.parse(p.startsAt) > now.getTime() + 60000 && p.kind !== 'opportunity' && p.kind !== 'social') R.push('world changes start now (future events are only social plans or opportunities)');
+  return R;
+}
+
+let seq = 0;
+/** make it happen: the event record, then its consequences, each through the validator (all or nothing) */
+export function applyEvent(world: World, p: Proposal, now: Date, source: string): { ok: boolean; id?: string; reasons?: string[] } {
+  const why = plausible(p, world, now); if (why.length) { world.store.reject(p.place || 'event:proposal', p, why, source, now); return { ok: false, reasons: why }; }
+  const id = 'event:' + local(now).date.replace(/-/g, '') + '-' + (p.kind) + '-' + (++seq).toString(36) + Math.floor(dice(p.what + now.toISOString()) * 1e6).toString(36);
+  const at = now.toISOString();
+  const r = world.store.apply({ kind: 'create', entity: id, type: 'event', name: p.what.slice(0, 120), props: { kind: p.kind, what: p.what, place: p.place, people: p.people, startsAt: p.startsAt, endsAt: p.endsAt, because: p.because, sign: p.sign, effect: p.effect, visibility: p.visibility, by: source }, at, cause: p.cause, source, key: 'evt:' + p.kind + ':' + (p.place || (p.people || []).join(',')) + ':' + p.startsAt.slice(0, 13) }, now);
+  if (!r.ok) return { ok: false, reasons: r.reasons }; if (r.duplicate) return { ok: true, id: r.entity?.id };
+  const consequences: Applied[] = [];
+  if (p.place && (p.kind === 'closure')) consequences.push(world.store.apply({ kind: 'update', entity: p.place, props: { status: 'closed', sign: p.sign || 'Closed today' }, at, cause: p.what + ' (' + id + ')', source, key: 'evt-apply:' + id }, now));
+  else if (p.place && (p.kind === 'sign' || p.kind === 'construction' || p.kind === 'disruption') && p.sign) consequences.push(world.store.apply({ kind: 'update', entity: p.place, props: { sign: p.sign }, at, cause: p.what + ' (' + id + ')', source, key: 'evt-apply:' + id }, now));
+  if (consequences.some((c) => !c.ok)) { world.store.apply({ kind: 'remove', entity: id, at, cause: 'its consequences were refused: ' + consequences.flatMap((c) => c.reasons || []).join('; '), source, key: 'evt-undo:' + id }, now); return { ok: false, reasons: consequences.flatMap((c) => c.reasons || []) }; }
+  return { ok: true, id };
+}
+
+/** events whose time is up end: what they changed goes back, recorded (a closure reopens; a sign comes down) */
+export function endEvents(world: World, now: Date): string[] {
+  const ended: string[] = [];
+  for (const e of world.store.all('event')) {
+    if (e.props.status !== 'active' || !e.props.endsAt || Date.parse(String(e.props.endsAt)) > now.getTime()) continue;
+    const at = new Date(Math.max(Date.parse(String(e.props.endsAt)), Date.parse(world.store.lastAt(e.id) || '0'))); if (at.getTime() > now.getTime()) continue;
+    const pl = typeof e.props.place === 'string' ? world.get(e.props.place) : null;
+    if (pl && e.props.kind === 'closure' && pl.props.status === 'closed') world.store.apply({ kind: 'update', entity: pl.id, props: { status: 'active', sign: null }, at: at.toISOString(), cause: 'reopened: ' + e.name + ' is over (' + e.id + ')', source: 'world:events', key: 'evt-end:' + e.id }, now);
+    else if (pl && pl.props.sign && pl.props.sign === e.props.sign) world.store.apply({ kind: 'update', entity: pl.id, props: { sign: null }, at: at.toISOString(), cause: 'the sign came down: ' + e.name + ' is over (' + e.id + ')', source: 'world:events', key: 'evt-end:' + e.id }, now);
+    world.store.apply({ kind: 'update', entity: e.id, props: { status: 'over' }, at: at.toISOString(), cause: 'it ended', source: 'world:events', key: 'evt-over:' + e.id }, now);
+    ended.push(e.id);
+  }
+  return ended;
+}
+
+/** the rules-only world: ordinary things that happen in Verdun, seeded by the day (the same day, the same events) */
+export function rulesProposals(world: World, now: Date): Proposal[] {
+  const L = local(now); const d = (k: string): number => dice('world:' + L.date + ':' + k); const out: Proposal[] = []; const iso = now.toISOString();
+  const end = (h: number): string => new Date(now.getTime() + h * 3600e3).toISOString();
+  const winter = L.m === 12 || L.m <= 3;
+  const C: Array<[number, () => Proposal]> = [
+    [0.06, () => ({ kind: 'closure', what: 'The dépanneur closed early for inventory', place: 'place:dep', startsAt: iso, endsAt: end(5), cause: 'the owner does inventory once a season', sign: 'Fermé pour inventaire', visibility: 'public' })],
+    [0.05, () => ({ kind: 'closure', what: 'Chez Gaby\'s fryer broke; closed until it\'s fixed', place: 'place:gaby', startsAt: iso, endsAt: end(20 + d('fry') * 30), cause: 'the old fryer finally gave out', sign: 'Friteuse brisée, désolé!', visibility: 'public' })],
+    [0.04, () => ({ kind: 'construction', what: 'Sidewalk work on Wellington by the Tim Hortons', place: 'place:tims', startsAt: iso, endsAt: end(24 * (3 + Math.floor(d('cw') * 5))), cause: 'the borough\'s sidewalk repairs', sign: 'Travaux: trottoir fermé', visibility: 'public' })],
+    [winter ? 0.12 : 0, () => ({ kind: 'sign', what: 'Snow-removal parking ban tonight on his street', place: 'place:home', startsAt: iso, endsAt: end(14), cause: 'snow removal after the last storm', sign: 'Remorquage: déneigement ce soir', visibility: 'public' })],
+    [0.05, () => ({ kind: 'disruption', what: 'The green line is slowed down between Lionel-Groulx and Atwater', place: 'place:dawson', startsAt: iso, endsAt: end(3), cause: 'a train broke down at Atwater', sign: 'Ligne verte: service ralenti', visibility: 'public' })],
+    [0.05, () => ({ kind: 'social', what: 'Jay and Maude had a big fight', people: ['jay', 'maude'], startsAt: iso, cause: 'Jay forgot their anniversary plans', effect: { mood: -0.2, stress: 0.15 }, visibility: 'private' })],
+    [0.04, () => ({ kind: 'opportunity', what: 'Noémie\'s band got booked for a show at the bar in the Mile End', people: ['noemie'], startsAt: new Date(now.getTime() + 2 * 864e5).toISOString(), cause: 'the bar had a cancellation', effect: { mood: 0.2 }, visibility: 'private' })],
+    [0.04, () => ({ kind: 'social', what: 'Chloé made the volleyball team\'s starting line-up', people: ['chloe'], startsAt: iso, cause: 'her coach noticed her serves', effect: { mood: 0.2 }, visibility: 'private' })],
+    [0.03, () => ({ kind: 'social', what: 'His dad got a big contract for Électrique Bergeron', people: ['dad'], startsAt: iso, cause: 'a contractor he knows recommended him', effect: { mood: 0.15, stress: 0.1 }, visibility: 'private' })],
+    [0.03, () => ({ kind: 'social', what: 'Amira\'s film photos were picked for a student exhibit', people: ['amira'], startsAt: iso, cause: 'her teacher submitted them', effect: { mood: 0.2 }, visibility: 'private' })],
+    [0.03, () => ({ kind: 'sign', what: 'Haddad Informatique put up a "help wanted" sign', place: 'place:shop', startsAt: iso, endsAt: end(24 * 10), cause: 'Karim is busier than he can handle', sign: 'On embauche / Help wanted', visibility: 'public' })]
+  ];
+  C.forEach(([p, make], i) => { if (p && d('c' + i) < p) { const x = make(); if (!plausible(x, world, now).length) out.push(x); } }); // (the rules know the world: nothing that doesn't fit)
+  return out.slice(0, 2); // (most days: nothing, or one thing)
+}

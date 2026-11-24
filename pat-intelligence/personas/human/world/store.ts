@@ -48,7 +48,8 @@ const TYPES: Record<string, { kind: string; required: string[] }> = {
   feature: { kind: 'feature', required: ['kind'] },
   price: { kind: 'price', required: ['amount', 'unit', 'currency'] },
   condition: { kind: 'condition', required: [] },
-  person: { kind: 'person', required: [] }
+  person: { kind: 'person', required: [] },
+  event: { kind: 'event', required: ['kind', 'what', 'visibility'] }
 };
 /** Greater Montréal, roughly: anything outside is a mistake */
 const BOUNDS = { lat: [45.40, 45.71], lon: [-73.98, -73.47] };
@@ -83,6 +84,11 @@ export class WorldDb {
   }
   rejections(limit = 50): Array<{ at: string; entity: string; change: Change; reasons: string[] }> {
     return (this.db.prepare('SELECT * FROM rejections ORDER BY id DESC LIMIT ?').all(limit) as Array<Record<string, unknown>>).map((r) => ({ at: String(r.at), entity: String(r.entity), change: JSON.parse(String(r.change)), reasons: JSON.parse(String(r.reasons)) }));
+  }
+  /** a proposal refused before it became a change (an event that doesn't fit the world): logged like any rejection */
+  reject(entity: string, change: unknown, reasons: string[], source: string, now = new Date()): void {
+    this.db.prepare('INSERT INTO rejections (at, entity, change, reasons, source) VALUES (?, ?, ?, ?, ?)').run(now.toISOString(), entity, JSON.stringify(change), JSON.stringify(reasons), source);
+    transition({ at: now.toISOString(), subsystem: 'world', entity: isTypedId(entity) ? entity : 'event:proposal', change: 'rejected', cause: reasons.join('; ').slice(0, 300) });
   }
   hasKey(key: string): boolean { return !!this.db.prepare('SELECT 1 FROM history WHERE key = ?').get(key); }
   lastAt(entity?: string): string | null { const r = this.db.prepare('SELECT at FROM history WHERE (? = \'\' OR entity = ?) ORDER BY seq DESC LIMIT 1').get(entity || '', entity || '') as { at: string } | undefined; return r ? r.at : null; }

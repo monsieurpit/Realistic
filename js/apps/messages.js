@@ -246,7 +246,7 @@
         };
         const input = h('textarea', { class: 'msg-in', rows: '1', placeholder: T('Message'), maxlength: '2000', autocomplete: 'off', enterkeyhint: 'send', 'aria-label': T('Message') });
         const sendBtn = h('button', { class: 'msg-send ready', 'aria-label': T('Send'), html: sym('send') });
-        input.addEventListener('input', () => { autosize(input); if (input.value.trim()) PatOS.felix.typing(); }); // (research: tells his Mac someone's typing — the event, never the text)
+        input.addEventListener('input', () => { autosize(input); PatOS.felix.typing(input.value.trim() ? 'start' : 'stop'); }); // (research: tells his Mac someone's typing — the event, never the text)
         const go = async () => {
           const v = input.value.trim(); if (!v || fxBusy) return; input.value = ''; autosize(input);
           const mine = { id: 'local-' + Date.now(), mine: true, text: v, t: Date.now(), sending: true }; const his = { id: 'his', mine: false, text: '', t: Date.now() };

@@ -123,7 +123,7 @@ export function compose(o: { memories: Memory[]; now: Date; key: string; stage: 
   if (concern && concern.memory) frags.push({ memory: concern.memory, role: 'concern', text: concern.text, weight: 1, people: [], places: [] });
   const low = Math.min(...traj), end = traj[traj.length - 1];
   const intensity = Math.round(Math.min(1, Math.max(Math.abs(low), Math.abs(end)) * 0.9 + (o.stage === 'REM' ? 0.15 : 0)) * 100) / 100;
-  const rising = traj.length >= 3 && traj[traj.length - 1] < traj[traj.length - 2] && traj[traj.length - 2] < traj[traj.length - 3]; // (escalating at the end)
+  const rising = traj.length >= 3 && traj[traj.length - 1] <= traj[traj.length - 2] && traj[traj.length - 1] < traj[traj.length - 3]; // (escalating at the end: still falling, or pinned at its darkest, never recovering)
   const nightmare = o.stage === 'REM' && end < -0.6 && end <= low + 0.05 && rising; // (it ends at its darkest, still falling: the fear wakes him)
   const mean = traj.reduce((x, y) => x + y, 0) / traj.length; const distressing = !nightmare && (mean < -0.4 || end < -0.5); // (dark for most of it, or ending dark: a passing dip isn't a bad dream)
   const valence = Math.round(end * 100) / 100;

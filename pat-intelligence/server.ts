@@ -137,8 +137,8 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end('{"ok":true}');
   }
   if (req.method === 'POST' && req.url === '/v1/typing') { // (research: someone's typing to Félix — what Messages sends through the server; ?who in the body)
-    let body = ''; for await (const ch of req) body += ch; let who = 'local'; try { who = String(JSON.parse(body || '{}').who || 'local'); } catch { /* default */ }
-    await enqueue({ felix: { typing: true }, ctx: { persona: 'human', who }, local: true }, () => {});
+    let body = ''; for await (const ch of req) body += ch; let who = 'local', state: 'start' | 'stop' = 'start'; try { const j = JSON.parse(body || '{}'); who = String(j.who || 'local'); if (j.state === 'stop') state = 'stop'; } catch { /* default */ }
+    await enqueue({ felix: { typing: true, state }, ctx: { persona: 'human', who }, local: true }, () => {});
     res.writeHead(202, { 'Content-Type': 'application/json' }); return res.end('{"ok":true}');
   }
   if (req.method === 'POST' && (req.url === '/v1/pat' || req.url === '/v1/forget')) {

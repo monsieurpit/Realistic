@@ -21,7 +21,7 @@ export interface Job {
   /** (local only) aborted when someone sends a message: a life scene gives way to people */
   yield?: AbortSignal;
   /** (4.5) the conversation with Félix shared by Talk and Messages: read it (and mark it read up to a time) */
-  felix?: { view?: boolean; read?: string | boolean; /** (research, beta 15) the person started typing to him (PatOS sends this; never the text) */ typing?: boolean };
+  felix?: { view?: boolean; read?: string | boolean; /** (research, beta 15) the person started typing to him (PatOS sends this; never the text) */ typing?: boolean; /** (Félix plan 10.6) 'stop': they stopped without sending */ state?: 'start' | 'stop' };
   /** this Mac's own test API (not counted in the rate limit) */
   local?: boolean;
 }

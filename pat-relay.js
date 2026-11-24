@@ -272,9 +272,10 @@ async function handle(req, res, url) {
        15 s per account; fire and forget (no answer waits for the Mac) */
     if (p === '/api/pat/felix/typing' && req.method === 'POST') {
       let claims; try { claims = await admin.verifyIdToken(bearer(req)); } catch (e) { return send(res, 401, { error: 'signin' }); }
-      if (over('typing:' + claims.sub, 1, 15000)) return send(res, 202, { ok: true, skipped: true });
+      let state = 'start'; try { const b = JSON.parse(await body(req, 200) || '{}'); if (b && b.state === 'stop') state = 'stop'; } catch (e) { /* no body: a start */ }
+      if (over('typing:' + state + ':' + claims.sub, 1, state === 'stop' ? 5000 : 15000)) return send(res, 202, { ok: true, skipped: true });
       const who = remember(claims.sub);
-      if (online()) { const job = { id: crypto.randomBytes(12).toString('hex'), res: null, felix: { typing: true }, ctx: { persona: 'human', who }, done: false, taken: false, collect: () => {}, finish: () => {} };
+      if (online()) { const job = { id: crypto.randomBytes(12).toString('hex'), res: null, felix: { typing: true, state }, ctx: { persona: 'human', who }, done: false, taken: false, collect: () => {}, finish: () => {} };
         job.timer = setTimeout(() => end(job, { type: 'error', error: 'timeout' }), 20000); job.timer.unref?.(); jobs.set(job.id, job); queue.push(job); give(); }
       return send(res, 202, { ok: true });
     }

@@ -139,7 +139,7 @@ test('Project LIFE: a day lived by the rules is a believable day, and the world 
   assert.equal(evs.filter((e) => e.kind === 'scene').length, 32, 'every scene, none skipped (00:45, four night scenes, 05:00–23:45, then 00:00)');
   for (const k of ['energy', 'hunger', 'social', 'fun']) assert.ok(life.state.needs[k] >= 0 && life.state.needs[k] <= 1);
   assert.ok(store.view(null).some((m) => m.source === 'life'), 'what the world recorded became his memories');
-  assert.ok(!store.view(null).some((m) => m.source === 'life' && m.kind !== 'daily' && m.kind !== 'dream'));
+  assert.ok(!store.view(null).some((m) => m.source === 'life' && m.kind !== 'daily' && m.kind !== 'dream' && !(m.kind === 'life-event' && m.tags.includes('narrative'))), 'his days, his dreams, and (Félix plan 10.1) his weekly chapters');
   // Saturday morning: no class; broke: no poutine
   life.state.money = 2; life.state.place = 'home'; life.state.activity = 'youtube';
   const sat = life.options(new Date('2026-11-28T16:00:00Z')).map((o) => o.act.id); // (11 am, Saturday)
