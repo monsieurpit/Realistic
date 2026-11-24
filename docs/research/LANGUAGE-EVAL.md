@@ -64,6 +64,8 @@ node pat-intelligence/eval/felix/run.ts [--set dev|heldout|all] [--variant full|
 - **Variants:** `full`, `nonotes` (the pipeline without his notes), and `base` (the bare model with only his identity
   prompt and the conversation).
 - **Output:** reports go to `FELIX_HOME/eval/reports/` (every reply in JSON, plus a summary in markdown).
+- **Comparing variants:** `node pat-intelligence/eval/felix/compare.ts --set all` puts the newest report of each variant
+  side by side. Held-out appears only as numbers; examples come from the dev set.
 - **Memory:** two copies of the model are loaded while it runs.
 
 ## 3. What the checks can and can't tell

@@ -1088,5 +1088,6 @@ Stable IDs in this file avoid collisions between the original Accepted document 
 | 1.8 Unified provenance and knowledge contract | COMPLETED | (batch 1 commit) | `storage/knowledge.ts`, enforced in `MemoryStore.add`; migration 003 |
 | 1.9 Stable ids | COMPLETED | (batch 1 commit) | `storage/ids.ts`; registry valid and unique (tested) |
 | Permanent autobiographical memories (requested Nov 24) | COMPLETED | (this commit) | `storage/permanence.ts`, migrations 004–005; 32 permanent on the Mac |
-| Batch 2: 2.1 language test suite, 2.2 baseline | AWAITING USER APPROVAL | — | approved, to start when you say so |
+| 2.1 Language evaluation suite | COMPLETED | 715c982 | 128 dev + 64 held-out (outside the repo), isolated runner, stage capture: docs/research/LANGUAGE-EVAL.md |
+| 2.2 Language baseline (full / no notes / bare model) | IN PROGRESS | — | three runs going; `eval/felix/compare.ts` builds the tables |
 | Batches 3–15 | NOT STARTED | — | order: FELIX-PHASE-0.md §7, batches as agreed |

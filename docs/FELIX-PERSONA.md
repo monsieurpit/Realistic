@@ -869,6 +869,12 @@ copies of his starting self, fixed dates; never his real state).
 - Log: `<PAT_HOME>/logs/pat-intelligence.log`.
 - The relay (`pat-relay.js`) deploys with the site on Railway.
 
+**Language evaluation** (Félix plan batch 2, `pat-intelligence/eval/felix/`):
+- `run.ts`: an isolated copy of the service, reset before every case, recording each reply's stages.
+- `compare.ts`: the baseline tables.
+- Cases: 128 dev (repo) + 64 held-out (FELIX_HOME, checksum only).
+- See docs/research/LANGUAGE-EVAL.md. Never runs against the real Félix.
+
 **Tests:**
 - `npm run typecheck`: strict tsconfig, plus a loose one for eval/ and Training/.
 - `test/unit/pat-felix.test.js`: persona, LIFE, mind, plans, outreach, spelling, quickHi, tells.
