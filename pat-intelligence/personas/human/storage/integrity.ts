@@ -1,0 +1,49 @@
+/* Is FELIX_HOME healthy? (Félix plan, step 1.5). Run when the service starts and with each daily snapshot; the result is
+   in GET /status and the Félix Research app. Read-only: it reports, it never repairs (repairs are a person's decision:
+   a restore, or a fix reviewed first).
+     problems  something is broken: unreadable JSON, a damaged SQLite database, a memory linking to one that doesn't exist,
+               a missing manifest, a store whose version doesn't match the code
+     warnings  worth knowing: damaged JSONL lines (skipped when read), no recent snapshot, memories without provenance */
+import fs from 'node:fs';
+import path from 'node:path';
+import { openSqlite } from '../life/db.ts';
+import { readManifest } from './home.ts';
+import { SCHEMAS } from './schema.ts';
+import { listSnapshots } from './backup.ts';
+import type { Memory } from '../types.ts';
+
+export interface IntegrityReport { at: string; ok: boolean; problems: string[]; warnings: string[]; stats: Record<string, number | string | null> }
+
+export function checkIntegrity(home: string, now = new Date()): IntegrityReport {
+  const problems: string[] = [], warnings: string[] = []; const stats: Record<string, number | string | null> = {};
+  const m = readManifest(home);
+  if (!m) problems.push('no manifest.json');
+  else {
+    for (const [k, v] of Object.entries(SCHEMAS)) if ((m.schemas || {})[k] !== v) problems.push('schema version of ' + k + ': ' + ((m.schemas || {})[k] ?? 'none') + ', the code expects ' + v);
+    stats.lastBackup = m.lastBackup || null;
+  }
+  // JSON files
+  const json = ['emotions.json', 'relationships.json', 'world.json', 'outbox.json', 'conversation-state.json'];
+  for (const f of json) { const p = path.join(home, f); if (!fs.existsSync(p)) continue; try { JSON.parse(fs.readFileSync(p, 'utf8')); } catch { problems.push('unreadable JSON: ' + f); } }
+  for (const dir of ['threads', 'sessions']) { const d = path.join(home, dir); if (fs.existsSync(d)) for (const f of fs.readdirSync(d)) if (f.endsWith('.json')) { try { JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')); } catch { problems.push('unreadable JSON: ' + dir + '/' + f); } } }
+  // memories: readable lines, links that resolve, provenance
+  const mf = path.join(home, 'memories.jsonl'); const mems: Memory[] = []; let bad = 0;
+  if (fs.existsSync(mf)) for (const l of fs.readFileSync(mf, 'utf8').split('\n')) { if (!l.trim()) continue; try { mems.push(JSON.parse(l) as Memory); } catch { bad++; } }
+  if (bad) warnings.push(bad + ' damaged line(s) in memories.jsonl (skipped when read)');
+  const ids = new Set(mems.map((x) => x.id));
+  const broken = mems.filter((x) => (x.links || []).some((l) => !ids.has(l))).length; if (broken) problems.push(broken + ' memories link to memories that don\'t exist');
+  const badSup = mems.filter((x) => x.supersedes && !ids.has(x.supersedes)).length; if (badSup) problems.push(badSup + ' memories supersede memories that don\'t exist');
+  const noProv = mems.filter((x) => !x.provenance).length; if (noProv) warnings.push(noProv + ' memories without provenance');
+  stats.memories = mems.length;
+  // SQLite
+  const db = path.join(home, 'life.db');
+  if (fs.existsSync(db)) {
+    try { const d = openSqlite(db); try { const r = d.prepare('PRAGMA quick_check').get() as { quick_check: string }; if (r.quick_check !== 'ok') problems.push('life.db: ' + r.quick_check); stats.events = (d.prepare('SELECT COUNT(*) AS n FROM events').get() as { n: number }).n; } finally { d.close(); } }
+    catch (e) { problems.push('life.db: ' + (e as Error).message); }
+  }
+  // backups
+  const snaps = listSnapshots(home); stats.snapshots = snaps.length;
+  if (!snaps.length) warnings.push('no snapshot yet');
+  else if (now.getTime() - Date.parse(snaps[0].at) > 36 * 3600e3) warnings.push('the newest snapshot is more than 36 hours old');
+  return { at: now.toISOString(), ok: problems.length === 0, problems, warnings, stats };
+}

@@ -91,6 +91,9 @@
         } else {
           grid.append(card(L('Service', 'Service'), row('RSS (MB)', p.rssMB), row('Heap (MB)', p.heapMB), row(L('CPU user (s)', 'CPU utilisateur (s)'), p.cpuUserS), row(L('CPU system (s)', 'CPU système (s)'), p.cpuSystemS), row(L('Uptime (h)', 'En marche (h)'), p.uptimeH)),
             card(L('Machine', 'Machine'), row(L('Load', 'Charge'), (p.load || []).join(' / ')), row(L('Free / total RAM (MB)', 'RAM libre / totale (Mo)'), p.freeMemMB + ' / ' + p.totalMemMB), row('GPU', p.gpu), row(L('Model', 'Modèle'), p.model)),
+            card(L('Storage (FELIX_HOME)', 'Stockage (FELIX_HOME)'), row(L('Folder', 'Dossier'), p.health && p.health.felixHome), row(L('Integrity', 'Intégrité'), p.health && p.health.integrity ? (p.health.integrity.ok ? L('healthy', 'saine') : p.health.integrity.problems.length + L(' problem(s)', ' problème(s)')) : '—'),
+              ...((p.health && p.health.integrity && p.health.integrity.problems) || []).map((x) => it('⚠ ' + x)), ...((p.health && p.health.integrity && p.health.integrity.warnings) || []).map((x) => it(x)),
+              ...((p.health && p.health.snapshots) || []).slice(0, 5).map((x) => row(x.reason + ' · ' + t(x.at), x.kb + ' KB'))),
             card(L('Cognition', 'Cognition'), row(L('Cycle avg (ms)', 'Cycle moyen (ms)'), p.avgCycleMs), row(L('Cycle max (ms)', 'Cycle max (ms)'), p.maxCycleMs), row(L('life.db (MB)', 'life.db (Mo)'), p.lifeDbMB)));
         }
       }

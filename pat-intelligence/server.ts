@@ -17,6 +17,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { HOME, config, log, wait, type Config } from './config.ts';
+import { rotateIfLarge } from './logrotate.ts';
 import { createRuntime } from './inference/runtime.ts';
 import { stopLinuxModel } from './inference/linux-models.ts';
 import { startOllamaCompat } from './inference/ollama-compat.ts';
@@ -87,7 +88,7 @@ function lifeTick(): void {
   if (process.env.PAT_NO_LIFE || lifeBusy) return;
   const now = new Date(); const sc = lastScene(now);
   if (personas.human.life.state.lastScene === sc.key) { // (no scene due: a moment between scenes — he thinks only if something is unresolved, and only when nobody's waiting)
-    if (!queue.length && !running) { try { personas.human.life.idle(now); } catch (e) { log('idle: ' + (e as Error).message); } }
+    if (!queue.length && !running) { try { personas.human.life.idle(now); } catch (e) { log('idle: ' + (e as Error).message); } try { personas.human.maintenance(now); } catch (e) { log('maintenance: ' + (e as Error).message); } }
     return;
   }
   lifeBusy = true;
@@ -111,7 +112,7 @@ async function flushOutbox(): Promise<void> {
 /* ---------- on this Mac only: a test API ---------- */
 const server = http.createServer(async (req, res) => {
   const ip = req.socket.remoteAddress || ''; if (!/^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(ip)) { res.writeHead(403); return res.end(); }
-  if (req.method === 'GET' && req.url === '/status') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ version: VERSION, model: rt.chat.name, personas: PERSONAS, human: personas.human.status(), lora: CFG.lora ? path.basename(CFG.lora) : null, chat: rt.chat.loaded, embed: rt.embed.loaded, queue: queue.length, running, relay: !!(CFG.relay && CFG.key) })); }
+  if (req.method === 'GET' && req.url === '/status') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ version: VERSION, model: rt.chat.name, personas: PERSONAS, human: personas.human.status(), felixHome: { dir: personas.human.dir, integrity: personas.human.integrity }, lora: CFG.lora ? path.basename(CFG.lora) : null, chat: rt.chat.loaded, embed: rt.embed.loaded, queue: queue.length, running, relay: !!(CFG.relay && CFG.key) })); }
   if (req.method === 'GET' && req.url && req.url.startsWith('/felix')) { // (the shared conversation, as Messages sees it; ?who=)
     const u = new URL(req.url, 'http://x'); let data: unknown = null;
     await enqueue({ felix: { view: true, read: u.searchParams.get('read') === '1' ? new Date().toISOString() : undefined }, ctx: { persona: 'human', who: u.searchParams.get('who') || 'local' }, local: true }, (ev) => { if (ev.type === 'felix') data = ev.data; });
@@ -152,6 +153,8 @@ if (import.meta.main) {
   if (!process.env.PAT_NO_RELAY) void agent();
   setTimeout(lifeTick, 15000); setInterval(lifeTick, 20000); // (Project LIFE)
   setInterval(() => { void flushOutbox(); }, 30000); // (messages he sent first)
+  const rotate = (): void => { try { if (rotateIfLarge(path.join(HOME, 'logs', 'pat-intelligence.log'))) log('log rotated (over 5 MB)'); } catch (e) { log('log rotation: ' + (e as Error).message); } };
+  rotate(); setInterval(rotate, 3600e3); // (Phase 0: the log never grows past ~5 MB + 3 old copies)
   if (CFG.keepLoaded || CFG.idleSeconds <= 0) rt.chat.ensure().catch((e: Error) => log('could not preload the model:', e.message)); // (kept loaded: ready before the first message)
   const bye = (): void => { personas.human.flush(); rt.stop(); stopLinuxModel(); process.exit(0); }; process.on('SIGINT', bye); process.on('SIGTERM', bye);
 }

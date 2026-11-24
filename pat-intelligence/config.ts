@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { relayKey } from './secrets.ts';
 
 // (the owner keeps it in Documents › Projects; ".nosync" keeps iCloud from uploading the 10 GB of models or removing them)
 export const HOME: string = process.env.PAT_HOME
@@ -32,6 +33,7 @@ const DEFAULTS: Config = {
    see docs/PAT-INTELLIGENCE.md › Fine-tuning). Rollback: remove "lora" (and "modelName"), and pat-intelligence-v1 is back.
    For the benchmark (pat-intelligence/eval/bench.ts), a second copy can run beside the real one: PAT_MODEL, PAT_LORA,
    PAT_MODEL_NAME, PAT_PORT (its test API; the two llama-servers use the next two ports) and PAT_NO_RELAY=1. */
+let KEY: string | null = null;
 export function config(): Config {
   let c: Partial<Config> = {}; try { c = JSON.parse(fs.readFileSync(path.join(HOME, 'config.json'), 'utf8')); } catch { /* no file yet: the defaults */ }
   const o: Config = Object.assign({}, DEFAULTS, c); const e = process.env;
@@ -40,6 +42,8 @@ export function config(): Config {
   if (e.PAT_MODEL_NAME) o.modelName = e.PAT_MODEL_NAME;
   if (e.PAT_PORT) { o.port = +e.PAT_PORT; o.chatPort = o.port + 1; o.embedPort = o.port + 2; }
   if (e.PAT_NO_RELAY) { o.relay = ''; o.maxPer10Min = 100000; }
+  // (Phase 0, security) the relay key comes from the macOS Keychain; a key still in config.json is moved there once
+  if (o.relay) { if (KEY === null) KEY = relayKey(path.join(HOME, 'config.json'), c.key, log); o.key = KEY; }
   if (e.PAT_LLAMA_ARGS) o.llamaArgs = e.PAT_LLAMA_ARGS.split(' ').filter(Boolean); // (a model's own options, e.g. --reasoning-budget 0)
   if (e.PAT_IDLE) o.idleSeconds = +e.PAT_IDLE;
   if (e.PAT_SEED) o.seed = +e.PAT_SEED; // (the same seed gives the same answers: for comparing models)

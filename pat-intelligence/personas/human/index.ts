@@ -19,6 +19,11 @@
 import { SECRETS, PEOPLE, INTERESTS } from './identity/profile.ts';
 import { toYou } from './nexus/ai-engine/v2/persona.ts';
 import { dice } from './cognition/core/dice.ts';
+import { resolveFelixHome } from './storage/home.ts';
+import { runMigrations } from './storage/schema.ts';
+import { snapshot, backupDue, listSnapshots } from './storage/backup.ts';
+import { checkIntegrity, type IntegrityReport } from './storage/integrity.ts';
+import { ConversationStateStore, type PendingReflection } from './storage/state.ts';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -74,9 +79,11 @@ export class HumanPersona {
   /** he can text people first (outreach.ts) */
   readonly outreach: Outreach;
   /** which things from his day he already brought up with whom (he doesn't tell the same story twice) */
-  private mentioned = new Map<string, Set<number>>();
+  /** (Phase 0) what used to live only in memory: told stories, Noémie today, corrections, pending reflections */
+  readonly cstate: ConversationStateStore;
+  /** (Phase 0) the last integrity check of FELIX_HOME */
+  integrity: IntegrityReport | null = null;
   /** who he already talked to about Noémie today */
-  private noemieDay = new Set<string>();
   readonly relationships: RelationshipStore;
   readonly vectors: VectorIndex;
   private worldFile: string;
@@ -88,12 +95,24 @@ export class HumanPersona {
   private worldCache: Awaited<ReturnType<typeof worldFeelings>> = [];
 
   constructor(rt: Runtime, dir?: string) {
-    this.rt = rt; this.dir = dir || rt.cfg().personaDir || path.join(HOME, 'persona');
+    this.rt = rt;
+    // (Félix plan, Phase 0: FELIX_HOME = <PAT_HOME>/felix, moved from persona/ once; migrations run before any store opens)
+    if (dir) this.dir = dir;
+    else if (rt.cfg().personaDir) this.dir = rt.cfg().personaDir!;
+    else {
+      const h = resolveFelixHome(HOME, (rt.cfg() as { felixHome?: string }).felixHome, log); this.dir = h.dir;
+      if (h.event !== 'migration-failed') { try { runMigrations(this.dir, { snapshot: (r) => snapshot(this.dir, r), log }); } catch (e) { log('FELIX_HOME: migrations failed: ' + (e as Error).message); } }
+    }
+    this.cstate = new ConversationStateStore(this.dir);
     this.store = new MemoryStore(this.dir); this.feelings = new FeelingsStore(this.dir); this.relationships = new RelationshipStore(this.dir); this.vectors = new VectorIndex(this.dir);
     this.threads = new Threads(this.dir);
     this.life = new Life(this.dir, { feelings: this.feelings, store: this.store, chat: () => this.rt.chat, weather: () => this.weatherNow });
     this.outreach = new Outreach(this.dir, { threads: this.threads, life: this.life, store: this.store, feelings: this.feelings, relationships: this.relationships, chat: () => this.rt.chat });
     this.worldFile = path.join(this.dir, 'world.json'); this.seenWorld = readJson<Record<string, string>>(this.worldFile, {});
+    if (!dir) { this.integrity = checkIntegrity(this.dir); log('FELIX_HOME ' + this.dir + ': ' + (this.integrity.ok ? 'healthy' : this.integrity.problems.length + ' problem(s): ' + this.integrity.problems.slice(0, 3).join('; ')) + (this.integrity.warnings.length ? ' · ' + this.integrity.warnings.join('; ') : '')); }
+    // (Phase 0) conversations not yet turned into memories before the last restart: queued again
+    for (const p of this.cstate.s.reflections) this.later.push({ id: p.at + ':' + p.conversation, run: (signal) => this.reflectPending(p, signal) });
+    if (this.later.length) this.scheduleReflection();
   }
 
   status(): Record<string, unknown> {
@@ -102,6 +121,12 @@ export class HumanPersona {
   }
   flush(): void { this.store.flush(); this.vectors.save(); this.life.close(); }
 
+  /** (Phase 0) once a day, when nobody's waiting: a snapshot of FELIX_HOME, then an integrity check (server.ts asks) */
+  maintenance(now = new Date()): void {
+    if (this.dir.endsWith('/persona') || !backupDue(this.dir, now)) return; // (still on the old folder: no FELIX_HOME to snapshot)
+    try { const s = snapshot(this.dir, 'daily', now); log('FELIX_HOME: daily snapshot ' + s.id + ' (' + Math.round(s.bytes / 1024) + ' KB, ' + s.files.length + ' files)'); } catch (e) { log('FELIX_HOME: snapshot failed: ' + (e as Error).message); }
+    this.integrity = checkIntegrity(this.dir, now); if (!this.integrity.ok) log('FELIX_HOME: integrity problems: ' + this.integrity.problems.join('; '));
+  }
   /** Project LIFE: live the scenes since the last one (server.ts asks at each scene; missed ones are lived by the rules) */
   async lifeRun(job: Job, emit: Emit): Promise<void> {
     const t0 = Date.now(); const chat = this.rt.chat;
@@ -145,7 +170,8 @@ export class HumanPersona {
     let experiments: unknown = null; let history: unknown[] = [];
     try { const j = JSON.parse(fs.readFileSync(path.join(resDir, 'latest.json'), 'utf8')) as { meta: unknown; results: Array<{ id: string; question: string; supports: boolean; reading: string; limits: string[]; setup: string }> }; experiments = { meta: j.meta, results: j.results.map((r) => ({ id: r.id, question: r.question, setup: r.setup, supports: r.supports, reading: r.reading, limits: r.limits })) }; } catch { /* not run on this Mac */ }
     try { history = fs.readFileSync(path.join(resDir, 'history.jsonl'), 'utf8').trim().split('\n').slice(-20).map((l) => JSON.parse(l)); } catch { /* none */ }
-    const r = this.life.research(new Date(), { rssMB: Math.round(mu.rss / 1048576), heapMB: Math.round(mu.heapUsed / 1048576), cpuUserS: Math.round(cpu.user / 1e6), cpuSystemS: Math.round(cpu.system / 1e6), load: os.loadavg().map((x) => Math.round(x * 100) / 100), uptimeH: Math.round(process.uptime() / 360) / 10, lifeDbMB: Math.round(dbBytes / 104857.6) / 10, model: this.rt.chat.name, gpu: 'not measured (Metal counters need admin rights)', freeMemMB: Math.round(os.freemem() / 1048576), totalMemMB: Math.round(os.totalmem() / 1048576) });
+    const health = { felixHome: this.dir, integrity: this.integrity, snapshots: listSnapshots(this.dir).slice(0, 10).map((x) => ({ id: x.id, at: x.at, reason: x.reason, kb: Math.round(x.bytes / 1024) })) };
+    const r = this.life.research(new Date(), { health, rssMB: Math.round(mu.rss / 1048576), heapMB: Math.round(mu.heapUsed / 1048576), cpuUserS: Math.round(cpu.user / 1e6), cpuSystemS: Math.round(cpu.system / 1e6), load: os.loadavg().map((x) => Math.round(x * 100) / 100), uptimeH: Math.round(process.uptime() / 360) / 10, lifeDbMB: Math.round(dbBytes / 104857.6) / 10, model: this.rt.chat.name, gpu: 'not measured (Metal counters need admin rights)', freeMemMB: Math.round(os.freemem() / 1048576), totalMemMB: Math.round(os.totalmem() / 1048576) });
     return { ...r, experiments, history };
   }
 
@@ -349,7 +375,10 @@ export class HumanPersona {
       this.save(T, st, rel);
       // (later, when they've gone quiet: a reply is never kept waiting by his diary)
       const related = recalled.map((r) => r.m); const reply = replyText;
-      this.later.push({ run: (signal) => this.reflect(T, text, reply, related, rel, st, final, signal) }); if (this.later.length > 4) this.later.shift();
+      const pend: PendingReflection | null = T.privileged ? null : { at: now.toISOString(), who: T.who, name: T.name, lang: T.lang, conversation: T.conversation, theirs: text, mine: reply, related: related.map((m) => m.id), final: final.map((m) => ({ role: m.role, content: String(m.content).slice(0, 4000) })) };
+      if (pend) { this.cstate.s.reflections.push(pend); this.cstate.save(); }
+      this.later.push({ id: pend ? pend.at + ':' + pend.conversation : undefined, run: (signal) => this.reflect(T, text, reply, related, rel, st, final, signal) });
+      if (this.later.length > 4) { const gone = this.later.shift(); if (gone && gone.id) this.dropPending(gone.id); }
       this.scheduleReflection();
     } finally { chat.release(); }
   }
@@ -393,19 +422,19 @@ export class HumanPersona {
       if (body.length) n.push((fr ? 'Ton corps : ' : 'Your body: ') + body.join(', ') + (fr ? ' — ça paraît dans ta façon d\'écrire, tu ne l\'annonces pas.' : ' — it shows in how you text, you don\'t announce it.'));
       // something that really happened earlier today: offered once per person, on a light message (not as a script)
       const light = /^\s*(?:hi+|hey+|yo+|sup|wsg|allo|salut|hello|what'?s up|wassup|what'?s new|wyd|hru|how are (?:you|u)|how'?s (?:it going|your day)|quoi de neuf|ça va|ca va|comment ça va|tu fais quoi|quessé tu fais)\b/i.test(T.text);
-      const key = T.who || 'anon'; const seen = this.mentioned.get(key) || new Set<number>();
+      const key = T.who || 'anon'; const seen = new Set<number>(this.cstate.s.mentioned[key] || []);
       const fresh = sit.earlier.filter((e) => !seen.has(e.id));
-      if (light && fresh.length) { const e = fresh[fresh.length - 1]; seen.add(e.id); this.mentioned.set(key, seen); n.push((fr ? 'Plus tôt aujourd\'hui (vrai) : ' : 'Earlier today (real): ') + e.text + (fr ? ' — tu peux en parler si ça adonne, une fois.' : ' — you can bring it up if it fits, once.')); }
+      if (light && fresh.length) { const e = fresh[fresh.length - 1]; seen.add(e.id); if (!T.privileged) { this.cstate.s.mentioned[key] = [...seen]; this.cstate.save(); } n.push((fr ? 'Plus tôt aujourd\'hui (vrai) : ' : 'Earlier today (real): ') + e.text + (fr ? ' — tu peux en parler si ça adonne, une fois.' : ' — you can bring it up if it fits, once.')); }
       // a moment ago (his life's small actions): colour, not a script
       if (sit.beat && !sit.busy && (light || /(?<!\p{L})(wyd|what(?:'?re| are) (?:you|u) (?:doing|up to)|what(?:'?s| is) up|tu fais quoi|quessé tu fais|t'es où|where are (?:you|u))(?!\p{L})/iu.test(T.text))) n.push((fr ? 'Il y a deux minutes : ' : 'Just now: ') + sit.beat.charAt(0).toLowerCase() + sit.beat.slice(1) + '.');
       // Noémie: on his mind a lot lately — she can come up, once a day per person, when the talk is light or personal
       const dayKey = key + ':' + L.date;
       // (4.5: where she is in his story — before her show, after it — and how much she's on his mind decide it, the same way each time)
-      const mind = this.life.mind; const fresh2 = !this.noemieDay.has(dayKey);
+      const mind = this.life.mind; const fresh2 = !this.cstate.s.noemieDay.includes(dayKey);
       const openNoemie = mind.opensUp('noemie_crush', T.who || 'anon', rel.trust); const crushTalk = SECRETS[0].keys.test(T.text);
       if (/no[ée]mie/i.test(T.text)) n.push(mind.noemie(T.now, T.lang, openNoemie));
       else if (fresh2 && (openNoemie || !crushTalk) && /\b(weekend|fin de semaine|plans?|wyd|what'?s new|quoi de neuf|bored|tanné|music|musique|show|concert|girl|fille|crush|love|amour|feel|sens|how are you|ça va|mood|tonight|ce soir|lately|dernièrement|saturday|samedi)\b/i.test(T.text) && dice(dayKey + ':' + T.text.length) < mind.noemieWeight(T.now)) {
-        this.noemieDay.add(dayKey);
+        if (!T.privileged) { this.cstate.s.noemieDay.push(dayKey); this.cstate.save(); }
         n.push(mind.noemie(T.now, T.lang, openNoemie) + (fr ? ' Elle peut sortir dans la conversation si ça adonne (pas forcé).' : ' She can come up if it fits (don\'t force it).'));
       }
       // his mind (life/mind.ts): what he's putting off, his training, what he's chewing on — only what fits their message
@@ -475,8 +504,7 @@ export class HumanPersona {
     const last = Math.round((now.getTime() - Date.parse(r.lastTalk)) / 60000);
     return 'They\'re ' + level + ' (you first talked ' + (days < 1 ? 'today' : days + ' days ago') + ', ' + r.conversations + ' conversations). Last message from them: ' + (last < 60 ? last + ' min ago' : last < 1440 ? Math.round(last / 60) + ' h ago' : Math.round(last / 1440) + ' days ago') + '.' + mood + (r.insideJokes.length ? ' Inside jokes: ' + r.insideJokes.slice(-3).join('; ') + '.' : '');
   }
-  private corrections = new Map<string, string[]>();
-  private pendingCorrections(T: Turn): string[] { const k = T.conversation || T.who || ''; const c = this.corrections.get(k) || []; this.corrections.delete(k); return c; }
+  private pendingCorrections(T: Turn): string[] { const k = T.conversation || T.who || ''; const c = this.cstate.s.corrections[k] || []; if (c.length) { delete this.cstate.s.corrections[k]; this.cstate.save(); } return c; }
 
   /** Barça's and the Habs' real results move him (once per match), and become something he lived */
   private async feelWorld(st: EmotionalState, now: Date): Promise<EmotionalState> {
@@ -506,7 +534,14 @@ export class HumanPersona {
   /** after the reply: what became part of his life */
   /* the diary pass waits for a quiet moment (6 s without a new message), runs with the model held, and stops at once
      if a new message comes in (that message is answered first; its own reflection will cover what's new) */
-  private later: Array<{ run: (signal: AbortSignal) => Promise<void> }> = [];
+  private later: Array<{ id?: string; run: (signal: AbortSignal) => Promise<void> }> = [];
+  private dropPending(id: string): void { const n = this.cstate.s.reflections.length; this.cstate.s.reflections = this.cstate.s.reflections.filter((p) => p.at + ':' + p.conversation !== id); if (this.cstate.s.reflections.length !== n) this.cstate.save(); }
+  /** a reflection that was waiting when the service last stopped (rebuilt from what was written down) */
+  private reflectPending(p: PendingReflection, signal?: AbortSignal): Promise<void> {
+    const T: Turn = { now: new Date(p.at), text: p.theirs, lang: p.lang, who: p.who, name: p.name, conversation: p.conversation, privileged: false, session: null };
+    const related = p.related.map((id) => this.store.get(id)).filter((m): m is Memory => !!m);
+    return this.reflect(T, p.theirs, p.mine, related, this.relationships.get(p.who || 'anon', p.name), this.feelings.state, p.final as ChatMsg[], signal);
+  }
   private laterTimer: NodeJS.Timeout | null = null;
   private reflecting: AbortController | null = null;
   private interrupt(): void { if (this.laterTimer) clearTimeout(this.laterTimer); this.laterTimer = null; if (this.reflecting) this.reflecting.abort(); }
@@ -515,7 +550,7 @@ export class HumanPersona {
     this.laterTimer = setTimeout(async () => {
       this.laterTimer = null; if (!this.later.length) return;
       const ac = new AbortController(); this.reflecting = ac; const chat = this.rt.chat; chat.hold();
-      try { while (this.later.length && !ac.signal.aborted) { const job = this.later[0]; await job.run(ac.signal); if (!ac.signal.aborted) this.later.shift(); } } catch (e) { if (!ac.signal.aborted) log('reflection failed:', (e as Error).message); } finally { chat.release(); if (this.reflecting === ac) this.reflecting = null; }
+      try { while (this.later.length && !ac.signal.aborted) { const job = this.later[0]; await job.run(ac.signal); if (!ac.signal.aborted) { this.later.shift(); if (job.id) this.dropPending(job.id); } } } catch (e) { if (!ac.signal.aborted) log('reflection failed:', (e as Error).message); } finally { chat.release(); if (this.reflecting === ac) this.reflecting = null; }
     }, 6000);
   }
   private async reflect(T: Turn, theirs: string, mine: string, related: Memory[], rel: Relationship, st: EmotionalState, conversation: ChatMsg[], signal?: AbortSignal): Promise<void> {
@@ -532,7 +567,7 @@ export class HumanPersona {
       if (d.action === 'add' && d.memory) { this.store.add(d.memory, T.session); if (!T.session && d.memory.scope === 'self' && (d.memory.kind === 'plan' || d.memory.importance >= 0.35)) this.life.fromTalk(d.memory, T.now); for (const r of related.slice(0, 2)) if (r.people.some((p) => d.memory!.people.includes(p))) this.store.link(d.memory.id, r.id, T.session); added++; }
       else if (d.action === 'update' && d.memory && d.target) { this.store.supersede(d.target, d.memory, T.session); added++; }
       else if (d.action === 'same' && d.target) { const m = this.store.get(d.target, T.session); if (m) this.store.touch(d.target, { recalls: m.recalls + 1, vividness: Math.min(1, m.vividness + 0.05) }, T.session); }
-      else if (d.action === 'conflict' && d.note) { const k = T.conversation || T.who || ''; this.corrections.set(k, [...(this.corrections.get(k) || []), d.note]); log('human persona: a claim contradicted his history (he\'ll correct himself)'); }
+      else if (d.action === 'conflict' && d.note) { const k = T.conversation || T.who || ''; if (!T.session) { this.cstate.s.corrections[k] = [...(this.cstate.s.corrections[k] || []), d.note].slice(-5); this.cstate.save(); } log('human persona: a claim contradicted his history (he\'ll correct himself)'); }
     }
     if (x.relationship) {
       const w = Number(x.relationship.warmth); if (Number.isFinite(w)) { rel.affection = Math.max(0, Math.min(1, rel.affection + w * 0.04)); rel.trust = Math.max(0, Math.min(1, rel.trust + Math.max(0, w) * 0.02)); }

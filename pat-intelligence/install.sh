@@ -67,12 +67,20 @@ if [ ! -f "$H/sources/PitCode/release/pitcode-cli.js" ]; then
   curl -fsSL https://codeload.github.com/monsieurpit/PitCode/tar.gz/refs/heads/main | tar xz -C "$H/sources/PitCode" --strip-components 1 || echo "  (skipped: PitCode answers just won't be checked)"
 fi
 
-# 4. config.json (an existing key is kept)
-if [ ! -f "$H/config.json" ] || ! grep -q '"key"' "$H/config.json"; then
+# 4. config.json and the relay key. The key lives in the macOS Keychain (service "Pat Intelligence", account "relay-key"):
+#    an existing one (Keychain, or an older config.json) is always kept; a new one is made only when there is none at all.
+#    The service moves a key it finds in config.json to the Keychain itself (pat-intelligence/secrets.ts).
+KEY=$(security find-generic-password -s "Pat Intelligence" -a relay-key -w 2>/dev/null || true)
+[ -n "$KEY" ] || KEY=$(sed -n 's/.*"key": *"\([^"]*\)".*/\1/p' "$H/config.json" 2>/dev/null || true)
+if [ -z "$KEY" ]; then
   KEY=$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 40)
-  printf '{\n  "relay": "%s",\n  "key": "%s",\n  "idleSeconds": 60\n}\n' "$RELAY" "$KEY" > "$H/config.json"; chmod 600 "$H/config.json"
+  security add-generic-password -s "Pat Intelligence" -a relay-key -w "$KEY" -U 2>/dev/null || echo "  (the Keychain could not be used: the key goes in config.json)"
 fi
-KEY=$(sed -n 's/.*"key": *"\([^"]*\)".*/\1/p' "$H/config.json")
+if [ ! -f "$H/config.json" ]; then
+  if security find-generic-password -s "Pat Intelligence" -a relay-key -w >/dev/null 2>&1; then printf '{\n  "relay": "%s",\n  "idleSeconds": 60\n}\n' "$RELAY" > "$H/config.json"
+  else printf '{\n  "relay": "%s",\n  "key": "%s",\n  "idleSeconds": 60\n}\n' "$RELAY" "$KEY" > "$H/config.json"; fi
+  chmod 600 "$H/config.json"
+fi
 
 # 5. start at login
 # A keep-alive script: runs the service and starts it again if it ever stops (one copy at a time)

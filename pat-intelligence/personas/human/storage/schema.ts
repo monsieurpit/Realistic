@@ -1,0 +1,88 @@
+/* Schema versions and migrations for everything in FELIX_HOME (Félix plan, step 1.2).
+
+   Every store has a version, recorded in manifest.json › schemas. A MIGRATION moves stores from one version to the next.
+   They run when the service starts, before any store is opened:
+     - in a fixed order (by id), each one once (manifest.json › migrations records when it ran)
+     - each one is idempotent on its own (running it twice changes nothing the second time)
+     - before the first pending migration runs, a snapshot is taken (storage/backup.ts, reason "pre-migration"): a bad
+       migration can always be undone with scripts/felix-home.ts restore
+   To change a store's shape later: bump its version in SCHEMAS, add a migration that moves the data, add a test. */
+import fs from 'node:fs';
+import path from 'node:path';
+import { openSqlite } from '../life/db.ts';
+import { readManifest, writeManifest } from './home.ts';
+import type { Memory, Provenance } from '../types.ts';
+
+/** the current version of every store (docs/FELIX-DATA.md describes each) */
+export const SCHEMAS: Record<string, number> = {
+  'memories.jsonl': 1, 'emotions.json': 1, 'relationships.json': 1, 'threads': 1, 'outbox.json': 1, 'world.json': 1, 'conversation-state.json': 1,
+  'life.db:state': 1, 'life.db:mind': 1, 'life.db:core': 1, 'life.db:self': 1, 'life.db:predict': 1, 'life.db:npcs': 1,
+  'life.db:events': 1, 'life.db:actions': 1, 'life.db:objects': 1, 'life.db:cycles': 1, 'sessions': 1
+};
+
+/** how he came to hold a memory, for memories written before provenance existed (honest about who wrote what) */
+export function provenanceOf(m: Pick<Memory, 'source' | 'kind' | 'tags'>): Provenance {
+  if (m.kind === 'dream') return 'dream';
+  switch (m.source) {
+    case 'seed': return 'seed';
+    case 'user': case 'system': case 'world': return 'reported'; // (someone told him; a match result he read)
+    case 'life': return m.tags && m.tags.includes('reading') ? 'inferred' : 'observed';
+    case 'self': return 'generated'; // (things he said about his own life in a conversation: the model wrote them)
+    default: return 'generated';
+  }
+}
+
+export interface Migration { id: string; about: string; run(home: string): { changed: number } }
+
+function rewriteMemories(file: string, fix: (m: Memory) => boolean): number {
+  if (!fs.existsSync(file)) return 0;
+  const lines = fs.readFileSync(file, 'utf8').split('\n'); let changed = 0;
+  const out = lines.map((l) => { if (!l.trim()) return l; try { const m = JSON.parse(l) as Memory; if (fix(m)) { changed++; return JSON.stringify(m); } return l; } catch { return l; } });
+  if (changed) { const tmp = file + '.' + process.pid + '.tmp'; fs.writeFileSync(tmp, out.join('\n'), { mode: 0o600 }); fs.renameSync(tmp, file); }
+  return changed;
+}
+
+export const MIGRATIONS: Migration[] = [
+  {
+    id: '001-provenance', about: 'every memory says how he came to hold it (older memories: derived from who wrote them)',
+    run(home) {
+      let changed = rewriteMemories(path.join(home, 'memories.jsonl'), (m) => { if (m.provenance) return false; m.provenance = provenanceOf(m); return true; });
+      const sd = path.join(home, 'sessions');
+      if (fs.existsSync(sd)) for (const f of fs.readdirSync(sd)) {
+        if (!f.endsWith('.json')) continue; const p = path.join(sd, f);
+        try { const s = JSON.parse(fs.readFileSync(p, 'utf8')) as { memories?: Memory[] }; let n = 0; for (const m of s.memories || []) if (!m.provenance) { m.provenance = provenanceOf(m); n++; } if (n) { const tmp = p + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(s), { mode: 0o600 }); fs.renameSync(tmp, p); changed += n; } } catch { /* a damaged session file: left as it is (the integrity check reports it) */ }
+      }
+      return { changed };
+    }
+  },
+  {
+    id: '002-life-state-versions', about: 'LIFE\'s state and his mind carry a schema version like the newer records',
+    run(home) {
+      const f = path.join(home, 'life.db'); if (!fs.existsSync(f)) return { changed: 0 };
+      const db = openSqlite(f); let changed = 0;
+      try {
+        for (const k of ['state', 'mind']) {
+          const r = db.prepare('SELECT v FROM state WHERE k = ?').get(k) as { v: string } | undefined; if (!r) continue;
+          const o = JSON.parse(r.v) as Record<string, unknown>; if (o.v === 1) continue;
+          o.v = 1; db.prepare('UPDATE state SET v = ? WHERE k = ?').run(JSON.stringify(o), k); changed++;
+        }
+      } finally { db.close(); }
+      return { changed };
+    }
+  }
+];
+
+/** run what hasn't run yet (snapshot first); returns what ran */
+export function runMigrations(home: string, o: { snapshot?: (reason: string) => unknown; log?: (s: string) => void } = {}): Array<{ id: string; changed: number }> {
+  const m = readManifest(home); if (!m) throw new Error('no manifest in ' + home);
+  const pending = MIGRATIONS.filter((x) => !m.migrations[x.id]).sort((a, b) => a.id.localeCompare(b.id));
+  const ran: Array<{ id: string; changed: number }> = [];
+  if (pending.length && o.snapshot) o.snapshot('pre-migration');
+  for (const mig of pending) {
+    const r = mig.run(home); m.migrations[mig.id] = new Date().toISOString(); ran.push({ id: mig.id, changed: r.changed });
+    if (o.log) o.log('FELIX_HOME: migration ' + mig.id + ' (' + mig.about + '): ' + r.changed + ' changed');
+    writeManifest(home, m); // (after each one: a crash between two migrations never re-runs the first)
+  }
+  m.schemas = { ...SCHEMAS }; writeManifest(home, m);
+  return ran;
+}

@@ -4,7 +4,7 @@ Written for: Patrick, to review and approve before any feature work starts. It a
 [FELIX-PLAN.md](FELIX-PLAN.md) (§7, Phase 0) and builds on [FELIX-PERSONA.md](FELIX-PERSONA.md), the full technical
 reference, so it doesn't repeat it.
 
-**Status: AWAITING USER APPROVAL.** No feature from the plan has been implemented in this phase.
+**Status: APPROVED** (Nov 24, 2026), with D5 (LoRA training) excluded. Foundation batch done: see the corrections and §9.
 
 Everything below was checked on the code at commit `5530384` and on the running Mac mini (November 24, 2026).
 Measured values are labelled **observed**; anything else is labelled as an estimate.
@@ -35,8 +35,9 @@ About half of the plan's cognitive items (C01–C16) are already partly there.
 - **A language evaluation suite.**
 
 **The three biggest risks**, all observed:
-1. **Memory on the Mac is already tight.** The model server uses **6.0 GB**, and macOS was compressing about **4.4 GB**
-   when measured. Any World Persona design has to share the one loaded model, with a strict budget.
+1. ~~Memory on the Mac is already tight.~~ **Corrected after investigation (§9):** there was no memory pressure. The
+   model's real footprint is about 1.5 GB (the 6 GB "RSS" was mostly its memory-mapped file). The compression is normal
+   macOS behaviour across idle apps. Sharing the one loaded model with a budget is still the plan (D4).
 2. **Language quality is the weakest link,** and it's the 8B model's limit as much as the prompts'. Everything in the
    plan that talks (Félix, the World Persona, characters) depends on it.
 3. **No backups, no migrations, and a plaintext secret.** The plan's larger data model must not be built on that.
@@ -56,7 +57,7 @@ that boundary must already exist, or invented events will leak into his autobiog
 | Pat Intelligence service (Node) | RSS ~50 MB |
 | Memory pressure | ~284k pages in the compressor (≈ 4.4 GB compressed) and ~6k free pages when measured |
 | Model files on disk | **10 GB** in `<PAT_HOME>/models`: two 5.2 GB copies (the Ministral base and `pat-intelligence-v1`) plus bge-m3 |
-| Unload policy | `config.json`: `keepLoaded: true`, `idleSeconds: 0`. The model **never unloads** on this Mac. The 15-minute rule exists in code but is overridden here |
+| Unload policy | `config.json`: `keepLoaded: true`. **Corrected:** `keepLoaded` means the maximum of 15 minutes (`idleSecondsOf`), and the log shows unloads after 900 s idle. The 15-minute rule applies |
 | Prepared-prompt restore | 85–95 ms (log) |
 | Reply time | greetings 0 s; normal replies 5–8 s warm; 13–17 s for the first message after a restart (prompt rebuilt) |
 | Prefill speed | ≈ 200 tokens/s (hardware) |
@@ -417,3 +418,42 @@ change no behaviour, protect everything after, and are testable (migration, roll
 | D8 | First batch: steps 1.1–1.5? | yes |
 
 I'll wait for your approval (or changes) before starting anything.
+
+---
+
+## 9. After approval: memory investigation and the foundation batch (Nov 24, 2026)
+
+### The memory pressure was a misreading
+- **Measured physical footprints** (`vmmap`, `top`): the model server 1.5 GB (compressed part: 96 MB), Claude Code
+  300 MB, the Pat Intelligence service 50 MB.
+- **Why the model looked like 6 GB:** its 5.2 GB file is memory-mapped, and those pages are file-backed and reclaimable.
+- **The ~4.5 GB in the compressor** is spread across idle processes: Bitdefender 428 MB, WindowServer 339 MB, the VS
+  Code helpers ~1.2 GB in total, Finder 175 MB, and many around 100 MB. That's how macOS keeps idle memory, not pressure.
+- **System-wide memory free:** 76–77% (green).
+- **Cleaned up:**
+  - an old PatOS dev server left running by an earlier Claude session since Nov 17 (port 61123), stopped;
+  - Messages, Photos, Shortcuts and the Roblox menu bar app, quit.
+- **Left running:** VS Code, Terminal, Finder, Bitdefender (security), Cloudflare WARP (networking), Antigravity
+  (your tool).
+
+### D3: the second model file is needed, so it's kept
+`pat-intelligence-v1.gguf` is that same file with only its name and description metadata changed
+(`model/create-model.sh`). The base file isn't used at runtime, but `install.sh` re-downloads it (5.2 GB) whenever it's
+missing, and `create-model.sh` needs it to rebuild `pat-intelligence-v1`. Not deleted. Changing that would need your
+approval.
+
+### Foundation batch (steps 1.1–1.5, plus the security and resource fixes): done
+See [FELIX-DATA.md](FELIX-DATA.md).
+- **1.1** Inventory: FELIX-DATA.md.
+- **1.2** Schema versions and the migration runner (`storage/schema.ts`). Migrations 001 (provenance) and 002 (state
+  versions) ran on the Mac: 70 memories and 2 records changed.
+- **1.3** FELIX_HOME = `<PAT_HOME>/felix/`: 20 files (9.9 MB) moved, verified and switched. The old folder is kept as
+  `persona.before-felix-home/`, and rollback is tested.
+- **1.4** Snapshots: a pre-migration snapshot and the first daily snapshot were taken on the Mac (~9.5 MB each).
+  Restore is tested.
+- **1.5** Integrity check: "healthy" on the Mac; shown in `/status` and Félix Research.
+- **Security:** the relay key is in the Keychain and gone from `config.json`. The PatOS server reports the Mac online
+  with it. `install.sh` reuses the Keychain key.
+- **Resources:** the log was rotated (9.4 MB → .1), checked hourly.
+- **Nothing AI-related lives only in memory any more:** stories told, Noémie today, corrections, and pending reflections
+  now persist in `conversation-state.json`. Nexus already persisted its own state.

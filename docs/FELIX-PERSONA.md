@@ -4,7 +4,8 @@ Written for: Patrick, as the main technical reference for Félix (Pat Intelligen
 changes. State as of **PatOS 4.5.0 beta 16, shown as beta 3** (November 24, 2026).
 
 Paths are relative to the repository root. `H/` means `pat-intelligence/personas/human/`, and `<PAT_HOME>` means the Pat
-Intelligence home on the Mac mini (`~/Documents/Projects/PatIntelligence.nosync`). Line counts are approximate and only
+Intelligence home on the Mac mini (`~/Documents/Projects/PatIntelligence.nosync`). Félix's data lives in
+**`<PAT_HOME>/felix/` (FELIX_HOME)** since Nov 24, 2026; [FELIX-DATA.md](FELIX-DATA.md) lists every file. Line counts are approximate and only
 show size.
 
 **Status labels, used everywhere below:**
@@ -328,7 +329,8 @@ Users always go first:
 
 ## 4. Every store and state variable
 
-All of these live in `<PAT_HOME>/persona/`, unless noted otherwise.
+All of these live in **FELIX_HOME** (`<PAT_HOME>/felix/`, formerly `persona/`), unless noted otherwise. FELIX-DATA.md has the
+full inventory, schema versions, snapshots, integrity and commands.
 
 | Store | Format | Contents | Written by |
 |---|---|---|---|
@@ -341,6 +343,8 @@ All of these live in `<PAT_HOME>/persona/`, unless noted otherwise.
 | `threads/` | JSON per account | the shared Talk/Messages conversation, readAt | `Threads` |
 | `outbox.json` | JSON | messages he texted first, until the relay confirms | `Outreach` |
 | `world.json` | JSON | which match results he has already felt | `HumanPersona` |
+| `conversation-state.json` | JSON | stories told per person, Noémie today, pending corrections, pending reflections (persisted since Nov 24) | `storage/state.ts` |
+| `manifest.json`, `backups/` | JSON, folders | layout and schema versions, migrations; daily snapshots | `storage/` |
 | `nexus/` | various | Nexus's own data (repeat guard, style memory, router cache, prices…) | Nexus |
 | `life.db` | SQLite (WAL) | below | `LifeDb` |
 | `<PAT_HOME>/cache/slots/` | llama.cpp slot files | the prepared prompts, saved before unload (~200 MB each) | `Model.saveSlots` |

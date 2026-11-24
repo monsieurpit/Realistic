@@ -13,9 +13,11 @@ import { ensureDir } from '../persistence.ts';
 export interface LifeEvent { id?: number; at: string; scene: string; kind: string; place: string; activity: string; text: string; data?: Record<string, unknown> }
 export interface LifeAction { id?: number; at: string; scene: string; options: Array<{ id: string; score: number }>; chosen: string; by: 'model' | 'rules'; thought: string; valid: boolean; note: string }
 
-interface Stmt { run(...a: unknown[]): unknown; get(...a: unknown[]): unknown; all(...a: unknown[]): unknown[] }
-interface Db { exec(sql: string): void; prepare(sql: string): Stmt; close(): void }
+export interface Stmt { run(...a: unknown[]): unknown; get(...a: unknown[]): unknown; all(...a: unknown[]): unknown[] }
+export interface Db { exec(sql: string): void; prepare(sql: string): Stmt; close(): void }
 
+/** (also used by the storage layer: backups, integrity, migrations) */
+export function openSqlite(file: string): Db { return open(file); }
 function open(file: string): Db {
   // (node:sqlite prints an "experimental" warning once on Node 22: not useful in the service log)
   const emit = process.emitWarning;

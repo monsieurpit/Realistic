@@ -1076,5 +1076,13 @@ Stable IDs in this file avoid collisions between the original Accepted document 
 
 | Step | Status | Commit | Notes |
 |---|---|---|---|
-| Phase 0: architecture discovery and design freeze | AWAITING USER APPROVAL | (this commit) | Assessment, proposal mapping, conflicts, roadmap and decisions: [FELIX-PHASE-0.md](FELIX-PHASE-0.md). No feature implemented. |
-| Phases 1–11 (numbering of FELIX-PHASE-0.md §7) | NOT STARTED | — | Proposed first batch: steps 1.1–1.5, pending approval |
+| Phase 0: architecture discovery and design freeze | COMPLETED | 6477961 | Approved Nov 24 (D1–D4, D6–D8; **D5 LoRA excluded**). Corrections after the memory investigation: FELIX-PHASE-0.md §9 |
+| Foundation: memory investigation, D3 check, security (Keychain), log rotation, in-memory state persisted | COMPLETED | (this commit) | FELIX-PHASE-0.md §9 |
+| 1.1 Data inventory | COMPLETED | (this commit) | [FELIX-DATA.md](FELIX-DATA.md) |
+| 1.2 Schema versions and migrations | COMPLETED | (this commit) | `storage/schema.ts`; migrations 001, 002 ran on the Mac |
+| 1.3 FELIX_HOME | COMPLETED | (this commit) | `<PAT_HOME>/felix/`; old folder kept; rollback tested |
+| 1.4 Snapshots and restore | COMPLETED | (this commit) | daily, pre-migration, pre-restore; restore tested |
+| 1.5 Integrity check | COMPLETED | (this commit) | healthy on the Mac |
+| 1.6 Keychain | COMPLETED | (this commit) | done with the security fix |
+| 1.7 Log rotation (structured state-transition logs: not done) | IN PROGRESS | (this commit) | rotation done; structured logs remain |
+| 1.8, 1.9 and Phases 2–11 (the Félix plan proper) | AWAITING USER APPROVAL | — | waiting for authorization to start the plan |
