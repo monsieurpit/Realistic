@@ -1089,5 +1089,6 @@ Stable IDs in this file avoid collisions between the original Accepted document 
 | 1.9 Stable ids | COMPLETED | (batch 1 commit) | `storage/ids.ts`; registry valid and unique (tested) |
 | Permanent autobiographical memories (requested Nov 24) | COMPLETED | (this commit) | `storage/permanence.ts`, migrations 004–005; 32 permanent on the Mac |
 | 2.1 Language evaluation suite | COMPLETED | 715c982 | 128 dev + 64 held-out (outside the repo), isolated runner, stage capture: docs/research/LANGUAGE-EVAL.md |
-| 2.2 Language baseline (full / no notes / bare model) | IN PROGRESS | — | three runs going; `eval/felix/compare.ts` builds the tables |
+| 2.2 Language baseline (full / no notes / bare model) | COMPLETED | (this commit) | bare 19%, no notes 65%, full 65%; notes hurt references and continuation: LANGUAGE-EVAL.md §4 |
+| Batch 3: 2.3, 2.4, 2.5, 2.7, 2.8 (no LoRA) | IN PROGRESS | — | approved; priorities from the baseline |
 | Batches 3–15 | NOT STARTED | — | order: FELIX-PHASE-0.md §7, batches as agreed |

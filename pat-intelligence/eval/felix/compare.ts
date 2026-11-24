@@ -6,6 +6,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DEV } from './dev.ts';
+import { check, type Case } from './checks.ts';
 
 type Fail = { check: string; why: string };
 type Row = { id: string; set: string; lang: string; cat: string; say: string; reply: string; ms: number; stages: { raw?: string; cleaned?: string; rewrite?: string | null; issues?: string[] } | null; fails: { final: Fail[]; raw: Fail[] | null; cleaned: Fail[] | null } };
@@ -13,10 +15,13 @@ const arg = (k: string, d = ''): string => { const i = process.argv.indexOf('--'
 const PAT_HOME = process.env.PAT_HOME || path.join(os.homedir(), 'Documents', 'Projects', 'PatIntelligence.nosync');
 const DIR = path.join(process.env.FELIX_HOME || path.join(PAT_HOME, 'felix'), 'eval', 'reports');
 const set = arg('set', 'all');
+// (every saved reply is checked again with TODAY's checks, so all variants are judged the same way after a recalibration)
+const CASES = new Map<string, Case>([...DEV, ...((): Case[] => { try { return (JSON.parse(fs.readFileSync(path.join(path.dirname(DIR), 'heldout.json'), 'utf8')) as { cases: Case[] }).cases; } catch { return []; } })()].map((c) => [c.id, c]));
+const rescore = (r: Row): Row => { const c = CASES.get(r.id); if (!c) return r; return { ...r, fails: { final: check(c, r.reply), raw: r.stages && r.stages.raw !== undefined ? check(c, r.stages.raw) : null, cleaned: r.stages && r.stages.cleaned !== undefined ? check(c, r.stages.cleaned) : null } }; };
 
 const newest = (variant: string): { file: string; rows: Row[]; meta: Record<string, unknown> } | null => {
   const f = fs.readdirSync(DIR).filter((x) => x.endsWith('-' + variant + '-' + set + '.json')).sort().pop();
-  if (!f) return null; const j = JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')) as { meta: Record<string, unknown>; rows: Row[] }; return { file: f, rows: j.rows, meta: j.meta };
+  if (!f) return null; const j = JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')) as { meta: Record<string, unknown>; rows: Row[] }; return { file: f, rows: j.rows.map(rescore), meta: j.meta };
 };
 const V = ['base', 'nonotes', 'full'] as const; const R = Object.fromEntries(V.map((v) => [v, newest(v)])) as Record<string, ReturnType<typeof newest>>;
 const have = V.filter((v) => R[v]); if (!have.length) { console.error('no reports in ' + DIR); process.exit(1); }

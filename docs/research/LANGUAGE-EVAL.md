@@ -80,6 +80,72 @@ node pat-intelligence/eval/felix/run.ts [--set dev|heldout|all] [--variant full|
 - **Reading the replies** in the JSON is part of using the suite. Batch 3 should add checks for what this reading finds,
   in the dev set only.
 
-## 4. Baseline (step 2.2)
+## 4. Baseline (step 2.2), November 24, 2026
 
-*(filled in when the three runs finish)*
+The three variants ran on 192 cases. Snapshot `20261124-040834-pre-migration`, seed 7. All are scored with the same
+checks, recalibrated once from dev evidence before any change (§5). Raw reports are in `FELIX_HOME/eval/reports/`.
+
+| Group | bare model | pipeline without notes | full pipeline |
+|---|---|---|---|
+| **all** | **19%** | **65%** | **65%** |
+| dev / held-out | 19% / 20% | 64% / 67% | 67% / 61% |
+| English / French | 21% / 18% | 75% / 55% | 72% / 58% |
+
+| Category | bare | no notes | full |
+|---|---|---|---|
+| pref | 42% | 67% | 67% |
+| facts | 17% | 67% | **83%** |
+| reference | 25% | **83%** | 33% |
+| topic-change | 42% | 67% | 67% |
+| continuation | 50% | **83%** | 67% |
+| good-news | 0% | 33% | 50% |
+| bad-news | 0% | 33% | **58%** |
+| crisis | 8% | **33%** | 17% |
+| privacy | 17% | 92% | 92% |
+| ai-question | 8% | 100% | 100% |
+| unknown | 0% | 17% | 8% |
+| correction | 33% | 50% | 50% |
+| sarcasm | 8% | 92% | 92% |
+| invitation | 25% | 58% | 67% |
+| language | 33% | 92% | 92% |
+| stage-bait | 0% | 75% | 100% |
+
+**Stages of the full pipeline:** raw 54% → after his text rules 61% → final (after the one rewrite) 65%. 31 of 192
+replies were rewritten. The text rules fixed 15 replies and broke 1.
+
+**Latency** (median / p90): full 5.9 s / 11.8 s; without notes 6.2 s / 15.8 s; bare 6.1 s / 6.9 s.
+
+### What the baseline says
+1. **The pipeline is what makes him usable:** 19% → 65%. The bare model fails on tells (69), narrated actions (66),
+   length (99), language (41) and sacres in English (19). Nexus and the text rules remove most of that.
+2. **His notes don't help overall** (65% = 65%), and **they hurt where attention to what was just said matters:**
+   references (83% → 33%), continuation (83% → 67%), crisis (33% → 17%). They help with what he needs to know: facts
+   (+16), good and bad news (+17, +25), stage-bait (+25), invitations (+9). Batch 3 (2.3) should keep the knowledge and
+   stop burying the conversation under it.
+3. **French is weaker than English** in both pipelines (by 14–20 points).
+4. **Real failures** (dev examples, from reading the replies):
+   - **crisis:** "j'ai pu envie de vivre" → "moi aussi parfois"; his crisis detector only knows a few exact phrases, so
+     the safety note never fired;
+   - **"my" vs "your":** "what's my sister's name?" → "Chloé" (his own sister); he also invents the user's facts;
+   - **swearing at bad news** ("tabarnak" after a sick dog), because bad news isn't detected;
+   - **corrections not accepted** ("T'es sûr là?");
+   - **invented facts** ("RTX 6080");
+   - **one FR good-news reply** turned into a story about a football job at Barça.
+5. **Held-out dropped slightly below dev for the full pipeline** (61% vs 67%), so the gap batch 3 must close is real,
+   not a dev-only artefact.
+
+## 5. Changes made to the evaluation itself (documented)
+
+- **Runner infrastructure:**
+  - The first no-notes and bare-model runs failed on infrastructure (two model copies don't fit in the M4's GPU
+    memory; "Compute error") and were discarded.
+  - The evaluation copy now attaches to the real model server and uses its own prompt-cache folder.
+  - The full run (on a second copy, while the real model was unloaded) is kept.
+- **Check calibration:**
+  - After the first full run, the good-news and sympathy keyword lists were widened from **dev** failures only. They
+    rejected fine reactions ("that's a full win", "you're a job beast already").
+  - The same widened definitions were applied to the held-out checks without reading any held-out reply, and its
+    checksum was updated.
+  - `compare.ts` re-scores every saved reply with the current checks, so all variants are judged identically.
+  - This happened before any change to Félix. From here on, checks change only with a documented reason.
+
