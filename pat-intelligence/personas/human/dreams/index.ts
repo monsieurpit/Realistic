@@ -19,7 +19,7 @@ import type { Memory } from '../types.ts';
 import type { LifeDb } from '../life/db.ts';
 import { stages, stageAt } from './sleep.ts';
 import { compose, plainTelling, type DreamPlan, type Theme } from './compose.ts';
-import { believesReal, encode, recall, sourceLost, strengths, THETA, type Element, type Level, type Trace } from './recall.ts';
+import { believesReal, encode, recall, sourceLost, strengths, RECALL_PARAMS, type Element, type Level, type Trace } from './recall.ts';
 
 export interface Belief {
   id: string; dream: string; element: string; text: string;
@@ -32,6 +32,13 @@ export interface Belief {
 export interface DreamingState { v: 1; traces: Trace[]; beliefs: Belief[]; memories: Record<string, string>;
   /** themes sensitized by recent bad dreams (they fade night after night) */
   themes?: Partial<Record<Theme, number>>; themesNight?: string }
+/** a night's sleep stages, the one way they're computed (the dreamer and any protocol use this): sleep onset comes after
+ *  lying there a while (longer when anxious), then the cycles */
+export function nightStages(onset: number, wake: number, anxiety: number): { key: string; latency: number; stages: ReturnType<typeof stages> } {
+  const key = 'night:' + local(new Date(onset)).date + ':' + new Date(onset).toISOString().slice(11, 16);
+  const latency = Math.round((8 + dice(key + ':latency') * 15 + anxiety * 20) * 60000);
+  return { key, latency, stages: stages(onset + latency, wake, key) };
+}
 export interface Awakening { at: number; backAt: number; dream: string; intensity: number }
 export interface Context { people: string[]; places: string[]; phone: boolean; awake: boolean }
 const OFFSETS: Array<[string, number]> = [['10m', 600e3], ['60m', 3600e3], ['12h', 12 * 3600e3], ['3d', 3 * 864e5]];
@@ -48,17 +55,19 @@ export class Dreamer {
     const night = local(o.onset).date; const key = 'night:' + night + ':' + o.onset.toISOString().slice(11, 16);
     // (themes from bad dreams fade a little each night: they can recur, but less and less)
     if (this.s.themesNight !== night) { const t = this.s.themes || {}; for (const k of Object.keys(t) as Theme[]) { t[k] = Math.round((t[k] || 0) * 0.75 * 100) / 100; if ((t[k] || 0) < 0.03) delete t[k]; } this.s.themes = t; this.s.themesNight = night; }
-    const st = stages(o.onset.getTime(), o.wake.getTime(), key); const wakeStage = stageAt(st, o.wake.getTime() - 1)?.kind || 'N2';
+    const st = nightStages(o.onset.getTime(), o.wake.getTime(), o.mood.anxiety).stages; const wakeStage = stageAt(st, o.wake.getTime() - 1)?.kind || 'N2';
     // the night in order: each dream unfolds; one that escalates into a nightmare wakes him (he lies awake a while, then
     // sleeps again: the next dreams come after that). Each stretch of sleep is encoded at its own waking.
     const plans: Array<{ id: string; plan: DreamPlan; end: number }> = []; const awakenings: Awakening[] = []; let awakeUntil = 0;
     for (const s of st) {
       if (s.start < awakeUntil) continue;
-      if (s.kind !== 'REM' && !(s.kind === 'N2' && s.cycle >= 2 && dice(key + ':n2:' + s.cycle) < 0.35)) continue;
+      // (dreaming isn't only REM: N1 hypnagogic images, N2 thought-like dreams, rarely N3; probabilities from the NREM-report literature)
+      const p0 = s.kind === 'REM' ? 1 : s.kind === 'N1' ? 0.55 : s.kind === 'N2' ? 0.4 + Math.min(0.2, s.cycle * 0.04) : 0.12;
+      if (dice(key + ':mentation:' + s.kind + ':' + s.cycle + ':' + Math.round(s.start / 60000)) >= p0) continue;
       const at = new Date((s.start + s.end) / 2);
-      const p = compose({ memories: o.memories.filter((m) => Date.parse(m.recordedAt) < s.start), now: at, key: key + ':' + s.kind + ':' + s.cycle, stage: s.kind === 'REM' ? 'REM' : 'N2', cycle: s.cycle, concerns: o.concerns, mood: o.mood, themes: this.s.themes });
+      const p = compose({ memories: o.memories.filter((m) => Date.parse(m.recordedAt) < s.start), now: at, key: key + ':' + s.kind + ':' + s.cycle + ':' + Math.round(s.start / 60000), stage: s.kind, cycle: s.cycle, concerns: o.concerns, mood: o.mood, themes: this.s.themes });
       if (!p) continue;
-      const id = 'dream-' + night + '-' + s.cycle + '-' + s.kind; plans.push({ id, plan: p, end: s.end });
+      const id = 'dream-' + night + '-' + s.cycle + '-' + s.kind + '-' + new Date(s.start).toISOString().slice(11, 16).replace(':', ''); plans.push({ id, plan: p, end: s.end });
       if (p.theme && (p.nightmare || p.distressing)) { const t = this.s.themes || (this.s.themes = {}); t[p.theme] = Math.round(Math.min(1.2, (t[p.theme] || 0) + (p.nightmare ? 0.25 : 0.08)) * 100) / 100; } // (sensitized: it may come back)
       if (p.nightmare && o.wake.getTime() - s.end > 20 * 60000) { const lie = (15 + p.emotion.intensity * 30 + dice(id + ':awake') * 15) * 60000; awakenings.push({ at: s.end, backAt: s.end + lie, dream: id, intensity: p.emotion.intensity }); awakeUntil = s.end + lie; }
     }
@@ -73,7 +82,7 @@ export class Dreamer {
       this.db.dream({ id: d.id, night, at: new Date(d.end).toISOString(), stage: d.plan.stage, cycle: d.plan.cycle, plan: { ...d.plan, elements: tr.elements, wokeHim: wokeByIt, wokeAt: new Date(wokeAt).toISOString() }, recalled: false, clarity: 0, text: plainTelling(d.plan), memory: null, experience: null });
       traces.push(tr);
     });
-    this.s.traces = [...this.s.traces, ...traces].slice(-40);
+    this.s.traces = [...this.s.traces, ...traces].filter((t) => o.wake.getTime() - t.wokeAt < 14 * 864e5); // (two weeks of traces: enough for the 3-day snapshots and later cues)
     for (const tr of traces) { this.snapshot(tr, tr.wokeAt, 'waking'); this.wakingBelief(tr); }
     return { traces, awakenings };
   }
@@ -121,8 +130,8 @@ export class Dreamer {
       // cues: someone or somewhere from the dream brings a piece of it back (even one he'd lost: savings)
       const s = strengths(tr, at).el;
       for (const e of tr.elements) {
-        const match = (e.people || []).some((p) => ctx.people.includes(p)) || (e.places || []).some((p) => ctx.places.includes(p)); if (!match || s[e.id] < 0.08 || s[e.id] > THETA || (tr.cued && tr.cued[e.id])) continue;
-        if (dice(tr.dream + ':cue:' + e.id + ':' + Math.floor(at / 3600e3)) < 0.25 * Math.min(1, s[e.id] / THETA + 0.3)) {
+        const match = (e.people || []).some((p) => ctx.people.includes(p)) || (e.places || []).some((p) => ctx.places.includes(p)); if (!match || s[e.id] < 0.08 || s[e.id] > RECALL_PARAMS.theta || (tr.cued && tr.cued[e.id])) continue;
+        if (dice(tr.dream + ':cue:' + e.id + ':' + Math.floor(at / 3600e3)) < 0.25 * Math.min(1, s[e.id] / RECALL_PARAMS.theta + 0.3)) {
           tr.cued = { ...(tr.cued || {}), [e.id]: at };
           this.rehearse(tr.dream, at, [e.id], 0.3, 'cued by ' + [...ctx.people, ...ctx.places].join(', '), false);
           out.push({ kind: 'cued', text: 'Something brought back a piece of a dream: ' + e.text, dream: tr.dream, element: e.id }); this.snapshot(tr, at, 'cued');

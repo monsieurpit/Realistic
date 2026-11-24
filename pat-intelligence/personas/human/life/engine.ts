@@ -42,6 +42,7 @@ import { Commitments, GRACE_MIN, type Commitment, type CommitmentsState } from '
 import { Readings, truthOf, type ReadingsState } from '../social/readings.ts';
 import { Dreamer, type DreamingState } from '../dreams/index.ts';
 import { strengths as dreamStrengths, type Trace } from '../dreams/recall.ts';
+import { DREAM_PARAMS } from '../dreams/compose.ts';
 const emotionStrength = (tr: Trace, at: number): number => { const e = tr.elements.find((x) => x.kind === 'emotion'); return e ? dreamStrengths(tr, at).el[e.id] || 0 : 0; };
 import { transition } from '../storage/transitions.ts';
 import { World } from '../world/index.ts';
@@ -277,7 +278,7 @@ export class Life {
       if (a.id === 'sleep') { const night = min >= 23 * 60 || min < 7 * 60; sc += night ? (1 - n.energy) * 2 + (min < 7 * 60 ? 2 : 0.6) : -1.2; if (night) why.push('it\'s late'); }
       if (a.id === 'scroll' && (min >= 23 * 60 + 30 || min < 60)) sc += 0.3;
       if (a.id === 'workout' && n.energy < 0.15) continue; // (Phase 6: his body can't — the world refuses it)
-      if (shaken > 0.15 && (has('social') || a.with === 'family')) { sc += shaken * 0.6; why.push('shaken by a nightmare'); } // (after a nightmare: company, while the feeling lasts)
+      if (DREAM_PARAMS.use.carryover && shaken > 0.15 && (has('social') || a.with === 'family')) { sc += shaken * 0.6; why.push('shaken by a nightmare'); } // (after a nightmare: company, while the feeling lasts)
       if (a.with && this.commitments.owes('person:' + a.with, now).length) { sc += 0.8; why.push('he owes ' + a.with + ' one'); } // (5.8: he let them down lately: he wants to make it up)
       if (a.with === 'jay') { const pj = this.predictor.expect('social:jay-free:' + wd, 0.8); sc += (pj - 0.8) * 1.5; } // (what he's learned about when Jay's free)
       // his goals: deadlines get closer
@@ -834,7 +835,7 @@ export class Life {
         ev('dream', acc.text, { dream: tr.dream, level: acc.level });
         if ((acc.level === 'full' || acc.level === 'partial' || acc.level === 'fragmented') && !this.toNarrate.includes(tr.dream)) this.toNarrate.push(tr.dream);
         // what the dream leaves: its mood (the feeling outlasts the events), seen by his mind as a dream
-        if (Object.keys(feel).length && k > 0.005) this.deps.feelings.save(impulse(this.deps.feelings.state, feel, { why: (p.nightmare ? 'the nightmare' : 'the dream') + ' he woke up from', now: sc.start, weight: 0.8 }));
+        if (Object.keys(feel).length && k > 0.005 && DREAM_PARAMS.use.carryover) this.deps.feelings.save(impulse(this.deps.feelings.state, feel, { why: (p.nightmare ? 'the nightmare' : 'the dream') + ' he woke up from', now: sc.start, weight: 0.8 }));
         this.seen.push(this.core.percept({ at: sc.start, kind: 'thought', topic: 'day', text: (p.nightmare ? 'Can\'t shake the nightmare: ' : 'Woke up from a dream: ') + acc.text, provenance: 'dream', confidence: 1, strength: round(0.2 + inten * 0.4 + (p.nightmare ? 0.2 : 0)), valence: v }));
         // (overnight emotional processing: what a REM dream replayed stings a little less after it; van der Helm & Walker 2009)
         if (p.stage === 'REM') for (const f of p.fragments || []) { const m = this.deps.store.get(f.memory); if (m && m.valence < -0.2 && m.feelings) { const soft: EmotionDelta = {}; for (const [k, x] of Object.entries(m.feelings)) soft[k as Emotion] = round((x || 0) * 0.93); this.deps.store.touch(m.id, { feelings: soft }); } }

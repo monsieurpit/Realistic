@@ -45,9 +45,11 @@ export interface Trace {
   cued?: Record<string, number>;
 }
 
-export const THETA = 0.3;
+/** (research) the parameters, in one place: experiments may vary them (sensitivity analysis), the system never does */
+export const RECALL_PARAMS = { theta: 0.3, recaller: 0.6 };
+export const THETA = RECALL_PARAMS.theta;
 /** his trait: how much of a dream reaches waking memory (people differ a lot; Félix is an average recaller, not a dream journaller) */
-export const RECALLER = 0.82;
+
 const BETA = { item: 0.5, detail: 0.75, emotion: 0.35, binding: 0.6, meta: 0.4, source: 0.4 }; // (the gist outlives the details: fuzzy-trace theory, Brainerd & Reyna)
 const TAU = 8; // (minutes)
 const r3 = (n: number): number => Math.round(n * 1000) / 1000;
@@ -97,7 +99,7 @@ export function encode(o: { dream: string; night: string; plan: DreamPlan; dream
   const dt = Math.max(0, (o.wokeAt - o.dreamEnd) / 60000);
   // (during the rest of the night, the events go fastest, the feeling slower, the sense of having dreamt slowest)
   const arousal = 0.55 + dice(o.key + ':arousal') * 0.6; // (how he comes out of sleep: an alarm, a slow surfacing, groggy or alert)
-  const base = W * Math.pow(0.7, o.laterDreams) * (o.rush ? 0.85 : 1) * RECALLER * arousal;
+  const base = W * Math.pow(0.7, o.laterDreams) * (o.rush ? 0.85 : 1) * RECALL_PARAMS.recaller * arousal;
   const keepItem = base * Math.exp(-dt / 12), keepEmotion = base * Math.exp(-dt / 35), keepMeta = base * Math.exp(-dt / 90);
   const s0: Record<string, number> = {}; for (const e of els) s0[e.id] = r3(Math.min(1, e.salience * (e.kind === 'emotion' ? keepEmotion : keepItem) * (0.6 + dice(o.key + ':enc:' + e.id) * 0.7))); // (which parts stick varies a lot from one element to the next)
   const items = els.filter((e) => e.kind !== 'emotion').map((e) => s0[e.id]);
@@ -122,7 +124,7 @@ export function strengths(tr: Trace, at: number): { el: Record<string, number>; 
 /** what he can bring to mind right now (near the threshold it flickers: tip of the tongue) */
 export function recall(tr: Trace, at: number): { level: Level; items: Element[]; emotion: Element | null; strengths: ReturnType<typeof strengths> } {
   const s = strengths(tr, at); const noise = (k: string): number => (dice(tr.dream + ':r:' + k + ':' + Math.floor(at / 600000)) - 0.5) * 0.08;
-  const up = (k: string, v: number): boolean => v + noise(k) > THETA;
+  const up = (k: string, v: number): boolean => v + noise(k) > RECALL_PARAMS.theta;
   const items = tr.elements.filter((e) => e.kind !== 'emotion' && up(e.id, s.el[e.id]));
   const emo = tr.elements.find((e) => e.kind === 'emotion') || null; const emotion = emo && up('emotion', s.el[emo.id]) ? emo : null;
   const n = tr.elements.filter((e) => e.kind !== 'emotion').length; const bound = up('binding', s.binding);
@@ -144,5 +146,5 @@ export function believesReal(tr: Trace, at: number, evidenceAgainst: boolean): n
 export function sourceLost(tr: Trace, at: number): Element | null {
   const s = strengths(tr, at); const c = tr.elements.find((e) => e.kind === 'claim' || e.kind === 'line');
   if (!c || at - tr.wokeAt < 864e5) return null;
-  return s.el[c.id] > THETA * 0.8 && s.source < THETA ? c : null;
+  return s.el[c.id] > RECALL_PARAMS.theta * 0.8 && s.source < RECALL_PARAMS.theta ? c : null;
 }

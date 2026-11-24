@@ -14,12 +14,13 @@
    Every element keeps where it came from (the memory id and its role). Nothing here is true of the world. */
 import { dice } from '../cognition/core/dice.ts';
 import type { Memory } from '../types.ts';
+import { IDENTITY } from '../identity/profile.ts';
 
 export type Role = 'setting' | 'person' | 'object' | 'concern' | 'old';
 export interface Fragment { memory: string; role: Role; text: string; weight: number; people: string[]; places: string[] }
 export interface Transformation { kind: 'merge-places' | 'swap-person' | 'impossible' | 'time-jump' | 'object-changes' | 'cant-do'; text: string }
 export interface DreamPlan {
-  stage: 'REM' | 'N2'; cycle: number; at: string;
+  stage: 'REM' | 'N1' | 'N2' | 'N3'; cycle: number; at: string;
   fragments: Fragment[]; plot: string; transformations: Transformation[];
   emotion: { valence: number; dominant: string; intensity: number };
   bizarreness: number;
@@ -66,6 +67,8 @@ export function themeOf(text: string, people: string[]): Theme {
   if (/(late|metro|missed|shift|karim)/i.test(text)) return 'late';
   return 'chased';
 }
+/** (research) the unfolding's parameters, and switches to remove a mechanism (ablations); the system never changes them */
+export const DREAM_PARAMS = { regulation: 0.75, threat: 0.15, surge: 0.035, jump: 0.15, use: { regulation: true, threat: true, association: true, surge: true, fears: true, carryover: true } };
 export type Theme = 'late' | 'chased' | 'failure' | 'exposure' | 'rejection' | 'loss';
 const PLOT_BY_THEME: Record<Theme, string[]> = {
   late: ['he\'s late and can\'t get there', 'the metro keeps going past his stop'],
@@ -82,24 +85,33 @@ const PLOT_BY_THEME: Record<Theme, string[]> = {
  *  he went to sleep stressed). A nightmare is a dream whose feeling escalates past the point where the arousal wakes
  *  him; a distressing dream gets dark without waking him. A hard day makes that more likely, never certain. Themes from
  *  recent bad dreams are sensitized for a while (recurring possible, not guaranteed). */
-export function compose(o: { memories: Memory[]; now: Date; key: string; stage: 'REM' | 'N2'; cycle: number; concerns: Array<{ text: string; valence: number; memory?: string }>; mood: { anxiety: number; sadness: number; happiness: number; excitement: number; loneliness: number }; themes?: Partial<Record<Theme, number>> }): DreamPlan | null {
+/** his standing fears (identity/profile.ts › fears) as dream material: always there, whatever the day was */
+export function fearMemories(): Memory[] {
+  return String((IDENTITY as unknown as { fears?: string }).fears || '').split(';').map((x) => x.trim()).filter(Boolean).map((f, i) => ({ id: 'fear:' + i, kind: 'emotional', summary: f, lang: 'en', when: { start: '2020-01-01', precision: 'year' }, recordedAt: '2020-01-01T00:00:00.000Z', source: 'seed', provenance: 'seed', people: /dad/.test(f) ? ['dad'] : /Biscuit/.test(f) ? ['biscuit'] : /No[ée]mie/.test(f) ? ['noemie'] : [], places: [], tags: ['fear'], importance: 0.6, feelings: { anxiety: 0.3, fear: 0.2 }, valence: -0.5, vividness: 0.6, links: [], status: 'active', scope: 'self', confidence: 1, recalls: 0 }) as Memory);
+}
+
+export function compose(o: { memories: Memory[]; now: Date; key: string; stage: 'REM' | 'N1' | 'N2' | 'N3'; cycle: number; concerns: Array<{ text: string; valence: number; memory?: string }>; mood: { anxiety: number; sadness: number; happiness: number; excitement: number; loneliness: number }; themes?: Partial<Record<Theme, number>> }): DreamPlan | null {
   const d = (k: string): number => dice(o.key + ':' + k);
-  const pool = o.memories.map((m) => ({ m, w: pull(m, o.now), t: threatOf(m) })).filter((x) => x.w > 0).sort((a, b) => b.w - a.w).slice(0, 30);
+  const stress0 = Math.min(1, o.mood.anxiety * 0.8 + o.mood.sadness * 0.4);
+  const pool = [...o.memories.map((m) => ({ m, w: pull(m, o.now), t: threatOf(m) })).filter((x) => x.w > 0).sort((a, b) => b.w - a.w).slice(0, 30),
+    ...(DREAM_PARAMS.use.fears ? fearMemories() : []).map((m) => ({ m, w: Math.round((0.12 + stress0 * 0.15) * 100) / 100, t: threatOf(m) }))]; // (his standing fears: a little pull any night, more when stressed)
   if (!pool.length) return null;
   const themes = o.themes || {};
   const pick = (k: string, from: typeof pool, weight: (x: typeof pool[number]) => number): typeof pool[number] | null => { const ws = from.map(weight); const tot = ws.reduce((s, x) => s + x, 0); if (!tot) return null; let r = d(k) * tot; for (let i = 0; i < from.length; i++) { r -= ws[i]; if (r <= 0) return from[i]; } return from[from.length - 1]; };
   // the unfolding: a seed, then associations
-  const steps = o.stage === 'REM' ? 3 + Math.min(3, Math.floor(o.cycle / 2)) : 2;
+  const steps = o.stage === 'REM' ? 3 + Math.min(3, Math.floor(o.cycle / 2)) : o.stage === 'N2' ? 2 : 1; // (N1: a hypnagogic image; N2: a short thought-like sequence; N3: a fragment)
   const path: typeof pool = []; let cur = pick('seed', pool, (x) => x.w); if (!cur) return null; path.push(cur);
   const stress = Math.min(1, o.mood.anxiety * 0.8 + o.mood.sadness * 0.4);
-  const regulation = Math.max(0.15, (o.stage === 'REM' ? 0.75 : 0.85) - stress * 0.3); // (REM sleep regulates emotion; stress weakens it)
+  const regulation = DREAM_PARAMS.use.regulation ? Math.max(0.15, (o.stage === 'REM' ? DREAM_PARAMS.regulation : 0.9) - stress * 0.3) : 0; // (REM sleep regulates emotion; stress weakens it)
   let e = Math.max(-1, Math.min(1, cur.m.valence * 0.4 - cur.t * 0.15 + (o.mood.happiness - o.mood.anxiety) * 0.15 + (d('start') - 0.5) * 0.5));
   const traj: number[] = [Math.round(e * 100) / 100];
   for (let k = 1; k < steps; k++) {
     const c = cur!; const rest = pool.filter((x) => !path.includes(x)); if (!rest.length) break;
     const assoc = (x: typeof pool[number]): number => { const sp = (x.m.people || []).filter((p) => (c.m.people || []).includes(p)).length, pl = (x.m.places || []).filter((p) => (c.m.places || []).includes(p)).length; const fe = Math.sign(x.m.valence) === Math.sign(c.m.valence) ? 0.3 : 0; const th = themes[themeOf(x.m.summary, x.m.people || [])] || 0; return x.w * (0.3 + sp * 0.8 + pl * 0.6 + fe) * (1 + (e < -0.2 ? x.t : 0) + th); }; // (a dark dream finds dark associations; sensitized themes come back)
-    const next = pick('step' + k, rest, assoc); if (!next) break; path.push(next); cur = next;
-    e = e + 0.4 * (next.m.valence * 0.5 - e) - next.t * 0.15 + regulation * (0 - e) * 0.5 + (d('drift' + k) - 0.5) * 0.55;
+    const jump = !DREAM_PARAMS.use.association || d('jump' + k) < DREAM_PARAMS.jump; // (an unexpected association: anything at all, old memories and fears included)
+    const next = pick('step' + k, rest, jump ? (x) => x.w + 0.05 : assoc); if (!next) break; path.push(next); cur = next;
+    e = e + 0.4 * (next.m.valence * 0.5 - e) - (DREAM_PARAMS.use.threat ? next.t * DREAM_PARAMS.threat : 0) + regulation * (0 - e) * 0.5 + (d('drift' + k) - 0.5) * 0.55;
+    if (DREAM_PARAMS.use.surge && o.stage === 'REM' && d('surge' + k) < DREAM_PARAMS.surge) e -= 0.45; // (a spontaneous surge of fear in REM, unrelated to the day: REM's limbic activation)
     e = Math.max(-1, Math.min(1, e)); traj.push(Math.round(e * 100) / 100);
   }
   // the concern woven in (what's on his mind becomes part of the story)
@@ -121,7 +133,7 @@ export function compose(o: { memories: Memory[]; now: Date; key: string; stage: 
   const PLOTS_FLAT = ['he\'s looking for something he put down a second ago', 'he\'s waiting for something that keeps not starting', 'he\'s explaining something to someone who keeps changing the subject'];
   const plotList = theme ? PLOT_BY_THEME[theme] : valence > 0.25 ? PLOTS_GOOD : PLOTS_FLAT; const plot = plotList[Math.floor(d('plot') * plotList.length)];
   const dominant = valence < -0.3 ? (nightmare || theme === 'chased' ? 'fear' : theme === 'loss' ? 'sadness' : theme === 'exposure' ? 'embarrassment' : 'anxiety') : valence > 0.3 ? (o.mood.excitement > 0.3 ? 'excitement' : 'happiness') : o.mood.loneliness > 0.4 ? 'loneliness' : 'curiosity';
-  const bizarreness = Math.round((o.stage === 'REM' ? Math.min(1, 0.35 + o.cycle * 0.1 + d('biz') * 0.3) : 0.1 + d('biz') * 0.2) * 100) / 100;
+  const bizarreness = Math.round((o.stage === 'REM' ? Math.min(1, 0.35 + o.cycle * 0.1 + d('biz') * 0.3) : o.stage === 'N1' ? 0.25 + d('biz') * 0.3 : o.stage === 'N2' ? 0.1 + d('biz') * 0.2 : 0.05 + d('biz') * 0.1) * 100) / 100; // (N1 hypnagogic images are odd; N2 is mundane; N3 barely anything)
   const T: Transformation[] = []; const places = frags.flatMap((f) => f.places).filter((p) => PLACE_WORDS[p]); const people = [...new Set(frags.flatMap((f) => f.people).filter((p) => NAMES[p]))];
   const n = Math.round(bizarreness * 3); const kinds: Transformation['kind'][] = ['merge-places', 'swap-person', 'impossible', 'time-jump', 'object-changes', 'cant-do'];
   for (let i = 0; i < n; i++) {

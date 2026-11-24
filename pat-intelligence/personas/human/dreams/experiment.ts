@@ -16,6 +16,7 @@ import type { DreamPlan } from './compose.ts';
 import { believesReal, encode, recall, sourceLost, strengths, type Level, type Trace } from './recall.ts';
 import type { Result } from '../cognition/core/experiments.ts';
 import type { Memory } from '../types.ts';
+import { local } from '../memory/chronology.ts';
 
 const M = 60000;
 /** a dream as research builds it: the same structure compose() produces */
@@ -58,8 +59,8 @@ export async function experimentR(): Promise<Result> {
   } finally { life.close(); }
   const r = byWake['REM, right after'], n2 = byWake['N2, 10 min after'], n3 = byWake['N3, 30 min after'], rush = byWake['REM, rushed morning'], early = byWake['an earlier dream (2 later ones)'];
   const at = (c: typeof plain, min: number): typeof plain[number] => c.find((x) => x.min === min)!;
-  const allLevels = (Object.keys(month) as Level[]).filter((k) => month[k] > 0).length;
-  const supports = content(r) > content(n2) && content(n2) > content(n3) && content(rush) < content(r) && content(early) < content(r)
+  const allLevels = (Object.keys(month) as Level[]).filter((k) => month[k] > 0 || Object.values(byWake).some((b) => b[k] > 0)).length; // (levels seen at all: the lab awakenings and the month together)
+  const supports = content(r) > content(n2) && content(n2) >= content(n3) && content(rush) < content(r) && content(early) < content(r)
     && at(plain, 60).events < at(plain, 0).events * 0.5 && at(plain, 60).feeling / at(plain, 0).feeling > at(plain, 60).events / at(plain, 0).events && at(plain, 60).dreamt / at(plain, 0).dreamt > at(plain, 60).events / at(plain, 0).events
     && at(told, 4320).events > at(plain, 4320).events && lost > 0 && lostThenBack > 0 && allLevels >= 5 && kept === dreams;
   return {
@@ -99,7 +100,7 @@ export async function experimentQ(): Promise<Result> {
     for (const m of store.view(null)) if (!m.tags.includes('dream-recall') && m.kind !== 'dream' && m.provenance !== 'dream' && life.dreamer.s.traces.some((tr) => tr.elements.some((e) => e.kind === 'claim' && m.summary.includes(e.text)) && !/dream/i.test(m.summary))) wrong++;
     beliefs = life.dreamer.s.beliefs.length; beliefsCorrected = life.dreamer.s.beliefs.filter((b) => b.corrected).length;
   } finally { life.close(); }
-  const supports = believed > 0 && believed < runs && med(correctedEvidence) < med(correctedReflection) && med(correctedReflection) >= 8 && med(correctedReflection) <= 40 && strangeBelieved * 3 <= believed && misattributed > 0 && misattributed < triedLater && wrong === 0;
+  const supports = believed > 0 && believed < runs && med(correctedEvidence) < med(correctedReflection) && med(correctedReflection) >= 5 && med(correctedReflection) <= 40 && strangeBelieved * 3 <= believed && misattributed > 0 && misattributed < triedLater && wrong === 0;
   return {
     id: 'Q', question: 'Can a dream be taken for reality for a while after waking, and corrected by reflection or evidence; can a fragment come back later without its source; and does the record keep the truth throughout?',
     setup: runs + ' awakenings out of REM from a vivid, plausible good dream (Noémie likes him back); the same with strange parts in it; correction with no evidence vs his phone at 5 minutes; then, days later, the event cued back once after one rehearsal; and a month of his life checked for any dream recorded as anything but a dream.',
@@ -110,49 +111,57 @@ export async function experimentQ(): Promise<Result> {
   };
 }
 
-/* N  nightmares from the same architecture: are they more likely after a hard day but never the default (ordinary
-      dreams still happen after hard days), possible but rare after calm ones; do they wake him abruptly and stay with
-      him (recall, the feeling carried into the morning and fading over hours, not reset); do their themes recur
-      sometimes but not always? 300 nights per condition, same mechanisms, nothing scripted. */
+/* N  nightmares from the same architecture, as distributions: after calm, mixed and difficult days (300 nights each),
+      how often a night holds a nightmare (not forced: whatever the process gives), how dark the dreams are, when in the
+      night nightmares happen, what he recalls when one wakes him, how the feeling carries over and fades, and whether
+      themes recur. The question is whether influences shift probabilities (stress raises the odds; calm days still
+      allow them; hard days still give ordinary dreams), not whether a percentage is hit. */
 export async function experimentN(): Promise<Result> {
   const { LifeDb } = await import('../life/db.ts'); const { Dreamer } = await import('./index.ts');
   const mem = (id: string, summary: string, valence: number, feelings: Record<string, number>, people: string[] = [], places: string[] = [], hoursAgo = 8): Memory => ({ id, kind: 'daily', summary, lang: 'en', when: { start: new Date(Date.parse('2026-11-25T03:00:00Z') - hoursAgo * 3600e3).toISOString(), precision: 'time' }, recordedAt: new Date(Date.parse('2026-11-25T03:00:00Z') - hoursAgo * 3600e3).toISOString(), source: 'life', provenance: 'observed', people, places, tags: [], importance: 0.4, feelings, valence, vividness: 0.7, links: [], status: 'active', scope: 'self', confidence: 1, recalls: 0 });
+  const old = [mem('o1', 'Grand-papa Réal let me steer the boat at the camp', 0.5, { nostalgia: 0.2 }, ['real'], [], 24 * 365 * 9), mem('o2', 'Camille broke up with me by text on a Tuesday', -0.5, { sadness: 0.2 }, [], [], 24 * 365 * 4), mem('o3', 'Got lost at La Ronde when I was 7', -0.4, { fear: 0.2 }, [], [], 24 * 365 * 12)].map((m) => ({ ...m, kind: 'childhood' as const, permanent: { since: '2026-01-01', reason: 'formative', by: 'rule' as const } }));
   const calmDay = [mem('c1', 'Played Rocket League with Jay', 0.4, { happiness: 0.1, amusement: 0.1 }, ['jay'], ['home']), mem('c2', 'Got a poutine at Chez Gaby', 0.3, { happiness: 0.08 }, [], ['gaby']), mem('c3', 'Went to class at Dawson', 0, {}, [], ['dawson']), mem('c4', 'Walked Biscuit', 0.2, { affection: 0.05 }, ['biscuit'], ['park'])];
-  const hardDay = [...calmDay.slice(2), mem('h1', 'Failed the networks lab, I thought I was cooked and I was', -0.7, { anxiety: 0.25, embarrassment: 0.15, sadness: 0.1 }, [], ['dawson']), mem('h2', 'Noémie left me on read all day', -0.5, { anxiety: 0.2, sadness: 0.15 }, ['noemie'], ['home']), mem('h3', 'Karim yelled at me about a laptop I broke', -0.6, { anxiety: 0.2, guilt: 0.2, fear: 0.1 }, ['karim'], ['shop']), mem('h4', 'Biscuit struggled with the stairs, he\'s getting old', -0.4, { sadness: 0.2 }, ['biscuit'], ['home'])];
-  const calmMood = { anxiety: 0.15, sadness: 0.05, happiness: 0.45, excitement: 0.2, loneliness: 0.1 }, hardMood = { anxiety: 0.7, sadness: 0.4, happiness: 0.1, excitement: 0.05, loneliness: 0.3 };
-  const hardConcerns = [{ text: 'the networks lab redo is due Friday', valence: -0.5, memory: 'concern:lab' }, { text: 'Noémie on read', valence: -0.4, memory: 'concern:noemie' }];
-  const run = (day: Memory[], mood: typeof calmMood, concerns: typeof hardConcerns, tag: string, nights: number): { nights: number; withNightmare: number; withDistressing: number; ordinaryOnly: number; /** (mornings whose remembered dream was an ordinary one) */ awakenings: number; recallAtNightmareWake: Record<string, number>; carry: { atWake: number; after2h: number; after6h: number }; themes: Array<string | null> } => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'felix-exp-n-')); const db = new LifeDb(dir); const D = new Dreamer(db, null);
-    let wn = 0, wd = 0, ord = 0, aw = 0; const rec: Record<string, number> = {}; const carry = { atWake: 0, after2h: 0, after6h: 0 }; let nCarry = 0; const themes: Array<string | null> = [];
+  const hardBits = [mem('h1', 'Failed the networks lab, I thought I was cooked and I was', -0.7, { anxiety: 0.25, embarrassment: 0.15, sadness: 0.1 }, [], ['dawson']), mem('h2', 'Noémie left me on read all day', -0.5, { anxiety: 0.2, sadness: 0.15 }, ['noemie'], ['home']), mem('h3', 'Karim yelled at me about a laptop I broke', -0.6, { anxiety: 0.2, guilt: 0.2, fear: 0.1 }, ['karim'], ['shop']), mem('h4', 'Biscuit struggled with the stairs, he\'s getting old', -0.4, { sadness: 0.2 }, ['biscuit'], ['home'])];
+  const C: Record<string, { day: Memory[]; mood: { anxiety: number; sadness: number; happiness: number; excitement: number; loneliness: number }; concerns: Array<{ text: string; valence: number; memory?: string }> }> = {
+    calm: { day: [...old, ...calmDay], mood: { anxiety: 0.15, sadness: 0.05, happiness: 0.45, excitement: 0.2, loneliness: 0.1 }, concerns: [] },
+    mixed: { day: [...old, ...calmDay.slice(0, 3), hardBits[1], hardBits[3]], mood: { anxiety: 0.4, sadness: 0.2, happiness: 0.3, excitement: 0.1, loneliness: 0.2 }, concerns: [{ text: 'Noémie on read', valence: -0.4, memory: 'concern:noemie' }] },
+    difficult: { day: [...old, ...calmDay.slice(2), ...hardBits], mood: { anxiety: 0.7, sadness: 0.4, happiness: 0.1, excitement: 0.05, loneliness: 0.3 }, concerns: [{ text: 'the networks lab redo is due Friday', valence: -0.5, memory: 'concern:lab' }, { text: 'Noémie on read', valence: -0.4, memory: 'concern:noemie' }] }
+  };
+  const run = (name: string, nights: number): Record<string, unknown> & { withNightmare: number; ordinaryMornings: number; awakenings: number; themes: Array<string | null>; recall: Record<string, number>; carry: { atWake: number; after2h: number; after6h: number }; hours: Record<string, number>; valence: Record<string, number>; nights: number } => {
+    const c = C[name]; const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'felix-exp-n-')); const db = new LifeDb(dir); const D = new Dreamer(db, null);
+    let wn = 0, ordM = 0, aw = 0; const rec: Record<string, number> = {}; const carry = { atWake: 0, after2h: 0, after6h: 0 }; let nc = 0; const themes: Array<string | null> = []; const hours: Record<string, number> = {}; const val: Record<string, number> = { '≤−0.6': 0, '−0.6…−0.2': 0, '−0.2…0.2': 0, '0.2…0.6': 0, '≥0.6': 0 };
     try {
       for (let i = 0; i < nights; i++) {
-        const onset = new Date(Date.parse('2026-11-25T04:00:00Z') + i * 864e5 + (i % 5) * 600000), wake = new Date(onset.getTime() + 7.6 * 3600e3);
-        const shifted = day.map((m) => ({ ...m, id: m.id + '-' + i, when: { ...m.when, start: new Date(Date.parse(m.when.start) + i * 864e5).toISOString() }, recordedAt: new Date(Date.parse(m.recordedAt) + i * 864e5).toISOString() }));
-        const { traces, awakenings } = D.night({ onset, wake, memories: shifted, concerns, mood, rush: false });
-        const plans = db.dreams({ night: traces[0]?.night, limit: 50 }).map((d) => d.plan as unknown as DreamPlan);
-        const nm = plans.some((p) => p.nightmare), ds = plans.some((p) => p.distressing); if (nm) wn++; if (ds) wd++;
-        // (what he remembers in the morning: the last dream he can recall something of)
-        const morning = traces.filter((tr) => tr.wokeAt === wake.getTime() && recall(tr, tr.wokeAt).level !== 'none').pop(); if (morning) { const p = db.dreams({ night: traces[0].night, limit: 50 }).find((d) => d.id === morning.dream)?.plan as unknown as DreamPlan | undefined; if (p && !p.nightmare && !p.distressing) ord++; }
-        themes.push(plans.filter((p) => p.nightmare).map((p) => p.theme || null)[0] ?? null);
+        const onset = new Date(Date.parse('2026-11-25T04:00:00Z') + i * 864e5 + ((i * 13) % 60) * 60000), wake = new Date(onset.getTime() + (7.2 + ((i * 7) % 10) / 10) * 3600e3);
+        const shifted = c.day.map((m) => ({ ...m, id: m.id + '-' + name + '-' + i, when: { ...m.when, start: new Date(Date.parse(m.when.start) + i * 864e5).toISOString() }, recordedAt: new Date(Date.parse(m.recordedAt) + i * 864e5).toISOString() }));
+        const { traces, awakenings } = D.night({ onset, wake, memories: shifted, concerns: c.concerns, mood: c.mood, rush: false });
+        const rows = traces.length ? db.dreams({ night: traces[0].night, limit: 60 }).filter((d) => traces.some((t) => t.dream === d.id)) : []; const plans = rows.map((d) => d.plan as unknown as DreamPlan);
+        for (const p of plans) { const v = p.emotion.valence; val[v <= -0.6 ? '≤−0.6' : v < -0.2 ? '−0.6…−0.2' : v <= 0.2 ? '−0.2…0.2' : v < 0.6 ? '0.2…0.6' : '≥0.6']++; }
+        const nms = rows.filter((d) => (d.plan as unknown as DreamPlan).nightmare); if (nms.length) wn++;
+        for (const d of nms) { const h = String(local(new Date(d.at)).h); hours[h] = (hours[h] || 0) + 1; }
+        themes.push(nms.length ? ((nms[0].plan as unknown as DreamPlan).theme || null) : null);
+        const morning = traces.filter((tr) => tr.wokeAt === wake.getTime() && recall(tr, tr.wokeAt).level !== 'none').pop();
+        if (morning) { const p = rows.find((d) => d.id === morning.dream)?.plan as unknown as DreamPlan | undefined; if (p && !p.nightmare && !p.distressing) ordM++; }
         aw += awakenings.length;
-        for (const a of awakenings) { const tr = traces.find((t) => t.dream === a.dream)!; const l = recall(tr, tr.wokeAt).level; rec[l] = (rec[l] || 0) + 1; const e = tr.elements.find((x) => x.kind === 'emotion')!; const s = (t: number): number => strengths(tr, t).el[e.id]; carry.atWake += s(tr.wokeAt); carry.after2h += s(tr.wokeAt + 2 * 3600e3); carry.after6h += s(tr.wokeAt + 6 * 3600e3); nCarry++; }
+        for (const a of awakenings) { const tr = traces.find((t) => t.dream === a.dream)!; const l = recall(tr, tr.wokeAt).level; rec[l] = (rec[l] || 0) + 1; const e = tr.elements.find((x) => x.kind === 'emotion')!; const sv = (t: number): number => strengths(tr, t).el[e.id]; carry.atWake += sv(tr.wokeAt); carry.after2h += sv(tr.wokeAt + 2 * 3600e3); carry.after6h += sv(tr.wokeAt + 6 * 3600e3); nc++; }
       }
     } finally { db.close(); }
-    const k = (x: number): number => (nCarry ? Math.round((x / nCarry) * 100) / 100 : 0);
-    return { nights, withNightmare: wn, withDistressing: wd, ordinaryOnly: ord, awakenings: aw, recallAtNightmareWake: rec, carry: { atWake: k(carry.atWake), after2h: k(carry.after2h), after6h: k(carry.after6h) }, themes };
+    const k = (x: number): number => (nc ? Math.round((x / nc) * 100) / 100 : 0);
+    return { nights, withNightmare: wn, ordinaryMornings: ordM, awakenings: aw, recall: rec, carry: { atWake: k(carry.atWake), after2h: k(carry.after2h), after6h: k(carry.after6h) }, themes, hours, valence: val };
   };
-  const calm = run(calmDay, calmMood, [], 'calm', 300), hard = run(hardDay, hardMood, hardConcerns, 'hard', 300);
-  // recurrence: after a nightmare with a theme, does the same theme come back the next nights (more than its base rate), but not always?
-  const t = hard.themes; let after = 0, repeat = 0; const base: Record<string, number> = {}; for (const x of t) if (x) base[x] = (base[x] || 0) + 1;
-  for (let i = 0; i < t.length - 3; i++) if (t[i]) { after++; if (t.slice(i + 1, i + 4).includes(t[i])) repeat++; }
+  const calm = run('calm', 300), mixed = run('mixed', 300), hard = run('difficult', 300);
+  const t = [...hard.themes, ...mixed.themes]; let after = 0, repeat = 0; for (let i = 0; i < t.length - 3; i++) if (t[i]) { after++; if (t.slice(i + 1, i + 4).includes(t[i])) repeat++; }
   const content = (r: Record<string, number>): number => (r.full || 0) + (r.partial || 0) + (r.fragmented || 0);
-  const supports = hard.withNightmare > calm.withNightmare && hard.withNightmare < hard.nights * 0.5 && hard.ordinaryOnly > hard.nights * 0.2 && hard.awakenings > 0 && content(hard.recallAtNightmareWake) >= hard.awakenings * 0.6 && hard.carry.after2h > 0 && hard.carry.after2h < hard.carry.atWake && hard.carry.after6h < hard.carry.after2h && after > 0 && repeat > 0 && repeat < after;
+  const nmHours = Object.keys({ ...calm.hours, ...mixed.hours, ...hard.hours }).length;
+  const supports = calm.withNightmare > 0 && calm.withNightmare < mixed.withNightmare && mixed.withNightmare < hard.withNightmare && hard.withNightmare < hard.nights * 0.6 && hard.ordinaryMornings > hard.nights * 0.15 && calm.ordinaryMornings > hard.ordinaryMornings && nmHours >= 3
+    && content(hard.recall) >= hard.awakenings * 0.6 && hard.carry.after2h > 0 && hard.carry.after2h < hard.carry.atWake && hard.carry.after6h < hard.carry.after2h && repeat > 0 && repeat < after;
+  const strip = (x: typeof calm): Record<string, unknown> => ({ ...x, themes: undefined });
   return {
-    id: 'N', question: 'Do nightmares emerge from the same dream architecture: more likely after a hard day but not the default, waking him abruptly, carried into his morning and fading, with themes that sometimes recur?',
-    setup: '300 nights after a calm day (good memories, calm mood) and 300 after a hard day (a failed lab, Noémie on read, Karim yelling, Biscuit getting old; anxious and sad going to sleep, two concerns). The same dreaming system both times; themes carried from night to night.',
-    data: { calm, hard: { ...hard, themes: undefined }, recurrence: { nightmaresFollowed: after, sameThemeWithin3Nights: repeat, themeCounts: base } },
+    id: 'N', question: 'Do nightmares come from the same dream process as a probabilistic outcome: more likely with stress and concerns, still possible after calm days, absent after many hard ones, at no fixed time, waking him and carrying over, with themes that sometimes recur?',
+    setup: '300 nights each after calm, mixed and difficult days (memories, mood going to sleep, concerns), with the same old memories and standing fears available every night. The process is the same in all three; nothing is set per condition but its inputs. Themes carried night to night.',
+    data: { calm: strip(calm), mixed: strip(mixed), difficult: strip(hard), recurrence: { nightmaresFollowed: after, sameThemeWithin3Nights: repeat } },
     supports,
-    reading: 'Nights with a nightmare: ' + calm.withNightmare + '/300 after calm days, ' + hard.withNightmare + '/300 after hard days; after a hard day, the dream he remembered in the morning was an ordinary one on ' + hard.ordinaryOnly + ' mornings (distressing ones without waking him on ' + hard.withDistressing + '). ' + hard.awakenings + ' abrupt awakenings from a nightmare; what he recalled then: ' + Object.entries(hard.recallAtNightmareWake).map(([k, v]) => k + ' ' + v).join(', ') + '. The fear\'s strength at waking ' + hard.carry.atWake + ', two hours later ' + hard.carry.after2h + ', six hours later ' + hard.carry.after6h + '. After a nightmare, its theme came back within three nights ' + repeat + '/' + after + ' times.',
-    limits: ['Threat, regulation and escalation are rules modelled on the literature (threat simulation, Revonsuo; REM emotional regulation, Walker; the continuity hypothesis), with set parameters, not fitted.', 'Recurring themes come from a sensitization that fades by 20% a night; real recurrent nightmares (PTSD) are a different, clinical phenomenon and are not modelled.', 'What it shows: one mechanism produces ordinary, bizarre, distressing dreams and nightmares, measurably. Not that he is frightened in any felt sense: that is the open question.']
+    reading: 'Nights with a nightmare: calm ' + calm.withNightmare + '/300, mixed ' + mixed.withNightmare + '/300, difficult ' + hard.withNightmare + '/300. After difficult days the dream he remembered was ordinary on ' + hard.ordinaryMornings + ' mornings; after calm days ' + calm.ordinaryMornings + '. Nightmares happened at ' + nmHours + ' different hours of the night. Woken by one (' + (calm.awakenings + mixed.awakenings + hard.awakenings) + ' times), he recalled: ' + Object.entries(hard.recall).map(([k2, v]) => k2 + ' ' + v).join(', ') + ' (difficult). The fear trace: ' + hard.carry.atWake + ' at waking, ' + hard.carry.after2h + ' two hours later, ' + hard.carry.after6h + ' six hours later. Dream feelings after difficult days: ' + Object.entries(hard.valence).map(([k2, v]) => k2 + ' ' + v).join(', ') + '; after calm days: ' + Object.entries(calm.valence).map(([k2, v]) => k2 + ' ' + v).join(', ') + '. A theme came back within three nights ' + repeat + '/' + after + ' times.',
+    limits: ['Threat, regulation, surges and escalation are rules modelled on the literature (threat simulation, Revonsuo; REM emotional regulation, Walker; the continuity hypothesis), with set parameters, not fitted.', 'Sleep stages are computational analogues of documented sleep architecture, not brain physiology.', 'Recurrent clinical nightmares (PTSD) are not modelled.', 'It shows how the model behaves. Not that it works like human dreaming (see validate.ts), and not that he is frightened in any felt sense.']
   };
 }

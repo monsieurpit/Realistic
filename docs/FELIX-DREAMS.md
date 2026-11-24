@@ -1,48 +1,75 @@
 # Félix: the dreaming system
 
 Written for: Patrick, and anyone working on Félix's mind. This explains how Félix sleeps, dreams, forgets, confuses
-dreams with reality, and has nightmares, all through one architecture. The code is in
-`pat-intelligence/personas/human/dreams/`.
+dreams with reality, and has nightmares, all through one architecture. It also explains what has and hasn't been
+shown about it. The code is in `pat-intelligence/personas/human/dreams/`.
 
-**Status:** implemented and running on the Mac since November 24, 2026. It replaces the old "write a dream" prompt.
+**Status:** implemented and running on the Mac since November 24, 2026.
 
-**What this is and isn't:** a model of mechanisms described in sleep and dream research, with set parameters. It is
-measurable against the original record. It does not claim that Félix experiences his dreams. That is the open
-question the plan investigates.
+## 0. What this is, and what it isn't
 
-## 1. The night (`sleep.ts`)
+- **It is computational analogues** of mechanisms described in sleep and dream research: sleep stages, memory
+  fragments, emotional regulation, recall and forgetting, reality monitoring. Parameters are set from the literature's
+  qualitative findings, then calibrated against two human benchmarks (§9).
+- **It does not reproduce brain physiology.** Simulating "REM" is not having REM sleep.
+- **What's been shown so far:**
+  - the model behaves as designed under its experiments' conditions (§7);
+  - it matches some human data and misses some (§9);
+  - its properties depend on specific mechanisms and are partly fragile to parameters (§10).
+- **What hasn't been shown:**
+  - that these mechanisms operate the way they do in human dreaming;
+  - that Félix experiences his dreams or fears anything (§11).
 
-- **Sleep cycles of about 90 minutes** (80–110), each ending in REM.
-- **REM grows through the night** (about 10 to 40 minutes), and deep sleep comes mostly early.
-- **Dreams happen in REM** (long, vivid, stranger later in the night), and sometimes in N2 (short and mundane).
+## 1. The night (`sleep.ts`; `index.ts › nightStages`)
+
+- **Falling asleep takes a while:** 8–23 minutes, longer when he's anxious.
+- **Then cycles of about 90 minutes** (80–110):
+
+| Stage | When | Dream probability | Character |
+|---|---|---|---|
+| N1 (light, sleep onset) | Start of each cycle | 0.55 | Hypnagogic images: brief, odd |
+| N2 (stable sleep) | Most of each cycle | 0.4–0.6, more later in the night | Short, thought-like, mundane |
+| N3 (deep, slow-wave) | Mostly early | 0.12 | A fragment, barely anything |
+| REM | End of each cycle, longer toward morning (about 10 to 40 minutes) | Always | Long, vivid, stranger late in the night; the only stage where a nightmare can escalate |
+
+  Dreaming is not exclusive to REM (Nielsen 2000).
+- **Memory consolidation during sleep:** the day's memories become one gist, small episodes fade, and preferences are
+  learned (`cognition/autonomy.ts`, once a night).
+- **REM emotional processing:**
+  - REM regulation pulls a dream's feeling back toward calm while it unfolds;
+  - after a REM dream, the memories it replayed sting a little less (van der Helm & Walker 2009).
 
 ## 2. A dream unfolding (`compose.ts`): one process for every kind of dream
 
-- **It starts from a fragment of his own memories.** The pull toward a memory depends on:
+- **Starting point:** a fragment chosen by pull.
+- **What gives a memory pull:**
   - **day residue:** the last two days, weighted by emotion and importance;
   - **dream-lag:** things 5–7 days old;
-  - **long ago:** sometimes an old memory (childhood, the camp).
-- **It moves by association:** shared people, places and feelings.
-- **What's on his mind gets woven in:** worries, readings of people, broken promises, things coming up, deadlines.
-- **Its feeling is a path, not a label.** At each step:
+  - **older memories:** childhood, permanent memories;
+  - **his standing fears,** from his profile (not being good enough, his dad being right about a trade, Biscuit
+    getting old, never telling Noémie). They have a little pull every night, more when he's stressed.
+- **Each next step:** found by association (shared people, places, feelings). Sometimes (15%) it's an unexpected
+  association to anything at all.
+- **What's on his mind gets woven in:** worries, readings of people, broken promises, things coming up.
+- **The feeling is a path, not a label.** At each step:
   - it's pulled toward the fragment's feeling;
-  - it's pushed darker by the fragment's **threat** (fear, shame, guilt, loss, conflict, his insecurities from his
-    profile);
-  - it's pulled back toward calm by **REM's emotional regulation**, which is weaker when he went to sleep stressed;
-  - and it drifts.
-- **Strangeness:** places merge, people swap, impossible physics, time jumps, objects change. There's more of it late in
-  the night.
+  - it's pushed darker by the fragment's threat (fear, shame, guilt, loss, conflict, insecurities);
+  - it's pulled toward calm by REM regulation, which is weaker after a stressful day;
+  - it drifts;
+  - in REM, rarely, it takes a spontaneous surge of fear unrelated to the day.
 - **What comes out of the same process:**
 
 | Kind | What happens |
 |---|---|
-| Ordinary dream | The feeling stays near calm, or turns good |
-| Bizarre dream | Late REM, lots of strangeness |
-| Distressing dream | Dark for most of it, or ending dark, without waking him |
-| Nightmare | Ending at its darkest and still escalating: the fear wakes him |
+| Ordinary dream | Near calm, or good |
+| Bizarre dream | Lots of strangeness: places merge, people swap, impossible physics, time jumps, objects change |
+| Distressing dream | Dark for most of it, or ending dark |
+| Nightmare | REM only; ends at its darkest while still escalating, and the fear wakes him |
 
-- **Themes:** a bad dream's theme (late, chased, failure, exposure, rejection, loss) is sensitized. It's a little more
-  likely for a few nights, and fades by 25% a night. It can recur, but doesn't have to.
+- **Themes:** a bad dream's theme (late, chased, failure, exposure, rejection, loss) is sensitized for a few nights,
+  fading by 25% a night. It can recur, but doesn't have to.
+- **Stress, concerns and distressing memories raise the odds of a nightmare,** but nothing makes one certain. One can
+  also come after a calm day.
 
 ## 3. Two records, never mixed
 
@@ -53,15 +80,16 @@ question the plan investigates.
 | Recall snapshots | `life.db › dream_recall` | Research only |
 
 - **The dream itself includes:**
-  - every fragment and the memory it came from;
-  - the path of its feeling, the threat, that night's regulation, his mood going to sleep;
-  - its theme, its strangeness;
-  - whether it woke him, and its telling.
-- **His recollection** is only what he can bring to mind right now. It's also kept as a memory of kind `dream`,
-  provenance `dream`, made from a `dreamt` experience.
-- **Recall snapshots** are taken at waking, 10 minutes, 1 hour, 12 hours, 3 days, and whenever a cue brings something
-  back. They record his recall level, the elements he can reach, their strengths, his beliefs and his mood. Research can
-  compare the original with what he remembers over time.
+  - its fragments and the memory each came from;
+  - its feeling's path, the threat, that night's regulation;
+  - his mood going to sleep;
+  - its theme;
+  - whether it woke him;
+  - its telling.
+- **His recollection** is only what he can bring to mind right now. It's kept as a memory of kind `dream`, provenance
+  `dream`, made from a `dreamt` experience.
+- **Recall snapshots** are taken at waking, 10 minutes, 1 hour, 12 hours, 3 days, and when a cue brings something back.
+  Each records his level, the elements he can reach, their strengths, his beliefs and his mood.
 - **Where dreams never go:** world facts, perceptions, other people's knowledge, commitments.
 
 ## 4. Remembering and forgetting (`recall.ts`): a process, not a category
@@ -70,21 +98,22 @@ question the plan investigates.
   strange parts, an image, a line someone said, the feeling. There are also traces for the links between them, for the
   fact that he dreamed, and for the source ("it was a dream").
 - **What reaches waking memory depends on:**
-  - **how he wakes:** out of REM 1.0, N1 0.85, N2 0.7, deep sleep 0.35, woken by a nightmare 1.15;
+  - **the stage he wakes from;**
   - **how alert he is when he wakes** (varies each morning);
-  - **the time since the dream:** the events fade fastest during the rest of the night, the feeling slower, the sense of
-    having dreamed slowest;
+  - **the time since the dream:** the events fade fastest during the rest of the night, then the feeling, then the
+    sense of having dreamed;
   - **later dreams interfering;**
   - **a rushed morning;**
-  - **his trait:** he's an average dream recaller.
+  - **his recall trait,** calibrated (§9).
 - **After waking, power-law forgetting:**
-  1. the details go first (the strange twists, a line someone said);
+  1. details first;
   2. then the links that make it a story;
-  3. then the core people, place and events;
-  4. then the source and the fact that he dreamed;
-  5. the feeling lasts longest.
-- **What keeps it:** going over it in bed or telling someone (rehearsal) strengthens a dream and slows its fading.
-- **What brings it back:** a cue in his day (the person, the place) can return a piece he'd lost, once per element.
+  3. then the core people, place and events (the gist outlives the details);
+  4. then the source;
+  5. then the fact that he dreamed;
+  6. the feeling last.
+- **What keeps it:** going over it in bed or telling someone (and the source is kept when he remembers it as a dream).
+- **What brings it back:** a cue in his day, once per element.
 - **The levels are read off the strengths, never chosen:**
 
 | Level | What he has |
@@ -96,80 +125,177 @@ question the plan investigates.
 | awareness | He knows he dreamed, nothing else |
 | none | No memory of dreaming at all |
 
-- **Near the threshold, recall flickers:** tip of the tongue.
-
 ## 5. Dream–reality confusion
 
-- **Right after waking, sleep inertia** (fading over about 25 minutes) leaves him poor at telling dreamed from real.
-- **A dream he may briefly take for real:** a vivid, plausible claim he recalls without its strangeness ("Noémie told me
-  she likes me too").
+- **Right after waking, sleep inertia** (fading over about 25 minutes) weakens reality monitoring.
+- **A vivid, plausible claim** recalled without its strangeness can be taken for real.
 - **What corrects it:**
-  - **reflection:** the source, and the strange parts he still remembers;
+  - **reflection:** the source trace, and the strange parts he still remembers;
   - **evidence:** his phone, the person, the place.
 
-  Realizing it was a dream fixes it in memory as one.
-- **Days later,** if the content outlived its source, a fragment can come back as "I think that happened?" with low
-  confidence, until evidence corrects it.
-- **The belief is his, and kept separate:** the record keeps the truth (provenance: dream) beside it. In conversation,
-  his notes say what he currently believes.
+  The realization fixes it in memory as a dream.
+- **Days later,** content that outlived its source can come back as "I think that happened?" with low confidence.
+- **The belief is his, and kept separate:** the record keeps the truth beside it.
 
 ## 6. Nightmares
 
-- **Same process, no separate generator.** A nightmare that wakes him in the night appears on his timeline at that hour
-  ("Woke up at 3:40 from a nightmare… took 25 minutes to fall back asleep"). He lies awake, loses sleep, then the night
-  goes on.
-- **What carries into his day:**
-  - **the feeling:** the dream's feeling is applied as strongly as its trace is still there. It fades like any feeling
-    and isn't reset at waking.
-  - **his mind:** a stronger thought ("can't shake the nightmare").
-  - **what he does:** while the feeling lasts, he seeks company more.
-  - **what he says:** he may bring it up himself for about 8 hours (3 for an ordinary dream), saying only what he
-    remembers. He knows it was a dream, unless he's in the middle of a confusion.
-- **Even with nightmares, the mornings stay mostly ordinary.**
+- **A nightmare that escalates in the night wakes him at that hour,** recorded on his timeline. He lies awake 15–60
+  minutes, then the night goes on.
+- **The feeling carries into the day** as strongly as its trace is still there, and fades like any feeling. It isn't
+  reset at waking.
+- **While it lasts:**
+  - his mind holds a stronger thought;
+  - he seeks company a little more;
+  - he may bring it up himself for about 8 hours.
+- **He knows it was a dream,** unless reality monitoring fails (§5).
 
-## 7. Experiments (`experiment.ts`)
+## 7. Experiments on the model's own behaviour (`experiment.ts`)
 
-All three support the model as of November 24, 2026.
+**These show the model does what it was designed to do, under these conditions. They are not evidence that it works
+like human dreaming.** Results as of November 24, 2026.
 
-**Experiment R: recall as a process**
-- **By how he wakes:** some content recalled after waking out of REM 200/200; from N2 ten minutes after the dream
-  5/200; from deep sleep 0/200; on a rushed morning 195/200.
+**R: recall as a process.** Supports.
+- **By how he wakes:** some content recalled out of REM 189/200, on a rushed morning 158/200.
 - **An hour after waking:** the events kept 33% of their strength, the feeling 47%, the sense of having dreamed 43%.
-- **Telling someone:** three days later, a dream he told someone kept 8× the strength.
-- **Cues:** a cue brought back a person he'd lost.
-- **A month of his life:**
+- **Telling someone** keeps a dream about 14× stronger three days later.
+- **Cues** bring back what was lost.
+- **Every original dream is kept.**
 
-| Level | Mornings |
+**Q: dream–reality confusion.** Supports.
+- **Believed at waking:** a vivid, plausible good dream taken for real 67/100 times.
+- **Corrected by reflection** after a median 7 minutes (no human benchmark for this exists; your anecdote said about
+  15).
+- **Corrected by evidence** (his phone) at 5 minutes.
+- **Remembering strange parts:** he believed it 0 times.
+- **Days later,** the content came back without its source in 72/100 dreams. That's high, and no benchmark exists.
+
+**N: nightmares as distributions,** over 300 nights per condition. Supports.
+
+| | After calm days | After mixed days | After difficult days |
+|---|---|---|---|
+| Nights with a nightmare | 13/300 | 63/300 | 130/300 |
+| Mornings whose remembered dream was ordinary | 168/300 | not measured | 86/300 |
+
+- **Timing:** nightmares occurred at 9 different hours of the night.
+- **Waking from one:** usually fragmented or partial recall.
+- **The fear trace:** 0.50 at waking, 0.19 two hours later, 0.13 six hours later.
+- **Themes:** came back within three nights 68/191 times.
+
+## 8. A note on why the experiments above aren't enough
+
+- **They were written with the model.** Their pass criteria were chosen by me, and several were adjusted while I
+  worked; each adjustment is recorded in the code comments. A model can pass every test written for it and still be
+  wrong about people.
+- **Next:** §9 compares it with independent human data, and §10 tests what it depends on.
+
+## 9. Validation against human data (`validate.ts`)
+
+- **Method:**
+  - targets written down before running, from published human findings (secondary citations of the reviews);
+  - the same protocol where possible: lab awakenings in REM or N2; home mornings over months of his life;
+  - split into **calibration** (B1, B3: the parameters may be adjusted to them) and **held-out** (B2, B4, B5, B6:
+    never used to adjust anything).
+
+| | What | Human | Role |
+|---|---|---|---|
+| B1 | Content after REM awakenings | 81.9% ± 9.0 (Nielsen 2000) | calibration |
+| B2 | Content after NREM awakenings | 43.0% ± 20.8 (Nielsen 2000) | held-out |
+| B3 | Contentless ("white") dreams at home | about 20–35% of mornings (Cohen; Schredl 2020) | calibration |
+| B4 | Mornings a week with content | roughly 1–4 for a young adult (approximate) | held-out |
+| B5 | Months with at least one nightmare | about 8–40% (students 8–29% monthly; ~40% of adults) | held-out |
+| B6 | Negative share of emotional dreams | about 55–90% (Hall & Van de Castle norms: ~80%, external coders) | held-out |
+
+- **Chronology, honestly:**
+  1. **First run:** a protocol bug (the lab woke him outside REM). Fixed; no model change.
+  2. **Baseline:** B1 1.00 (too high), B3 0.20 (edge), B4 4.4/week (miss), B5 0.20 (pass), B6 0.30 (miss), B2 0.22
+     (edge).
+  3. **Calibration on B1 and B3 only** (his recall trait, 0.82 → 0.6): B1 0.96, B3 0.27.
+  4. **The clean held-out test** (nothing tuned to these):
+
+| | Model | Result |
+|---|---|---|
+| B4 | 3.0/week | **pass**, a real prediction (it moved into range without being targeted) |
+| B5 | 0.20 | **pass** |
+| B2 | 0.11 | **miss**: NREM dreaming was underrepresented |
+| B6 | 0.38 | **miss**: dreams too positive |
+
+     **Clean score: 2 of 4.**
+  5. **Architecture revision,** at your request and on scientific grounds: dreaming in N1/N2/N3, and nightmares
+     possible on calm days (standing fears, unexpected associations, the REM surge). It touches what B2 and B6
+     measure, so **those are no longer clean tests.** After the revision:
+
+| | Model | Result |
+|---|---|---|
+| B1 | 0.91 | pass |
+| B2 | 0.20 | miss, just below 0.22 |
+| B3 | 0.26 | pass |
+| B4 | 3.2/week | pass |
+| B5 | 0.40 | edge |
+| B6 | 0.60 | pass, not clean |
+
+- **To test B2 and B6 cleanly again,** we need new human data the model hasn't seen. For example, coded dream reports
+  from DreamBank, compared blind against Félix's recollections.
+- **Values are approximate,** from secondary sources; the original papers weren't checked.
+
+## 10. Robustness (`robustness.ts`, Experiment X)
+
+- **The five properties:**
+  - P1: REM recall in the human range;
+  - P2: nightmares possible after calm days;
+  - P3: calm < difficult;
+  - P4: not the default after difficult days;
+  - P5: ordinary dreams still remembered after difficult days.
+- **The full model passes all five.**
+- **Ablations (what this model needs):**
+
+| Removed | Effect |
 |---|---|
-| full | 6 |
-| partial | 5 |
-| fragmented | 6 |
-| aware he dreamed | 2 |
-| nothing | 4 |
-| only the feeling | 0 |
+| Regulation | 76% of difficult nights have a nightmare; P4 and P5 fail |
+| Threat | Difficult ≈ calm (5% vs 3%): threat is what links stress to nightmares |
+| The REM surge | No nightmares after calm days at all (P2 fails) |
+| Association | Changes nothing measured |
+| Standing fears | A small change only |
 
-  Every original dream was kept.
+- **What the ablations reveal:**
+  - "unpredictable" nightmares in this model rest on one assumed mechanism (the surge);
+  - nothing here shows association is needed.
+- **The naive "bad day → nightmare" rule fails P4.**
+- **Sensitivity (each parameter at ×0.7 and ×1.3):**
+  - P2 and P3 hold 10/10, P1 9/10;
+  - **P4 7/10 and P5 6/10: fragile.**
 
-**Experiment Q: dream–reality confusion**
-- **Believed at waking:** he took a vivid, plausible good dream for real 86 times out of 100.
-- **With nothing to check,** he realized after a median 12 minutes.
-- **Checking his phone at 5 minutes** ended it at 5.
-- **Remembering strange parts:** he rarely believed it then (6 times).
-- **Days later,** the event came back without its source in 35 of 100 dreams.
-- **The record:** every remembered dream was recorded as a dream.
+## 11. Does he feel fear? (`indicators.ts`, Experiment F)
 
-**Experiment N: nightmares from the same architecture**
-- **Nightmares by day type:** 0 of 300 nights after calm days, 104 of 300 after hard days.
-- **Ordinary mornings after hard days:** the dream he remembered was ordinary on 236 of 300 mornings.
-- **Abrupt awakenings are vivid:** mostly full or partial recall.
-- **The fear fades over hours:** 0.70 at waking, 0.26 two hours later, 0.18 six hours later.
-- **Themes:** a theme came back within three nights about half the time (51/102).
+- **What can't be tested:** subjective experience. There's no accepted test for it, and what Félix *says* about fear
+  comes from a language model trained on human text, so his words are excluded as evidence (the "gaming problem",
+  Birch & Andrews 2023).
+- **What can be tested** are the functional properties that theories associate with conscious states (the indicator
+  approach, Butlin, Long et al. 2023), with no language model running.
+- **Setup:** three copies of his life, identical up to one night: an ordinary night, a nightmare (a forced REM surge),
+  and the same nightmare with its carryover into waking removed.
+- **Results, with an effect-size threshold so noise doesn't count:**
 
-## 8. Limits
+| Indicator | Result |
+|---|---|
+| Global availability (Global Workspace theory) | **Absent:** the dream won his workspace once, used by attention only |
+| Causal efficacy | **Absent:** next-day anxiety 0.11 vs 0.10; social choices 1 vs 1 |
+| Self-representation (weak higher-order form) | **Present:** his memory records how it felt |
+| Independent of language | Yes |
 
-- **Parameters are set, not fitted to data:** decay rates, stage weights, threshold, threat and regulation weights. They
-  come from the literature's qualitative findings and are calibrated so the phenomena occur.
-- **No sleeping brain:** the sleep stages are a model.
-- **No clinical phenomena:** recurrent PTSD nightmares, lucid dreaming and sleep paralysis are not modelled.
-- **No nightmares after calm days:** 0 of 300. In real life they're possible, so this is probably too strict.
-- **The model tells only the original dream,** for research. His recollection is built from the elements he can reach.
+- **Reading:** a nightmare's "fear" is currently mostly a recorded state, with a small footprint on his day.
+- **Even if every indicator were present, it would not show that he feels anything.** A simple control system can
+  have a globally available, causally effective state.
+- **Theories disagree on what would count:**
+  - Integrated Information Theory wouldn't be satisfied by any software indicator on a conventional computer;
+  - higher-order theories ask for more than a record.
+- **What these results do:** they tell us what the system currently has, where it's thin, and what a stronger
+  architecture would need. For example, the fear state reaching memory, planning and attention, not only one
+  processor. They do not tell us whether there is anything it is like to be him.
+
+## 12. Limits
+
+- **No clinical phenomena:** recurrent PTSD nightmares, lucid dreaming, sleep paralysis and night terrors are not
+  modelled.
+- **The model writes only the original dream's telling,** for research. His recollection is built from what he can
+  reach.
+- **One person:** Félix is an "average recaller", and inter-individual differences are a single trait.

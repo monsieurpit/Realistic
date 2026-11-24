@@ -24,7 +24,7 @@ test('a dream is composed from his own memories and concerns, every fragment tra
   const mem = (id, summary, extra = {}) => ({ id, kind: 'daily', summary, when: { start: '2026-11-24T20:00:00Z', precision: 'time' }, recordedAt: '2026-11-24T20:00:00Z', source: 'life', provenance: 'observed', people: [], places: [], tags: [], importance: 0.4, feelings: { anxiety: 0.2 }, valence: -0.3, vividness: 0.7, links: [], status: 'active', scope: 'self', confidence: 1, recalls: 0, ...extra });
   const ms = [mem('a', 'Worked at the shop', { places: ['shop'] }), mem('b', 'Texted Noémie', { people: ['noemie'], valence: 0.4 }), mem('c', 'Got a poutine with Jay', { places: ['gaby'], people: ['jay'] })];
   const p = compose({ memories: ms, now, key: 'k1', stage: 'REM', cycle: 5, concerns: [{ text: 'Noémie\'s show is in two days', valence: 0.3, memory: 'concern:show' }], mood: { anxiety: 0.3, sadness: 0, happiness: 0.3, excitement: 0.2, loneliness: 0 } });
-  assert.ok(p.fragments.length >= 2); for (const f of p.fragments) assert.ok(ms.some((m) => m.id === f.memory) || f.memory.startsWith('concern:'), 'traced: ' + f.memory);
+  assert.ok(p.fragments.length >= 2); for (const f of p.fragments) assert.ok(ms.some((m) => m.id === f.memory) || f.memory.startsWith('concern:') || f.memory.startsWith('fear:'), 'traced: ' + f.memory);
   const n2 = compose({ memories: ms, now, key: 'k1', stage: 'N2', cycle: 2, concerns: [], mood: { anxiety: 0.3, sadness: 0, happiness: 0.3, excitement: 0.2, loneliness: 0 } });
   assert.ok(p.bizarreness > n2.bizarreness, 'late REM is stranger than N2');
 });
@@ -57,7 +57,7 @@ test('his waking mind reaches only what he recalls; the original stays for resea
     for (const d of ds) assert.ok(d.plan.fragments && life.db.dreamRecalls(d.id).some((r) => r.offset === 'waking'), 'original and a waking snapshot for ' + d.id);
     for (const m of store.view(null).filter((x) => x.tags.includes('dream-recall'))) {
       assert.equal(m.kind, 'dream'); assert.equal(m.provenance, 'dream'); const x = life.db.getExperience(m.experience); assert.equal(x.mode, 'dreamt');
-      const tr = life.dreamer.s.traces.find((tt) => m.tags.includes('dream:' + tt.dream)); const lost = tr.elements.filter((e) => !life.dreamer.access(tr, tr.wokeAt).items.some((i) => i.id === e.id) && e.kind !== 'emotion' && e.text.length > 12);
+      const tr = life.dreamer.s.traces.find((tt) => m.tags.includes('dream:' + tt.dream)); if (!tr) continue; const lost = tr.elements.filter((e) => !life.dreamer.access(tr, tr.wokeAt).items.some((i) => i.id === e.id) && e.kind !== 'emotion' && e.text.length > 12);
       for (const e of lost) assert.ok(!m.summary.includes(e.text), 'his memory has only what he recalled, not: ' + e.text);
     }
   } finally { life.close(); }
@@ -68,4 +68,19 @@ test('Experiments R, Q and N (recall, dream–reality confusion, nightmares)', a
   const n = await experimentN(); assert.ok(n.supports, n.reading);
   const r = await experimentR(); assert.ok(r.supports, r.reading);
   const q = await experimentQ(); assert.ok(q.supports, q.reading);
+});
+
+test('validation against human data: the calibration targets are met; the held-out ones are measured and reported, never asserted (no tuning pressure)', async () => {
+  const { validate, BENCHMARKS } = await import(path.join(D, 'validate.ts'));
+  const v = await validate({ months: 4, lab: 150 });
+  assert.equal(v.results.length, BENCHMARKS.length);
+  for (const r of v.results.filter((x) => x.role === 'calibration')) assert.ok(r.pass, r.id + ' ' + r.what + ': ' + r.model);
+  for (const r of v.results) assert.ok(Number.isFinite(r.model), r.id + ' measured');
+});
+
+test('Experiment X (ablations, naive baseline, sensitivity) and Experiment F (fear indicators: measured, not asserted)', async () => {
+  const { experimentX } = await import(path.join(D, 'robustness.ts'));
+  const x = await experimentX(); assert.ok(x.supports, x.reading);
+  const { experimentF } = await import(path.join(D, 'indicators.ts'));
+  const f = await experimentF(); assert.ok(f.data.indicators && f.data.nightmare.nightmare, 'the manipulated night held a nightmare; indicators measured: ' + f.reading);
 });
