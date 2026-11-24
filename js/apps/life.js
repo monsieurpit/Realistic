@@ -36,7 +36,7 @@
 .lf-scene { margin: 12px 0 2px; font-weight: 700; font-size: 12px; opacity: .8; } .lf-scene.night { color: #5e5ce6; }
 .lf-day { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 10px; }`));
       const root = h('div', { class: 'lf' }); win.body.appendChild(root);
-      let tab = 'now', day = null, timer = 0, busy = false;
+      let tab = 'now', day = null, timer = 0, busy = false, mapView = null; // (the map's framing survives refreshes)
       const tabs = h('div', { class: 'lf-tabs', role: 'tablist' });
       const main = h('div', { class: 'lf-main' });
       root.append(h('div', { class: 'lf-head' }, h('div', { class: 'lf-title' }, h('b', {}, 'Félix'), h('small', { class: 'lf-sub' }, L('His life, simulated on PatOS’s computer', 'Sa vie, simulée sur l’ordinateur de PatOS'))), tabs), main);
@@ -69,7 +69,7 @@
           if (d.parts) { const before = JSON.stringify(parts); parts = d.parts; if (JSON.stringify(parts) !== before) drawTabs(); }
           if (tab === 'now') now(d); else if (tab === 'timeline') timeline(d); else if (tab === 'memories') memories(d); else (VIEWS[tab] || (() => message('…')))(d);
         } catch (e) {
-          const c = e.code;
+          const c = e.code; if (!c) console.warn('LIFE view:', e); // (a bug in a view, not a network or sign-in problem: say so in the console)
           message(c === 'system' ? L('Only the PatOS account can watch Félix’s life.', 'Seul le compte PatOS peut suivre la vie de Félix.')
             : c === 'signin' ? L('Sign in with the PatOS account first.', 'Connecte-toi d’abord avec le compte PatOS.')
             : c === 'offline' ? L('Pat Intelligence’s computer isn’t reachable right now. Félix’s life goes on there; try again in a bit.', 'L’ordinateur de Pat Intelligence est injoignable pour l’instant. La vie de Félix continue là-bas; réessaie tantôt.')
@@ -125,19 +125,83 @@
       const row = (a, b, cls) => h('div', { class: 'lf-ev' + (cls ? ' ' + cls : '') }, h('span', { class: 'lf-kind' }, a), h('span', {}, b));
       const VIEWS = {
         map(d) {
-          const m = d.map || {}; const pts = [...(m.places || []), ...(m.stations || [])].filter((p) => Array.isArray(p.coord));
-          let only = main.dataset.mapAll === '1' ? pts : pts.filter((p) => (p.area || '').includes('verdun') || /station:(verdun|de_l_eglise|lasalle)/.test(p.id)); if (!only.length) only = pts;
-          const lat = only.map((p) => p.coord[0]), lon = only.map((p) => p.coord[1]); const [a0, a1, o0, o1] = [Math.min(...lat), Math.max(...lat), Math.min(...lon), Math.max(...lon)];
-          const X = (c) => 30 + ((c[1] - o0) / Math.max(1e-6, o1 - o0)) * 760, Y = (c) => 20 + (1 - (c[0] - a0) / Math.max(1e-6, a1 - a0)) * 380;
-          const NS = 'http://www.w3.org/2000/svg'; const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 820 420'); svg.setAttribute('style', 'width:100%;max-height:440px;background:rgba(127,127,127,.06);border-radius:12px');
-          const el = (tag, at, text) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (text) e.textContent = text; svg.appendChild(e); return e; };
-          const byId = Object.fromEntries(pts.map((p) => [p.id, p]));
-          for (const l of m.lines || []) { const ps = (l.stations || []).map((id) => byId[id]).filter((p) => p && only.includes(p)); for (let i = 1; i < ps.length; i++) el('line', { x1: X(ps[i - 1].coord), y1: Y(ps[i - 1].coord), x2: X(ps[i].coord), y2: Y(ps[i].coord), stroke: /orange/.test(l.id) ? '#ff9f0a' : '#30d158', 'stroke-width': 4, 'stroke-linecap': 'round', opacity: 0.7 }); }
-          for (const p of only) { const st = p.id.startsWith('station:'); const here = m.felix && m.felix.place === p.id; el('circle', { cx: X(p.coord), cy: Y(p.coord), r: here ? 9 : st ? 4 : 6, fill: here ? '#0a84ff' : st ? '#8e8e93' : p.status === 'closed' ? '#ff453a' : p.open ? '#30d158' : '#636366' }); el('text', { x: X(p.coord) + 9, y: Y(p.coord) + 4, 'font-size': 11, fill: 'currentColor', opacity: 0.85 }, tr(p.name.replace(/ \(.*\)$/, '')) + (p.sign ? ' — ' + tr(p.sign) : '')); }
-          main.appendChild(h('div', { class: 'lf-day' }, h('b', {}, L('Félix is at ', 'Félix est à ') + tr(((m.places || []).find((p) => m.felix && p.id === m.felix.place) || { name: '…' }).name)), h('button', { class: 'btn', onclick: () => { main.dataset.mapAll = main.dataset.mapAll === '1' ? '0' : '1'; load(); } }, main.dataset.mapAll === '1' ? L('Verdun only', 'Verdun seulement') : L('Everything', 'Tout'))));
+          // (a real map: true proportions (km, not stretched degrees), two framings (Verdun, all of Montréal), zoom with the
+          // wheel or the buttons, drag to move; whole metro lines; labels placed so they don't overlap or leave the frame;
+          // places out of view shown at the edge with their direction and distance; who's where; a list by distance)
+          const m = d.map || {}; const W = 820, H = 460, PAD = 34, NS = 'http://www.w3.org/2000/svg';
+          const places = (m.places || []).filter((p) => Array.isArray(p.coord)), stations = (m.stations || []).filter((p) => Array.isArray(p.coord));
+          const all = [...places, ...stations]; if (!all.length) return message(L('No map yet.', 'Pas encore de carte.'));
+          const LAT0 = 45.47, KX = 111.32 * Math.cos((LAT0 * Math.PI) / 180), KY = 110.57;
+          const km = (c) => [(c[1] + 73.57) * KX, (c[0] - LAT0) * KY];
+          const byId = Object.fromEntries(all.map((p) => [p.id, p])); const felixAt = m.felix ? byId[m.felix.place] : null;
+          const verdun = all.filter((p) => (p.area || '').includes('verdun') || /station:(verdun|de_l_eglise)/.test(p.id));
+          const fit = (ps) => { const xs = ps.map((p) => km(p.coord)[0]), ys = ps.map((p) => km(p.coord)[1]); const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+            const s = Math.min((W - 2 * PAD - 120) / Math.max(0.2, x1 - x0), (H - 2 * PAD) / Math.max(0.2, y1 - y0), 1600); return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, s }; };
+          if (!mapView) mapView = { ...fit(verdun.length ? verdun : all), preset: 'verdun' };
+          const V = mapView; const sx = (p) => W / 2 + (km(p.coord)[0] - V.cx) * V.s, sy = (p) => H / 2 - (km(p.coord)[1] - V.cy) * V.s;
+          const inView = (x, y, m0 = 6) => x >= m0 && x <= W - m0 && y >= m0 && y <= H - m0;
+          const dist = (a, b) => { const A = km(a.coord), B = km(b.coord); return Math.hypot(A[0] - B[0], A[1] - B[1]); };
+          const nice = (p) => tr(p.name.replace(/ \(.*\)$/, ''));
+          const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('style', 'width:100%;height:auto;max-height:480px;background:rgba(127,127,127,.06);border-radius:12px;touch-action:none;cursor:grab;user-select:none');
+          const el = (tag, at, text, parent) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (text != null) e.textContent = text; (parent || svg).appendChild(e); return e; };
+          const color = (p) => (p.id.startsWith('station:') ? '#fff' : p.status === 'closed' ? '#ff453a' : p.open ? '#30d158' : '#8e8e93');
+          const boxes = []; let hidden = 0; const note = h('span', {});
+          function paint() {
+          svg.replaceChildren(); boxes.length = 0; hidden = 0;
+          // a faint 1 km grid, a scale bar and north
+          { const step = V.s * (V.s > 600 ? 0.25 : 1); const ox = (W / 2 - V.cx * V.s) % step, oy = (H / 2 + V.cy * V.s) % step;
+            for (let x = ox; x < W; x += step) el('line', { x1: x, y1: 0, x2: x, y2: H, stroke: 'currentColor', opacity: 0.05 }); for (let y = oy; y < H; y += step) el('line', { x1: 0, y1: y, x2: W, y2: y, stroke: 'currentColor', opacity: 0.05 });
+            const bar = [0.1, 0.2, 0.5, 1, 2, 5].find((k) => k * V.s >= 60) || 5; el('line', { x1: 16, y1: H - 16, x2: 16 + bar * V.s, y2: H - 16, stroke: 'currentColor', 'stroke-width': 2, opacity: 0.6 }); el('text', { x: 16, y: H - 22, 'font-size': 10, fill: 'currentColor', opacity: 0.6 }, bar < 1 ? bar * 1000 + ' m' : bar + ' km');
+            el('text', { x: W - 18, y: 22, 'font-size': 12, 'font-weight': 700, fill: 'currentColor', opacity: 0.5, 'text-anchor': 'middle' }, 'N'); el('path', { d: 'M' + (W - 18) + ' 26 l-5 12 l5 -3 l5 3 z', fill: 'currentColor', opacity: 0.5 }); }
+          // whole metro lines, in station order (they run off the map like real lines do)
+          for (const l of m.lines || []) { const ps = (l.stations || []).map((id) => byId[id]).filter(Boolean); if (ps.length < 2) continue;
+            el('polyline', { points: ps.map((p) => sx(p) + ',' + sy(p)).join(' '), fill: 'none', stroke: /orange/.test(l.id) ? '#ff9f0a' : '#30d158', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: 0.55 }); }
+          // labels: greedy placement, never overlapping, never outside
+          const free = (b) => b.x0 >= 2 && b.x1 <= W - 2 && b.y0 >= 2 && b.y1 <= H - 2 && !boxes.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
+          const label = (x, y, text, size, r, bold) => { const w = text.length * size * 0.56, hgt = size + 2;
+            for (const [dx, dy, anchor] of [[r + 4, size / 3, 'start'], [-(r + 4), size / 3, 'end'], [0, -(r + 5), 'middle'], [0, r + size + 3, 'middle']]) {
+              const x0 = anchor === 'start' ? x + dx : anchor === 'end' ? x + dx - w : x - w / 2; const b = { x0, x1: x0 + w, y0: y + dy - size, y1: y + dy - size + hgt };
+              if (free(b)) { boxes.push(b); el('text', { x: x + dx, y: y + dy, 'font-size': size, 'font-weight': bold ? 700 : 400, fill: 'currentColor', opacity: bold ? 1 : 0.85, 'text-anchor': anchor }, text); return true; } }
+            return false; };
+          const shown = all.filter((p) => inView(sx(p), sy(p))); const off = places.filter((p) => !inView(sx(p), sy(p)));
+          // markers first (so labels keep clear of them), Félix and open places above the rest
+          for (const p of shown) { const st = p.id.startsWith('station:'); const r = st ? 4.5 : 6; boxes.push({ x0: sx(p) - r, x1: sx(p) + r, y0: sy(p) - r, y1: sy(p) + r });
+            const c = el('circle', { cx: sx(p), cy: sy(p), r, fill: color(p), stroke: st ? '#30d158' : 'rgba(0,0,0,.35)', 'stroke-width': st ? 2 : 1, style: 'cursor:pointer' }); el('title', {}, nice(p) + (p.sign ? ' — ' + tr(p.sign) : '') + (st ? '' : p.status === 'closed' ? L(' (closed)', ' (fermé)') : p.open ? L(' (open)', ' (ouvert)') : L(' (closed now)', ' (fermé là)')), c); }
+          if (felixAt && inView(sx(felixAt), sy(felixAt))) { el('circle', { cx: sx(felixAt), cy: sy(felixAt), r: 13, fill: 'rgba(10,132,255,.18)' }); el('circle', { cx: sx(felixAt), cy: sy(felixAt), r: 7, fill: '#0a84ff', stroke: '#fff', 'stroke-width': 2 }); label(sx(felixAt), sy(felixAt), 'Félix', 12, 13, true); }
+          // who else is where (initials, next to the place)
+          const people = (m.people || []).filter((q) => q.place && byId[q.place] && inView(sx(byId[q.place]), sy(byId[q.place])));
+          const atPlace = {}; for (const q of people) (atPlace[q.place] = atPlace[q.place] || []).push(q);
+          for (const [pid, qs] of Object.entries(atPlace)) qs.forEach((q, i) => { const x = sx(byId[pid]) - 10 - i * 15, y = sy(byId[pid]) - 13; boxes.push({ x0: x - 7, x1: x + 7, y0: y - 7, y1: y + 7 }); const g = el('circle', { cx: x, cy: y, r: 7, fill: '#bf5af2', stroke: '#fff', 'stroke-width': 1 }); el('title', {}, q.name + ' — ' + tr(q.doing), g); el('text', { x, y: y + 3.5, 'font-size': 9, 'font-weight': 700, fill: '#fff', 'text-anchor': 'middle' }, (q.name.replace(/^his /, '')[0] || '?').toUpperCase()); });
+          const order = shown.filter((p) => p !== felixAt).sort((a, b) => (a.id.startsWith('station:') ? 1 : 0) - (b.id.startsWith('station:') ? 1 : 0) || (felixAt ? dist(a, felixAt) - dist(b, felixAt) : 0));
+          for (const p of order) if (!label(sx(p), sy(p), nice(p), p.id.startsWith('station:') ? 10 : 11, 6)) hidden++;
+          // places out of view: at the edge, grouped by direction, with the distance
+          if (off.length) { const center = { coord: [V.cy / KY + LAT0, V.cx / KX - 73.57] }; const groups = {};
+            for (const p of off) { const a = Math.atan2(-(sy(p) - H / 2), sx(p) - W / 2); const k = Math.round(a / (Math.PI / 4)); (groups[k] = groups[k] || []).push(p); }
+            for (const [k, ps] of Object.entries(groups)) { const a = Number(k) * (Math.PI / 4); const ex = W / 2 + Math.cos(a) * (W / 2 - 70), ey = H / 2 - Math.sin(a) * (H / 2 - 24); const arrow = ['→', '↗', '↑', '↖', '←', '↙', '↓', '↘'][((Number(k) % 8) + 8) % 8];
+              const txt = arrow + ' ' + ps.slice(0, 3).map((p) => nice(p) + ' ' + dist(p, center).toFixed(1) + ' km').join(', ') + (ps.length > 3 ? ' +' + (ps.length - 3) : '');
+              const w = txt.length * 10 * 0.56; const x = Math.max(6 + w / 2, Math.min(W - 6 - w / 2, ex)); el('text', { x, y: ey, 'font-size': 10, fill: 'currentColor', opacity: 0.6, 'text-anchor': 'middle' }, txt); } }
+          note.textContent = hidden ? L(hidden + ' labels hidden to keep it readable (hover a dot, or zoom in). ', hidden + ' noms cachés pour que ça reste lisible (survole un point, ou zoome). ') : '';
+          }
+          paint();
+          // interaction: wheel zoom around the pointer, drag to move
+          const toSvg = (e) => { const r = svg.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H]; };
+          const zoom = (f, px, py) => { const kx = V.cx + (px - W / 2) / V.s, ky = V.cy - (py - H / 2) / V.s; V.s = Math.max(40, Math.min(6000, V.s * f)); V.cx = kx - (px - W / 2) / V.s; V.cy = ky + (py - H / 2) / V.s; V.preset = null; paint(); };
+          svg.addEventListener('wheel', (e) => { e.preventDefault(); const [px, py] = toSvg(e); zoom(e.deltaY < 0 ? 1.25 : 0.8, px, py); }, { passive: false });
+          let drag = null; svg.addEventListener('pointerdown', (e) => { drag = { p: toSvg(e), cx: V.cx, cy: V.cy }; svg.setPointerCapture(e.pointerId); svg.style.cursor = 'grabbing'; });
+          svg.addEventListener('pointermove', (e) => { if (!drag) return; const [px, py] = toSvg(e); V.cx = drag.cx - (px - drag.p[0]) / V.s; V.cy = drag.cy + (py - drag.p[1]) / V.s; V.preset = null; if (!drag.raf) drag.raf = requestAnimationFrame(() => { if (drag) drag.raf = 0; paint(); }); });
+          svg.addEventListener('pointerup', () => { drag = null; svg.style.cursor = 'grab'; });
+          const redraw = () => { main.innerHTML = ''; VIEWS.map(d); };
+          const btn = (text, on, f) => h('button', { class: 'btn' + (on ? ' on' : ''), onclick: f }, text);
+          main.appendChild(h('div', { class: 'lf-day' }, h('b', {}, L('Félix is at ', 'Félix est à ') + (felixAt ? nice(felixAt) : '…') + (m.felix && m.felix.travelling ? L(' (on his way to ', ' (en route vers ') + m.felix.travelling + ')' : '')),
+            btn('Verdun', V.preset === 'verdun', () => { Object.assign(V, fit(verdun), { preset: 'verdun' }); redraw(); }), btn('Montréal', V.preset === 'all', () => { Object.assign(V, fit(all), { preset: 'all' }); redraw(); }),
+            btn('+', false, () => zoom(1.4, W / 2, H / 2)), btn('−', false, () => zoom(1 / 1.4, W / 2, H / 2))));
           main.appendChild(svg);
-          main.appendChild(card(L('The others, right now', 'Les autres, en ce moment'), ...(m.people || []).map((p) => row(p.name, tr(p.doing)))));
-          main.appendChild(h('p', { class: 'lf-note' }, L('Green: open · grey: closed now · red: closed for a reason · blue: Félix. Coordinates approximate; invented places are marked as such in the world.', 'Vert : ouvert · gris : fermé là · rouge : fermé pour une raison · bleu : Félix. Coordonnées approximatives; les lieux inventés sont marqués comme tels.')));
+          main.appendChild(h('p', { class: 'lf-note' }, L('● green: open · grey: closed now · red: closed for a reason · blue: Félix · purple: someone he knows · white: metro. Scroll to zoom, drag to move, click a place below to go there. ', '● vert : ouvert · gris : fermé là · rouge : fermé pour une raison · bleu : Félix · mauve : quelqu’un qu’il connaît · blanc : métro. Défile pour zoomer, glisse pour bouger, clique un lieu en bas pour y aller. ') , note, L('Coordinates approximate.', 'Coordonnées approximatives.')));
+          const listed = places.slice().sort((a, b) => (felixAt ? dist(a, felixAt) - dist(b, felixAt) : 0));
+          main.appendChild(h('div', { class: 'lf-grid' },
+            card(L('Places, nearest first', 'Lieux, du plus proche'), ...listed.map((p) => h('div', { class: 'lf-ev', style: { cursor: 'pointer' }, onclick: () => { const c = km(p.coord); Object.assign(V, { cx: c[0], cy: c[1], s: Math.max(V.s, 1200), preset: null }); redraw(); } },
+              h('span', { style: { color: color(p) === '#fff' ? '' : color(p), flex: '0 0 auto' } }, '●'), h('span', {}, nice(p) + (felixAt ? ' · ' + (dist(p, felixAt) < 1 ? Math.round(dist(p, felixAt) * 1000) + ' m' : dist(p, felixAt).toFixed(1) + ' km') : '') + (p.sign ? ' — ' + tr(p.sign) : ''))))),
+            card(L('The others, right now', 'Les autres, en ce moment'), ...(m.people || []).map((p) => row(p.name, tr(p.doing) + (p.place && byId[p.place] ? ' · ' + nice(byId[p.place]) : ''))))));
         },
         world(d) {
           const w = d.world || {}; const c = w.conditions || {};
