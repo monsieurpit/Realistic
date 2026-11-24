@@ -66,7 +66,9 @@ export const EGO_PARAMS = {
   /** defended episodes are encoded with this weight (mnemic neglect: recall impaired, recognition intact) */
   shallow: 0.65,
   /** the trait moves this share of the gap to the day's state, at most MAX a day */
-  traitRate: 0.05, traitMax: 0.01,
+  traitRate: 0.02, traitMax: 0.004, // (G6b: was 0.05 / 0.01; the trait drifted ~0.12 a year and lost its rank order)
+  /** (G6b) trait-congruent processing: how much the trait tilts attribution and updating its own way */
+  congruence: 0.6,
   /** identity pressure: half-life (days), the level that raises a question */
   pressureHalfLife: 21, pressureQuestion: 1
 };
@@ -189,7 +191,8 @@ export class Ego {
     // 1. attribution
     const base = ev.cause === 'effort' || ev.cause === 'ability' ? 0.85 : ev.cause === 'luck' ? 0.2 : ev.cause === 'others' ? 0.3 : ev.kind === 'feedback' ? 0.6 : 0.65;
     const ssb = P.bias * clamp(0.5 + ctx.mood, 0.15, 1) * (0.6 + 0.8 * this.s.trait); // (weaker in a low mood: Mezulis et al. 2004)
-    let internal = clamp(base + (good ? ssb : -ssb * (1 - 0.5 * hum)));
+    // (G6b) trait-congruent: high self-esteem takes credit and deflects blame a bit more, low self-esteem the reverse
+    let internal = clamp(base + (good ? ssb : -ssb * (1 - 0.5 * hum)) + (this.s.trait - 0.5) * 0.2 * (good ? 1 : -1));
     const consistent = good ? D.level >= 0.5 : D.level < 0.5;
     const stable = clamp((ev.cause === 'ability' ? 0.7 : ev.cause === 'effort' ? 0.2 : 0.4) + (consistent ? 0.25 : -0.2) * D.certainty);
     const global = clamp(0.15 + 0.5 * (1 - se) + 0.2 * D.importance - 0.3 * hum + (stable - 0.4) * 0.3);
@@ -221,7 +224,9 @@ export class Ego {
     const wEv = cred * mag * (ev.kind === 'outcome' ? 0.8 : 0.6);
     const sigma = 0.2 + 0.4 * (1 - D.certainty); const gap = Math.abs(target - D.level);
     const kFull = (wEv / (wEv + 1.5 * D.certainty + 0.3)) * (0.4 + 0.6 * Math.exp(-(gap * gap) / (2 * sigma * sigma))) * (0.3 + 0.7 * (response === 'defended' ? base : internal));
-    const k = response === 'defended' ? kFull * P.defendedShare : kFull;
+    // (G6b) self-verification of the trait: news that fits how he sees himself overall is taken in more
+    const congruent = good ? 1 - P.congruence / 2 + P.congruence * this.s.trait : 1 + P.congruence / 2 - P.congruence * this.s.trait;
+    const k = (response === 'defended' ? kFull * P.defendedShare : kFull) * congruent;
     const from = D.level; this.move(ev.domain, k * (target - D.level), now);
     if (response !== 'defended') D.certainty = r3(clamp(gap < 0.2 ? D.certainty + 0.015 * mag : D.certainty - 0.03 * gap * mag, 0.15, 0.92)); // (defending keeps the view as firm as it was: defensive rigidity)
     if (ev.kind === 'outcome') { D.evidence.n++; D.evidence.mean = r3(D.evidence.mean + ((good ? 0.5 + 0.5 * mag : 0.5 - 0.5 * mag) - D.evidence.mean) * Math.max(0.1, 1 / (D.evidence.n + 1))); }
@@ -230,7 +235,7 @@ export class Ego {
     this.record(episode);
     if (response === 'defended') {
       const due = new Date(now.getTime() + (P.reconsiderMin + P.reconsiderSpan * (1 - hum)) * 3600e3).toISOString();
-      this.s.pending = [...this.s.pending.filter((p) => p.domain !== ev.domain), { id: this.id('pend', now), due, domain: ev.domain, target, k: r3(kFull - k), source: ev.source ? ev.source.who : undefined, credibility: cred, text: ev.text.slice(0, 160), textFr: (ev.textFr || ev.text).slice(0, 160), episode: episode.id }].slice(-6);
+      this.s.pending = [...this.s.pending.filter((p) => p.domain !== ev.domain), { id: this.id('pend', now), due, domain: ev.domain, target, k: r3(Math.max(0, kFull * congruent - k)), source: ev.source ? ev.source.who : undefined, credibility: cred, text: ev.text.slice(0, 160), textFr: (ev.textFr || ev.text).slice(0, 160), episode: episode.id }].slice(-6);
       if (!this.s.threat || threat >= this.s.threat.level || Date.parse(this.s.threat.until) < now.getTime()) {
         const who = ev.source ? ev.source.who : null; const I = DOMAIN_INFO[ev.domain];
         this.s.threat = { domain: ev.domain, level: threat, since: now.toISOString(), until: new Date(now.getTime() + 12 * 3600e3).toISOString(), source: who || undefined, text: 'Keeps thinking about ' + (who ? 'what ' + who + ' said about his ' + I.label : 'how he messed up at ' + I.label), textFr: 'Repense à ' + (who ? 'ce que ' + who + ' a dit sur ' + I.labelFr : 'comment il a raté son coup en ' + I.labelFr), episode: episode.id };

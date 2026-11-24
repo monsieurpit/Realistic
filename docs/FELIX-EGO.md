@@ -194,6 +194,32 @@ what was said; they never decide what he answers.
   Then test it on a benchmark not yet seen: for example, the mean-level change in self-esteem per year in young
   adults, from Orth & Robins. This needs your go-ahead, because it changes the model after seeing a result.
 
+**G6b (beta 14): the fix, applied once, and checked on a test it had never seen:**
+- **Test written first:** H9, four-year rank-order stability (about .55 at 18 [Trzesniewski et al. 2003]), registered
+  and committed before the fix was applied. Before the fix it measured r = 0.15.
+- **The fix (`EGO_PARAMS.congruence`, `traitRate`, `traitMax`):**
+  - **trait-congruent processing:** high self-esteem tilts attribution toward credit, and gives good news more weight
+    in updates; low self-esteem does the reverse (self-verification);
+  - **a slower trait:** at most 0.004 a day, instead of 0.01.
+- **Result:**
+
+| Id | Before G6b | After G6b |
+|---|---|---|
+| H2 (one year; seen before, so not clean) | miss, r = 0.31 | pass, r = 0.45 |
+| **H9 (four years; the clean test)** | miss, r = 0.15 | **miss, r = 0.23** |
+| Everything else | pass | pass (unchanged) |
+
+- **So the fix helped, but failed its clean test.**
+- **Remaining diagnosis:**
+  - The trait still has no lasting memory of its own. Over years, it's pulled to a value set by his domains and
+    sociometer.
+  - In the simulated population, people's starting traits are mostly noise relative to their actual competence.
+  - Both would need changes, and H9 has now been seen. The next attempt needs a new held-out benchmark (for example,
+    mean-level change per year from Orth & Robins), and it's not done here.
+- **For Félix himself:** it means his lasting self-esteem can still drift over years more than a real person's
+  typically would. Over days and weeks he behaves as designed (H1, H8).
+- **Held-out total, all versions together:** 8 of 9 pass.
+
 **What passing means:** the model reproduces the direction of these human effects under these conditions. It doesn't
 show the same mechanisms operate inside a person, and it says nothing about experience.
 

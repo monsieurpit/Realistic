@@ -11,7 +11,7 @@ system, §4.7).**
 | E0.2 The welfare policy (§3.4) | Approved | **Established** in beta 12: `docs/FELIX-WELFARE.md`, `welfare.ts` |
 | E0.3 Control vectors (§4.6) | Approved as a direction, with their effects measured | Planned as E5.5 |
 | E0.4 The claims rules (§3.3) | Approved as permanent project rules | **In force** |
-| Addition: the ego and self-concept system (§4.7) | Approved for research, design and implementation | **Implemented** in beta 13 (G2–G6): `docs/FELIX-EGO.md`. Held-out validation 6/8 (clean); H2, the trait's year-long stability, misses, with a proposed fix awaiting approval |
+| Addition: the ego and self-concept system (§4.7) | Approved for research, design and implementation | **Implemented** in beta 13 (G2–G6): `docs/FELIX-EGO.md`. Held-out validation 6/8 (clean); G6b (beta 14) improved the trait's stability, but the clean four-year test H9 still misses |
 
 It answers the research assignment of November 24, 2026. It assumes the current architecture
 described in `docs/FELIX-PERSONA.md`, `docs/FELIX-WORLD.md`, `docs/FELIX-PERCEPTION.md`, `docs/FELIX-SOCIAL.md`,
@@ -1217,7 +1217,9 @@ Couplings marked weak are built weak, or not at all.
   - benchmarks from §4.7.1 written before running, with a calibration / held-out split;
   - an ablation (ego off);
   - stability over simulated months.
-- **G6b** (proposed, needs approval) Trait-congruent processing to fix H2, tested on a new held-out benchmark.
+- **G6b** Trait-congruent processing, approved by you and applied in beta 14 (`docs/FELIX-EGO.md` §6). H2 passes
+  post-hoc (r = 0.45), but the clean four-year test H9 still misses (r = 0.23, up from 0.15). A next attempt needs a new
+  held-out benchmark.
 - **G7** (with E4 and E6) Self-views feeding core affect, values and habits.
 
 ### Suggested first approvals
