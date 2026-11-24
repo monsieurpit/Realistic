@@ -67,7 +67,11 @@ export class LifeDb {
       CREATE INDEX IF NOT EXISTS transitions_entity ON transitions (entity);
       CREATE TABLE IF NOT EXISTS experiences (id TEXT PRIMARY KEY, at TEXT NOT NULL, mode TEXT NOT NULL, channel TEXT NOT NULL, text TEXT NOT NULL, place TEXT, ref TEXT, provenance TEXT NOT NULL, clarity REAL NOT NULL, memory TEXT, data TEXT);
       CREATE INDEX IF NOT EXISTS experiences_at ON experiences (at);
-      CREATE INDEX IF NOT EXISTS experiences_ref ON experiences (ref);`);
+      CREATE INDEX IF NOT EXISTS experiences_ref ON experiences (ref);
+      CREATE TABLE IF NOT EXISTS dreams (id TEXT PRIMARY KEY, night TEXT NOT NULL, at TEXT NOT NULL, stage TEXT NOT NULL, cycle INTEGER NOT NULL, plan TEXT NOT NULL, recalled INTEGER NOT NULL, clarity REAL NOT NULL, text TEXT, memory TEXT, experience TEXT);
+      CREATE INDEX IF NOT EXISTS dreams_night ON dreams (night);
+      CREATE TABLE IF NOT EXISTS dream_recall (id INTEGER PRIMARY KEY AUTOINCREMENT, dream TEXT NOT NULL, at TEXT NOT NULL, offset TEXT NOT NULL, level TEXT NOT NULL, items TEXT NOT NULL, strengths TEXT NOT NULL, beliefs TEXT);
+      CREATE INDEX IF NOT EXISTS dream_recall_dream ON dream_recall (dream);`);
   }
   get<T>(k: string, fallback: T): T { const r = this.db.prepare('SELECT v FROM state WHERE k = ?').get(k) as { v: string } | undefined; if (!r) return fallback; try { return JSON.parse(r.v) as T; } catch { return fallback; } }
   set(k: string, v: unknown): void { this.db.prepare('INSERT INTO state (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').run(k, JSON.stringify(v)); }
@@ -109,6 +113,16 @@ export class LifeDb {
   }
   /** the world changes he experienced (refs "world:<seq>"), for the creator view's "noticed" column */
   noticedWorld(fromSeq = 0): Set<number> { return new Set((this.db.prepare('SELECT ref FROM experiences WHERE ref LIKE \'world:%\'').all() as Array<{ ref: string }>).map((r) => Number(r.ref.slice(6))).filter((n) => n > fromSeq)); }
+  /** (the dreaming system) every dream of a night, remembered or not: what it was made of (dreams/) */
+  dream(d: { id: string; night: string; at: string; stage: string; cycle: number; plan: unknown; recalled: boolean; clarity: number; text: string | null; memory: string | null; experience: string | null }): void {
+    this.db.prepare('INSERT OR REPLACE INTO dreams (id, night, at, stage, cycle, plan, recalled, clarity, text, memory, experience) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(d.id, d.night, d.at, d.stage, d.cycle, JSON.stringify(d.plan), d.recalled ? 1 : 0, d.clarity, d.text, d.memory, d.experience);
+  }
+  dreams(o: { night?: string; limit?: number } = {}): Array<{ id: string; night: string; at: string; stage: string; cycle: number; plan: Record<string, unknown>; recalled: boolean; clarity: number; text: string | null; memory: string | null; experience: string | null }> {
+    return (this.db.prepare('SELECT * FROM dreams WHERE (? = \'\' OR night = ?) ORDER BY at DESC LIMIT ?').all(o.night || '', o.night || '', o.limit || 200) as Array<Record<string, unknown>>).map((r) => ({ id: String(r.id), night: String(r.night), at: String(r.at), stage: String(r.stage), cycle: Number(r.cycle), plan: JSON.parse(String(r.plan)), recalled: !!r.recalled, clarity: Number(r.clarity), text: r.text ? String(r.text) : null, memory: r.memory ? String(r.memory) : null, experience: r.experience ? String(r.experience) : null }));
+  }
+  /** (research) what he could recall of a dream at a moment after waking (0, 60 min, 12 h, 3 days, and cued moments) */
+  dreamRecall(d: { dream: string; at: string; offset: string; level: string; items: unknown; strengths: unknown; beliefs?: unknown }): void { this.db.prepare('INSERT INTO dream_recall (dream, at, offset, level, items, strengths, beliefs) VALUES (?, ?, ?, ?, ?, ?, ?)').run(d.dream, d.at, d.offset, d.level, JSON.stringify(d.items), JSON.stringify(d.strengths), d.beliefs ? JSON.stringify(d.beliefs) : null); }
+  dreamRecalls(dream: string): Array<{ at: string; offset: string; level: string; items: string[]; strengths: Record<string, unknown>; beliefs: unknown }> { return (this.db.prepare('SELECT * FROM dream_recall WHERE dream = ? ORDER BY at, id').all(dream) as Array<Record<string, unknown>>).map((r) => ({ at: String(r.at), offset: String(r.offset), level: String(r.level), items: JSON.parse(String(r.items)), strengths: JSON.parse(String(r.strengths)), beliefs: r.beliefs ? JSON.parse(String(r.beliefs)) : null })); }
   objects(): Array<{ id: string; name: string; location: string }> { return this.db.prepare('SELECT * FROM objects ORDER BY id').all() as Array<{ id: string; name: string; location: string }>; }
   putObject(o: { id: string; name: string; location: string }): void { this.db.prepare('INSERT INTO objects (id, name, location) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, location = excluded.location').run(o.id, o.name, o.location); }
   close(): void { try { this.db.close(); } catch { /* already closed */ } }

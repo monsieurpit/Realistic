@@ -31,7 +31,7 @@ import { quebecize } from './language/quebec/index.ts';
 
 export interface Outgoing { id: string; who: string; name: string; text: string; at: string }
 interface Deps { threads: Threads; life: Life; store: MemoryStore; feelings: FeelingsStore; relationships: RelationshipStore; chat: () => Model }
-interface Reason { kind: 'share' | 'follow' | 'miss'; text: string; key: string; score: number }
+interface Reason { kind: 'share' | 'follow' | 'miss' | 'apology' | 'confirm'; text: string; key: string; score: number }
 
 function dice(s: string): number { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; }
 
@@ -49,6 +49,12 @@ export class Outreach {
     const sit = this.deps.life.situation(now);
     for (const e of (sit ? sit.earlier : [])) if (!t.shared.includes('e' + e.id) && Date.parse(e.at) > lastAt) out.push({ kind: 'share', text: 'something that happened earlier: ' + e.text, key: 'e' + e.id, score: 0.62 });
     const today = local(now).date;
+    // (Félix plan 5.7) his commitments with them: he let them down (an apology), or a plan with them is coming up (still on?)
+    for (const c of this.deps.life.commitments.s.items) {
+      if (c.to !== 'user:' + t.who) continue;
+      if (c.status === 'broken' && !(c.consequences || []).includes('apology') && c.resolvedAt && now.getTime() - Date.parse(c.resolvedAt) < 2 * 864e5) out.push({ kind: 'apology', text: 'you said you would (' + c.text + ') and you didn\'t: say sorry, simply, and offer to make it up', key: c.id, score: 0.95 });
+      if (c.status === 'open' && c.date === today && c.minute !== null) { const L = local(now); const ahead = c.minute - (L.h * 60 + L.min); if (ahead >= 60 && ahead <= 180 && !(c.consequences || []).includes('confirm')) out.push({ kind: 'confirm', text: 'you have a plan with them in a bit (' + c.text + '): check it\'s still on', key: c.id, score: 0.72 }); }
+    }
     for (const m of this.deps.store.view(t.who)) {
       if (m.scope !== 'user:' + t.who || m.importance < 0.4 || t.followed.includes(m.id)) continue;
       const d = m.when.start.length > 10 ? local(new Date(m.when.start)).date : m.when.start.slice(0, 10);
@@ -74,10 +80,12 @@ export class Outreach {
       if (last.from === 'felix' || mins < 120 || mins > 21 * 1440) continue; // (no double texting, no barging in, not a stranger now)
       const firsts = Object.values(t.outreach).map((x) => Date.parse(x)).sort((a, b) => b - a);
       if (firsts.length && now.getTime() - firsts[0] < 24 * 3600e3) continue;
-      const r = this.reasons(t, now)[0]; if (!r) continue;
       const rel = this.deps.relationships.get(t.who, t.name, now);
+      // (5.3 / 5.4) a broken plan with them costs some of their trust, once, whether or not he texts about it
+      for (const c of this.deps.life.commitments.s.items) if (c.to === 'user:' + t.who && c.status === 'broken' && !(c.consequences || []).includes('relationship')) { rel.trust = Math.max(0, rel.trust - 0.05); rel.tension = Math.max(-1, rel.tension - 0.1); this.deps.relationships.put(rel); c.consequences = [...(c.consequences || []), 'relationship']; }
+      const r = this.reasons(t, now)[0]; if (!r) continue;
       const score = r.score + rel.affection * 0.2 + rel.familiarity * 0.1;
-      if (score < 0.6 || dice(scene + ':' + t.who) > 0.55) continue; // (a good reason, and only sometimes)
+      if (score < 0.6 || (r.kind !== 'apology' && dice(scene + ':' + t.who) > 0.55)) continue; // (a good reason, and only sometimes; an apology he owes, always)
       if (!best || score > best.score) best = { t, r, score };
     }
     if (!best) return null;
@@ -89,6 +97,7 @@ export class Outreach {
     const at = new Date().toISOString();
     this.deps.threads.add(t.who, { id, from: 'felix', text, at, via: 'felix' }, t.name);
     if (r.kind === 'share') t.shared.push(r.key); else if (r.kind === 'follow') t.followed.push(r.key);
+    else if (r.kind === 'apology' || r.kind === 'confirm') { const c = this.deps.life.commitments.get(r.key); if (c) c.consequences = [...(c.consequences || []), r.kind]; this.deps.life.saveSocial(); }
     t.shared = t.shared.slice(-100); t.followed = t.followed.slice(-100); this.deps.threads.save(t);
     const o: Outgoing = { id, who: t.who, name: t.name, text, at }; this.queue(o);
     this.deps.life.texted(t.name || 'someone', text, new Date(at));

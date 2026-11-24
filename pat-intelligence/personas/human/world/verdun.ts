@@ -71,6 +71,12 @@ export const PLACE_SEEDS: Seed[] = [
   { id: 'place:jay', type: 'place', name: 'Jay\'s place', props: { basis: 'fictional', kind: 'residence', area: 'area:verdun', coord: [45.4587, -73.5737], hours: daily(H(12), H(24)), resident: 'person:jay', about: 'Jay\'s family\'s place, near Verdun metro' } },
   { id: 'place:dawson', type: 'place', name: 'Dawson College', props: { basis: 'real', kind: 'school', area: 'area:downtown', street: 'street:de_maisonneuve', coord: [45.4888, -73.5866], hours: days(1, 5, [[H(7), H(22)]]), about: 'his CEGEP, connected to Atwater metro' } },
   { id: 'place:gas_station', type: 'place', name: 'the gas station near De l\'Église metro', props: { basis: 'real-type', kind: 'business', area: 'area:verdun', street: 'street:eglise', coord: [45.4608, -73.5675], hours: daily(H(6), H(23)), lit: true, about: 'its lit price sign faces the street: he passes it on the way to the metro' } },
+  // (seed v3, Félix plan 5.1: where the people in his life spend their days)
+  { id: 'place:couche_tard', type: 'place', name: 'the Couche-Tard on Wellington', props: { basis: 'real-type', kind: 'business', area: 'area:verdun', street: 'street:wellington', coord: [45.4641, -73.5638], hours: 'always', lit: true, about: 'where Jay works, sometimes nights' } },
+  { id: 'place:clinic', type: 'place', name: 'the physio clinic on Wellington', props: { basis: 'real-type', kind: 'business', area: 'area:verdun', street: 'street:wellington', coord: [45.4627, -73.5655], hours: days(1, 5, [[H(8), H(19)]]), about: 'where his mom works as a physiotherapist' } },
+  { id: 'place:high_school', type: 'place', name: 'École secondaire Monseigneur-Richard', props: { basis: 'real', kind: 'school', area: 'area:verdun', coord: [45.4562, -73.5745], hours: days(1, 5, [[H(7, 30), H(17, 30)]]), about: 'Chloé\'s high school (coordinates approximate)' } },
+  { id: 'place:concordia', type: 'place', name: 'Concordia University (downtown)', props: { basis: 'real', kind: 'school', area: 'area:downtown', street: 'street:de_maisonneuve', coord: [45.4973, -73.5789], hours: days(1, 6, [[H(7), H(23)]]), about: 'where Amira studies' } },
+  { id: 'place:uqam', type: 'place', name: 'UQAM', props: { basis: 'real', kind: 'school', area: 'area:downtown', coord: [45.5129, -73.5605], hours: days(1, 6, [[H(7), H(23)]]), about: 'where Noémie studies music' } },
   { id: 'place:mile_end', type: 'place', name: 'a bar in the Mile End (Noémie\'s show)', props: { basis: 'fictional', kind: 'venue', area: 'area:mile_end', street: 'street:saint_laurent', coord: [45.5226, -73.5960], hours: daily(H(19, 30), H(25)), about: 'a small bar with a stage, where Noémie\'s band plays' } }
 ];
 
@@ -106,7 +112,7 @@ export const PEOPLE_SEEDS: Seed[] = [
   { id: 'person:felix', type: 'person', name: 'Félix Bergeron-Walsh', props: { location: 'place:home' } }
 ];
 
-export const SEED_VERSION = 2;
+export const SEED_VERSION = 3;
 /** (seed v2, Félix plan 4.5) changes to authored entities that already exist on the Mac: applied once, recorded */
 export const SEED_PATCHES: Array<{ id: string; props: Record<string, unknown>; version: number; why: string }> = [
   { id: 'price:gas_regular', props: { at: 'place:gas_station', posted: true }, version: 2, why: 'the gas price is posted on the sign of the station near De l\'Église' }

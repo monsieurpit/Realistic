@@ -58,10 +58,10 @@ export function could(o: Observer, s: Stimulus): Perceivable {
 }
 
 /** does he notice it (seeded: the same moment, the same answer) */
-export function notices(o: Observer, s: Stimulus, p: Perceivable): boolean {
+export function notices(o: Observer, s: Stimulus, p: Perceivable, who = ''): boolean {
   if (!p.ok) return false;
   if (s.everywhere && s.salience >= 0.8) return true; // (snow on the ground, night falling: nobody misses it)
-  return dice('notice:' + (s.ref || s.entity) + ':' + o.at.toISOString().slice(0, 16)) < p.clarity * s.salience * (0.35 + 0.65 * o.attention);
+  return dice('notice:' + who + (s.ref || s.entity) + ':' + o.at.toISOString().slice(0, 16)) < p.clarity * s.salience * (0.35 + 0.65 * o.attention);
 }
 
 /** how much of his attention is on his surroundings, from what he's doing and how he feels */

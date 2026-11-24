@@ -1093,5 +1093,7 @@ Stable IDs in this file avoid collisions between the original Accepted document 
 | Batch 3: 2.3, 2.4, 2.5, 2.7, 2.8 (no LoRA) | COMPLETED | (this commit) | all 65% → 72% (dev 77%, held-out 64%); crisis 83%, privacy 100%: LANGUAGE-EVAL.md §6 |
 | 3.1–3.8 World substrate: clock, entity registry and history, Verdun, routes, environment, economy, validation, tests | COMPLETED | (this commit) | [FELIX-WORLD.md](FELIX-WORLD.md); `world.db` live on the Mac (47 entities); Experiment S criterion revised (FELIX-WORLD.md, report) |
 | 4.1–4.6 Perception and experience boundary | COMPLETED | (this commit) | [FELIX-PERCEPTION.md](FELIX-PERCEPTION.md); experiences in `life.db`, migration 006 (9 backfilled on the Mac); Experiment P supports |
-| Next: batch 5 (plan Phase 4: characters, relationships, commitments) | AWAITING USER APPROVAL | — | FELIX-PHASE-0.md §7 step 5 |
+| Batch 5: 5.1–5.8 characters, knowledge boundaries, event-caused relationships, commitments, suggestions, readings, outreach, Experiment K | COMPLETED | (this commit) | [FELIX-SOCIAL.md](FELIX-SOCIAL.md); Experiment K supports |
+| Dreaming system (requested Nov 24): sleep cycles, dreams from his memories, recall as a process, dream–reality confusion, nightmares | COMPLETED | (this commit) | [FELIX-DREAMS.md](FELIX-DREAMS.md); Experiments R, Q, N support |
+| Next: batch 6 (World Persona and autonomous events) | AWAITING USER APPROVAL | — | FELIX-PHASE-0.md §7 step 6 |
 | Batches 3–15 | NOT STARTED | — | order: FELIX-PHASE-0.md §7, batches as agreed |

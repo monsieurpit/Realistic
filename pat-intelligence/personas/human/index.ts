@@ -20,6 +20,7 @@ import { SECRETS, PEOPLE, INTERESTS } from './identity/profile.ts';
 import { toYou } from './nexus/ai-engine/v2/persona.ts';
 import { conversationNotes, ABOUT_THEM } from './conversation/track.ts';
 import { factProblems } from './conversation/facts.ts';
+import { evaluate, isSuggestion, refused } from './social/suggestions.ts';
 import { dice } from './cognition/core/dice.ts';
 import { resolveFelixHome } from './storage/home.ts';
 import { runMigrations } from './storage/schema.ts';
@@ -320,7 +321,9 @@ export class HumanPersona {
         if (inner) log('human persona thought: intent=' + inner.intent); // (its "feel" is not applied: his emotions come from the deterministic engine only)
       }
       const sw = swearMode({ emotions: st.emotions, lang: T.lang, theySwear: countSwears(text) > 0 || sacreLevel(text) > 0, serious, formal: /\b(formal|formel|professional|professionnel|email to my (?:boss|teacher)|lettre de)\b/i.test(text), familiarity: rel.familiarity, recentMine: mine, rand: Math.random() });
-      const facts = [...notes, ...(inner ? [planNote(inner, T.lang)] : []), swearNote(sw.mode, sw.max, T.lang)];
+      // (Félix plan 5.5) a suggestion is evaluated against his own life before he answers: his decision is his first note
+      const sugg = !T.privileged && !revealed && isSuggestion(text) ? evaluate(text, now, this.life, { lang: T.lang, tension: rel.tension, name: T.name }) : null;
+      const facts = [...(sugg ? [sugg.note] : []), ...notes, ...(inner ? [planNote(inner, T.lang)] : []), swearNote(sw.mode, sw.max, T.lang)];
       if (ap.tags.includes('crisis')) facts.push(T.lang === 'fr' ? `C'EST SÉRIEUX : pas de blague, pas de sacre. Dis-lui que tu tiens à lui/elle, et demande-lui de contacter quelqu'un MAINTENANT : ${SUPPORT.fr}.` : `THIS IS SERIOUS: no jokes, no swearing. Tell them you care, and ask them to reach out NOW: ${SUPPORT.en}.`);
       const nx = await loadNexus('http://127.0.0.1:' + (this.rt.cfg().port + 5), chat.name, path.join(this.dir, 'nexus'));
       { const ln = this.life.situation(now); (globalThis as { __felixLife?: unknown }).__felixLife = ln ? { doing: ln.travelling ? 'on your way ' + (ln.travelling === 'home' ? 'home' : 'to ' + ln.travelling) : ln.doing + (ln.place.startsWith('home') ? '' : ' (' + ln.place + ')'), today: this.life.dayLog(now, 0).slice(-6), yesterday: this.life.dayLog(now, -1).slice(-5) } : undefined; } // (Nexus's day note reads his real day)
@@ -395,6 +398,11 @@ export class HumanPersona {
       emit({ type: 'replace', text: fixed });
       if (EVAL) emit({ type: 'eval', data: { variant: EVAL_VARIANT || 'full', raw: evalRaw, cleaned: evalCleaned, issues, rewrite: evalRewrite, final: fixed, route: routeOf(), notesChars: deps.factsNote.length, ms: Date.now() - t0 } }); // (language evaluation's copy only)
       replyText = fixed; nx.rememberReply(fixed, nxId);
+      if (/(?<!\p{L})(dream\w*|rêv\w*|cauchemar\w*|nightmare\w*)(?!\p{L})/iu.test(fixed)) { const nowMs = now.getTime(); const d = this.life.dreamer.recent(nowMs).slice(-1)[0]; if (d) { this.life.dreamer.rehearse(d.trace.dream, nowMs, d.items.map((e) => e.id), 0.35, 'told someone about it'); this.life.saveSocial(); } } // (telling a dream keeps it)
+      if (sugg) { // (an accepted suggestion becomes a commitment, once his reply doesn't say no anyway; every decision is recorded)
+        transition({ at: now.toISOString(), subsystem: 'commitment', entity: 'user:' + (who || 'anon').replace(/[^A-Za-z0-9_-]/g, '_'), change: 'suggestion-' + sugg.decision, to: { activity: sugg.activity, date: sugg.date, minute: sugg.minute, counter: sugg.counter }, cause: sugg.reasons.join('; ') || 'free and down' });
+        if (sugg.decision === 'accept' && !refused(fixed) && who) { this.life.commitments.add({ id: 'task:sugg-' + now.getTime().toString(36), kind: 'plan', text: (T.name || 'Them') + ': ' + text.slice(0, 120), to: 'user:' + who, activity: sugg.activity, date: sugg.date, minute: sugg.minute, source: 'suggestion', createdAt: now.toISOString() }, now); this.life.saveSocial(); }
+      }
       if (!T.privileged) this.life.mind.noteTold(replyText, who || 'anon'); // (what he just told them is now something they know)
       if (!T.privileged) setImmediate(() => { try { this.life.heard(text, now, who || ''); } catch (e) { log('core: ' + (e as Error).message); } }); // (after the reply: his core takes in what they said)
       this.life.onChat(now, { name: T.name, conversation: T.conversation || undefined, privileged: T.privileged }); // (someone texted him: a little of his social need met, and a line on his timeline)
@@ -521,7 +529,20 @@ export class HumanPersona {
     put(2, (T.name ? 'You\'re texting with ' + T.name + '. ' : 'You\'re texting with someone. ') + this.relNote(rel, T.now));
     if (aboutThem.length) put(2, 'WHAT YOU KNOW ABOUT ' + (T.name || 'THEM').toUpperCase() + ' (they told you): ' + aboutThem.map((m) => m.summary + ' (' + describeWhen(m.when, T.now) + ')').join('; ') + '.');
     const aboutHim = /\b(you|your|u|ur|yourself|tu|toi|ton|ta|tes|t'as|t'es|t'étais|t'aimes)\b/i.test(T.text) || SPORTS_TALK.test(T.text) || /\b(how\s+was|how'?s|yesterday|today|tonight|this\s+weekend|last\s+night|hier|aujourd'hui|ce\s+soir|fin\s+de\s+semaine|hier\s+soir)\b/i.test(T.text); // ("how was yesterday?" is about him too)
-    const self = recalled.filter((r) => r.m.scope === 'self' && aboutHim && (!brief || r.score > 0.45)).slice(0, brief || revealed ? 2 : 4);
+    // (dreams) last night, as far as he can reach it now; and what he currently believes happened (a dream taken for real is
+    // HIS belief, so it's given to him as one: the record keeps the truth)
+    if (!revealed) {
+      const nowMs = T.now.getTime(); const asked = /(?<!\p{L})(dream\w*|rêv\w*|reve\w*|cauchemar\w*|nightmare\w*)(?!\p{L})/iu.test(T.text);
+      const last = this.life.dreamer.recent(nowMs).filter((d) => nowMs - d.trace.wokeAt < (asked ? 3 * 864e5 : 12 * 3600e3)).slice(-1)[0];
+      const kind = last ? this.life.dreamer.kindOf(last.trace.dream) : 'dream'; const bad = kind !== 'dream' && last && last.level !== 'none';
+      const fresh = last && nowMs - last.trace.wokeAt < (kind === 'nightmare' ? 8 : 3) * 3600e3; // (a nightmare stays on his mind longer: he may bring it up himself)
+      if (last && (asked || fresh)) put(asked || kind === 'nightmare' ? (asked ? 1 : 2) : 3, fr ? (bad ? (kind === 'nightmare' ? 'T\'as fait un cauchemar la nuit passée' : 'T\'as fait un rêve pas le fun la nuit passée') : 'Ton rêve de la nuit passée') + ', tel que tu t\'en souviens maintenant (pas plus) : ' + last.text + '. Si t\'en parles, dis juste ce que tu te rappelles; si c\'est flou, c\'est flou (t\'arrives pas à l\'expliquer).' + (this.life.dreamer.active().some((b) => b.dream === last.trace.dream) ? '' : ' Tu sais que c\'était un rêve.') : (bad ? (kind === 'nightmare' ? 'You had a nightmare last night' : 'You had a bad dream last night') : 'Your dream last night') + ', as much as you remember of it now (no more): ' + last.text + '. If it comes up, say only what you remember; if it\'s blurry, it\'s blurry (you can\'t really explain it).' + (this.life.dreamer.active().some((b) => b.dream === last.trace.dream) ? '' : ' You know it was a dream.'));
+      else if (asked) put(1, fr ? 'Tu te souviens d\'aucun rêve de la nuit passée.' : 'You don\'t remember dreaming last night.');
+      for (const b of this.life.dreamer.active().slice(-2)) put(1, b.kind === 'waking' ? (fr ? 'En ce moment, tu crois vraiment que c\'est arrivé : ' + b.text + ' (t\'es encore à moitié endormi, ça semble réel).' : 'Right now you genuinely believe this happened: ' + b.text + ' (you\'re still half asleep and it feels real).') : (fr ? 'T\'as l\'impression que c\'est arrivé, mais tu sais pas d\'où tu tiens ça : ' + b.text + ' (pas sûr du tout).' : 'You have a feeling this happened, but you can\'t place where you got it: ' + b.text + ' (not sure at all).'));
+    }
+    // (dreams) a dream memory shows what he can recall of it NOW (never the original), and a forgotten one isn't there
+    const dreamNow = (m: Memory): string | null => { const tag = (m.tags || []).find((t) => t.startsWith('dream:')); const tr = tag ? this.life.dreamer.s.traces.find((t) => t.dream === tag.slice(6)) : null; if (!tr) return m.kind === 'dream' ? m.summary : null; const a = this.life.dreamer.access(tr, T.now.getTime()); return a.level === 'none' ? null : a.text; };
+    const self = recalled.filter((r) => r.m.scope === 'self' && aboutHim && (!brief || r.score > 0.45) && (r.m.kind !== 'dream' || dreamNow(r.m) !== null)).slice(0, brief || revealed ? 2 : 4).map((r) => (r.m.kind === 'dream' ? { ...r, m: { ...r.m, summary: dreamNow(r.m) + ' (a DREAM you had, not something that happened)', detail: undefined } } : r));
     if (self.length) put(2, 'WHAT YOU REMEMBER (your own life, true for you; use it if it fits, don\'t force it):\n' + self.map((r) => '- ' + describeWhen(r.m.when, T.now, 'en') + ': ' + r.m.summary + (r.m.provenance === 'inferred' ? ' (your impression at the time, not a fact: say it with some doubt)' : '') + (r.m.source === 'life' && !r.m.permanent && r.m.vividness < 0.4 ? ' (fuzzy: you remember it happened, not the details)' : '') + (r.m.detail && r.score > 0.7 ? ' — ' + r.m.detail.slice(0, 160) : '') + this.feelTag(r.m) + (revealed && r.m.source === 'seed' ? ' (' + REVISIT[fr ? 'fr' : 'en'] + ')' : '')).join('\n'));
     const dom = brief ? null : competenceFor(T.text); if (dom) put(3, 'This touches ' + dom.label + ': ' + (dom.competence >= 0.7 ? 'you know this stuff (' + dom.how + ').' : dom.competence >= 0.45 ? 'you know some of it (' + dom.how + ').' : 'not your thing (' + dom.how + '): be honest about it, or look it up.'));
     if (fr) { const qc = understand(T.text, 5); if (qc.length) put(2, 'Expressions dans son message : ' + qc.map((e) => '« ' + e.w + ' » = ' + e.fr).join('; ') + '.'); }

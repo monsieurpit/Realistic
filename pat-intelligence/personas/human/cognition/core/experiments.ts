@@ -262,7 +262,7 @@ export async function experimentS(days = 28): Promise<Result> {
   const L = await live(true), N = await live(false);
   // her side of the show: the same Félix, Noémie on a good night vs a bad one
   // (her side, over 20 different nights: how often the same Félix gets the conversation, her on a good vs a bad night)
-  const her = (mood: number): Record<string, number> => { const c: Record<string, number> = {}; for (let i = 0; i < 20; i++) { const at = new Date(NOW.getTime() + i * 864e5); const n = new Npcs(null); n.s.people.noemie.mood = mood; const m = new Mind(null); m.s.show = { expectation: 'talk' }; m.showOutcome(at, 0.9, n.noemieAfterShow(at).open); const o = m.s.show!.outcome || '?'; c[o] = (c[o] || 0) + 1; } return c; };
+  const her = (mood: number): Record<string, number> => { const c: Record<string, number> = {}; for (let i = 0; i < 20; i++) { const at = new Date(NOW.getTime() + i * 864e5); const n = new Npcs(null); n.chars.s.noemie.mood = mood; const m = new Mind(null); m.s.show = { expectation: 'talk' }; m.showOutcome(at, 0.9, n.noemieAfterShow(at).open); const o = m.s.show!.outcome || '?'; c[o] = (c[o] || 0) + 1; } return c; };
   const good = her(0.95), bad = her(0.05);
   const fewerRefusals = L.jayRefusals.late < L.jayRefusals.early || L.jayRefusals.late < N.jayRefusals.late;
   // (revised in beta 16: "closer to the truth every time" failed once when his reading was already near it (0.48 vs 0.45)
@@ -286,4 +286,4 @@ export async function experimentS(days = 28): Promise<Result> {
   };
 }
 
-export async function runAll(): Promise<Result[]> { return [await experimentA(), experimentC(), experimentD(), await experimentE(), await experimentF(), experimentM(), await experimentN(), await experimentS(), await (await import('../../perception/experiment.ts')).experimentP()]; }
+export async function runAll(): Promise<Result[]> { return [await experimentA(), experimentC(), experimentD(), await experimentE(), await experimentF(), experimentM(), await experimentN(), await experimentS(), await (await import('../../perception/experiment.ts')).experimentP(), await (await import('../../social/experiment.ts')).experimentK(), await (await import('../../dreams/experiment.ts')).experimentR(), await (await import('../../dreams/experiment.ts')).experimentQ(), await (await import('../../dreams/experiment.ts')).experimentN()]; }

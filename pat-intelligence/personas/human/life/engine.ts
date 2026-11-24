@@ -35,7 +35,14 @@ import { Core, topicOf } from '../cognition/core/workspace.ts';
 import { SelfModel, gapContent, type SelfState } from '../cognition/self.ts';
 import { Predictor, type PredictState } from '../cognition/predict.ts';
 import { unresolved, consolidate, IDLE_EVERY_MIN } from '../cognition/autonomy.ts';
-import { Npcs, whereIs, type NpcsState, type NpcId } from './npcs.ts';
+import { Npcs, charactersFromNpcs, type NpcsState } from './npcs.ts';
+import { Characters, CHARACTER_IDS, type CharacterId, type CharacterState } from '../social/characters.ts';
+import type { HistoryRow } from '../world/store.ts';
+import { Commitments, GRACE_MIN, type Commitment, type CommitmentsState } from '../social/commitments.ts';
+import { Readings, truthOf, type ReadingsState } from '../social/readings.ts';
+import { Dreamer, type DreamingState } from '../dreams/index.ts';
+import { strengths as dreamStrengths, type Trace } from '../dreams/recall.ts';
+const emotionStrength = (tr: Trace, at: number): number => { const e = tr.elements.find((x) => x.kind === 'emotion'); return e ? dreamStrengths(tr, at).el[e.id] || 0 : 0; };
 import { transition } from '../storage/transitions.ts';
 import { World } from '../world/index.ts';
 import { attentionFor, could, notices, type Observer, type Stimulus } from '../perception/perceive.ts';
@@ -95,6 +102,14 @@ export class Life {
   readonly predictor: Predictor;
   /** (research, Phase 6) the other people in his world, with lives and decisions of their own (life/npcs.ts) */
   readonly npcs: Npcs;
+  /** (Félix plan 5.4) his promises, plans, tasks and obligations, in one place (social/commitments.ts) */
+  readonly commitments: Commitments;
+  /** the dreaming system: his nights' dreams (research records) and what he recalls of them (dreams/) */
+  readonly dreamer: Dreamer;
+  /** dreams whose original telling the model still has to write (done when a scene has the model) */
+  private toNarrate: string[] = [];
+  /** (5.6) his readings of what people feel, checked when he learns the truth (social/readings.ts) */
+  readonly readings: Readings;
   /** (Félix plan, Phase 3) the world: places, hours, routes, environment, prices (world/), separate from his life */
   readonly world: World;
   /** what reached him during the scene being lived (processed together at its end) */
@@ -114,17 +129,20 @@ export class Life {
     if (!this.db.objects().length) for (const o of START_OBJECTS) this.db.putObject(o);
     // (the world existed before the scenes LIFE may still catch up on: authored from an hour before the last one)
     const since = new Date(Math.min(now.getTime(), (this.s.lastSceneAt ? Date.parse(this.s.lastSceneAt) : now.getTime()) - 3600e3));
+    this.commitments = new Commitments(this.db.get<CommitmentsState | null>('commitments', null)); this.readings = new Readings(this.db.get<ReadingsState | null>('readings', null)); this.dreamer = new Dreamer(this.db, this.db.get<DreamingState | null>('dreaming', null)); this.dreamer.mood = () => { const e = this.deps.feelings.state.emotions; return { anxiety: round(e.anxiety), fear: round(e.fear), sadness: round(e.sadness), happiness: round(e.happiness), fatigue: round(e.fatigue) }; };
     this.world = new World(dir, since); this.world.syncLocation('person:felix', 'place:' + this.s.place, since);
     this.mind = new Mind(this.db.get<MindState | null>('mind', null));
     this.self = new SelfModel(this.db.get<SelfState | null>('self', null));
-    this.npcs = new Npcs(this.db.get<NpcsState | null>('npcs', null));
+    { const ns = this.db.get<NpcsState | null>('npcs', null); const cs = this.db.get<Record<string, CharacterState> | null>('characters', null); this.npcs = new Npcs(ns, cs ? new Characters(cs) : charactersFromNpcs(ns)); }
     this.predictor = new Predictor(this.db.get<PredictState | null>('predict', null)); if (deps.learn === false) this.predictor.learn = false;
     this.core = new Core(this.db.get<CoreState | null>('core', null), { feelings: deps.feelings, store: deps.store, mind: () => this.mind, self: () => this.self, mode: deps.coreMode, disabled: deps.disabled, trace: (t) => this.db.cycle(t) });
     if (!this.mind.s.lastDay && local(now).h >= 5) { this.mind.newDay(local(now).date, now, this.deps.store); this.db.set('mind', this.mind.s); } // (a new mind: today's already started)
   }
   get state(): LifeState { return this.s; }
-  private save(): void { this.db.set('state', this.s); this.db.set('mind', this.mind.s); this.db.set('core', this.core.s); this.db.set('self', this.self.s); this.db.set('predict', this.predictor.s); this.db.set('npcs', this.npcs.s); }
+  private save(): void { this.db.set('state', this.s); this.db.set('mind', this.mind.s); this.db.set('core', this.core.s); this.db.set('self', this.self.s); this.db.set('predict', this.predictor.s); this.db.set('npcs', this.npcs.s); this.db.set('characters', this.npcs.chars.s); this.db.set('commitments', this.commitments.s); this.db.set('readings', this.readings.s); this.db.set('dreaming', this.dreamer.s); }
   saveMind(): void { this.db.set('mind', this.mind.s); }
+  /** (5.4) commitments and readings, saved now (a conversation or outreach changed them) */
+  saveSocial(): void { this.db.set('commitments', this.commitments.s); this.db.set('readings', this.readings.s); this.db.set('characters', this.npcs.chars.s); this.db.set('dreaming', this.dreamer.s); }
   private laptopAt(): string { return (this.db.objects().find((o) => o.id === 'laptop') || { location: 'home' }).location; }
 
   /* ---------- 2 + 6: time passes (needs drift, the activity feeds them, needs move emotions) ---------- */
@@ -172,6 +190,26 @@ export class Life {
       if (st.salience >= 0.8) this.remember(o.at, 'daily', st.text, [], 0.3, {}, ['world', 'noticed'], undefined, id);
     }
   }
+  /** (5.2) the other people perceive the world too, from where THEY are (the same rule): what each knows is theirs */
+  private charactersPerceive(rows: HistoryRow[], at: Date): void {
+    const env = this.world.conditions(); const C = this.npcs.chars;
+    for (const id of CHARACTER_IDS) {
+      const w = C.where(id, at); if (!w.place) continue; const wp = this.world.get(w.place); if (!wp || !Array.isArray(wp.props.coord)) continue; // (somewhere outside the modelled world: nothing of Verdun reaches them)
+      const o: Observer = { at, place: w.place, coord: wp.props.coord as [number, number], asleep: !!w.asleep, indoors: wp.props.kind !== 'park', dark: !!env.dark, moving: null, attention: 0.5 };
+      const known: Known = Object.fromEntries(Object.entries(C.s[id].knows).map(([k, v]) => [k, { seen: v.since, state: v.state }]));
+      const base = this.knownWorld(at); for (const k of Object.keys(base)) if (!known[k]) known[k] = base[k]; // (what they grew up with: the world as it was authored, like him)
+      for (const h of rows) {
+        const st = changeStimulus(this.world, h, known); if (!st) continue; const p = could(o, st); if (!notices(o, st, p, id)) continue;
+        const e = this.world.get(st.entity); if (e) C.learn(id, st.entity, { since: at.toISOString(), how: 'saw', ref: st.ref || undefined, state: visibleState(e), observer: { place: o.place, asleep: o.asleep, indoors: o.indoors, dark: o.dark, why: p.why } });
+      }
+    }
+  }
+  /** (5.2) when he's with someone, he tells them what he noticed lately (the last two days) */
+  private tellAbout(ids: CharacterId[], at: Date): void {
+    const xs = this.db.experiences({ fromIso: new Date(at.getTime() - 2 * 864e5).toISOString(), toIso: at.toISOString(), limit: 50 }).filter((x) => x.mode === 'perceived' && x.data && x.data.entity && Number(x.data.salience) >= 0.5);
+    const facts = xs.map((x) => { const e = this.world.get(String(x.data!.entity)); return e ? { entity: e.id, state: (this.s.known && this.s.known[e.id] ? this.s.known[e.id].state : visibleState(e)), ref: x.id } : null; }).filter((f): f is { entity: string; state: Record<string, unknown>; ref: string } => !!f);
+    if (facts.length) for (const id of ids) this.npcs.chars.toldBy(id, at, facts);
+  }
   /** (4.4) the world's changes since the last scene, each perceived or not from where he is */
   private perceiveWorld(sc: Scene, ev: (k: string, t: string, d?: Record<string, unknown>) => number): void {
     try {
@@ -181,6 +219,7 @@ export class Life {
       this.s.worldSeq = rows[rows.length - 1].seq;
       const known = this.knownWorld(sc.start); const o = this.observer(sc.start, null);
       this.sense(rows.map((h) => changeStimulus(this.world, h, known)).filter((x): x is Stimulus => !!x), o, ev);
+      this.charactersPerceive(rows, sc.start);
     } catch (e) { log('perception: ' + (e as Error).message); }
   }
 
@@ -201,9 +240,12 @@ export class Life {
     const laptop = this.laptopAt(); const out: Option[] = []; const plans = this.plans(now);
     const love = (id: string): number => (INTERESTS.find((i) => i.id === id) || { love: 0 }).love;
     let sc0 = 0;
+    const shaken = this.nightmarePull(now);
     for (const a of ACTIVITIES) {
       sc0 = 0;
-      if (a.when && !a.when(wd, min, L.date)) continue;
+      // (5.4) an obligation he took on (an extra shift Karim asked him to cover): it happens when it's due, even outside the usual hours
+      const owed = this.commitments.open().find((c) => c.kind === 'obligation' && c.activity === a.id && c.date === L.date && c.minute !== null && min >= c.minute - 15 && min < c.minute + (c.durationMin || 180));
+      if (owed) sc0 += 3; else if (a.when && !a.when(wd, min, L.date)) continue;
       // where: here if possible, else the nearest open place
       const where = a.places.includes('anywhere') ? [here.id] : a.places;
       const best = where.map((id) => place(id)).filter((p): p is NonNullable<typeof p> => !!p)
@@ -235,6 +277,8 @@ export class Life {
       if (a.id === 'sleep') { const night = min >= 23 * 60 || min < 7 * 60; sc += night ? (1 - n.energy) * 2 + (min < 7 * 60 ? 2 : 0.6) : -1.2; if (night) why.push('it\'s late'); }
       if (a.id === 'scroll' && (min >= 23 * 60 + 30 || min < 60)) sc += 0.3;
       if (a.id === 'workout' && n.energy < 0.15) continue; // (Phase 6: his body can't — the world refuses it)
+      if (shaken > 0.15 && (has('social') || a.with === 'family')) { sc += shaken * 0.6; why.push('shaken by a nightmare'); } // (after a nightmare: company, while the feeling lasts)
+      if (a.with && this.commitments.owes('person:' + a.with, now).length) { sc += 0.8; why.push('he owes ' + a.with + ' one'); } // (5.8: he let them down lately: he wants to make it up)
       if (a.with === 'jay') { const pj = this.predictor.expect('social:jay-free:' + wd, 0.8); sc += (pj - 0.8) * 1.5; } // (what he's learned about when Jay's free)
       // his goals: deadlines get closer
       for (const g of this.s.goals) if (g.by && g.by.includes(a.id) && g.due) { const days = (Date.parse(g.due + 'T23:00:00Z') - now.getTime()) / 864e5; const u = clamp((14 - days) / 14) * 0.9 * (1 - g.progress); if (u > 0.05) { sc += u; why.push(g.id === 'project' ? 'the project deadline' : 'finals'); } }
@@ -275,12 +319,15 @@ export class Life {
     const at = t.toISOString(); const ev = (kind: string, text: string, data?: Record<string, unknown>): number => this.db.event({ at, scene: sc.key, kind, place: this.s.place, activity: this.s.activity, text, data });
     ev('scene', (sc.night ? 'Night scene ' : 'Scene ') + sc.key.slice(11), { needs: this.s.needs, by: useModel ? 'model' : 'rules' });
     this.seen = [];
+    if (!sc.night) this.reviewCommitments(sc, ev);
     this.perceiveWorld(sc, ev); // (4.4: what changed in the world since the last scene, where he could perceive it)
     if (!sc.night) { this.mindScene(sc, ev); this.feelBody(sc); this.inbox(sc, ev); }
     let summary = '';
     if (sc.night && this.s.activity === 'sleep') summary = await this.night(sc, useModel, ev);
     else summary = await this.decide(sc, useModel, ev);
     // (research) what reached him in this scene goes through his cognitive core: competition, broadcast, recurrence
+    if (!sc.night) this.dreamTick(sc, ev);
+    if (useModel) while (this.toNarrate.length && !(this.yieldSignal && this.yieldSignal.aborted)) await this.narrate(this.toNarrate.shift()!);
     if (this.seen.length || this.core.s.pending.length) { this.lastCycle = this.core.cycle(sc.start, this.seen, { scene: sc.key, activity: this.s.activity }) || this.lastCycle; }
     for (const i of this.npcs.s.inferences) if (i.after === null && this.core.s.readings[i.ref]) i.after = this.core.s.readings[i.ref].valence; // (his reading once he knew why)
     this.seen = [];
@@ -305,27 +352,8 @@ export class Life {
       ev('awake', text); this.deps.feelings.save(impulse(this.deps.feelings.state, { fatigue: 0.04 }, { why: 'woke up in the night', now: sc.start, weight: 0.6 }));
       return text;
     }
-    const intensity = salient(this.deps.feelings.state, 3).reduce((s, x) => s + x.above, 0);
-    if (r < wake + clamp(0.3 + intensity * 0.5)) {
-      const dream = useModel ? await this.dream(sc) : '';
-      const text = dream || 'Had a dream I can\'t really remember';
-      ev('dream', text);
-      if (dream) this.remember(sc.start, 'dream', 'Dreamt that ' + dream.replace(/^i dreamt( that)?\s*/i, '').replace(/^./, (c) => c.toLowerCase()), [], 0.15, {}, ['dream'], 'A dream — not something that really happened.');
-      return text;
-    }
+    // (his dreams are worked out when he wakes up, from the night's sleep cycles: dreams/, wakeDreams)
     ev('sleep', 'Slept'); return 'Slept';
-  }
-
-  private async dream(sc: Scene): Promise<string> {
-    const recent = this.deps.store.view(null).filter((m) => m.scope === 'self' && m.kind !== 'dream').slice(-12).map((m) => m.summary).slice(-5);
-    const feel = salient(this.deps.feelings.state, 3).map((x) => x.e).join(', ');
-    try {
-      const r = await complete(this.deps.chat(), [
-        { role: 'system', content: 'You write the dream a 19-year-old guy from Montréal (Félix) is having right now, the way he\'d tell it in the morning: one or two short sentences, first person, past tense, dream logic (odd mixes, places that change), nothing explicit. No intro.' },
-        { role: 'user', content: 'Things on his mind lately: ' + recent.join(' | ') + '\nHow he feels: ' + feel + '\nThe dream:' }
-      ], { temperature: 0.95, maxTokens: 70, slot: SLOT.other, timeoutMs: 60000, signal: this.yieldSignal });
-      return String(r.text || '').replace(/^["“]|["”]$/g, '').trim().slice(0, 300);
-    } catch (e) { log('life: dream failed:', (e as Error).message); return ''; }
   }
 
   /* day (or awake at night): plan, validate, execute, experience, remember */
@@ -369,7 +397,7 @@ export class Life {
         this.seen.push(this.core.percept({ at: sc.start, kind: 'social', topic: 'friends', text: ans.why, textFr: ans.whyFr, provenance: 'reported', confidence: 1, strength: 0.35, valence: -0.2, people: ['jay'] }));
         const alt = opts.find((o) => o.act.with !== 'jay' && !o.act.tags.includes('obligation') && o.act.id !== 'sleep');
         if (alt) { note = 'Jay said no (' + ans.why + '): ' + alt.act.id; chosen = alt; }
-      } else this.npcs.together('jay', sc.start, chosen.act.id);
+      } else { this.npcs.together('jay', sc.start, chosen.act.id); this.tellAbout(['jay'], sc.start); for (const rd of this.readings.open('jay')) this.reveal(rd.id, sc.start, ev); }
     }
     this.db.action({ at: sc.start.toISOString(), scene: sc.key, options: top.map((o) => ({ id: o.act.id, score: o.score })), chosen: chosen.act.id, by, thought, valid: !note.startsWith('refused') && !note.startsWith('the model gave'), note });
     return this.execute(sc, chosen, thought, ev);
@@ -427,7 +455,9 @@ export class Life {
     if (!continuing && this.s.activity === 'sleep' && a.id !== 'sleep') {
       // (beta 9) he wakes up close to neutral: yesterday mostly stays in yesterday (emotion/engine.ts › wake)
       const slept = Math.max(0, (sc.start.getTime() - Date.parse(this.s.since)) / 3600e3); const usual = this.s.sleepAvg ?? 7.5;
+      const before = { ...this.deps.feelings.state.emotions };
       if (slept >= 3) { this.deps.feelings.save(wake(this.deps.feelings.state, sc.start, local(sc.start).h, slept, usual)); this.s.sleepAvg = round(usual * 0.8 + Math.min(12, slept) * 0.2); this.lastSleep = slept; this.self.observe('sleep', slept >= 7.5 ? 1 : slept >= 6.5 ? 0.5 : 0, sc.start); }
+      if (slept >= 3) this.wakeDreams(sc, new Date(this.s.since), before, ['get_ready', 'classes', 'shift'].includes(a.id), ev); // (after waking up near neutral: the dream's mood is on top)
     }
     if (!continuing) { transition({ at: sc.start.toISOString(), subsystem: 'life', entity: 'person:felix', change: 'activity', from: { activity: this.s.activity, place: from.id }, to: { activity: a.id, place: to.id }, cause: thought ? 'his choice: ' + thought.slice(0, 120) : undefined, ref: 'event:scene-' + sc.key.replace(/[^0-9]/g, '') }); this.s.activity = a.id; this.s.since = sc.start.toISOString(); }
     this.s.recent = [...(this.s.recent || []), a.id].slice(-6);
@@ -451,10 +481,12 @@ export class Life {
       const pe = this.predictor.resolve('enjoy:' + a.id, felt, sc.start, sc.key, enjoyPrior(a));
       if (pe && pe.surprise >= 1.5) this.seen.push(this.core.percept({ at: sc.start, kind: 'expectation', topic: topicOf(a.past), text: pe.error < 0 ? a.past + ': not as good as he thought it would be' : a.past + ': better than he expected', textFr: pe.error < 0 ? 'Moins le fun que prévu : ' + (a.doingFr || a.doing) : 'Mieux que prévu : ' + (a.doingFr || a.doing), provenance: 'observed', confidence: 1, strength: 0.25 + Math.min(0.4, pe.surprise * 0.1), valence: pe.error < 0 ? -0.25 : 0.3 }));
     }
+    if (!continuing && a.with === 'family') { const home = (['mom', 'dad', 'chloe'] as CharacterId[]).filter((id) => { const w = this.npcs.chars.where(id, sc.start); return w.place === 'place:home' && !w.asleep; }); for (const id of home) this.npcs.chars.together(id, sc.start, a.id); this.tellAbout(home, sc.start); } // (5.2–5.3: whoever is actually home)
     if (!continuing || ['study', 'workout'].includes(a.id)) this.happen(sc, this.mind.did(a.id, sc.start, a.with && a.with !== 'family' ? [a.with] : a.with === 'family' ? ['mom', 'dad', 'chloe'] : []), ev);
     if (a.id === 'noemie_show' && !continuing) { const her = this.npcs.noemieAfterShow(sc.start); const h = this.mind.showOutcome(sc.start, this.deps.feelings.state.emotions.confidence, her.open); if (h) this.npcs.together('noemie', sc.start, 'her show'); if (h) { this.happen(sc, [h], ev, 0.8, ['noemie']); said.push(h.text); } }
     for (const g of this.s.goals) if (g.by && g.by.includes(a.id)) g.progress = round(Math.min(1, g.progress + 0.03));
     // a plan he made in a conversation, kept
+    { const Lk = local(sc.start); const mk = Lk.h * 60 + Lk.min; for (const c of this.commitments.open()) if (!c.durationMin && c.activity === a.id && c.date === Lk.date && (c.minute === null || Math.abs(c.minute - mk) <= GRACE_MIN)) { this.commitments.resolve(c.id, 'kept', sc.start, 'did it: ' + a.past.toLowerCase()); if (c.kind === 'plan' || c.kind === 'promise') { this.s.lived['plan:' + c.text] = sc.start.toISOString(); ev('plan', 'Did what I said I would: ' + c.text.replace(/^./, (x) => x.toLowerCase()), { commitment: c.id }); } const who = c.to && c.to.startsWith('person:') ? c.to.slice(7) : null; if (who && (CHARACTER_IDS as string[]).includes(who)) this.npcs.chars.event(who as CharacterId, sc.start, 'Félix did what he said: ' + c.text, { trust: 0.04, closeness: 0.02, valence: 0.4, ref: c.id }); } } // (5.4)
     for (const pl of this.plans(sc.start)) if (pl.activity === a.id && pl.date === local(sc.start).date && !this.s.lived['plan:' + pl.text]) { this.s.lived['plan:' + pl.text] = sc.start.toISOString(); ev('plan', 'Did what I said I would: ' + pl.text.replace(/^./, (c) => c.toLowerCase())); }
     // the memory: what's worth remembering from it (going out, seeing people, work — not every YouTube video)
     const today = local(sc.start).date; const key = 'mem:' + a.id + ':' + today;
@@ -549,6 +581,7 @@ export class Life {
       ev('social', m.text, { npc: m.from, delayMin: Math.round((sc.start.getTime() - Date.parse(m.deliverAt)) / 60000) });
       this.db.experience({ id: newTypedId('experience', sc.start), at: sc.start.toISOString(), mode: 'told', channel: 'message', text: m.text, place: 'place:' + this.s.place, ref: 'npc:' + m.id, provenance: 'reported', clarity: 1, data: { from: 'person:' + m.from, sentAt: m.deliverAt } }); // (4.1: what he was told, as he got it)
       let ref: string | undefined;
+      if (m.explains && m.explains.startsWith('reading:')) this.reveal(m.explains, sc.start, ev);
       if (m.explains) { const open = Object.entries(this.core.s.readings).filter(([, r]) => r.topic === 'noemie' && /on read/.test(r.about)).sort((a, b) => b[1].at.localeCompare(a[1].at))[0]; if (open) { ref = open[0]; this.npcs.s.inferences = [...this.npcs.s.inferences, { at: sc.start.toISOString(), ref: open[0], before: open[1].valence, after: null, truth: m.valence, delayMin: Math.round((sc.start.getTime() - Date.parse(m.deliverAt)) / 60000) }].slice(-50); } }
       this.seen.push(this.core.percept({ at: sc.start, kind: 'social', topic: m.from === 'noemie' ? 'noemie' : 'friends', text: m.text, textFr: m.textFr, provenance: 'reported', confidence: 1, strength: 0.55, valence: m.valence, people: [m.from], ref }));
     }
@@ -582,16 +615,34 @@ export class Life {
     this.deps.feelings.save(impulse(this.deps.feelings.state, x.feel, { why: x.text, now: sc.start }));
     if (x.needs) for (const k of NEEDS) this.s.needs[k] = round(clamp(this.s.needs[k] + (x.needs[k] || 0)));
     if (x.importance >= 0.25) this.remember(sc.start, 'daily', x.text.charAt(0).toUpperCase() + x.text.slice(1), x.people || [], x.importance, x.feel, ['life']);
+    // (5.6) something ambiguous from someone: his reading of what they feel (tilted by how HE feels), checked when he learns why
+    const about = (x.people || []).find((p) => (CHARACTER_IDS as string[]).includes(p)) as CharacterId | undefined;
+    if (x.ambiguous && about) {
+      const em = this.deps.feelings.state.emotions; const name = about === 'jay' ? 'Jay' : about === 'amira' ? 'Amira' : about === 'noemie' ? 'Noémie' : about;
+      const rd = this.readings.form('reading:' + sc.key + ':' + about, sc.start, about, name, x.text, x.valence ?? 0, { anxiety: em.anxiety, sadness: em.sadness, confidence: em.confidence });
+      ev('reading', rd.text + ' (' + Math.round(rd.confidence * 100) + '% sure)', { reading: rd.id, valence: rd.valence });
+      if (about === 'amira') this.npcs.s.inbox.push({ id: 'a' + (++this.npcs.s.seq).toString(36), from: 'amira', deliverAt: new Date(sc.start.getTime() + 20 * 3600e3).toISOString(), text: 'Amira explained: "ok so… would you model for my film photo project? 📸 no pressure lol"', textFr: 'Amira a expliqué : « ok fait que… voudrais-tu poser pour mon projet de photo argentique? 📸 pas de pression lol »', valence: 0.5, explains: rd.id });
+    }
+  }
+  /** (5.6) he learns what it really was: his reading is checked (right or wrong), and he feels the difference */
+  private reveal(readingId: string, at: Date, ev: (k: string, t: string, d?: Record<string, unknown>) => number): void {
+    const rd = this.readings.s.items.find((x) => x.id === readingId); if (!rd || rd.checkedAt) return;
+    const truth = truthOf(rd.what, rd.about, this.npcs.chars); if (!truth) return;
+    const c = this.readings.check(rd.id, at, truth); if (!c) return;
+    ev('reading', (c.outcome === 'right' ? 'Read it right: ' : 'Read it wrong: ') + truth.text, { reading: c.id, outcome: c.outcome, error: c.error });
+    if (rd.valence < 0 && truth.valence > 0) this.deps.feelings.save(impulse(this.deps.feelings.state, { relief: 0.12, anxiety: -0.08 }, { why: truth.text, now: at }));
+    if (rd.valence > 0 && truth.valence < 0) this.deps.feelings.save(impulse(this.deps.feelings.state, { sadness: 0.06, anxiety: 0.06 }, { why: truth.text, now: at }));
   }
 
   /** (4.3) a memory from his life is made from an experience: the experience first (what he lived, how, where), then the
    *  memory pointing to it. `exp`: an experience already recorded (something he noticed), or how this one came to him */
-  private remember(at: Date, kind: 'daily' | 'dream', summary: string, people: string[], importance: number, feelings: EmotionDelta, tags: string[], detail?: string, exp?: string | Partial<Experience>): void {
+  private remember(at: Date, kind: 'daily' | 'dream', summary: string, people: string[], importance: number, feelings: EmotionDelta, tags: string[], detail?: string, exp?: string | Partial<Experience>): string | null {
     const xid = typeof exp === 'string' ? exp : this.db.experience({ id: newTypedId('experience', at), at: at.toISOString(), mode: kind === 'dream' ? 'dreamt' : 'took-part', channel: kind === 'dream' ? 'thought' : 'sight', text: summary, place: 'place:' + this.s.place, ref: null, provenance: kind === 'dream' ? 'dream' : 'observed', clarity: 1, ...(exp || {}) });
     const mid = newId('l');
     const v = Object.entries(feelings).reduce((s, [k, n]) => s + (['happiness', 'pride', 'relief', 'amusement', 'excitement', 'affection', 'confidence', 'gratitude', 'hope'].includes(k) ? 1 : ['sadness', 'anger', 'irritation', 'frustration', 'anxiety', 'fear', 'loneliness', 'embarrassment', 'disappointment', 'guilt'].includes(k) ? -1 : 0) * (n || 0), 0);
     this.deps.store.add({ id: mid, experience: xid, kind, summary, detail, lang: 'en', when: { start: at.toISOString(), precision: 'time' }, recordedAt: new Date().toISOString(), source: 'life', provenance: kind === 'dream' ? 'dream' : 'observed', people, places: [this.s.place], tags, importance, feelings, valence: Math.max(-1, Math.min(1, v * 4)), vividness: 0.7, links: [], status: 'active', scope: 'self', confidence: 1, recalls: 0 });
-    if (this.deps.store.get(mid)) this.db.linkExperience(xid, mid);
+    if (this.deps.store.get(mid)) { this.db.linkExperience(xid, mid); return mid; }
+    return null;
   }
   private prune(): void { const cut = Date.now() - 30 * 864e5; for (const [k, v] of Object.entries(this.s.lived)) if (Date.parse(v) < cut) delete this.s.lived[k]; }
 
@@ -687,8 +738,15 @@ export class Life {
   }
 
   /** his plans: what he said he'd do (his "plan" memories from conversations and his life), mapped to what the world can do */
-  plans(now = new Date()): Array<{ text: string; date: string; minute: number | null; activity: string | null }> {
-    const out: Array<{ text: string; date: string; minute: number | null; activity: string | null }> = [];
+  plans(now = new Date()): Array<{ text: string; date: string; minute: number | null; activity: string | null; id?: string }> {
+    this.syncCommitments(now);
+    const today = local(now).date; const horizon = new Date(now.getTime() + 7 * 864e5).toISOString().slice(0, 10);
+    return this.commitments.open().filter((c) => (c.kind === 'plan' || c.kind === 'promise') && c.date >= today && c.date <= horizon)
+      .map((c) => ({ text: c.text, date: c.date, minute: c.minute, activity: c.activity, id: c.id })).sort((a, b) => (a.date + String(a.minute ?? 0).padStart(4, '0')).localeCompare(b.date + String(b.minute ?? 0).padStart(4, '0'))).slice(0, 8);
+  }
+  /** (5.4) his plans from conversations as they were remembered (plan memories), mapped to what the world can do */
+  private planMemories(now = new Date()): Array<{ text: string; date: string; minute: number | null; activity: string | null; memory: string; people: string[]; conversation?: string }> {
+    const out: Array<{ text: string; date: string; minute: number | null; activity: string | null; memory: string; people: string[]; conversation?: string }> = [];
     const today = local(now).date; const horizon = new Date(now.getTime() + 7 * 864e5).toISOString().slice(0, 10);
     for (const m of this.deps.store.view(null)) {
       if (m.kind !== 'plan' || m.scope !== 'self' || m.source === 'seed') continue;
@@ -702,9 +760,132 @@ export class Life {
       else if (/\b(tonight|ce soir|à soir|evening|soirée)\b/i.test(m.summary)) minute = 20 * 60;
       else if (/\b(after school|après l'école|après les cours|afternoon|après-midi)\b/i.test(m.summary)) minute = 16 * 60;
       else if (/\b(morning|matin)\b/i.test(m.summary)) minute = 9 * 60;
-      out.push({ text: m.summary, date, minute, activity: planActivity(m.summary) });
+      out.push({ text: m.summary, date, minute, activity: planActivity(m.summary), memory: m.id, people: m.people || [], conversation: m.conversation });
     }
-    return out.sort((a, b) => (a.date + (a.minute ?? 0)).localeCompare(b.date + (b.minute ?? 0))).slice(0, 8);
+    return out;
+  }
+  /** (5.4) commitments from his plan memories, his shifts and his assignments (idempotent: the same source, the same id) */
+  private syncCommitments(now: Date): void {
+    const L = local(now);
+    for (const p of this.planMemories(now)) {
+      if (this.commitments.s.items.some((c) => c.source === 'suggestion' && c.date === p.date && c.activity === p.activity && p.activity)) continue; // (the same plan, already made when he said yes)
+      const who = p.people.find((x) => (CHARACTER_IDS as string[]).includes(x));
+      this.commitments.add({ id: 'task:plan-' + p.memory.replace(/[^A-Za-z0-9_-]/g, '_'), kind: /\b(promis|i'll|i will|je vais|j'vais)\b/i.test(p.text) ? 'promise' : 'plan', text: p.text, to: who ? 'person:' + who : null, activity: p.activity, date: p.date, minute: p.minute, source: 'conversation', ref: 'memory:' + p.memory, createdAt: now.toISOString() }, now);
+    }
+    for (let d = 0; d < 7; d++) { const t = new Date(now.getTime() + d * 864e5); const T = local(t); const shift = T.wd === 3 ? 17 * 60 : T.wd === 6 ? 9 * 60 + 30 : null; if (shift !== null) this.commitments.add({ id: 'task:shift-' + T.date, kind: 'obligation', text: 'Work my shift at the shop', to: 'person:karim', activity: 'shift', date: T.date, minute: shift, source: 'life', createdAt: now.toISOString() }, now); }
+    for (const t of this.mind.s.tasks) if (!t.done && t.due >= L.date) this.commitments.add({ id: 'task:school-' + t.id.replace(/[^A-Za-z0-9_-]/g, '_'), kind: 'task', text: t.text, to: null, activity: t.activity, date: t.due, minute: 23 * 60 + 59, source: 'mind', ref: t.id, createdAt: now.toISOString() }, now);
+  }
+  /** (5.4) the commitments whose time passed: kept or not, with what that means (for him, and for the person) */
+  private reviewCommitments(sc: Scene, ev: (k: string, t: string, d?: Record<string, unknown>) => number): void {
+    this.syncCommitments(sc.start);
+    for (const c of this.commitments.overdue(sc.start)) {
+      if (c.kind === 'task') { const t = this.mind.s.tasks.find((x) => 'task:school-' + x.id.replace(/[^A-Za-z0-9_-]/g, '_') === c.id); if (t && t.done) this.commitments.resolve(c.id, 'kept', sc.start, 'handed in'); else this.broken(sc, c, ev, 'not done by the deadline'); continue; }
+      if (!c.activity) { this.commitments.resolve(c.id, 'lapsed', sc.start, 'nothing in his life to check it against'); continue; }
+      if (c.durationMin && c.minute !== null) { // (something that lasts, like a shift: kept if he spent most of the window doing it)
+        const start = new Date(Date.parse(c.date + 'T12:00:00Z') + (c.minute - 12 * 60) * 60000 - (local(new Date(c.date + 'T12:00:00Z')).h - 12) * 3600e3);
+        const evs = this.db.events(start.toISOString(), new Date(start.getTime() + c.durationMin * 60000).toISOString(), 200).filter((e) => (e.kind === 'activity' || e.kind === 'continue') && e.data && e.data.activity === c.activity);
+        if (evs.length * 45 >= c.durationMin * 0.6) { this.commitments.resolve(c.id, 'kept', sc.start, 'was there for it (' + evs.length + ' scenes)'); continue; }
+      }
+      this.broken(sc, c, ev, 'the time came and went and he didn\'t do it');
+    }
+  }
+  /** (dreams) how much a nightmare from the last 12 hours still holds him (its feeling's strength now) */
+  private nightmarePull(now: Date): number {
+    let m = 0; for (const t of this.dreamer.s.traces) { if (now.getTime() < t.wokeAt || now.getTime() - t.wokeAt > 12 * 3600e3) continue; const d = this.db.dreams({ night: t.night }).find((x) => x.id === t.dream); if (d && (d.plan as { nightmare?: boolean }).nightmare) m = Math.max(m, emotionStrength(t, now.getTime())); }
+    return m;
+  }
+  /** (dreams) what's on his mind tonight: the plot material of his dreams */
+  private dreamConcerns(now: Date): Array<{ text: string; valence: number; memory?: string }> {
+    const out: Array<{ text: string; valence: number; memory?: string }> = [];
+    for (const w of this.mind.s.worries) out.push({ text: w.text, valence: -Math.min(1, w.intensity), memory: 'concern:worry:' + w.key });
+    for (const r of this.readings.open()) out.push({ text: r.what, valence: r.valence, memory: 'concern:' + r.id });
+    for (const c of this.commitments.s.items) { if (c.status === 'broken' && c.resolvedAt && now.getTime() - Date.parse(c.resolvedAt) < 3 * 864e5) out.push({ text: c.text, valence: -0.5, memory: 'concern:' + c.id }); if (c.status === 'open' && (c.kind === 'plan' || c.kind === 'promise') && Date.parse(c.date + 'T12:00:00Z') - now.getTime() < 2 * 864e5) out.push({ text: c.text, valence: 0.3, memory: 'concern:' + c.id }); }
+    for (const t of this.mind.pending(now)) if (Date.parse(t.due + 'T23:00:00Z') - now.getTime() < 3 * 864e5) out.push({ text: t.text + ' is due', valence: -0.4, memory: 'concern:task:' + t.id });
+    return out.slice(0, 8);
+  }
+  /** (dreams) waking up: the night's dreams, what reached waking memory, what he believes, what the dream left in his mood */
+  private wakeDreams(sc: Scene, onset: Date, mood: Record<string, number>, rush: boolean, ev: (k: string, t: string, d?: Record<string, unknown>) => number): void {
+    try {
+      const mems = this.deps.store.view(null).filter((m) => m.scope === 'self' && m.kind !== 'dream' && m.provenance !== 'inferred');
+      const { traces, awakenings } = this.dreamer.night({ onset, wake: sc.start, memories: mems, concerns: this.dreamConcerns(sc.start), mood: { anxiety: mood.anxiety || 0, sadness: mood.sadness || 0, happiness: mood.happiness || 0, excitement: mood.excitement || 0, loneliness: mood.loneliness || 0 }, rush });
+      const at = sc.start.getTime(); let any = false;
+      // woken by a nightmare in the night: on his timeline at that hour; lost sleep
+      for (const aw of awakenings) {
+        const t = new Date(aw.at); const L = local(t); const mins = Math.round((aw.backAt - aw.at) / 60000);
+        this.db.event({ at: t.toISOString(), scene: sc.key, kind: 'awake', place: this.s.place, activity: 'sleep', text: 'Woke up at ' + (L.h % 12 || 12) + ':' + String(L.min).padStart(2, '0') + ' am from a nightmare, heart pounding; took ' + mins + ' minutes to fall back asleep', data: { dream: aw.dream, intensity: aw.intensity, minutesAwake: mins } });
+        this.deps.feelings.save(impulse(this.deps.feelings.state, { fatigue: Math.min(0.12, mins / 400) }, { why: 'a broken night', now: sc.start, weight: 0.8 }));
+      }
+      // a slow morning: lying there, he goes over what's left of it (rehearsal); a rushed one wipes it
+      const last = traces[traces.length - 1];
+      if (last && !rush && dice(last.dream + ':bed') < 0.4) { const now3 = at + 3 * 60000; const keep = this.dreamer.access(last, now3).items.map((e) => e.id); if (keep.length) this.dreamer.rehearse(last.dream, now3, keep, 0.3, 'went over it in bed'); }
+      for (const tr of traces) {
+        const acc = this.dreamer.access(tr, at); const plan = this.db.dreams({ night: tr.night }).find((d) => d.id === tr.dream);
+        if (plan) this.db.dream({ ...plan, recalled: acc.level !== 'none', clarity: acc.level === 'full' ? 1 : acc.level === 'partial' ? 0.7 : acc.level === 'fragmented' ? 0.45 : acc.level === 'emotional' ? 0.25 : acc.level === 'awareness' ? 0.1 : 0 });
+        if (acc.level === 'none') continue; any = true;
+        const p = (plan ? plan.plan : {}) as { emotion?: { valence: number; intensity: number }; nightmare?: boolean; stage?: string; fragments?: Array<{ memory: string }> };
+        const v = p.emotion ? p.emotion.valence : 0, inten = p.emotion ? p.emotion.intensity : 0.3;
+        // (the carryover is the dream's feeling, as strongly as it's still there: it outlasts the events, and fades like any feeling)
+        const sEmo = emotionStrength(tr, at);
+        const dom = (p as { emotion?: { dominant?: string } }).emotion?.dominant || '';
+        const k = round(Math.abs(v) * sEmo * 0.35);
+        const feel: EmotionDelta = v < -0.2 ? { anxiety: k, ...(dom === 'fear' ? { fear: round(k * 0.8) } : {}), ...(dom === 'sadness' ? { sadness: round(k * 0.8) } : {}), ...(dom === 'embarrassment' ? { embarrassment: round(k * 0.7) } : {}) } : v > 0.25 ? { happiness: k, amusement: round(k * 0.4) } : {};
+        const mid = this.remember(sc.start, 'dream', acc.text, [...new Set(acc.items.flatMap((e) => e.people || []))], round(0.1 + inten * 0.3), feel, ['dream', 'dream-recall', 'recall-' + acc.level, 'dream:' + tr.dream], 'A dream, not something that really happened.', { mode: 'dreamt', channel: 'thought', provenance: 'dream', ref: 'dream:' + tr.dream });
+        if (mid) this.dreamer.s.memories[tr.dream] = mid;
+        ev('dream', acc.text, { dream: tr.dream, level: acc.level });
+        if ((acc.level === 'full' || acc.level === 'partial' || acc.level === 'fragmented') && !this.toNarrate.includes(tr.dream)) this.toNarrate.push(tr.dream);
+        // what the dream leaves: its mood (the feeling outlasts the events), seen by his mind as a dream
+        if (Object.keys(feel).length && k > 0.005) this.deps.feelings.save(impulse(this.deps.feelings.state, feel, { why: (p.nightmare ? 'the nightmare' : 'the dream') + ' he woke up from', now: sc.start, weight: 0.8 }));
+        this.seen.push(this.core.percept({ at: sc.start, kind: 'thought', topic: 'day', text: (p.nightmare ? 'Can\'t shake the nightmare: ' : 'Woke up from a dream: ') + acc.text, provenance: 'dream', confidence: 1, strength: round(0.2 + inten * 0.4 + (p.nightmare ? 0.2 : 0)), valence: v }));
+        // (overnight emotional processing: what a REM dream replayed stings a little less after it; van der Helm & Walker 2009)
+        if (p.stage === 'REM') for (const f of p.fragments || []) { const m = this.deps.store.get(f.memory); if (m && m.valence < -0.2 && m.feelings) { const soft: EmotionDelta = {}; for (const [k, x] of Object.entries(m.feelings)) soft[k as Emotion] = round((x || 0) * 0.93); this.deps.store.touch(m.id, { feelings: soft }); } }
+      }
+      for (const b of this.dreamer.active().filter((x) => x.kind === 'waking' && Date.parse(x.since) === at)) ev('dream-belief', (b.confidence >= 0.6 ? 'Woke up sure that ' : 'Woke up half believing that ') + b.text + ' (' + Math.round(b.confidence * 100) + '% sure)', { dream: b.dream, belief: b.id });
+      if (!any) ev('dream', 'Woke up without remembering any dream', { dreams: traces.length });
+    } catch (e) { log('dreams: ' + (e as Error).message); }
+  }
+  /** (dreams) during the day: beliefs corrected, fragments cued back, later confusions */
+  private dreamTick(sc: Scene, ev: (k: string, t: string, d?: Record<string, unknown>) => number): void {
+    try {
+      const a = activity(this.s.activity); const people = [...new Set([...(a && a.with && a.with !== 'family' ? [a.with] : []), ...(a && a.with === 'family' ? ['mom', 'dad', 'chloe'] : []), ...(this.s.activity === 'hang_jay' || this.s.activity === 'rocket_league' ? ['jay'] : [])])];
+      const out = this.dreamer.tick(sc.start.getTime(), { people, places: [this.s.place], phone: !['classes', 'shift', 'sleep'].includes(this.s.activity), awake: this.s.activity !== 'sleep' });
+      for (const o of out) {
+        ev(o.kind === 'corrected' ? 'dream-belief' : 'dream', o.text, { dream: o.dream, element: o.element, kind: o.kind });
+        this.seen.push(this.core.percept({ at: sc.start, kind: 'thought', topic: 'day', text: o.text, provenance: o.kind === 'misattributed' ? 'recalled' : 'dream', confidence: o.kind === 'misattributed' ? 0.4 : 1, strength: 0.3 }));
+        const has = this.dreamer.s.memories[o.dream];
+        if (o.kind === 'cued' && !has) { const tr = this.dreamer.s.traces.find((t) => t.dream === o.dream) as Trace; const acc = this.dreamer.access(tr, sc.start.getTime()); const mid = this.remember(sc.start, 'dream', acc.text || o.text, [], 0.12, {}, ['dream', 'dream-recall', 'recall-' + acc.level, 'dream:' + o.dream, 'cued'], 'A dream, not something that really happened (it came back later in the day).', { mode: 'dreamt', channel: 'thought', provenance: 'dream', ref: 'dream:' + o.dream }); if (mid) this.dreamer.s.memories[o.dream] = mid; }
+      }
+    } catch (e) { log('dreams: ' + (e as Error).message); }
+  }
+  /** (dreams, research) the original dream told in words by the model, from its plan only (his recollection is separate) */
+  private async narrate(id: string): Promise<void> {
+    const d = this.db.dreams({ limit: 60 }).find((x) => x.id === id); if (!d) return;
+    const p = d.plan as unknown as { fragments: Array<{ text: string; role: string }>; plot: string; transformations: Array<{ text: string }>; emotion: { dominant: string } };
+    try {
+      const r = await complete(this.deps.chat(), [
+        { role: 'system', content: 'You write a dream exactly as specified, the way the dreamer (Félix, 19, Montréal) would tell it if he remembered all of it: first person, past tense, two or three sentences, dream logic. Use only the elements given; nothing explicit; no intro, no interpretation.' },
+        { role: 'user', content: 'Elements (where they came from in his life): ' + p.fragments.map((f) => f.role + ': ' + f.text).join(' | ') + '\nWhat happens: ' + p.plot + '\nStrange parts: ' + (p.transformations.map((t) => t.text).join('; ') || 'none') + '\nFeeling: ' + p.emotion.dominant + '\nThe dream:' }
+      ], { temperature: 0.8, maxTokens: 110, slot: SLOT.other, timeoutMs: 60000, signal: this.yieldSignal });
+      const text = String(r.text || '').replace(/^["“]|["”]$/g, '').trim().slice(0, 500); if (text) this.db.dream({ ...d, text });
+    } catch (e) { log('dreams: narration failed: ' + (e as Error).message); }
+  }
+
+  /** (5.8, experiments) settle a commitment from outside the scene loop, through the same consequences */
+  settle(id: string, status: 'kept' | 'broken', at: Date, why: string): void {
+    const sc = { key: lastScene(at).key, start: at } as unknown as Scene; const ev = (kind: string, text: string, data?: Record<string, unknown>): number => this.db.event({ at: at.toISOString(), scene: sc.key, kind, place: this.s.place, activity: this.s.activity, text, data });
+    const c = this.commitments.get(id); if (!c) return;
+    if (status === 'broken') this.broken(sc, c, ev, why);
+    else if (this.commitments.resolve(id, 'kept', at, why)) { const who = c.to && c.to.startsWith('person:') ? c.to.slice(7) : null; if (who && (CHARACTER_IDS as string[]).includes(who)) this.npcs.chars.event(who as CharacterId, at, 'Félix did what he said: ' + c.text, { trust: 0.04, closeness: 0.02, valence: 0.4, ref: c.id }); }
+    this.save();
+  }
+  private broken(sc: Scene, c: Commitment, ev: (k: string, t: string, d?: Record<string, unknown>) => number, why: string): void {
+    if (!this.commitments.resolve(c.id, 'broken', sc.start, why)) return;
+    const who = c.to && c.to.startsWith('person:') ? c.to.slice(7) : null;
+    if (who && (CHARACTER_IDS as string[]).includes(who)) this.npcs.chars.event(who as CharacterId, sc.start, 'Félix didn\'t do what he said: ' + c.text, { trust: -0.12, mood: -0.08, closeness: -0.03, valence: -0.6, ref: c.id });
+    const name = who ? (who === 'karim' ? 'Karim' : who === 'jay' ? 'Jay' : who === 'noemie' ? 'Noémie' : who === 'amira' ? 'Amira' : who) : '';
+    const text = 'I didn\'t do what I said I would: ' + c.text.replace(/^./, (x) => x.toLowerCase()) + (name ? ' (' + name + ' was counting on me)' : '');
+    ev('commitment', text, { commitment: c.id, status: 'broken' });
+    this.deps.feelings.save(impulse(this.deps.feelings.state, { guilt: c.to ? 0.18 : 0.1, anxiety: 0.04 }, { why: text, now: sc.start }));
+    this.remember(sc.start, 'daily', text, who ? [who] : [], c.to ? 0.4 : 0.25, { guilt: 0.15 }, ['commitment', 'broken'], undefined, { mode: 'felt', channel: 'thought', provenance: 'observed', ref: c.id });
   }
 
   /** his situation right now, for his conversations: what he's doing, on his way somewhere, busy, worn out, what happened lately */
@@ -732,7 +913,7 @@ export class Life {
       memory: { total: mems.length, byProvenance: byProv, recent: mems.slice(-25).reverse().map((m) => ({ id: m.id, kind: m.kind, summary: m.summary, provenance: m.provenance || m.source, confidence: m.confidence, vividness: m.vividness, when: m.when.start })), fuzzy: mems.filter((m) => m.vividness < 0.4).length, gists: mems.filter((m) => m.tags.includes('gist')).length, permanent: mems.filter((m) => m.permanent).map((m) => ({ id: m.id, summary: m.summary, reason: m.permanent!.reason, by: m.permanent!.by, provenance: m.provenance || m.source })), learned: mems.filter((m) => m.tags.includes('learned')).map((m) => m.summary) },
       worldState: ((ws) => { const seen = this.db.noticedWorld(); return { ...ws, history: ws.history.map((h) => ({ ...h, noticed: seen.has(h.seq) })) }; })(this.world.summary(15)), // (the creator view: world truth, each change marked noticed by him or not)
       experiences: this.db.experiences({ limit: 20 }),
-      world: { place: (place(this.s.place) || { name: this.s.place }).name, doing: a ? a.doing : this.s.activity, needs: this.s.needs, sleepAvg: this.s.sleepAvg ?? null, people: Object.fromEntries((Object.keys(this.npcs.s.people) as NpcId[]).map((id) => [id, { ...this.npcs.s.people[id], now: whereIs(id, now).doing }])), inbox: this.npcs.s.inbox.length, inferences: this.npcs.s.inferences.slice(-10), social: this.db.recentEvents(80).filter((e) => e.kind === 'social').slice(0, 12) },
+      world: { place: (place(this.s.place) || { name: this.s.place }).name, doing: a ? a.doing : this.s.activity, needs: this.s.needs, sleepAvg: this.s.sleepAvg ?? null, people: Object.fromEntries(CHARACTER_IDS.map((id) => [id, { ...this.npcs.chars.s[id], knows: Object.keys(this.npcs.chars.s[id].knows).length, now: this.npcs.chars.where(id, now).doing }])), inbox: this.npcs.s.inbox.length, inferences: this.npcs.s.inferences.slice(-10), social: this.db.recentEvents(80).filter((e) => e.kind === 'social').slice(0, 12) },
       performance: { avgCycleMs: cyc.length ? round(cyc.reduce((x, c) => x + c.durationMs, 0) / cyc.length) : null, maxCycleMs: cyc.length ? Math.max(...cyc.map((c) => c.durationMs)) : null, ...extra },
     };
   }

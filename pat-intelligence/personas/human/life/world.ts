@@ -73,6 +73,8 @@ const lunchTime = (wd: number, m: number, date: string): boolean => weekday(wd) 
 export function offSchool(date: string): boolean { const md = date.slice(5); return md >= '12-08' || md <= '01-12' || (md >= '05-20' && md <= '08-22') || md === '07-01' || md === '06-24'; }
 const shiftTime = (wd: number, m: number): boolean => (wd === 3 && m >= 17 * 60 && m < 21 * 60) || (wd === 6 && m >= 9 * 60 + 30 && m < 17 * 60);
 const awakeHours = (_wd: number, m: number): boolean => m >= 6 * 60 + 30 || m < 60;
+/** (Félix plan 5.5) what he has to be doing at that moment anyway: his shift, his classes, or nothing */
+export function obligationAt(wd: number, m: number, date: string): 'shift' | 'classes' | null { return shiftTime(wd, m) ? 'shift' : classTime(wd, m, date) && m >= 8 * 60 + 30 ? 'classes' : null; }
 
 export const ACTIVITIES: Activity[] = [
   { id: 'sleep', doing: 'asleep', doingFr: "en train de dormir", past: 'Slept', places: ['home'], tags: ['sleep', 'rest'], needs: { energy: 0.14, hunger: 0.06, social: 0.03, fun: 0.04 }, feel: { fatigue: -0.1 } },

@@ -1,0 +1,132 @@
+# Félix: characters, relationships and commitments (plan batch 5, steps 5.1–5.8)
+
+Written for: Patrick, and anyone working on the people in Félix's world. The code is in
+`pat-intelligence/personas/human/social/`.
+
+**Status:** implemented and running on the Mac since November 24, 2026.
+
+## 1. Characters (5.1), `social/characters.ts`
+
+- **Who:** Jay, Noémie, Amira, his mom, his dad, Chloé.
+- **Each has:**
+  - a personality: warmth, reliability, impulsiveness, openness;
+  - goals;
+  - a week of their own in the world's places;
+  - a small emotional state (mood, stress);
+  - closeness and trust toward Félix;
+  - what they know;
+  - their memories of him.
+- **Their weeks follow his profile:**
+
+| Character | Their week |
+|---|---|
+| Jay | A DEP in auto mechanics; the Couche-Tard on Wellington, sometimes nights |
+| Noémie | UQAM, band rehearsals, a café shift |
+| Amira | Concordia |
+| His mom | The physio clinic |
+| His dad | Job sites |
+| Chloé | Monseigneur-Richard, volleyball after school |
+
+- **A fix:** the older Phase 6 code had Jay at "the Provigo" and studying at Dawson, which contradicted his profile.
+- **Migration:** the old per-person state (`life.db › npcs`) carried over once, closeness and mood intact. The characters
+  live in `life.db › characters`.
+- **New places in the world for them:** the Couche-Tard, the clinic, Monseigneur-Richard, Concordia, UQAM.
+
+## 2. What characters know (5.2)
+
+- **Seeing it:** they perceive world changes with the same rule as Félix, from where they are, asleep or awake, indoors
+  or out ([FELIX-PERCEPTION.md](FELIX-PERCEPTION.md)). Someone outside the modelled area perceives nothing of Verdun.
+- **Being told:** when Félix spends time with someone (Jay, his family at supper), he tells them what he noticed in the
+  last two days.
+- **Every fact records how they know it (saw or told) and since when.** The tests re-check each "saw" against the rule,
+  and each "told" against a moment Félix was actually with them.
+
+## 3. Relationships change through events (5.3)
+
+- **The slow fading with time is gone.** A month apart changes nothing between them by itself.
+- **What changes it:**
+  - time together (closeness up);
+  - a promise kept (trust up);
+  - a promise broken (trust, mood and closeness down).
+- **Every change is logged** with its cause in the state-change log and in the character's memories.
+- **Trust changes their decisions:** Jay says yes less when Félix hasn't kept his word, and below a point he says so ("you'd
+  probably bail anyway").
+
+## 4. Commitments (5.4), `social/commitments.ts`
+
+- **One model for:**
+  - promises;
+  - plans;
+  - tasks (school assignments, from his mind);
+  - obligations (his shifts, or an extra shift Karim asks him to cover).
+- **Created from:** plan memories from conversations, accepted suggestions, LIFE and his mind.
+- **Statuses:**
+
+| Status | When |
+|---|---|
+| kept | He did it in its window (±90 min; for a shift, most of it) |
+| broken | The window passed and he didn't |
+| lapsed | Nothing in his life can be checked against it; no consequence |
+| cancelled / postponed | Recorded with the reason |
+
+- **What breaking one does:**
+  - the person trusts him less;
+  - he feels guilty and remembers it;
+  - for a week he wants to make it up (he chooses to be with them more);
+  - a user he let down gets an apology (5.7).
+
+## 5. Suggestions are evaluated, not obeyed (5.5), `social/suggestions.ts`
+
+- **Every suggestion is checked against his life** ("wanna get poutine at 9?", "tu viens au party samedi?"):
+  - **a hard no:** his shift or classes, something he already said yes to, the middle of the night, the place closed
+    then. He declines or offers another time.
+  - **a soft no:** broke, exhausted, things tense with them. He declines or postpones.
+  - **otherwise yes.**
+- **The decision is the first note of his reply.** An accepted one becomes a commitment, unless his reply says no anyway.
+- **Every decision is logged.**
+
+## 6. Reading people (5.6), `social/readings.ts`
+
+- **Something ambiguous from someone** ("we need to talk later" with no emoji, a meme that might be about him) gives a
+  reading of what they feel, with a confidence.
+- **His own state tilts it:** anxious, he reads it darker; confident, lighter.
+- **The truth is the character's own** (their goals and mood). When he learns it (Amira explains, Jay tells him), the
+  reading is checked as right or wrong, by how much. The record of these checks is how well he reads people.
+
+## 7. Texting first, tied to commitments (5.7)
+
+- **Two new reasons to text first:**
+  - an apology he owes: always sent;
+  - a plan with them coming up in 1–3 hours: "still on?"
+- **A broken plan with a user** costs some of their trust, once.
+
+## 8. Experiment K: consequences change later behaviour (5.8), `social/experiment.ts`
+
+- **Setup:** two copies of the same Félix and the same week. Tuesday he promises Jay Rocket League Thursday at 8. In one
+  copy only, Karim asks him to cover a shift Thursday 6–9 (the one manipulation). Everything after that follows LIFE's
+  own rules.
+- **Result (supports):**
+
+| | Kept it | Bailed |
+|---|---|---|
+| Jay's trust | 0.84 | 0.68 |
+| Jay's chance of saying yes | 0.90 | 0.84 |
+| Jay said yes, when free | 67/74 | 64/74 |
+| Félix chose to be with Jay | 9 times | 14 times (making up for it) |
+| Guilt right after | 0.09 | 0.24 |
+
+  He remembers letting Jay down.
+- **Limits:**
+  - the cause is manipulated;
+  - Jay is a rule-based character;
+  - one promise over 14 days shows the mechanism exists, not how large it is in general.
+
+## 9. Tests
+
+`test/unit/felix-social.test.js`:
+- characters and migration, with no fading over time;
+- knowledge boundaries (re-checked);
+- commitments: kept, broken, lapsed;
+- suggestions: shift, closed place, the middle of the night, his wallet, yes;
+- readings tilted and checked;
+- Experiment K.
