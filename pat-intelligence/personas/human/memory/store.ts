@@ -14,6 +14,7 @@ import { describeWhen } from './chronology.ts';
 import { provenanceOf } from '../storage/schema.ts';
 import { memoryViolations, onlyConfidence, PROVENANCE } from '../storage/knowledge.ts';
 import { transition } from '../storage/transitions.ts';
+import { permanentReason, readLedger, writeLedger, type Ledger, type PermanentBy } from '../storage/permanence.ts';
 import { log } from '../../../config.ts';
 const safeKey = (id: string): string => id.replace(/[^A-Za-z0-9_-]/g, '_');
 import type { Memory, EmotionalState, Relationship } from '../types.ts';
@@ -45,15 +46,18 @@ export class MemoryStore {
   constructor(dir: string) {
     this.dir = dir; this.file = path.join(dir, 'memories.jsonl'); ensureDir(dir);
     this.all = readJsonl<Memory>(this.file);
-    if (!this.all.length) { this.all = seedMemories(); this.dirty = true; this.flush(); appendText(this.journalFile, '# Félix\'s journal\n\nWritten by Pat Intelligence: each line is something that became part of his life.\n\n'); }
+    if (!this.all.length) { this.all = seedMemories().map((m) => this.classify(m)); this.dirty = true; this.flush(); appendText(this.journalFile, '# Félix\'s journal\n\nWritten by Pat Intelligence: each line is something that became part of his life.\n\n'); }
     else this.mergeNewSeeds();
     for (const m of this.all) this.byId.set(m.id, m);
+    this.syncLedger();
   }
+  /** every permanent memory is in the ledger (only adds: a memory missing from the file stays in the ledger, so the integrity check can see it was lost) */
+  private syncLedger(): void { const l = readLedger(this.dir); let n = 0; for (const m of this.all) if (m.permanent && m.status === 'active' && !l.permanent[m.id] && !l.removed[m.id]) { l.permanent[m.id] = { ...m.permanent, summary: m.summary.slice(0, 120) }; n++; } this.ledger = l; if (n) writeLedger(this.dir, l); }
   get journalFile(): string { return path.join(this.dir, 'journal.md'); }
 
   /** a seed added in a later version of his identity reaches an existing life too (never replacing what he lived) */
   private mergeNewSeeds(): void {
-    const have = new Set(this.all.map((m) => m.id)); const add = seedMemories().filter((s) => !have.has(s.id));
+    const have = new Set(this.all.map((m) => m.id)); const add = seedMemories().filter((s) => !have.has(s.id)).map((m) => this.classify(m));
     if (add.length) { this.all.push(...add); this.dirty = true; this.flush(); }
   }
 
@@ -103,14 +107,15 @@ export class MemoryStore {
    *  a memory (a prediction, an imagined alternative, a world record). Returns null when refused. */
   admit(m: Memory): Memory | null {
     if (!m.provenance) m.provenance = provenanceOf(m);
-    const v = memoryViolations(m); if (!v.length) return m;
-    if (onlyConfidence(v)) { m.confidence = PROVENANCE[m.provenance].maxConfidence; return m; }
+    const v = memoryViolations(m); if (!v.length) return this.classify(m);
+    if (onlyConfidence(v)) { m.confidence = PROVENANCE[m.provenance].maxConfidence; return this.classify(m); }
     log('memory refused (' + v.join('; ') + '): ' + m.summary.slice(0, 80)); transition({ subsystem: 'memory', entity: 'memory:' + safeKey(m.id), change: 'refused', cause: v.join('; ') });
     return null;
   }
   add(m: Memory, session?: SessionData | null): Memory {
     if (!this.admit(m)) return m; // (refused: not stored; the caller's object is returned unchanged)
-    if (session && session.privileged) { session.memories.push(m); this.saveSession(session); return m; }
+    if (session && session.privileged) { delete m.permanent; session.memories.push(m); this.saveSession(session); return m; } // (a sandbox is thrown away by design: nothing in it is permanent)
+    if (m.permanent) this.ledgerPut(m);
     this.all.push(m); this.byId.set(m.id, m); this.dirty = true; this.flush();
     this.journal(m);
     transition({ subsystem: 'memory', entity: 'memory:' + safeKey(m.id), change: m.supersedes ? 'superseded-by' : 'added', to: { kind: m.kind, provenance: m.provenance, confidence: m.confidence, scope: m.scope.startsWith('user:') ? 'user' : m.scope }, ref: m.supersedes ? 'memory:' + safeKey(m.supersedes) : undefined });
@@ -121,7 +126,7 @@ export class MemoryStore {
     m.supersedes = oldId; m.links = Array.from(new Set([...(m.links || []), oldId]));
     if (!this.admit(m)) return m; // (a refused correction never marks the old memory superseded)
     if (session && session.privileged) { session.memories.push(m); this.saveSession(session); return m; }
-    const old = this.byId.get(oldId); if (old) { old.status = 'superseded'; }
+    const old = this.byId.get(oldId); if (old) { old.status = 'superseded'; if (old.permanent && !m.permanent) m.permanent = { since: new Date().toISOString(), reason: 'corrected version of a permanent memory (' + old.permanent.reason + ')', by: old.permanent.by }; } // (the old version stays on disk; the new one stays permanent)
     return this.add(m);
   }
   /** a small change to an existing memory (it was recalled, a detail added, a link) */
@@ -132,8 +137,24 @@ export class MemoryStore {
       if (patch.reinterpretation) session.notes.push(id + ': ' + patch.reinterpretation);
       return;
     }
-    const m = this.byId.get(id); if (!m) return; Object.assign(m, patch); this.dirty = true;
+    const m = this.byId.get(id); if (!m) return;
+    if (m.permanent) { // (permanent: never faded, and permanence itself only changes through pin / unpin / retract)
+      if (typeof patch.vividness === 'number' && patch.vividness < m.vividness) { const { vividness: _v, ...rest } = patch; patch = rest; }
+      if ('permanent' in patch || 'status' in patch) { const { permanent: _p, status: _s, ...rest } = patch; patch = rest; }
+    }
+    Object.assign(m, patch); this.dirty = true;
   }
+  /** a memory classified when it's added (storage/permanence.ts rules) */
+  private classify(m: Memory): Memory { if (!m.permanent) { const r = permanentReason(m); if (r) m.permanent = { since: new Date().toISOString(), reason: r.reason, by: r.by }; } return m; }
+  private ledger: Ledger | null = null;
+  private ledgerPut(m: Memory): void { const l = this.ledger || (this.ledger = readLedger(this.dir)); if (!m.permanent) return; l.permanent[m.id] = { ...m.permanent, summary: m.summary.slice(0, 120) }; writeLedger(this.dir, l); transition({ subsystem: 'memory', entity: 'memory:' + safeKey(m.id), change: 'permanent', to: m.permanent }); }
+  /* ---------- authorized actions (scripts/felix-home.ts, the service stopped): pin, unpin, retract ---------- */
+  /** make a memory permanent (an authorized system action, or Félix himself) */
+  pin(id: string, reason: string, by: PermanentBy = 'system'): boolean { const m = this.byId.get(id); if (!m || m.status !== 'active') return false; m.permanent = { since: new Date().toISOString(), reason, by }; this.dirty = true; this.flush(); this.ledgerPut(m); return true; }
+  /** take permanence away (the memory stays, and fades like an ordinary one from now on) */
+  unpin(id: string, reason: string): boolean { const m = this.byId.get(id); if (!m || !m.permanent) return false; const was = m.permanent; delete m.permanent; this.dirty = true; this.flush(); const l = this.ledger || (this.ledger = readLedger(this.dir)); delete l.permanent[id]; l.removed[id] = { at: new Date().toISOString(), reason, what: 'unpinned' }; writeLedger(this.dir, l); transition({ subsystem: 'memory', entity: 'memory:' + safeKey(id), change: 'unpinned', from: was, cause: reason }); return true; }
+  /** remove a memory from what he remembers (retracted: hidden from recall, kept on disk for the record) */
+  retract(id: string, reason: string): boolean { const m = this.byId.get(id); if (!m || m.status !== 'active') return false; m.status = 'retracted'; this.dirty = true; this.flush(); const l = this.ledger || (this.ledger = readLedger(this.dir)); if (l.permanent[id]) { delete l.permanent[id]; l.removed[id] = { at: new Date().toISOString(), reason, what: 'retracted' }; writeLedger(this.dir, l); } transition({ subsystem: 'memory', entity: 'memory:' + safeKey(id), change: 'retracted', cause: reason }); return true; }
   link(a: string, b: string, session?: SessionData | null): void {
     if (a === b) return; const A = this.get(a, session), B = this.get(b, session); if (!A || !B) return;
     if (!A.links.includes(b)) this.touch(a, { links: [...A.links, b] }, session);

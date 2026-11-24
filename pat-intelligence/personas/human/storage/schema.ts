@@ -13,10 +13,11 @@ import { openSqlite } from '../life/db.ts';
 import { readManifest, writeManifest } from './home.ts';
 import type { Memory, Provenance } from '../types.ts';
 import { PROVENANCE } from './knowledge.ts';
+import { permanentReason, readLedger, writeLedger } from './permanence.ts';
 
 /** the current version of every store (docs/FELIX-DATA.md describes each) */
 export const SCHEMAS: Record<string, number> = {
-  'memories.jsonl': 1, 'emotions.json': 1, 'relationships.json': 1, 'threads': 1, 'outbox.json': 1, 'world.json': 1, 'conversation-state.json': 1,
+  'memories.jsonl': 2, 'permanent.json': 1, 'emotions.json': 1, 'relationships.json': 1, 'threads': 1, 'outbox.json': 1, 'world.json': 1, 'conversation-state.json': 1,
   'life.db:state': 1, 'life.db:mind': 1, 'life.db:core': 1, 'life.db:self': 1, 'life.db:predict': 1, 'life.db:npcs': 1,
   'life.db:events': 1, 'life.db:actions': 1, 'life.db:objects': 1, 'life.db:cycles': 1, 'life.db:transitions': 1, 'sessions': 1
 };
@@ -75,6 +76,27 @@ export const MIGRATIONS: Migration[] = [
     id: '003-confidence-by-provenance', about: 'no memory is held more surely than its provenance allows (storage/knowledge.ts)',
     run(home) {
       return { changed: rewriteMemories(path.join(home, 'memories.jsonl'), (m) => { const rule = m.provenance ? PROVENANCE[m.provenance] : null; if (!rule || !(m.confidence > rule.maxConfidence)) return false; m.confidence = rule.maxConfidence; return true; }) };
+    }
+  },
+  {
+    id: '004-permanent-memories', about: 'memories that are part of who he is become permanent (never faded or removed by age; storage/permanence.ts)',
+    run(home) {
+      const since = new Date().toISOString(); const l = readLedger(home);
+      const changed = rewriteMemories(path.join(home, 'memories.jsonl'), (m) => { if (m.permanent) return false; const r = permanentReason(m); if (!r) return false; m.permanent = { since, reason: r.reason, by: r.by }; l.permanent[m.id] = { ...m.permanent, summary: m.summary.slice(0, 120) }; return true; });
+      writeLedger(home, l);
+      return { changed };
+    }
+  },
+  {
+    id: '005-permanent-generated-stricter', about: 'model-written memories are permanent only when clearly important (≥ 0.8) or a promise; markings by rule re-checked, pins never touched',
+    run(home) {
+      const l = readLedger(home); const at = new Date().toISOString();
+      const changed = rewriteMemories(path.join(home, 'memories.jsonl'), (m) => {
+        if (!m.permanent || m.permanent.by === 'system' || permanentReason(m)) return false;
+        delete m.permanent; delete l.permanent[m.id]; l.removed[m.id] = { at, reason: 'migration 005: the stricter rule for model-written memories', what: 'unpinned' }; return true;
+      });
+      writeLedger(home, l);
+      return { changed };
     }
   }
 ];

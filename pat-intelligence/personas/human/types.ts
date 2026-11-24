@@ -91,6 +91,8 @@ export interface Memory {
   confidence: number;
   recalls: number;
   lastRecalled?: string;
+  /** (permanent autobiographical memory) kept indefinitely, never faded: since when, why, who decided (storage/permanence.ts) */
+  permanent?: { since: string; reason: string; by: 'rule' | 'felix' | 'system' };
   /** (after a revelation) how he sees this memory now */
   reinterpretation?: string;
 }

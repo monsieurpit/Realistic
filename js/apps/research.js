@@ -76,6 +76,7 @@
             cy.missed && cy.missed.length ? h('small', {}, L('Missed: ', 'Pas remarqué : ') + cy.missed.map((x) => x.text).join('; ')) : null));
         } else if (tab === 'memory') {
           grid.append(card(L('By provenance', 'Par provenance'), row(L('total', 'total'), me.total), ...kv(me.byProvenance), row(L('fuzzy (faded)', 'flous'), me.fuzzy), row(L('day gists', 'résumés de journée'), me.gists)),
+            card(L('Permanent memories', 'Souvenirs permanents') + ' (' + (me.permanent || []).length + ')', ...(me.permanent || []).slice(0, 40).map((x) => it(x.summary, x.reason + ' · ' + x.by + ' · ' + x.provenance))),
             card(L('Learned about himself', 'Appris sur lui-même'), ...(me.learned || []).map((x) => it(x))),
             card(L('Recent', 'Récents'), ...(me.recent || []).map((x) => it(x.summary, x.kind + ' · ' + x.provenance + ' · confidence ' + x.confidence + ' · vividness ' + x.vividness))));
         } else if (tab === 'world') {

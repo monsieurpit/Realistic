@@ -12,6 +12,7 @@ import { SCHEMAS } from './schema.ts';
 import { listSnapshots } from './backup.ts';
 import type { Memory } from '../types.ts';
 import { memoryViolations } from './knowledge.ts';
+import { readLedger } from './permanence.ts';
 
 export interface IntegrityReport { at: string; ok: boolean; problems: string[]; warnings: string[]; stats: Record<string, number | string | null> }
 
@@ -36,6 +37,12 @@ export function checkIntegrity(home: string, now = new Date()): IntegrityReport 
   const badSup = mems.filter((x) => x.supersedes && !ids.has(x.supersedes)).length; if (badSup) problems.push(badSup + ' memories supersede memories that don\'t exist');
   const noProv = mems.filter((x) => !x.provenance).length; if (noProv) warnings.push(noProv + ' memories without provenance');
   const breaks = mems.filter((x) => x.provenance && memoryViolations(x).length).length; if (breaks) problems.push(breaks + ' memories break the knowledge contract (storage/knowledge.ts)');
+  // permanent memories: every one in the ledger must still be there and remembered (unless an authorized action removed it)
+  const ledger = readLedger(home); const byId = new Map(mems.map((x) => [x.id, x]));
+  const lost = Object.keys(ledger.permanent).filter((id) => !byId.has(id)); if (lost.length) problems.push(lost.length + ' permanent memories are missing (' + lost.slice(0, 3).join(', ') + ')');
+  const hidden = Object.keys(ledger.permanent).filter((id) => byId.has(id) && byId.get(id)!.status === 'retracted'); if (hidden.length) problems.push(hidden.length + ' permanent memories were retracted without an authorized action');
+  const unlisted = mems.filter((x) => x.permanent && x.status === 'active' && !ledger.permanent[x.id] && !ledger.removed[x.id]).length; if (unlisted) warnings.push(unlisted + ' permanent memories not in the ledger yet');
+  stats.permanent = mems.filter((x) => x.permanent && x.status !== 'retracted').length;
   stats.memories = mems.length;
   // SQLite
   const db = path.join(home, 'life.db');

@@ -41,7 +41,7 @@ test('provenance: his reading of something is stored as his inference, never as 
   const { core, store, feelings } = await rig('recurrent');
   const { impulse } = await import(path.join(H, 'emotion', 'engine.ts'));
   feelings.save(impulse(feelings.state, { anxiety: 0.2 }, { now: NOW }));
-  for (const m of store.view(null)) if (m.people.includes('noemie') && m.valence > 0) store.touch(m.id, { status: 'retracted' });
+  for (const m of store.view(null)) if (m.people.includes('noemie') && m.valence > 0) store.retract(m.id, 'test: without the good Noémie memories');
   store.add({ id: 'bad-n', kind: 'relationship', summary: 'Noémie ignored me at Amira\'s party in October and I went home early', when: { start: '2026-10-10', precision: 'day' }, recordedAt: NOW.toISOString(), source: 'seed', provenance: 'seed', people: ['noemie'], places: [], tags: [], importance: 0.6, feelings: { sadness: 0.2 }, valence: -0.9, vividness: 0.8, links: [], status: 'active', scope: 'self', confidence: 1, recalls: 0 });
   core.cycle(NOW, [core.percept({ at: NOW, kind: 'social', topic: 'noemie', text: 'Noémie left his message on read for three hours', provenance: 'observed', confidence: 1, strength: 0.65, valence: -0.2, people: ['noemie'], ambiguous: true })]);
   const inf = store.view(null).filter((m) => m.provenance === 'inferred');

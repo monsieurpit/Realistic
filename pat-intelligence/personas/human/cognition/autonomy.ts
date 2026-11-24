@@ -54,7 +54,7 @@ export function consolidate(store: MemoryStore, predictor: Predictor, day: strin
     const bits = eps.sort((a, b) => a.when.start.localeCompare(b.when.start)).map((m) => m.summary.replace(/\s*\(.*?\)\s*$/, '').replace(/^./, (c) => c.toLowerCase())).slice(0, 6);
     gist = { id: newId('g'), kind: 'daily', summary: WD[new Date(day + 'T12:00:00Z').getUTCDay()] + ' ' + day.slice(5) + ': ' + bits.join('; '), detail: 'How I remember that day as a whole (put together while I slept, from what happened).', lang: 'en', when: { start: day, precision: 'day' }, recordedAt: now.toISOString(), source: 'life', provenance: 'inferred', people: [...new Set(eps.flatMap((m) => m.people))], places: [...new Set(eps.flatMap((m) => m.places))], tags: ['gist', day], importance: 0.35, feelings: {}, valence: Math.max(-1, Math.min(1, eps.reduce((s, m) => s + m.valence, 0) / eps.length)), vividness: 0.7, links: eps.map((m) => m.id), status: 'active', scope: 'self', confidence: 0.9, recalls: 0 };
     store.add(gist);
-    for (const m of eps) if (m.importance < 0.3) { store.touch(m.id, { vividness: Math.round(m.vividness * 0.8 * 100) / 100, links: [...m.links, gist.id] }); faded++; }
+    for (const m of eps) if (m.importance < 0.3 && !m.permanent) { store.touch(m.id, { vividness: Math.round(m.vividness * 0.8 * 100) / 100, links: [...m.links, gist.id] }); faded++; }
   }
   const preferences: Memory[] = [];
   for (const [key, m] of Object.entries(predictor.s.models)) {

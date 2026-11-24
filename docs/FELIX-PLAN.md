@@ -1087,5 +1087,6 @@ Stable IDs in this file avoid collisions between the original Accepted document 
 | 1.7 Log rotation and structured state-change log | COMPLETED | (batch 1 commit) | `storage/transitions.ts`, `life.db › transitions`; running on the Mac |
 | 1.8 Unified provenance and knowledge contract | COMPLETED | (batch 1 commit) | `storage/knowledge.ts`, enforced in `MemoryStore.add`; migration 003 |
 | 1.9 Stable ids | COMPLETED | (batch 1 commit) | `storage/ids.ts`; registry valid and unique (tested) |
+| Permanent autobiographical memories (requested Nov 24) | COMPLETED | (this commit) | `storage/permanence.ts`, migrations 004–005; 32 permanent on the Mac |
 | Batch 2: 2.1 language test suite, 2.2 baseline | AWAITING USER APPROVAL | — | approved, to start when you say so |
 | Batches 3–15 | NOT STARTED | — | order: FELIX-PHASE-0.md §7, batches as agreed |

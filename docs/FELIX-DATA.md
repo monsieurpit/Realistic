@@ -34,6 +34,7 @@ Pat the assistant keeps nothing in FELIX_HOME.
 | `threads/` | JSON per account | the shared Talk / Messages conversation | `threads.ts` | 1 |
 | `outbox.json` | JSON | messages he texted first, until the relay confirms them | `outreach.ts` | 1 |
 | `world.json` | JSON | match results he has already felt | `index.ts` | 1 |
+| `permanent.json` | JSON | the ledger of permanent memories, and every authorized removal (below) | `memory/store.ts`, migrations | 1 |
 | `conversation-state.json` | JSON | **new**: stories already told to each person, Noémie today, pending corrections, pending reflections | `storage/state.ts` | 1 |
 | `sessions/` | JSON per conversation | privileged (PatOS account) sandboxes, thrown away with the conversation | `memory/store.ts` | 1 |
 | `life.db` (+ `-wal`, `-shm`) | SQLite | `state` rows: `state` (LIFE), `mind`, `core`, `self`, `predict`, `npcs` (each with `v: 1`); tables `events`, `actions`, `objects`, `cycles`, **`transitions`** (the state-change log, below) | `life/db.ts` and the engines | 1 each |
@@ -95,6 +96,42 @@ How it's enforced:
 - **Known gap:** a brand-new mind's very first assignments happen before the log opens. That only affects a fresh
   install's first day.
 
+## Permanent autobiographical memories (`storage/permanence.ts`)
+
+Most memories are ordinary and fade the way a person's do. Some are part of who he is and are kept indefinitely.
+
+**Which memories are permanent** (deterministic rules, applied when a memory is added):
+
+| Rule | Condition |
+|---|---|
+| life milestones | `life-event`, importance ≥ 0.5 |
+| formative childhood | `childhood`, importance ≥ 0.5 |
+| meaningful relationship moments | `relationship`, importance ≥ 0.5 |
+| experiences that shaped him, defining beliefs | `emotional` / `opinion` / `revelation`, importance ≥ 0.7 |
+| promises | tagged `promise`, or a plan or fact about a promise |
+| very important to him | importance ≥ 0.8 |
+| designated by an authorized action | `felix-home.ts pin` |
+
+**Memories the language model wrote** from conversations (`generated`) need importance ≥ 0.8 or to be a promise, because
+the model rated their kind and importance itself. Migration 005 un-marked 7 of those, recorded in the ledger. On Nov 24,
+2026: **32 permanent** out of 71, all from his formative life.
+
+**What permanent guarantees:**
+- **Never faded:** daily fading, consolidation and old-memory recall all skip it, and `MemoryStore.touch` refuses to
+  lower its vividness, change its status or remove its permanence.
+- **Kept whole:** provenance, timestamps, confidence and context are untouched.
+- **Survives everything:** restarts, migrations, snapshots and restores.
+- **Corrections keep both:** the old version stays (superseded) and the new one is permanent.
+- **Loss is detected:** the ledger (`permanent.json`, backed up) lets the integrity check report a permanent memory
+  that disappears or is retracted without an authorized action.
+- **Not in sandboxes:** privileged sandbox memories are never permanent (they're thrown away by design).
+
+**Not untouchable.** These authorized actions need the service stopped, take a snapshot first, and are recorded in the
+ledger and the state-change log:
+- `felix-home.ts pin <id> [reason]`
+- `unpin <id> [reason]`: back to ordinary.
+- `retract <id> [reason]`: hidden from recall, kept on disk.
+
 ## Guarantees
 
 - **Atomic writes:** JSON and JSONL files are written to a temp file and renamed. SQLite runs in WAL mode.
@@ -108,6 +145,8 @@ How it's enforced:
       `seed`.
     - **002:** schema versions on LIFE state and mind.
     - **003:** no memory held more surely than its provenance allows (3 capped on the Mac).
+    - **004:** permanent memories classified (39 at first).
+    - **005:** the stricter rule for model-written memories (7 back to ordinary: 32 permanent).
 - **Snapshots** (`storage/backup.ts`):
   - **Taken:** daily (by the server, when idle), before migrations, before a restore, or on demand.
   - **Consistent:** `VACUUM INTO` for SQLite.
@@ -132,6 +171,7 @@ How it's enforced:
 
 ```
 node pat-intelligence/scripts/felix-home.ts status | check | backup [reason] | snapshots | restore <id> | rollback
+                                            permanent | pin <id> [reason] | unpin <id> [reason] | retract <id> [reason]
 ```
 
 `restore` and `rollback` refuse while the service runs.

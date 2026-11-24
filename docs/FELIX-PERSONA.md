@@ -164,6 +164,8 @@ The file list for each subsystem is in §12.
   with a pattern fallback.
 - **`chronology.ts`:** Montréal time (`local()`, `TZ`), `resolveWhen`, `describeWhen`.
 - **Forgetting:**
+  - **permanent autobiographical memories** (milestones, formative experiences, meaningful relationship moments,
+    promises: `storage/permanence.ts`) never fade and are never removed by age; see FELIX-DATA.md;
   - small LIFE memories (importance < 0.3) lose 12% vividness a day (`Mind.newDay`);
   - after a day gist they also lose 20% once;
   - faded ones (< 0.4) reach Talk marked "fuzzy" [Implemented].

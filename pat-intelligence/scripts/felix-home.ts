@@ -5,6 +5,8 @@
      node pat-intelligence/scripts/felix-home.ts snapshots       list the snapshots
      node pat-intelligence/scripts/felix-home.ts restore <id>    put a snapshot back   (the service must be stopped)
      node pat-intelligence/scripts/felix-home.ts rollback        back to the old persona/ folder (the service must be stopped)
+     node pat-intelligence/scripts/felix-home.ts permanent       list his permanent memories (and authorized removals)
+     node pat-intelligence/scripts/felix-home.ts pin|unpin|retract <memory id> [reason]   authorized actions (service stopped; snapshot first)
    Stopping the service: launchctl stop, or `pkill -f run.sh; pkill -f pat-intelligence/server.ts`, then start it again. */
 import path from 'node:path';
 import os from 'node:os';
@@ -32,4 +34,17 @@ if (cmd === 'status' || !cmd) {
 } else if (cmd === 'rollback') {
   if (await serviceRunning()) { console.error('Stop the Pat Intelligence service first.'); process.exit(1); }
   const aside = rollbackFelixHome(PAT_HOME); console.log('rolled back to persona/ (FELIX_HOME set aside as ' + aside + '; delete felix-home.disabled to migrate again)');
+} else if (cmd === 'permanent') {
+  const { readLedger } = await import('../personas/human/storage/permanence.ts'); const l = readLedger(HOME);
+  for (const [id, p] of Object.entries(l.permanent)) console.log(id + '  [' + p.by + ': ' + p.reason + ']  ' + p.summary);
+  console.log(Object.keys(l.permanent).length + ' permanent, ' + Object.keys(l.removed).length + ' removed by an authorized action');
+} else if (cmd === 'pin' || cmd === 'unpin' || cmd === 'retract') {
+  // (authorized actions on his memory: the service must be stopped, since it keeps his memories in memory and rewrites the file)
+  const reason = process.argv.slice(4).join(' ') || 'authorized action';
+  if (!arg) { console.error('usage: ' + cmd + ' <memory id> [reason]'); process.exit(2); }
+  if (await serviceRunning()) { console.error('Stop the Pat Intelligence service first.'); process.exit(1); }
+  snapshot(HOME, 'pre-' + cmd);
+  const { MemoryStore } = await import('../personas/human/memory/store.ts'); const store = new MemoryStore(HOME);
+  const ok = cmd === 'pin' ? store.pin(arg, reason) : cmd === 'unpin' ? store.unpin(arg, reason) : store.retract(arg, reason);
+  store.flush(); console.log(ok ? cmd + ' ' + arg + ': done (' + reason + ')' : cmd + ' ' + arg + ': nothing to do (no such active memory, or already in that state)'); process.exit(ok ? 0 : 1);
 } else { console.error('unknown command: ' + cmd); process.exit(2); }

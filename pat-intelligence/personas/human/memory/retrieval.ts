@@ -81,7 +81,7 @@ export function recall(mems: Memory[], query: string, o: RecallOptions): Recalle
     s += m.importance * 0.12 + m.vividness * 0.05 + Math.min(0.05, m.recalls * 0.01);
     // mood congruence (only lifts what was already relevant)
     s += Math.max(0, o.moodValence * m.valence) * 0.08;
-    if ((m.kind === 'daily' || m.kind === 'conversation') && ageDays > 30) s *= 0.6; // (the little things fade)
+    if ((m.kind === 'daily' || m.kind === 'conversation') && ageDays > 30 && !m.permanent) s *= 0.6; // (the little things fade; permanent memories don't)
     return { m, score: s, why };
   }).filter((r) => r.score > 0.26).sort((a, b) => b.score - a.score); // (importance + vividness alone are ~0.16: one weak shared word isn't "relevant")
   // spreading activation: linked memories of the best few come along, a little weaker

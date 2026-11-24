@@ -35,7 +35,7 @@ function rig(mode: CoreMode, prep?: (store: MemoryStore, feelings: FeelingsStore
 /* ---------- D: recurrent vs feedforward, and the counterfactual ---------- */
 export function experimentD(): Result {
   const worried = (_s: MemoryStore, f: FeelingsStore): void => { f.save(impulse(f.state, { anxiety: 0.2 }, { now: NOW })); };
-  const withoutGoodNoemie = (s: MemoryStore, f: FeelingsStore): void => { worried(s, f); for (const m of s.view(null)) if (m.people.includes('noemie') && m.valence > 0) s.touch(m.id, { status: 'retracted' }); };
+  const withoutGoodNoemie = (s: MemoryStore, f: FeelingsStore): void => { worried(s, f); for (const m of s.view(null)) if (m.people.includes('noemie') && m.valence > 0) s.retract(m.id, 'experiment: Félix without his good Noémie memories'); /* (authorized removal: some are permanent) */ };
   const badInstead = (s: MemoryStore, f: FeelingsStore): void => { withoutGoodNoemie(s, f); s.add({ id: 'exp-bad-noemie', kind: 'relationship', summary: 'Noémie didn\'t answer me for two days in September and I felt stupid for texting her', lang: 'en', when: { start: '2026-09-14', precision: 'day' }, recordedAt: NOW.toISOString(), source: 'seed', provenance: 'seed', people: ['noemie'], places: [], tags: ['noemie'], importance: 0.5, feelings: { embarrassment: 0.2, sadness: 0.1 }, valence: -0.6, vividness: 0.7, links: [], status: 'active', scope: 'self', confidence: 1, recalls: 0 }); };
   const run = (mode: CoreMode, prep: typeof worried) => {
     const r = rig(mode, prep);

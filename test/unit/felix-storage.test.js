@@ -50,7 +50,7 @@ test('migrations: in order, once, snapshot first; old memories get honest proven
   const { snapshot, listSnapshots } = await import(path.join(S, 'backup.ts'));
   const { pat } = await legacyHome(); const home = resolveFelixHome(pat).dir;
   const ran = runMigrations(home, { snapshot: (r) => snapshot(home, r) });
-  assert.deepEqual(ran.map((x) => x.id), ['001-provenance', '002-life-state-versions', '003-confidence-by-provenance']);
+  assert.deepEqual(ran.map((x) => x.id), ['001-provenance', '002-life-state-versions', '003-confidence-by-provenance', '004-permanent-memories', '005-permanent-generated-stricter']);
   const prov = Object.fromEntries(fs.readFileSync(path.join(home, 'memories.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).map((m) => [m.id, m.provenance]));
   assert.deepEqual(prov, { a: 'seed', b: 'generated', c: 'reported', d: 'inferred', e: 'observed', f: 'dream' });
   assert.equal(listSnapshots(home).filter((s) => s.reason === 'pre-migration').length, 1);
@@ -170,4 +170,79 @@ test('state-change log (1.7): one structured row per meaningful change (memory, 
     const act = all.find((t) => t.change === 'activity'); assert.ok(act.from && act.to && act.entity === 'person:felix');
     assert.ok(life.db.transitions(10, { subsystem: 'mind' }).every((t) => t.subsystem === 'mind'));
   } finally { setTransitionSink(null); life.close(); }
+});
+
+test('permanent memories: classified by rule when added (milestones, relationships, formative, promises, very important); everyday ones stay ordinary', async () => {
+  const { permanentReason } = await import(path.join(S, 'permanence.ts'));
+  const m = (kind, importance, extra = {}) => ({ kind, importance, tags: [], summary: 'x', status: 'active', scope: 'self', source: 'life', ...extra });
+  assert.equal(permanentReason(m('daily', 0.15)), null, 'what he did on a Tuesday');
+  assert.equal(permanentReason(m('daily', 0.35)), null, 'a day gist');
+  assert.match(permanentReason(m('life-event', 0.6)).reason, /milestone/);
+  assert.match(permanentReason(m('relationship', 0.5)).reason, /relationship/);
+  assert.match(permanentReason(m('childhood', 0.7)).reason, /childhood/);
+  assert.match(permanentReason(m('emotional', 0.75)).reason, /shaped/);
+  assert.match(permanentReason(m('plan', 0.3, { tags: ['promise'] })).reason, /promise/);
+  assert.equal(permanentReason(m('daily', 0.8)).by, 'felix', 'what he holds very important himself');
+  assert.equal(permanentReason(m('life-event', 0.9, { status: 'superseded' })), null);
+  assert.equal(permanentReason(m('relationship', 0.6, { source: 'self', provenance: 'generated' })), null, 'a model-written "relationship moment" needs 0.8');
+  assert.ok(permanentReason(m('relationship', 0.85, { source: 'self', provenance: 'generated' })));
+  assert.ok(permanentReason(m('plan', 0.3, { source: 'self', provenance: 'generated', tags: ['promise'] })), 'a promise is a promise');
+});
+
+test('permanent memories are never faded (daily fading, consolidation, recall by age, any lowering of vividness), keep everything, survive a restart', async () => {
+  const { MemoryStore } = await import(path.join(H, 'memory', 'store.ts'));
+  const { Mind } = await import(path.join(H, 'life', 'mind.ts'));
+  const { recall } = await import(path.join(H, 'memory', 'retrieval.ts'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'felix-perm-')); const store = new MemoryStore(dir);
+  const mk = (id, importance, extra = {}) => ({ id, kind: 'daily', summary: 'Went to the Habs game with dad ' + id, when: { start: '2026-08-01T20:00:00Z', precision: 'time' }, recordedAt: '2026-08-01T20:00:00Z', source: 'life', provenance: 'observed', people: ['dad'], places: [], tags: [], importance, feelings: { happiness: 0.3 }, valence: 0.6, vividness: 0.7, links: [], status: 'active', scope: 'self', confidence: 1, recalls: 0, ...extra });
+  store.add(mk('big', 0.85)); store.add(mk('small', 0.2));
+  const big = store.get('big'); assert.ok(big.permanent && !store.get('small').permanent);
+  const snap = JSON.stringify({ when: big.when, provenance: big.provenance, confidence: big.confidence, people: big.people, feelings: big.feelings });
+  // the daily fading (as if many days passed) and any attempt to lower its vividness
+  const mind = new Mind(null); for (let d = 1; d <= 20; d++) { mind.s.lastDay = null; mind.newDay('2026-08-' + String(d + 1).padStart(2, '0'), new Date('2026-08-02T12:00:00Z'), store); }
+  store.touch('big', { vividness: 0.1 }); store.touch('big', { status: 'retracted', permanent: undefined });
+  assert.equal(store.get('big').vividness, 0.7, 'never faded'); assert.ok(store.get('small').vividness < 0.7, 'the ordinary one did fade');
+  assert.equal(store.get('big').status, 'active'); assert.ok(store.get('big').permanent, 'touch can\'t take permanence away');
+  assert.equal(JSON.stringify({ when: big.when, provenance: big.provenance, confidence: big.confidence, people: big.people, feelings: big.feelings }), snap, 'everything it had is kept');
+  // recall: an old ordinary memory is down-weighted, a permanent one isn't
+  const r = recall(store.view(null).filter((x) => ['big', 'small'].includes(x.id)), 'the habs game with dad', { now: new Date('2026-11-24T20:00:00Z'), moodValence: 0, k: 5 });
+  const sb = r.find((x) => x.m.id === 'big'), ss = r.find((x) => x.m.id === 'small'); assert.ok(sb && (!ss || sb.score > ss.score));
+  store.flush(); const again = new MemoryStore(dir); assert.ok(again.get('big').permanent, 'survives a restart');
+});
+
+test('permanent ≠ untouchable: a correction keeps the old version and stays permanent; authorized unpin and retract work and are recorded; a silent loss is caught', async () => {
+  const { MemoryStore } = await import(path.join(H, 'memory', 'store.ts'));
+  const { readLedger } = await import(path.join(S, 'permanence.ts'));
+  const { resolveFelixHome } = await import(path.join(S, 'home.ts'));
+  const { runMigrations } = await import(path.join(S, 'schema.ts'));
+  const { snapshot, restore } = await import(path.join(S, 'backup.ts'));
+  const { checkIntegrity } = await import(path.join(S, 'integrity.ts'));
+  const { pat } = await legacyHome(); const home = resolveFelixHome(pat).dir; runMigrations(home, { snapshot: (x) => snapshot(home, x) });
+  const store = new MemoryStore(home);
+  const mk = (id, extra = {}) => ({ id, kind: 'life-event', summary: 'Got into Computer Science at Dawson ' + id, when: { start: '2024-03-01', precision: 'day' }, recordedAt: '2024-03-01T00:00:00Z', source: 'life', provenance: 'observed', people: [], places: [], tags: [], importance: 0.7, feelings: {}, valence: 0.6, vividness: 0.7, links: [], status: 'active', scope: 'self', confidence: 0.9, recalls: 0, ...extra });
+  store.add(mk('m1')); assert.ok(store.get('m1').permanent);
+  const fixed = store.supersede('m1', mk('m1b', { summary: 'Got into Computer Science at Dawson (in April, not March)' }));
+  assert.equal(store.get('m1').status, 'superseded', 'the old version stays on disk'); assert.ok(fixed.permanent, 'the corrected version is permanent');
+  assert.ok(readLedger(home).permanent.m1b);
+  store.add(mk('m2')); assert.equal(store.unpin('m2', 'not that important after all'), true); assert.ok(!store.get('m2').permanent); assert.equal(readLedger(home).removed.m2.what, 'unpinned');
+  store.add(mk('m3')); assert.equal(store.retract('m3', 'it never happened (authorized)'), true); assert.equal(readLedger(home).removed.m3.what, 'retracted');
+  store.flush(); assert.equal(checkIntegrity(home).ok, true, checkIntegrity(home).problems.join('; '));
+  // survives a snapshot and restore
+  const s = snapshot(home, 'manual'); restore(home, s.id); assert.ok(new MemoryStore(home).get('m1b').permanent);
+  // a permanent memory that disappears without an authorized action: reported
+  const file = path.join(home, 'memories.jsonl'); fs.writeFileSync(file, fs.readFileSync(file, 'utf8').split('\n').filter((l) => !l.includes('"m1b"')).join('\n'));
+  assert.match(checkIntegrity(home).problems.join(' '), /permanent memories are missing/);
+});
+
+test('migration 004: existing memories that are part of who he is become permanent (seeds included); ordinary ones stay ordinary', async () => {
+  const { resolveFelixHome } = await import(path.join(S, 'home.ts'));
+  const { runMigrations } = await import(path.join(S, 'schema.ts'));
+  const { readLedger } = await import(path.join(S, 'permanence.ts'));
+  const { pat, legacy } = await legacyHome();
+  fs.appendFileSync(path.join(legacy, 'memories.jsonl'), JSON.stringify({ id: 'grandpa', kind: 'childhood', summary: 'Grand-papa Réal taught me to fish at Jonquière', when: { start: '2015', precision: 'year' }, recordedAt: '2026-11-01T00:00:00Z', source: 'seed', people: [], places: [], tags: [], importance: 0.8, feelings: {}, valence: 0.7, vividness: 0.6, links: [], status: 'active', scope: 'self', confidence: 1, recalls: 0 }) + '\n');
+  const home = resolveFelixHome(pat).dir; const ran = runMigrations(home, {});
+  assert.ok(ran.some((r) => r.id === '004-permanent-memories' && r.changed === 1));
+  const mems = fs.readFileSync(path.join(home, 'memories.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.ok(mems.find((m) => m.id === 'grandpa').permanent); assert.ok(mems.filter((m) => m.id !== 'grandpa').every((m) => !m.permanent), 'the everyday ones stay ordinary');
+  assert.ok(readLedger(home).permanent.grandpa);
 });
