@@ -12,7 +12,11 @@ const QC = /\b(chu|tsé|tsé|faque|pantoute|astheure|icitte|tantôt|à soir|à m
 const OTHER = /\b(hola|gracias|qué|porque|estoy|tengo|bueno|danke|bitte|ich bin|nicht|obrigado|você|ciao|grazie|dzięki|cześć)\b/i;
 
 export function langOf(text: string, previous: Lang | null, fallback: Lang = 'en'): Lang {
-  const t = String(text || '').replace(NAMES, ' ').trim(); const words = t.split(/\s+/).filter(Boolean).length;
+  // (team and place names say nothing about the language: the "ça" in Barça isn't French)
+  const t = String(text || '').replace(NAMES, ' ').replace(/(?<!\p{L})(?:bar[çc]a|montr[ée]al|qu[ée]bec|verdun|dawson|uqam)(?!\p{L})/giu, ' ').trim(); const words = t.split(/\s+/).filter(Boolean).length;
+  // (Félix plan batch 3: the little words decide first — "my boss is such a niaiseux" is English with a Québec word in it;
+  // a Québec word decides only when they don't)
+  const m = words >= 3 ? mainLanguage(t) : null; if (m) return m;
   if (QC.test(t)) return 'fr';
   if (OTHER.test(t) && !/\b(the|you|je|tu|le|la)\b/i.test(t)) return previous || fallback;
   if (words <= 2 && previous) return previous; // ("lol", "ok", "nice": same language as before)

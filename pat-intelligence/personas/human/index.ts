@@ -18,6 +18,8 @@
     10. reflection       after the reply: what became part of his life is written to his memory, his feelings saved */
 import { SECRETS, PEOPLE, INTERESTS } from './identity/profile.ts';
 import { toYou } from './nexus/ai-engine/v2/persona.ts';
+import { conversationNotes, ABOUT_THEM } from './conversation/track.ts';
+import { factProblems } from './conversation/facts.ts';
 import { dice } from './cognition/core/dice.ts';
 import { resolveFelixHome } from './storage/home.ts';
 import { runMigrations } from './storage/schema.ts';
@@ -302,7 +304,7 @@ export class HumanPersona {
        gates, search, sports, maths…, with Félix's identity in it), given everything above as his notes */
     let frame = frameOf(st);
     if (revealed) frame = { ...frame, words: Math.max(frame.words, 22) }; // (he's processing something huge: he gets a couple of real sentences)
-    const notes = EVAL && EVAL_VARIANT === 'nonotes' ? [] : await this.notesFor(T, st, frame, recalled, aboutThem, rel, ap.tags, revealed, !revealed && !serious); // (eval variant: without his notes)
+    const notes = EVAL && EVAL_VARIANT === 'nonotes' ? [] : await this.notesFor(T, st, frame, recalled, aboutThem, rel, ap.tags, revealed, !revealed && !serious, msgs.filter((m) => m !== last).slice(-6).map((m) => ({ role: m.role, content: String(m.content || '') }))); // (eval variant: without his notes)
     const history = this.history(msgs, last);
     const mine = msgs.filter((m) => m.role === 'assistant').map((m) => String(m.content));
     await loading; await chat.ensure(); chat.hold();
@@ -360,6 +362,10 @@ export class HumanPersona {
         if (!T.privileged && this.life.mind.leaked(t, text, who || 'anon', rel.trust).length) out.push(T.lang === 'fr' ? 'tu viens de dire à cette personne quelque chose que tu gardes pour toi (tu la connais pas assez) : esquive, une blague ou « bof, pas grand-chose à dire », sans inventer d\'histoire' : 'you just told them something you keep private (you don\'t know them that well): dodge it, a joke or "eh, nothing to report", no made-up story');
         if (T.lang === 'en' && FR_SACRE.test(t) && !FR_SACRE.test(text)) out.push('it had a French sacre in an English message (in English you swear in English, or not at all)');
         { const m = /(?<!\p{L})(?:u|you) mean (\p{L}+)/iu.exec(t); const bare = (w: string): string => w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); if (m && m[1].toLowerCase() !== bare(m[1]) && bare(text).split(/[^a-z]+/).includes(bare(m[1]))) out.push('it corrected how they spelled a name: don\'t, just answer'); }
+        if (!revealed) out.push(...factProblems(t, text, T.lang)); // (Félix plan 2.5: what contradicts his life)
+        // (batch 3) a question about THEIR life he can't know, answered anyway ("what's my sister's name?" → "Elaine")
+        if (ABOUT_THEM.test(text) && !aboutThem.length && !/don'?t know|dunno|no idea|idk|never told|didn'?t tell|tell me|sais pas|aucune idée|jsp|jamais dit|pas dit|dis-moi|me dis|guess\?|devine\?/i.test(t)) out.push(T.lang === 'fr' ? 'tu as répondu à quelque chose sur leur vie que tu peux pas savoir : dis que tu le sais pas' : 'you answered something about their life you can\'t know: say you don\'t know');
+        if (!listAsked && t.trim().split(/\s+/).length > 70) out.push(T.lang === 'fr' ? 'elle était trop longue pour un texto : quelques lignes au plus' : 'it was too long for a text: a few lines at most');
         const bad = unknownWords(t); if (bad.length && t.split(/\s+/).length <= 80) out.push((T.lang === 'fr' ? 'un mot qui existe pas : « ' : 'a word that doesn\'t exist: "') + bad.join(T.lang === 'fr' ? ' », « ' : '", "') + (T.lang === 'fr' ? ' »' : '"'));
         return out;
       };
@@ -373,6 +379,11 @@ export class HumanPersona {
         if (!fixed.trim() || leaks(fixed)) fixed = T.lang === 'fr' ? 'attends, j\'ai perdu le fil 😭 tu disais quoi?' : 'wait I lost my train of thought 😭 what were you saying?';
       }
       fixed = dropStage(fixed); // (a narrated action that survived the rewrite)
+      // (Félix plan batch 3) two guarantees that can't depend on the model following a note:
+      // a secret still given away to someone he doesn't confide in is replaced by a deflection
+      if (!T.privileged && this.life.mind.leaked(fixed, text, who || 'anon', rel.trust).length) fixed = T.lang === 'fr' ? 'haha je te dis pas ça 😭' : 'lol not getting into that rn 😭';
+      // someone who might hurt themselves always gets the help line, in his words
+      if (ap.tags.includes('crisis') && !/988|1[ -]?866|911/.test(fixed)) fixed = fixed.replace(/[\s.]*$/, '') + (T.lang === 'fr' ? '. Si ça va vraiment pas, appelle ou texte le 988 (ou le 1 866 APPELLE). Chu là.' : '. If it\'s really bad, please call or text 988. I\'m here.');
       if (T.lang === 'fr') fixed = quebecize(fixed);
       fixed = capEmoji(fixed, 2);
       emit({ type: 'replace', text: fixed });
@@ -417,100 +428,112 @@ export class HumanPersona {
   }
 
   /* the notes for this message; `brief` (chat): only what a quick text needs, so it's read in a moment */
-  private async notesFor(T: Turn, st: EmotionalState, frame: ReturnType<typeof frameOf>, recalled: Recalled[], aboutThem: Memory[], rel: Relationship, tags: string[], revealed: boolean, brief: boolean): Promise<string[]> {
-    const n: string[] = []; const L = local(T.now); const fr = T.lang === 'fr';
+  private async notesFor(T: Turn, st: EmotionalState, frame: ReturnType<typeof frameOf>, recalled: Recalled[], aboutThem: Memory[], rel: Relationship, tags: string[], revealed: boolean, brief: boolean, recent: Array<{ role: string; content: string }> = []): Promise<string[]> {
+    const n: Array<[number, string]> = []; const put = (p: number, ...xs: string[]): void => { for (const x of xs) if (x) n.push([p, x]); }; const L = local(T.now); const fr = T.lang === 'fr';
     const lifeNow = this.life.now(T.now); const act = lifeNow ? { doing: (fr ? lifeNow.doingFr : lifeNow.doing) + (lifeNow.place.startsWith('home') || fr ? '' : ' (' + lifeNow.place + ')') } : activityAt(T.now);
     // (the date and time, and his identity facts, are added by Nexus's engine itself: only what's his alone here)
     // his real situation (Project LIFE): on his way, in class, at work, worn out — it shows in HOW he texts, he doesn't announce it every time
     const sit = this.life.situation(T.now);
     if (fr) {
-      if (sit && sit.travelling) n.push('En ce moment, t\'es en chemin ' + (sit.travelling === 'home' ? 'vers chez vous' : 'vers ' + sit.travelling) + ' (à pied ou dans le métro, cell dans les mains).');
-      else if (sit && sit.busy === 'class') n.push('En ce moment, t\'es ' + act.doing + ' (le prof parle), faque tes réponses sont courtes. Que t\'es en cours peut paraître si ça adonne, pas à chaque message.');
-      else if (sit && sit.busy === 'work') n.push('En ce moment, t\'es ' + act.doing + ' (des clients autour), faque tes réponses sont courtes pis tu pourrais devoir y aller.');
-      else if (sit && sit.busy === 'asleep') n.push('Tu dormais : son message t\'a réveillé (endormi, court).');
-      else n.push('En ce moment, t\'es ' + act.doing + '.' + (L.h >= 1 && L.h < 7 ? ' C\'est le milieu de la nuit.' : ''));
+      if (sit && sit.travelling) put(2, 'En ce moment, t\'es en chemin ' + (sit.travelling === 'home' ? 'vers chez vous' : 'vers ' + sit.travelling) + ' (à pied ou dans le métro, cell dans les mains).');
+      else if (sit && sit.busy === 'class') put(2, 'En ce moment, t\'es ' + act.doing + ' (le prof parle), faque tes réponses sont courtes. Que t\'es en cours peut paraître si ça adonne, pas à chaque message.');
+      else if (sit && sit.busy === 'work') put(2, 'En ce moment, t\'es ' + act.doing + ' (des clients autour), faque tes réponses sont courtes pis tu pourrais devoir y aller.');
+      else if (sit && sit.busy === 'asleep') put(2, 'Tu dormais : son message t\'a réveillé (endormi, court).');
+      else put(2, 'En ce moment, t\'es ' + act.doing + '.' + (L.h >= 1 && L.h < 7 ? ' C\'est le milieu de la nuit.' : ''));
     }
-    else if (sit && sit.travelling) n.push('Right now you\'re on your way ' + (sit.travelling === 'home' ? 'home' : 'to ' + sit.travelling) + ' (walking or on the metro, phone in hand).');
-    else if (sit && sit.busy === 'class') n.push('Right now you\'re ' + act.doing + ' (the teacher is talking), so your replies are short. Being in class can come up if it fits, not in every message.');
-    else if (sit && sit.busy === 'work') n.push('Right now you\'re ' + act.doing + ' (customers around), so your replies are short and you might have to go.');
-    else if (sit && sit.busy === 'asleep') n.push('You were asleep: their message woke you up (groggy, short).');
-    else n.push('Right now you\'re ' + act.doing + '.' + (L.h >= 1 && L.h < 7 ? ' It\'s the middle of the night.' : ''));
+    else if (sit && sit.travelling) put(2, 'Right now you\'re on your way ' + (sit.travelling === 'home' ? 'home' : 'to ' + sit.travelling) + ' (walking or on the metro, phone in hand).');
+    else if (sit && sit.busy === 'class') put(2, 'Right now you\'re ' + act.doing + ' (the teacher is talking), so your replies are short. Being in class can come up if it fits, not in every message.');
+    else if (sit && sit.busy === 'work') put(2, 'Right now you\'re ' + act.doing + ' (customers around), so your replies are short and you might have to go.');
+    else if (sit && sit.busy === 'asleep') put(2, 'You were asleep: their message woke you up (groggy, short).');
+    else put(2, 'Right now you\'re ' + act.doing + '.' + (L.h >= 1 && L.h < 7 ? ' It\'s the middle of the night.' : ''));
     if (sit) {
       const body: string[] = [];
       if (sit.needs.energy < 0.3) body.push(fr ? 'tu es brûlé (fatigué)' : 'you\'re running on empty (tired)');
       if (sit.needs.hunger < 0.25) body.push(fr ? 'tu meurs de faim' : 'you\'re starving');
-      if (body.length) n.push((fr ? 'Ton corps : ' : 'Your body: ') + body.join(', ') + (fr ? ' — ça paraît dans ta façon d\'écrire, tu ne l\'annonces pas.' : ' — it shows in how you text, you don\'t announce it.'));
+      if (body.length) put(3, (fr ? 'Ton corps : ' : 'Your body: ') + body.join(', ') + (fr ? ' — ça paraît dans ta façon d\'écrire, tu ne l\'annonces pas.' : ' — it shows in how you text, you don\'t announce it.'));
       // something that really happened earlier today: offered once per person, on a light message (not as a script)
       const light = /^\s*(?:hi+|hey+|yo+|sup|wsg|allo|salut|hello|what'?s up|wassup|what'?s new|wyd|hru|how are (?:you|u)|how'?s (?:it going|your day)|quoi de neuf|ça va|ca va|comment ça va|tu fais quoi|quessé tu fais)\b/i.test(T.text);
       const key = T.who || 'anon'; const seen = new Set<number>(this.cstate.s.mentioned[key] || []);
       const fresh = sit.earlier.filter((e) => !seen.has(e.id));
-      if (light && fresh.length) { const e = fresh[fresh.length - 1]; seen.add(e.id); if (!T.privileged) { this.cstate.s.mentioned[key] = [...seen]; this.cstate.save(); } n.push((fr ? 'Plus tôt aujourd\'hui (vrai) : ' : 'Earlier today (real): ') + e.text + (fr ? ' — tu peux en parler si ça adonne, une fois.' : ' — you can bring it up if it fits, once.')); }
+      if (light && fresh.length) { const e = fresh[fresh.length - 1]; seen.add(e.id); if (!T.privileged) { this.cstate.s.mentioned[key] = [...seen]; this.cstate.save(); } put(3, (fr ? 'Plus tôt aujourd\'hui (vrai) : ' : 'Earlier today (real): ') + e.text + (fr ? ' — tu peux en parler si ça adonne, une fois.' : ' — you can bring it up if it fits, once.')); }
       // a moment ago (his life's small actions): colour, not a script
-      if (sit.beat && !sit.busy && (light || /(?<!\p{L})(wyd|what(?:'?re| are) (?:you|u) (?:doing|up to)|what(?:'?s| is) up|tu fais quoi|quessé tu fais|t'es où|where are (?:you|u))(?!\p{L})/iu.test(T.text))) n.push((fr ? 'Il y a deux minutes : ' : 'Just now: ') + sit.beat.charAt(0).toLowerCase() + sit.beat.slice(1) + '.');
+      if (sit.beat && !sit.busy && (light || /(?<!\p{L})(wyd|what(?:'?re| are) (?:you|u) (?:doing|up to)|what(?:'?s| is) up|tu fais quoi|quessé tu fais|t'es où|where are (?:you|u))(?!\p{L})/iu.test(T.text))) put(3, (fr ? 'Il y a deux minutes : ' : 'Just now: ') + sit.beat.charAt(0).toLowerCase() + sit.beat.slice(1) + '.');
       // Noémie: on his mind a lot lately — she can come up, once a day per person, when the talk is light or personal
       const dayKey = key + ':' + L.date;
       // (4.5: where she is in his story — before her show, after it — and how much she's on his mind decide it, the same way each time)
       const mind = this.life.mind; const fresh2 = !this.cstate.s.noemieDay.includes(dayKey);
       const openNoemie = mind.opensUp('noemie_crush', T.who || 'anon', rel.trust); const crushTalk = SECRETS[0].keys.test(T.text);
-      if (/no[ée]mie/i.test(T.text)) n.push(mind.noemie(T.now, T.lang, openNoemie));
+      if (/no[ée]mie/i.test(T.text)) put(1, mind.noemie(T.now, T.lang, openNoemie));
       else if (fresh2 && (openNoemie || !crushTalk) && /\b(weekend|fin de semaine|plans?|wyd|what'?s new|quoi de neuf|bored|tanné|music|musique|show|concert|girl|fille|crush|love|amour|feel|sens|how are you|ça va|mood|tonight|ce soir|lately|dernièrement|saturday|samedi)\b/i.test(T.text) && dice(dayKey + ':' + T.text.length) < mind.noemieWeight(T.now)) {
         if (!T.privileged) { this.cstate.s.noemieDay.push(dayKey); this.cstate.save(); }
-        n.push(mind.noemie(T.now, T.lang, openNoemie) + (fr ? ' Elle peut sortir dans la conversation si ça adonne (pas forcé).' : ' She can come up if it fits (don\'t force it).'));
+        put(3, mind.noemie(T.now, T.lang, openNoemie) + (fr ? ' Elle peut sortir dans la conversation si ça adonne (pas forcé).' : ' She can come up if it fits (don\'t force it).'));
       }
       // his mind (life/mind.ts): what he's putting off, his training, what he's chewing on — only what fits their message
-      n.push(...mind.notes(T.text, T.now, T.lang, light));
+      put(2, ...mind.notes(T.text, T.now, T.lang, light));
       // (Phase 8) something he's still reading and isn't sure about (his core), when they bring it up
       { const r = Object.values(this.life.core.s.readings).filter((x) => x.confidence < 0.6 && T.now.getTime() - Date.parse(x.at) < 864e5).sort((a, b) => b.at.localeCompare(a.at)).find((x) => (x.topic === 'noemie' && /no[ée]mie/i.test(T.text)) || (x.topic === 'friends' && /(?<!\p{L})(jay|amira)(?!\p{L})/iu.test(T.text)));
-        if (r) n.push(fr ? 'Quelque chose que tu sais pas trop comment prendre (pas sûr) : ' + (r.topic === 'noemie' ? 'un message de Noémie' : 'quelque chose avec tes chums') + ' — ' + (r.valence < -0.2 ? 'tu le prends plutôt mal' : r.valence > 0.2 ? 'tu le prends plutôt bien' : 'tu sais pas quoi en penser') + '.' : 'Something you\'re not sure how to take: ' + r.about + ' — ' + (r.valence < -0.2 ? 'you\'re taking it a bit badly' : r.valence > 0.2 ? 'you\'re taking it okay' : 'you don\'t know what to make of it') + '.'); }
+        if (r) put(2, fr ? 'Quelque chose que tu sais pas trop comment prendre (pas sûr) : ' + (r.topic === 'noemie' ? 'un message de Noémie' : 'quelque chose avec tes chums') + ' — ' + (r.valence < -0.2 ? 'tu le prends plutôt mal' : r.valence > 0.2 ? 'tu le prends plutôt bien' : 'tu sais pas quoi en penser') + '.' : 'Something you\'re not sure how to take: ' + r.about + ' — ' + (r.valence < -0.2 ? 'you\'re taking it a bit badly' : r.valence > 0.2 ? 'you\'re taking it okay' : 'you don\'t know what to make of it') + '.'); }
       // how he sees himself (his self-model: his belief, which can be off — unless he's noticed lately)
       const selfTopic = /(?<!\p{L})(gym|work ?out|training|entraîn\w*|muscl\w*)(?!\p{L})/iu.test(T.text) ? 'training' : /(?<!\p{L})(homework|devoirs?|assignments?|school|école|studying|étudier)(?!\p{L})/iu.test(T.text) ? 'school' : /(?<!\p{L})(sleep|slept|dormi|dormir|tired|fatigué|brûlé)(?!\p{L})/iu.test(T.text) ? 'sleep' : /(?<!\p{L})(phone|cell|screen ?time|tiktok|reels)(?!\p{L})/iu.test(T.text) ? 'phone' : null;
-      if (selfTopic) n.push(this.life.self.note(selfTopic, T.lang, T.now));
+      if (selfTopic) put(2, this.life.self.note(selfTopic, T.lang, T.now));
       // his secrets: what he keeps to himself with this person (trust), what he already told them
-      n.push(...mind.disclosure(T.text, T.who || 'anon', rel.trust, T.lang));
-      if (sit.plansToday.length && /\b(plans?|tonight|later|after|ce soir|tantôt|plus tard|après|wyd|doing|faire|fais)\b/i.test(T.text)) n.push((fr ? 'Tes plans aujourd\'hui (tu l\'as dit à du monde) : ' : 'Your plans today (you told people): ') + sit.plansToday.join('; ') + '.');
-      if (/\b(school|class|project|exam|exams|finals|final|study|studying|dawson|internship|stage|école|cours|projet|examens?|étudier)\b/i.test(T.text)) n.push((fr ? 'Tes objectifs : ' : 'Your goals: ') + this.life.state.goals.filter((g) => g.progress < 1).map((g) => g.text + (g.due ? ' (by ' + g.due + ')' : '') + ' — ' + (g.progress < 0.3 ? 'barely started' : g.progress < 0.7 ? 'halfway' : 'almost there')).join('; ') + '.');
+      put(1, ...mind.disclosure(T.text, T.who || 'anon', rel.trust, T.lang));
+      if (sit.plansToday.length && /\b(plans?|tonight|later|after|ce soir|tantôt|plus tard|après|wyd|doing|faire|fais)\b/i.test(T.text)) put(2, (fr ? 'Tes plans aujourd\'hui (tu l\'as dit à du monde) : ' : 'Your plans today (you told people): ') + sit.plansToday.join('; ') + '.');
+      if (/\b(school|class|project|exam|exams|finals|final|study|studying|dawson|internship|stage|école|cours|projet|examens?|étudier)\b/i.test(T.text)) put(2, (fr ? 'Tes objectifs : ' : 'Your goals: ') + this.life.state.goals.filter((g) => g.progress < 1).map((g) => g.text + (g.due ? ' (by ' + g.due + ')' : '') + ' — ' + (g.progress < 0.3 ? 'barely started' : g.progress < 0.7 ? 'halfway' : 'almost there')).join('; ') + '.');
     }
     // his day as it really went (Project LIFE logs everything): when they ask about today or yesterday, he remembers it
     if (lifeNow && /\b(today|tonight|this morning|this afternoon|so far|yesterday|last night|aujourd'hui|ce matin|à matin|cet après-midi|hier|hier soir|how was|how'?s your day|ta journée|your day|wyd|what did you do|t'as fait quoi|qu'est-ce que t'as fait|what have you been up to)\b/i.test(T.text)) {
       const y = /\b(yesterday|last night|hier)\b/i.test(T.text);
       const log = this.life.dayLog(T.now, y ? -1 : 0);
-      if (log.length) n.push((fr ? (y ? 'TA JOURNÉE D\'HIER' : 'TA JOURNÉE JUSQU\'ICI') : (y ? 'YOUR DAY YESTERDAY' : 'YOUR DAY SO FAR')) + ' (what really happened — use it, don\'t invent other things): ' + log.join('; ') + '.');
+      if (log.length) put(1, (fr ? (y ? 'TA JOURNÉE D\'HIER' : 'TA JOURNÉE JUSQU\'ICI') : (y ? 'YOUR DAY YESTERDAY' : 'YOUR DAY SO FAR')) + ' (what really happened — use it, don\'t invent other things): ' + log.join('; ') + '.');
     }
     // an invitation ("wanna play tonight?", "ça te tente?"): a clear answer, like a friend — in, not in, or another time (his call, given his day)
     if (/\b(wanna|want to|u down|you down|down to|tryna|let'?s|you in|u in|are you free|r u free|ça te tente|ca te tente|on va|tu veux|t'es down|veux-tu)\b/i.test(T.text) || /^\s*(bet|deal|it'?s a plan|see (?:u|you) (?:at|then)|ok (?:at|for) \d|parfait|deal)\b/i.test(T.text))
-      n.push(fr ? 'On t\'invite (ou on confirme un plan) : réponds clairement — t\'embarques, t\'embarques pas, ou une autre fois — selon ta journée, comme un chum. Si tu dis oui, dis l\'heure ou le moment.' : 'They\'re inviting you (or confirming a plan): answer clearly — you\'re in, you\'re not, or another time — your call given your day, like a friend. If you\'re in, say when.');
+      put(1, fr ? 'On t\'invite (ou on confirme un plan) : réponds clairement — t\'embarques, t\'embarques pas, ou une autre fois — selon ta journée, comme un chum. Si tu dis oui, dis l\'heure ou le moment.' : 'They\'re inviting you (or confirming a plan): answer clearly — you\'re in, you\'re not, or another time — your call given your day, like a friend. If you\'re in, say when.');
     // a question about his day (tomorrow, tonight, the weekend): that day's real schedule
     // a direct question to him: he answers it (with something specific: his own taste, his life), not "oh cool"
     const asked = /\?\s*$/.test(T.text.trim()) || /^(?:\s*(?:ok|okay|cool|nice|and|so|lol|ok cool|ouin|pis|ok pis)[,!. ]+)?(?:what|which|who|where|when|why|how|do (?:you|u)|did (?:you|u)|are (?:you|u)|have (?:you|u)|would (?:you|u)|quel(?:le)?s?|qui|où|quand|pourquoi|comment|c'est quoi|t'as-tu|tu (?:aimes|préfères))(?!\p{L})/iu.test(T.text);
     const prefQ = /(?<!\p{L})(fav(?:ou?rite)?|prefer|what kind|which one|what flavou?r|what type|what(?:'?s| is) your|quel(?:le)?|préféré\w*|ta sorte|t'aimes quoi)(?!\p{L})/iu.test(T.text);
-    if (asked) n.push(fr ? 'On te pose une question : réponds directement à CETTE question, dans le fil de la conversation' + (prefQ ? ', avec ton vrai goût' : '') + '.' : 'They asked you something: answer THAT question directly, following the conversation' + (prefQ ? ', with your actual taste' : '') + '.');
+    if (asked) put(1, fr ? 'On te pose une question : réponds directement à CETTE question, dans le fil de la conversation' + (prefQ ? ', avec ton vrai goût' : '') + '.' : 'They asked you something: answer THAT question directly, following the conversation' + (prefQ ? ', with your actual taste' : '') + '.');
     // his own tastes on what they're asking about (the details that match, from his interests)
     for (const it of prefQ || /(?<!\p{L})(like|love|hate|aimes?|haïs)(?!\p{L})/iu.test(T.text) ? INTERESTS : []) {
       const hit = it.keys.filter((k) => new RegExp('(?<!\\p{L})' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?!\\p{L})', 'iu').test(T.text)); if (!hit.length) continue;
       const ds = it.details.filter((d) => hit.some((k) => d.toLowerCase().includes(k.toLowerCase()))); const use = (ds.length ? ds : it.details.slice(0, 2)).slice(0, 2);
-      n.push((fr ? 'Tes goûts (' : 'Your taste (') + it.name + '): ' + toYou(use.join('; ')) + '.'); break;
+      put(1, (fr ? 'Tes goûts (' : 'Your taste (') + it.name + '): ' + toYou(use.join('; ')) + '.'); break;
     }
     const dayQ = /\b(tmrw|tmr|tomorrow|demain|today|tonight|after school|later|aujourd'hui|ce soir|à soir|après l'école|après les cours|tantôt|this weekend|weekend|fin de semaine|saturday|samedi|sunday|dimanche|monday|lundi|friday|vendredi)\b/i.exec(T.text);
     if (dayQ && /\b(work|working|shift|job|school|class|classes|cours|école|travaill\w*|job|plans?|doing|do|faire|fais|busy|free|libre|occupé|up to)\b/i.test(T.text)) {
       const w = dayQ[1].toLowerCase(); const wdNow = new Date(L.date + 'T12:00:00Z').getUTCDay(); const named = ['sunday|dimanche', 'monday|lundi', '', '', '', 'friday|vendredi', 'saturday|samedi|weekend|fin de semaine'].findIndex((x) => x && new RegExp('^(?:' + x + ')').test(w)); const off = /tmrw|tmr|tomorrow|demain/.test(w) ? 1 : named >= 0 ? (named - wdNow + 7) % 7 : 0; const day = addDays(L.date, off);
-      n.push((fr ? 'Ton horaire ' : 'Your schedule ') + (off === 1 ? (fr ? 'demain' : 'tomorrow') : off > 1 ? (fr ? 'le ' : 'on ') + day : (fr ? 'aujourd\'hui' : 'today')) + ' : ' + scheduleOf(day, fr ? 'fr' : 'en') + '.');
+      put(1, (fr ? 'Ton horaire ' : 'Your schedule ') + (off === 1 ? (fr ? 'demain' : 'tomorrow') : off > 1 ? (fr ? 'le ' : 'on ') + day : (fr ? 'aujourd\'hui' : 'today')) + ' : ' + scheduleOf(day, fr ? 'fr' : 'en') + '.');
     }
     if (Date.now() - this.weatherAt > 30 * 60000) { this.weatherAt = Date.now(); weather('Montréal').then((w) => { if (w) { this.weatherNote = weatherLine(w); this.weatherNow = w; } }).catch(() => {}); }
-    if (this.weatherNote && /\b(weather|météo|cold|froid|frette|snow|neige|rain|pluie|outside|dehors|hot|chaud)\b/i.test(T.text)) n.push(this.weatherNote);
+    if (this.weatherNote && /\b(weather|météo|cold|froid|frette|snow|neige|rain|pluie|outside|dehors|hot|chaud)\b/i.test(T.text)) put(2, this.weatherNote);
     const sporty = SPORTS_TALK.test(T.text);
     const hide = (c: string): boolean => (!sporty && /barça|habs|canadiens|match|game/i.test(c)) || /weather|snow|cold|grey/i.test(c);
     // (the short form always: the long one with every cause was ~300 tokens read again on each message, and the model quoted it)
-    n.push('YOUR INNER STATE: ' + briefVoice(st, frame, T.now, hide) + (revealed ? (fr ? ' (à cause de ce que PatOS t\'a dit sur ce que tu es)' : ' (because of what PatOS told you about what you are)') : ''));
-    n.push((T.name ? 'You\'re texting with ' + T.name + '. ' : 'You\'re texting with someone. ') + this.relNote(rel, T.now));
-    if (aboutThem.length) n.push('WHAT YOU KNOW ABOUT ' + (T.name || 'THEM').toUpperCase() + ' (they told you): ' + aboutThem.map((m) => m.summary + ' (' + describeWhen(m.when, T.now) + ')').join('; ') + '.');
+    put(2, 'YOUR INNER STATE: ' + briefVoice(st, frame, T.now, hide) + (revealed ? (fr ? ' (à cause de ce que PatOS t\'a dit sur ce que tu es)' : ' (because of what PatOS told you about what you are)') : ''));
+    put(2, (T.name ? 'You\'re texting with ' + T.name + '. ' : 'You\'re texting with someone. ') + this.relNote(rel, T.now));
+    if (aboutThem.length) put(2, 'WHAT YOU KNOW ABOUT ' + (T.name || 'THEM').toUpperCase() + ' (they told you): ' + aboutThem.map((m) => m.summary + ' (' + describeWhen(m.when, T.now) + ')').join('; ') + '.');
     const aboutHim = /\b(you|your|u|ur|yourself|tu|toi|ton|ta|tes|t'as|t'es|t'étais|t'aimes)\b/i.test(T.text) || SPORTS_TALK.test(T.text) || /\b(how\s+was|how'?s|yesterday|today|tonight|this\s+weekend|last\s+night|hier|aujourd'hui|ce\s+soir|fin\s+de\s+semaine|hier\s+soir)\b/i.test(T.text); // ("how was yesterday?" is about him too)
     const self = recalled.filter((r) => r.m.scope === 'self' && aboutHim && (!brief || r.score > 0.45)).slice(0, brief || revealed ? 2 : 4);
-    if (self.length) n.push('WHAT YOU REMEMBER (your own life, true for you; use it if it fits, don\'t force it):\n' + self.map((r) => '- ' + describeWhen(r.m.when, T.now, 'en') + ': ' + r.m.summary + (r.m.source === 'life' && !r.m.permanent && r.m.vividness < 0.4 ? ' (fuzzy: you remember it happened, not the details)' : '') + (r.m.detail && r.score > 0.7 ? ' — ' + r.m.detail.slice(0, 160) : '') + this.feelTag(r.m) + (revealed && r.m.source === 'seed' ? ' (' + REVISIT[fr ? 'fr' : 'en'] + ')' : '')).join('\n'));
-    const dom = brief ? null : competenceFor(T.text); if (dom) n.push('This touches ' + dom.label + ': ' + (dom.competence >= 0.7 ? 'you know this stuff (' + dom.how + ').' : dom.competence >= 0.45 ? 'you know some of it (' + dom.how + ').' : 'not your thing (' + dom.how + '): be honest about it, or look it up.'));
-    if (fr) { const qc = understand(T.text, 5); if (qc.length) n.push('Expressions dans son message : ' + qc.map((e) => '« ' + e.w + ' » = ' + e.fr).join('; ') + '.'); }
-    const corrections = this.pendingCorrections(T); if (corrections.length) n.push('CORRECT YOURSELF if it comes up: ' + corrections.join(' '));
-    if (T.session && T.session.truths.length) n.push(authorityNote(T.session.truths, revealed, T.lang));
-    return n;
+    if (self.length) put(2, 'WHAT YOU REMEMBER (your own life, true for you; use it if it fits, don\'t force it):\n' + self.map((r) => '- ' + describeWhen(r.m.when, T.now, 'en') + ': ' + r.m.summary + (r.m.provenance === 'inferred' ? ' (your impression at the time, not a fact: say it with some doubt)' : '') + (r.m.source === 'life' && !r.m.permanent && r.m.vividness < 0.4 ? ' (fuzzy: you remember it happened, not the details)' : '') + (r.m.detail && r.score > 0.7 ? ' — ' + r.m.detail.slice(0, 160) : '') + this.feelTag(r.m) + (revealed && r.m.source === 'seed' ? ' (' + REVISIT[fr ? 'fr' : 'en'] + ')' : '')).join('\n'));
+    const dom = brief ? null : competenceFor(T.text); if (dom) put(3, 'This touches ' + dom.label + ': ' + (dom.competence >= 0.7 ? 'you know this stuff (' + dom.how + ').' : dom.competence >= 0.45 ? 'you know some of it (' + dom.how + ').' : 'not your thing (' + dom.how + '): be honest about it, or look it up.'));
+    if (fr) { const qc = understand(T.text, 5); if (qc.length) put(2, 'Expressions dans son message : ' + qc.map((e) => '« ' + e.w + ' » = ' + e.fr).join('; ') + '.'); }
+    const corrections = this.pendingCorrections(T); if (corrections.length) put(1, 'CORRECT YOURSELF if it comes up: ' + corrections.join(' '));
+    if (T.session && T.session.truths.length) put(1, authorityNote(T.session.truths, revealed, T.lang));
+    // (Félix plan 2.4) what's going on in the exchange right now: essential, first
+    put(1, ...conversationNotes(T.text, recent, T.lang, { tags, aboutThem }));
+    // (Félix plan 2.3: the baseline showed his notes burying the conversation — references 83% without notes, 33% with.
+    // Essential notes always go in; then relevant knowledge, then colour, within a budget; serious moments drop the colour.)
+    const serious = tags.includes('crisis') || tags.includes('their-bad-news');
+    const out: string[] = []; let used = 0; const BUDGET = 1100, MAX = 8;
+    for (const [p, x] of [...n].sort((a, b) => a[0] - b[0])) {
+      if (p === 1) { out.push(x); used += x.length; continue; }
+      if (serious && p === 3) continue;
+      if (out.length >= MAX || used + x.length > BUDGET) continue;
+      out.push(x); used += x.length;
+    }
+    return out;
   }
   private feelTag(m: Memory): string {
     const top = Object.entries(m.feelings).sort((a, b) => (b[1] as number) - (a[1] as number))[0];

@@ -1090,5 +1090,6 @@ Stable IDs in this file avoid collisions between the original Accepted document 
 | Permanent autobiographical memories (requested Nov 24) | COMPLETED | (this commit) | `storage/permanence.ts`, migrations 004–005; 32 permanent on the Mac |
 | 2.1 Language evaluation suite | COMPLETED | 715c982 | 128 dev + 64 held-out (outside the repo), isolated runner, stage capture: docs/research/LANGUAGE-EVAL.md |
 | 2.2 Language baseline (full / no notes / bare model) | COMPLETED | (this commit) | bare 19%, no notes 65%, full 65%; notes hurt references and continuation: LANGUAGE-EVAL.md §4 |
-| Batch 3: 2.3, 2.4, 2.5, 2.7, 2.8 (no LoRA) | IN PROGRESS | — | approved; priorities from the baseline |
+| Batch 3: 2.3, 2.4, 2.5, 2.7, 2.8 (no LoRA) | COMPLETED | (this commit) | all 65% → 72% (dev 77%, held-out 64%); crisis 83%, privacy 100%: LANGUAGE-EVAL.md §6 |
+| Batches 4–6: world substrate, Verdun, perception | AWAITING USER APPROVAL | — | next in the agreed order |
 | Batches 3–15 | NOT STARTED | — | order: FELIX-PHASE-0.md §7, batches as agreed |

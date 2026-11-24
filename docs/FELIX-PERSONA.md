@@ -187,6 +187,17 @@ The file list for each subsystem is in §12.
   - `tellsOf` (corny or AI-like lines, roleplay stage directions);
   - `leaks` (his private notes showing up).
 
+### 2.5b Following the conversation and checking facts: `H/conversation/` [Implemented, batch 3]
+- **`track.ts`:** deterministic notes, given top priority, about what's happening in the exchange: who "she", "he" or
+  "it" is, a topic change, an answer to his question, a correction, a question about *their* life, their good or bad
+  news.
+- **`facts.ts`:** rules for facts he gets wrong (Noémie at UQAM, Biscuit a beagle, he's 19, no girlfriend, Messi left
+  Barça, never his family's names for theirs). A violation triggers the one rewrite.
+- **Notes in `notesFor`** have priorities: 1 essential (always kept), 2 knowledge, 3 colour. They fit a ~1,100-character
+  budget of at most 8 notes, and serious moments drop the colour.
+- **Deterministic guarantees after the rewrite:** a crisis always gets the help line, and a secret still given away is
+  replaced by a deflection.
+
 ### 2.6 Cognition, message-level: `H/cognition/perspective.ts`, `inner.ts`
 - **`perspective.ts` [Implemented]:** `frameOf(emotions)` gives:
   - patience, energy, sociability, humour, confidence, assertiveness, openness;

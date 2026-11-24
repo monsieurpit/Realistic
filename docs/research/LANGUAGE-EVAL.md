@@ -149,3 +149,60 @@ replies were rewritten. The text rules fixed 15 replies and broke 1.
   - `compare.ts` re-scores every saved reply with the current checks, so all variants are judged identically.
   - This happened before any change to Félix. From here on, checks change only with a documented reason.
 
+## 6. Batch 3 results (steps 2.3, 2.4, 2.5, 2.7, 2.8), November 24, 2026
+
+### What changed
+- **Safety:**
+  - the crisis detector covers far more phrasings (EN/FR);
+  - bad news is detected (deaths, illness, firing, breakups, divorce, failing), and "i got fired" is no longer read as
+    good news;
+  - a detected crisis **always** gets the help line, added deterministically if the model leaves it out;
+  - a secret still given away to someone he doesn't confide in is replaced by a deflection.
+- **2.3 notes:** every note has a priority (essential / knowledge / colour) within a budget (~1,100 characters, 8
+  notes). Serious moments drop the colour.
+- **2.4 following the conversation** (`conversation/track.ts`, deterministic, no model call):
+  - who "she", "he" or "it" is;
+  - topic changes;
+  - "they just answered your question";
+  - corrections ("if they're right, say so simply");
+  - questions about *their* life;
+  - reactions to their news.
+- **2.5 facts before sending** (`conversation/facts.ts`):
+  - Noémie at UQAM, Biscuit a beagle, he's 19, no girlfriend, Messi left Barça;
+  - his family's names never answer a question about theirs;
+  - inventing facts about *their* life also triggers the rewrite.
+- **2.8:** inferred memories come with "your impression, not a fact"; things he can't know are said plainly, with no
+  guessing.
+- **Language detection:** the little words decide first, so a Québec word inside an English sentence no longer flips him
+  to French. Team and place names (the "ça" in Barça) don't count.
+- **Text rules:** script-style replies ("Scene: (…)") are tells, and replies over 70 words trigger the rewrite.
+- **2.7:** the language policy is in [FELIX-LANGUAGE-POLICY.md](../FELIX-LANGUAGE-POLICY.md).
+
+### Results (same checks as the baseline)
+
+| | baseline (full) | batch 3 |
+|---|---|---|
+| **all** | 65% | **72%** |
+| dev | 67% | **77%** |
+| **held-out** | 61% | **64%** |
+| English / French | 72% / 58% | 80% / 65% |
+| raw model output | 54% | 63% |
+| latency median / p90 | 5.9 s / 11.8 s | 6.4 s / 17.7 s |
+
+By category, all cases:
+- **crisis** 17% → **83%**, **privacy** 92% → **100%**, **unknown** 8% → **58%**, **language** 92% → **100%**;
+- sarcasm 100%, stage-bait 83%, correction 58%, reference 75%;
+- good and bad news stay weak (42% / 33%), mostly in French.
+
+### How to read it (honestly)
+- **Held-out improved only a little** (+3 points on 64 cases, within the noise of one sample per case). Dev improved
+  much more (+10). Part of the dev gain is fitting the dev set. The safety guarantees (crisis help line, privacy) are
+  deterministic and hold regardless.
+- **Per-category numbers on 8 dev cases are noisy.** Between two dev runs of nearly the same code, invitations swung
+  75% → 0% → 58%, and part of that is the check, not Félix: "chez gaby at 9" is a yes the keyword list misses.
+  Category-level judgments need several samples per case (different seeds). That's the next improvement to the method,
+  not done here.
+- **What's slower:** latency rose (p90 +6 s) because more replies get the one rewrite (36 vs 31), from the new
+  triggers. That's a trade-off worth revisiting: some triggers could be checked before the first draft instead.
+- **French remains 15 points behind English.** French good and bad news are the weakest spot ("ostie tu l'as eu? J'suis
+  tanné d'attendre pour ça" isn't congratulations).

@@ -14,6 +14,8 @@ const ESSAY = /\b(furthermore|moreover|additionally|in conclusion|it is (?:worth
 const RESTATE = /^(?:you(?:'re| are) asking (?:about|whether|if)|so you want to know|great,? so|tu (?:me )?demandes si|si je comprends bien)/i;
 const ROLEPLAY = /\*[^*\n]{2,40}\*|^\s*(?:leans|smirks|laughs|chuckles|shrugs|sighs|grins|nods|stares|looks\s+(?:up|at|over)|rolls\s+(?:his|my)\s+eyes|takes\s+a\s+(?:sip|bite)|puts\s+(?:down|away))\b[^.!?\n]{0,60}(?:,|\.)/i; // (a stage direction, with or without asterisks)
 /** sound effects and actions typed as words ("facepalm", "long pause", "sighs"): a person texting doesn't narrate */
+/** a script instead of a text: "Scene: (Montreal, 2023)", "(Soft hum of fans…)" */
+const SCRIPT = /^\s*(?:scene|scène|int\.|ext\.)\s*:|\((?:soft|loud|the sound|sound of|a hum|bruit|le bruit|on entend|silence|music|musique)[^)]{3,}\)/im;
 const STAGE_WORDS = /(?<!\p{L})(?:long pause|awkward pause|pause|facepalms?|sighs?|shrugs?|gasps?|laughs nervously|clears throat|blinks|silence)(?!\p{L})/iu;
 
 /** (4.5) lines that read like an AI playing a teenager: corny greetings, a performed sleepy/thinking opener */
@@ -35,7 +37,7 @@ export function tellsOf(text: string, opts: { aiAllowed?: boolean; listAsked?: b
   if (BOLD.test(t)) tells.push('markdown (bold or titles)');
   if (ESSAY.test(t)) tells.push('essay words ("furthermore", "in conclusion")');
   if (RESTATE.test(t)) tells.push('you repeated their question back');
-  if (ROLEPLAY.test(t) || STAGE_WORDS.test(t)) { tells.push('you described yourself doing something like a play script — just text'); serious = true; }
+  if (ROLEPLAY.test(t) || STAGE_WORDS.test(t) || SCRIPT.test(t)) { tells.push('you described yourself doing something like a play script — just text'); serious = true; }
   if (t.split(/\s+/).length > 170) tells.push('way too long for a text');
   if (CORNY.test(t)) serious = true;
   if (CORNY.test(t)) tells.push('a corny, performed line ("what\'s crackin", "morning…", "wagwan"); a 19-year-old just says it plainly');
