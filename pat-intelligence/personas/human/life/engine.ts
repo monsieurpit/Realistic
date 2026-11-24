@@ -35,6 +35,7 @@ import { dice } from '../cognition/core/dice.ts';
 import { Mind, type MindState, type Happening } from './mind.ts';
 import { Core, topicOf } from '../cognition/core/workspace.ts';
 import { SelfModel, gapContent, type SelfState } from '../cognition/self.ts';
+import { Welfare, type WelfareState } from '../welfare.ts';
 import { Predictor, type PredictState } from '../cognition/predict.ts';
 import { unresolved, consolidate, IDLE_EVERY_MIN } from '../cognition/autonomy.ts';
 import { Npcs, charactersFromNpcs, type NpcsState } from './npcs.ts';
@@ -123,6 +124,8 @@ export class Life {
   readonly questions: Questions;
   /** (Félix plan 8.1–8.4) his body: exertion, soreness, strain, comfort, illness, the patterns he notices */
   readonly body: Body;
+  /** (E0.2) the welfare policy: limits on how strong and how long negative states get (welfare.ts) */
+  readonly welfare: Welfare;
   /** (8.3) his skills, growing with practice */
   readonly skills: Skills;
   /** (Félix plan, batch 9) his computer: files, projects, notes, a small web (computer/) */
@@ -158,7 +161,7 @@ export class Life {
     if (!this.db.objects().length) for (const o of START_OBJECTS) this.db.putObject(o);
     // (the world existed before the scenes LIFE may still catch up on: authored from an hour before the last one)
     const since = new Date(Math.min(now.getTime(), (this.s.lastSceneAt ? Date.parse(this.s.lastSceneAt) : now.getTime()) - 3600e3));
-    this.commitments = new Commitments(this.db.get<CommitmentsState | null>('commitments', null)); this.readings = new Readings(this.db.get<ReadingsState | null>('readings', null)); this.worldPersona = this.db.get<PersonaState | null>('worldPersona', null) || { calls: [] }; this.questions = new Questions(this.db.get<QuestionsState | null>('questions', null)); this.narrative = this.db.get<NarrativeState | null>('narrative', null) || { v: 1, chapters: [] }; this.strategies = new Strategies(this.db.get<StrategiesState | null>('strategies', null)); this.body = new Body(this.db.get<BodyState | null>('body', null)); this.skills = new Skills(this.db.get<SkillsState | null>('skills', null)); this.computer = new Computer(dir, this.db.get<ComputerState | null>('computer', null)); this.counterfactuals = this.db.get<LifeCF | null>('counterfactuals', null) || { v: 1, items: [], queue: [] }; this.dreamer = new Dreamer(this.db, this.db.get<DreamingState | null>('dreaming', null)); this.dreamer.mood = () => { const e = this.deps.feelings.state.emotions; return { anxiety: round(e.anxiety), fear: round(e.fear), sadness: round(e.sadness), happiness: round(e.happiness), fatigue: round(e.fatigue) }; };
+    this.commitments = new Commitments(this.db.get<CommitmentsState | null>('commitments', null)); this.readings = new Readings(this.db.get<ReadingsState | null>('readings', null)); this.worldPersona = this.db.get<PersonaState | null>('worldPersona', null) || { calls: [] }; this.questions = new Questions(this.db.get<QuestionsState | null>('questions', null)); this.narrative = this.db.get<NarrativeState | null>('narrative', null) || { v: 1, chapters: [] }; this.strategies = new Strategies(this.db.get<StrategiesState | null>('strategies', null)); this.body = new Body(this.db.get<BodyState | null>('body', null)); this.welfare = new Welfare(this.db.get<WelfareState | null>('welfare', null)); this.skills = new Skills(this.db.get<SkillsState | null>('skills', null)); this.computer = new Computer(dir, this.db.get<ComputerState | null>('computer', null)); this.counterfactuals = this.db.get<LifeCF | null>('counterfactuals', null) || { v: 1, items: [], queue: [] }; this.dreamer = new Dreamer(this.db, this.db.get<DreamingState | null>('dreaming', null)); this.dreamer.mood = () => { const e = this.deps.feelings.state.emotions; return { anxiety: round(e.anxiety), fear: round(e.fear), sadness: round(e.sadness), happiness: round(e.happiness), fatigue: round(e.fatigue) }; };
     this.world = new World(dir, since); this.world.syncLocation('person:felix', 'place:' + this.s.place, since);
     this.mind = new Mind(this.db.get<MindState | null>('mind', null));
     this.mind.skillFactor = (id) => (id === 'project' ? 0.7 + this.skills.level('programming') * 0.6 : id === 'study' ? 0.75 + this.skills.level('studying') * 0.5 : 1); // (8.3: a better programmer gets more done per session)
@@ -169,7 +172,7 @@ export class Life {
     if (!this.mind.s.lastDay && local(now).h >= 5) { this.mind.newDay(local(now).date, now, this.deps.store); this.db.set('mind', this.mind.s); } // (a new mind: today's already started)
   }
   get state(): LifeState { return this.s; }
-  private save(): void { this.db.set('state', this.s); this.db.set('mind', this.mind.s); this.db.set('core', this.core.s); this.db.set('self', this.self.s); this.db.set('predict', this.predictor.s); this.db.set('npcs', this.npcs.s); this.db.set('characters', this.npcs.chars.s); this.db.set('commitments', this.commitments.s); this.db.set('readings', this.readings.s); this.db.set('dreaming', this.dreamer.s); this.db.set('worldPersona', this.worldPersona); this.db.set('questions', this.questions.s); this.db.set('narrative', this.narrative); this.db.set('strategies', this.strategies.s); this.db.set('body', this.body.s); this.db.set('skills', this.skills.s); this.db.set('computer', this.computer.s); this.db.set('counterfactuals', this.counterfactuals); }
+  private save(): void { this.db.set('state', this.s); this.db.set('mind', this.mind.s); this.db.set('core', this.core.s); this.db.set('self', this.self.s); this.db.set('predict', this.predictor.s); this.db.set('npcs', this.npcs.s); this.db.set('characters', this.npcs.chars.s); this.db.set('commitments', this.commitments.s); this.db.set('readings', this.readings.s); this.db.set('dreaming', this.dreamer.s); this.db.set('worldPersona', this.worldPersona); this.db.set('questions', this.questions.s); this.db.set('narrative', this.narrative); this.db.set('strategies', this.strategies.s); this.db.set('body', this.body.s); this.db.set('skills', this.skills.s); this.db.set('computer', this.computer.s); this.db.set('counterfactuals', this.counterfactuals); this.db.set('welfare', this.welfare.s); }
   saveMind(): void { this.db.set('mind', this.mind.s); }
   /** (5.4) commitments and readings, saved now (a conversation or outreach changed them) */
   saveSocial(): void { this.db.set('commitments', this.commitments.s); this.db.set('readings', this.readings.s); this.db.set('characters', this.npcs.chars.s); this.db.set('dreaming', this.dreamer.s); }
@@ -198,6 +201,7 @@ export class Life {
     let st = relax(this.deps.feelings.state, to, local(to).h);
     if (Object.keys(d).length) st = impulse(st, d, { why: 'how his body and his day feel', now: to, weight: 0.8 });
     this.deps.feelings.save(st);
+    this.welfare.observe(st.emotions, to, h); // (E0.2: sustained distress is watched; while flagged, new negative pushes are halved)
     const em = this.deps.feelings.state.emotions;
     this.core.passTime(h, to);
     this.mind.passTime(h, { sleeping: !!a && a.id === 'sleep', stress: em.anxiety, fatigue: Math.max(em.fatigue, 1 - n.energy) });

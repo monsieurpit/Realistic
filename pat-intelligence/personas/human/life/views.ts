@@ -62,7 +62,7 @@ export function lifeView(life: Life, view: string, day?: string): Any {
   if (view === 'health') return { health: { ...life.body.view(now), skills: life.skills.view() } };
   if (view === 'computer') return { computer: life.computer.view() };
   if (view === 'creator') {
-    return { creator: { rejections: W.store.rejections(30), persona: life.worldPersona.calls.slice(-15).reverse(), worldCounts: W.summary(0).entities, experiences: life.db.experiences({ limit: 5 }).length, dreams: life.db.dreams({ limit: 1 }).length, chars: Object.fromEntries(CHARACTER_IDS.map((id) => [id, r2(life.npcs.chars.s[id].trust)])) } };
+    return { creator: { rejections: W.store.rejections(30), persona: life.worldPersona.calls.slice(-15).reverse(), worldCounts: W.summary(0).entities, experiences: life.db.experiences({ limit: 5 }).length, dreams: life.db.dreams({ limit: 1 }).length, chars: Object.fromEntries(CHARACTER_IDS.map((id) => [id, r2(life.npcs.chars.s[id].trust)])), welfare: life.welfare.view() } };
   }
   return {};
 }
