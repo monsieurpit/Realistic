@@ -233,12 +233,14 @@ export class Life {
     this.intents.s.items = [...this.intents.s.items, i].slice(-60);
     this.db.provenanceStep(id, p.problem ? 'impossible' : 'parsed', now.toISOString(), { kind: p.kind, target: p.target, who: p.who, goal: p.goal, problem: p.problem });
     if (!p.problem && this.s.activity !== 'sleep') this.enterMind(i, now, true); // (awake: it comes to mind now; asleep: when he wakes)
+    if (!p.problem) { this.s.pending = [...(this.s.pending || []), { at: now.toISOString(), cause: 'arrival' as PointCause, detail: 'something on his mind' }].slice(-5); this.s.next = null; } // (a decision moment right away: he gets to it at once if he can)
     this.saveSocial(); this.db.set('state', this.s); this.db.set('mind', this.mind.s); this.db.set('core', this.core.s);
     return { id, status: i.status, kind: i.kind, target: i.target, problem: i.problem };
   }
   /** a restart in the middle of acting: if the act was recorded it happened (awaiting); if not, it didn't (pending) */
   private recoverIntents(): void {
     for (const i of this.intents.s.items) if (i.status === 'executing') { i.status = i.act ? 'awaiting' : 'pending'; this.db.provenanceStep(i.id, 'recovered after a restart', new Date().toISOString(), { status: i.status }); }
+    if (this.intents.s.items.some((i) => i.status === 'pending') && this.s.lastSceneAt) { this.s.pending = [...(this.s.pending || []), { at: new Date().toISOString(), cause: 'arrival' as PointCause, detail: 'something on his mind' }].slice(-5); this.s.next = null; } // (after a restart: a moment soon, so what he means to do isn't left waiting)
   }
   /** it reaches his mind: a thought in his working memory and a content in his workspace (the way his other intentions do).
    *  "Someone" or "your friends": HE picks who, from his own life */
@@ -285,9 +287,9 @@ export class Life {
     for (const i of this.intents.s.items.filter((x) => x.status === 'pending')) {
       if (this.s.activity === 'sleep') continue;
       if (!i.enteredAt) { this.enterMind(i, sc.start); continue; }
-      const r = this.intentReadiness(i, sc.start); const ch = this.channelFor(i, sc.start);
-      const chose = this.s.activity === ch.activity; // (he chose the moment himself: texting, or with them)
-      if (!this.canReach(i, sc.start) || !(r >= 1 || (r >= 0.6 && chose))) continue;
+      const ch = this.channelFor(i, sc.start);
+      if (!this.canReach(i, sc.start)) { if (this.waitNoted.get(i.id) !== this.s.activity) { this.waitNoted.set(i.id, this.s.activity); this.db.provenanceStep(i.id, 'waiting: he can\'t reach them right now', sc.start.toISOString(), { activity: this.s.activity }); } continue; } // (asleep, in class, at work, or the middle of the night: the first moment that changes)
+      void ch;
       if (!useModel) { this.db.provenanceStep(i.id, 'waiting: an opportunity, but no live moment to act in (the rules are catching up)', sc.start.toISOString()); continue; }
       await this.actOn(i, sc, ch.channel, ev);
     }
@@ -356,6 +358,7 @@ export class Life {
     }
     this.saveSocial();
   }
+  private waitNoted = new Map<string, string>(); // (the provenance notes a wait once per reason, not at every moment)
   /** (research) refs of contents and acts that came from introduced intentions: never spontaneous, never autonomous */
   externalRefs(): Set<string> { return externalRefs(this.intents.s); }
   private laptopAt(): string { return (this.db.objects().find((o) => o.id === 'laptop') || { location: 'home' }).location; }

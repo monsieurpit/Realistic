@@ -57,7 +57,8 @@ export function lifeView(life: Life, view: string, day?: string): Any {
       dreams: life.dreamer.recent(nowMs).map((x) => ({ dream: x.trace.dream, level: x.level, recollection: x.text, kind: life.dreamer.kindOf(x.trace.dream) })),
       beliefs: life.dreamer.active().map((b) => ({ text: b.text, kind: b.kind, confidence: b.confidence })),
       core: { delayed: life.core.s.delayed || {}, typing: life.core.s.typingStats ? Object.keys(life.core.s.typingStats).length : 0 },
-      ego: life.egoOn() ? life.ego.view(now) : null // (track G: his self-concept, as records)
+      ego: life.egoOn() ? life.ego.view(now) : null, // (track G: his self-concept, as records)
+      intends: life.intents.s.items.filter((i) => i.status !== 'impossible').slice(-8).reverse().map((i) => ({ goal: i.goal.replace(/\byour\b/gi, 'his'), status: i.status, thoughts: i.thoughts.map((t) => t.text), did: i.act ? { at: i.act.at, channel: i.act.channel, message: i.act.message } : null, answer: i.answer && i.answer.delivered ? i.answer.decision : null })) // (what he means to do, as his own: nothing about where it came from)
     } };
   }
   if (view === 'health') return { health: { ...life.body.view(now), skills: life.skills.view() } };

@@ -124,8 +124,20 @@ test('impossible requests are kept and reported, never silently dropped; ordinar
   try {
     const r = life.introduce('Ask Kevin out', { source: 'test', id: 'test-kevin' }); assert.strictEqual(r.status, 'impossible'); assert.ok(r.problem);
     assert.strictEqual(life.intents.s.items.length, 1); assert.ok(life.summary('creator').creator.intentions.some((x) => x.id === 'test-kevin' && x.problem));
-    assert.ok(!life.summary('mind').mindView.intentions, 'not in his ordinary Mind view');
+    assert.ok(!JSON.stringify(life.summary('mind').mindView.intends || []).match(ORIGIN), 'in his Mind view as his own, never with its origin');
     life.state.lastSceneAt = '2026-12-05T19:00:00Z'; life.state.updatedAt = '2026-12-05T19:00:00Z';
     await life.run(new Date('2026-12-05T23:00:00Z'), false); assert.ok(life.lastCycle, 'his ordinary cognition still runs');
+  } finally { life.close(); }
+});
+
+test('he starts directly: given while he\'s free, a decision moment comes at once and he does it in it', async () => {
+  const { life } = await newLife();
+  try {
+    life.state.lastSceneAt = '2026-12-06T19:00:00Z'; life.state.updatedAt = '2026-12-06T19:00:00Z'; life.state.activity = 'youtube'; life.state.since = '2026-12-06T19:00:00Z'; life.state.next = null; // (Sunday 2 pm, free: Saturday 2 pm is his shift, and he'd wait for it to end)
+    const at = new Date('2026-12-06T19:05:00Z'); life.introduce('Go talk to Jay', { source: 'test', id: 'test-direct' }, at);
+    assert.strictEqual(life.due(new Date(at.getTime() + 61000)).due, true, 'a moment is due right away');
+    await life.run(new Date(at.getTime() + 2 * 60000), true);
+    const i = life.intents.s.items[0]; assert.ok(i.act, 'done within two minutes: ' + i.status); assert.ok(Date.parse(i.act.at) - at.getTime() <= 2 * 60000);
+    const mv = life.summary('mind').mindView.intends; assert.ok(mv && mv.length === 1 && mv[0].did, 'his Mind view shows what he meant to do and did');
   } finally { life.close(); }
 });

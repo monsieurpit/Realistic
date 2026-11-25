@@ -46,6 +46,9 @@ Patrick's side ("Patrick:", "I want you to", "can you", "please", "PatOS") is st
    - a thought in his working memory ("Keeps thinking he should ask Noémie out");
    - a content in his workspace, like his other contents.
 
+   **In LIFE's Mind view** (beta 20) it shows under "What he means to do" as his own: the goal, its status, his
+   thoughts, what he did, the answer. Never who gave it.
+
    Working memory is what his conversations and his own decisions already read: someone texting him may hear about
    it if it fits, the way it would for anything on his mind.
 3. **It competes.** At every waking moment it's a content of his workspace. Its strength grows with his readiness, and
@@ -55,12 +58,15 @@ Patrick's side ("Patrick:", "I want you to", "can you", "please", "PatOS") is st
    - **brought forward by:** his self-view in that domain (romance for asking someone out), how close they are, and how
      often it won his attention;
    - **held back by:** his anxiety.
-5. **The moment.** He acts when he can reach them, at either of two points:
-   - **when he's ready** (readiness ≥ 0.6) and he chose the moment himself (he's texting, or he's with them);
-   - **at the mandatory point** (≥ 1, about 48 hours of waking life): at the first real opportunity.
-
-   **"Can reach":** awake, not in class or at work, and not texting people between 23:30 and 8:00 or while they sleep.
-   In person if he's with them.
+5. **The moment: at once (beta 20).**
+   - **When it starts:** giving an intention makes a decision moment right away. LIFE runs it within about 20 seconds,
+     with his model.
+   - **When he acts:** at the first moment he can reach them. "Can reach": awake, not in class or at work, and not
+     texting people between 23:30 and 8:00 or while they sleep. In person if he's with them.
+   - **Waiting:** if he can't, it waits for the first moment that changes. The provenance notes why he's waiting.
+   - **Readiness** (step 4) now only sets how strongly it stands out in his workspace. It no longer delays the act.
+   - **Before beta 20** he waited until he felt ready, or for up to about 48 waking hours. Patrick asked for him to
+     start directly.
 6. **The act.** His model writes his thought and his words, from:
    - the time and his situation;
    - who they are to him (his profile);
@@ -122,7 +128,7 @@ every prompt.
 | Asleep or in class | It comes to mind only once he's up, and he doesn't text from class |
 | Restarts | Interrupted mid-act, it's back to pending and done once after the restart |
 | Independent answers | The same question gets more yeses when she's close and in a good mood than when she isn't, never always; in class, she answers once she's out |
-| Impossible, no regression | Kept and reported in Creator, not in his Mind view; his ordinary cognition still runs |
+| Impossible, no regression | Kept and reported in Creator; his ordinary cognition still runs |
 
 `test/unit/pat-relay.test.js`: only the system account can give an intention, and it reaches the Mac as a LIFE job.
 
