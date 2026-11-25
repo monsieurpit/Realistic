@@ -21,7 +21,7 @@ export const SCHEMAS: Record<string, number> = {
   'memories.jsonl': 3, 'permanent.json': 1, 'emotions.json': 1, 'relationships.json': 1, 'threads': 1, 'outbox.json': 1, 'world.json': 1, 'conversation-state.json': 1,
   'life.db:state': 1, 'life.db:mind': 1, 'life.db:core': 1, 'life.db:self': 1, 'life.db:predict': 1, 'life.db:npcs': 1,
   'life.db:events': 1, 'life.db:actions': 1, 'life.db:objects': 1, 'life.db:cycles': 1, 'life.db:transitions': 1, 'sessions': 1,
-  'world.db:entities': 1, 'world.db:history': 1, 'world.db:rejections': 1, 'life.db:experiences': 1, 'life.db:characters': 1, 'life.db:commitments': 1, 'life.db:readings': 1, 'life.db:dreaming': 1, 'life.db:dreams': 1, 'life.db:dream_recall': 1, 'translations.json': 1, 'life.db:questions': 1, 'life.db:narrative': 1, 'life.db:strategies': 1, 'life.db:counterfactuals': 1, 'life.db:worldPersona': 1, 'life.db:body': 1, 'life.db:skills': 1, 'life.db:computer': 1, 'computer.db:files': 1
+  'world.db:entities': 1, 'world.db:history': 1, 'world.db:rejections': 1, 'life.db:experiences': 1, 'life.db:characters': 1, 'life.db:commitments': 1, 'life.db:readings': 1, 'life.db:dreaming': 1, 'life.db:dreams': 1, 'life.db:dream_recall': 1, 'translations.json': 1, 'life.db:questions': 1, 'life.db:narrative': 1, 'life.db:strategies': 1, 'life.db:counterfactuals': 1, 'life.db:worldPersona': 1, 'life.db:body': 1, 'life.db:skills': 1, 'life.db:computer': 1, 'computer.db:files': 1, 'life.db:welfare': 1, 'life.db:ego': 1, 'life.db:intentions': 1, 'life.db:intention_provenance': 1
 };
 
 /** how he came to hold a memory, for memories written before provenance existed (honest about who wrote what) */

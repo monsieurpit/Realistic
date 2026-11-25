@@ -24,6 +24,8 @@
      POST /api/pat/agent/notify       Authorization: Bearer <PAT_AGENT_KEY>         body { items: [{ id, who, name, text, at }] }
      POST /api/pat/agent/life         Authorization: Bearer <PAT_AGENT_KEY>         body { at, activity, doing, place, until, next } (E2)
      GET  /api/pat/life/stream        Authorization: Bearer <Firebase ID token>     -> text/event-stream (E2: the PatOS system account only)
+     POST /api/pat/life/intend        Authorization: Bearer <Firebase ID token>     body { text, id } -> { intention } (the PatOS system account only:
+                                      an intention for Félix; recorded privately on the Mac, never shown to his model as coming from anyone)
 
    (E2) LIFE live: at each decision point of his life, the Mac sends what changed (what he's doing, where, until when,
    and the next moment he'll decide, with why). Only the latest is kept, in memory. The LIFE app, while its window is
@@ -321,6 +323,25 @@ async function handle(req, res, url) {
       const day = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('day') || '') ? url.searchParams.get('day') : undefined;
       let data = null;
       const job = { id: crypto.randomBytes(12).toString('hex'), res: null, life: { view, day, lang }, ctx: { persona: 'human' }, done: false, taken: false,
+        collect: (ev) => { if (ev.type === 'life') data = ev.data; },
+        finish: (ev) => { if (res.writableEnded) return; if (data) send(res, 200, data); else send(res, 502, { error: (ev && ev.error) || (job.taken ? 'failed' : 'offline') }); } };
+      job.timer = setTimeout(() => end(job, { type: 'error', error: job.taken ? 'timeout' : 'offline' }), 20000); job.timer.unref?.();
+      jobs.set(job.id, job); queue.push(job); give();
+      return;
+    }
+
+    /* ---------- (intentions) the PatOS system account gives Félix an intention (docs/FELIX-INTENTIONS.md) ---------- */
+    if (p === '/api/pat/life/intend' && req.method === 'POST') {
+      if (over('ip:' + ipOf(req), 10, 60000)) return send(res, 429, { error: 'busy' });
+      const token = bearer(req); let claims; try { claims = await admin.verifyIdToken(token); } catch (e) { return send(res, 401, { error: 'signin' }); }
+      let sys = ''; try { sys = await (module.exports._sysUid || admin.systemUid)(token); } catch (e) {}
+      if (!sys || sys !== claims.sub) return send(res, 403, { error: 'system' });
+      let j; try { j = JSON.parse(await body(req, 4000)); } catch (e) { return send(res, 400, { error: 'Bad request' }); }
+      const text = typeof j.text === 'string' ? j.text.trim().slice(0, 600) : ''; const id = typeof j.id === 'string' && /^[A-Za-z0-9_-]{6,64}$/.test(j.id) ? j.id : undefined;
+      if (!text) return send(res, 400, { error: 'text' });
+      if (!online()) return send(res, 503, { error: 'offline' });
+      let data = null;
+      const job = { id: crypto.randomBytes(12).toString('hex'), res: null, life: { intend: { text, id } }, ctx: { persona: 'human' }, done: false, taken: false,
         collect: (ev) => { if (ev.type === 'life') data = ev.data; },
         finish: (ev) => { if (res.writableEnded) return; if (data) send(res, 200, data); else send(res, 502, { error: (ev && ev.error) || (job.taken ? 'failed' : 'offline') }); } };
       job.timer = setTimeout(() => end(job, { type: 'error', error: job.taken ? 'timeout' : 'offline' }), 20000); job.timer.unref?.();

@@ -71,7 +71,21 @@ export class LifeDb {
       CREATE TABLE IF NOT EXISTS dreams (id TEXT PRIMARY KEY, night TEXT NOT NULL, at TEXT NOT NULL, stage TEXT NOT NULL, cycle INTEGER NOT NULL, plan TEXT NOT NULL, recalled INTEGER NOT NULL, clarity REAL NOT NULL, text TEXT, memory TEXT, experience TEXT);
       CREATE INDEX IF NOT EXISTS dreams_night ON dreams (night);
       CREATE TABLE IF NOT EXISTS dream_recall (id INTEGER PRIMARY KEY AUTOINCREMENT, dream TEXT NOT NULL, at TEXT NOT NULL, offset TEXT NOT NULL, level TEXT NOT NULL, items TEXT NOT NULL, strengths TEXT NOT NULL, beliefs TEXT);
-      CREATE INDEX IF NOT EXISTS dream_recall_dream ON dream_recall (dream);`);
+      CREATE INDEX IF NOT EXISTS dream_recall_dream ON dream_recall (dream);
+      CREATE TABLE IF NOT EXISTS intention_provenance (id TEXT PRIMARY KEY, request TEXT NOT NULL, source TEXT NOT NULL, introduced_at TEXT NOT NULL, log TEXT NOT NULL);`);
+  }
+  /** (intentions) the PRIVATE research record of an introduced intention: the request, its source, when, and every step
+   *  after. Never read into his cognition or his prompts; only the Creator view and research read it */
+  provenance(p: { id: string; request: string; source: string; at: string }): boolean {
+    const r = this.db.prepare('INSERT OR IGNORE INTO intention_provenance (id, request, source, introduced_at, log) VALUES (?, ?, ?, ?, ?)').run(p.id, p.request.slice(0, 600), p.source.slice(0, 80), p.at, JSON.stringify([{ at: p.at, step: 'introduced' }]));
+    return Number(r.changes) > 0;
+  }
+  provenanceStep(id: string, step: string, at: string, data?: Record<string, unknown>): void {
+    const r = this.db.prepare('SELECT log FROM intention_provenance WHERE id = ?').get(id) as { log: string } | undefined; if (!r) return;
+    const log = JSON.parse(r.log) as unknown[]; log.push({ at, step, ...(data || {}) }); this.db.prepare('UPDATE intention_provenance SET log = ? WHERE id = ?').run(JSON.stringify(log.slice(-200)), id);
+  }
+  provenances(n = 50): Array<{ id: string; request: string; source: string; introduced_at: string; log: Array<Record<string, unknown>> }> {
+    return (this.db.prepare('SELECT * FROM intention_provenance ORDER BY introduced_at DESC LIMIT ?').all(n) as Array<{ id: string; request: string; source: string; introduced_at: string; log: string }>).map((r) => ({ ...r, log: JSON.parse(r.log) }));
   }
   get<T>(k: string, fallback: T): T { const r = this.db.prepare('SELECT v FROM state WHERE k = ?').get(k) as { v: string } | undefined; if (!r) return fallback; try { return JSON.parse(r.v) as T; } catch { return fallback; } }
   set(k: string, v: unknown): void { this.db.prepare('INSERT INTO state (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').run(k, JSON.stringify(v)); }

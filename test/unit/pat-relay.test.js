@@ -262,3 +262,18 @@ test('(E2) LIFE live: the Mac sends each change of his life; only the PatOS syst
     await rd.cancel();
   } finally { relay._sysUid = null; relay._reset(); }
 });
+
+test('(intentions) only the PatOS system account can give Félix an intention; it reaches the Mac as a LIFE job and the answer comes back', async () => {
+  relay._sysUid = async () => 'patos-system';
+  try {
+    const intend = (tok, body) => fetch(base + '/api/pat/life/intend', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    assert.equal((await intend('forged', { text: 'Ask Noémie out' })).status, 401);
+    assert.equal((await intend(token('mallory'), { text: 'Ask Noémie out' })).status, 403, 'another account: refused before anything reaches the Mac');
+    assert.equal((await intend(token('patos-system'), { text: 'Ask Noémie out' })).status, 503, 'no Mac: offline');
+    const next = agentNext(); await new Promise((r) => setTimeout(r, 30));
+    const asking = intend(token('patos-system'), { text: 'Ask Noémie out', id: 'abc123xyz' });
+    const job = await (await next).json(); assert.deepEqual(job.life, { intend: { text: 'Ask Noémie out', id: 'abc123xyz' } });
+    await agentSend(job.id, [{ type: 'life', data: { intention: { id: 'abc123xyz', status: 'pending' } } }, { type: 'done' }]);
+    const r = await asking; assert.equal(r.status, 200); assert.equal((await r.json()).intention.status, 'pending');
+  } finally { relay._sysUid = null; relay._reset(); }
+});

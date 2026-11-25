@@ -27,7 +27,7 @@ import type { FeelingsStore } from '../emotion/state.ts';
 import { impulse, relax, salient, wake, valenceOf } from '../emotion/engine.ts';
 import { Strategies, situationsOf, type StrategiesState } from '../cognition/strategies.ts';
 import { imagine, type CounterfactualsState } from '../cognition/counterfactual.ts';
-import { IDENTITY, INTERESTS } from '../identity/profile.ts';
+import { IDENTITY, INTERESTS, PEOPLE } from '../identity/profile.ts';
 import type { EmotionDelta, Emotion, EmotionalState } from '../types.ts';
 import type { Weather } from '../tools/everyday.ts';
 import { LifeDb, type LifeEvent } from './db.ts';
@@ -38,6 +38,8 @@ import { SelfModel, gapContent, type SelfState } from '../cognition/self.ts';
 import { Welfare, type WelfareState } from '../welfare.ts';
 import { Ego, ACTIVITY_DOMAIN, type EgoState, type EgoResult, type SelfEvent, type SelfDomain } from '../cognition/ego.ts';
 import { OTHERS } from './skills.ts';
+import { parseRequest, thoughtOf, readiness, display, externalRefs, MANDATORY_HOURS, type Intention, type IntentionsState } from '../cognition/intentions.ts';
+import { answer as characterAnswer } from '../social/respond.ts';
 import { Predictor, type PredictState } from '../cognition/predict.ts';
 import { unresolved, consolidate, IDLE_EVERY_MIN } from '../cognition/autonomy.ts';
 import { Npcs, charactersFromNpcs, type NpcsState } from './npcs.ts';
@@ -136,6 +138,9 @@ export class Life {
   readonly welfare: Welfare;
   /** (track G) his ego and self-concept: domain self-views, self-esteem, threat and defence, identity (cognition/ego.ts) */
   readonly ego: Ego;
+  /** (intentions) what he means to do, including intentions introduced from outside (cognition/intentions.ts); their
+   *  origin is only in the private provenance table (life.db › intention_provenance) */
+  readonly intents: { s: IntentionsState };
   /** (8.3) his skills, growing with practice */
   readonly skills: Skills;
   /** (Félix plan, batch 9) his computer: files, projects, notes, a small web (computer/) */
@@ -171,7 +176,7 @@ export class Life {
     if (!this.db.objects().length) for (const o of START_OBJECTS) this.db.putObject(o);
     // (the world existed before the scenes LIFE may still catch up on: authored from an hour before the last one)
     const since = new Date(Math.min(now.getTime(), (this.s.lastSceneAt ? Date.parse(this.s.lastSceneAt) : now.getTime()) - 3600e3));
-    this.commitments = new Commitments(this.db.get<CommitmentsState | null>('commitments', null)); this.readings = new Readings(this.db.get<ReadingsState | null>('readings', null)); this.worldPersona = this.db.get<PersonaState | null>('worldPersona', null) || { calls: [] }; this.questions = new Questions(this.db.get<QuestionsState | null>('questions', null)); this.narrative = this.db.get<NarrativeState | null>('narrative', null) || { v: 1, chapters: [] }; this.strategies = new Strategies(this.db.get<StrategiesState | null>('strategies', null)); this.body = new Body(this.db.get<BodyState | null>('body', null)); this.welfare = new Welfare(this.db.get<WelfareState | null>('welfare', null)); this.ego = new Ego(this.db.get<EgoState | null>('ego', null)); this.skills = new Skills(this.db.get<SkillsState | null>('skills', null)); this.computer = new Computer(dir, this.db.get<ComputerState | null>('computer', null)); this.counterfactuals = this.db.get<LifeCF | null>('counterfactuals', null) || { v: 1, items: [], queue: [] }; this.dreamer = new Dreamer(this.db, this.db.get<DreamingState | null>('dreaming', null)); this.dreamer.mood = () => { const e = this.deps.feelings.state.emotions; return { anxiety: round(e.anxiety), fear: round(e.fear), sadness: round(e.sadness), happiness: round(e.happiness), fatigue: round(e.fatigue) }; };
+    this.commitments = new Commitments(this.db.get<CommitmentsState | null>('commitments', null)); this.readings = new Readings(this.db.get<ReadingsState | null>('readings', null)); this.worldPersona = this.db.get<PersonaState | null>('worldPersona', null) || { calls: [] }; this.questions = new Questions(this.db.get<QuestionsState | null>('questions', null)); this.narrative = this.db.get<NarrativeState | null>('narrative', null) || { v: 1, chapters: [] }; this.strategies = new Strategies(this.db.get<StrategiesState | null>('strategies', null)); this.body = new Body(this.db.get<BodyState | null>('body', null)); this.welfare = new Welfare(this.db.get<WelfareState | null>('welfare', null)); this.ego = new Ego(this.db.get<EgoState | null>('ego', null)); this.intents = { s: this.db.get<IntentionsState | null>('intentions', null) || { v: 1, items: [] } }; this.recoverIntents(); this.skills = new Skills(this.db.get<SkillsState | null>('skills', null)); this.computer = new Computer(dir, this.db.get<ComputerState | null>('computer', null)); this.counterfactuals = this.db.get<LifeCF | null>('counterfactuals', null) || { v: 1, items: [], queue: [] }; this.dreamer = new Dreamer(this.db, this.db.get<DreamingState | null>('dreaming', null)); this.dreamer.mood = () => { const e = this.deps.feelings.state.emotions; return { anxiety: round(e.anxiety), fear: round(e.fear), sadness: round(e.sadness), happiness: round(e.happiness), fatigue: round(e.fatigue) }; };
     this.world = new World(dir, since); this.world.syncLocation('person:felix', 'place:' + this.s.place, since);
     this.mind = new Mind(this.db.get<MindState | null>('mind', null));
     this.mind.skillFactor = (id) => (id === 'project' ? 0.7 + this.skills.level('programming') * 0.6 : id === 'study' ? 0.75 + this.skills.level('studying') * 0.5 : 1); // (8.3: a better programmer gets more done per session)
@@ -182,10 +187,10 @@ export class Life {
     if (!this.mind.s.lastDay && local(now).h >= 5) { this.mind.newDay(local(now).date, now, this.deps.store); this.db.set('mind', this.mind.s); } // (a new mind: today's already started)
   }
   get state(): LifeState { return this.s; }
-  private save(): void { this.db.set('state', this.s); this.db.set('mind', this.mind.s); this.db.set('core', this.core.s); this.db.set('self', this.self.s); this.db.set('predict', this.predictor.s); this.db.set('npcs', this.npcs.s); this.db.set('characters', this.npcs.chars.s); this.db.set('commitments', this.commitments.s); this.db.set('readings', this.readings.s); this.db.set('dreaming', this.dreamer.s); this.db.set('worldPersona', this.worldPersona); this.db.set('questions', this.questions.s); this.db.set('narrative', this.narrative); this.db.set('strategies', this.strategies.s); this.db.set('body', this.body.s); this.db.set('skills', this.skills.s); this.db.set('computer', this.computer.s); this.db.set('counterfactuals', this.counterfactuals); this.db.set('welfare', this.welfare.s); this.db.set('ego', this.ego.s); }
+  private save(): void { this.db.set('state', this.s); this.db.set('mind', this.mind.s); this.db.set('core', this.core.s); this.db.set('self', this.self.s); this.db.set('predict', this.predictor.s); this.db.set('npcs', this.npcs.s); this.db.set('characters', this.npcs.chars.s); this.db.set('commitments', this.commitments.s); this.db.set('readings', this.readings.s); this.db.set('dreaming', this.dreamer.s); this.db.set('worldPersona', this.worldPersona); this.db.set('questions', this.questions.s); this.db.set('narrative', this.narrative); this.db.set('strategies', this.strategies.s); this.db.set('body', this.body.s); this.db.set('skills', this.skills.s); this.db.set('computer', this.computer.s); this.db.set('counterfactuals', this.counterfactuals); this.db.set('welfare', this.welfare.s); this.db.set('ego', this.ego.s); this.db.set('intentions', this.intents.s); }
   saveMind(): void { this.db.set('mind', this.mind.s); }
   /** (5.4) commitments and readings, saved now (a conversation or outreach changed them) */
-  saveSocial(): void { this.db.set('ego', this.ego.s); this.db.set('welfare', this.welfare.s); this.db.set('commitments', this.commitments.s); this.db.set('readings', this.readings.s); this.db.set('characters', this.npcs.chars.s); this.db.set('dreaming', this.dreamer.s); }
+  saveSocial(): void { this.db.set('ego', this.ego.s); this.db.set('intentions', this.intents.s); this.db.set('welfare', this.welfare.s); this.db.set('commitments', this.commitments.s); this.db.set('readings', this.readings.s); this.db.set('characters', this.npcs.chars.s); this.db.set('dreaming', this.dreamer.s); }
   /* ---------- (track G) the ego: self-relevant events, through the welfare policy, into his feelings and plans ---------- */
   /** what an ego result does: its feelings (limited by the welfare policy) land on him, and a repair plan nudges his next choices */
   egoApply(r: EgoResult | null, at: Date): EgoResult | null {
@@ -216,6 +221,143 @@ export class Life {
     if (done.length >= 3) a.integrity = { level: round(done.filter((c) => c.status === 'kept').length / done.length), n: done.length };
     this.ego.setAnchors(a);
   }
+  /* ---------- (intentions) an intention introduced from outside: WHAT is given; HOW and WHEN are his ---------- */
+  /** introduce an intention (the PatOS system account, through LIFE). Idempotent on the request id. The request and its
+   *  source go ONLY to the private provenance table; his cognition gets the goal, as one of his own intentions */
+  introduce(text: string, o: { source: string; id?: string }, now = new Date()): { id: string; status: string; kind: string; target: string | null; problem?: string; duplicate?: boolean } {
+    const id = o.id && /^[A-Za-z0-9_-]{6,64}$/.test(o.id) ? o.id : 'i' + now.getTime().toString(36) + Math.floor(dice(text + now.toISOString()) * 1e6).toString(36);
+    const have = this.intents.s.items.find((x) => x.id === id); if (have) return { id, status: have.status, kind: have.kind, target: have.target, problem: have.problem, duplicate: true };
+    const p = parseRequest(text);
+    this.db.provenance({ id, request: String(text).slice(0, 600), source: o.source, at: now.toISOString() });
+    const i: Intention = { id, kind: p.kind, target: p.target, goal: p.goal, goalFr: p.goalFr, status: p.problem ? 'impossible' : 'pending', enteredAt: null, considered: 0, thoughts: [], attempts: 0, problem: p.problem };
+    this.intents.s.items = [...this.intents.s.items, i].slice(-60);
+    this.db.provenanceStep(id, p.problem ? 'impossible' : 'parsed', now.toISOString(), { kind: p.kind, target: p.target, who: p.who, goal: p.goal, problem: p.problem });
+    if (!p.problem && this.s.activity !== 'sleep') this.enterMind(i, now, true); // (awake: it comes to mind now; asleep: when he wakes)
+    this.saveSocial(); this.db.set('state', this.s); this.db.set('mind', this.mind.s); this.db.set('core', this.core.s);
+    return { id, status: i.status, kind: i.kind, target: i.target, problem: i.problem };
+  }
+  /** a restart in the middle of acting: if the act was recorded it happened (awaiting); if not, it didn't (pending) */
+  private recoverIntents(): void {
+    for (const i of this.intents.s.items) if (i.status === 'executing') { i.status = i.act ? 'awaiting' : 'pending'; this.db.provenanceStep(i.id, 'recovered after a restart', new Date().toISOString(), { status: i.status }); }
+  }
+  /** it reaches his mind: a thought in his working memory and a content in his workspace (the way his other intentions do).
+   *  "Someone" or "your friends": HE picks who, from his own life */
+  private enterMind(i: Intention, now: Date, cycleNow = false): void {
+    if (!i.target) {
+      const C = this.npcs.chars.s; const owes = CHARACTER_IDS.filter((id) => this.commitments.owes('person:' + id, now).length);
+      const pick: CharacterId = i.kind === 'apologize' ? (owes[0] || [...CHARACTER_IDS].sort((a, b) => C[a].trust - C[b].trust)[0]) : i.kind === 'ask_out' ? 'noemie' : (['jay', 'amira'] as CharacterId[]).sort((a, b) => C[b].closeness - C[a].closeness)[0];
+      i.target = pick; const nm = display(pick); i.goal = i.goal.replace(/\b(someone|somebody|my friends|your friends|his friends|friends|quelqu'un)\b/i, nm); i.goalFr = i.goalFr.replace(/\b(quelqu'un|ses chums|tes amis)\b/i, nm);
+      this.db.provenanceStep(i.id, 'he chose who', now.toISOString(), { target: pick, why: i.kind === 'apologize' ? (owes.length ? 'he let them down lately' : 'the relationship with the least trust') : i.kind === 'ask_out' ? 'his crush' : 'his closest friend' });
+    }
+    i.enteredAt = now.toISOString(); const t = thoughtOf(i);
+    this.mind.think('intent:' + i.id, t.text, t.textFr, 0.55, now);
+    this.db.provenanceStep(i.id, 'entered his mind', now.toISOString(), { thought: t.text });
+    if (cycleNow) { const c = this.intentContent(i, now); const tr = this.core.cycle(now, [c], { scene: 'thought', activity: this.s.activity }); if (tr) { this.lastCycle = tr; this.noteConsidered(tr, now); } }
+  }
+  /** the channel he'd use: in person if he's with them, otherwise by text */
+  private channelFor(i: Intention, at: Date): { channel: 'text' | 'in person'; activity: string } {
+    const w = this.npcs.chars.where(i.target!, at); if (w.place && w.place === 'place:' + this.s.place && !w.asleep) return { channel: 'in person', activity: i.target === 'jay' ? 'hang_jay' : ['mom', 'dad', 'chloe'].includes(i.target!) ? 'family_supper' : 'text_friends' };
+    return { channel: 'text', activity: 'text_friends' };
+  }
+  private intentReadiness(i: Intention, at: Date): number {
+    const C = this.npcs.chars.s[i.target!]; const dom: SelfDomain = i.kind === 'ask_out' ? 'romance' : ['mom', 'dad', 'chloe'].includes(i.target!) ? 'family' : i.kind === 'apologize' ? 'integrity' : 'friendship';
+    return readiness(i, at, { nerve: this.ego.s.domains[dom].level, closeness: C.closeness, anxiety: this.deps.feelings.state.emotions.anxiety });
+  }
+  /** the intention as a content of his workspace: it bears on his plans the readier he is */
+  private intentContent(i: Intention, at: Date): Content {
+    const t = thoughtOf(i); const r = Math.min(1.2, this.intentReadiness(i, at)); const ch = this.channelFor(i, at);
+    return this.core.percept({ at, kind: 'thought', topic: t.topic, text: t.text, textFr: t.textFr, provenance: 'inferred', confidence: 0.9, strength: Math.min(0.9, 0.3 + 0.3 * r), valence: i.kind === 'ask_out' ? -0.1 : 0, people: [i.target!], ref: 'intent:' + i.id, bears: { [ch.activity]: Math.round((0.3 + 0.4 * r) * 100) / 100 } });
+  }
+  private noteConsidered(tr: CycleTrace, at: Date): void {
+    const won = new Set(tr.iterations.filter((x) => x.winner).map((x) => x.winner!.text));
+    for (const i of this.intents.s.items) if (i.status === 'pending' && won.has(thoughtOf(i).text)) { i.considered++; // (once per cycle, however many iterations it won)
+ this.db.provenanceStep(i.id, 'won his attention', at.toISOString(), { considered: i.considered }); }
+  }
+  /** can he act on it now? awake, not in class or at work, and (by text) they aren't asleep; in person if he's with them */
+  private canReach(i: Intention, at: Date): boolean {
+    if (this.s.activity === 'sleep') return false; const a = activity(this.s.activity); const w = this.npcs.chars.where(i.target!, at);
+    if (this.channelFor(i, at).channel === 'in person') return true;
+    if (a && a.tags.includes('obligation')) return false; if (w.asleep) return false;
+    const m = local(at).h * 60 + local(at).min; return m >= 8 * 60 && m < 23 * 60 + 30; // (he doesn't text people in the middle of the night)
+  }
+  /** at a decision point: intentions come to mind, and the ones he's ready for (or that can't wait any longer) are acted on */
+  private async intentsAtPoint(sc: Scene, useModel: boolean, ev: (k: string, t: string, d?: Record<string, unknown>) => number): Promise<void> {
+    for (const i of this.intents.s.items.filter((x) => x.status === 'pending')) {
+      if (this.s.activity === 'sleep') continue;
+      if (!i.enteredAt) { this.enterMind(i, sc.start); continue; }
+      const r = this.intentReadiness(i, sc.start); const ch = this.channelFor(i, sc.start);
+      const chose = this.s.activity === ch.activity; // (he chose the moment himself: texting, or with them)
+      if (!this.canReach(i, sc.start) || !(r >= 1 || (r >= 0.6 && chose))) continue;
+      if (!useModel) { this.db.provenanceStep(i.id, 'waiting: an opportunity, but no live moment to act in (the rules are catching up)', sc.start.toISOString()); continue; }
+      await this.actOn(i, sc, ch.channel, ev);
+    }
+  }
+  /** the act: his model writes what HE says, from his situation and the relationship (nothing about where the intention
+   *  came from); recorded before anything else so a retry or a restart can never do it twice */
+  private async actOn(i: Intention, sc: Scene, channel: 'text' | 'in person', ev: (k: string, t: string, d?: Record<string, unknown>) => number): Promise<void> {
+    const at = sc.start; const who = i.target!; i.status = 'executing'; i.attempts++; this.db.set('intentions', this.intents.s);
+    let thought = '', message = '';
+    try {
+      const r = await complete(this.deps.chat(), this.actPrompt(i, at, channel), { temperature: 0.8, maxTokens: 160, json: true, slot: SLOT.other, timeoutMs: 60000, signal: this.yieldSignal });
+      const j = parseJson(r.text) as { thought?: unknown; message?: unknown } | null; thought = String((j && j.thought) || '').trim().slice(0, 240); message = String((j && j.message) || '').trim().slice(0, 400);
+    } catch (e) { this.db.provenanceStep(i.id, 'failed', at.toISOString(), { attempt: i.attempts, why: (e as Error).message.slice(0, 160) }); }
+    if (!message) { i.status = 'pending'; this.db.provenanceStep(i.id, 'retry later', at.toISOString(), { attempt: i.attempts, why: 'no words came out' }); this.db.set('intentions', this.intents.s); return; }
+    const C = this.npcs.chars.s[who]; const inPerson = channel === 'in person';
+    const ans = characterAnswer(who, C, i.kind, at, { key: i.id, inPerson, owed: this.commitments.owes('person:' + who, at).length > 0 }); // (their decision, from their state)
+    i.act = { at: at.toISOString(), channel, with: who, message, attempt: i.attempts }; i.answer = { ...ans, text: null, delivered: false }; i.status = 'awaiting';
+    if (thought) { i.thoughts = [...i.thoughts, { at: at.toISOString(), text: thought }].slice(-6); this.mind.think('intent:' + i.id, thought, thought, 0.6, at); }
+    const name = display(who, 3).replace(/^his /, 'his ');
+    const text = (inPerson ? 'Said to ' : 'Texted ') + name + ': "' + message + '"';
+    ev('social', text, { npc: who, intentAct: i.id, channel });
+    this.npcs.chars.event(who, at, (inPerson ? 'Félix said to them: "' : 'Félix texted them: "') + message.slice(0, 160) + '"', { valence: 0, ref: 'intent-act:' + i.id });
+    this.remember(at, 'daily', text, [who], i.kind === 'ask_out' ? 0.6 : 0.35, i.kind === 'ask_out' ? { anxiety: 0.12, excitement: 0.08 } : {}, ['reached-out'], undefined, { mode: 'took-part', channel: inPerson ? 'conversation' : 'message', provenance: 'observed', ref: 'intent-act:' + i.id });
+    if (i.kind === 'ask_out') this.deps.feelings.save(impulse(this.deps.feelings.state, this.welfare.limit('intentions', { anxiety: 0.12, excitement: 0.1 }, this.deps.feelings.state.emotions, at).delta, { why: 'just ' + (inPerson ? 'asked ' : 'texted ') + name, now: at }));
+    this.db.provenanceStep(i.id, 'acted', at.toISOString(), { channel, message, attempt: i.attempts, thought, answerAt: ans.replyAt });
+    this.saveSocial();
+    if (inPerson) await this.deliverAnswers(sc, true, ev);
+  }
+  /** what his model is given to act: his situation, who they are to him, how things are, how he feels, and what he's made
+   *  up his mind to do. Never: who or what introduced it (a test reads every prompt) */
+  actPrompt(i: Intention, at: Date, channel: 'text' | 'in person'): Array<{ role: 'system' | 'user'; content: string }> {
+    const L = local(at); const wd = WD[new Date(L.date + 'T12:00:00Z').getUTCDay()]; const who = i.target!; const C = this.npcs.chars.s[who]; const prof = PEOPLE.find((p) => p.id === who);
+    const close = C.closeness > 0.75 ? 'really close' : C.closeness > 0.5 ? 'close' : C.closeness > 0.35 ? 'friendly, not super close' : 'a bit distant lately';
+    const trust = C.trust < 0.45 ? ' Things have been a bit off between you lately.' : '';
+    const owed = this.commitments.owes('person:' + who, at).map((c) => c.text).slice(0, 2); const feels = salient(this.deps.feelings.state, 3).map((x) => x.e).join(', ') || 'calm';
+    const recent = this.dayLog(at, 0).slice(-4).concat(this.dayLog(at, -1).slice(-3)).join('; ');
+    const cur = activity(this.s.activity); const nm = display(who);
+    return [
+      { role: 'system', content: 'You are ' + IDENTITY.name.full + ', 19, from Verdun in Montréal, a Computer Science student at Dawson who works at a computer shop. You are living your day, as yourself. Answer only in JSON: {"thought": "what goes through your head right before, one short sentence", "message": "exactly what you ' + (channel === 'text' ? 'text' : 'say to') + ' them, in your own words, the language you use with them"}.' },
+      { role: 'user', content: 'It\'s ' + wd + ', ' + clock(at) + '. You\'re at ' + (place(this.s.place) || { name: this.s.place }).name + (cur ? ', ' + cur.doing : '') + '.\n' + nm.charAt(0).toUpperCase() + nm.slice(1) + (prof ? ': ' + prof.feeling : '') + '. You\'re ' + close + '.' + trust + (owed.length ? ' You let them down lately: ' + owed.join('; ') + '.' : '') + '\nHow you feel: ' + feels + '.' + (recent ? '\nYour last day or so: ' + recent + '.' : '') + '\nYou\'ve made up your mind: you\'re going to ' + i.goal + ', ' + (channel === 'text' ? 'by text, now' : 'right now, in person') + '. ' + (i.thoughts.length ? 'You\'d been thinking: "' + i.thoughts[i.thoughts.length - 1].text + '". ' : '') + 'Write it the way you\'d really do it.' }
+    ];
+  }
+  /** the answers that have come (when THEY answered, and when he can see it): his feelings, his self-view, his memory,
+   *  their relationship, a plan if they said yes */
+  private async deliverAnswers(sc: Scene, inPersonOnly: boolean, ev: (k: string, t: string, d?: Record<string, unknown>) => number): Promise<void> {
+    const at = sc.start; const sit = this.situation(at);
+    for (const i of this.intents.s.items.filter((x) => x.status === 'awaiting' && x.answer && !x.answer.delivered && Date.parse(x.answer.replyAt) <= at.getTime())) {
+      const inPerson = i.act!.channel === 'in person'; if (inPersonOnly && !inPerson) continue;
+      if (!inPerson && (this.s.activity === 'sleep' || (sit && sit.busy && sit.busy !== 'asleep'))) continue; // (he sees it when he can look)
+      const a = i.answer!; const who = i.target!; const name = display(who, 3); const Nm = name.charAt(0).toUpperCase() + name.slice(1);
+      const said: Record<string, string> = { yes: 'said yes', maybe: 'said maybe, not right now', no: 'said no', replied: 'answered', forgave: 'said it\'s fine, they\'re good', cooled: 'said okay, but kept it short' };
+      const text = Nm + ' ' + said[a.decision] + (a.text ? ': "' + a.text + '"' : '');
+      a.delivered = true; a.at = at.toISOString(); i.status = 'done';
+      this.npcs.chars.event(who, at, 'answered Félix (' + a.decision + ')', { ...a.effect, ref: 'intent-act:' + i.id });
+      const feel: EmotionDelta = a.decision === 'yes' ? { happiness: 0.3, excitement: 0.25, relief: 0.2, pride: 0.1 } : a.decision === 'maybe' ? { hope: 0.15, uncertainty: 0.15, anxiety: 0.05 } : a.decision === 'no' ? { disappointment: 0.3, sadness: 0.15, embarrassment: 0.1 } : a.decision === 'forgave' ? { relief: 0.25, affection: 0.1 } : a.decision === 'cooled' ? { guilt: 0.1, sadness: 0.05 } : { happiness: 0.05, affection: 0.05 };
+      this.deps.feelings.save(impulse(this.deps.feelings.state, this.welfare.limit('intentions', feel, this.deps.feelings.state.emotions, at).delta, { why: text.toLowerCase().slice(0, 160), now: at }));
+      const v = a.decision === 'yes' || a.decision === 'forgave' ? 1 : a.decision === 'no' || a.decision === 'cooled' ? -1 : a.decision === 'maybe' ? 0.3 : 0.2;
+      const dom: SelfDomain = i.kind === 'ask_out' ? 'romance' : ['mom', 'dad', 'chloe'].includes(who) ? 'family' : i.kind === 'apologize' ? 'integrity' : 'friendship';
+      if (v !== 0.2) this.egoEvent({ kind: 'outcome', domain: dom, valence: Math.sign(v), magnitude: i.kind === 'ask_out' ? 0.6 : 0.3, cause: 'effort', public: false, text, source: { who: Nm, closeness: this.npcs.chars.s[who].closeness, credibility: 1 }, ref: 'intent-act:' + i.id }, at);
+      this.seen.push(this.core.percept({ at, kind: 'social', topic: thoughtOf(i).topic, text, provenance: inPerson ? 'observed' : 'reported', confidence: 1, strength: 0.6, valence: v * 0.6, people: [who], ref: 'intent-act:' + i.id }));
+      this.remember(at, 'daily', text, [who], i.kind === 'ask_out' ? 0.75 : 0.4, feel, ['reached-out'], undefined, { mode: inPerson ? 'took-part' : 'told', channel: inPerson ? 'conversation' : 'message', provenance: inPerson ? 'observed' : 'reported', ref: 'intent-act:' + i.id });
+      ev('social', text, { npc: who, intentAnswer: i.id, decision: a.decision });
+      if (i.kind === 'plan' && a.decision === 'yes' && who === 'jay') { const d = local(new Date(at.getTime() + 864e5)).date; this.commitments.add({ id: 'task:plan-' + i.id, kind: 'plan', text: 'Hang out with Jay', to: 'person:jay', activity: 'hang_jay', date: d, minute: 19 * 60, source: 'conversation', createdAt: at.toISOString() } as never, at); }
+      this.mind.s.wm = this.mind.s.wm.filter((x) => x.key !== 'intent:' + i.id); // (done: it leaves his working memory)
+      this.db.provenanceStep(i.id, 'answered', at.toISOString(), { decision: a.decision, reasons: a.reasons });
+    }
+    this.saveSocial();
+  }
+  /** (research) refs of contents and acts that came from introduced intentions: never spontaneous, never autonomous */
+  externalRefs(): Set<string> { return externalRefs(this.intents.s); }
   private laptopAt(): string { return (this.db.objects().find((o) => o.id === 'laptop') || { location: 'home' }).location; }
 
   /* ---------- 2 + 6: time passes (needs drift, the activity feeds them, needs move emotions) ---------- */
@@ -377,6 +519,7 @@ export class Life {
       const mp = this.mind.pull(a.id, now, { boredom: e.boredom, fatigue: Math.max(e.fatigue, 1 - n.energy), anxiety: e.anxiety, sessions: this.predictor.expect('task:sessions', 1.5) }); sc += mp.score; if (mp.why) why.push(mp.why);
       const pb = this.core.planBias(a.id, now); if (pb) { sc += pb; if (pb > 0.15) why.push('on his mind'); }
       if (this.clockMode() === 'events' && a.id === this.s.activity && a.id !== 'sleep' && this.s.expectedEnd && Date.parse(this.s.expectedEnd) > now.getTime() + 5 * 60000) { sc += 0.7; why.push('in the middle of it'); } // (E2: a person finishes what they started, unless something matters more)
+      for (const it of this.intents.s.items) if (it.status === 'pending' && it.enteredAt && it.target && this.channelFor(it, now).activity === a.id && this.canReach(it, now)) { const r = this.intentReadiness(it, now); if (r >= 0.6) { sc += r >= 1 ? 3 : 0.8 * r; why.push('been meaning to ' + it.goal.replace(/\byour\b/gi, 'his').slice(0, 60)); } } // (intentions: the moment he picks, or the one that can't wait)
       if (this.deps.ego !== false) { const ap = this.ego.approach(a.id, now); sc += ap.score; if (ap.why) why.push(ap.why); } // (track G: approach, self-protection, persistence)
       if (a.cost) sc -= cost / 40;
       // (Phase 4) what he expects: how long the trip takes, how good it'll feel (his learned models, not the world's numbers)
@@ -469,7 +612,8 @@ export class Life {
     // (research) what reached him in this scene goes through his cognitive core: competition, broadcast, recurrence
     if (!sc.night) this.dreamTick(sc, ev);
     if (useModel) while (this.toNarrate.length && !(this.yieldSignal && this.yieldSignal.aborted)) await this.narrate(this.toNarrate.shift()!);
-    if (this.seen.length || this.core.s.pending.length) { this.lastCycle = this.core.cycle(sc.start, this.seen, { scene: sc.key, activity: this.s.activity }) || this.lastCycle; }
+    if (!sc.night) await this.deliverAnswers(sc, false, ev); // (intentions: answers that have come, when he can see them)
+    if (this.seen.length || this.core.s.pending.length) { this.lastCycle = this.core.cycle(sc.start, this.seen, { scene: sc.key, activity: this.s.activity }) || this.lastCycle; if (this.lastCycle) this.noteConsidered(this.lastCycle, sc.start); }
     for (const i of this.npcs.s.inferences) if (i.after === null && this.core.s.readings[i.ref]) i.after = this.core.s.readings[i.ref].valence; // (his reading once he knew why)
     this.seen = [];
     this.s.lastScene = sc.key; this.s.lastSceneAt = at; this.s.until = nextScene(new Date(t.getTime() + 60000)).start.toISOString();
@@ -555,7 +699,9 @@ export class Life {
       } else { this.npcs.together('jay', sc.start, chosen.act.id); this.tellAbout(['jay'], sc.start); this.hearFrom(['jay'], sc.start, ev); for (const rd of this.readings.open('jay')) this.reveal(rd.id, sc.start, ev); }
     }
     this.db.action({ at: sc.start.toISOString(), scene: sc.key, options: [...top, ...(top.includes(chosen) ? [] : [chosen])].map((o) => ({ id: o.act.id, score: o.score, why: o.why.slice(0, 4), travel: o.travel })), chosen: chosen.act.id, by, thought, valid: !note.startsWith('refused') && !note.startsWith('the model gave'), note });
-    return this.execute(sc, chosen, thought, ev);
+    const done = this.execute(sc, chosen, thought, ev);
+    await this.intentsAtPoint(sc, useModel, ev); // (intentions: acted on when he's ready and can, or when it can't wait)
+    return done;
   }
 
   private async ask(sc: Scene, top: Option[]): Promise<{ choice: number; thought: string } | null> {
@@ -713,6 +859,7 @@ export class Life {
     this.happen(sc, out, ev);
     // (Phase 3) the biggest well-founded gap between what he believes about himself and his record can come to mind
     // (it still has to win his workspace)
+    if (this.s.activity !== 'sleep') for (const i of this.intents.s.items.filter((x) => x.status === 'pending')) { if (!i.enteredAt) this.enterMind(i, sc.start); this.seen.push(this.intentContent(i, sc.start)); } // (intentions: what he means to do comes to mind, and competes like anything else)
     if (this.deps.ego !== false) { // (track G) reconsiderations that are due; what of his self-concept can come to mind (it still has to win)
       for (const r of this.ego.reconsider(sc.start, { mood: this.deps.feelings.state.mood.valence })) { this.egoApply(r, sc.start); ev('mind', r.episode.text); }
       if (this.s.activity !== 'sleep') for (const c of this.ego.contents(sc.start).slice(0, 2)) this.seen.push(this.core.percept({ at: sc.start, kind: 'self', topic: c.topic, text: c.text, textFr: c.textFr, provenance: 'inferred', confidence: 0.7, strength: c.strength, valence: c.valence, belief: c.belief }));

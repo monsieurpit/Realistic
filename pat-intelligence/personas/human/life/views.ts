@@ -63,7 +63,7 @@ export function lifeView(life: Life, view: string, day?: string): Any {
   if (view === 'health') return { health: { ...life.body.view(now), skills: life.skills.view() } };
   if (view === 'computer') return { computer: life.computer.view() };
   if (view === 'creator') {
-    return { creator: { rejections: W.store.rejections(30), persona: life.worldPersona.calls.slice(-15).reverse(), worldCounts: W.summary(0).entities, experiences: life.db.experiences({ limit: 5 }).length, dreams: life.db.dreams({ limit: 1 }).length, chars: Object.fromEntries(CHARACTER_IDS.map((id) => [id, r2(life.npcs.chars.s[id].trust)])), welfare: life.welfare.view() } };
+    return { creator: { rejections: W.store.rejections(30), persona: life.worldPersona.calls.slice(-15).reverse(), worldCounts: W.summary(0).entities, experiences: life.db.experiences({ limit: 5 }).length, dreams: life.db.dreams({ limit: 1 }).length, chars: Object.fromEntries(CHARACTER_IDS.map((id) => [id, r2(life.npcs.chars.s[id].trust)])), welfare: life.welfare.view(), intentions: life.intents.s.items.slice().reverse().map((i) => { const pv = life.db.provenances(100).find((x) => x.id === i.id); return { id: i.id, request: pv ? pv.request : null, source: pv ? pv.source : null, introducedAt: pv ? pv.introduced_at : null, kind: i.kind, target: i.target, goal: i.goal, status: i.status, problem: i.problem || null, attempts: i.attempts, thoughts: i.thoughts, act: i.act || null, answer: i.answer ? { decision: i.answer.decision, reasons: i.answer.reasons, replyAt: i.answer.replyAt, delivered: i.answer.delivered, text: i.answer.text } : null, log: pv ? pv.log : [] }; }) } }; // (intentions: introduced from outside, with their private provenance: the Creator view only)
   }
   return {};
 }

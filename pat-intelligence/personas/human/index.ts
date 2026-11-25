@@ -175,6 +175,10 @@ export class HumanPersona {
   }
   /** Project LIFE: his state and timeline, for the LIFE app (through pat-relay.js, the PatOS system account only) */
   lifeView(job: Job, emit: Emit): void {
+    if (job.life && job.life.intend && typeof job.life.intend.text === 'string') { // (intentions: from the PatOS system account, checked by the relay; recorded privately, entered into his mind as his own)
+      const r = this.life.introduce(job.life.intend.text.slice(0, 600), { source: 'PatOS system account (LIFE)', id: job.life.intend.id });
+      emit({ type: 'life', data: { intention: r } }); emit({ type: 'done', life: true }); return;
+    }
     const v = (job.life && job.life.view) || 'summary';
     if (v === 'research') { emit({ type: 'life', data: this.researchView() }); emit({ type: 'done', life: true }); return; }
     const data = this.life.summary(v, job.life && job.life.day) as Record<string, unknown>;
