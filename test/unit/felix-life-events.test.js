@@ -42,15 +42,16 @@ test('E2: nights are quiet (one night point, then his morning), and he gets to c
 test('E2: a plan with a time happens at its time when he\'s free; a message reaches him at once if he can look, not in class', async () => {
   const life = await newLife();
   try {
-    life.state.lastSceneAt = '2026-12-05T17:00:00Z'; life.state.updatedAt = '2026-12-05T17:00:00Z'; // (Saturday noon)
-    await life.run(new Date('2026-12-05T23:00:00Z'), false); // (Saturday 6 pm: his shift is over)
-    life.commitments.add({ id: 'task:test-plan', kind: 'plan', text: 'Rocket League with Jay at 8', to: 'person:jay', activity: 'rocket_league', date: '2026-12-05', minute: 20 * 60, source: 'suggestion', createdAt: '2026-12-05T23:00:00Z' }, new Date('2026-12-05T23:00:00Z'));
+    life.state.lastSceneAt = '2026-12-06T17:00:00Z'; life.state.updatedAt = '2026-12-06T17:00:00Z'; // (Sunday noon: Saturday the 5th is Noémie's show, and he'd be on his way there at 8)
+    await life.run(new Date('2026-12-06T23:00:00Z'), false); // (Sunday 6 pm)
+    life.commitments.add({ id: 'task:test-plan', kind: 'plan', text: 'Rocket League with Jay at 8', to: 'person:jay', activity: 'rocket_league', date: '2026-12-06', minute: 20 * 60, source: 'suggestion', createdAt: '2026-12-06T23:00:00Z' }, new Date('2026-12-06T23:00:00Z'));
     life.state.next = null;
-    await life.run(new Date('2026-12-06T02:30:00Z'), false); // (9:30 pm)
-    const acts = life.db.actions(200).reverse().filter((a) => a.at >= '2026-12-06T00:45:00Z' && a.at <= '2026-12-06T01:30:00Z');
-    assert.ok(acts.some((a) => a.at <= '2026-12-06T01:15:00Z' && (a.options || []).some((o) => o.id === 'rocket_league' && (o.why || []).includes('he said he would'))), 'a decision at 8 pm weighs the plan: ' + acts.map((a) => mtl(a.at) + ' ' + a.chosen).join(', '));
+    await life.run(new Date('2026-12-07T02:30:00Z'), false); // (9:30 pm)
+    const acts = life.db.actions(200).reverse().filter((a) => a.at >= '2026-12-07T00:45:00Z' && a.at <= '2026-12-07T01:30:00Z');
+    assert.ok(acts.some((a) => a.chosen === 'rocket_league' && a.at >= '2026-12-07T00:45:00Z' && a.at <= '2026-12-07T01:15:00Z'), 'the plan happens at its time (±15 min): ' + acts.map((a) => mtl(a.at) + ' ' + a.chosen).join(', '));
+    assert.strictEqual(life.commitments.get('task:test-plan').status, 'kept');
     // a message while he's free: a decision point right away
-    const at = new Date('2026-12-06T03:07:00Z'); life.onChat(at, { name: 'Sam', conversation: 'c1' }); assert.strictEqual(life.due(new Date(at.getTime() + 61000)).due, true, 'due right away');
+    const at = new Date('2026-12-07T03:07:00Z'); life.onChat(at, { name: 'Sam', conversation: 'c1' }); assert.strictEqual(life.due(new Date(at.getTime() + 61000)).due, true, 'due right away');
     // in class: no interruption
     const life2 = await newLife(); try { life2.state.lastSceneAt = '2026-12-01T14:00:00Z'; life2.state.updatedAt = '2026-12-01T14:00:00Z'; await life2.run(new Date('2026-12-01T15:00:00Z'), false); assert.strictEqual(life2.state.activity, 'classes'); const n0 = (life2.state.pending || []).length; life2.onChat(new Date('2026-12-01T15:05:00Z'), { name: 'Sam', conversation: 'c2' }); assert.strictEqual((life2.state.pending || []).length, n0, 'class isn\'t interrupted'); } finally { life2.close(); }
   } finally { life.close(); }
@@ -59,7 +60,7 @@ test('E2: a plan with a time happens at its time when he\'s free; a message reac
 test('E2: the old scene clock still runs (for comparisons), and both clocks give him the same kind of week', async () => {
   const { baseline, jsd } = await import(path.join(H, 'life', 'baseline.ts'));
   const a = await baseline({ days: 3, clock: 'scenes' }), b = await baseline({ days: 3, clock: 'events' });
-  assert.ok(a.cost.decisionsPerDay > b.cost.decisionsPerDay, 'fewer decision points');
+  assert.ok(b.cost.decisionsPerDay >= 50, 'beta 21: a moment at least every 15 minutes while he\'s awake: ' + b.cost.decisionsPerDay);
   assert.ok(jsd(a.time.share, b.time.share) < 0.2, 'similar time use: ' + jsd(a.time.share, b.time.share));
 });
 

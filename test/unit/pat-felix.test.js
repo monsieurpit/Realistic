@@ -139,7 +139,7 @@ test('Project LIFE: a day lived by the rules is a believable day, and the world 
     assert.match(doing('2026-11-23T15:15:00Z'), /class/i, clock + ': in class on a Monday morning');
     assert.ok(ev2.some((e) => e.kind === 'travel' && /green line/i.test(e.text)), clock + ': took the metro downtown');
     if (clock === 'scenes') assert.equal(ev2.filter((e) => e.kind === 'scene').length, 32, 'every scene, none skipped (00:45, four night scenes, 05:00–23:45, then 00:00)');
-    else assert.ok(ev2.filter((e) => e.kind === 'scene').length < 32, 'fewer decision points than scenes');
+    else assert.ok(ev2.filter((e) => e.kind === 'scene').length > 50, 'beta 21: every 15 minutes awake (more often than the old scenes)');
     l2.close();
   }
   const life = new Life(dir, { feelings: new FeelingsStore(dir), store, chat: () => { throw new Error('no model in tests'); }, weather: () => null });

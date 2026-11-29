@@ -1,5 +1,23 @@
 [
   {
+    "version": "4.6.0",
+    "beta": 34,
+    "date": "2026-11-29",
+    "title": {
+      "en": "PatOS 4.6: Félix, Continued",
+      "fr": "PatOS 4.6 : Félix, la suite"
+    },
+    "notes": {
+      "en": [
+        "Félix lives at a steadier pace: he takes stock of his life every 15 minutes while he's awake, and sooner when something happens (a message, his class starting, something he was doing coming to an end). He keeps doing what he started instead of jumping around, he doesn't change his mind halfway through a metro ride, and a promise to do something with someone only counts if they're actually together, on time"
+      ],
+      "fr": [
+        "Félix vit à un rythme plus régulier : il fait le point sur sa vie aux 15 minutes quand il est réveillé, pis plus vite quand quelque chose arrive (un message, son cours qui commence, ce qu’il faisait qui finit). Il continue ce qu’il a commencé au lieu de sauter d’une affaire à l’autre, il change pas d’idée au milieu d’un trajet de métro, pis une promesse de faire quelque chose avec quelqu’un compte juste s’ils sont vraiment ensemble, à l’heure"
+      ]
+    },
+    "shown": 1
+  },
+  {
     "version": "4.5.0",
     "date": "2026-11-26",
     "title": {

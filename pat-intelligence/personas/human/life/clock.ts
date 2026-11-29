@@ -11,7 +11,8 @@
      wake         asleep: one night point for what the night does (consolidation, waking up for a minute), then his
                   morning (from his day's first obligation, or from how rested he is on a free day)
      arrival      something reached him (a message he can look at)
-     heartbeat    at most 3 hours awake without a moment to take stock (the world still moves around him)
+     heartbeat    every 15 minutes while he's awake (beta 21), whatever else is going on; the moments above can come
+                  sooner (a message, a class starting, an activity ending)
    Between moments, nothing runs: his state is integrated over the gap when the next moment comes (needs, body,
    feelings already move by elapsed time). Deterministic: the world's dice, keyed by time. */
 import { local } from '../memory/chronology.ts';
@@ -28,7 +29,7 @@ export const DURATION: Record<string, [number, number]> = {
   family_supper: [40, 75], poutine: [30, 60], coffee: [20, 45], dep_run: [10, 25], study: [40, 110], project: [50, 150], code: [40, 130], rocket_league: [45, 150],
   youtube: [25, 100], netflix: [45, 120], walk_biscuit: [20, 40], park_walk: [30, 70], read: [25, 80], hang_jay: [90, 240], text_friends: [10, 40], scroll: [10, 45]
 };
-export const MIN_GAP = 15, HEARTBEAT = 180, THRESHOLD: Needs = { energy: 0.18, hunger: 0.3, social: 0.25, fun: 0.25 };
+export const MIN_GAP = 15, HEARTBEAT = 15, /* (beta 21: every 15 minutes while he's awake, sooner when something calls for it; was 180) */ THRESHOLD: Needs = { energy: 0.18, hunger: 0.3, social: 0.25, fun: 0.25 };
 
 /** a decision point as a scene (the processing unit the engine already has), at any minute */
 export function sceneAt(at: Date, night = false): Scene {
@@ -54,6 +55,8 @@ export function lengthOf(activityId: string, start: Date, o: { boredom: number; 
 }
 
 export interface ClockState {
+  /** (beta 21) on his way somewhere: until when (no deciding mid-trip; his next moment is when he gets there) */
+  travelUntil?: string | null;
   /** (from LIFE) can he actually start an obligation at that moment (the place open, the trip possible)? */
   ready?: (at: Date) => boolean;
   activity: string; since: string; expectedEnd: string | null; needs: Needs; asleep: boolean; pending: Array<{ at: string; cause: PointCause; detail?: string }>; plans: Array<{ date: string; minute: number | null; text: string }>; energy: number; nightDone: string | null }
@@ -80,6 +83,8 @@ export function nextPoint(after: Date, s: ClockState): Point {
     if (wake.getTime() <= t0) wake = new Date(t0 + MIN_GAP * 60000); // (overslept his alarm: he wakes up now, late)
     soon(wake, 'wake'); void today;
     if (obl) soon(readyAt(obl, s), 'obligation'); // (asleep when a class or a shift can start: that moment still comes)
+  } else if (s.travelUntil && Date.parse(s.travelUntil) > t0) {
+    return { at: new Date(Date.parse(s.travelUntil)), cause: 'end', detail: 'arrives' }; // (on the metro or walking: the next moment is when he gets there)
   } else {
     if (s.expectedEnd) soon(new Date(Math.max(Date.parse(s.expectedEnd), t0 + MIN_GAP * 60000)), 'end');
     const cur = activity(s.activity);

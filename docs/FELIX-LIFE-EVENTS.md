@@ -34,7 +34,7 @@ happening:
 | `night` | Asleep: one point around 3 am for what the night does (consolidation, strategies, a moment awake, with the chance of four hourly checks) |
 | `wake` | His morning: 40–60 min before his first obligation, or, on a free day, about 8 hours of sleep (not before 6:30, not after 11:30) |
 | `arrival` | A message reaches him and he can look (not in class, at work or asleep) |
-| `heartbeat` | At most 3 hours awake without one |
+| `heartbeat` | Every 15 minutes while he's awake (beta 21, Patrick's request; was at most 3 hours). The other moments can come sooner |
 
 - **Between moments, nothing runs.** His state is integrated over the gap when the next moment comes: needs, body and
   feelings already move by elapsed time.
@@ -97,3 +97,24 @@ happening:
 - **"Late" is a stand-in** for sleep pressure until E3 (two-process sleep).
 - **The arrival moment** only knows that a message came, not what it says.
 - **The live stream** carries what he's doing and the next moment. The views reload from the Mac as before.
+
+## 5. Beta 21: a moment every 15 minutes
+
+- **The change:** Patrick asked for his actions to happen every 15 minutes, and more often when needed. The heartbeat
+  is now 15 minutes while he's awake. Nights stay quiet (one night point, then his morning).
+- **Keeping the model calm:** at a 15-minute check-in in the middle of an activity, the model isn't asked. His rules
+  and his inertia decide. The model is asked at real decisions: an activity ending, something arriving, a plan or an
+  obligation.
+- **No jumping around:** the "in the middle of it" pull went from 0.7 to 1.2, so the extra check-ins don't make him
+  hop between activities.
+- **Measured over 7 simulated days:**
+
+| Measure | Before (3-hour heartbeat) | Beta 21 |
+|---|---|---|
+| Moments a day | 21 | about 65 |
+| Free-time activity, median length | 50 min | 45 min |
+| Lateness to obligations | 0.6 min | 0 |
+| Choices with a recorded reason | 67% | 94% (mostly "in the middle of it") |
+| Computation per simulated day | 218 ms | about 650 ms |
+
+- **E2-c** ("fewer decision points than the scene clock") is superseded by this decision. Quiet nights still hold.

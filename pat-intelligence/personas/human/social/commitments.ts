@@ -35,7 +35,7 @@ export interface Commitment {
 export interface CommitmentsState { v: 1; items: Commitment[] }
 
 /** how long after its time a commitment can still be kept (minutes) */
-export const GRACE_MIN = 90;
+export const GRACE_MIN = 45; // (beta 21: was 90, for a clock that decided every 45 minutes; at 15-minute moments, an hour late isn't on time)
 
 export class Commitments {
   s: CommitmentsState;

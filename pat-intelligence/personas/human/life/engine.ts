@@ -521,7 +521,7 @@ export class Life {
       for (const pl of plans) if (pl.activity === a.id && pl.date === L.date && !this.s.lived['plan:' + pl.text] && (pl.minute == null || Math.abs(pl.minute - min) <= 75)) { sc += pl.minute == null ? 1.2 : 2.6; why.push('he said he would'); }
       const mp = this.mind.pull(a.id, now, { boredom: e.boredom, fatigue: Math.max(e.fatigue, 1 - n.energy), anxiety: e.anxiety, sessions: this.predictor.expect('task:sessions', 1.5) }); sc += mp.score; if (mp.why) why.push(mp.why);
       const pb = this.core.planBias(a.id, now); if (pb) { sc += pb; if (pb > 0.15) why.push('on his mind'); }
-      if (this.clockMode() === 'events' && a.id === this.s.activity && a.id !== 'sleep' && this.s.expectedEnd && Date.parse(this.s.expectedEnd) > now.getTime() + 5 * 60000) { sc += 0.7; why.push('in the middle of it'); } // (E2: a person finishes what they started, unless something matters more)
+      if (this.clockMode() === 'events' && a.id === this.s.activity && a.id !== 'sleep' && this.s.expectedEnd && Date.parse(this.s.expectedEnd) > now.getTime() + 5 * 60000) { sc += 1.2; why.push('in the middle of it'); } /* (beta 21: stronger now that he checks in every 15 minutes) */ // (E2: a person finishes what they started, unless something matters more)
       for (const it of this.intents.s.items) if (it.status === 'pending' && it.enteredAt && it.target && this.channelFor(it, now).activity === a.id && this.canReach(it, now)) { const r = this.intentReadiness(it, now); if (r >= 0.6) { sc += r >= 1 ? 3 : 0.8 * r; why.push('been meaning to ' + it.goal.replace(/\byour\b/gi, 'his').slice(0, 60)); } } // (intentions: the moment he picks, or the one that can't wait)
       if (this.deps.ego !== false) { const ap = this.ego.approach(a.id, now); sc += ap.score; if (ap.why) why.push(ap.why); } // (track G: approach, self-protection, persistence)
       if (a.cost) sc -= cost / 40;
@@ -541,7 +541,7 @@ export class Life {
   private clockState(): Parameters<typeof nextPoint>[1] {
     // (an activity begun before the event clock, or without an end: it gets its length from when it started)
     const end = this.s.expectedEnd || (this.s.activity !== 'sleep' ? new Date(Date.parse(this.s.since) + lengthOf(this.s.activity, new Date(this.s.since), { boredom: 0, fatigue: 0 }) * 60000).toISOString() : null);
-    return { activity: this.s.activity, since: this.s.since, expectedEnd: end, needs: this.s.needs, asleep: this.s.activity === 'sleep', pending: this.s.pending || [], plans: this.commitments.open().filter((c) => c.activity && c.minute !== null).map((c) => ({ date: c.date, minute: c.minute, text: c.text })), energy: this.s.needs.energy, nightDone: this.s.nightDone || null, ready: (at) => this.options(at).some((o) => o.act.tags.includes('obligation')) };
+    return { activity: this.s.activity, since: this.s.since, expectedEnd: end, needs: this.s.needs, asleep: this.s.activity === 'sleep', pending: this.s.pending || [], plans: this.commitments.open().filter((c) => c.activity && c.minute !== null).map((c) => ({ date: c.date, minute: c.minute, text: c.text })), energy: this.s.needs.energy, nightDone: this.s.nightDone || null, travelUntil: this.s.travelUntil || null, ready: (at) => this.options(at).some((o) => o.act.tags.includes('obligation')) };
   }
   /** (E2) is a decision point due (and is it happening now, or a missed one the rules catch up on)? The server asks */
   due(now = new Date()): { due: boolean; live: boolean } {
@@ -617,7 +617,7 @@ export class Life {
     if (useModel) while (this.toNarrate.length && !(this.yieldSignal && this.yieldSignal.aborted)) await this.narrate(this.toNarrate.shift()!);
     if (!sc.night) await this.deliverAnswers(sc, false, ev); // (intentions: answers that have come, when he can see them)
     if (this.seen.length || this.core.s.pending.length) { this.lastCycle = this.core.cycle(sc.start, this.seen, { scene: sc.key, activity: this.s.activity }) || this.lastCycle; if (this.lastCycle) this.noteConsidered(this.lastCycle, sc.start); }
-    for (const i of this.npcs.s.inferences) if (i.after === null && this.core.s.readings[i.ref]) i.after = this.core.s.readings[i.ref].valence; // (his reading once he knew why)
+    for (const i of this.npcs.s.inferences) if (i.after === null && this.core.s.readings[i.ref] && Date.parse(this.core.s.readings[i.ref].at) >= Date.parse(i.at)) i.after = this.core.s.readings[i.ref].valence; // (his reading once he knew why: once it was revised after the explanation came, not merely at the end of that moment — beta 21)
     this.seen = [];
     this.s.lastScene = sc.key; this.s.lastSceneAt = at; this.s.until = nextScene(new Date(t.getTime() + 60000)).start.toISOString();
     this.save();
@@ -665,7 +665,7 @@ export class Life {
     // class and his shifts: he goes (a real person doesn't reconsider them every 45 minutes), unless he's exhausted
     const duty = opts.find((o) => o.act.tags.includes('obligation'));
     if (duty && this.s.needs.energy >= 0.15) { chosen = duty; note = 'an obligation (' + duty.act.id + ')'; }
-    else if (useModel && top.length > 1) {
+    else if (useModel && top.length > 1 && !(this.point && this.point.cause === 'heartbeat' && this.s.expectedEnd && Date.parse(this.s.expectedEnd) > sc.start.getTime() + 5 * 60000)) { // (a 15-minute check-in in the middle of something: his rules and his inertia decide; the model is asked at real decisions)
       const pick = await this.ask(sc, top);
       if (pick) {
         const o = top[pick.choice - 1];
@@ -796,7 +796,7 @@ export class Life {
     if (a.id === 'noemie_show' && !continuing) { const her = this.npcs.noemieAfterShow(sc.start); const h = this.mind.showOutcome(sc.start, this.deps.feelings.state.emotions.confidence, her.open); if (h) this.npcs.together('noemie', sc.start, 'her show'); if (h) { this.happen(sc, [h], ev, 0.8, ['noemie']); said.push(h.text); } }
     for (const g of this.s.goals) if (g.by && g.by.includes(a.id)) g.progress = round(Math.min(1, g.progress + 0.03 * this.mind.skillFactor(a.id === 'code' ? 'project' : a.id))); // (8.3: skill speeds his work up)
     // a plan he made in a conversation, kept
-    { const Lk = local(sc.start); const mk = Lk.h * 60 + Lk.min; for (const c of this.commitments.open()) if (!c.durationMin && c.activity === a.id && c.date === Lk.date && (c.minute === null || Math.abs(c.minute - mk) <= GRACE_MIN)) { this.commitments.resolve(c.id, 'kept', sc.start, 'did it: ' + a.past.toLowerCase()); if (c.kind === 'plan' || c.kind === 'promise') { this.s.lived['plan:' + c.text] = sc.start.toISOString(); ev('plan', 'Did what I said I would: ' + c.text.replace(/^./, (x) => x.toLowerCase()), { commitment: c.id }); } const who = c.to && c.to.startsWith('person:') ? c.to.slice(7) : null; if (who && (CHARACTER_IDS as string[]).includes(who)) this.npcs.chars.event(who as CharacterId, sc.start, 'Félix did what he said: ' + c.text, { trust: 0.04, closeness: 0.02, valence: 0.4, ref: c.id }); if (c.to) this.egoEvent({ kind: 'outcome', domain: 'integrity', valence: 1, magnitude: 0.25, cause: 'effort', text: 'Did what he said he would: ' + c.text, source: who ? { who, closeness: 0.6, credibility: 1 } : undefined, ref: c.id }, sc.start); } } // (5.4; track G)
+    { const Lk = local(sc.start); const mk = Lk.h * 60 + Lk.min; for (const c of this.commitments.open()) if (!c.durationMin && c.activity === a.id && c.date === Lk.date && (c.minute === null || Math.abs(c.minute - mk) <= GRACE_MIN) && this.together(c, a, sc.start)) { this.commitments.resolve(c.id, 'kept', sc.start, 'did it: ' + a.past.toLowerCase()); if (c.kind === 'plan' || c.kind === 'promise') { this.s.lived['plan:' + c.text] = sc.start.toISOString(); ev('plan', 'Did what I said I would: ' + c.text.replace(/^./, (x) => x.toLowerCase()), { commitment: c.id }); } const who = c.to && c.to.startsWith('person:') ? c.to.slice(7) : null; if (who && (CHARACTER_IDS as string[]).includes(who)) this.npcs.chars.event(who as CharacterId, sc.start, 'Félix did what he said: ' + c.text, { trust: 0.04, closeness: 0.02, valence: 0.4, ref: c.id }); if (c.to) this.egoEvent({ kind: 'outcome', domain: 'integrity', valence: 1, magnitude: 0.25, cause: 'effort', text: 'Did what he said he would: ' + c.text, source: who ? { who, closeness: 0.6, credibility: 1 } : undefined, ref: c.id }, sc.start); } } // (5.4; track G)
     for (const pl of this.plans(sc.start)) if (pl.activity === a.id && pl.date === local(sc.start).date && !this.s.lived['plan:' + pl.text]) { this.s.lived['plan:' + pl.text] = sc.start.toISOString(); ev('plan', 'Did what I said I would: ' + pl.text.replace(/^./, (c) => c.toLowerCase())); }
     // the memory: what's worth remembering from it (going out, seeing people, work — not every YouTube video)
     const today = local(sc.start).date; const key = 'mem:' + a.id + ':' + today;
@@ -1128,6 +1128,12 @@ export class Life {
     for (const t of this.mind.s.tasks) if (!t.done && t.due >= L.date) this.commitments.add({ id: 'task:school-' + t.id.replace(/[^A-Za-z0-9_-]/g, '_'), kind: 'task', text: t.text, to: null, activity: t.activity, date: t.due, minute: 23 * 60 + 59, source: 'mind', ref: t.id, createdAt: now.toISOString() }, now);
   }
   /** (5.4) the commitments whose time passed: kept or not, with what that means (for him, and for the person) */
+  /** (beta 21) a promise to do something WITH someone is kept only together: the same place, or an activity done with
+   *  them (online Rocket League with Jay). A promise to someone that isn't about being with them needs nothing more */
+  private together(c: Commitment, a: Activity, at: Date): boolean {
+    const who = c.to && c.to.startsWith('person:') ? c.to.slice(7) : null; if (!who || !(CHARACTER_IDS as string[]).includes(who) || !/\b(with|avec)\b/i.test(c.text)) return true;
+    if (a.with === who) return true; const w = this.npcs.chars.where(who as CharacterId, at); return !!w.place && w.place === 'place:' + this.s.place;
+  }
   /** (E2) minutes he spent doing an activity in a window: each stretch lasts until the next decision */
   private minutesDoing(id: string, from: Date, to: Date, now: Date): number {
     const evs = this.db.events(new Date(from.getTime() - 12 * 3600e3).toISOString(), to.toISOString(), 2000).filter((e) => e.kind === 'activity' || e.kind === 'continue' || e.kind === 'sleep' || e.kind === 'stay');
