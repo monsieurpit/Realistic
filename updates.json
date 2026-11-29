@@ -1,7 +1,7 @@
 [
   {
     "version": "4.6.0",
-    "beta": 35,
+    "beta": 36,
     "date": "2026-11-29",
     "title": {
       "en": "PatOS 4.6: Félix, Continued",
@@ -9,13 +9,15 @@
     },
     "notes": {
       "en": [
-        "Félix lives at a steadier pace: he takes stock of his life every 15 minutes while he's awake, and sooner when something happens (a message, his class starting, something he was doing coming to an end). He keeps doing what he started instead of jumping around, he doesn't change his mind halfway through a metro ride, and a promise to do something with someone only counts if they're actually together, on time"
+        "Félix lives at a steadier pace: he takes stock of his life every 15 minutes while he's awake, and sooner when something happens (a message, his class starting, something he was doing coming to an end). He keeps doing what he started instead of jumping around, he doesn't change his mind halfway through a metro ride, and a promise to do something with someone only counts if they're actually together, on time",
+        "Noémie answers for herself: whether she replies, when, whether she explains why it took a while and how she says it come from her own mood, schedule and how things are between them, so she can leave him on read, answer hours later after rehearsal, or reply right away, never with the same canned line. And Félix no longer texts her in the middle of the night"
       ],
       "fr": [
-        "Félix vit à un rythme plus régulier : il fait le point sur sa vie aux 15 minutes quand il est réveillé, pis plus vite quand quelque chose arrive (un message, son cours qui commence, ce qu’il faisait qui finit). Il continue ce qu’il a commencé au lieu de sauter d’une affaire à l’autre, il change pas d’idée au milieu d’un trajet de métro, pis une promesse de faire quelque chose avec quelqu’un compte juste s’ils sont vraiment ensemble, à l’heure"
+        "Félix vit à un rythme plus régulier : il fait le point sur sa vie aux 15 minutes quand il est réveillé, pis plus vite quand quelque chose arrive (un message, son cours qui commence, ce qu’il faisait qui finit). Il continue ce qu’il a commencé au lieu de sauter d’une affaire à l’autre, il change pas d’idée au milieu d’un trajet de métro, pis une promesse de faire quelque chose avec quelqu’un compte juste s’ils sont vraiment ensemble, à l’heure",
+        "Noémie répond pour elle-même : si elle répond, quand, si elle explique pourquoi ça a pris du temps pis comment elle le dit viennent de son humeur, de son horaire pis de comment ça va entre eux, faque elle peut le laisser en vu, répondre des heures plus tard après sa pratique ou répondre tout de suite, jamais avec la même phrase toute faite. Pis Félix lui texte pu en pleine nuit"
       ]
     },
-    "shown": 2
+    "shown": 3
   },
   {
     "version": "4.5.0",

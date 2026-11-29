@@ -130,3 +130,41 @@ Written for: Patrick, and anyone working on the people in Félix's world. The co
 - suggestions: shift, closed place, the middle of the night, his wallet, yes;
 - readings tilted and checked;
 - Experiment K.
+
+## Characters text back on their own terms (roadmap §5, PatOS 4.6.0 beta 3)
+
+- **Before:** Noémie's replies to Félix were fixed lines chosen by her situation: "omg sorry I fell asleep" whenever
+  she'd been asleep, "lol yesss, you coming saturday?" whenever she was free. Félix also texted her at random,
+  including at night, so the same line kept coming back.
+- **Now (`social/replies.ts`), two separate steps:**
+  1. **Her decision, from her own state:**
+     - **whether she answers at all,** or leaves it on read. That depends on closeness, mood, how reliable she is, and
+       how many of his texts are already waiting (each one lowers the chance);
+     - **when:** once she's free and awake (after rehearsal, class or her café shift), sooner if she's impulsive;
+     - **whether she mentions why it took a while:** warm people explain more often;
+     - **her tone:** warm, neutral or short, from her mood and closeness.
+
+     Deterministic, from the world's dice.
+  2. **Her words,** written by the World Persona from her profile, what she was doing, how she is with him and her
+     memories of him. This happens at a live moment, taking its turn on the model (at most 3 replies per moment).
+     Without the model, LIFE records what she did ("Noémie answered, a while later"; "she'd been at band rehearsal"),
+     never a made-up quote. What she wrote becomes one of her memories of him.
+- **He doesn't text her** between 23:30 and 8:00.
+- **Tests:** `test/unit/felix-replies.test.js`. They check:
+  - her decision follows her state;
+  - texts already waiting lower the chance of an answer;
+  - at rehearsal she answers after it ends;
+  - her tone varies;
+  - the fixed lines are gone from the code;
+  - the World Persona's prompt holds only her side;
+  - no quote exists before it's worded.
+- **Side effect on Experiment S:**
+  - Since he no longer texts at night, her replies rarely reach him while he can't look, and she only sometimes explains
+    a delay.
+  - S's "seen late" and "revised toward the truth" measures had no cases in its 14 days. They're now reported rather
+    than gated.
+  - Its mechanisms are still asserted: people decide for themselves, he learns Jay's patterns, and her mood at the show
+    matters.
+- **Next (roadmap §5, §78.1):** the same for Jay and Amira's texts, replies that answer what he actually wrote, and
+  their memories of past conversations shaping what they say.
+

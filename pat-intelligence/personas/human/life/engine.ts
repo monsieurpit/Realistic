@@ -40,6 +40,7 @@ import { Ego, ACTIVITY_DOMAIN, type EgoState, type EgoResult, type SelfEvent, ty
 import { OTHERS } from './skills.ts';
 import { parseRequest, thoughtOf, readiness, display, externalRefs, MANDATORY_HOURS, type Intention, type IntentionsState } from '../cognition/intentions.ts';
 import { answer as characterAnswer } from '../social/respond.ts';
+import { wordReply } from '../social/replies.ts';
 import { Predictor, type PredictState } from '../cognition/predict.ts';
 import { unresolved, consolidate, IDLE_EVERY_MIN } from '../cognition/autonomy.ts';
 import { Npcs, charactersFromNpcs, type NpcsState } from './npcs.ts';
@@ -608,7 +609,7 @@ export class Life {
     await this.worldEvents(sc, useModel, ev); // (6.7: things happen in the world on their own)
     if (!sc.night) this.reviewCommitments(sc, ev);
     this.perceiveWorld(sc, ev); // (4.4: what changed in the world since the last scene, where he could perceive it)
-    if (!sc.night) { this.mindScene(sc, ev); this.feelBody(sc); this.inbox(sc, ev); }
+    if (!sc.night) { this.mindScene(sc, ev); this.feelBody(sc); await this.wordReplies(sc, useModel); this.inbox(sc, ev); }
     let summary = '';
     if (sc.night && this.s.activity === 'sleep') summary = await this.night(sc, useModel, ev);
     else summary = await this.decide(sc, useModel, ev);
@@ -896,6 +897,18 @@ export class Life {
 
   /** (Phase 6) messages from the people in his life reach him when HE can see them: not in class, at work or asleep
    *  (what he knows depends on what he's doing). A reply that explains a silence settles his reading of it. */
+  /** (roadmap §5) the words of characters' replies that have arrived: the World Persona writes them from the character's
+   *  own state, at a live moment, taking its turn on the model (at most 3 per moment). Without the model they stay what
+   *  the world recorded (what the character did), never a made-up quote */
+  private async wordReplies(sc: Scene, useModel: boolean): Promise<void> {
+    if (!useModel) return; let n = 0;
+    for (const m of this.npcs.arrived(sc.start)) {
+      if (m.worded || !m.decision || n >= 3) continue; n++; m.worded = true;
+      const model = this.deps.chat(); const id = m.from as CharacterId; const run = (sig?: AbortSignal): Promise<string | null> => wordReply(model, id, this.npcs.chars.s[id], m.decision!, sig);
+      const words = this.deps.turns ? await this.deps.turns.asWorld(model, run, this.yieldSignal) : await run(this.yieldSignal);
+      if (words) { const name = id === 'noemie' ? 'Noémie' : id === 'jay' ? 'Jay' : 'Amira'; m.text = name + ': "' + words + '"'; m.textFr = name + ' : « ' + words + ' »'; this.npcs.chars.event(id, sc.start, 'texted Félix back: "' + words.slice(0, 120) + '"', { valence: m.valence, ref: 'npc:' + m.id }); }
+    }
+  }
   private inbox(sc: Scene, ev: (k: string, t: string, d?: Record<string, unknown>) => number): void {
     if (['classes', 'shift', 'sleep'].includes(this.s.activity)) return;
     const got = this.npcs.arrived(sc.start); if (!got.length) return;
@@ -913,9 +926,10 @@ export class Life {
   private textNoemie(sc: Scene, ev: (k: string, t: string, d?: Record<string, unknown>) => number): void {
     if (this.s.lived['texted-noemie'] && sc.start.getTime() - Date.parse(this.s.lived['texted-noemie']) < 8 * 3600e3) return;
     if (dice(sc.key + ':noemie-text') >= 0.3) return;
+    { const m = local(sc.start).h * 60 + local(sc.start).min; if (m < 8 * 60 || m >= 23 * 60 + 30) return; } // (roadmap §5: he doesn't text her in the middle of the night)
     this.s.lived['texted-noemie'] = sc.start.toISOString();
     const r = this.npcs.felixTexts(sc.start); ev('social', 'Texted Noémie', { npc: 'noemie', quick: r.quick });
-    if (!r.quick) this.seen.push(this.core.percept({ at: new Date(sc.start.getTime() + 40 * 60000), kind: 'social', topic: 'noemie', text: 'Noémie left his message on read', textFr: 'Noémie a laissé son message en vu', provenance: 'observed', confidence: 1, strength: 0.6, valence: -0.2, people: ['noemie'], ambiguous: true }));
+    if (!r.replies) this.seen.push(this.core.percept({ at: new Date(sc.start.getTime() + 40 * 60000), kind: 'social', topic: 'noemie', text: 'Noémie left his message on read', textFr: 'Noémie a laissé son message en vu', provenance: 'observed', confidence: 1, strength: 0.6, valence: -0.2, people: ['noemie'], ambiguous: true }));
   }
 
   /** (research) his body, as he feels it: running on empty, starving — noticed now and then, not every scene */

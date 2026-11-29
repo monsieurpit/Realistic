@@ -84,7 +84,7 @@ test('four weeks of the world on its own (rules), with LIFE: consistent, every c
     for (const p of life.world.store.all('place')) if (p.props.status === 'closed') assert.ok(events.some((e) => e.props.status === 'active' && e.props.place === p.id), p.id + ' closed for a reason still going on');
     assert.deepEqual(life.world.store.rejections(100).filter((r) => r.change && r.change.kind && !r.change.entity), [], 'the rules world proposes nothing the validator refuses');
     const told = life.db.experiences({ limit: 10000 }).filter((x) => x.mode === 'told' && x.ref && x.ref.startsWith('event:'));
-    for (const x of told) { const e = life.world.get(x.ref); assert.ok(e, 'news about a real event'); assert.ok((e.props.people || []).includes(String(x.data.from).slice(7)), 'told by someone it happened to'); }
+    for (const x of told) { const e = life.world.get(x.ref); assert.ok(e, 'news about a real event'); if (x.data && x.data.from) assert.ok((e.props.people || []).includes(String(x.data.from).slice(7)), 'told by someone it happened to'); else assert.ok(x.data && x.data.site && e.props.visibility === 'public', 'or read on the web, and only if it was public'); } // (batch 9: his phone's web is another way to learn what's public)
     assert.deepEqual(boundaryViolations(life, store), []);
   } finally { life.close(); }
 });

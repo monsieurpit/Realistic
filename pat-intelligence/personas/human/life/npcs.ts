@@ -6,12 +6,13 @@
 import { dice } from '../cognition/core/dice.ts';
 
 import { Characters, character, newCharacter, type CharacterId } from '../social/characters.ts';
+import { decideReply, type ReplyDecision } from '../social/replies.ts';
 
 export type NpcId = 'jay' | 'noemie' | 'amira';
 /** (Phase 6, kept for the migration) the old per-person state: now social/characters.ts */
 export interface NpcState { mood: number; closeness: number; lastWithFelix: string | null; log: Array<{ at: string; what: string }> }
-export interface NpcMessage { id: string; from: NpcId; deliverAt: string; text: string; textFr: string; valence: number; explains?: string }
-export interface NpcsState { v: 1; people?: Partial<Record<NpcId, NpcState>>; inbox: NpcMessage[]; seq: number; /** (research) his reading of a late reply before he learned why, and after */ inferences: Array<{ at: string; ref: string; before: number; after: number | null; truth: number }> }
+export interface NpcMessage { id: string; from: NpcId; deliverAt: string; text: string; textFr: string; valence: number; explains?: string; /** (roadmap §5) their decision; the words come later (World Persona) or not at all */ decision?: ReplyDecision; worded?: boolean }
+export interface NpcsState { v: 1; people?: Partial<Record<NpcId, NpcState>>; inbox: NpcMessage[]; seq: number; /** (roadmap §5) his texts still waiting for an answer, per person */ unanswered?: Partial<Record<NpcId, number>>; /** (research) his reading of a late reply before he learned why, and after */ inferences: Array<{ at: string; ref: string; before: number; after: number | null; truth: number }> }
 
 export function newNpcs(): NpcsState { return { v: 1, inbox: [], seq: 0, inferences: [] }; }
 
@@ -36,18 +37,19 @@ export class Npcs {
   /** Jay's own decision when Félix asks to play or hang out */
   jayAnswers(at: Date): { yes: boolean; why: string; whyFr: string } { return this.chars.jayAnswers(at); }
 
-  /** Félix texted Noémie: she answers when SHE can (busy: hours later, with the real reason — which he doesn't know until then) */
-  felixTexts(at: Date): { quick: boolean; message: NpcMessage } {
-    const w = whereIs('noemie', at); const id = 'n' + (++this.s.seq).toString(36);
-    if (!w.busy) {
-      const m: NpcMessage = { id, from: 'noemie', deliverAt: new Date(at.getTime() + 10 * 60000).toISOString(), text: 'Noémie answered within minutes: "lol yesss, you coming saturday?"', textFr: 'Noémie a répondu en quelques minutes : « lol ouiii, tu viens samedi? »', valence: 0.4 };
-      this.s.inbox.push(m); return { quick: true, message: m };
-    }
-    // (when she's free again: after rehearsal, after class, after her shift)
-    let t = at.getTime(); for (let i = 0; i < 24 * 4 && whereIs('noemie', new Date(t)).busy; i++) t += 15 * 60000;
-    const why = w.doing === 'at band rehearsal' ? ['sorry!! was at rehearsal, phone in my bag 🎸', 'désolée!! j\'étais en pratique, cell dans mon sac 🎸'] : w.doing === 'working at the café' ? ['sorry was working, saturdays are insane', 'désolée je travaillais, les samedis sont fous'] : w.doing === 'asleep' ? ['omg sorry I fell asleep', 'omg désolée je me suis endormie'] : ['sorry was in class!', 'désolée j\'étais en cours!'];
-    const m: NpcMessage = { id, from: 'noemie', deliverAt: new Date(t + 5 * 60000).toISOString(), text: 'Noémie finally answered: "' + why[0] + '"', textFr: 'Noémie a fini par répondre : « ' + why[1] + ' »', valence: 0.45, explains: 'noemie-read' };
-    this.s.inbox.push(m); return { quick: false, message: m };
+  /** Félix texted Noémie: whether she answers, when, and how, is HER decision (social/replies.ts), from her state, her
+   *  week and how many of his texts are already waiting. Her words are written later, by the World Persona, at a live
+   *  moment; until then (or without the model) LIFE records what she did, never a made-up quote */
+  felixTexts(at: Date): { quick: boolean; replies: boolean; message: NpcMessage | null } {
+    const id = 'n' + (++this.s.seq).toString(36); const un = this.s.unanswered || (this.s.unanswered = {});
+    const d = decideReply('noemie', this.chars.s.noemie, at, { key: id + ':' + at.toISOString().slice(0, 16), unanswered: un.noemie || 0 });
+    if (!d.replies) { un.noemie = (un.noemie || 0) + 1; return { quick: false, replies: false, message: null }; }
+    un.noemie = 0;
+    const late = d.delayMin >= 60; const tv = d.tone === 'warm' ? 0.45 : d.tone === 'neutral' ? 0.2 : 0;
+    const text = 'Noémie answered' + (late ? (d.explains ? ' (she\'d been ' + d.was + ')' : ', a while later') : '');
+    const textFr = 'Noémie a répondu' + (late ? (d.explains ? ' (elle était occupée : ' + d.was + ')' : ', un bout plus tard') : '');
+    const m: NpcMessage = { id, from: 'noemie', deliverAt: d.replyAt, text, textFr, valence: tv, explains: late && d.explains ? 'noemie-read' : undefined, decision: d, worded: false };
+    this.s.inbox.push(m); return { quick: !late, replies: true, message: m };
   }
   /** messages that have arrived by now (he may not see them yet: that depends on what HE's doing) */
   arrived(now: Date): NpcMessage[] { return this.s.inbox.filter((m) => Date.parse(m.deliverAt) <= now.getTime()); }
