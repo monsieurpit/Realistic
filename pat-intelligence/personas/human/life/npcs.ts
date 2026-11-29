@@ -11,8 +11,8 @@ import { decideReply, type ReplyDecision } from '../social/replies.ts';
 export type NpcId = 'jay' | 'noemie' | 'amira';
 /** (Phase 6, kept for the migration) the old per-person state: now social/characters.ts */
 export interface NpcState { mood: number; closeness: number; lastWithFelix: string | null; log: Array<{ at: string; what: string }> }
-export interface NpcMessage { id: string; from: NpcId; deliverAt: string; text: string; textFr: string; valence: number; explains?: string; /** (roadmap §5) their decision; the words come later (World Persona) or not at all */ decision?: ReplyDecision; worded?: boolean }
-export interface NpcsState { v: 1; people?: Partial<Record<NpcId, NpcState>>; inbox: NpcMessage[]; seq: number; /** (roadmap §5) his texts still waiting for an answer, per person */ unanswered?: Partial<Record<NpcId, number>>; /** (roadmap §5) the last lines between him and each of them (what they reply to) */ threads?: Partial<Record<NpcId, Array<{ from: 'felix' | 'them'; text: string; at: string }>>>; /** his texts waiting for his own words (written by his model at a live moment) */ outbox?: Array<{ id: string; to: NpcId; at: string; text: string | null; reply?: string }>; /** (research) his reading of a late reply before he learned why, and after */ inferences: Array<{ at: string; ref: string; before: number; after: number | null; truth: number }> }
+export interface NpcMessage { id: string; from: NpcId; deliverAt: string; text: string; textFr: string; valence: number; explains?: string; /** (roadmap §5) their decision; the words come later (World Persona) or not at all */ decision?: ReplyDecision; worded?: boolean; /** (§78.1) their own invitation: what, when */ invite?: { intent: string; about: string; activity?: string; date?: string; minute?: number | null } }
+export interface NpcsState { v: 1; people?: Partial<Record<NpcId, NpcState>>; inbox: NpcMessage[]; seq: number; /** (roadmap §5) his texts still waiting for an answer, per person */ unanswered?: Partial<Record<NpcId, number>>; /** (roadmap §5) the last lines between him and each of them (what they reply to) */ threads?: Partial<Record<NpcId, Array<{ from: 'felix' | 'them'; text: string; at: string }>>>; /** his texts waiting for his own words (written by his model at a live moment) */ outbox?: Array<{ id: string; to: NpcId; at: string; text: string | null; reply?: string; context?: string }>; /** (research) his reading of a late reply before he learned why, and after */ inferences: Array<{ at: string; ref: string; before: number; after: number | null; truth: number }> }
 
 export const NAMES: Record<NpcId, string> = { jay: 'Jay', noemie: 'Noémie', amira: 'Amira' };
 export function newNpcs(): NpcsState { return { v: 1, inbox: [], seq: 0, inferences: [] }; }
@@ -41,9 +41,9 @@ export class Npcs {
   /** Félix texted Noémie: whether she answers, when, and how, is HER decision (social/replies.ts), from her state, her
    *  week and how many of his texts are already waiting. Her words are written later, by the World Persona, at a live
    *  moment; until then (or without the model) LIFE records what she did, never a made-up quote */
-  felixTexts(at: Date, to: NpcId = 'noemie'): { quick: boolean; replies: boolean; message: NpcMessage | null } {
+  felixTexts(at: Date, to: NpcId = 'noemie', cares = 0.65): { quick: boolean; replies: boolean; message: NpcMessage | null } {
     const id = 'n' + (++this.s.seq).toString(36); const un = this.s.unanswered || (this.s.unanswered = {});
-    const d = decideReply(to as CharacterId, this.chars.s[to as CharacterId], at, { key: id + ':' + at.toISOString().slice(0, 16), unanswered: un[to] || 0 });
+    const d = decideReply(to as CharacterId, this.chars.s[to as CharacterId], at, { key: id + ':' + at.toISOString().slice(0, 16), unanswered: un[to] || 0, cares });
     if (!d.replies) { un[to] = (un[to] || 0) + 1; return { quick: false, replies: false, message: null }; }
     un[to] = 0; const name = NAMES[to];
     const late = d.delayMin >= 60; const tv = d.tone === 'warm' ? 0.45 : d.tone === 'neutral' ? 0.2 : 0;

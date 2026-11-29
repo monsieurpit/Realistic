@@ -113,14 +113,15 @@ export const memory: Processor = {
   react(c, x) {
     if (c.kind === 'memory' || (c.kind === 'thought' && !c.ref && c.provenance !== 'dream') || c.kind === 'activity') return null; // (a dream that stays with him does bring memories back: the people and places in it) // (a thought about something specific — rumination — does bring memories back)
     // (about someone: memories with that person — a shared word like "left" isn't a reason to remember a scar)
-    const mems = x.memories().filter((m) => m.scope === 'self' && m.status === 'active' && m.kind !== 'dream' && !x.surfaced.has(m.id) && m.id !== c.ref);
+    const recent = x.core.recalled || (x.core.recalled = {}); for (const [k, v] of Object.entries(recent)) if (x.now.getTime() - Date.parse(v) > 12 * 3600e3) delete recent[k]; // (beta 5: habituation — what just came back doesn't come back again for a while)
+    const mems = x.memories().filter((m) => m.scope === 'self' && m.status === 'active' && m.kind !== 'dream' && !x.surfaced.has(m.id) && m.id !== c.ref && !recent[m.id]);
     const about = (m: Memory): boolean => !(c.people || []).length || (c.people || []).some((p) => m.people.includes(p));
     if (!mems.length) return null;
     const cur = valenceOf(x.emotions.emotions);
     const got = recall(mems, c.text + ' ' + (TOPIC_WORDS[c.topic] || ''), { now: x.now, moodValence: cur, k: 12 })
       .filter((r) => about(r.m)).map((r) => ({ r, s: r.score + 0.3 * r.m.valence * cur })).sort((a, b) => b.s - a.s)[0]; // (scored among all his memories, then: the ones about them)
     if (!got || got.r.score < 0.42 || !got.r.why.some((w) => w === 'words' || w === 'meaning' || w === 'people')) return null; // (relevant for what it's about, not just important)
-    const m = got.r.m; x.surfaced.add(m.id);
+    const m = got.r.m; x.surfaced.add(m.id); recent[m.id] = x.now.toISOString();
     const cand: Content = { id: x.next('m'), at: x.now.toISOString(), kind: 'memory', topic: c.topic, text: m.summary, provenance: 'recalled', confidence: r2(m.vividness * m.confidence), strength: r2(Math.min(0.85, got.r.score * 0.9)), valence: m.valence, feel: m.feelings, ref: m.id, people: m.people };
     return { by: 'memory', candidates: [cand], note: 'brought back: ' + m.summary.slice(0, 60) };
   }

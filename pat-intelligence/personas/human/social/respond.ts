@@ -28,7 +28,7 @@ export function whenFree(id: CharacterId, from: Date, impulsive: number, key: st
 }
 
 /** their answer to Félix reaching out (`inPerson`: he's with them, so they answer on the spot) */
-export function answer(id: CharacterId, s: CharacterState, kind: ReachKind, at: Date, o: { key: string; inPerson: boolean; owed?: boolean }): Answer {
+export function answer(id: CharacterId, s: CharacterState, kind: ReachKind, at: Date, o: { key: string; inPerson: boolean; owed?: boolean; /** (§78.1) what they believe about him */ reliable?: number; cares?: number }): Answer {
   const def = CHARACTERS.find((c) => c.id === id)!; const p = def.personality; const r = dice(o.key + ':answer');
   const replyAt = (o.inPerson ? at : whenFree(id, at, p.impulsive, o.key)).toISOString();
   const reasons: string[] = [];
@@ -39,7 +39,7 @@ export function answer(id: CharacterId, s: CharacterState, kind: ReachKind, at: 
   if (kind === 'ask_out') {
     // romantic interest: closeness and trust most, mood and openness some; stress and an unsettled life lower it
     const unsure = def.goals.some((g) => /figure out|not ready|single/i.test(g)) ? 0.35 : 0;
-    const x = (s.closeness - 0.5) * 4 + (s.trust - 0.5) * 2 + (s.mood - 0.5) * 1.5 + (p.openness - 0.5) * 1 - s.stress * 0.8 - unsure;
+    const x = (s.closeness - 0.5) * 4 + (s.trust - 0.5) * 2 + (s.mood - 0.5) * 1.5 + (p.openness - 0.5) * 1 - s.stress * 0.8 - unsure + ((o.cares ?? 0.65) - 0.65) * 1.5; // (§78.1: if she's come to think he doesn't care, less likely)
     const yes = sig(x), maybe = clamp(0.3 + unsure * 0.6);
     if (unsure) reasons.push('still figuring out what they want');
     const decision = r < yes ? 'yes' : r < yes + (1 - yes) * maybe ? 'maybe' : 'no';
@@ -48,7 +48,8 @@ export function answer(id: CharacterId, s: CharacterState, kind: ReachKind, at: 
   if (kind === 'plan') {
     const free = !def.where(new Date(at.getTime() + 24 * 3600e3)).busy || !def.where(new Date(at.getTime() + 48 * 3600e3)).busy;
     if (!free) reasons.push('their next days are busy');
-    const yes = sig((s.closeness - 0.45) * 4 + (s.mood - 0.5) * 1.5 + (free ? 0.6 : -1) + (p.impulsive - 0.5));
+    const yes = sig((s.closeness - 0.45) * 4 + (s.mood - 0.5) * 1.5 + (free ? 0.6 : -1) + (p.impulsive - 0.5) + ((o.reliable ?? 0.65) - 0.65) * 2); // (§78.1: plans with someone they think flakes: less likely)
+    if ((o.reliable ?? 0.65) < 0.45) reasons.push('thinks he flakes');
     const decision = r < yes ? 'yes' : r < yes + (1 - yes) * 0.5 ? 'maybe' : 'no';
     return { decision, reasons, replyAt, effect: decision === 'yes' ? { closeness: 0.03, mood: 0.04, valence: 0.5 } : { valence: decision === 'maybe' ? 0.1 : -0.1 } };
   }

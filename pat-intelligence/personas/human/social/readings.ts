@@ -7,6 +7,8 @@ import type { CharacterId, Characters } from './characters.ts';
 
 export interface Reading {
   id: string; at: string; about: CharacterId; what: string;
+  /** (roadmap §46.1) what was really going on with them (from their own life), checked when he learns it */
+  truth?: { valence: number; text: string };
   text: string; valence: number; confidence: number;
   /** what in him tilted it (his anxiety, his confidence), for the research view */
   tilt: number;
@@ -19,23 +21,19 @@ const r2 = (n: number): number => Math.round(n * 100) / 100;
 const clamp1 = (n: number): number => Math.max(-1, Math.min(1, n));
 
 /** what an ambiguous thing from them really was (the character's side: their goals, their mood). Unknown things: null */
-export function truthOf(what: string, about: CharacterId, chars: Characters): { valence: number; text: string } | null {
-  const c = chars.s[about];
-  if (about === 'amira' && /need to talk|faut qu'on se parle/i.test(what)) return { valence: 0.5, text: 'Amira wanted to ask him to model for her film photography project' };
-  if (about === 'jay' && /meme/i.test(what)) return c.mood >= 0.4 && c.trust >= 0.55 ? { valence: 0.3, text: 'Jay\'s meme was a friendly roast, nothing more' } : { valence: -0.3, text: 'Jay\'s meme was a real jab: he\'s a bit annoyed with him lately' };
-  return null;
-}
+/** what was really going on (recorded from their own life when the reading formed); nothing is made up afterwards */
+export function truthOf(rd: Pick<Reading, 'truth'>, chars?: Characters): { valence: number; text: string } | null { void chars; return rd.truth || null; }
 
 export class Readings {
   s: ReadingsState;
   constructor(s: ReadingsState | null) { this.s = s && s.v === 1 ? s : { v: 1, items: [] }; }
   /** his reading of it now: the face value, tilted by how he feels */
-  form(id: string, at: Date, about: CharacterId, name: string, what: string, face: number, me: { anxiety: number; sadness: number; confidence: number }): Reading {
+  form(id: string, at: Date, about: CharacterId, name: string, what: string, face: number, me: { anxiety: number; sadness: number; confidence: number }, truth?: { valence: number; text: string }): Reading {
     const had = this.s.items.find((r) => r.id === id); if (had) return had;
     const tilt = r2(-0.5 * me.anxiety - 0.25 * me.sadness + 0.3 * me.confidence);
     const v = r2(clamp1(face + tilt));
     const text = v < -0.15 ? name + ' might be upset with me' : v > 0.15 ? name + ' probably just wants something small' : 'Not sure what ' + name + ' meant';
-    const r: Reading = { id, at: at.toISOString(), about, what, text, valence: v, confidence: r2(Math.min(0.8, 0.35 + Math.abs(v) * 0.4)), tilt };
+    const r: Reading = { id, at: at.toISOString(), about, what, text, valence: v, confidence: r2(Math.min(0.8, 0.35 + Math.abs(v) * 0.4)), tilt, truth };
     this.s.items = [...this.s.items, r].slice(-60); return r;
   }
   open(about?: CharacterId): Reading[] { return this.s.items.filter((r) => !r.checkedAt && (!about || r.about === about)); }

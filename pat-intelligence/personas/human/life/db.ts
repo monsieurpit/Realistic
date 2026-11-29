@@ -87,6 +87,8 @@ export class LifeDb {
   provenances(n = 50): Array<{ id: string; request: string; source: string; introduced_at: string; log: Array<Record<string, unknown>> }> {
     return (this.db.prepare('SELECT * FROM intention_provenance ORDER BY introduced_at DESC LIMIT ?').all(n) as Array<{ id: string; request: string; source: string; introduced_at: string; log: string }>).map((r) => ({ ...r, log: JSON.parse(r.log) }));
   }
+  /** (roadmap §6) the database itself, for the deeds ledger (life/deeds.ts), which keeps its own table here */
+  handle(): Db { return this.db; }
   get<T>(k: string, fallback: T): T { const r = this.db.prepare('SELECT v FROM state WHERE k = ?').get(k) as { v: string } | undefined; if (!r) return fallback; try { return JSON.parse(r.v) as T; } catch { return fallback; } }
   set(k: string, v: unknown): void { this.db.prepare('INSERT INTO state (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').run(k, JSON.stringify(v)); }
   event(e: LifeEvent): number {

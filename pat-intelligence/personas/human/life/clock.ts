@@ -47,7 +47,7 @@ function first(from: Date, hours: number, test: (wd: number, m: number, date: st
 /** how long this stretch of the activity will last (deterministic; a bored or tired person stops sooner) */
 export function lengthOf(activityId: string, start: Date, o: { boredom: number; fatigue: number }): number {
   const a = activity(activityId); const d = DURATION[activityId];
-  if (a && a.when && (a.tags.includes('obligation') || !d)) { const end = first(new Date(start.getTime() + 5 * 60000), 14, (wd, m, date) => !a.when!(wd, m, date)); return end ? Math.max(MIN_GAP, Math.round((end.getTime() - start.getTime()) / 60000)) : 60; }
+  if (a && a.when && (a.tags.includes('obligation') || !d)) { const open = first(start, 3, (wd, m, date) => a.when!(wd, m, date)) || start; const end = first(new Date(open.getTime() + 5 * 60000), 14, (wd, m, date) => !a.when!(wd, m, date)); return end ? Math.max(MIN_GAP, Math.round((end.getTime() - start.getTime()) / 60000)) : 60; } // (beta 5: there a little early, it lasts until the window's end, not until it opens)
   if (!d) return 60;
   const r = dice('len:' + activityId + ':' + start.toISOString().slice(0, 16));
   const len = d[0] + r * (d[1] - d[0]);
@@ -64,6 +64,9 @@ export interface ClockState {
 /** the next moment worth deciding at, after `after` */
 /** the window opens with the trip included, but the obligation may start a little later (the shop opens at 10): the first moment LIFE says it can */
 function readyAt(w: Date | null, s: ClockState): Date | null { if (!w || !s.ready) return w; for (let t = w.getTime(); t <= w.getTime() + 2 * 3600e3; t += 300000) if (s.ready(new Date(t))) return new Date(t); return w; }
+/** (beta 5) an obligation's window OPENING (it was closed 5 minutes before): a moment once, not every 5 minutes while it's open */
+const isObl = (wd: number, m: number, date: string, not?: string): boolean => ACTIVITIES.some((a) => a.id !== not && a.tags.includes('obligation') && a.when && a.when(wd, m, date));
+const opens = (wd: number, m: number, date: string, not?: string): boolean => isObl(wd, m, date, not) && !isObl(m >= 5 ? wd : (wd + 6) % 7, (m + 1435) % 1440, date, not);
 export function nextPoint(after: Date, s: ClockState): Point {
   const cands: Point[] = []; const t0 = after.getTime(); const soon = (d: Date | null, cause: PointCause, detail?: string): void => { if (d && d.getTime() > t0) cands.push({ at: d, cause, detail }); };
   for (const p of s.pending) soon(new Date(Math.max(Date.parse(p.at), t0 + 60000)), p.cause, p.detail);
@@ -72,7 +75,7 @@ export function nextPoint(after: Date, s: ClockState): Point {
     // one night point (the night's work: consolidation, a moment awake), around 3 am, if not done yet for this night
     const night3 = first(after, 20, (_wd, m) => m === 180); if (night3 && s.nightDone !== local(night3).date) soon(night3, 'night');
     // the morning: his first obligation's window, less time to get ready; on a free day, when he's rested (energy +0.14/h asleep)
-    const obl = first(after, 20, (wd, m, date) => m >= 5 * 60 && m < 14 * 60 && ACTIVITIES.some((a) => a.tags.includes('obligation') && a.when && a.when(wd, m, date)));
+    const obl = first(after, 20, (wd, m, date) => m >= 5 * 60 && m < 14 * 60 && opens(wd, m, date));
     const rested = new Date(t0 + Math.max(0.5, (0.92 - s.energy) / 0.14) * 3600e3);
     const lateFree = first(after, 20, (_wd, m) => m === 11 * 60 + 30);
     let wake: Date | null = obl && (!lateFree || obl < lateFree) ? new Date(obl.getTime() - (40 + Math.round(dice('wake:' + local(obl).date) * 20)) * 60000) : null;
@@ -89,7 +92,7 @@ export function nextPoint(after: Date, s: ClockState): Point {
     if (s.expectedEnd) soon(new Date(Math.max(Date.parse(s.expectedEnd), t0 + MIN_GAP * 60000)), 'end');
     const cur = activity(s.activity);
     // an obligation that can start (not the one he's in)
-    const obl = first(new Date(t0 + 60000), 18, (wd, m, date) => ACTIVITIES.some((a) => a.id !== s.activity && a.tags.includes('obligation') && a.when && a.when(wd, m, date)) && !(cur && cur.tags.includes('obligation') && cur.when && cur.when(wd, m, date)));
+    const obl = first(new Date(t0 + 60000), 18, (wd, m, date) => opens(wd, m, date, s.activity) && !(cur && cur.tags.includes('obligation') && cur.when && cur.when(wd, m, date)));
     soon(readyAt(obl, s), 'obligation');
     // plans with a time
     { const N = minuteOf(after); for (const p of s.plans) { if (p.minute === null || p.date < N.date || (p.date === N.date && (p.minute as number) <= N.m)) continue; const at = first(new Date(t0 + 60000), 30, (_wd, m, date) => date === p.date && m >= (p.minute as number)); if (at) soon(at, 'plan', p.text); } }

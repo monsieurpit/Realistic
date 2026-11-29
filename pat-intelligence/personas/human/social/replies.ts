@@ -28,9 +28,9 @@ export interface ReplyDecision {
 const sig = (x: number): number => 1 / (1 + Math.exp(-x));
 
 /** their decision, from their state (nothing about Félix's intentions or mind enters it) */
-export function decideReply(id: CharacterId, s: CharacterState, at: Date, o: { key: string; unanswered: number }): ReplyDecision {
+export function decideReply(id: CharacterId, s: CharacterState, at: Date, o: { key: string; unanswered: number; cares?: number }): ReplyDecision {
   const def = CHARACTERS.find((c) => c.id === id)!; const p = def.personality; const w = def.where(at); const reasons: string[] = [];
-  const pAnswer = sig((s.closeness - 0.35) * 4 + (s.mood - 0.5) * 1.5 + (p.reliability - 0.5) * 2 - o.unanswered * 1.0 + 1); // (a second and third text with no answer yet: less and less likely to get one)
+  const pAnswer = sig((s.closeness - 0.35) * 4 + (s.mood - 0.5) * 1.5 + (p.reliability - 0.5) * 2 - o.unanswered * 1.0 + 1 + ((o.cares ?? 0.65) - 0.65) * 1.5); // (§78.1: if they've come to think he doesn't care, less eager) // (a second and third text with no answer yet: less and less likely to get one)
   if (o.unanswered > 0) reasons.push(o.unanswered + ' of his texts already waiting');
   if (s.mood < 0.4) reasons.push('in a bad mood');
   const replies = dice(o.key + ':answers') < pAnswer;
@@ -55,3 +55,11 @@ export async function wordReply(model: Model, id: CharacterId, s: CharacterState
     return t || null;
   } catch { return null; }
 }
+
+/** (§78.1) the World Persona's words for a character's own invitation, from their state (decided by them: social/minds.ts) */
+export async function wordInvite(model: Model, id: CharacterId, s: CharacterState, about: string, thread: Array<{ from: 'felix' | 'them'; text: string }>, signal?: AbortSignal): Promise<string | null> {
+  const def = CHARACTERS.find((c) => c.id === id)!; const how = s.closeness > 0.7 ? 'close friends' : s.closeness > 0.45 ? 'friendly' : 'a bit distant';
+  const user = 'Character: ' + def.name + '. What matters to them: ' + def.goals.join('; ') + '.\nWith Félix: ' + how + '.' + (thread.length ? '\nTheir last texts (oldest first):\n' + thread.slice(-4).map((l) => (l.from === 'felix' ? 'Félix: ' : def.name + ': ') + l.text).join('\n') : '') + '\nThey\'re texting him first, to ask him: ' + about + '.';
+  try { const r = await complete(model, [{ role: 'system', content: CHARACTER_SYSTEM }, { role: 'user', content: user }], { temperature: 0.9, maxTokens: 60, slot: SLOT.other, timeoutMs: 30000, signal }); const t = String(r.text || '').trim().replace(/^["“«]\s*|\s*["”»]$/g, '').split('\n')[0].slice(0, 220); return t || null; } catch { return null; }
+}
+

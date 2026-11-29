@@ -176,3 +176,58 @@ Written for: Patrick, and anyone working on the people in Félix's world. The co
     texts in view (`npcs.thread`).
   - **Memories:** both sides become memories of each other.
 
+## The other characters' minds (roadmap §78.1, PatOS 4.6.0 beta 5)
+
+`social/minds.ts`, tested in `test/unit/felix-minds.test.js`. Deliberately simpler than Félix's architecture, and
+different for each person: their personality sets how they read him, how reliably they follow through, how often they
+plan.
+
+- **Beliefs about him:** reliable, cares about them, around.
+  - **Built only from what they lived with him:** a promise kept or broken, a text, time together, an invitation
+    accepted or declined.
+  - **Read through their own trust and warmth:** the same broken promise is "something came up for him" to someone who
+    trusts him and "he doesn't really care" to someone who doesn't. So their beliefs can be wrong.
+  - **What they shape:** whether they answer his texts, whether they make plans with him, and whether Noémie says yes.
+- **Intentions of their own, from their goals and situation:**
+  - Jay wants to play after a few days apart.
+  - Noémie wants him at her show.
+  - Amira proposes a photo walk.
+  - His mom brings up his sleep after short nights.
+  - His dad brings up the DEP.
+  - Chloé asks for help with her laptop.
+  - Jay, Amira and Noémie share their own news (what really happened in their lives). Bad news comes as "can we talk
+    later?", which Félix reads through his own mood; the truth comes out when he hears from them.
+
+  They act when they're free (by text) or when they're with him (in person). They forget more often the less reliable
+  they are, and let stale intentions go.
+- **His answers to their invitations are his decision:** is he free then, how tired or lonely is he, how close are
+  they. A yes becomes a plan, his reply is written by his model, and their belief about him moves with his answer.
+- **Their own evenings:** Jay and Amira go to a movie, his parents go out for supper. These are real private events in
+  the world; he hears about them only if one of them tells him.
+- **LIFE's People view** shows what each of them thinks of him, what they mean to do, and how they read the last thing
+  that happened.
+- **Not evidence of anyone's experience:** these are rule-based agents, there so that Félix faces people who decide for
+  themselves.
+
+
+## What he thinks they know (roadmap §46.1, PatOS 4.6.0 beta 5)
+
+`social/tom.ts`. Félix keeps a model of what each person knows about the world. It is built **only from his own evidence**, never from what the characters really know (`characters.ts › knows`, which he can't see; a test checks that `tom.ts` never reads it):
+
+- **saw-with-me**: they were there, awake, when he noticed it. He assumes they saw it too, and he can be wrong.
+- **i-told**: he told them.
+- **they-told**: they told him, for example when he asked about a closed place.
+
+Asked about a person and a thing, the model gives one of three answers:
+
+- **knows**: what they have matches what he knows now.
+- **outdated**: they saw or heard a state that has changed since. This is a false belief.
+- **unsure**: he has nothing to go on, so it says nothing rather than guess.
+
+When he's with someone, he tells them only the things he thinks they don't know or have wrong. An outdated picture comes to mind as an inferred percept ("Jay probably still thinks Gaby's is closed").
+
+The tests (`felix-tom.test.js`) check it three ways:
+
+- **The classic false-belief task.** It is checked against what Jay actually believes.
+- **400 random false-belief cases.** The model is compared with a baseline that assumes everyone knows the world's current state. It must beat that baseline, and its only errors must be cases where Jay learned something on his own.
+- **LIFE.** Whenever he thinks he told someone something, they really were told.

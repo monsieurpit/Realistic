@@ -77,6 +77,8 @@ export interface CoreState {
   winners?: Array<{ at: string; topic: Topic; kind: string; provenance: string }>;
   /** (Félix plan 10.6) how each person types to him: started, stopped without sending, sent */
   typingStats?: Record<string, { starts: number; stops: number; sent: number }>;
+  /** (beta 5) memories that came back lately (id → when): they don't come back again for 12 hours (habituation) */
+  recalled?: Record<string, string>;
   /** topics he decided to leave for later, until when */
   delayed?: Partial<Record<Topic, string>>;
   /** (Phase 8) someone started typing to him: what he expects from them (who → expectation), for a few minutes */

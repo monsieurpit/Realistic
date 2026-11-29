@@ -272,7 +272,7 @@ test('Félix\'s mind: two weeks of habits — workouts done and skipped, homewor
   assert.ok(mind.some((t) => /^(Handing in|Finished)/.test(t)), 'homework gets done or handed in');
   const imp = evs.filter((e) => e.kind === 'impulse');
   assert.ok(imp.length >= 1 && imp.length <= 12, 'phone impulses happen, not every scene (' + imp.length + ')');
-  assert.ok(evs.some((e) => e.kind === 'beat' && /minutes/.test(e.text)), 'and he notices the time he lost');
+  assert.ok(evs.some((e) => e.kind === 'notice' && /minutes/.test(e.text)), 'and he notices the time he lost');
   assert.ok(evs.some((e) => e.activity === 'noemie_show' && e.kind === 'activity'), 'he went to Noémie\'s show');
   assert.ok(mind.some((t) => /Noémie after the show/.test(t)), 'and something happened there');
   assert.ok(life.mind.s.show && life.mind.s.show.outcome);

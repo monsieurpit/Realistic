@@ -118,3 +118,53 @@ happening:
 | Computation per simulated day | 218 ms | about 650 ms |
 
 - **E2-c** ("fewer decision points than the scene clock") is superseded by this decision. Quiet nights still hold.
+
+## 6. Beta 5: his timeline shows only what's real (roadmap §19, §29, §80.1)
+
+Patrick pointed out that "His day" and the "Recent" card read as scripted, and three parts were.
+
+| What it was | Where it came from | What replaced it |
+|---|---|---|
+| "Beats" ("zoning out, looking out the window at Atwater", "missing an open net") | Lines picked at random from fixed lists per activity | **Removed.** Nothing is written for him |
+| "Thinking about …" | Mostly dice over a fixed list ("Biscuit getting old", "Barça's next match") | **What actually won his workspace,** logged as a thought: his thoughts, worries, interpretations, expectations, and the memories that came back ("Remembered: …") |
+| Incidents (about 25: "got a 78 back on the networks lab", "Amira texted 'we need to talk later'") | Picked at random from fixed pools, and they moved his feelings, memories and self-view | **Things with causes** (below) |
+| A metro stop 15% of the time | A dice roll | **Only the world's real disruptions** on the line |
+| The truth behind his readings of people | Hand-written per incident | **What actually happened to that person,** recorded when the reading formed |
+
+**The new sources of what happens to him:**
+- **Grades** (§44): back 3 to 5 days after he hands something in. They're computed from how far he actually got and his
+  study skill, then compared with what he expected. They move his feelings, his school self-view and his predictions.
+- **Repair jobs at the shop** (§73.1): each one succeeds or fails from his PC-repair skill against the job's
+  difficulty; a failed one goes to Karim. Reported once per shift.
+- **Ranked games:** won or lost from his Rocket League skill (worse when he's exhausted). Reported once per session.
+- **Characters' own intentions and news** (§78.1): invitations, things they bring up, their news, "can we talk later?".
+- **The world's events,** as before.
+
+**Fixes this exposed (the scripted lines had been hiding them):**
+- **Obligations re-triggering:** an obligation whose window was open but not taken made a decision moment every 5
+  minutes. He asked Jay to play every 5 minutes for an hour. An obligation now triggers once, when its window opens.
+- **Leaving the shop:** arriving ten minutes early for his shift, he left again, because the shift wasn't startable yet.
+  Now he waits for an obligation that starts within 20 minutes. When Jay says no, his fallback is his next-best option,
+  his shift included, not a walk.
+- **Duplicate class breaks:** they were logged once per check-in; now once.
+- **Repeated memories:** the same memory came back several times a day. His memory processor had no habituation; now
+  a memory that just came back doesn't come back for 12 hours.
+
+**What remains templated, honestly:**
+- **Some descriptions are fixed phrasings of real things:** "Got 78 on the networks lab", "At the shop: fixed 2 of 4".
+  The outcome is computed; only the sentence is a template.
+- **The task reminders and body signals** ("Suddenly remembered…", "Starving") are fixed phrasings of his real state.
+- **His decisions are recorded with his reasons.**
+
+
+## 7. Beta 5: what he does, step by step (roadmap §6)
+
+`life/deeds.ts`, a table in `life.db`. A decision is not a done thing. Every activity he starts, every plan with Jay and every time he reaches out to someone is a deed, with the cause of each step:
+
+- **wanted / decided / attempted**: he chose it (his thought, or the moment's cause), then set off or started.
+- **completed**: it ran its expected length, he slept ≥ 5 h, or they answered him.
+- **failed**: the world didn't let it happen. The move was refused, the place was closed when he got there, Jay said no, or his choice wasn't possible right now.
+- **interrupted**: something he had to do came first: an obligation, a plan, a need, or how late it got.
+- **abandoned**: he stopped on his own before the end, or an impulse took over before he started.
+
+Nothing is invented: the record only follows what the rest of his life did. Mind › "What he did lately" shows the steps. The test is `felix-deeds.test.js`.

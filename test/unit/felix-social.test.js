@@ -97,10 +97,12 @@ test('social readings: his anxiety tilts how he reads someone; the truth (their 
   const { Readings, truthOf } = await import(path.join(S, 'readings.ts'));
   const { Characters } = await import(path.join(S, 'characters.ts'));
   const r = new Readings(null); const c = new Characters(null);
-  const calm = r.form('a', new Date(), 'amira', 'Amira', 'Amira texted "we need to talk later" with no emoji', 0, { anxiety: 0.1, sadness: 0, confidence: 0.6 });
-  const anxious = r.form('b', new Date(), 'amira', 'Amira', 'Amira texted "we need to talk later" with no emoji', 0, { anxiety: 0.8, sadness: 0.3, confidence: 0.2 });
+  // (beta 5: the truth is what really happened to her, recorded when the reading forms — here, good news of her own)
+  const real = { valence: 0.5, text: 'Amira: got into the photo exhibit at the Phi Centre' };
+  const calm = r.form('a', new Date(), 'amira', 'Amira', 'Amira texted "can we talk later?", nothing else', 0, { anxiety: 0.1, sadness: 0, confidence: 0.6 }, real);
+  const anxious = r.form('b', new Date(), 'amira', 'Amira', 'Amira texted "can we talk later?", nothing else', 0, { anxiety: 0.8, sadness: 0.3, confidence: 0.2 }, real);
   assert.ok(anxious.valence < calm.valence); assert.match(anxious.text, /upset with me/);
-  const truth = truthOf(anxious.what, 'amira', c); assert.ok(truth.valence > 0);
+  const truth = truthOf(anxious, c); assert.ok(truth.valence > 0); assert.strictEqual(truthOf({}, c), null, 'no recorded truth: nothing invented');
   assert.equal(r.check('b', new Date(), truth).outcome, 'wrong'); assert.equal(r.check('a', new Date(), truth).outcome, 'right');
   assert.deepEqual(r.accuracy().checked, 2);
 });

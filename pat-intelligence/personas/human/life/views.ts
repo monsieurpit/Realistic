@@ -36,7 +36,7 @@ export function lifeView(life: Life, view: string, day?: string): Any {
   }
   if (view === 'people') {
     const C = life.npcs.chars.s;
-    return { people: CHARACTER_IDS.map((id) => { const c = C[id]; const def = CHARACTERS.find((x) => x.id === id)!; return { id, name: def.name, now: def.where(now).doing, goals: def.goals, mood: c.mood, stress: c.stress, closeness: c.closeness, trust: c.trust, lastWithFelix: c.lastWithFelix, knows: Object.entries(c.knows).map(([k, v]) => ({ entity: k, how: v.how, since: v.since })).slice(-12), memoriesOfHim: c.memories.slice(-8).reverse() }; }), commitments: life.commitments.s.items.slice(-20).reverse().map((c) => ({ id: c.id, kind: c.kind, text: c.text, to: c.to && c.to.startsWith('user:') ? 'someone he talks with' : c.to, date: c.date, minute: c.minute, status: c.status, why: c.why })) };
+    return { people: CHARACTER_IDS.map((id) => { const c = C[id]; const def = CHARACTERS.find((x) => x.id === id)!; return { id, name: def.name, now: def.where(now).doing, goals: def.goals, mood: c.mood, stress: c.stress, closeness: c.closeness, trust: c.trust, lastWithFelix: c.lastWithFelix, knows: Object.entries(c.knows).map(([k, v]) => ({ entity: k, how: v.how, since: v.since })).slice(-12), memoriesOfHim: c.memories.slice(-8).reverse(), mind: (life.minds.view() as Record<string, unknown>)[id] /* (§78.1: what they believe about him, what they mean to do) */, hisModel: (life.tom.view() as Record<string, unknown>)[id] || [] /* (§46.1: what HE thinks they know) */ }; }), commitments: life.commitments.s.items.slice(-20).reverse().map((c) => ({ id: c.id, kind: c.kind, text: c.text, to: c.to && c.to.startsWith('user:') ? 'someone he talks with' : c.to, date: c.date, minute: c.minute, status: c.status, why: c.why })) };
   }
   if (view === 'timelines') {
     const d = /^\d{4}-\d{2}-\d{2}$/.test(day || '') ? day! : local(now).date;
@@ -51,6 +51,7 @@ export function lifeView(life: Life, view: string, day?: string): Any {
     return { mindView: {
       questions: life.questions.s.items.slice(-15).reverse().map((q) => ({ text: q.text, status: q.status, thoughts: q.thoughts, answer: q.answer || null })),
       readings: life.readings.s.items.slice(-10).reverse(), readingAccuracy: life.readings.accuracy(),
+      deeds: life.deeds.recent(15).map((d) => ({ what: d.what, kind: d.kind, status: d.status, at: d.endedAt || d.attemptedAt || d.decidedAt, why: d.why.slice(-2) })), deedCounts: life.deeds.counts(), /* (§6: what he did lately, and how it went) */
       strategies: life.strategies.s.strategies.map((s) => ({ id: s.id, situation: s.situation, activity: s.activity, effect: s.effect, n: s.n, version: s.version, retired: s.retired || null })),
       counterfactuals: life.counterfactuals.items.slice(-8).reverse().map((c) => ({ at: c.at, text: c.text, lesson: c.lesson || null })),
       story: life.narrative.chapters.slice(-6).reverse().map((c) => ({ week: c.week, text: c.text })),

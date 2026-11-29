@@ -2525,7 +2525,7 @@ Existing work is described so it can be built on. No objective is removed becaus
 | 3 | A functional phone | ◐ | Phone impulses (scrolling instead of working); texting friends; a simulated web on his computer; messages from characters reach him only when he can look | A phone object with apps (calendar, contacts, notifications, calls, photos, maps, banking, notes); forgetting it; habits |
 | 4 | Discoverable people | ✗ | 6 simulated characters (Jay, Noémie, Amira, his mom, his dad, Chloé); others only named in his profile (Kevin, Priya, Olivier, Karim) | Meeting new people; generating characters with lives; the People view growing |
 | 5 | Independent responses (Noémie's "fell asleep") | ◑ | Beta 3: Noémie's texts are her decision (answer or leave on read, when, whether she explains, tone) from her state, schedule and his unanswered texts; words written by the World Persona at live moments; no canned lines; no texting at night (`social/replies.ts`, FELIX-SOCIAL.md). Intentions get answers from the character's state (`social/respond.ts`) | Beta 4: he texts Jay, Amira and Noémie in his own words; replies answer what he wrote, with their thread | Misunderstanding and forgetting (Phase 1, §78.1) |
-| 6 | Félix performs his own actions | ◐ | LIFE chooses and executes activities through the world (moves validated, travel takes time, the world refuses impossible moves); intentions go from intention to act to answer | Explicit want → decide → attempt → succeed/fail states for every action; failed actions; interrupting and abandoning; actions inside activities |
+| 6 | Félix performs his own actions | ◑ | LIFE chooses and executes activities through the world; every activity, plan with Jay and reaching out is a deed (life/deeds.ts): wanted → decided → attempted → completed / failed (move refused, place closed on arrival, Jay said no, the choice wasn't possible) / interrupted (an obligation, a plan, a need came first) / abandoned (an impulse, or he stopped on his own), each step with its cause; Mind view "What he did lately" (4.6.0 beta 5) | Actions inside activities (steps of a repair, a study session); deeds for texts and chores |
 | 7 | A useful World Persona | ◐ | Its own prompt and budget; proposes events that a validator accepts or refuses; takes turns with Félix on the model | Running characters' lives, businesses, opportunities, consequences of Félix's acts; objectives of its own (§77) |
 | 8 | Railway replacement and migration | ✗ | Félix's data is on the Mac (FELIX_HOME, daily snapshots, integrity checks); the relay on Railway holds only memory and a small JSON | A migration plan; verified backups of Railway's persistent data; no action before Patrick approves |
 | 9 | Aging and growth | ◐ | Ego and self-concept that evolve; skills that grow and fade; relationships that change through events | Birthdays and aging (blocked on B.0); physical development; personality evolution over years |
@@ -2540,7 +2540,7 @@ Existing work is described so it can be built on. No objective is removed becaus
 | 16.1 | Activity variety and independent selection | ◐ | Scores from needs, emotions, goals, plans, habits-to-be, ego, predictions; the model chooses among the world's options | Many more activities; activities he discovers or invents; abandoning and resuming; E1 found one activity (park walks) winning too often |
 | 16.2 | Multi-layered activities | ✗ | "Beats" (small moments inside an activity, for the timeline) | Actions inside activities with their own state; pauses; transitions from his state |
 | 17 | Environmental interactions | ✗ | — | Doors, benches, furniture, equipment, stairs |
-| 18 | Unexpected everyday events | ◑ | Incidents per activity; world events (closures, roadwork, good news); characters' news | Running into people; spontaneous conversations; small problems; school and work changes |
+| 18 | Unexpected everyday events | ◐ | Beta 5: the random incident pools are gone; what happens comes from the world's events, characters' intentions and news, and outcomes of his actions | Running into people; small problems; spontaneous conversations (from causes, not lists) |
 | 19 | Experiences vs world events vs memories | ● | Three separate stores: the world's history, his experiences (`life.db › experiences`), memories with provenance; he only knows what he perceived or was told (tested) | Richer kinds of experience (first visits, milestones); their influence on personality |
 
 ## B.2 Part II — A complete human life
@@ -2577,10 +2577,10 @@ Existing work is described so it can be built on. No objective is removed becaus
 | 42 | Family life | ◐ | Mom, dad and Chloé as characters with schedules; family suppers; his dad's DEP push in his profile | Family conversations, traditions, conflicts, reconciliation |
 | 42.1 | Pets (Biscuit) | ✗ | Biscuit appears in walks and texts | Biscuit as an animal with needs and behaviour |
 | 43 | Community | ✗ | — | Events, markets, familiar faces |
-| 44 | Education and career | ◐ | Classes, assignments with deadlines, sessions, handing in rushed or late, grades in incidents | Teachers, classmates, courses, grades as data, feedback |
+| 44 | Education and career | ◐ | Classes, assignments, sessions; beta 5: grades computed from his actual work and study skill, against his expectation | Teachers, classmates, courses, feedback |
 | 45 | Preferences and habits | ◐ | Learned enjoyment predictions; strategies | Habits as context-response strength; changing preferences |
 | 46 | Social conflict | ◐ | Broken promises lower trust; apologies in conversation; jealousy in appraisal | Conflicts between characters; disagreements that last |
-| 46.1 | Theory of mind | ◐ | Readings of what people feel, checked when he learns why; characters know only what they saw or were told | Representations of others' beliefs and knowledge; false-belief tasks |
+| 46.1 | Theory of mind | ◑ | Readings of what people feel, checked when he learns why; characters know only what they saw or were told; his model of what each knows (social/tom.ts), from his own evidence only (saw it with him, he told them, they told him): knows / outdated / unsure; he tells people only what he thinks they don't know, and a picture he thinks is out of date comes to mind; false-belief tasks beat the "everyone knows the current state" baseline, erring only where he couldn't know (4.6.0 beta 5) | Beliefs about their feelings and intentions (second order), from what they say and do |
 | 47 | Opportunities | ◐ | World events; invitations through suggestions | Job offers, new friendships, projects offered |
 | 48 | Privacy and boundaries | ◑ | Secrets by trust; what he told whom is recorded | Boundaries in conversation |
 | 49 | Ordinary days | ◑ | Most days are ordinary; incidents are occasional | Measured against time-use data |
@@ -2639,7 +2639,7 @@ Existing work is described so it can be built on. No objective is removed becaus
 | 76.1 | Adaptive temporal resolution | ◑ | Every 15 min awake, sooner on events, one point per night, nothing mid-trip | Finer steps during travel and social scenes |
 | 77 | Reciprocal Félix–world | ◑ | His acts change the world (moves, purchases); the world's events reach him | World Persona objectives |
 | 78 | Other characters' lives | ◐ | Schedules, moods, goals, memories, knowledge | Plans with each other, changing circumstances |
-| 78.1 | Character cognition | ◐ | Bounded state; decisions from it | Beliefs, intentions, forgetting; different complexity levels |
+| 78.1 | Character cognition | ◑ | Beta 5: beliefs about him from what they lived (read through their trust, can be wrong), intentions of their own (invite, bring up, share news) acted on or forgotten, evenings without him; beliefs shape their decisions (`social/minds.ts`) | Beliefs about each other; richer planning |
 
 ## B.8 Part VIII — PatOS integration and observability
 
@@ -2647,7 +2647,7 @@ Existing work is described so it can be built on. No objective is removed becaus
 |---|---|---|---|---|
 | 79 | One Félix everywhere | ● | One thread shared by Messages and Talk; LIFE and conversations share the same state; privileged sessions on copies | The phone and voice when they come |
 | 80 | LIFE interface | ◑ | Now, Map, World, People, Two timelines, Mind (incl. ego, intentions), His day, Memories, Body, Computer, Creator; live updates | Dreams and relationships views; future plans |
-| 80.1 | A richer timeline | ◐ | Two timelines (world vs his experiences); events by kind | Actions, thoughts, perceptions and transitions distinguished |
+| 80.1 | A richer timeline | ◑ | Beta 5: only real entries: actions, decisions, travel, what won his workspace (thoughts, memories, worries), perceptions, outcomes, messages; no scripted beats | Pauses and transitions within activities (§16.2) |
 | 81 | Research observability | ◑ | Félix Research view; LIFE's views are read-only (tested); provenance on records | All cognitive cycles exposed with provenance |
 | 82 | Performance | ◑ | E1 baseline tool measures cost; no constant model use; cached date formatter | Inference cost monitoring; CPU and memory dashboards |
 | 82.1 | Fault tolerance | ◐ | Daily snapshots and integrity checks; intentions recovered after restarts without double acts; the LIFE gap after long downtime | Deterministic replay; attempted / interrupted / uncertain action states everywhere; auto-start after a machine restart (prepared, see Part C) |
