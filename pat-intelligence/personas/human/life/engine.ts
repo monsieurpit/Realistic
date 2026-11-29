@@ -41,9 +41,13 @@ import { OTHERS } from './skills.ts';
 import { parseRequest, thoughtOf, readiness, display, externalRefs, MANDATORY_HOURS, type Intention, type IntentionsState } from '../cognition/intentions.ts';
 import { answer as characterAnswer } from '../social/respond.ts';
 import { wordReply } from '../social/replies.ts';
+import { unknownWords } from '../language/spell.ts';
+import { mainLanguage } from '../language/detect.ts';
+import { quebecize } from '../language/quebec/index.ts';
+import { tellsOf, tidy, oneDraft } from '../style/tells.ts';
 import { Predictor, type PredictState } from '../cognition/predict.ts';
 import { unresolved, consolidate, IDLE_EVERY_MIN } from '../cognition/autonomy.ts';
-import { Npcs, charactersFromNpcs, type NpcsState } from './npcs.ts';
+import { NAMES, Npcs, charactersFromNpcs, type NpcsState, type NpcId } from './npcs.ts';
 import { Characters, CHARACTER_IDS, type CharacterId, type CharacterState } from '../social/characters.ts';
 import type { HistoryRow } from '../world/store.ts';
 import { Commitments, GRACE_MIN, type Commitment, type CommitmentsState } from '../social/commitments.ts';
@@ -300,9 +304,19 @@ export class Life {
   private async actOn(i: Intention, sc: Scene, channel: 'text' | 'in person', ev: (k: string, t: string, d?: Record<string, unknown>) => number): Promise<void> {
     const at = sc.start; const who = i.target!; i.status = 'executing'; i.attempts++; this.db.set('intentions', this.intents.s);
     let thought = '', message = '';
+    const ask = async (extra: string): Promise<void> => {
+      const msgs = this.actPrompt(i, at, channel); if (extra) msgs[1].content += '\n' + extra;
+      const r = await complete(this.deps.chat(), msgs, { temperature: 0.8, maxTokens: 160, json: true, slot: SLOT.other, timeoutMs: 60000, signal: this.yieldSignal });
+      const j = parseJson(r.text) as { thought?: unknown; message?: unknown } | null; thought = String((j && j.thought) || '').trim().slice(0, 240); message = tidy(oneDraft(String((j && j.message) || '').trim())).slice(0, 400);
+    };
     try {
-      const r = await complete(this.deps.chat(), this.actPrompt(i, at, channel), { temperature: 0.8, maxTokens: 160, json: true, slot: SLOT.other, timeoutMs: 60000, signal: this.yieldSignal });
-      const j = parseJson(r.text) as { thought?: unknown; message?: unknown } | null; thought = String((j && j.thought) || '').trim().slice(0, 240); message = String((j && j.message) || '').trim().slice(0, 400);
+      await ask('');
+      // (roadmap §58) the same checks as his chat replies: real words (EN, FR, Québec), no AI-style lines, and it has to do
+      // what he set out to do; one rewrite at most, the better of the two kept
+      const problems = (t: string): string[] => textProblems(t, i.kind, display(who));
+      const first = { thought, message, n: problems(message) };
+      if (message && first.n.length) { await ask('(Your first try had a problem: ' + first.n.join('; ') + '. Write it again, as you, in real words.)'); if (!message || problems(message).length >= first.n.length) ({ thought, message } = first); this.db.provenanceStep(i.id, 'rewrote once', at.toISOString(), { problems: first.n }); }
+      if (message && mainLanguage(message) === 'fr') message = quebecize(message);
     } catch (e) { this.db.provenanceStep(i.id, 'failed', at.toISOString(), { attempt: i.attempts, why: (e as Error).message.slice(0, 160) }); }
     if (!message) { i.status = 'pending'; this.db.provenanceStep(i.id, 'retry later', at.toISOString(), { attempt: i.attempts, why: 'no words came out' }); this.db.set('intentions', this.intents.s); return; }
     const C = this.npcs.chars.s[who]; const inPerson = channel === 'in person';
@@ -704,6 +718,7 @@ export class Life {
     }
     this.db.action({ at: sc.start.toISOString(), scene: sc.key, options: [...top, ...(top.includes(chosen) ? [] : [chosen])].map((o) => ({ id: o.act.id, score: o.score, why: o.why.slice(0, 4), travel: o.travel })), chosen: chosen.act.id, by, thought, valid: !note.startsWith('refused') && !note.startsWith('the model gave'), note });
     const done = this.execute(sc, chosen, thought, ev);
+    await this.composeTexts(sc, useModel, ev); // (roadmap §5: his words for the texts he just sent)
     await this.intentsAtPoint(sc, useModel, ev); // (intentions: acted on when he's ready and can, or when it can't wait)
     return done;
   }
@@ -782,7 +797,7 @@ export class Life {
     const pool = (INCIDENTS[a.id] || []).filter((x) => !this.s.lived[x.text] || (sc.start.getTime() - Date.parse(this.s.lived[x.text])) / 864e5 > 10);
     if (pool.length && dice(sc.key + ':incident') < 0.3) { const x = pool[Math.floor(dice(sc.key + ':which') * pool.length)]; this.incident(sc, x, ev); said.push(x.text); }
     this.beats(sc, a, to.id !== from.id ? this.minutes(from.id, to.id, sc.start) : 0, to.id);
-    if (['text_friends', 'scroll', 'youtube'].includes(a.id)) this.textNoemie(sc, ev); // (he texts her from wherever he is on his phone)
+    if (a.id === 'text_friends' || (!a.tags.includes('obligation') && !a.tags.includes('sleep') && a.id !== 'workout' && a.tags.some((t) => ['screen', 'rest', 'fun', 'food', 'chore'].includes(t)))) this.textFriend(sc, ev); // (roadmap §5: from most free moments, on his phone)
     // (Phase 4) how good it actually was, against how good he expected it to be (fun and social things)
     if (!continuing && (a.tags.includes('fun') || a.tags.includes('social'))) {
       const inc = this.seen.filter((c) => c.kind === 'event' || c.kind === 'social').reduce((x, c) => x + (c.valence || 0), 0);
@@ -904,8 +919,8 @@ export class Life {
     if (!useModel) return; let n = 0;
     for (const m of this.npcs.arrived(sc.start)) {
       if (m.worded || !m.decision || n >= 3) continue; n++; m.worded = true;
-      const model = this.deps.chat(); const id = m.from as CharacterId; const run = (sig?: AbortSignal): Promise<string | null> => wordReply(model, id, this.npcs.chars.s[id], m.decision!, sig);
-      const words = this.deps.turns ? await this.deps.turns.asWorld(model, run, this.yieldSignal) : await run(this.yieldSignal);
+      const model = this.deps.chat(); const id = m.from as CharacterId; const his = (this.npcs.s.outbox || []).find((o) => o.reply === m.id); const run = (sig?: AbortSignal): Promise<string | null> => wordReply(model, id, this.npcs.chars.s[id], m.decision!, sig, { his: his ? his.text : null, thread: this.npcs.thread(m.from) });
+      const words = this.deps.turns ? await this.deps.turns.asWorld(model, run, this.yieldSignal) : await run(this.yieldSignal); if (words) this.npcs.line(m.from, 'them', words, sc.start);
       if (words) { const name = id === 'noemie' ? 'Noémie' : id === 'jay' ? 'Jay' : 'Amira'; m.text = name + ': "' + words + '"'; m.textFr = name + ' : « ' + words + ' »'; this.npcs.chars.event(id, sc.start, 'texted Félix back: "' + words.slice(0, 120) + '"', { valence: m.valence, ref: 'npc:' + m.id }); }
     }
   }
@@ -923,15 +938,40 @@ export class Life {
     }
   }
   /** (Phase 6) he texts Noémie (while texting people): she answers when she can */
-  private textNoemie(sc: Scene, ev: (k: string, t: string, d?: Record<string, unknown>) => number): void {
-    if (this.s.lived['texted-noemie'] && sc.start.getTime() - Date.parse(this.s.lived['texted-noemie']) < 8 * 3600e3) return;
-    if (dice(sc.key + ':noemie-text') >= 0.3) return;
-    { const m = local(sc.start).h * 60 + local(sc.start).min; if (m < 8 * 60 || m >= 23 * 60 + 30) return; } // (roadmap §5: he doesn't text her in the middle of the night)
-    this.s.lived['texted-noemie'] = sc.start.toISOString();
-    const r = this.npcs.felixTexts(sc.start); ev('social', 'Texted Noémie', { npc: 'noemie', quick: r.quick });
-    if (!r.replies) this.seen.push(this.core.percept({ at: new Date(sc.start.getTime() + 40 * 60000), kind: 'social', topic: 'noemie', text: 'Noémie left his message on read', textFr: 'Noémie a laissé son message en vu', provenance: 'observed', confidence: 1, strength: 0.6, valence: -0.2, people: ['noemie'], ambiguous: true }));
+  /** (roadmap §5) he texts one of his friends from wherever he is on his phone: who, from how close they are, how long it's
+   *  been and his crush; not in the middle of the night. His words are written by his own model at a live moment
+   *  (composeTexts); their answer is theirs (npcs.felixTexts → social/replies.ts) */
+  private textFriend(sc: Scene, ev: (k: string, t: string, d?: Record<string, unknown>) => number): void {
+    if (this.s.lived['texted-friend'] && sc.start.getTime() - Date.parse(this.s.lived['texted-friend']) < 2 * 3600e3) return;
+    if (dice(sc.key + ':friend-text') >= (this.s.activity === 'text_friends' ? 0.8 : 0.2)) return;
+    { const m = local(sc.start).h * 60 + local(sc.start).min; if (m < 8 * 60 || m >= 23 * 60 + 30) return; } // (not in the middle of the night)
+    const C = this.npcs.chars.s; const hours = (id: CharacterId): number => { const t = this.npcs.thread(id as NpcId).slice(-1)[0]; return t ? Math.min(72, (sc.start.getTime() - Date.parse(t.at)) / 3600e3) : 72; };
+    const w = (['jay', 'noemie', 'amira'] as CharacterId[]).map((id) => ({ id, w: C[id].closeness * (0.3 + hours(id) / 24) * (id === 'noemie' ? 1.4 : 1) }));
+    let r0 = dice(sc.key + ':friend-who') * w.reduce((a, b) => a + b.w, 0); let to: CharacterId = 'jay'; for (const x of w) { r0 -= x.w; if (r0 <= 0) { to = x.id; break; } }
+    this.s.lived['texted-friend'] = sc.start.toISOString(); const name = NAMES[to as NpcId];
+    const r = this.npcs.felixTexts(sc.start, to as NpcId); ev('social', 'Texted ' + name, { npc: to, quick: r.quick });
+    const ob = this.npcs.s.outbox || (this.npcs.s.outbox = []); ob.push({ id: 'out:' + sc.start.getTime().toString(36) + to, to: to as NpcId, at: sc.start.toISOString(), text: null, reply: r.message ? r.message.id : undefined }); this.npcs.s.outbox = ob.slice(-10);
+    if (!r.replies) this.seen.push(this.core.percept({ at: new Date(sc.start.getTime() + 40 * 60000), kind: 'social', topic: to === 'noemie' ? 'noemie' : 'friends', text: name + ' left his message on read', textFr: name + ' a laissé son message en vu', provenance: 'observed', confidence: 1, strength: 0.5, valence: -0.2, people: [to] }));
   }
-
+  /** (roadmap §5) his own words for the texts he sent, at a live moment (his model, through the language checks) */
+  private async composeTexts(sc: Scene, useModel: boolean, ev: (k: string, t: string, d?: Record<string, unknown>) => number): Promise<void> {
+    if (!useModel) return;
+    for (const o of (this.npcs.s.outbox || []).filter((x) => !x.text && sc.start.getTime() - Date.parse(x.at) < 2 * 3600e3).slice(0, 2)) {
+      const name = NAMES[o.to]; const C = this.npcs.chars.s[o.to as CharacterId]; const prof = PEOPLE.find((p) => p.id === o.to);
+      const thread = this.npcs.thread(o.to).slice(-6).map((l) => (l.from === 'felix' ? 'You: ' : name + ': ') + l.text).join('\n');
+      const msgs: Array<{ role: 'system' | 'user'; content: string }> = [
+        { role: 'system', content: 'You are ' + IDENTITY.name.full + ', 19, from Verdun in Montréal. You\'re texting a friend from your phone. Answer only in JSON: {"message": "exactly what you text them, in your own words, the language you use with them"}.' },
+        { role: 'user', content: 'It\'s ' + clock(sc.start) + '. You\'re ' + ((activity(this.s.activity) || { doing: 'around' }).doing) + '.\n' + name + (prof ? ': ' + prof.feeling : '') + '. You\'re ' + (C.closeness > 0.7 ? 'close' : C.closeness > 0.45 ? 'friendly' : 'not that close lately') + '.\nHow you feel: ' + (salient(this.deps.feelings.state, 3).map((x) => x.e).join(', ') || 'calm') + '. Your day so far: ' + this.dayLog(sc.start, 0).slice(-4).join('; ') + '.' + (thread ? '\nYour last texts with them:\n' + thread : '') + '\nYou feel like texting ' + name + '. Write it the way you would (about whatever\'s on your mind, or them).' }];
+      try {
+        const r = await complete(this.deps.chat(), msgs, { temperature: 0.85, maxTokens: 90, json: true, slot: SLOT.other, timeoutMs: 45000, signal: this.yieldSignal });
+        let t = tidy(oneDraft(String(((parseJson(r.text) as { message?: unknown } | null) || {}).message || '').trim())).slice(0, 300);
+        if (t && textProblems(t, 'talk', name).length) t = ''; // (words that don't exist, AI lines: not sent as his)
+        if (!t) continue; if (mainLanguage(t) === 'fr') t = quebecize(t);
+        o.text = t; this.npcs.line(o.to, 'felix', t, new Date(o.at)); this.npcs.chars.event(o.to as CharacterId, new Date(o.at), 'Félix texted: "' + t.slice(0, 120) + '"', { valence: 0.05 });
+        ev('social', 'Texted ' + name + ': "' + t + '"', { npc: o.to, outbox: o.id });
+      } catch { /* the model's busy: the text stays without words */ }
+    }
+  }
   /** (research) his body, as he feels it: running on empty, starving — noticed now and then, not every scene */
   private feelBody(sc: Scene): void {
     const n = this.s.needs; const felt = this.s.body || (this.s.body = {});
@@ -1426,4 +1466,17 @@ const route = (a: string, b: string): string => [a, b].sort().join('-');
 function enjoyPrior(a: Activity): number {
   const love = a.id === 'rocket_league' ? 0.85 : a.id === 'code' ? 0.75 : a.tags.includes('social') ? 0.6 : 0.5;
   return Math.max(-1, Math.min(1, Math.round((valenceOfFeel(a.feel) + 0.25 + love * 0.1) * 100) / 100));
+}
+
+/** (roadmap §58) what's wrong with a text he's about to send from his life: words that exist nowhere, AI-style lines, and,
+ *  for asking someone out or making plans, no actual ask in it */
+export function textProblems(t: string, kind: string, name: string): string[] {
+  const out: string[] = []; if (!t.trim()) return ['it came out empty'];
+  const bad = unknownWords(t, name); if (bad.length) out.push('a word that doesn\'t exist: "' + bad.slice(0, 3).join('", "') + '"');
+  const tl = tellsOf(t, {}); if (tl.serious) out.push(...tl.tells.slice(0, 2));
+  // (an invitation names something to do together, or meeting up; a bare "what's up?" isn't one)
+  const invites = /\b(hang ?out|go out|date|coffee|caf[ée]|movie|film|dinner|supper|souper|lunch|dîner|diner|drink|verre|walk|marche|show|game|jouer|play|sortir|aller|voir|on se voit|se voir|meet|rejoindre|chill|come over|viens|venir|samedi|dimanche|vendredi|weekend|fin de semaine|tonight|ce soir|demain|tomorrow)\b/i;
+  if ((kind === 'ask_out' || kind === 'plan') && !(/\?|\b(wanna|want to|down to|would you|you free|t'es libre|tu veux|ça te dirait|ca te dirait|on pourrait|let'?s|veux-tu|tu serais)\b/i.test(t) && invites.test(t))) out.push('it doesn\'t actually invite them to anything (say what, and when if you can)');
+  if (t.split(/\s+/).length > 60) out.push('too long for a text');
+  return out;
 }

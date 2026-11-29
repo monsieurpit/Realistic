@@ -152,3 +152,19 @@ every prompt.
   answer comes from their state, not from how well he put it.
 - **Text only, or in person** when he's already with them. He doesn't travel to someone just for this; the event clock
   and his own plans bring him there.
+
+## 9. Language checks on what he sends (roadmap §58, PatOS 4.6.0 beta 4)
+
+- **Same checks as chat:** the texts his model writes from LIFE (acting on an intention, texting a friend) now go
+  through what his chat replies go through:
+  - words that exist (EN, FR, Québec French, texting words);
+  - no AI-style lines;
+  - not too long for a text;
+  - Québec French when it's French.
+- **Asking someone out or making plans** must actually invite them to something: a question, plus something to do or a
+  time. A bare "what's up?" fails, and that was exactly the beta 20 message to Noémie.
+- **A failed check:** one rewrite, naming the problem; the better of the two is sent. The rewrite is recorded in the
+  provenance.
+- **Code:** `textProblems` in `life/engine.ts`.
+- **Test:** in `felix-intentions.test.js`, a first try that asks nothing is rewritten, and the rewrite is what she gets.
+

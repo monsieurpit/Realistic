@@ -165,6 +165,14 @@ Written for: Patrick, and anyone working on the people in Félix's world. The co
     than gated.
   - Its mechanisms are still asserted: people decide for themselves, he learns Jay's patterns, and her mood at the show
     matters.
-- **Next (roadmap §5, §78.1):** the same for Jay and Amira's texts, replies that answer what he actually wrote, and
-  their memories of past conversations shaping what they say.
+- **Beta 4: every friend, and real conversations.**
+  - **Who he texts:** Jay, Amira or Noémie, from most free moments on his phone (not sleep, class, work or a workout;
+    at least 2 hours between bursts). Who gets the text depends on how close they are, how long it's been, and his
+    crush.
+  - **His words:** written by his own model at a live moment, from his situation, who they are to him, how he feels,
+    his day and their last texts. They go through the language checks. Without the model, LIFE records "Texted Jay",
+    without inventing words.
+  - **Their reply:** still their decision. The World Persona's words answer what he actually wrote, with their last
+    texts in view (`npcs.thread`).
+  - **Memories:** both sides become memories of each other.
 

@@ -36,3 +36,21 @@ test('no fixed lines: without the model LIFE records what she did; at a live mom
   const n = new Npcs(null); n.chars.s.noemie.closeness = 0.9; n.chars.s.noemie.mood = 0.8; const r = n.felixTexts(new Date('2026-12-01T23:45:00Z'));
   if (r.message) { assert.ok(!/"/.test(r.message.text), 'no made-up quote before the World Persona words it: ' + r.message.text); assert.ok(r.message.decision); }
 });
+
+test('he texts his friends (not only Noémie) in his own words, and their replies answer what he wrote, with their thread', async () => {
+  const prompts = []; const srv = http.createServer((q, r) => { let b = ''; q.on('data', (d) => (b += d)); q.on('end', () => { const j = JSON.parse(b); const sys = j.messages[0].content; prompts.push(j.messages.map((m) => m.content).join('\n'));
+    const content = /texting a friend/.test(sys) ? JSON.stringify({ message: 'yo t\'as vu le match hier? on joue ce soir?' }) : /voice a character/.test(sys) ? 'haha oui malade, après 9h?' : /"message"/.test(sys) ? JSON.stringify({ thought: 'ok', message: 'hey wanna play tonight?' }) : JSON.stringify({ choice: 1, thought: 'x' });
+    r.end(JSON.stringify({ choices: [{ message: { content } }] })); }); });
+  await new Promise((r) => srv.listen(0, r));
+  const os = require('os'); const { Life } = await import(path.join(H, 'life', 'engine.ts')); const { FeelingsStore } = await import(path.join(H, 'emotion', 'state.ts')); const { MemoryStore } = await import(path.join(H, 'memory', 'store.ts'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'felix-texts-')); const life = new Life(dir, { feelings: new FeelingsStore(dir), store: new MemoryStore(dir), chat: () => ({ name: 'fake', url: (p) => 'http://127.0.0.1:' + srv.address().port + p }), weather: () => null, worldMind: 'rules' });
+  try {
+    life.state.lastSceneAt = '2026-12-05T23:00:00Z'; life.state.updatedAt = '2026-12-05T23:00:00Z';
+    for (let t = Date.parse('2026-12-05T23:15:00Z'); t <= Date.parse('2026-12-08T04:00:00Z'); t += 15 * 60000) await life.run(new Date(t), true);
+    const evs = life.db.events('2026-12-05', '2026-12-09', 20000).filter((e) => e.kind === 'social');
+    const to = new Set(evs.filter((e) => /^Texted /.test(e.text)).map((e) => e.data && e.data.npc)); assert.ok(to.size >= 2, 'more than one friend: ' + [...to]);
+    assert.ok(evs.some((e) => /^Texted [^:]+: "/.test(e.text)), 'his own words');
+    const replyPrompt = prompts.find((p) => /voice a character/.test(p) && /Félix's text they're answering/.test(p)); assert.ok(replyPrompt, 'a reply that answers what he wrote');
+    assert.ok(!evs.some((e) => /fell asleep|lol yesss/.test(e.text)));
+  } finally { life.close(); srv.close(); }
+});

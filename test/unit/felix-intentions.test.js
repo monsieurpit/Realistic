@@ -141,3 +141,21 @@ test('he starts directly: given while he\'s free, a decision moment comes at onc
     const mv = life.summary('mind').mindView.intends; assert.ok(mv && mv.length === 1 && mv[0].did, 'his Mind view shows what he meant to do and did');
   } finally { life.close(); }
 });
+
+test('his texts from LIFE go through the language checks: a text that asks nothing is rewritten once, and the better one is sent', async () => {
+  const { textProblems } = await import(path.join(H, 'life', 'engine.ts'));
+  assert.ok(textProblems('yo noémie k’té tu fais l’p’tit ? 😄', 'ask_out', 'Noémie').length, 'asks her nothing: caught');
+  assert.deepStrictEqual(textProblems('heyy, ça te dirait d’aller prendre un café samedi?', 'ask_out', 'Noémie'), []);
+  let calls = 0; const s2 = http.createServer((q, r) => { let b = ''; q.on('data', (d) => (b += d)); q.on('end', () => { const j = JSON.parse(b); const act = /"message"/.test(j.messages[0].content); if (act) calls++;
+    const msg = calls === 1 ? 'yo what u doin lol' : 'hey, ça te dirait d’aller prendre un café samedi?';
+    r.end(JSON.stringify({ choices: [{ message: { content: act ? JSON.stringify({ thought: 'ok go', message: msg }) : JSON.stringify({ choice: 1, thought: 'x' }) } }] })); }); });
+  await new Promise((r) => s2.listen(0, r));
+  const { Life } = await import(path.join(H, 'life', 'engine.ts')); const { FeelingsStore } = await import(path.join(H, 'emotion', 'state.ts')); const { MemoryStore } = await import(path.join(H, 'memory', 'store.ts'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'felix-intent-lang-')); const life = new Life(dir, { feelings: new FeelingsStore(dir), store: new MemoryStore(dir), chat: () => ({ name: 'fake', url: (p) => 'http://127.0.0.1:' + s2.address().port + p }), weather: () => null, worldMind: 'rules' });
+  try {
+    life.state.lastSceneAt = '2026-12-06T19:00:00Z'; life.state.updatedAt = '2026-12-06T19:00:00Z'; life.state.activity = 'youtube'; life.state.since = '2026-12-06T19:00:00Z'; life.state.next = null;
+    const at = new Date('2026-12-06T19:05:00Z'); life.introduce('Ask Noémie out', { source: 'test', id: 'test-lang' }, at); await life.run(new Date(at.getTime() + 2 * 60000), true);
+    const i = life.intents.s.items[0]; assert.ok(i.act, i.status); assert.match(i.act.message, /café samedi/, 'the rewrite was sent'); assert.strictEqual(calls, 2);
+    assert.ok(life.db.provenances(1)[0].log.some((x) => x.step === 'rewrote once'));
+  } finally { life.close(); s2.close(); }
+});
