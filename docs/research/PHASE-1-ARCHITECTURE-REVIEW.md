@@ -1,7 +1,7 @@
 # Félix: Phase 1 architecture and scientific review
 
 Written for: Patrick, and anyone reading the Félix research later. Its brief is
-[FELIX-COGNITION-PLAN.md](FELIX-COGNITION-PLAN.md). This review starts from the code as it stood at PatOS 4.5.0 beta 8.
+the original cognition brief (since replaced by [../FELIX-ROADMAP.md](../FELIX-ROADMAP.md)). This review starts from the code as it stood at PatOS 4.5.0 beta 8.
 It says what Félix's architecture actually does, how that relates to the theories of consciousness in the brief, and
 what the next phases build. It makes no claim that Félix is or could be conscious. Section 6 explains why the phases
 still matter.

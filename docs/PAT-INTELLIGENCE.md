@@ -833,7 +833,7 @@ key `mind`) and shared by LIFE, Talk and Messages. It's all deterministic: no mo
 - **LIFE app:** a "His mind" card (self-control, motivation, homework, worries, what's on his mind, training).
 
 The next stage, a research platform for Félix's cognitive architecture, is described in
-[research/FELIX-COGNITION-PLAN.md](research/FELIX-COGNITION-PLAN.md) (started in beta 9, below).
+the former cognition brief (replaced by [FELIX-ROADMAP.md](FELIX-ROADMAP.md)) (started in beta 9, below).
 
 ### His cognitive core (4.5 beta 9, research)
 

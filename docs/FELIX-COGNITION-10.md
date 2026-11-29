@@ -1,6 +1,6 @@
 # Félix: deeper cognition (plan batch 10)
 
-Written for: Patrick, and anyone working on Félix's mind. This covers steps 10.1–10.7 of [FELIX-PLAN.md](FELIX-PLAN.md),
+Written for: Patrick, and anyone working on Félix's mind. This covers steps 10.1–10.7 of the former Félix plan (replaced by [FELIX-ROADMAP.md](FELIX-ROADMAP.md) on November 29, 2026),
 plus the fear-propagation fix. What's done, what each experiment shows, and what's still open. The code is in
 `pat-intelligence/personas/human/cognition/`.
 

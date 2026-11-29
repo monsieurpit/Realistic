@@ -1,7 +1,7 @@
 # Félix: Phase 0, architecture assessment and proposed roadmap
 
 Written for: Patrick, to review and approve before any feature work starts. It answers Phase 0 of
-[FELIX-PLAN.md](FELIX-PLAN.md) (§7, Phase 0) and builds on [FELIX-PERSONA.md](FELIX-PERSONA.md), the full technical
+the former Félix plan (§7, Phase 0; replaced by [FELIX-ROADMAP.md](FELIX-ROADMAP.md)) and builds on [FELIX-PERSONA.md](FELIX-PERSONA.md), the full technical
 reference, so it doesn't repeat it.
 
 **Status: APPROVED** (Nov 24, 2026), with D5 (LoRA training) excluded. Foundation batch done: see the corrections and §9.

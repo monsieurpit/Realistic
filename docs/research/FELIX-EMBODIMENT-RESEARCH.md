@@ -7,7 +7,7 @@ system, §4.7).**
 
 | Decision | Outcome | Where it stands |
 |---|---|---|
-| E0.1 The hybrid architecture (§5.3) | Approved | Planned (E2–E6) |
+| E0.1 The hybrid architecture (§5.3) | Approved | Planned (now in FELIX-ROADMAP.md) |
 | E0.2 The welfare policy (§3.4) | Approved | **Established** in beta 12: `docs/FELIX-WELFARE.md`, `welfare.ts` |
 | E0.3 Control vectors (§4.6) | Approved as a direction, with their effects measured | Planned as E5.5 |
 | E0.4 The claims rules (§3.3) | Approved as permanent project rules | **In force** |
@@ -1091,150 +1091,20 @@ Couplings marked weak are built weak, or not at all.
 
 ---
 
-## 12. Roadmap (approved November 24, 2026)
+## 12. Roadmap: replaced
 
-- **Order:** dependencies first.
-- **Step sizes:** S (under a day), M (1–3 days), L (larger).
-- **Every step:** tests, a beta bump on push, one step at a time unless you approve a batch.
+The roadmap that was here (E0–E10, track G) was replaced on November 29, 2026 by Patrick's master roadmap,
+[`../FELIX-ROADMAP.md`](../FELIX-ROADMAP.md).
 
-### E0: decisions and safeguards (no code)
-
-- **E0.1** The hybrid architecture (§5.3): **approved.**
-- **E0.2** The welfare policy for negative states (§3.4): **approved, established in beta 12.**
-- **E0.3** Control vectors (§4.6): **approved as a direction,** with effects measured (E5.5).
-- **E0.4** The claims list (§3.3) as a project rule: **approved, permanent.**
-
-### E1: baselines (S–M)
-
-**Done in beta 15:** `docs/research/E1-BASELINES.md` (baselines, indicator audit v2, benchmarks for E2–E6 fixed
-before building).
-
-- **E1.1** Measure today:
-  - the variety metrics and causal coverage of his life;
-  - the off-task share;
-  - the current body-to-cognition couplings.
-- **E1.2** Indicator audit v1 → v2 table (from Phase 7), per subsystem.
-- **E1.3** Pre-register benchmarks for E3–E6.
-
-### E2: event-driven LIFE (L)
-
-**Done in beta 16:** `docs/FELIX-LIFE-EVENTS.md`. Six of seven benchmarks met. Reasons recorded: 67%, against 69%.
-The new clock gave him whole nights, which weakened the dream validation (`FELIX-DREAMS.md` §13).
-
-- **E2.1** The activity lifecycle model and a discrete-event scheduler.
-- **E2.2** Analytic state integration between events.
-- **E2.3** Decision triggers (thresholds, arrivals, plan steps), interruptions.
-- **E2.4** Migration from scenes (both run in shadow for a week of simulated time; compare).
-- **E2.5** A live stream from the Mac (Server-Sent Events) and the relay endpoint; polling fallback.
-
-### E3: the L1 body (L)
-
-- **E3.1** Sleep S and C (replacing the fatigue proxy).
-- **E3.2** Energy, hunger and satiety, hydration.
-- **E3.3** Stress hormone (HPA-like) and autonomic arousal.
-- **E3.4** Immune and sickness behaviour (extends `body.ts`), pain.
-- **E3.5** Thermal comfort and motor endurance.
-- **E3.6** Each system validated in isolation against its reference behaviour.
-
-### E4: interoception and affect (M–L)
-
-- **E4.1** Interoceptive signals, the core's interoceptive predictions, and precision-weighted errors into the
-  workspace.
-- **E4.2** Core affect (valence and arousal) from interoception and appraisal.
-- **E4.3** Emotion categories from core affect, as a shadow, then compare with the current engine.
-- **E4.4** Homeostatic drives replacing needs; homeostatic rewards.
-
-### E5: parametric coupling and executive control (M)
-
-- **E5.1** Global modulators and their parameters (workspace throughput, lapses, working-memory size, choice noise,
-  learning rate).
-- **E5.2** Network modes (focused, wandering, switching) and salience switching.
-- **E5.3** Redesign self-control (retire the depletion resource).
-- **E5.4** Ignition dynamics in the workspace.
-- **E5.5** Control vectors: computed affect steering generation, evaluated on the held-out language suite and blind
-  ratings, rejected if the direction doesn't match the state (needs a go-ahead for the model time).
-
-### E6: learning substrate (M–L)
-
-- **E6.1** TD values per situation and activity.
-- **E6.2** Habits (context–response strength).
-- **E6.3** The association graph with Hebbian updates.
-- **E6.4** Nightly replay updating the graph and values, feeding dreams.
-- **E6.5** Fix the skill curves.
-
-### E7: a richer life (L)
-
-- **E7.1** The school timetable, teachers, classmates, per-course understanding, emergent class events.
-- **E7.2** Family agendas, routines, conversations, conflicts and reconciliation.
-- **E7.3** Invitations from characters' lives.
-- **E7.4** Media and hobbies with content (real sports schedules).
-- **E7.5** Causal coverage enforced.
-
-### E8: the live Mind view (M)
-
-- **E8.1** The live view of records listed in §7.2, with provenance links.
-- **E8.2** Labelling and the read-only test, extended to the stream.
-
-### E9: the consciousness research programme (M, ongoing)
-
-- **E9.1** Indicator audit v2.
-- **E9.2** The ignition test.
-- **E9.3** The perturbational complexity analogue.
-- **E9.4** No-report and access-vs-report designs.
-- **E9.5** Metacognitive calibration.
-- **E9.6** A yearly honest report.
-
-### E10: optional research
-
-- **E10.1** L2 neural population models for arousal and switching.
-- **E10.2** An offline spiking probe.
-
-### G: the ego and self-concept system (approved addition, §4.7)
-
-- **G1** Research and design (§4.7). **Done** (beta 12).
-- **G2–G6: done in beta 13** (`docs/FELIX-EGO.md`). Validation: 6 of 8 held-out benchmarks (clean v1), 7 of 8 post-hoc;
-  H2 misses.
-- **G2** The ego core:
-  - domain self-views;
-  - attribution;
-  - self-conscious emotions (shame added to the emotion engine);
-  - threat and defence;
-  - precision-weighted updates;
-  - reconsideration;
-  - trait and state self-esteem;
-  - sociometer;
-  - the identity core.
-
-  Through the welfare policy.
-- **G3** In LIFE:
-  - outcomes, moments, commitments, skills;
-  - comparisons with the characters;
-  - approach, avoidance and persistence in his choices;
-  - rumination and calibration in his workspace;
-  - the daily trait update.
-- **G4** In conversations:
-  - feedback, corrections and acceptance detected by rules (EN and FR);
-  - perceived competence in the appraisal;
-  - mnemic neglect in what he remembers;
-  - one derived note;
-  - privileged conversations on a copy.
-- **G5** The LIFE Mind view: the self-concept as records.
-- **G6** Validation:
-  - benchmarks from §4.7.1 written before running, with a calibration / held-out split;
-  - an ablation (ego off);
-  - stability over simulated months.
-- **G6b** Trait-congruent processing, approved by you and applied in beta 14 (`docs/FELIX-EGO.md` §6). H2 passes
-  post-hoc (r = 0.45), but the clean four-year test H9 still misses (r = 0.23, up from 0.15). A next attempt needs a new
-  held-out benchmark.
-- **G7** (with E4 and E6) Self-views feeding core affect, values and habits.
-
-### Suggested first approvals
-
-- **E0** (decisions), **E1** (baselines), then **E2**.
-- Event-driven LIFE is the foundation for nearly everything else, and it's useful on its own: it removes the 45-minute
-  delay you noticed.
-
----
+- **Still in force:** the decisions taken here.
+  - the hybrid architecture;
+  - the welfare policy;
+  - control vectors as a measured direction;
+  - the claims rules, permanent.
+- **Still the record:** what was built under the old roadmap (E1, E2, track G2–G6b), in E1-BASELINES.md,
+  FELIX-LIFE-EVENTS.md and FELIX-EGO.md.
+- **Where the remaining items went:** the body, interoception, modulators, learning, the richer life, the Mind view and
+  the research programme are now objectives 59–63, 66.2, 72–73, 80–81 and 83–95 of the master roadmap.
 
 ## 13. Per-mechanism summaries
 

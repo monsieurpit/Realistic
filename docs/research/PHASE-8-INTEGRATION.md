@@ -60,7 +60,7 @@ Messages all read and write that one state:
 - **Storage:** traces are kept 30 days.
 
 ## The research so far, in one place
-- [FELIX-COGNITION-PLAN.md](FELIX-COGNITION-PLAN.md): the brief.
+- The original brief (FELIX-COGNITION-PLAN.md) was replaced by [../FELIX-ROADMAP.md](../FELIX-ROADMAP.md) on November 29, 2026.
 - [PHASE-1-ARCHITECTURE-REVIEW.md](PHASE-1-ARCHITECTURE-REVIEW.md): review, theories, proposal, evidence levels.
 - Phases 2–8: what was built, results, limits.
 - [PHASE-7-EVALUATION.md](PHASE-7-EVALUATION.md): ablations, alternative explanations, and the evidence table by

@@ -1,4 +1,4 @@
-/* Experiments on Félix's cognitive core (research: docs/research/FELIX-COGNITION-PLAN.md §14). Each one is reproducible:
+/* Experiments on Félix's cognitive core (research: the original cognition brief §14, now docs/FELIX-ROADMAP.md §84–93). Each one is reproducible:
    a fresh copy of his starting self (seed memories, baseline feelings, a new mind) in a temporary folder, fixed times, no
    model, no randomness in what's measured. Each returns what was asked, what was set up, the numbers, and what they do
    and don't show. They never touch his real state. Run them all: node pat-intelligence/scripts/felix-experiments.ts

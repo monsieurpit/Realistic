@@ -1,6 +1,6 @@
 # Félix: data inventory (FELIX_HOME)
 
-Written for: Patrick, and anyone changing how Félix stores anything. This is step 1.1 of [FELIX-PLAN.md](FELIX-PLAN.md),
+Written for: Patrick, and anyone changing how Félix stores anything. This is step 1.1 of the former Félix plan (replaced by [FELIX-ROADMAP.md](FELIX-ROADMAP.md)),
 with the decisions of [FELIX-PHASE-0.md](FELIX-PHASE-0.md). State as of November 24, 2026.
 
 ## Where everything lives

@@ -1,7 +1,7 @@
 [
   {
     "version": "4.6.0",
-    "beta": 34,
+    "beta": 35,
     "date": "2026-11-29",
     "title": {
       "en": "PatOS 4.6: Félix, Continued",
@@ -15,7 +15,7 @@
         "Félix vit à un rythme plus régulier : il fait le point sur sa vie aux 15 minutes quand il est réveillé, pis plus vite quand quelque chose arrive (un message, son cours qui commence, ce qu’il faisait qui finit). Il continue ce qu’il a commencé au lieu de sauter d’une affaire à l’autre, il change pas d’idée au milieu d’un trajet de métro, pis une promesse de faire quelque chose avec quelqu’un compte juste s’ils sont vraiment ensemble, à l’heure"
       ]
     },
-    "shown": 1
+    "shown": 2
   },
   {
     "version": "4.5.0",

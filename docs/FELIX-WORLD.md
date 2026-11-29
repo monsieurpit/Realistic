@@ -1,6 +1,6 @@
 # Félix's world: the substrate (plan Phase 3)
 
-Written for: Patrick, and anyone working on Félix's world. This covers steps 3.1–3.8 of [FELIX-PLAN.md](FELIX-PLAN.md):
+Written for: Patrick, and anyone working on Félix's world. This covers steps 3.1–3.8 of the former Félix plan (replaced by [FELIX-ROADMAP.md](FELIX-ROADMAP.md)):
 what exists in the world, where it is, when it's open, how long it takes to get there, the weather and season, and
 what things cost. The code is in `pat-intelligence/personas/human/world/`.
 

@@ -1,7 +1,7 @@
 # Félix: language policy
 
 Written for: Patrick, and anyone working on how Félix or his world uses language. This is step 2.7 of
-[FELIX-PLAN.md](FELIX-PLAN.md) (W09). It says which language is used where, and what's canonical. It describes what's
+the former Félix plan (W09; replaced by [FELIX-ROADMAP.md](FELIX-ROADMAP.md)). It says which language is used where, and what's canonical. It describes what's
 implemented today and what the world phases must follow.
 
 ## 1. Félix talking with a person (Talk, Messages): implemented
