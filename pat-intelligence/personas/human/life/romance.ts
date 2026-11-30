@@ -1,0 +1,103 @@
+/* Falling for someone, and what two people then decide (roadmap §22; PatOS 4.6.0 beta 11; docs/FELIX-ADULTHOOD.md §3).
+   Not a meter that fills until a scripted "together": two people, each with their own attraction and their own life,
+   each deciding for themselves.
+
+     his side      how drawn he is to someone (Noémie, from his profile: a lot; someone he meets: only sometimes, the
+                   dice of chemistry), and the courage to say so: built from that, how close they are and how sure of
+                   himself he feels, held back by his nerves and a recent no. He asks when it tips (through the same
+                   intention path as everything else he means to do, so the act, her answer and his feelings are real
+                   events: life/engine.ts › introduce)
+     her side      her answer is hers (social/respond.ts › answer: her closeness, trust, mood, what she's figuring out);
+                   and her life goes on without him: she can start seeing someone else (her own dice, her openness), and
+                   that ends on its own clock
+     together      dates (each one goes well or not, from both their moods and his nerves and sleep), trust, how
+                   satisfied each of them is (separately); disagreements with causes (he cancelled on her, he went
+                   quiet, his stress, summer plans) that get talked out or linger; going official when both want it;
+                   drifting when they barely see each other; a breakup decided by either of them
+     later         engagement only when both want it (both adults, years in, both happy, money not on fire), and the
+                   wedding a year or so after. Nobody exists only for him: every "yes" has to come from their side too
+   The weights are this model's. Candidates beyond Noémie come from the people he's actually met (social/population.ts)
+   and, following his profile, are women around his age. Deterministic. */
+import { dice } from '../cognition/core/dice.ts';
+
+export type BondStage = 'none' | 'interested' | 'dating' | 'together' | 'engaged' | 'married' | 'ended';
+export interface Bond {
+  id: string; name: string; his: number; theirs: number; stage: BondStage; since: string | null; dates: number; good: number; trust: number;
+  sat: { his: number; theirs: number }; conflict: { cause: string; since: string } | null; conflicts: number; lastDate: string | null; lastAsked: string | null;
+  lastAnswer: string | null; /** how well they actually fit, found out over time (drawn once per couple; neither knows it) */ fit?: number; seeing: string | null; seeingUntil: string | null; endedBy?: 'him' | 'them'; endedAt?: string; wedding?: string; history: Array<{ at: string; what: string }>;
+}
+export interface RomanceState { v: 1; bonds: Record<string, Bond>; current: string | null }
+export type RomanceEvent = { kind: 'ask' | 'seeing' | 'stopped-seeing' | 'together' | 'conflict' | 'made-up' | 'lingering' | 'drifting' | 'breakup' | 'engaged' | 'married' | 'new-crush' | 'fading'; id: string; text: string; by?: 'him' | 'them' };
+const clamp = (n: number): number => (n < 0 ? 0 : n > 1 ? 1 : n);
+const r2 = (n: number): number => Math.round(n * 100) / 100;
+const days = (a: string | null, t: number): number => (a ? (t - Date.parse(a)) / 864e5 : Infinity);
+const CAUSES = ['he cancelled on her', 'he went quiet for days', 'his stress spilled over', 'summer plans', 'his friends vs. time together', 'something he said that came out wrong'];
+
+export class Romance {
+  s: RomanceState;
+  constructor(s: RomanceState | null) {
+    this.s = s && s.v === 1 ? s : { v: 1, bonds: {}, current: null };
+    if (!this.s.bonds.noemie) this.s.bonds.noemie = this.bond('noemie', 'Noémie', 0.8, 0.45); // (his profile: he likes her, a lot, and hasn't told her; how she feels is hers)
+  }
+  bond(id: string, name: string, his: number, theirs: number): Bond { return { id, name, his, theirs, stage: 'none', since: null, dates: 0, good: 0, trust: 0.5, sat: { his: 0.6, theirs: 0.6 }, conflict: null, conflicts: 0, lastDate: null, lastAsked: null, lastAnswer: null, seeing: null, seeingUntil: null, history: [] }; }
+  note(b: Bond, at: Date, what: string): void { b.history = [...b.history, { at: at.toISOString(), what }].slice(-40); }
+  /** the one he's with (dating or more), if anyone */
+  partner(): Bond | null { const c = this.s.current ? this.s.bonds[this.s.current] : null; return c && ['dating', 'together', 'engaged', 'married'].includes(c.stage) ? c : null; }
+  /** the one on his mind, single, not with anyone */
+  crush(): Bond | null { if (this.partner()) return null; return Object.values(this.s.bonds).filter((b) => (b.stage === 'none' || b.stage === 'interested') && b.his >= 0.5).sort((a, b) => b.his - a.his)[0] || null; }
+  /** does he work up the nerve today? (months of not saying it is normal; a no or a "not right now" holds him back a while) */
+  courage(at: Date, o: { closeness: number; confidence: number; anxiety: number; loneliness: number; sawLately: boolean }): { bond: Bond; urge: number; tips: boolean } | null {
+    const b = this.crush(); if (!b || b.seeing) return null; const t = at.getTime();
+    const since = days(b.lastAsked, t); if (since < (b.lastAnswer === 'no' ? 120 : 30)) return null;
+    const urge = r2(b.his * 0.45 + o.closeness * 0.45 + o.confidence * 0.3 + o.loneliness * 0.1 + (o.sawLately ? 0.1 : 0) - o.anxiety * 0.55 - (b.lastAnswer === 'no' ? 0.2 : 0));
+    return { bond: b, urge, tips: urge > 0.55 && dice('courage:' + b.id + ':' + at.toISOString().slice(0, 10)) < clamp((urge - 0.55) * 0.1) }; /* (rare even on a brave day: months of not saying it is the usual) */
+  }
+  asked(id: string, decision: string, at: Date): void {
+    const b = this.s.bonds[id]; if (!b) return; b.lastAsked = at.toISOString(); b.lastAnswer = decision;
+    if (decision === 'yes') { b.fit = r2(0.3 + dice('fit:' + id + ':' + at.toISOString().slice(0, 10)) * 0.6); b.stage = 'dating'; b.since = at.toISOString(); b.theirs = Math.max(b.theirs, 0.6); this.s.current = id; this.note(b, at, 'started seeing each other'); }
+    else if (decision === 'maybe') { b.stage = 'interested'; this.note(b, at, 'she said maybe, not right now'); }
+    else { b.his = r2(b.his * 0.85); this.note(b, at, 'she said no'); }
+  }
+  /** a date: how it goes, from both of them (his mood and nerves and sleep, her mood, the night's luck) */
+  dated(id: string, at: Date, o: { mood: number; anxiety: number; sleepiness: number; theirMood: number; key: string }): number {
+    const b = this.s.bonds[id]; if (!b) return 0;
+    const q = r2(clamp(0.38 + (b.fit ?? 0.6) * 0.38 + (o.mood - 0.5) * 0.4 - o.anxiety * 0.25 - o.sleepiness * 0.2 + (o.theirMood - 0.5) * 0.4 + (b.trust - 0.5) * 0.2 + (dice(o.key + ':date') - 0.5) * 0.5));
+    b.dates++; if (q >= 0.55) b.good++; b.lastDate = at.toISOString();
+    b.trust = r2(clamp(b.trust + (q - 0.55) * 0.06)); b.sat.his = r2(clamp(b.sat.his + (q - 0.5) * 0.1)); b.sat.theirs = r2(clamp(b.sat.theirs + (q - 0.5) * 0.1 + (dice(o.key + ':hers') - 0.5) * 0.05));
+    b.his = r2(clamp(b.his + (q - 0.5) * 0.06)); b.theirs = r2(clamp(b.theirs + (q - 0.5) * 0.08)); return q;
+  }
+  /** once a day: her life (and theirs together) moves on its own */
+  day(at: Date, o: { date: string; theirOpenness: number; theirStress: number; theirWarmth: number; hisStress: number; brokenToThem: number; contactDays: number; ages: { his: number; theirs: number }; moneyOk: boolean; candidates: Array<{ id: string; name: string; liking: number; theirs: number }> }): RomanceEvent[] {
+    const out: RomanceEvent[] = []; const t = at.getTime(); const k = (s: string, id: string): number => dice('rom:' + s + ':' + id + ':' + o.date);
+    for (const b of Object.values(this.s.bonds)) {
+      // her own life: single, not with him, she can start seeing someone (and it ends on its own)
+      if ((b.stage === 'none' || b.stage === 'interested' || b.stage === 'ended') && !b.seeing && k('seeing', b.id) < 0.002 + o.theirOpenness * 0.003) { b.seeing = 'someone she met'; b.seeingUntil = new Date(t + (30 + Math.floor(k('len', b.id) * 120)) * 864e5).toISOString(); if (b.stage === 'interested') b.stage = 'none'; this.note(b, at, 'started seeing someone'); out.push({ kind: 'seeing', id: b.id, text: b.name + ' is seeing someone' }); }
+      else if (b.seeing && b.seeingUntil && Date.parse(b.seeingUntil) <= t) { b.seeing = null; b.seeingUntil = null; this.note(b, at, 'stopped seeing him'); out.push({ kind: 'stopped-seeing', id: b.id, text: b.name + ' isn\'t seeing that guy anymore' }); }
+      // a crush that goes nowhere fades, slowly
+      if ((b.stage === 'none' || b.stage === 'ended') && b.his > 0.2 && days(b.lastDate || b.lastAsked || b.endedAt || null, t) > 60 && this.partner()) b.his = r2(b.his - 0.004);
+    }
+    const p = this.partner();
+    if (p) {
+      // a disagreement: from causes (he let her down, his stress, hers, long silences), talked out or left to linger
+      if (!p.conflict) { const pc = 0.008 + o.hisStress * 0.015 + o.theirStress * 0.01 + Math.min(2, o.brokenToThem) * 0.04 + (o.contactDays > 5 ? 0.03 : 0); if (k('conflict', p.id) < pc) { const cause = o.brokenToThem > 0 ? CAUSES[0] : o.contactDays > 5 ? CAUSES[1] : o.hisStress > 0.6 ? CAUSES[2] : CAUSES[3 + Math.floor(k('cause', p.id) * 3)]; p.conflict = { cause, since: at.toISOString() }; p.conflicts++; p.sat.his = r2(clamp(p.sat.his - 0.05)); p.sat.theirs = r2(clamp(p.sat.theirs - 0.07)); this.note(p, at, 'a disagreement: ' + cause); out.push({ kind: 'conflict', id: p.id, text: 'He and ' + p.name + ' had a disagreement (' + cause + ')' }); } }
+      else { const age = days(p.conflict.since, t); const repair = 0.25 + p.trust * 0.3 + o.theirWarmth * 0.2 - o.hisStress * 0.15; if (k('repair', p.id) < repair) { this.note(p, at, 'talked it out'); out.push({ kind: 'made-up', id: p.id, text: 'He and ' + p.name + ' talked it out' }); p.trust = r2(clamp(p.trust + 0.03)); p.conflict = null; } else if (age > 4) { p.trust = r2(clamp(p.trust - 0.06)); p.sat.theirs = r2(clamp(p.sat.theirs - 0.05)); out.push({ kind: 'lingering', id: p.id, text: 'Still a bit off with ' + p.name + ' since the disagreement' }); p.conflict = null; } }
+      // seeing each other rarely: drifting
+      if (o.contactDays > 10) { p.sat.theirs = r2(clamp(p.sat.theirs - 0.02)); p.sat.his = r2(clamp(p.sat.his - 0.01)); if (k('drift', p.id) < 0.1) out.push({ kind: 'drifting', id: p.id, text: 'He and ' + p.name + ' have barely seen each other lately' }); }
+      else { const fit = p.fit ?? 0.6; const n = (x: string): number => (k(x, p.id) - 0.5) * 0.03; p.sat.his = r2(clamp(p.sat.his + (fit + 0.05 + (p.trust - 0.5) * 0.3 - p.sat.his) * 0.02 + n('nh'))); p.sat.theirs = r2(clamp(p.sat.theirs + (fit + (p.trust - 0.5) * 0.4 - p.sat.theirs) * 0.02 + n('nt'))); } /* (day to day, each of them settles toward how well they really fit, with ordinary ups and downs) */
+      // official: both want it (each one's own dice)
+      if (p.stage === 'dating' && p.good >= 4 && p.sat.his > 0.6 && p.sat.theirs > 0.6 && k('official-him', p.id) < 0.08 && k('official-her', p.id) < 0.08 + (p.sat.theirs - 0.6)) { p.stage = 'together'; this.note(p, at, 'made it official'); out.push({ kind: 'together', id: p.id, text: 'He and ' + p.name + ' are officially together' }); }
+      // a breakup: either of them, when one is unhappy enough for long enough
+      const herOut = p.sat.theirs < 0.42 && k('leave-her', p.id) < 0.015 + (0.42 - p.sat.theirs) * 0.3; const hisOut = !herOut && p.sat.his < 0.4 && k('leave-him', p.id) < 0.01 + (0.4 - p.sat.his) * 0.2;
+      if (herOut || hisOut) { p.stage = 'ended'; p.endedBy = herOut ? 'them' : 'him'; p.endedAt = at.toISOString(); this.s.current = null; p.conflict = null; this.note(p, at, 'broke up (' + (herOut ? 'her call' : 'his call') + ')'); out.push({ kind: 'breakup', id: p.id, text: herOut ? p.name + ' broke up with him' : 'He broke up with ' + p.name, by: p.endedBy }); }
+      // engagement: years in, both adults, both happy, both want it, money not a fire
+      else if (p.stage === 'together' && days(p.since, t) > 730 && o.ages.his >= 22 && o.ages.theirs >= 22 && p.sat.his > 0.75 && p.sat.theirs > 0.75 && o.moneyOk && k('marry-him', p.id) < 0.0012 && k('marry-her', p.id) < 0.5) /* (rare this young: in Québec most couples marry around 30, if at all) */ { p.stage = 'engaged'; p.wedding = new Date(t + (365 + Math.floor(k('wed', p.id) * 180)) * 864e5).toISOString().slice(0, 10); this.note(p, at, 'engaged (they both wanted it)'); out.push({ kind: 'engaged', id: p.id, text: 'He and ' + p.name + ' are engaged' }); }
+      else if (p.stage === 'engaged' && p.wedding && o.date >= p.wedding) { p.stage = 'married'; this.note(p, at, 'married'); out.push({ kind: 'married', id: p.id, text: 'He and ' + p.name + ' got married' }); }
+    } else {
+      // single, a while since anything: someone he's met and likes might become more than that (or not)
+      const last = Object.values(this.s.bonds).map((b) => b.endedAt || b.lastAsked || null).filter(Boolean).sort().pop() || null;
+      if (!this.crush() && days(last, t) > 90) for (const c of o.candidates) { if (this.s.bonds[c.id] || c.liking < 0.6) continue; if (k('spark', c.id) < 0.01) { this.s.bonds[c.id] = this.bond(c.id, c.name, r2(0.55 + k('his', c.id) * 0.3), r2(clamp(c.theirs * 0.6 + k('theirs', c.id) * 0.4))); this.note(this.s.bonds[c.id], at, 'he started to like her'); out.push({ kind: 'new-crush', id: c.id, text: 'He\'s started to like ' + c.name }); break; } }
+    }
+    return out;
+  }
+  view(): Record<string, unknown> { const p = this.partner(); const c = this.crush(); return { partner: p ? { name: p.name, stage: p.stage, since: p.since, dates: p.dates, trust: p.trust, satisfaction: p.sat, conflict: p.conflict, wedding: p.wedding || null } : null, crush: c ? { name: c.name, his: c.his, asked: c.lastAsked, answer: c.lastAnswer, seeingSomeone: !!c.seeing } : null, history: Object.values(this.s.bonds).flatMap((b) => b.history.map((h) => ({ who: b.name, ...h }))).sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 12) }; }
+}

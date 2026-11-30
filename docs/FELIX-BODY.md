@@ -189,3 +189,33 @@ He no longer wakes up with a diagnosis. Before, the code told him "coming down w
 - **What he does with it:** he acts on his reading, right or wrong. He rests more, or buys cold medicine "just in case".
 - **The check:** two days later the truth checks him ("He read it right: it was a cold").
 - **Pain** is now a felt channel: a sprained ankle (worse when he's walking) and a migraine. It has high salience, because pain grabs attention.
+
+## 10. Beta 11: warm or cold (`life/thermal.ts`, roadmap §24)
+
+- **The scale:** thermal sensation on the ASHRAE seven-point scale, from −3 (cold) through 0 (neutral) to +3 (hot).
+- **The model:** simplified in the spirit of Fanger's PMV. There is a neutral temperature that drops with clothing (clo) and effort (met), and the sensation is the distance from it:
+  - indoors, one step per 4 °C;
+  - outdoors in a coat, one step per 8 °C, because a parka holds the heat in.
+- **Where he is:**
+  - Outside: the wind chill.
+  - At home: his dad's thermostat rule, 20.5 °C by day and 18.5 °C at night.
+  - Dawson and the metro in winter: warm, about 23–24 °C, which is too warm in a coat.
+  - Shops and cafés: about 21.5 °C.
+- **What he wears:**
+  - Outside in winter: coat, tuque and mitts (about 2 clo); a forgotten tuque or mitts costs some.
+  - Indoors: a hoodie (0.8 clo).
+  - Asleep: under the covers.
+- **What he's doing:** sitting about 1.2 met, walking 2, shovelling 3.5.
+- **What he does about it** (adaptive comfort, de Dear & Brager 1998):
+  - unzips on the metro;
+  - puts on a hoodie and nudges the thermostat (his dad says something);
+  - pulls his hood up and walks faster;
+  - opens a window.
+- **Effects:** comfort lowers his body's comfort, and being too cold outside makes outdoor options worse, while a hot drink scores better on a cold day.
+- **Checked** (`felix-adulthood.test.js`), at −8 °C wind chill, walking:
+  - his coat on the metro: +2.2;
+  - outside fully dressed: −2.2; without tuque and mitts: −2.6;
+  - shovelling: −1.5;
+  - asleep at 18.5 °C under the covers: about +0.5.
+  - In the warm months: 33 °C in a T-shirt reads +2.8, 10 °C in a jacket −1, 20 °C comfortable.
+- **Honest note:** these are this model's approximations of those standards, not a fitted PMV.

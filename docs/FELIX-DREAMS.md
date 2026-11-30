@@ -363,3 +363,5 @@ New held-out targets B7, B9, B10 and B11, plus calibration target B8, were writt
   - The test names B3 as a disclosed known miss, and fails if it drops below 0.12.
 - **B11 misses as predicted:** no evening light or screens push his body clock later.
 - **None of B1–B6 is a clean held-out test any more:** they've all been seen before. B7, B9, B10 and B11 were clean on this run.
+
+- **Beta 11 (Part II):** B3 moved from 0.15 to 0.10. Part II changed his winter: his last semester is the internship, so there are no classes after mid-January, and there are interview mornings and evenings of applications. That changed how he wakes up. The cause wasn't isolated further. The test's floor for this disclosed miss was reset to 0.10, and the dream model was not tuned toward the target.

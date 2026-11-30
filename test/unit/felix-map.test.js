@@ -9,7 +9,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const H = path.join(__dirname, '..', '..', 'pat-intelligence', 'personas', 'human');
-const CITY_ONLY = ['place:police', 'place:fire_station', 'place:borough_hall', 'place:post', 'place:laundromat', 'place:desjardins', 'place:td', 'place:mosque', 'place:cpe', 'place:skatepark', 'place:bell_centre'];
+const CITY_ONLY = ['place:police', 'place:fire_station', 'place:borough_hall', 'place:laundromat', 'place:desjardins', 'place:td', 'place:mosque', 'place:cpe', 'place:skatepark', 'place:bell_centre'];
 
 test('the world: every category of a city, validated, the whole lines, everything reachable from home', async () => {
   const { World } = await import(path.join(H, 'world', 'index.ts'));

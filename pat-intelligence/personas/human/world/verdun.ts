@@ -114,7 +114,7 @@ export const PEOPLE_SEEDS: Seed[] = [
   { id: 'person:felix', type: 'person', name: 'Félix Bergeron-Walsh', props: { location: 'place:home' } }
 ];
 
-export const SEED_VERSION = 6; // (5: the expanded world, world/montreal.ts, PatOS 4.6.0 beta 7; 6: the bus along Wellington, beta 8)
+export const SEED_VERSION = 7; // (5: the expanded world, world/montreal.ts, PatOS 4.6.0 beta 7; 6: the bus along Wellington, beta 8)
 /** (seed v2, Félix plan 4.5) changes to authored entities that already exist on the Mac: applied once, recorded */
 export const SEED_PATCHES: Array<{ id: string; props: Record<string, unknown>; version: number; why: string }> = [
   { id: 'price:shop_wage', props: { posted: false }, version: 4, why: 'his wage isn\'t posted anywhere: he learns of a change when Karim tells him or on his pay' },

@@ -28,7 +28,7 @@ export function whenFree(id: CharacterId, from: Date, impulsive: number, key: st
 }
 
 /** their answer to Félix reaching out (`inPerson`: he's with them, so they answer on the spot) */
-export function answer(id: CharacterId, s: CharacterState, kind: ReachKind, at: Date, o: { key: string; inPerson: boolean; owed?: boolean; /** (§78.1) what they believe about him */ reliable?: number; cares?: number }): Answer {
+export function answer(id: CharacterId, s: CharacterState, kind: ReachKind, at: Date, o: { key: string; inPerson: boolean; owed?: boolean; /** (§78.1) what they believe about him */ reliable?: number; cares?: number; /** (beta 11) she's seeing someone else */ taken?: boolean }): Answer {
   const def = CHARACTERS.find((c) => c.id === id)!; const p = def.personality; const r = dice(o.key + ':answer');
   const replyAt = (o.inPerson ? at : whenFree(id, at, p.impulsive, o.key)).toISOString();
   const reasons: string[] = [];
@@ -36,6 +36,7 @@ export function answer(id: CharacterId, s: CharacterState, kind: ReachKind, at: 
   if (s.trust < 0.45) reasons.push('trust is low right now');
   if (s.mood < 0.4) reasons.push('in a bad mood'); else if (s.mood > 0.7) reasons.push('in a good mood');
   if (s.stress > 0.6) reasons.push('stressed');
+  if (kind === 'ask_out' && o.taken) { reasons.push('she\'s seeing someone'); return { decision: 'no', reasons, replyAt, effect: { valence: -0.05 } }; }
   if (kind === 'ask_out') {
     // romantic interest: closeness and trust most, mood and openness some; stress and an unsettled life lower it
     const unsure = def.goals.some((g) => /figure out|not ready|single/i.test(g)) ? 0.35 : 0;

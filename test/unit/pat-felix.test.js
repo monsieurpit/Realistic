@@ -149,7 +149,7 @@ test('Project LIFE: a day lived by the rules is a believable day, and the world 
   assert.ok(store.view(null).some((m) => m.source === 'life'), 'what the world recorded became his memories');
   assert.ok(!store.view(null).some((m) => m.source === 'life' && m.kind !== 'daily' && m.kind !== 'dream' && !(m.kind === 'life-event' && m.tags.includes('narrative'))), 'his days, his dreams, and (Félix plan 10.1) his weekly chapters');
   // Saturday morning: no class; broke: no poutine
-  life.state.money = 2; life.state.place = 'home'; life.state.activity = 'youtube';
+  life.state.money = 2; life.fin.s.cash = 0; life.fin.s.credit = life.fin.s.creditLimit; life.state.place = 'home'; life.state.activity = 'youtube'; // (4.6.0 beta 11: broke means the card is maxed and no cash too: life/finances.ts)
   const sat = life.options(new Date('2026-11-28T16:00:00Z')).map((o) => o.act.id); // (11 am, Saturday)
   assert.ok(!sat.includes('classes')); assert.ok(sat.includes('shift'), 'his Saturday shift'); assert.ok(!sat.includes('poutine') && !sat.includes('coffee'), 'no money, no poutine');
   life.close();
