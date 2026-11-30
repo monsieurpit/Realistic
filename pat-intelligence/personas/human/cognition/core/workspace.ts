@@ -26,6 +26,7 @@ import type { SelfModel } from '../self.ts';
 import type { Ego } from '../ego.ts';
 import type { EmotionDelta } from '../../types.ts';
 import { PROCESSORS, HOME, type Ctx, type Processor } from './processors.ts';
+import { dice } from './dice.ts';
 import type { Content, CoreMode, CoreState, CycleTrace, IterationTrace, Reaction, Snapshot, Topic } from './types.ts';
 
 export const MAX_ITER = 4;
@@ -62,14 +63,14 @@ export class Core {
   planBias(activity: string, now: Date): number { const p = this.s.plan[activity]; return p && Date.parse(p.until) > now.getTime() ? p.v : 0; }
 
   /** one cycle over what reached him (returns its trace; null when the core is off or there was nothing to process) */
-  cycle(now: Date, percepts: Content[], o: { scene?: string; activity?: string } = {}): CycleTrace | null {
+  cycle(now: Date, percepts: Content[], o: { scene?: string; activity?: string; mod?: { lapse: number; notice: number; capacity: number } } = {}): CycleTrace | null {
     const mode = this.mode; if (mode === 'off') return null;
     const t0 = performance.now(); const before = this.snapshot();
     const mind = this.deps.mind();
     // 1. perception (busy in class or at work: less gets through; attention already on a topic lets it in)
-    const load = ['classes', 'shift'].includes(o.activity || '') ? 0.08 : 0;
+    const load = (['classes', 'shift'].includes(o.activity || '') ? 0.08 : 0) + (o.mod ? o.mod.notice : 0); // (Phase 2: sleepy, more gets past him: life/modulators.ts)
     const noticed: Content[] = []; const missed: CycleTrace['missed'] = [];
-    for (const p of percepts) { const g = p.strength * (1 + (this.s.bias[p.topic] || 0)) - load; if (g >= NOTICE) noticed.push(p); else missed.push({ text: p.text, topic: p.topic, why: load ? 'busy (' + o.activity + ')' : 'too faint' }); }
+    for (const p of percepts) { const g = p.strength * (1 + (this.s.bias[p.topic] || 0)) - load; if (g >= NOTICE) noticed.push(p); else missed.push({ text: p.text, topic: p.topic, why: o.mod && o.mod.notice > 0.02 && g + o.mod.notice >= NOTICE ? 'too tired to notice' : load ? 'busy (' + o.activity + ')' : 'too faint' }); }
     let cands: Content[] = [...this.s.pending, ...noticed]; this.s.pending = [];
     if (!cands.length) return null; // (idle: nothing new, nothing waiting — no cycle, no log)
     // (the top of working memory competes too: what he was already thinking about can come back to the front)
@@ -89,9 +90,12 @@ export class Core {
       for (const c of cands) if (c.kind !== 'thought' && c.textFr) mind.think('c:' + c.topic, c.text, c.textFr, c.strength, now);
       stop = 'settled';
     } else {
-      for (let i = 0; i < MAX_ITER; i++) {
+      const iters = o.mod ? Math.min(MAX_ITER, o.mod.capacity) : MAX_ITER; // (Phase 2: foggy, fewer rounds of processing)
+      for (let i = 0; i < iters; i++) {
         const scored = cands.map((c) => ({ c, s: this.score(c) })).sort((a, b) => b.s - a.s);
         if (!scored.length || scored[0].s < THRESHOLD) { stop = 'quiet'; break; }
+        // (Phase 2: a lapse: what should win just isn't processed this time; it stays waiting. Deterministic dice)
+        if (o.mod && o.mod.lapse > 0 && dice('lapse:' + now.toISOString() + ':' + (o.scene || '') + ':' + i) < o.mod.lapse) { flags.push('lapse'); its.push({ i, winner: null, competitors: scored.slice(0, 4).map((x2) => ({ id: x2.c.id, kind: x2.c.kind, score: r2(x2.s) })), reactions: [{ by: 'lapse', note: 'a lapse: nothing processed' }], delta: 0 }); continue; }
         const win = scored[0].c; cands = cands.filter((c) => c !== win);
         // broadcast: every processor, the same state
         const x = ctx(); const rs: Reaction[] = [];

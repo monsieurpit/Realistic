@@ -30,7 +30,8 @@ async function branch(keep: boolean): Promise<{ trust: number; chance: number; y
     let yes = 0, asked = 0; for (let d = 0; d < 14; d++) for (let h = 16; h <= 22; h++) { const at = new Date(Date.parse('2026-11-27T05:00:00Z') + d * 864e5 + (h - 0) * 3600e3); const a = life.npcs.chars.jayAnswers(at); if (!/can't/.test(a.why)) { asked++; if (a.yes) yes++; } } // (every evening hour for 14 days, when he's free)
     const j = life.npcs.chars.s.jay; const chance = Math.round(Math.min(1, 0.2 + j.mood * 0.3 + j.closeness * 0.15 + j.trust * 0.35) * 100) / 100; // (Jay's own rule, today)
     const acts = life.db.events(from, '2026-12-11T05:00:00Z', 20000).filter((e) => e.kind === 'activity' && e.data && e.data.activity);
-    const withJay = acts.filter((e) => ['rocket_league', 'hang_jay'].includes(String(e.data!.activity))).length;
+    // (his CHOICE to be with Jay: what he went for, including when Jay said no. Counting only the times they ended up together mixed in Jay's own decisions, which the broken promise lowers: a measurement fix in 4.6.0 beta 6)
+    const withJay = life.db.actions(5000).filter((x) => x.at >= from && x.at < '2026-12-11T05:00:00Z' && (['rocket_league', 'hang_jay'].includes(x.chosen) || /^Jay said no/.test(x.note || ''))).filter((x, i, xs) => i === 0 || xs[i - 1].chosen !== x.chosen || /^Jay said no/.test(x.note || '')).length;
     const remembers = store.view(null).some((m) => m.status === 'active' && /Jay was counting on me|Rocket League with Jay/i.test(m.summary) && m.tags.includes('broken'));
     return { trust: life.npcs.chars.s.jay.trust, chance, yes, asked, withJay, choices: acts.length, remembers, status, guilt: Math.round(guilt * 100) / 100 };
   } finally { life.close(); }

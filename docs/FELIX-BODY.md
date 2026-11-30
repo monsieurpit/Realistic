@@ -1,66 +1,141 @@
-# Félix: body, health and skills (plan batch 8)
+# Félix's body: sleep, what he feels, and how it changes his mind (Phase 2)
 
-Written for: Patrick, and anyone working on Félix's life. A computational analogue of a body, not physiology. The code
-is in `pat-intelligence/personas/human/life/body.ts` and `skills.ts`.
+PatOS 4.6.0 beta 6. Roadmap §14 (sleep), §59 (a simulated body), §60 (interoception), §62 (global modulation), §67 (the dream validation, redone).
 
-## The body (8.1)
+**What this is:** a computational analogue of a body. It isn't physiology, and it says nothing about whether anything is felt. "Feels" below means the variable he acts on, as opposed to the body's true value.
 
-| Variable | What it does |
+**The rule it was built to:** his physical state has to change what he *does*, not add another dashboard. Every part below is coupled to a decision or to how his mind processes things. The coupling is tested in a controlled experiment (§5).
+
+## 1. Sleep: the two-process model (`life/physiology.ts`)
+
+### Process S, sleep pressure
+
+- **While he's awake,** pressure rises toward 1 with a time constant of 18.2 h.
+- **While he's asleep,** it falls toward 0 with a time constant of 4.2 h.
+- Source: Borbély 1982; Daan, Beersma & Borbély 1984.
+
+### Process C, the body clock
+
+- **Shape:** a 24 h cosine. His alertness peaks at 20:00 to start with, which is late, as for most 19-year-olds (Roenneberg et al. 2004).
+- **Entrainment:** each night the clock moves 15% of the way toward about 15 h after the middle of his sleep.
+  - Late weekends push it later.
+  - A regular 8 am schedule pulls it earlier.
+
+### What follows from S and C
+
+- **Falling asleep:** he falls asleep only when the pressure (S minus the clock's contribution minus caffeine) reaches the upper threshold. Lying down is not enough. If it's too early, or he had a coffee, he lies awake ("Lying in bed, can't fall asleep (the coffee from earlier)").
+- **Waking on his own:** happens when the pressure drops to the lower threshold.
+  - On school days his alarm usually gets him up before that, and the alarm is recorded.
+  - Waking with the pressure still high leaves more grogginess (sleep inertia, which fades over about 25 min; Tassi & Muzet 2000).
+- **Caffeine:** an Iced Capp adds about 90 mg (approximate), with a half-life of 5 h (Institute of Medicine 2001).
+  - It masks pressure.
+  - An Iced Capp at 8 pm delays sleepiness by about an hour.
+- **Naps** lower the pressure too, so a late nap pushes bedtime later. Naps are recorded, but they don't count as nights or move his body clock.
+- **Settings:**
+  - Fixed from the start: the time constants and thresholds, from the literature.
+  - Chosen by checking the model on its own, before it was coupled to anything: the clock's starting peak (20:00) and the lower threshold (0.19). They were checked against free-day sleep of about 9 h and a sleep onset around midnight.
+
+**What it replaced:** fixed 7.5 to 9 h nights picked with dice, a sleep need that filled up at +0.14 an hour, and a bedtime window from 23:00.
+
+## 2. Interoception: what he feels of his body (`life/interoception.ts`)
+
+The body has true values: sleepiness, hunger, soreness, cold. **He only has estimates of them, and his choices read the estimates.**
+
+- **Each estimate** moves toward the true value at a rate set by his interoceptive attention.
+  - Absorbed in Rocket League (0.8), code or the project, he tracks his body poorly.
+  - Idle or anxious, he tracks it closely.
+  - In the test, after 30 minutes of gaming his felt hunger is 0.52 against a true 0.8, compared with 0.71 when he isn't absorbed.
+  - This is the precision-weighting idea (Seth 2013; Barrett & Simmons 2015). The rates are this model's own.
+- **What he's used to:** he learns what he usually feels at each time of day.
+- **When it stands out:** a big surprise ("Way more tired than usual for the afternoon") or a strong signal ("Starving", "Can barely keep my eyes open") becomes a body content in the workspace. If it wins, it appears on his timeline as "Felt: …".
+- **Tiredness:** his tiredness emotion follows what he feels of his sleepiness. It's no longer a separate counter.
+
+## 3. How his body changes his mind (`life/modulators.ts`)
+
+Each modulator is a function of his alertness (from §1) and of being sick. **Rested and healthy, every modulator is neutral,** so nothing changes for a rested Félix.
+
+| Modulator | What it changes | Evidence for the direction |
+|---|---|---|
+| Lapse | The content that should win his workspace on an iteration sometimes isn't processed (it waits). None at ordinary daytime sleepiness, then rises steeply | Lim & Dinges 2010; Van Dongen et al. 2003 |
+| Notice | A higher threshold, so more gets past him ("too tired to notice") | |
+| Capacity | Fewer rounds of processing in a cycle (4 → 2) | |
+| Learning | Less homework, project and skill progress per hour | |
+| Motor | Worse Rocket League and repairs when he's tired | Psychomotor slowing (Lim & Dinges 2010) |
+| Effort cost | Workouts, studying, the project and long walks are harder to choose when he's sleepy; rest and naps are easier | Massar et al. 2019; Engle-Friedman 2014 |
+
+The magnitudes are this model's choices. They follow the direction and nonlinearity of the evidence but weren't fitted to it.
+
+## 4. Decisions that read the body
+
+| Decision | What drives it now |
 |---|---|
-| Exertion | Effort in the last hours (a workout, a long walk); costs energy; passes in hours |
-| Soreness | After a workout: high the next day, gone in two or three; makes him less likely to work out again |
-| Strain | Physical stress load: builds with sustained anxiety, recovers with sleep |
-| Comfort | Low when it's cold out, when he's sick, or sore; makes him irritable |
+| Going to bed | Felt sleepiness; class or work in the morning pulls bedtime earlier |
+| Falling asleep | Pressure against the threshold |
+| Waking on a free day | The two-process model |
+| Naps | Felt sleepiness |
+| Coffee | Felt sleepiness before 17:00 (he avoids it after 18:00) |
+| Effortful activities | Penalized by sleepiness |
+| Eating | Felt hunger |
 
-- **They move his energy and feelings** (fatigue, sadness when sick, irritation when uncomfortable) **and his choices.**
+The **Health** page shows all of this: sleep and alertness, what he feels next to his true values, the modulators, and **the choices his body changed lately** with their reasons.
 
-## Illness (8.2)
+## 5. The experiment (`test/unit/felix-sleep.test.js`)
 
-- **Uncommon:** about 2–3 a year when well (the benchmark for colds in adults).
-- **More likely with** strain, short nights, winter, and someone sick at home.
-- **Kinds:**
+### The protocol
 
-| Kind | Course |
-|---|---|
-| Cold | 6–10 days |
-| Flu | Seasonal, 5–8 days, bad |
-| Stomach bug | 1–3 days |
-| Migraine | A day |
-| Sprained ankle | Winter, from slipping on ice |
+Two identical Félix run on the same week. One is kept up until 3 am on Sunday night: bed isn't available to him, a sleep-restriction protocol. Then we compare what each one does on Monday.
 
-- **Each kind has its own course:** stages and severity rising to a peak, then easing.
-- **When severe:** he stays home from class, and calls in sick for shifts. That's a *cancelled* commitment, not a broken
-  one, so no trust is lost.
-- **Coming down with it is an experience he feels** (interoceptive), and he remembers it.
+### The predictions
 
-## Skills (8.3)
+They were written before the first run, from the direction of the human evidence:
 
-- **Programming, PC repair, Rocket League, fitness, cooking, studying,** starting from his profile.
-- **Practice raises them, less as he gets better** (a power law), with plateaus (practice counts, the level doesn't move
-  yet). Unused for a week, they fade slowly.
-- **They change outcomes:** his project and assignments move faster per session with a better programming or studying
-  skill.
-- **The characters have their own skills** (Jay mechanics, Noémie bass…), fixed for now.
+| | Rested | Restricted | Prediction |
+|---|---|---|---|
+| Sunday night's sleep | 7.5 h | 4.2 h | (the manipulation) |
+| Monday sleepiness | 0.26 | 0.43 | P1 sleepier ✓ |
+| Attention lapse risk through the day | 0.017 | 0.056 | P2 higher risk ✓ (rested ≈ 0 ✓) |
+| Compensation | — | a 1.3 h nap after class | P3 a nap, a coffee or an earlier night ✓ |
+| Effortful choices | park walk, workout, project | workout, project (no walk) | P5 fewer ✓ |
+| Monday sleep | 8.05 h | 6.7 h night + 1.3 h nap = 8.0 h | P4 (revised) ✓ |
 
-## What he notices about himself (8.4)
+### What the first run showed
 
-- **From his own daily record:** sleep, workout, mood, sickness. Once there's enough evidence (at least 5 days each way,
-  a clear difference), he notices a pattern. For example: "When I sleep less than six and a half hours, the next day is
-  worse".
-- **It becomes a belief** (a memory, provenance inferred).
+The first run found the coupling too weak. The restricted Félix did *exactly* the same activities, a workout included. That was the "dashboard" failure, and it led to adding the effort cost (§3).
 
-## Experiment W (`life/experiment-body.ts`)
+### P2's measure was revised, and that is disclosed
 
-- **120 days:**
-  - 1 illness (a migraine);
-  - classes attended while sick: 2 of 120;
-  - one shift called in sick, no obligation broken while sick;
-  - 21 skill steps;
-  - nothing noticed about himself yet (the differences in his record weren't big enough).
-- **Programming 0.3 vs 0.8, 25 days:** project 0.74 vs 0.87. **Supports.**
-- **Limits:** rates and courses come from general knowledge, not fitted; one learning curve for every skill.
+- **The original measure** was observed lapses.
+- **Why it changed:** a single Monday gives only about 9–10 workspace iterations per copy. That's too few: one run came out 2 lapses to 0 the "wrong" way, by chance.
+- **Now:** P2 compares the lapse risk his state carries, sampled hourly while he's awake, with the observed counts reported beside it.
+- **A design bug the same check exposed:** the lapse formula gave about 4% per iteration at ordinary daytime sleepiness, against this module's own "near zero rested" design. It now starts above a sleepiness of 0.2.
 
-## A bug the tests found
+### P4 was revised after the first run, and that is disclosed
 
-- **Rounding the body's state to two decimals every hour froze slow decays** (soreness stuck at 0.16 forever). It now
-  keeps four decimals.
+- **The original prediction** was "Monday night he sleeps at least as long".
+- **The first run falsified it:** the nap pushed his bedtime later. That's a real effect of late naps.
+- **The two-process claim is about total recovered sleep,** so P4 now counts naps. The test says so too.
+
+## 6. Known limits
+
+- **Too regular:** he sleeps more regularly, and longer on school nights, than typical students. Nothing models screens or evening light pushing the body clock later, so social jet lag misses (B11, §7).
+- **Recovery sleep is too short:** after 20 h awake, recovery sleep is about 8 h. S saturates, so the model underestimates long recovery sleep.
+- **Interoception is limited:** one precision per activity, and no heartbeat or breathing channel yet.
+- **Not built yet:**
+  - the stress hormone system and autonomic arousal (FELIX-EMBODIMENT-RESEARCH §5.2.4–5);
+  - thirst;
+  - pain beyond soreness;
+  - a post-lunch dip.
+
+## 7. Sleep against human data (with the dream validation, `dreams/validate.ts`)
+
+These are new held-out targets, written before the first run (see also FELIX-DREAMS §14).
+
+| | Target | Model | |
+|---|---|---|---|
+| B7 deep-sleep rebound (N3 in cycles 1–2, 20 h vs 16 h awake) | 1.1–2.0 | 1.16 | ✓ held-out (low end) |
+| B8 share of N3 in the first third (calibration) | 0.6–0.95 | 0.80 | ✓ after fixing the stage order |
+| B9 median sleep-onset latency at home | 5–30 min | 15 | ✓ held-out |
+| B10 free-day minus workday sleep | +0.5 to 2.5 h | +0.96 | ✓ held-out |
+| B11 social jet lag | 0.75–3 h | 0.45 | ✗ held-out (predicted miss, §6) |
+
+**About B8:** N3 used to come after all of a cycle's N2, which pushed it late. A cycle now runs N1, a short N2, N3, the rest of N2, then REM.

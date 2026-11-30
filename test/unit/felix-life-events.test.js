@@ -48,8 +48,11 @@ test('E2: a plan with a time happens at its time when he\'s free; a message reac
     life.state.next = null;
     await life.run(new Date('2026-12-07T02:30:00Z'), false); // (9:30 pm)
     const acts = life.db.actions(200).reverse().filter((a) => a.at >= '2026-12-07T00:45:00Z' && a.at <= '2026-12-07T01:30:00Z');
-    assert.ok(acts.some((a) => a.chosen === 'rocket_league' && a.at >= '2026-12-07T00:45:00Z' && a.at <= '2026-12-07T01:15:00Z'), 'the plan happens at its time (±15 min): ' + acts.map((a) => mtl(a.at) + ' ' + a.chosen).join(', '));
-    assert.strictEqual(life.commitments.get('task:test-plan').status, 'kept');
+    // (he goes for it at its time; Jay decides for himself whether he's in: if Jay says no, the plan is called off on his side, never "broken" by Félix)
+    const went = acts.find((a) => a.at >= '2026-12-07T00:45:00Z' && a.at <= '2026-12-07T01:15:00Z' && (a.chosen === 'rocket_league' || /^Jay said no/.test(a.note)));
+    assert.ok(went, 'he goes for the plan at its time (±15 min): ' + acts.map((a) => mtl(a.at) + ' ' + a.chosen).join(', '));
+    const st = life.commitments.get('task:test-plan').status; assert.strictEqual(st, went.chosen === 'rocket_league' ? 'kept' : 'cancelled', 'kept if Jay was in, called off if he wasn\'t (' + st + ')');
+    assert.ok(acts.filter((a) => /^Jay said no/.test(a.note)).length <= 1, 'after a no, he doesn\'t ask again every 15 minutes');
     // a message while he's free: a decision point right away
     const at = new Date('2026-12-07T03:07:00Z'); life.onChat(at, { name: 'Sam', conversation: 'c1' }); assert.strictEqual(life.due(new Date(at.getTime() + 61000)).due, true, 'due right away');
     // in class: no interruption

@@ -43,7 +43,7 @@ export function decideReply(id: CharacterId, s: CharacterState, at: Date, o: { k
 }
 
 /** the World Persona's voice for a character: their words for a reply already decided */
-export const CHARACTER_SYSTEM = 'You voice a character in a long-running simulation of Montréal, late 2026, for the world that runs the other people in it. You write ONE text message from that character to their friend Félix (19, from Verdun), the way that person texts: short, casual, their own words and language. You only write the words of what was already decided (whether they explain a delay, the tone). Never narrate, never add actions, never write for Félix. Output only the text message.';
+export const CHARACTER_SYSTEM = 'You voice a character in a long-running simulation of Montréal, late 2026, for the world that runs the other people in it. You write ONE text message from that character to their friend Félix (from Verdun, in his last year of cégep), the way that person texts: short, casual, their own words and language. You only write the words of what was already decided (whether they explain a delay, the tone). Never narrate, never add actions, never write for Félix. Output only the text message.';
 export async function wordReply(model: Model, id: CharacterId, s: CharacterState, d: ReplyDecision, signal?: AbortSignal, convo: { his?: string | null; thread?: Array<{ from: 'felix' | 'them'; text: string }> } = {}): Promise<string | null> {
   const def = CHARACTERS.find((c) => c.id === id)!; const p = def.personality;
   const how = s.closeness > 0.7 ? 'close friends' : s.closeness > 0.45 ? 'friendly, not very close' : 'a bit distant';

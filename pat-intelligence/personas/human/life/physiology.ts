@@ -1,0 +1,102 @@
+/* His sleep and alertness as the two-process model (roadmap §14, §59; docs/research/FELIX-EMBODIMENT-RESEARCH.md §5.2.3;
+   docs/FELIX-BODY.md). A computational analogue, not physiology: the point is that how sleepy he is comes from how long
+   he's been awake and the time of his body clock, never from a fatigue emotion or a dice roll, and that it then decides
+   things (when he goes to bed, whether he can fall asleep, when he wakes on a free day, naps, coffee, how well he
+   focuses: life/engine.ts, life/modulators.ts).
+
+     Process S   sleep pressure. Awake it rises toward 1 (time constant 18.2 h), asleep it falls toward 0 (4.2 h).
+                 [Borbély 1982; Daan, Beersma & Borbély 1984; Borbély et al. 2016]
+     Process C   the circadian rhythm: a 24 h cosine with its alertness peak (acrophase) in the early evening. At 19 he's
+                 near the latest chronotype of a lifetime [Roenneberg et al. 2004], so it starts at 18:30 and drifts
+                 (entrains) toward where his own sleep actually falls: late weekends delay it (social jet lag).
+     pressure    S − A·C − caffeine. He falls asleep when it reaches the upper threshold and wakes on his own when, asleep,
+                 it reaches the lower one. Sleepiness (0–1) is pressure mapped to a scale, plus sleep inertia.
+     inertia     grogginess after waking, fading over ~25 min, worse when the pressure was still high (an alarm after a
+                 short night). [Tassi & Muzet 2000]
+     caffeine    mg in his body, half-life 5 h (3–7 h in adults [Institute of Medicine 2001]). It masks pressure (adenosine
+                 antagonism), so a late coffee pushes sleep onset later. The amount per drink is approximate.
+
+   What it does NOT model: sleep stages (dreams/sleep.ts does), individual differences beyond chronotype, chronic sleep
+   debt beyond what S carries over, the post-lunch dip. Deterministic, no model calls. */
+import { local } from '../memory/chronology.ts';
+
+export const TAU_RISE = 18.2, TAU_FALL = 4.2, C_AMP = 0.12, UPPER = 0.62, LOWER = 0.19, PHASE0 = 20, CAF_HALF = 5, INERTIA_MIN = 25, NAP = 0.32, SLEEPY0 = 0.25, SLEEPY_SPAN = 0.4;
+export const CAFFEINE: Record<string, number> = { coffee: 90 }; // (an Iced Capp: roughly; mg)
+const clamp = (n: number, a = 0, b = 1): number => (n < a ? a : n > b ? b : n);
+const r4 = (n: number): number => Math.round(n * 10000) / 10000;
+
+export interface Night { date: string; bed: string; onset: string; wake: string; hours: number; latencyMin: number; sOnset: number; sWake: number; alarm: boolean; midpoint: number }
+export interface PhysioState { v: 1; S: number; phase: number; caffeine: number; lastAt: string | null; asleep: boolean; bedAt: string | null; onsetAt: string | null; wokeAt: string | null; inertia0: number; nights: Night[]; naps?: Array<{ onset: string; wake: string; hours: number }> }
+
+/** local clock hour as a fraction (0–24) */
+export function hourOf(at: Date): number { const L = local(at); return L.h + L.min / 60 + (at.getUTCSeconds() / 3600); }
+/** Process C at a moment, −1 (nadir, early morning) to 1 (peak, early evening) */
+export function circ(at: Date, phase: number): number { return Math.cos((2 * Math.PI * (hourOf(at) - phase)) / 24); }
+const mask = (mg: number): number => (0.15 * mg) / (mg + 80);
+
+export class Physiology {
+  s: PhysioState;
+  constructor(s: PhysioState | null, now?: Date) {
+    this.s = s && s.v === 1 ? s : { v: 1, S: 0.3, phase: PHASE0, caffeine: 0, lastAt: now ? now.toISOString() : null, asleep: false, bedAt: null, onsetAt: null, wokeAt: null, inertia0: 0, nights: [] };
+  }
+  /** S after h hours awake or asleep, from s (the exact solution of each regime) */
+  static evolve(S: number, h: number, asleep: boolean): number { return asleep ? S * Math.exp(-h / TAU_FALL) : 1 - (1 - S) * Math.exp(-h / TAU_RISE); }
+
+  /** time passes. While he's in bed but not yet asleep, he falls asleep at the moment the pressure reaches the threshold */
+  pass(to: Date, inBed: boolean, nap = false): void {
+    const from = this.s.lastAt ? Date.parse(this.s.lastAt) : to.getTime(); this.s.lastAt = to.toISOString(); let t = from; const end = to.getTime(); if (end <= t) return;
+    while (t < end) {
+      const step = Math.min(end - t, 15 * 60000); const h = step / 3600e3;
+      if (inBed && !this.s.asleep && this.pressure(new Date(t)) >= (nap ? NAP : UPPER - 0.06)) this.fallAsleep(new Date(t)); // (in the dark, in bed: a little before the threshold he'd reach up and about; a nap needs only some pressure)
+      if (!inBed && this.s.asleep) this.wake(new Date(t), false);
+      this.s.S = r4(clamp(Physiology.evolve(this.s.S, h, this.s.asleep)));
+      this.s.caffeine = r4(this.s.caffeine * Math.pow(0.5, h / CAF_HALF));
+      t += step;
+    }
+  }
+  /** S − A·C − caffeine: what decides sleep onset and natural waking */
+  pressure(at: Date, S = this.s.S, caffeine = this.s.caffeine): number { return S - C_AMP * circ(at, this.s.phase) - mask(caffeine); }
+  /** how sleepy he is right now (0–1): the pressure on a scale, plus grogginess after waking */
+  sleepiness(at: Date): number { const inert = this.s.asleep ? this.inertiaIfWoken() : this.inertia(at); return r4(clamp((this.pressure(at) - SLEEPY0) / SLEEPY_SPAN + inert)); } // (asleep: how he'd feel if he woke now)
+  private inertiaIfWoken(): number { return clamp(0.1 + this.s.S * 0.6, 0, 0.6); }
+  inertia(at: Date): number { if (!this.s.wokeAt || this.s.asleep) return 0; const m = (at.getTime() - Date.parse(this.s.wokeAt)) / 60000; return m < 0 ? 0 : this.s.inertia0 * Math.exp(-m / INERTIA_MIN); }
+  alertness(at: Date): number { return r4(1 - this.sleepiness(at)); }
+
+  goToBed(at: Date): void { if (!this.s.asleep && !this.s.bedAt) this.s.bedAt = at.toISOString(); }
+  fallAsleep(at: Date): void { this.s.asleep = true; this.s.onsetAt = at.toISOString(); if (!this.s.bedAt) this.s.bedAt = at.toISOString(); }
+  /** he wakes (on his own, or an alarm / an obligation got him up): the night is recorded, his clock entrains a little */
+  wake(at: Date, alarm: boolean): Night | null {
+    const was = this.s.asleep; this.s.asleep = false; const bed = this.s.bedAt; const onset = this.s.onsetAt; this.s.bedAt = null; this.s.onsetAt = null; this.s.wokeAt = at.toISOString();
+    this.s.inertia0 = r4(clamp(this.inertiaIfWoken() + (alarm ? 0.08 : 0), 0, 0.6));
+    if (!was || !onset) return null;
+    const oh = hourOf(new Date(onset)); if (oh >= 8 && oh < 19) { this.s.naps = [...(this.s.naps || []), { onset, wake: at.toISOString(), hours: Math.round(((at.getTime() - Date.parse(onset)) / 3600e3) * 100) / 100 }].slice(-30); return null; } // (daytime sleep is a nap: not a night, no entrainment)
+    const hours = (at.getTime() - Date.parse(onset)) / 3600e3; if (hours < 2.5) { this.s.naps = [...(this.s.naps || []), { onset, wake: at.toISOString(), hours: Math.round(hours * 100) / 100 }].slice(-30); return null; } // (a nap: no night, no entrainment)
+    const midMs = (Date.parse(onset) + at.getTime()) / 2; const mid = hourOf(new Date(midMs));
+    // (entrainment: the alertness peak sits about 15 h after the middle of his sleep; it moves 15% of the way each night)
+    let d = ((mid + 15) % 24) - this.s.phase; if (d > 12) d -= 24; if (d < -12) d += 24; this.s.phase = r4(clamp(this.s.phase + 0.15 * d, 17.5, 22));
+    const n: Night = { date: local(new Date(Date.parse(onset) - 6 * 3600e3)).date, bed: bed || onset, onset, wake: at.toISOString(), hours: Math.round(hours * 100) / 100, latencyMin: bed ? Math.round((Date.parse(onset) - Date.parse(bed)) / 60000) : 0, sOnset: 0, sWake: this.s.S, alarm, midpoint: Math.round(mid * 100) / 100 };
+    n.sOnset = r4(this.s.S / Math.exp(-hours / TAU_FALL));
+    this.s.nights = [...this.s.nights, n].slice(-150); return n;
+  }
+  drink(mg: number): void { this.s.caffeine = r4(this.s.caffeine + mg); }
+
+  /** if he went to bed now: when he'd fall asleep (searched ahead, his pressure rising), within 6 h */
+  onsetIfBed(at: Date): Date | null {
+    let S = this.s.S, caf = this.s.caffeine; for (let m = 0; m <= 360; m += 5) { const t = new Date(at.getTime() + m * 60000); if (S - C_AMP * circ(t, this.s.phase) - mask(caf) >= UPPER - 0.06) return t; S = Physiology.evolve(S, 5 / 60, false); caf *= Math.pow(0.5, 5 / 60 / CAF_HALF); }
+    return null;
+  }
+  /** asleep: when he'd wake up on his own (the pressure down to the lower threshold), within 16 h */
+  naturalWake(from: Date, minMin = 60): Date {
+    let S = this.s.S; for (let m = 0; m <= 960; m += 5) { const t = new Date(from.getTime() + m * 60000); if (m >= minMin && S - C_AMP * circ(t, this.s.phase) <= LOWER) return t; S = Physiology.evolve(S, 5 / 60, true); }
+    return new Date(from.getTime() + 16 * 3600e3);
+  }
+  /** awake: when the sleepiness will reach `level` (searched ahead, up to 20 h) */
+  sleepyAt(from: Date, level: number): Date | null {
+    let S = this.s.S, caf = this.s.caffeine; for (let m = 15; m <= 1200; m += 15) { S = Physiology.evolve(S, 0.25, false); caf *= Math.pow(0.5, 0.25 / CAF_HALF); const t = new Date(from.getTime() + m * 60000); if ((S - C_AMP * circ(t, this.s.phase) - mask(caf) - SLEEPY0) / SLEEPY_SPAN >= level) return t; }
+    return null;
+  }
+  view(at: Date): Record<string, unknown> {
+    const last = this.s.nights.slice(-7); const avg = last.length ? Math.round((last.reduce((a, n) => a + n.hours, 0) / last.length) * 10) / 10 : null;
+    return { pressure: r4(this.s.S), circadian: r4(circ(at, this.s.phase)), peakAt: this.s.phase, sleepiness: this.sleepiness(at), caffeineMg: Math.round(this.s.caffeine), asleep: this.s.asleep, inBedSince: this.s.bedAt, avgSleep7: avg, nights: this.s.nights.slice(-7).reverse() };
+  }
+}

@@ -46,7 +46,7 @@ export interface Trace {
 }
 
 /** (research) the parameters, in one place: experiments may vary them (sensitivity analysis), the system never does */
-export const RECALL_PARAMS = { theta: 0.3, recaller: 0.55 }; // (E2, beta 16: recalibrated to B3 from 0.6 when the event clock gave him whole nights; docs/FELIX-DREAMS.md §12)
+export const RECALL_PARAMS = { theta: 0.3, recaller: 0.55 }; // (E2, beta 16: recalibrated to B3 from 0.6 when the event clock gave him whole nights; docs/FELIX-DREAMS.md §12. 4.6.0 beta 6: 0.52 tried for B3, it broke Experiment Q and left B3 at 0.17, so kept at 0.55: §14)
 export const THETA = RECALL_PARAMS.theta;
 /** his trait: how much of a dream reaches waking memory (people differ a lot; Félix is an average recaller, not a dream journaller) */
 

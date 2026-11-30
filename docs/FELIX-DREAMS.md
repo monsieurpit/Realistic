@@ -327,3 +327,39 @@ like human dreaming.** Results as of November 24, 2026.
 - **Honestly:** the dream system's agreement with human data is weaker on whole nights than it looked on broken ones.
   E3 (sleep from homeostatic pressure plus circadian rhythm) will change his nights again. The dream validation should
   be redone then, with new held-out targets.
+
+## 14. Redone with the two-process sleep (Phase 2, PatOS 4.6.0 beta 6)
+
+§13 said the validation should be redone once his nights came from homeostatic pressure plus a body clock. These are the results, after three changes:
+
+- **Nights** come from `life/physiology.ts`: the real time he fell asleep, and his sleep pressure then.
+- **Deep sleep (N3)** follows the pressure left as it drains. With a long day awake there's more of it (the rebound), and less late in the night.
+- **Stage order:** a cycle now runs N1, a short N2, N3, the rest of N2, then REM. Before, N3 came after all of a cycle's N2, which pushed it late.
+
+New held-out targets B7, B9, B10 and B11, plus calibration target B8, were written before the first run. They're described in FELIX-BODY §7.
+
+| | Target | Before Phase 2 (§13, adopted) | Phase 2, before daily hassles | Phase 2 + hassles (adopted) |
+|---|---|---|---|---|
+| B1 REM recall (cal.) | 0.64–1 | 0.83 ✓ | 0.83 ✓ | 0.83 ✓ |
+| B2 NREM recall | 0.22–0.64 | 0.15 ✗ | 0.05 ✗ | 0.05 ✗ |
+| B3 contentless mornings (cal.) | 0.20–0.35 | 0.26 ✓ | 0.22 ✓ | 0.16–0.17 ✗ |
+| B4 mornings/week with content | 1–4 | 3.5 ✓ | 1.7 ✓ | 2.2 ✓ |
+| B5 months with a nightmare | 0.08–0.40 | 0.60 ✗ | **0** ✗ | 0.60 ✗ |
+| B6 negative share of emotional dreams | 0.55–0.90 | 0.50 ✗ | **0.28** ✗ | **0.62 ✓** |
+| B7 deep-sleep rebound | 1.1–2.0 | — | 1.16 ✓ | 1.16 ✓ |
+| B8 N3 in the first third (cal.) | 0.6–0.95 | — | 0.51 ✗ → 0.80 ✓ (stage order) | 0.80 ✓ |
+| B9 sleep-onset latency | 5–30 min | — | 15 ✓ | 15 ✓ |
+| B10 free minus workday sleep | 0.5–2.5 h | — | 0.99 ✓ | 0.96 ✓ |
+| B11 social jet lag | 0.75–3 h | — | 0.49 ✗ | 0.45 ✗ |
+
+**Readings:**
+
+- **B5 and B6 were the evidence that his days had become too gentle.** Beta 5 removed scripted random incidents. With nothing real in their place, there was no nightmare in 4 months, and only 28% of emotional dreams were negative.
+  - Daily hassles with causes (FELIX-LIFE-EVENTS §8) brought **B6 into the human range (0.62)**. B6 is a held-out target that nothing was tuned to: realistic bad days lead to realistic dream emotion.
+  - B5 overshoots, as it did before. With only 4 months, it moves in steps of 0.25.
+- **B2 got worse with the stage reorder.** It's held-out, so it's reported, not tuned. Lab NREM awakenings now often fall in the short N2 right before N3, where this model's NREM dreaming is sparse.
+- **B3 is a calibration target the allowed lever can't reach.**
+  - At 0.52, the recall trait broke Experiment Q (as it did in §13) and left B3 at 0.17. It stays at 0.55.
+  - The test names B3 as a disclosed known miss, and fails if it drops below 0.12.
+- **B11 misses as predicted:** no evening light or screens push his body clock later.
+- **None of B1–B6 is a clean held-out test any more:** they've all been seen before. B7, B9, B10 and B11 were clean on this run.

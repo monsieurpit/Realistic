@@ -121,7 +121,7 @@ export class Mind {
     if (this.s.tasks.some((t) => t.id === id)) return;
     this.s.tasks.push({ id, text, textFr, due, activity, progress: 0, remembered: true, done: false, assigned });
     transition({ at: assigned + 'T12:00:00.000Z', subsystem: 'mind', entity: 'task:' + id, change: 'assigned', to: { due, text } });
-    this.s.tasks = this.s.tasks.filter((t) => !t.done || daysTo(t.due, new Date()) > -7).slice(-12);
+    this.s.tasks = this.s.tasks.filter((t) => !t.done || daysTo(t.due, new Date(assigned + 'T12:00:00Z')) > -7).slice(-12); // (his time, not the real clock: a simulation must not depend on the day it runs)
   }
   pending(now: Date): Task[] { return this.s.tasks.filter((t) => !t.done && daysTo(t.due, now) > -1).sort((a, b) => a.due.localeCompare(b.due)); }
 

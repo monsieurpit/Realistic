@@ -57,6 +57,8 @@ export function lengthOf(activityId: string, start: Date, o: { boredom: number; 
 export interface ClockState {
   /** (beta 21) on his way somewhere: until when (no deciding mid-trip; his next moment is when he gets there) */
   travelUntil?: string | null;
+  /** (Phase 2, from LIFE's physiology) asleep: when he'd wake up on his own; awake: when he'll get sleepy enough to want bed */
+  wakeAt?: string | null; sleepyAt?: string | null;
   /** (from LIFE) can he actually start an obligation at that moment (the place open, the trip possible)? */
   ready?: (at: Date) => boolean;
   activity: string; since: string; expectedEnd: string | null; needs: Needs; asleep: boolean; pending: Array<{ at: string; cause: PointCause; detail?: string }>; plans: Array<{ date: string; minute: number | null; text: string }>; energy: number; nightDone: string | null }
@@ -79,7 +81,10 @@ export function nextPoint(after: Date, s: ClockState): Point {
     const rested = new Date(t0 + Math.max(0.5, (0.92 - s.energy) / 0.14) * 3600e3);
     const lateFree = first(after, 20, (_wd, m) => m === 11 * 60 + 30);
     let wake: Date | null = obl && (!lateFree || obl < lateFree) ? new Date(obl.getTime() - (40 + Math.round(dice('wake:' + local(obl).date) * 20)) * 60000) : null;
-    if (!wake) { // (a free day: about eight hours, or until he's rested, whichever is later; not before 6:30, not after 11:30)
+    const natural = s.wakeAt ? new Date(Date.parse(s.wakeAt)) : null; // (Phase 2: the two-process model says when he'd wake up on his own)
+    if (natural && wake && natural < wake) wake = natural; // (awake before his alarm)
+    if (!wake && natural) wake = natural; // (a free day: when his body is done)
+    if (!wake) { // (no physiology: about eight hours, or until he's rested, whichever is later; not before 6:30, not after 11:30)
       const eight = new Date(Date.parse(s.since) + (7.5 + dice('sleep-len:' + local(after).date) * 1.5) * 3600e3); const earliest = first(after, 20, (_wd, m) => m === 6 * 60 + 30);
       wake = rested > eight ? rested : eight; if (earliest && wake < earliest) wake = earliest; if (lateFree && wake > lateFree) wake = lateFree;
     }
@@ -97,7 +102,8 @@ export function nextPoint(after: Date, s: ClockState): Point {
     // plans with a time
     { const N = minuteOf(after); for (const p of s.plans) { if (p.minute === null || p.date < N.date || (p.date === N.date && (p.minute as number) <= N.m)) continue; const at = first(new Date(t0 + 60000), 30, (_wd, m, date) => date === p.date && m >= (p.minute as number)); if (at) soon(at, 'plan', p.text); } }
     // needs crossing their line, from how fast they're moving now
-    for (const k of NEEDS) { const rate = DRIFT[k] + ((cur && cur.needs[k]) || 0); if (rate >= 0) continue; const h = (s.needs[k] - THRESHOLD[k]) / -rate; if (h > 0 && h < 24) soon(new Date(t0 + Math.max(MIN_GAP, h * 60) * 60000), 'threshold', k); }
+    if (s.sleepyAt) soon(new Date(Date.parse(s.sleepyAt)), 'threshold', 'sleepy');
+    for (const k of NEEDS) { if (k === 'energy' && s.sleepyAt !== undefined) continue; const rate = DRIFT[k] + ((cur && cur.needs[k]) || 0); if (rate >= 0) continue; const h = (s.needs[k] - THRESHOLD[k]) / -rate; if (h > 0 && h < 24) soon(new Date(t0 + Math.max(MIN_GAP, h * 60) * 60000), 'threshold', k); }
     // late at night: sleep pressure
     const L = local(after); const m = L.h * 60 + L.min;
     if (m >= 22 * 60 + 30 || m < 4 * 60) soon(new Date(t0 + 45 * 60000), 'late'); else soon(first(after, 20, (_wd, mm) => mm === 22 * 60 + 30), 'late');

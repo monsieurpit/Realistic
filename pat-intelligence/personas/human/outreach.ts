@@ -18,7 +18,7 @@ import { complete } from '../../inference/llm.ts';
 import { SLOT } from '../../inference/slots.ts';
 import { log } from '../../config.ts';
 import { readJson, writeJson } from './persistence.ts';
-import { local } from './memory/chronology.ts';
+import { ageOn, local } from './memory/chronology.ts';
 import type { MemoryStore } from './memory/store.ts';
 import type { FeelingsStore, RelationshipStore } from './emotion/state.ts';
 import type { Life } from './life/engine.ts';
@@ -110,7 +110,7 @@ export class Outreach {
     const recent = t.messages.slice(-6).map((m) => (m.from === 'them' ? (t.name || 'Them') : 'You') + ': ' + m.text.slice(0, 160)).join('\n');
     try {
       const res = await complete(this.deps.chat(), [
-        { role: 'system', content: 'You are ' + IDENTITY.name.full + ', 19, from Verdun in Montréal (Dawson CS student, works at a computer shop). You are texting a friend first, on your own, like a real 19-year-old: one short text (3 to 20 words), casual, lowercase is fine, maybe one emoji. No "hey there", no "how are you doing today", no explaining why you\'re texting. ' + (fr ? 'Write in Québec French (joual, not France French).' : 'Write in English.') + ' Only the text.' },
+        { role: 'system', content: 'You are ' + IDENTITY.name.full + ', ' + ageOn(local(now).date) + ', from Verdun in Montréal (Dawson CS student, works at a computer shop). You are texting a friend first, on your own, like a real ' + ageOn(local(now).date) + '-year-old: one short text (3 to 20 words), casual, lowercase is fine, maybe one emoji. No "hey there", no "how are you doing today", no explaining why you\'re texting. ' + (fr ? 'Write in Québec French (joual, not France French).' : 'Write in English.') + ' Only the text.' },
         { role: 'user', content: 'Why you want to text ' + (t.name || 'them') + ' now: ' + r.text + '.\nYou\'re ' + (sit ? sit.doing : 'around') + '.\nYour last messages together:\n' + (recent || '(none)') + '\nYour text:' }
       ], { temperature: 0.8, maxTokens: 60, slot: SLOT.other, timeoutMs: 60000, signal });
       let text = tidy(oneDraft(String(res.text || ''))).replace(/^["“]|["”]$/g, '').trim();

@@ -75,7 +75,7 @@ necessary.
 
 ### 0.3 Félix's identity
 
-Félix Bergeron Walsh is currently 17 years old. He lives in Verdun, Montréal, Québec, attends Dawson College and works
+Félix Bergeron Walsh is currently 19 years old (born April 3, 2007). He lives in Verdun, Montréal, Québec, attends Dawson College and works
 part-time at a computer shop. His identity, history, memories, relationships and development must persist over time.
 His exact identity and biographical information must come from the authoritative project configuration. Do not invent
 or silently change personal facts.
@@ -317,7 +317,7 @@ Railway infrastructure and persistent storage separately.
 
 ### 9. Félix's aging, growth and personal evolution
 
-Félix must evolve naturally as time passes. Current age: 17.
+Félix must evolve naturally as time passes. Current age: 19 (born April 3, 2007; he turns 20 on April 3, 2027).
 - Celebrate birthdays.
 - Grow older every year.
 - Physical development.
@@ -2504,17 +2504,11 @@ artificial consciousness.
 
 Existing work is described so it can be built on. No objective is removed because something related exists.
 
-## B.0 A conflict to resolve first: Félix's age
+## B.0 Félix's age (resolved, November 29, 2026)
 
-- **The plan says** he's 17 (§0.3, §9).
-- **The authoritative configuration** (`identity/profile.ts`, `IDENTITY.birth`) gives a birth date of April 3, 2007.
-  That makes him 19 in November 2026, in his third year at Dawson.
-- **His memories, profile and relationships** are written around 19. For example, his permanent memories include
-  starting cégep in 2024.
-- **Following §0.3** ("do not silently change personal facts"), nothing has been changed. Patrick needs to decide:
-  - keep 19, and correct the plan;
-  - or make him 17 (born 2009). That means rewriting his profile, school year and seed memories, which is a data
-    migration with backups first.
+Patrick decided: Félix is **19**, born April 3, 2007, as in the authoritative configuration (`identity/profile.ts`,
+`IDENTITY.birth`). The plan's mentions of 17 (§0.3, §9) were corrected. His profile, his third year at Dawson and his
+seed memories (17 in 2024, starting cégep that August) already match, so no data changed.
 
 ## B.1 Part I — The world and LIFE
 
@@ -2533,7 +2527,7 @@ Existing work is described so it can be built on. No objective is removed becaus
 | 11 | Walking and travel | ◐ | Routes with walking and metro times; travel events; no deciding mid-trip | Position updates during journeys; encounters on the way; delays, missed trains, route changes, weather effects |
 | 12 | Transportation | ◐ | Metro and walking, travel costs in the world's prices | Buses, taxis, bikes; waiting, delays, cancellations; the OPUS card; transfers; planning |
 | 13 | Eating and drinking | ◐ | A hunger need; meals as activities (breakfast, supper, poutine, Tims, the dépanneur); prices | Thirst, satiety, cooking, food preferences and costs that matter, social meals |
-| 14 | Sleep and daily needs | ◐ | Sleep and wake from the event clock; sleep debt affects his morning mood; sleep stages for dreams | Two-process sleep (pressure and circadian rhythm); sleep quality; effects on attention and cognition (E1 found none) |
+| 14 | Sleep and daily needs | ◑ | Two-process sleep (life/physiology.ts): sleep pressure and a body clock that entrains to where his sleep falls; bedtime from felt sleepiness, sleep onset when the pressure allows (he can lie awake), waking on his own on free days, alarms, sleep inertia, caffeine, naps; validated on latency, free-day sleep, deep-sleep rebound (FELIX-BODY, 4.6.0 beta 6) | Evening light and screens delaying his clock (social jet lag misses); thirst; chronic sleep debt beyond S |
 | 14.1 | Health, illness, injury | ◑ | Illness episodes with courses (cold, flu, stomach bug, migraine, sprained ankle); calling in sick; welfare policy | Symptoms he interprets (and misinterprets); medical decisions; pain as its own signal; frequencies justified by data |
 | 15 | Objects and inventory | ◐ | An objects table (his laptop moves with him) | Backpack, wallet, keys, phone, OPUS card, clothing; losing, finding, buying |
 | 16 | Daily activities | ◐ | About 25 activities (get ready, class, shift, meals, study, project, gaming, YouTube, Netflix, walks, texting, Jay's place…) with lengths | Dressing, showering, laundry, cleaning, shopping, appointments |
@@ -2603,10 +2597,10 @@ Existing work is described so it can be built on. No objective is removed becaus
 
 | # | Objective | Status | What exists | What remains |
 |---|---|---|---|---|
-| 59 | A simulated body | ◐ | Needs (energy, hunger, social, fun), exertion, soreness, strain, comfort, illness | The L1 allostatic body (FELIX-EMBODIMENT-RESEARCH §5) |
-| 60 | Interoception | ✗ | Body signals as occasional percepts | Predictions of body signals, errors, precision |
+| 59 | A simulated body | ◐ | Needs, exertion, soreness, strain, comfort, illness; the two-process sleep system; energy derived from alertness, exertion and illness (4.6.0 beta 6) | The rest of the L1 allostatic body: stress hormone, autonomic arousal, hydration, pain (FELIX-EMBODIMENT-RESEARCH §5) |
+| 60 | Interoception | ◑ | life/interoception.ts: felt estimates of sleepiness, hunger, soreness and cold that lag the body by his interoceptive attention (absorbed, he notices late); expectations per time of day; surprises and strong signals become body contents in the workspace; his choices read the felt values; tiredness follows felt sleepiness (4.6.0 beta 6) | Heartbeat and breathing channels; precision learned rather than per activity; core affect from interoception (61) |
 | 61 | Emotion | ◑ | 31 emotions with half-lives, interactions, mood, scars, causes; shame added; welfare policy | Core affect from interoception; emotional learning |
-| 62 | Global modulation | ✗ | — | Modulators changing workspace capacity, lapses, learning rates (E1: no body → attention coupling) |
+| 62 | Global modulation | ◑ | life/modulators.ts: sleepiness and illness change workspace lapses, the noticing threshold, recurrence capacity, work done per hour, motor skill, and the cost of effort; a controlled sleep-restriction experiment shows the changes in what he does (felix-sleep.test.js, 4.6.0 beta 6) | Modulators from stress and hunger; learning rates of associations (63) |
 | 63 | Neuroplasticity | ✗ | Values stored in tables | Associations that change through co-activation and replay |
 
 ## B.6 Part VI — Advanced cognition
@@ -2619,7 +2613,7 @@ Existing work is described so it can be built on. No objective is removed becaus
 | 66 | Memory | ◑ | Episodic memories with provenance, permanent memories, fading, recall by similarity and mood, nightly gists | Semantic and procedural memory, reconstruction errors |
 | 66.1 | Prospective memory | ◐ | Commitments (plans, promises, obligations, tasks) with times, kept or broken; mandatory intentions | Events he's considering vs committed to; conflicting dates |
 | 66.2 | Replay and structure | ✗ | Daily gist = a summary | Replay, pattern extraction, comparisons with simpler baselines |
-| 67 | Sleep and dreaming | ◑ | Dream system validated against human data (FELIX-DREAMS §9–13): stages, recall levels, confusion, nightmares on any day. Held-out agreement weakened after E2 (1/4) | Redo the validation with E3's sleep model |
+| 67 | Sleep and dreaming | ◑ | Dream system validated against human data (FELIX-DREAMS §9–14); redone with the two-process sleep in 4.6.0 beta 6: deep sleep follows sleep pressure (rebound), real sleep onset; B6 (dream emotion) now in the human range, held-out; new sleep targets B7, B9, B10 pass | B2 (NREM recall) and B5 (nightmare months) miss; B3 a disclosed calibration miss; B11 (social jet lag) misses; new clean held-out data for B1–B6 |
 | 68 | Prediction | ◑ | Kalman-like predictors with precision-weighted surprise (Experiments F, S) | Hierarchical models; learned precision |
 | 69 | Counterfactuals | ◑ | "What if"s after things went worse, lessons that change choices | A comparison with model-assisted counterfactuals |
 | 70 | Metacognition | ◑ | Monitor v2 (loops, delay, overconfidence); calibration measures | Monitoring that measurably changes processing |
@@ -2692,7 +2686,7 @@ The order follows dependencies. Each phase is many small steps, each tested and 
   - 58: LIFE texts through the language checks.
   - 78.1: character beliefs and intentions.
   - 46.1: grounded theory of mind, with false-belief tasks.
-- **Phase 2 — Body and sleep** (59, 60, 14, 24, 13, 62):
+- **Phase 2 — Body and sleep** (59, 60, 14, 24, 13, 62): *done in 4.6.0 beta 6 for sleep, interoception, modulators and the dream revalidation (FELIX-BODY); thermal comfort (24) and eating (13) unchanged; daily hassles with causes added (FELIX-LIFE-EVENTS §8)*:
   - the L1 body (two-process sleep first);
   - interoception;
   - modulators that change attention and capacity;

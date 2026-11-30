@@ -101,15 +101,15 @@ export function describeWhen(w: MemoryTime, now: Date, lang: Lang = 'en'): strin
     if (days > 1 && days < 14) return approx + (fr ? 'il y a ' + days + ' jours (' + date + ')' : days + ' days ago (' + date + ')');
     if (days < -1 && days > -21) return approx + (fr ? 'dans ' + -days + ' jours (' + date + ')' : 'in ' + -days + ' days (' + date + ')');
     const y = +w.start.slice(0, 4); const age = w.age ?? ageOn(w.start);
-    return approx + (fr ? 'le ' + dd + ' ' + MO_FR[mo - 1] + ' ' + y : MO_EN[mo - 1] + ' ' + dd + ', ' + y) + (days > 0 && age < 19 ? (fr ? " (j'avais " + age + ' ans)' : ' (I was ' + age + ')') : '');
+    return approx + (fr ? 'le ' + dd + ' ' + MO_FR[mo - 1] + ' ' + y : MO_EN[mo - 1] + ' ' + dd + ', ' + y) + (days > 0 && age < ageOn(L.date) ? (fr ? " (j'avais " + age + ' ans)' : ' (I was ' + age + ')') : '');
   }
   if (w.precision === 'month') {
     const [y, mo] = w.start.split('-').map(Number); const age = w.age ?? ageOn(w.start);
-    return (w.approximate ? (fr ? 'vers ' : 'around ') : '') + (fr ? MO_FR[mo - 1] + ' ' + y : MO_EN[mo - 1] + ' ' + y) + (age < 19 ? (fr ? " (j'avais " + age + ' ans)' : ' (I was ' + age + ')') : '');
+    return (w.approximate ? (fr ? 'vers ' : 'around ') : '') + (fr ? MO_FR[mo - 1] + ' ' + y : MO_EN[mo - 1] + ' ' + y) + (age < ageOn(L.date) ? (fr ? " (j'avais " + age + ' ans)' : ' (I was ' + age + ')') : '');
   }
   const y = +w.start.slice(0, 4); const age = w.age ?? (y - 2007);
   if (age <= 6) return fr ? "quand j'étais tout petit (vers " + Math.max(2, age) + ' ans)' : 'when I was little (about ' + Math.max(2, age) + ')';
-  return (w.approximate ? (fr ? 'vers ' : 'around ') : (fr ? 'en ' : 'in ')) + y + (age < 19 ? (fr ? " (j'avais " + age + ' ans)' : ' (I was ' + age + ')') : '');
+  return (w.approximate ? (fr ? 'vers ' : 'around ') : (fr ? 'en ' : 'in ')) + y + (age < ageOn(L.date) ? (fr ? " (j'avais " + age + ' ans)' : ' (I was ' + age + ')') : '');
 }
 
 /** a sortable time for a memory (its event date, as milliseconds) */

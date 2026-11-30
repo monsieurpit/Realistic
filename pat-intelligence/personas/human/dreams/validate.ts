@@ -25,6 +25,7 @@ import { MemoryStore } from '../memory/store.ts';
 import { Life } from '../life/engine.ts';
 import { LifeDb } from '../life/db.ts';
 import { nightStages } from './index.ts';
+import * as PHYS from '../life/physiology.ts';
 import { Dreamer } from './index.ts';
 import { recall } from './recall.ts';
 import type { DreamPlan } from './compose.ts';
@@ -37,8 +38,20 @@ export const BENCHMARKS: Benchmark[] = [
   { id: 'B3', what: 'share of home mornings with a contentless dream (he knows he dreamed, or only the feeling)', target: [0.2, 0.35], human: '20–35% (Cohen; Schredl 2020)', role: 'calibration' },
   { id: 'B4', what: 'mornings a week with some dream content', target: [1, 4], human: 'roughly 1–4 a week for a young adult (approximate)', role: 'held-out' },
   { id: 'B5', what: 'share of months with at least one nightmare', target: [0.08, 0.4], human: '8–29% of students monthly; ~40% of adults (Zadra & Donderi 2000; review)', role: 'held-out' },
-  { id: 'B6', what: 'negative share among recalled dreams with a clear emotion', target: [0.55, 0.9], human: '~80% of coded emotions negative (Hall & Van de Castle norms)', role: 'held-out' }
+  { id: 'B6', what: 'negative share among recalled dreams with a clear emotion', target: [0.55, 0.9], human: '~80% of coded emotions negative (Hall & Van de Castle norms)', role: 'held-out' },
+  // (Phase 2, PatOS 4.6.0 beta 6: written before the two-process sleep was first validated; values approximate)
+  { id: 'B7', what: 'deep-sleep rebound: N3 minutes in the first two cycles after 20 h awake ÷ after 16 h', target: [1.1, 2.0], human: 'slow-wave sleep rises after extended waking (Borbély et al. 1981; Brunner et al. 1990)', role: 'held-out' },
+  { id: 'B8', what: 'share of the night\'s N3 in its first third', target: [0.6, 0.95], human: 'slow-wave sleep predominates in the first third of the night (Carskadon & Dement)', role: 'calibration' },
+  { id: 'B9', what: 'median minutes to fall asleep at home', target: [5, 30], human: 'a healthy young adult: about 10–20 min; under 30 is normal', role: 'held-out' },
+  { id: 'B10', what: 'free-day minus workday sleep (h)', target: [0.5, 2.5], human: 'students sleep 1–2 h longer on free days (Roenneberg et al., MCTQ)', role: 'held-out' },
+  { id: 'B11', what: 'social jet lag: free-day minus workday mid-sleep (h)', target: [0.75, 3], human: 'about 1.5–2 h around age 20 (Roenneberg et al. 2012)', role: 'held-out' }
 ];
+/** (B7, B8) the stages of a night from the pressure he fell asleep with */
+function deepSleep(): { rebound: number; firstThird: number } {
+  const { Physiology } = PHYS; const n3 = (S: number): { first2: number; third: number; total: number } => { const on = Date.parse('2026-11-26T05:00:00Z'); const st = nightStages(on, on + 8 * 3600e3, 0.3, { asleepAt: on, sOnset: S }).stages.filter((x) => x.kind === 'N3'); const m = (x: { start: number; end: number }) => (x.end - x.start) / 60000; return { first2: st.filter((x) => x.cycle <= 2).reduce((a, x) => a + m(x), 0), third: st.filter((x) => x.start < on + (8 / 3) * 3600e3).reduce((a, x) => a + Math.max(0, Math.min(x.end, on + (8 / 3) * 3600e3) - x.start) / 60000, 0), total: st.reduce((a, x) => a + m(x), 0) }; };
+  const S16 = Physiology.evolve(0.12, 16, false), S20 = Physiology.evolve(0.12, 20, false); const a = n3(S16), b = n3(S20);
+  return { rebound: Math.round((b.first2 / Math.max(1, a.first2)) * 100) / 100, firstThird: Math.round((a.third / Math.max(1, a.total)) * 100) / 100 };
+}
 
 const mem = (id: string, summary: string, valence: number, people: string[], places: string[], at: number): Memory => ({ id, kind: 'daily', summary, lang: 'en', when: { start: new Date(at).toISOString(), precision: 'time' }, recordedAt: new Date(at).toISOString(), source: 'life', provenance: 'observed', people, places, tags: [], importance: 0.35, feelings: valence < 0 ? { anxiety: -valence * 0.3 } : { happiness: valence * 0.3 }, valence, vividness: 0.7, links: [], status: 'active', scope: 'self', confidence: 1, recalls: 0 });
 
@@ -59,7 +72,7 @@ function lab(kind: 'REM' | 'N2', n: number): number {
 }
 
 /** his own life, at home: months of mornings, by the rules */
-async function home(months: number, clock?: 'scenes' | 'events'): Promise<{ mornings: number; content: number; contentless: number; perWeek: number; monthsWithNightmare: number; months: number; negShare: number; emotional: number }> {
+async function home(months: number, clock?: 'scenes' | 'events'): Promise<{ sleep: { latency: number; freeMinusWork: number; jetLag: number; nights: number; work: number; free: number; workHours: number; freeHours: number }; mornings: number; content: number; contentless: number; perWeek: number; monthsWithNightmare: number; months: number; negShare: number; emotional: number }> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'felix-val-home-')); const life = new Life(dir, { feelings: new FeelingsStore(dir), store: new MemoryStore(dir), chat: () => { throw new Error('no model'); }, weather: () => null, clock });
   try {
     life.state.lastSceneAt = '2026-11-23T05:00:00Z'; life.state.updatedAt = '2026-11-23T05:00:00Z';
@@ -72,12 +85,17 @@ async function home(months: number, clock?: 'scenes' | 'events'): Promise<{ morn
       for (const d of list) { const p = d.plan as unknown as DreamPlan; if (p.nightmare) nmMonths.add(night.slice(0, 7)); const r = life.db.dreamRecalls(d.id).find((x) => x.offset === 'waking'); if (r && r.level !== 'none' && Math.abs(p.emotion.valence) >= 0.2) { emo++; if (p.emotion.valence < 0) neg++; } }
     }
     const monthsSeen = new Set([...byNight.keys()].map((n) => n.slice(0, 7))).size;
-    return { mornings, content, contentless, perWeek: Math.round((content / Math.max(1, mornings)) * 7 * 10) / 10, monthsWithNightmare: nmMonths.size, months: monthsSeen, negShare: emo ? Math.round((neg / emo) * 100) / 100 : 0, emotional: emo };
+    const N = life.physio.s.nights; const med = (xs: number[]): number => { const v = [...xs].sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : 0; };
+    const wkday = (iso: string): number => new Date(new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Toronto' }) + 'T12:00:00Z').getUTCDay();
+    const work = N.filter((n) => n.alarm), free = N.filter((n) => !n.alarm && [0, 6].includes(wkday(n.wake))); const avg = (xs: number[]): number => (xs.length ? xs.reduce((x, y) => x + y, 0) / xs.length : 0);
+    const sleep = { latency: med(N.map((n) => n.latencyMin)), freeMinusWork: Math.round((avg(free.map((n) => n.hours)) - avg(work.map((n) => n.hours))) * 100) / 100, jetLag: Math.round((avg(free.map((n) => n.midpoint)) - avg(work.map((n) => n.midpoint))) * 100) / 100, nights: N.length, work: work.length, free: free.length, workHours: Math.round(avg(work.map((n) => n.hours)) * 100) / 100, freeHours: Math.round(avg(free.map((n) => n.hours)) * 100) / 100 };
+    return { sleep, mornings, content, contentless, perWeek: Math.round((content / Math.max(1, mornings)) * 7 * 10) / 10, monthsWithNightmare: nmMonths.size, months: monthsSeen, negShare: emo ? Math.round((neg / emo) * 100) / 100 : 0, emotional: emo };
   } finally { life.close(); }
 }
 
 export async function validate(o: { months?: number; lab?: number; clock?: 'scenes' | 'events' } = {}): Promise<{ results: Array<Benchmark & { model: number; pass: boolean }>; detail: Record<string, unknown> }> {
   const b1 = lab('REM', o.lab ?? 120), b2 = lab('N2', o.lab ?? 120); const h = await home(o.months ?? 4, o.clock);
   const model: Record<string, number> = { B1: b1, B2: b2, B3: Math.round((h.contentless / Math.max(1, h.mornings)) * 100) / 100, B4: h.perWeek, B5: Math.round((h.monthsWithNightmare / Math.max(1, h.months)) * 100) / 100, B6: h.negShare };
+  const ds = deepSleep(); model.B7 = ds.rebound; model.B8 = ds.firstThird; model.B9 = h.sleep.latency; model.B10 = h.sleep.freeMinusWork; model.B11 = h.sleep.jetLag;
   return { results: BENCHMARKS.map((b) => ({ ...b, model: model[b.id], pass: model[b.id] >= b.target[0] && model[b.id] <= b.target[1] })), detail: { home: h } };
 }

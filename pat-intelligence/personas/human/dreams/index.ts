@@ -34,8 +34,9 @@ export interface DreamingState { v: 1; traces: Trace[]; beliefs: Belief[]; memor
   themes?: Partial<Record<Theme, number>>; themesNight?: string }
 /** a night's sleep stages, the one way they're computed (the dreamer and any protocol use this): sleep onset comes after
  *  lying there a while (longer when anxious), then the cycles */
-export function nightStages(onset: number, wake: number, anxiety: number): { key: string; latency: number; stages: ReturnType<typeof stages> } {
+export function nightStages(onset: number, wake: number, anxiety: number, body?: { asleepAt: number; sOnset: number }): { key: string; latency: number; stages: ReturnType<typeof stages> } {
   const key = 'night:' + local(new Date(onset)).date + ':' + new Date(onset).toISOString().slice(11, 16);
+  if (body) return { key, latency: Math.max(0, body.asleepAt - onset), stages: stages(body.asleepAt, wake, key, body.sOnset) }; // (Phase 2: when he really fell asleep, and his pressure then)
   const latency = Math.round((8 + dice(key + ':latency') * 15 + anxiety * 20) * 60000);
   return { key, latency, stages: stages(onset + latency, wake, key) };
 }
@@ -51,11 +52,11 @@ export class Dreamer {
   constructor(db: LifeDb, s: DreamingState | null) { this.db = db; this.s = s && s.v === 1 ? s : { v: 1, traces: [], beliefs: [], memories: {} }; }
 
   /** a night: every dream it held (the original records), and what reached waking memory. Returns the traces, oldest first */
-  night(o: { onset: Date; wake: Date; memories: Memory[]; concerns: Array<{ text: string; valence: number; memory?: string }>; mood: { anxiety: number; sadness: number; happiness: number; excitement: number; loneliness: number }; rush: boolean }): { traces: Trace[]; awakenings: Awakening[] } {
+  night(o: { onset: Date; wake: Date; memories: Memory[]; concerns: Array<{ text: string; valence: number; memory?: string }>; mood: { anxiety: number; sadness: number; happiness: number; excitement: number; loneliness: number }; rush: boolean; body?: { asleepAt: number; sOnset: number } }): { traces: Trace[]; awakenings: Awakening[] } {
     const night = local(o.onset).date; const key = 'night:' + night + ':' + o.onset.toISOString().slice(11, 16);
     // (themes from bad dreams fade a little each night: they can recur, but less and less)
     if (this.s.themesNight !== night) { const t = this.s.themes || {}; for (const k of Object.keys(t) as Theme[]) { t[k] = Math.round((t[k] || 0) * 0.75 * 100) / 100; if ((t[k] || 0) < 0.03) delete t[k]; } this.s.themes = t; this.s.themesNight = night; }
-    const st = nightStages(o.onset.getTime(), o.wake.getTime(), o.mood.anxiety).stages; const wakeStage = stageAt(st, o.wake.getTime() - 1)?.kind || 'N2';
+    const st = nightStages(o.onset.getTime(), o.wake.getTime(), o.mood.anxiety, o.body).stages; const wakeStage = stageAt(st, o.wake.getTime() - 1)?.kind || 'N2';
     // the night in order: each dream unfolds; one that escalates into a nightmare wakes him (he lies awake a while, then
     // sleeps again: the next dreams come after that). Each stretch of sleep is encoded at its own waking.
     const plans: Array<{ id: string; plan: DreamPlan; end: number }> = []; const awakenings: Awakening[] = []; let awakeUntil = 0;

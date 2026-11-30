@@ -168,3 +168,43 @@ Patrick pointed out that "His day" and the "Recent" card read as scripted, and t
 - **abandoned**: he stopped on his own before the end, or an impulse took over before he started.
 
 Nothing is invented: the record only follows what the rest of his life did. Mind › "What he did lately" shows the steps. The test is `felix-deeds.test.js`.
+
+## 8. Beta 6: bad things happen, with causes (`life/hassles.ts`)
+
+Beta 5 removed the scripted random incidents, which left his days too gentle. The dream validation showed it (FELIX-DREAMS §14). Bad things are back as **risks of a situation**. The chance of each depends on what's actually going on, and the world's dice only decide whether a risk that's really there comes true.
+
+| Where | Hassles | What raises the chance |
+|---|---|---|
+| On the way | Forgot his laptop charger (then the laptop dies in class); OPUS card left at home (pays a ticket); dozed off on the metro and missed his stop; slipped on ice | Sleepiness, rushing, low self-control; ice, the dark |
+| Arriving | Late for class (counted from the real start, not the window that opens early for the trip) or for his shift (Karim notices) | Leaving too late |
+| In the stretch he lived | An angry customer, a slammed Saturday; a surprise quiz (goes well if he's prepared); Olivier not doing his part near the deadline; an hour lost to a typo bug; Jay snapping after a loss | Busy days, sleepiness, preparation, the deadline, Jay's stress |
+| At a counter (Tim's, Chez Gaby) | The line out the door; out of what he wanted | Peak hours |
+| At home | Chloé takes his hoodie; Biscuit struggles on the stairs | Chloé's mood; Biscuit's age and the cold |
+| Money | The phone bill comes out on the 1st ($45); "down to $29" | What he has left |
+| Parents | Bringing something up becomes **a talk or a fight** | His irritation, fatigue and stress, theirs, trust, and the topic (the DEP is touchy). A fight lowers trust and closeness a little |
+
+**What every hassle goes through:**
+
+- the same path as anything that happens to him: a percept, his feelings (under the welfare limit), his self-esteem, a memory, a reading of someone;
+- plus its own consequences: time, money, a relationship, a dead laptop;
+- and a recorded cause (`data.why`).
+
+**How often, against people (`test/unit/felix-hassles.test.js`):**
+
+- **Stressor days:** 46% of days have an NSDE-type stressor (arguments, work and school, home and money, people close to him). Daily-diary data has about 40% (Almeida 2005). With every minor annoyance counted, it's 71%.
+- **How clean the comparison is:** the rates were set per event before measuring. But the mapping onto NSDE categories was chosen after a first count, so this is a check, not a clean held-out test.
+
+**Bugs the first count exposed, fixed:**
+
+- **He went home ten minutes before class.** The window hadn't opened yet, so he left and came back late. He now doesn't head off when an obligation starts within 50 minutes.
+- **Saturday shift:** he could only "arrive" once the shop was open. Staff now go in up to 30 minutes before opening.
+- **Wrong category:** "line out the door" applied to lunch at Dawson. It now applies only at counters.
+
+**Other fixes in beta 6:**
+
+- When Jay says no, a plan with him is called off on Jay's side, not marked broken by Félix.
+- Félix doesn't text Jay again for 3 hours after a no.
+- Naps last at most 90 minutes, with none within 3 hours of the last.
+- A plan's pull starts 15 minutes before its time, not 75: "Rocket League at 8" no longer starts at 6:51.
+- Experiment K counts Félix's *attempts* to be with Jay (including when Jay says no). It used to count only the times they ended up together, which mixed in Jay's own decisions. After a broken promise: 18 attempts vs 11.
+- The simulation no longer depends on the real date: finished homework and his "lived" record were pruned against the real clock, and runs across midnight came out differently.
