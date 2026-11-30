@@ -326,3 +326,35 @@ Acquaintances and friends appear on the map.
   - he only asks people his age to hang out;
   - the People page grows.
 - **Hall (2019) comparison:** the hours at which a friendship forms are recorded, to compare with Hall (about 50 h for a casual friend, 90 h for a friend). In five weeks no new friendship formed, so there's nothing to compare yet.
+
+### Beta 8: newcomers, the rhythm of hanging out, and the friendship hours
+
+#### Newcomers arrive for a reason (`PersonDef.arrives`, `Population.arrivals`)
+
+| Person | Why they arrive | What happens |
+|---|---|---|
+| Samuel | Karim hires him about six days after the "help wanted" sign goes up | The sign comes down. He works Félix's shifts, so they're coworkers |
+| Karl | Café Bloc hires holiday help (December 12) | |
+| Nour | Karim's niece, home from Ottawa for the holidays (December 19) | She helps at the shop, then leaves on January 4 |
+| Élodie | A sublet in the sixplex (January 2) | |
+
+Anyone working the same shift at the shop counts as a coworker. Before, only Karim did, so Félix never talked to Samuel.
+
+#### Hanging out follows his social need
+
+- He reaches out when he wants company: a real social deficit, or loneliness.
+- After a hangout there's a day or so before the next invite.
+- Over five weeks that's 9 asks and 6 hangouts, on top of his time with Jay and his family.
+
+#### The friendship hours, against Hall (2019)
+
+Four months, rules only. Hall found about 50 h together for a casual friend and about 90 h for a friend.
+
+| Person | Hours together | Stage |
+|---|---|---|
+| Samuel | 52 h | closeness 0.39, just under the friendship line |
+| His classmates | about 48 h | acquaintances |
+| Priya, Olivier | 70+ h | still acquaintances (their mutual liking isn't high enough) |
+
+- The model lands in Hall's range for the person he clicks with best, and is slower for the rest.
+- The closeness rate was set before this measurement. Still, it's one run, and Hall's "casual friend" isn't exactly this model's "friend", so it's a weak check.

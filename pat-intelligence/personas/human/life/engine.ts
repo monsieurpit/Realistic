@@ -409,6 +409,8 @@ export class Life {
   private witness(id: string, kind: Witnessed, at: Date, what: string): void { if (!(CHARACTER_IDS as string[]).includes(id)) return; const read = this.minds.witness(id as CharacterId, kind, at, this.npcs.chars.s[id as CharacterId], what); if (kind === 'broke' || kind === 'declined' || kind === 'ignored') transition({ at: at.toISOString(), subsystem: 'npc', entity: 'person:' + id, change: 'reads-felix', cause: what.slice(0, 100) + ' → ' + read }); }
   /** their day: intentions formed, forgotten or dropped; evenings they spend with each other, without him */
   private mindsDay(sc: Scene, ev: (k: string, t: string, d?: Record<string, unknown>) => number): void {
+    { const sign = this.world.store.all('event').some((e) => e.props.status === 'active' && e.props.place === 'place:shop' && /help wanted|embauche/i.test(String(e.props.sign || '') + String(e.props.what))); // (beta 8: newcomers arrive for a reason)
+      for (const x of this.pop.arrivals(local(sc.start).date, sign)) { transition({ at: sc.start.toISOString(), subsystem: 'npc', entity: 'person:' + x.id, change: 'arrived', cause: x.because }); if (x.id === 'samuel') for (const e of this.world.store.all('event')) if (e.props.status === 'active' && e.props.place === 'place:shop' && /help wanted/i.test(String(e.props.what))) this.world.store.apply({ kind: 'update', entity: e.id, props: { status: 'over' }, at: sc.start.toISOString(), cause: 'Karim hired Samuel: the sign came down', source: 'world:people', key: 'evt-hired:' + e.id }, sc.start); if (x.id === 'samuel') { const shop = this.world.get('place:shop'); if (shop && shop.props.sign && /embauche|help wanted/i.test(String(shop.props.sign))) this.world.store.apply({ kind: 'update', entity: 'place:shop', props: { sign: null }, at: sc.start.toISOString(), cause: 'Karim hired Samuel: the help-wanted sign came down', source: 'world:people', key: 'sign-down:' + sc.start.toISOString().slice(0, 10) }, sc.start); } } }
     for (const x of this.pop.day(local(sc.start).date, sc.start)) transition({ at: sc.start.toISOString(), subsystem: 'npc', entity: 'person:' + x.id, change: 'life', cause: x.what }); // (§4: their lives go on, whether he's there or not)
     const L = local(sc.start); const show = ACTIVITIES.find((a) => a.id === 'noemie_show'); let showDate: string | null = null;
     for (let d = 0; d <= 7 && show && show.when; d++) { const dt = local(new Date(sc.start.getTime() + d * 864e5)).date; if (show.when(0, 20 * 60, dt)) { showDate = dt; break; } }
@@ -489,6 +491,7 @@ export class Life {
       // (Phase 2: sleep pressure and his body clock; he's asleep only once the pressure lets him, not when he lies down)
       const inBed = !!a && (a.id === 'sleep' || a.id === 'nap'); if (!this.physio.s.lastAt) { this.physio.s.S = a && a.id === 'sleep' ? 0.5 : 0.35; if (a && a.id === 'sleep') this.physio.fallAsleep(new Date(from)); } // (a fresh start: asleep at night means mid-night pressure, not a rested 0.3)
       this.physio.pass(to, inBed, !!a && a.id === 'nap');
+      { const Lh = local(to).h; if (a && !inBed && a.tags.includes('screen') && (Lh >= 21 || Lh < 3)) this.physio.light(Math.round(h * 60)); } // (screens late in the evening: light that delays his clock)
       n.energy = this.energyOf(to, this.physio.sleepiness(to)); }
     this.s.needs = n; this.s.updatedAt = to.toISOString();
     // (Phase 2, §60) what he feels of his body: the estimate he acts on; what stands out comes to mind
@@ -698,7 +701,7 @@ export class Life {
         if (a.id === 'haircut') { const days = this.s.lastHaircut ? (now.getTime() - Date.parse(this.s.lastHaircut)) / 864e5 : 30; if (days < 24) continue; sc += Math.min(1.2, (days - 24) / 8); why.push('needs a haircut'); }
         if (a.id === 'gift_shopping') { const g = this.s.goals.find((x) => x.id === 'gifts'); if (!g || g.progress >= 0.99) continue; }
         if (a.id === 'event') { const evx = this.world.store.all('event').find((e) => e.props.status === 'active' && e.props.kind === 'community' && e.props.place === 'place:' + best.p.id && Date.parse(String(e.props.startsAt)) <= now.getTime() + 30 * 60000 && Date.parse(String(e.props.endsAt || 0)) > now.getTime() + 30 * 60000); if (!evx) continue; sc += 0.6 + e.curiosity * 0.4; why.push(String(evx.props.what).slice(0, 50)); }
-        if (a.with === 'friend') { if (this.s.friendNoUntil && Date.parse(this.s.friendNoUntil) > now.getTime() && this.s.activity !== a.id) continue; const f = this.s.activity === a.id && this.s.withFriend ? { id: this.s.withFriend, name: this.s.withFriend, score: 0.6 } : this.pop.toSee(now); if (!f) continue; sc += f.score * 1.2 + e.loneliness * 0.5; why.push('see ' + f.name); }
+        if (a.with === 'friend') { if (this.s.friendNoUntil && Date.parse(this.s.friendNoUntil) > now.getTime() && this.s.activity !== a.id) continue; if (this.s.activity !== a.id && 1 - n.social < 0.45 && e.loneliness < 0.3) continue; /* (he reaches out when he wants company, not whenever someone's free) */ const f = this.s.activity === a.id && this.s.withFriend ? { id: this.s.withFriend, name: this.s.withFriend, score: 0.6 } : this.pop.toSee(now); if (!f) continue; sc += f.score * 1.2 + e.loneliness * 0.5; why.push('see ' + f.name); }
         if (a.id === 'late_shawarma' && ['pints', 'hang_jay', 'noemie_show', 'board_games'].includes(this.s.activity)) { sc += 0.8; why.push('after a night out'); }
         if (a.id === 'dog_park') sc += 0.15; // (Biscuit likes the other dogs, a little)
       }
@@ -946,7 +949,7 @@ export class Life {
     // (§4) with a friend from the people he's met: he texts them, they decide from their own state
     if (chosen.act.with === 'friend' && this.s.activity !== chosen.act.id) {
       const f = this.pop.toSee(sc.start); const ans = f ? this.pop.answer(f.id, sc.start) : null;
-      if (f && ans && ans.yes) { this.s.withFriend = f.id; this.s.friendNoUntil = new Date(sc.start.getTime() + 20 * 3600e3).toISOString(); /* (one hangout an evening: not another invite right after) */ ev('social', 'Texted ' + f.name + ' to ' + (chosen.act.id === 'board_games' ? 'play board games at Café Bloc' : 'grab a coffee') + ': ' + ans.why, { person: f.id, yes: true }); }
+      if (f && ans && ans.yes) { this.s.withFriend = f.id; this.s.friendNoUntil = new Date(sc.start.getTime() + 30 * 3600e3).toISOString(); /* (a hangout, then a day or so before the next invite) */ ev('social', 'Texted ' + f.name + ' to ' + (chosen.act.id === 'board_games' ? 'play board games at Café Bloc' : 'grab a coffee') + ': ' + ans.why, { person: f.id, yes: true }); }
       else { if (f && ans) ev('social', 'Texted ' + f.name + ' to hang out: ' + ans.why, { person: f.id, yes: false }); this.s.friendNoUntil = new Date(sc.start.getTime() + 12 * 3600e3).toISOString(); const alt = opts.find((o) => o.act.with !== 'friend' && o.act.id !== 'sleep'); if (alt) { note = 'friend couldn\'t: ' + alt.act.id; chosen = alt; } }
     }
     if (chosen.act.with !== 'friend' && this.s.activity !== chosen.act.id) this.s.withFriend = null;
@@ -1006,7 +1009,7 @@ export class Life {
     for (const id of ids) {
       const d = PEOPLE_DEFS.find((x) => x.id === id)!; const w = this.pop.where(id, mid); const classmate = /classmate/i.test(d.role);
       const viaFriend = (d.links || []).some((l) => l.to === a.with || (l.to === 'jay' && ['hang_jay', 'pints'].includes(a.id)) || (l.to === 'noemie' && a.id === 'noemie_show') || (l.to === 'kevin' && this.s.withFriend === 'kevin'));
-      const ctx = this.s.withFriend === id && a.with === 'friend' ? 'hangout' : (a.id === 'classes' || a.id === 'lunch_break') && classmate ? 'class' : a.id === 'shift' && id === 'karim' ? 'cowork' : viaFriend ? 'friend-intro' : a.id === 'event' ? 'event' : (a.id === 'dog_park' || a.id === 'walk_biscuit') && /dog park/.test(w.doing) ? 'dogs' : w.busy && buys ? 'serve' : 'regular'; // (working and he isn't their customer, or just there too: a regular's chance of a word, now and then)
+      const ctx = this.s.withFriend === id && a.with === 'friend' ? 'hangout' : (a.id === 'classes' || a.id === 'lunch_break') && classmate ? 'class' : a.id === 'shift' && w.place === 'place:shop' && w.busy ? 'cowork' : viaFriend ? 'friend-intro' : a.id === 'event' ? 'event' : (a.id === 'dog_park' || a.id === 'walk_biscuit') && /dog park/.test(w.doing) ? 'dogs' : w.busy && buys ? 'serve' : 'regular'; // (working and he isn't their customer, or just there too: a regular's chance of a word, now and then)
       const visit = 'enc:' + id + ':' + this.s.since + ':' + this.s.place; if (this.s.lived[visit]) { this.pop.accrue(id, minutes, ctx); continue; } this.s.lived[visit] = at.toISOString(); // (one first moment per visit; the rest of the visit is time together)
       const r0 = this.pop.s.rel[id].stage; const o = this.pop.encounter(id, mid, minutes, ctx, him, sceneAt(at).key + ':' + id, placeName); const name = d.name.replace(/ ".*"/, ''); const r = this.pop.s.rel[id];
       if (o.first === 'met' && STAGES.indexOf(r0) < 2) {
@@ -1056,8 +1059,8 @@ export class Life {
       const way = this.world.route('place:' + from.id, 'place:' + to.id, sc.start); // (the world's map: walking, the metro, its hours)
       const base = way ? way.minutes : travelMinutes(from.area, to.area); const metro = way ? way.metro : from.area === 'downtown' || to.area === 'downtown';
       // (Phase 4: the world's real time against what he expected; a stop only when the world has a real disruption on the line, not a dice roll)
-      const disruption = metro ? this.world.store.all('event').find((e) => e.props.status === 'active' && e.props.kind === 'disruption' && /green line|ligne verte|métro|metro/i.test(String(e.props.what))) : undefined; const stopped = !!disruption;
-      let t = Math.max(3, Math.ceil(base * 0.85), base + (stopped ? 15 : 0) + Math.round((dice(sc.key + ':jitter') - 0.5) * 6)); // (a little faster than usual at most: the route is the world's)
+      const disruption = metro && (!way || way.legs.some((l) => l.line === 'line:green')) ? this.world.store.all('event').find((e) => e.props.status === 'active' && e.props.kind === 'disruption' && /green line|ligne verte|métro|metro/i.test(String(e.props.what))) : undefined; const stopped = !!disruption;
+      let t = Math.max(3, Math.ceil(base * 0.85), base + (stopped && !way ? 15 : 0) + Math.round((dice(sc.key + ':jitter') - 0.5) * 6)); /* (with the world's route, the disruption's delay is already in it: beta 8) */ // (a little faster than usual at most: the route is the world's)
       // (hassles, with causes: what he forgets, the ice, dozing off on the metro; and whether he's already late)
       const lateBy = a.tags.includes('obligation') && (a.id === 'classes' || a.id === 'shift') ? this.lateBy(a, new Date(sc.start.getTime() + t * 60000)) : 0;
       { const w0 = this.deps.weather(); const env0 = this.world.conditions(); const walk = way ? way.legs.some((l) => l.mode === 'walk') : !metro;

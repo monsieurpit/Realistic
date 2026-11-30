@@ -35,6 +35,18 @@ test('their lives go on without him: where they are changes through the week, mo
   assert.notStrictEqual(pop.s.lives.lea.mood, before, 'her mood moved');
 });
 
+test('newcomers (beta 8): they arrive for a reason, on a date or after something in the world, and some leave', async () => {
+  const { Population } = await import(path.join(H, 'social', 'population.ts'));
+  const pop = new Population(null); const d = (x) => new Date(x + 'T17:00:00Z');
+  assert.ok(!pop.isHere('samuel', d('2026-12-02')), 'Samuel isn\'t in the world before he\'s hired');
+  for (const x of ['2026-12-01', '2026-12-02', '2026-12-03']) assert.deepStrictEqual(pop.arrivals(x, false), [], 'no sign, no hire');
+  pop.arrivals('2026-12-04', true); for (const x of ['2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09']) pop.arrivals(x, true);
+  const hired = pop.arrivals('2026-12-10', true); assert.ok(hired.some((x) => x.id === 'samuel' && /help-wanted/.test(x.because)), 'six days after the help-wanted sign, Karim hires him');
+  assert.ok(pop.isHere('samuel', d('2026-12-10')) && pop.presentAt('place:shop', new Date('2026-12-12T16:00:00Z')).includes('samuel'), 'and he works Saturdays at the shop');
+  for (const x of ['2026-12-19', '2027-01-02']) pop.arrivals(x, false);
+  assert.ok(pop.isHere('nour', d('2026-12-22')) && !pop.isHere('nour', d('2027-01-05')), 'Nour is there for the holidays, then goes back to Ottawa');
+});
+
 test('meeting someone takes time: a face, then a name, then more; liking is how their talks go, not a counter; no instant friends', async () => {
   const { Population } = await import(path.join(H, 'social', 'population.ts'));
   const pop = new Population(null); const him = { open: 0.6, likes: ['games', 'pc', 'code', 'music', 'movies', 'food', 'hockey', 'barca', 'montreal'], mood: 0.6 };

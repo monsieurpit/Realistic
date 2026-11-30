@@ -32,6 +32,8 @@ export interface PersonDef {
   known?: { stage: Stage; how: string; close?: number; liking?: number };
   /** what's coming in their life (a date, a cause): it happens to them whether he's there or not */
   life?: Array<{ date: string; what: string; mood: number; stress?: number }>;
+  /** (4.6.0 beta 8) someone who arrives later, for a reason: on a date, or some days after something in the world (Karim's help-wanted sign); and leaves, if they're only passing through */
+  arrives?: { date?: string; after?: 'help-wanted'; days?: number; because: string }; leaves?: string;
 }
 const H = (h: number, m = 0): number => h * 60 + m;
 const WK = [1, 2, 3, 4, 5], ALL = [0, 1, 2, 3, 4, 5, 6], WE = [0, 6];
@@ -71,6 +73,21 @@ export const PEOPLE_DEFS: PersonDef[] = [
   { id: 'bao', name: 'Bao Nguyen', age: 52, pronoun: 'he', role: 'co-owner and cook at Phở Saigon Verdun (Kevin\'s dad)', home: 'place:kevin_home', traits: T(0.3, 0.6, 0.4, 0.85, 0.35), likes: ['food', 'hockey'],
     history: 'quiet, a Canadiens fan, cooks the broth for 12 hours', goal: 'keep the restaurant going through the winter', knownAs: 'Kevin\'s dad',
     week: [{ days: [0, 2, 3, 4, 5, 6], from: H(9), to: H(21, 30), place: 'place:pho', doing: 'in the kitchen at the restaurant', busy: true }], links: [{ to: 'kevin', how: 'his son' }], known: { stage: 'met', how: 'Kevin\'s dad', close: 0.15, liking: 0.55 } },
+
+  // ---- (beta 8) people who arrive later, each for a reason
+  { id: 'samuel', name: 'Samuel Trudel', age: 18, pronoun: 'he', role: 'new part-time tech at Haddad Informatique', home: 'place:sixplex', traits: T(0.45, 0.7, 0.6, 0.6, 0.6), likes: ['pc', 'games', 'code'],
+    history: 'just out of Secondaire 5, nervous, asks a lot of questions; Karim hired him off the help-wanted sign', goal: 'save for a car and not get fired in his first month', knownAs: 'the new guy at the shop',
+    week: [{ days: [3], from: H(17), to: H(21), place: 'place:shop', doing: 'working at the shop', busy: true }, { days: [6], from: H(10), to: H(17), place: 'place:shop', doing: 'working at the shop', busy: true }],
+    links: [{ to: 'karim', how: 'his new boss' }], arrives: { after: 'help-wanted', days: 6, because: 'Karim hired someone off the help-wanted sign' } },
+  { id: 'karl', name: 'Karl Dumont', age: 30, pronoun: 'he', role: 'new evening barista at Café Bloc (hired for the holidays)', home: 'place:river_tower', traits: T(0.7, 0.6, 0.65, 0.5, 0.35), likes: ['games', 'music', 'movies'],
+    history: 'moved back from Québec City after a breakup; knows the rules of every board game ever made', goal: 'start over in Montréal', knownAs: 'the new guy explaining board games at Café Bloc',
+    week: [{ days: [3, 4, 5, 6, 0], from: H(16), to: H(23), place: 'place:cafe_bloc', doing: 'working at Café Bloc', busy: true }], arrives: { date: '2026-12-12', because: 'Café Bloc hired help for the holidays' } },
+  { id: 'nour', name: 'Nour Haddad', age: 21, pronoun: 'she', role: 'Karim\'s niece, home from university in Ottawa for the holidays; helping at the shop', home: 'place:river_tower', traits: T(0.75, 0.6, 0.7, 0.65, 0.4), likes: ['code', 'barca', 'music', 'food'],
+    history: 'studies software engineering at uOttawa; teases her uncle about his "museum of a shop"', goal: 'land a summer internship in Montréal', knownAs: 'the girl helping Karim at the shop over the holidays',
+    week: [{ days: [1, 2, 3, 4, 5, 6], from: H(12), to: H(18), place: 'place:shop', doing: 'helping at the shop', busy: true }], links: [{ to: 'karim', how: 'her uncle' }], arrives: { date: '2026-12-19', because: 'home for the holidays' }, leaves: '2027-01-04' },
+  { id: 'elodie', name: 'Élodie Marchand', age: 24, pronoun: 'she', role: 'new tenant in the sixplex (a sublet); nursing student at McGill', home: 'place:sixplex', traits: T(0.55, 0.75, 0.6, 0.7, 0.45), likes: ['books', 'music', 'dogs'],
+    history: 'sublets the third floor from January to June; carries her bike up the stairs every day', goal: 'finish her nursing degree without going broke', knownAs: 'the new tenant in the sixplex who carries her bike up the stairs',
+    week: [{ days: [1, 3, 5], from: H(17, 30), to: H(18, 15), place: 'place:dogpark', doing: 'walking her landlord\'s dog at the dog park' }], arrives: { date: '2027-01-02', because: 'a sublet starting in January' } },
 
   // ---- the people who work where he goes
   { id: 'lea', name: 'Léa Gagnon', age: 22, pronoun: 'she', role: 'barista at Café Rapido; illustrator', home: 'place:river_tower', traits: T(0.65, 0.7, 0.85, 0.5, 0.45), likes: ['art', 'music', 'games', 'movies'],
@@ -177,7 +194,7 @@ export const PEOPLE_DEFS: PersonDef[] = [
 
 export interface Rel { stage: Stage; seen: number; talks: number; hours: number; liking: number; theirs: number; close: number; met: string | null; how: string | null; since: string | null; last: string | null; heard: string[]; hoursAtFriend?: number }
 export interface Lived { mood: number; stress: number; memories: Array<{ at: string; what: string }> }
-export interface PopulationState { v: 1; rel: Record<string, Rel>; lives: Record<string, Lived>; lastDay: string | null }
+export interface PopulationState { v: 1; rel: Record<string, Rel>; lives: Record<string, Lived>; lastDay: string | null; arrived?: Record<string, string>; signSince?: string | null }
 
 const clamp = (n: number, a = 0, b = 1): number => (n < a ? a : n > b ? b : n);
 const r3 = (n: number): number => Math.round(n * 1000) / 1000;
@@ -203,8 +220,22 @@ export class Population {
     const sleeps = p.age >= 60 ? m >= H(22) || m < H(7) : m >= H(23, 30) || m < H(7, 30);
     return { place: p.home, doing: sleeps ? 'asleep' : 'at home', busy: sleeps, asleep: sleeps };
   }
-  /** who's at a place right now (awake) */
-  presentAt(place: string, at: Date): string[] { return PEOPLE_DEFS.filter((p) => { const w = this.where(p.id, at); return w.place === place && !w.asleep; }).map((p) => p.id); }
+  /** is this person part of his world yet (and still)? Most always were; some arrive later, for a reason */
+  isHere(id: string, at: Date): boolean {
+    const p = this.def(id)!; if (!p.arrives) return true; const d = local(at).date; const a = (this.s.arrived || {})[id];
+    return !!a && a <= d && (!p.leaves || d < p.leaves);
+  }
+  /** (once a day) who arrives today: a date reached, or enough days since something in the world (Karim's sign) */
+  arrivals(date: string, signUp: boolean): Array<{ id: string; because: string }> {
+    const out: Array<{ id: string; because: string }> = []; const arr = this.s.arrived || (this.s.arrived = {});
+    if (signUp && !this.s.signSince) this.s.signSince = date;
+    for (const p of PEOPLE_DEFS) { if (!p.arrives || arr[p.id]) continue; const a = p.arrives;
+      const due = a.date ? date >= a.date : a.after === 'help-wanted' && !!this.s.signSince && (Date.parse(date) - Date.parse(this.s.signSince)) / 864e5 >= (a.days || 7);
+      if (due) { arr[p.id] = date; out.push({ id: p.id, because: a.because }); } }
+    return out;
+  }
+  /** who's at a place right now (awake, and part of his world) */
+  presentAt(place: string, at: Date): string[] { return PEOPLE_DEFS.filter((p) => { if (!this.isHere(p.id, at)) return false; const w = this.where(p.id, at); return w.place === place && !w.asleep; }).map((p) => p.id); }
 
   /** (their own lives, once a day) moods drift to their baseline, what's coming in their lives happens on its day */
   day(date: string, at: Date): Array<{ id: string; what: string }> {
@@ -256,7 +287,7 @@ export class Population {
   /** who he'd text to hang out with now: someone he's friends (or friendly acquaintances) with, free right now */
   toSee(at: Date): { id: string; name: string; score: number } | null {
     let best: { id: string; name: string; score: number } | null = null;
-    for (const p of PEOPLE_DEFS) { const r = this.s.rel[p.id]; if (STAGES.indexOf(r.stage) < 3 || p.age < 16 || p.age > 32 || ['karim'].includes(p.id)) continue; /* (someone his age he'd actually text, not his boss or the neighbour downstairs) */ const w = this.where(p.id, at); if (w.busy || w.asleep) continue; const sc = Math.min(r.liking, r.theirs) + r.close * 0.5; if (!best || sc > best.score) best = { id: p.id, name: p.name.replace(/ ".*"/, ''), score: r3(sc) }; }
+    for (const p of PEOPLE_DEFS) { const r = this.s.rel[p.id]; if (!this.isHere(p.id, at) || STAGES.indexOf(r.stage) < 3 || p.age < 16 || p.age > 32 || ['karim'].includes(p.id)) continue; /* (someone his age he'd actually text, not his boss or the neighbour downstairs) */ const w = this.where(p.id, at); if (w.busy || w.asleep) continue; const sc = Math.min(r.liking, r.theirs) + r.close * 0.5; if (!best || sc > best.score) best = { id: p.id, name: p.name.replace(/ ".*"/, ''), score: r3(sc) }; }
     return best;
   }
   /** whether they say yes (their mood, how much they like him, how sociable they are, their stress) */

@@ -295,3 +295,16 @@ A real borough's kind of calendar, on fixed dates and rules, announced two days 
 - free Thursday shows at the cultural centre.
 
 People are at these events by their own weeks (Benoît and Louise at the market, Julie at choir, Olivier at the tournament). Events are one of the ways he meets people.
+
+## 14. Beta 8: the bus, snow, and disruptions in routing
+
+- **The bus:** a real-type line along Wellington, from the library to Charlevoix station.
+  - Five stops, about every 10 minutes, 5:00 to 1:00.
+  - No route number is claimed.
+  - It's drawn dashed grey on the map, and the router treats it like any line ("Took the bus along Wellington").
+- **Snow:** with snow on the ground, he walks about 20% slower.
+- **Disruptions:** the router now knows about a green-line disruption, which adds about 15 minutes of waiting on that line. So another way can win.
+  - With the green line slowed, he takes the bus to Pointe-Saint-Charles (28 min) and Charlevoix (23 min).
+  - Dawson still needs the metro, and that trip now honestly takes 33 minutes instead of 18.
+  - The engine no longer adds the delay a second time.
+- **Honestly:** with a 10-minute wait, the metro or walking wins most ordinary trips, as in real Verdun. The bus earns its place when the metro is disrupted.

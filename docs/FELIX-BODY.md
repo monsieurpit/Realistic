@@ -139,3 +139,40 @@ These are new held-out targets, written before the first run (see also FELIX-DRE
 | B11 social jet lag | 0.75–3 h | 0.45 | ✗ held-out (predicted miss, §6) |
 
 **About B8:** N3 used to come after all of a cycle's N2, which pushed it late. A cycle now runs N1, a short N2, N3, the rest of N2, then REM.
+
+## 8. Beta 8: sleep debt and evening light (what beta 6 left out)
+
+### Sleep debt (`physiology.ts › debt`)
+
+- **How it adds up:** each night adds what he slept under his need (8 h) and pays back what he slept over it. Naps pay back too.
+- **What it does:**
+  - adds to his sleepiness, up to +0.25;
+  - lets him sleep longer when nothing wakes him;
+  - helps him fall asleep sooner.
+- **Why:** impairment accumulates over repeated short nights even when Process S looks recovered (Van Dongen et al. 2003; Banks & Dinges 2007). The magnitudes are this model's.
+
+### Evening light (`physiology.ts › light`)
+
+- Screen time after 9 pm delays his body clock a little each night (up to 15 minutes after three hours), against the pull of where his sleep falls (Chang et al. 2015).
+- This is what makes his weekends and the exam period drift later.
+
+### What changed in his nights
+
+- **School nights:** 6–8 h, ended by the alarm.
+- **Free days and exams:** 9–10 h, asleep around 1:30 and up around 10:30.
+- **Over four months:** 7.5 h on average.
+
+### Against human data (held-out)
+
+| Target | Before (beta 6) | Now (beta 8) | |
+|---|---|---|---|
+| B11 social jet lag | 0.49 | **1.27** | now passes |
+| B10 free-day minus workday sleep | 0.96 | **2.7** | now just over (target 0.5–2.5): 6.4 h on school nights, 9.1 h on free days |
+| B9 time to fall asleep | 15 min | **45 min** | now misses |
+
+B9 and B10 are reported, not tuned. They're the classic picture of a late body clock forced up by an alarm: he goes to bed by the clock before his late clock is ready, and lies awake. That's the delayed-phase student's insomnia.
+
+### The sleep experiment
+
+- **P5 (fewer effortful choices) flips between runs:** 2 vs 3, then 2 vs 2, with small changes elsewhere. The effect is real but small, so it stays reported, not asserted.
+- **Debt shows in the other measures:** the restricted Félix's lapse risk is about twice the rested one's.

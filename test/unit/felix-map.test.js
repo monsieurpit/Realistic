@@ -27,6 +27,18 @@ test('the world: every category of a city, validated, the whole lines, everythin
   } finally { w.close(); }
 });
 
+test('the bus (beta 8): a real alternative when the green line is slowed down; slower walking on snow', async () => {
+  const { World } = await import(path.join(H, 'world', 'index.ts')); const { applyEvent } = await import(path.join(H, 'world', 'events.ts'));
+  const now = new Date('2026-12-01T14:50:00Z'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'felix-bus-')); const w = new World(dir, now); const at = new Date('2026-12-01T15:00:00Z');
+  try {
+    assert.ok(w.get('line:bus_wellington'), 'the bus along Wellington exists');
+    const before = w.route('place:home', 'place:amira_home', at); assert.ok(before.legs.some((l) => l.mode === 'metro'), 'normally, the metro');
+    const r = applyEvent(w, { kind: 'disruption', what: 'The green line is slowed down between Lionel-Groulx and Atwater', place: 'place:dawson', startsAt: now.toISOString(), endsAt: new Date(now.getTime() + 3 * 3600e3).toISOString(), cause: 'a train broke down', sign: 'Ligne verte: service ralenti', visibility: 'public' }, now, 'test'); assert.ok(r.ok);
+    const during = w.route('place:home', 'place:amira_home', at); assert.ok(during.legs.some((l) => l.mode === 'bus'), 'with the green line slowed: the bus (' + w.routeWords(during) + ', ' + during.minutes + ' min)');
+    const dawson = w.route('place:home', 'place:dawson', at); assert.ok(dawson.minutes >= 28, 'and a trip that still needs the metro takes the delay: ' + dawson.minutes + ' min');
+  } finally { w.close(); }
+});
+
 test('every new place is used (an activity, a person\'s week or home, the calendar), except the listed city-only ones', async () => {
   const { PLACES_MORE } = await import(path.join(H, 'world', 'montreal.ts')); const { ACTIVITIES } = await import(path.join(H, 'life', 'world.ts')); const { PEOPLE_DEFS } = await import(path.join(H, 'social', 'population.ts'));
   const used = new Set(); for (const a of ACTIVITIES) for (const p of a.places) used.add('place:' + p); for (const p of PEOPLE_DEFS) { used.add(p.home); for (const b of p.week) used.add(b.place); }

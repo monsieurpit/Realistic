@@ -160,7 +160,7 @@
             el('text', { x: W - 18, y: 22, 'font-size': 12, 'font-weight': 700, fill: 'currentColor', opacity: 0.5, 'text-anchor': 'middle' }, 'N'); el('path', { d: 'M' + (W - 18) + ' 26 l-5 12 l5 -3 l5 3 z', fill: 'currentColor', opacity: 0.5 }); }
           // whole metro lines, in station order (they run off the map like real lines do)
           for (const l of m.lines || []) { const ps = (l.stations || []).map((id) => byId[id]).filter(Boolean); if (ps.length < 2) continue;
-            el('polyline', { points: ps.map((p) => sx(p) + ',' + sy(p)).join(' '), fill: 'none', stroke: /orange/.test(l.id) ? '#ff9f0a' : '#30d158', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: 0.55 }); }
+            el('polyline', { points: ps.map((p) => sx(p) + ',' + sy(p)).join(' '), fill: 'none', stroke: l.mode === 'bus' ? '#8e8e93' : /orange/.test(l.id) ? '#ff9f0a' : '#30d158', 'stroke-dasharray': l.mode === 'bus' ? '6 5' : 'none', 'stroke-width': l.mode === 'bus' ? 3 : 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: 0.55 }); }
           // labels: greedy placement, never overlapping, never outside
           const free = (b) => b.x0 >= 2 && b.x1 <= W - 2 && b.y0 >= 2 && b.y1 <= H - 2 && !boxes.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
           const label = (x, y, text, size, r, bold) => { const w = text.length * size * 0.56, hgt = size + 2;
@@ -170,8 +170,8 @@
             return false; };
           const shown = all.filter((p) => inView(sx(p), sy(p))); const off = places.filter((p) => !inView(sx(p), sy(p)));
           // markers first (so labels keep clear of them), Félix and open places above the rest
-          for (const p of shown) { const st = p.id.startsWith('station:'); const r = st ? 4.5 : 6; boxes.push({ x0: sx(p) - r, x1: sx(p) + r, y0: sy(p) - r, y1: sy(p) + r });
-            const c = el('circle', { cx: sx(p), cy: sy(p), r, fill: color(p), stroke: st ? '#30d158' : GCOL[groupOf(p)], 'stroke-width': st ? 2 : 2.5, style: 'cursor:pointer' }); el('title', {}, nice(p) + (p.sign ? ' — ' + tr(p.sign) : '') + (st ? '' : p.status === 'closed' ? L(' (closed)', ' (fermé)') : p.open ? L(' (open)', ' (ouvert)') : L(' (closed now)', ' (fermé là)')), c); }
+          for (const p of shown) { const st = p.id.startsWith('station:'); const r = st ? (p.bus ? 3 : 4.5) : 6; boxes.push({ x0: sx(p) - r, x1: sx(p) + r, y0: sy(p) - r, y1: sy(p) + r });
+            const c = el('circle', { cx: sx(p), cy: sy(p), r, fill: color(p), stroke: st ? (p.bus ? '#8e8e93' : '#30d158') : GCOL[groupOf(p)], 'stroke-width': st ? 2 : 2.5, style: 'cursor:pointer' }); el('title', {}, nice(p) + (p.sign ? ' — ' + tr(p.sign) : '') + (st ? '' : p.status === 'closed' ? L(' (closed)', ' (fermé)') : p.open ? L(' (open)', ' (ouvert)') : L(' (closed now)', ' (fermé là)')), c); }
           if (felixAt && inView(sx(felixAt), sy(felixAt))) { el('circle', { cx: sx(felixAt), cy: sy(felixAt), r: 13, fill: 'rgba(10,132,255,.18)' }); el('circle', { cx: sx(felixAt), cy: sy(felixAt), r: 7, fill: '#0a84ff', stroke: '#fff', 'stroke-width': 2 }); label(sx(felixAt), sy(felixAt), 'Félix', 12, 13, true); }
           // who else is where (initials, next to the place)
           const people = (m.people || []).filter((q) => q.place && byId[q.place] && inView(sx(byId[q.place]), sy(byId[q.place])));
@@ -202,7 +202,7 @@
             btn('+', false, () => zoom(1.4, W / 2, H / 2)), btn('−', false, () => zoom(1 / 1.4, W / 2, H / 2))));
           main.appendChild(h('div', { class: 'lf-day' }, ...Object.keys(GROUPS).map((g) => h('button', { class: 'btn' + (mapHide.has(g) ? '' : ' on'), style: { borderColor: GCOL[g] }, onclick: () => { if (mapHide.has(g)) mapHide.delete(g); else mapHide.add(g); redraw(); } }, '● ' + GNAME[g] + ' (' + (m.places || []).filter((p) => groupOf(p) === g).length + ')'))));
           main.appendChild(svg);
-          main.appendChild(h('p', { class: 'lf-note' }, L('● green: open · grey: closed now · red: closed for a reason · blue: Félix · purple: someone he knows · white: metro. Scroll to zoom, drag to move, click a place below to go there. ', '● vert : ouvert · gris : fermé là · rouge : fermé pour une raison · bleu : Félix · mauve : quelqu’un qu’il connaît · blanc : métro. Défile pour zoomer, glisse pour bouger, clique un lieu en bas pour y aller. ') , note, L('Coordinates approximate.', 'Coordonnées approximatives.')));
+          main.appendChild(h('p', { class: 'lf-note' }, L('● green: open · grey: closed now · red: closed for a reason · blue: Félix · purple: someone he knows · white: metro · dashed grey: the bus. Scroll to zoom, drag to move, click a place below to go there. ', '● vert : ouvert · gris : fermé là · rouge : fermé pour une raison · bleu : Félix · mauve : quelqu’un qu’il connaît · blanc : métro · gris pointillé : l’autobus. Défile pour zoomer, glisse pour bouger, clique un lieu en bas pour y aller. ') , note, L('Coordinates approximate.', 'Coordonnées approximatives.')));
           const listed = places.slice().sort((a, b) => (felixAt ? dist(a, felixAt) - dist(b, felixAt) : 0));
           main.appendChild(h('div', { class: 'lf-grid' },
             card(L('Places, nearest first', 'Lieux, du plus proche'), ...listed.map((p) => h('div', { class: 'lf-ev', style: { cursor: 'pointer' }, onclick: () => { const c = km(p.coord); Object.assign(V, { cx: c[0], cy: c[1], s: Math.max(V.s, 1200), preset: null }); redraw(); } },

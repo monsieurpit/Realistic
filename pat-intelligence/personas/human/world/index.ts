@@ -59,9 +59,11 @@ export class World {
   /** the fastest way there, leaving at `at` (cached per pair and quarter hour: the metro's hours are the only thing that varies) */
   route(from: string, to: string, at: Date): Route | null {
     if (!this.graph || Date.now() - this.graphAt > 3600e3) { this.graph = new RouteGraph(this.store.all()); this.graphAt = Date.now(); this.routeCache.clear(); }
-    const L = local(at); const k = from + '>' + to + '@' + L.wd + ':' + Math.floor((L.h * 60 + L.min) / 15);
+    const snow = !!(this.store.get('condition:montreal')?.props.groundSnow); const wf = snow ? 1.2 : 1; // (4.6.0 beta 8: on snow and slush he walks about a fifth slower)
+    const delay: Record<string, number> = {}; for (const e of this.store.all('event')) if (e.props.status === 'active' && e.props.kind === 'disruption' && /green line|ligne verte/i.test(String(e.props.what))) delay['line:green'] = 15; // (a disruption on the green line: about 15 more minutes; another way can win)
+    const L = local(at); const k = from + '>' + to + '@' + L.wd + ':' + Math.floor((L.h * 60 + L.min) / 15) + (snow ? ':snow' : '') + (delay['line:green'] ? ':green-slow' : '');
     if (this.routeCache.has(k)) return this.routeCache.get(k)!;
-    const r = this.graph.route(from, to, at); if (this.routeCache.size > 2000) this.routeCache.clear(); this.routeCache.set(k, r); return r;
+    const r = this.graph.route(from, to, at, wf, delay); if (this.routeCache.size > 2000) this.routeCache.clear(); this.routeCache.set(k, r); return r;
   }
   routeWords(r: Route): string { return routeWords(r, (id) => this.name(id)); }
 

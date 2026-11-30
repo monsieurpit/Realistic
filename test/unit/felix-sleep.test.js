@@ -36,6 +36,19 @@ test('the two-process model: bedtime, free-day waking, caffeine, sleep loss, ent
   assert.ok(e.s.phase > ph0, 'late nights delay his clock: ' + ph0 + ' → ' + e.s.phase);
 });
 
+test('sleep debt and evening light (beta 8): short nights add up, he sleeps longer when he can, and late screens push his clock later', async () => {
+  const { Physiology } = await import(path.join(H, 'life', 'physiology.ts'));
+  const night = (p, onsetIso, hours) => { const on = new Date(onsetIso); p.s.S = 0.6; p.fallAsleep(on); const w = new Date(on.getTime() + hours * 3600e3); p.pass(w, true); p.wake(w, true); };
+  const p = new Physiology(null, new Date('2026-12-01T05:00:00Z')); for (let d = 0; d < 4; d++) night(p, '2026-12-0' + (1 + d) + 'T06:00:00Z', 5.5);
+  assert.ok(p.s.debt >= 9, 'four 5.5 h nights: about 10 h owed (' + p.s.debt + ')');
+  const fresh = new Physiology(null, new Date('2026-12-05T05:00:00Z')); fresh.s.S = 0.6; fresh.fallAsleep(new Date('2026-12-05T05:00:00Z')); const owed = new Physiology({ ...fresh.s, debt: 10, nights: [] });
+  const h0 = (fresh.naturalWake(new Date('2026-12-05T05:00:00Z')) - Date.parse('2026-12-05T05:00:00Z')) / 36e5, h1 = (owed.naturalWake(new Date('2026-12-05T05:00:00Z')) - Date.parse('2026-12-05T05:00:00Z')) / 36e5;
+  assert.ok(h1 > h0 + 0.5, 'with sleep owed, he sleeps longer when nothing wakes him (' + h0.toFixed(1) + ' → ' + h1.toFixed(1) + ' h)');
+  { const t = new Date('2026-12-06T20:00:00Z'); const up0 = new Physiology(null, t), up1 = new Physiology(null, t); up0.s.S = up1.s.S = 0.45; up1.s.debt = 10; assert.ok(up1.sleepiness(t) >= up0.sleepiness(t) + 0.2, 'and owed sleep makes him sleepier by day (' + up0.sleepiness(t) + ' → ' + up1.sleepiness(t) + ')'); }
+  const a = new Physiology(null, new Date('2026-12-05T05:00:00Z')), b = new Physiology(null, new Date('2026-12-05T05:00:00Z')); b.light(180); night(a, '2026-12-05T05:00:00Z', 8); night(b, '2026-12-05T05:00:00Z', 8);
+  assert.ok(b.s.phase > a.s.phase, 'three hours of screens after 9 pm delay his clock (' + a.s.phase + ' vs ' + b.s.phase + ')');
+});
+
 test('interoception: absorbed in a game he notices his hunger late; the decision reads what he feels', async () => {
   const { Interoception } = await import(path.join(H, 'life', 'interoception.ts'));
   const truth = { sleepy: 0.3, hungry: 0.8, sore: 0, cold: 0 }; const t = new Date('2026-12-03T23:00:00Z');

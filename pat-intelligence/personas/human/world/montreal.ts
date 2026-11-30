@@ -56,6 +56,19 @@ export const STATIONS_MORE: Seed[] = [
   S('sherbrooke', 'Sherbrooke station', 'plateau', [45.5191, -73.5682], ['line:orange']),
   S('mont_royal', 'Mont-Royal station', 'plateau', [45.5245, -73.5815], ['line:orange'])
 ];
+/** (4.6.0 beta 8) the bus along Wellington, Verdun to Charlevoix: a kind of line that exists there; the route number isn't
+ *  claimed (real-type). About every 10 minutes, 5:00 to 1:00 */
+const BUS_HOURS: Hours = days(0, 6, [[H(5), H(25)]]);
+export const BUS_STOPS: Seed[] = [
+  { id: 'station:bus_library', type: 'station', name: 'the bus stop on Wellington by the library', props: { basis: 'real-type', kind: 'bus stop', area: 'area:verdun', coord: [45.4586, -73.5716], lines: ['line:bus_wellington'] } },
+  { id: 'station:bus_his_corner', type: 'station', name: 'the bus stop at the corner of his street', props: { basis: 'real-type', kind: 'bus stop', area: 'area:verdun', coord: [45.4603, -73.5669], lines: ['line:bus_wellington'] } },
+  { id: 'station:bus_eglise', type: 'station', name: 'the bus stop on Wellington at de l\'Église', props: { basis: 'real-type', kind: 'bus stop', area: 'area:verdun', coord: [45.4621, -73.5659], lines: ['line:bus_wellington'] } },
+  { id: 'station:bus_iga', type: 'station', name: 'the bus stop on Wellington by the IGA', props: { basis: 'real-type', kind: 'bus stop', area: 'area:verdun', coord: [45.4653, -73.5624], lines: ['line:bus_wellington'] } },
+  { id: 'station:bus_charlevoix', type: 'station', name: 'the bus stop at Charlevoix station', props: { basis: 'real-type', kind: 'bus stop', area: 'area:sud_ouest', coord: [45.4779, -73.5688], lines: ['line:bus_wellington'] } }
+];
+export const BUS_LINES: Seed[] = [
+  { id: 'line:bus_wellington', type: 'line', name: 'the bus along Wellington', props: { basis: 'real-type', mode: 'bus', stations: BUS_STOPS.map((s) => s.id), rideMin: [2, 2, 2, 6], waitMin: 10, hours: BUS_HOURS, about: 'the bus up Wellington to Charlevoix; worth it when the sidewalks are slush' } }
+];
 /** the whole lines his life uses, in order, with the ride time between consecutive stations (about 2 minutes) */
 export const LINE_PATCHES: Array<{ id: string; props: Record<string, unknown> }> = [
   { id: 'line:green', props: { stations: ['station:angrignon', 'station:monk', 'station:jolicoeur', 'station:verdun', 'station:de_l_eglise', 'station:lasalle', 'station:charlevoix', 'station:lionel_groulx', 'station:atwater', 'station:guy_concordia', 'station:peel', 'station:mcgill', 'station:place_des_arts', 'station:saint_laurent', 'station:berri_uqam'], rideMin: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2] } },

@@ -22,8 +22,8 @@ export function lifeView(life: Life, view: string, day?: string): Any {
   const now = new Date(); const W = life.world;
   if (view === 'map') {
     const places = W.store.all('place').map((p) => ({ id: p.id, name: p.name, coord: p.props.coord, kind: p.props.kind, basis: p.props.basis, area: p.props.area, status: p.props.status, sign: p.props.sign || null, open: W.isOpen(p.id, now) }));
-    const stations = W.store.all('station').map((s) => ({ id: s.id, name: s.name, coord: s.props.coord, lines: s.props.lines }));
-    const lines = W.store.all('line').map((l) => ({ id: l.id, name: l.name, stations: l.props.stations }));
+    const stations = W.store.all('station').map((s) => ({ id: s.id, name: s.name, coord: s.props.coord, lines: s.props.lines, bus: s.props.kind === 'bus stop' }));
+    const lines = W.store.all('line').map((l) => ({ id: l.id, name: l.name, stations: l.props.stations, mode: l.props.mode || 'metro' }));
     const people = CHARACTERS.map((c) => { const w = c.where(now); return { id: c.id, name: c.name, doing: w.doing, place: w.place }; });
     const known = life.pop.view(now).filter((p) => ['acquaintance', 'friend'].includes(String(p.stage))); for (const p of known) { const w = life.pop.where(String(p.id), now); if (!w.asleep && !w.place.endsWith('home')) people.push({ id: String(p.id), name: String(p.name || p.knownAs), doing: w.doing, place: w.place }); } // (§4: the people he knows well enough, where they are)
     return { map: { places, stations, lines, felix: { place: 'place:' + life.state.place, travelling: life.state.travelUntil && Date.parse(life.state.travelUntil) > now.getTime() ? life.state.travelTo : null }, people } };
