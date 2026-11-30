@@ -35,7 +35,7 @@ test('in LIFE: four weeks of hassles, every one with its cause and consequence; 
     const evs = life.db.events('2026-11-23T10:00:00Z', new Date(end).toISOString(), 80000); const hz = evs.filter((e) => e.kind === 'hassle');
     const day = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Toronto' });
     const NSDE = new Set(['late-class', 'late-shift', 'quiz-bad', 'olivier', 'slammed', 'customer', 'jay-snap', 'biscuit', 'broke']);
-    const nd = new Map(); for (const e of evs) { const ok = (e.kind === 'hassle' && NSDE.has(e.data.hassle)) || (e.kind === 'social' && e.data && e.data.stressor) || (e.kind === 'work' && /couldn.t fix/.test(e.text)) || (e.kind === 'body' && /coming down with/.test(e.text)) || /can we talk later/.test(e.text); if (ok) nd.set(day(e.at), (nd.get(day(e.at)) || 0) + 1); }
+    const nd = new Map(); for (const e of evs) { const ok = (e.kind === 'hassle' && NSDE.has(e.data.hassle)) || (e.kind === 'social' && e.data && e.data.stressor) || (e.kind === 'work' && /couldn.t fix/.test(e.text)) || (e.kind === 'body' && e.data && e.data.sign) || /can we talk later/.test(e.text); if (ok) nd.set(day(e.at), (nd.get(day(e.at)) || 0) + 1); }
     const share = nd.size / days, perDay = [...nd.values()].reduce((a, b) => a + b, 0) / days;
     console.log('# hassles ' + hz.length + ' in ' + days + ' days; NSDE-like stressor days ' + share.toFixed(2) + ' (human ~0.40), ' + perDay.toFixed(2) + ' a day (~0.5); kinds ' + JSON.stringify(hz.reduce((m, e) => ({ ...m, [e.data.hassle]: (m[e.data.hassle] || 0) + 1 }), {})));
     assert.ok(hz.length >= 10, 'bad things do happen to him');

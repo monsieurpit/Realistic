@@ -11,6 +11,7 @@
      health     his body and skills (from batch 8 on)
      computer   his computer (from batch 9 on)
      creator    the machinery: refused proposals and why, the World Persona's calls, model turns */
+import { SHAPES } from '../world/geometry.ts';
 import { local } from '../memory/chronology.ts';
 import { CHARACTERS, CHARACTER_IDS } from '../social/characters.ts';
 import type { Life } from './engine.ts';
@@ -21,12 +22,14 @@ const r2 = (n: number): number => Math.round(n * 100) / 100;
 export function lifeView(life: Life, view: string, day?: string): Any {
   const now = new Date(); const W = life.world;
   if (view === 'map') {
-    const places = W.store.all('place').map((p) => ({ id: p.id, name: p.name, coord: p.props.coord, kind: p.props.kind, basis: p.props.basis, area: p.props.area, status: p.props.status, sign: p.props.sign || null, open: W.isOpen(p.id, now) }));
+    const knownStaff = (pid: string): string[] => life.pop.view(now).filter((v) => ['met', 'acquaintance', 'friend'].includes(String(v.stage)) && v.name).filter((v) => { const w = life.pop.where(String(v.id), now); return w.place === pid && w.busy; }).map((v) => String(v.name));
+    const evAt = (pid: string): string[] => W.store.all('event').filter((e) => e.props.status === 'active' && e.props.place === pid).map((e) => e.name);
+    const places = W.store.all('place').map((p) => ({ id: p.id, name: p.name, coord: p.props.coord, kind: p.props.kind, basis: p.props.basis, area: p.props.area, status: p.props.status, sign: p.props.sign || null, open: W.isOpen(p.id, now), services: p.props.services || [], about: p.props.about || null, staffNow: knownStaff(p.id), events: evAt(p.id), visited: (life.state.visited || []).includes(p.id.replace(/^place:/, '')) })); // (beta 10: what the place panel shows)
     const stations = W.store.all('station').map((s) => ({ id: s.id, name: s.name, coord: s.props.coord, lines: s.props.lines, bus: s.props.kind === 'bus stop' }));
     const lines = W.store.all('line').map((l) => ({ id: l.id, name: l.name, stations: l.props.stations, mode: l.props.mode || 'metro' }));
     const people = CHARACTERS.map((c) => { const w = c.where(now); return { id: c.id, name: c.name, doing: w.doing, place: w.place }; });
     const known = life.pop.view(now).filter((p) => ['acquaintance', 'friend'].includes(String(p.stage))); for (const p of known) { const w = life.pop.where(String(p.id), now); if (!w.asleep && !w.place.endsWith('home')) people.push({ id: String(p.id), name: String(p.name || p.knownAs), doing: w.doing, place: w.place }); } // (§4: the people he knows well enough, where they are)
-    return { map: { places, stations, lines, felix: { place: 'place:' + life.state.place, travelling: life.state.travelUntil && Date.parse(life.state.travelUntil) > now.getTime() ? life.state.travelTo : null, coord: ((): [number, number] | null => { const st = life.state; if (!st.travelUntil || !st.travelStart || !st.travelFrom || Date.parse(st.travelUntil) <= now.getTime()) return null; const a = W.get('place:' + st.travelFrom)?.props.coord as [number, number] | undefined, b = W.get('place:' + st.place)?.props.coord as [number, number] | undefined; if (!a || !b) return null; const f = Math.max(0, Math.min(1, (now.getTime() - Date.parse(st.travelStart)) / (Date.parse(st.travelUntil) - Date.parse(st.travelStart)))); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; })() /* (beta 10: where he is on the way, roughly: along the straight line) */ }, people } };
+    return { map: { shapes: SHAPES, places, stations, lines, felix: { place: 'place:' + life.state.place, travelling: life.state.travelUntil && Date.parse(life.state.travelUntil) > now.getTime() ? life.state.travelTo : null, coord: ((): [number, number] | null => { const st = life.state; if (!st.travelUntil || !st.travelStart || !st.travelFrom || Date.parse(st.travelUntil) <= now.getTime()) return null; const a = W.get('place:' + st.travelFrom)?.props.coord as [number, number] | undefined, b = W.get('place:' + st.place)?.props.coord as [number, number] | undefined; if (!a || !b) return null; const f = Math.max(0, Math.min(1, (now.getTime() - Date.parse(st.travelStart)) / (Date.parse(st.travelUntil) - Date.parse(st.travelStart)))); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; })() /* (beta 10: where he is on the way, roughly: along the straight line) */ }, people } };
   }
   if (view === 'world') {
     const seen = life.db.noticedWorld();

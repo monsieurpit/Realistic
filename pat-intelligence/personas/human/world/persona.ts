@@ -20,13 +20,14 @@ import type { World } from './index.ts';
 import type { Characters } from '../social/characters.ts';
 import { CHARACTERS } from '../social/characters.ts';
 import { parseProposal, type Proposal } from './events.ts';
+import { PEOPLE_DEFS, Population } from '../social/population.ts';
 
 export const WORLD_SYSTEM = `You are the World of a long-running simulation of Verdun, a neighbourhood of Montréal, in late 2026. You are not a character and not a storyteller: you keep the world going, the way ordinary life does.
 Your job right now: propose what plausibly happens in the next few hours, given the state of the world below. Usually that's nothing, or one small thing.
 Rules:
 - Ordinary, local, believable: a shop closes early, a sign goes up, roadwork, a slow metro, something happens in someone's own life. No drama for its own sake, no crimes, no disasters, nothing involving Félix (he lives his own life; you never decide anything for him).
 - Every proposal has a cause in the world, and builds on what is already going on when it fits (use "because" with the ids shown).
-- Places and people must be ones listed below. Times are ISO, within the next 3 days.
+- Places and people must be ones listed below (the neighbourhood people too: something in their own lives, or a business they run: "social" or "opportunity" with their id). Times are ISO, within the next 3 days.
 - Answer with JSON only: {"proposals": [ ... ]} with 0 to 2 items, each:
 {"kind": "closure|sign|construction|disruption|social|opportunity", "what": "one plain sentence", "place": "place:… (for closure, sign, construction, disruption)", "people": ["jay"…] (for social, opportunity), "startsAt": "ISO", "endsAt": "ISO (a closure must end)", "cause": "why", "because": ["event:…" or "place:…"], "sign": "what a passer-by reads (optional)", "effect": {"mood": -0.3…0.3, "stress": -0.3…0.3} (social only), "visibility": "public|private"}
 An empty list is a perfectly good answer.`;
@@ -39,9 +40,13 @@ export function worldContext(world: World, chars: Characters, now: Date): string
   const recent = world.store.history({ limit: 12 }).filter((h) => h.source !== 'authored' && !h.entity.startsWith('person:felix')).map((h) => h.at.slice(0, 16) + ' ' + h.entity + ': ' + h.cause);
   const people = CHARACTERS.map((ch) => { const w = ch.where(now); const st = chars.s[ch.id]; return ch.id + ' (' + ch.name + '): ' + w.doing + '; goals: ' + ch.goals.join(', ') + '; their days lately: ' + (st.mood > 0.65 ? 'good' : st.mood < 0.4 ? 'rough' : 'ordinary') + (st.stress > 0.5 ? ', stressed' : ''); }).concat(['karim (Karim Haddad, owns the shop)', 'maude (Jay\'s girlfriend)', 'kevin (Kevin Nguyen, a friend at Polytechnique)']);
   return ['Now: ' + now.toISOString() + ' (' + ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][L.wd] + ' ' + L.date + ', ' + L.h + ':' + String(L.min).padStart(2, '0') + ' in Montréal). Season: ' + (c.season || '?') + (c.weather ? '; weather: ' + c.weather.now + ', ' + c.weather.tempC + '°C' : '') + (c.groundSnow ? '; snow on the ground' : ''),
-    'Places:\n' + places.join('\n'), 'Going on:\n' + (events.join('\n') || '(nothing)'), 'Recent world changes:\n' + (recent.join('\n') || '(none)'), 'People:\n' + people.join('\n')].join('\n\n');
+    'Places:\n' + places.join('\n'), 'Going on:\n' + (events.join('\n') || '(nothing)'), 'Recent world changes:\n' + (recent.join('\n') || '(none)'), 'People:\n' + people.join('\n'), 'Neighbourhood people (their public lives):\n' + neighbours(now).join('\n')].join('\n\n');
 }
 
+/** (beta 10) the neighbourhood's people as the world knows them: their role, where they are now, what they want; a dozen at most (the ones out and about) */
+function neighbours(now: Date): string[] {
+  const pop = new Population(null); return PEOPLE_DEFS.filter((p) => pop.isHere(p.id, now) || !p.arrives).map((p) => { const w = pop.where(p.id, now); return w.asleep ? null : p.id + ' (' + p.name + ', ' + p.age + '): ' + p.role + '; now ' + w.doing + '; wants to ' + p.goal; }).filter((x): x is string => !!x).slice(0, 14);
+}
 export interface PersonaState { calls: Array<{ at: string; ms: number; ok: boolean; proposed: number; accepted: number }>; backoffUntil?: string }
 /** may it run now? (budget, back-off) */
 export function mayRun(s: PersonaState, now: Date): boolean {

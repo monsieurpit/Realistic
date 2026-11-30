@@ -71,7 +71,7 @@ test('mandatory, autonomous: he acts on it himself (his own words, through his o
     const i = life.intents.s.items[0];
     assert.ok(i.act, 'he did it: ' + i.status); assert.strictEqual(acts(life, i.id).length, 1, 'exactly once');
     assert.match(i.act.message, /petite question random/, 'his words are what his model wrote, not a template');
-    const actPrompt = prompts.find((p) => /"message"/.test(p)); assert.ok(actPrompt, 'his model wrote the act');
+    const actPrompt = prompts.find((p) => /"message"/.test(p) && /made up your mind/.test(p)); assert.ok(actPrompt, 'his model wrote the act'); /* (beta 11: he may also text people first on his own, so the act's prompt is found by what it says) */
     assert.match(actPrompt, /Noémie/); assert.match(actPrompt, /made up your mind/);
     for (const p of prompts) assert.ok(!ORIGIN.test(p), 'no prompt carries the origin: ' + (p.match(ORIGIN) || [])[0]);
     assert.ok(i.status === 'done' || i.status === 'awaiting'); if (i.status === 'done') { assert.ok(['yes', 'maybe', 'no'].includes(i.answer.decision)); assert.ok(life.store ? true : true); }

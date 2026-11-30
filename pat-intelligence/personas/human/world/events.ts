@@ -13,6 +13,7 @@
 import { dice } from '../cognition/core/dice.ts';
 import { local } from '../memory/chronology.ts';
 import type { World } from './index.ts';
+import { PEOPLE_DEFS } from '../social/population.ts';
 import type { Applied } from './store.ts';
 
 export type EventKind = 'closure' | 'sign' | 'construction' | 'disruption' | 'social' | 'opportunity' | 'community';
@@ -30,7 +31,7 @@ export interface Proposal {
   visibility: 'public' | 'private';  // public: seen at the place; private: only those involved know (and whom they tell)
 }
 const KINDS: EventKind[] = ['closure', 'sign', 'construction', 'disruption', 'social', 'opportunity'];
-const PEOPLE = ['jay', 'noemie', 'amira', 'mom', 'dad', 'chloe', 'karim', 'kevin', 'maude'];
+const PEOPLE = [...new Set(['jay', 'noemie', 'amira', 'mom', 'dad', 'chloe', 'karim', 'kevin', 'maude', ...PEOPLE_DEFS.map((p) => p.id)])]; // (beta 10: the neighbourhood's people too)
 const KEYS = ['kind', 'what', 'place', 'people', 'startsAt', 'endsAt', 'cause', 'because', 'sign', 'effect', 'visibility'];
 
 /** strict parsing: an object in the contract, or the reasons it isn't (nothing is guessed or repaired) */

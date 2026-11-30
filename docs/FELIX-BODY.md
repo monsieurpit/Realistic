@@ -176,3 +176,16 @@ B9 and B10 are reported, not tuned. They're the classic picture of a late body c
 
 - **P5 (fewer effortful choices) flips between runs:** 2 vs 3, then 2 vs 2, with small changes elsewhere. The effect is real but small, so it stays reported, not asserted.
 - **Debt shows in the other measures:** the restricted Félix's lapse risk is about twice the rested one's.
+
+## 9. Beta 10: symptoms he reads, and pain (`life/symptoms.ts`, roadmap §14.1)
+
+He no longer wakes up with a diagnosis. Before, the code told him "coming down with a cold" the moment it started.
+
+- **A first sign:** he feels one. It's either the first stage of a real illness, or a sign with nothing behind it (dry winter air and a short night give scratchy throats and headaches too). False signs are likelier with sleep debt and in winter.
+- **His reading:** he reads it as "getting sick" or "probably nothing".
+  - A real illness pushes him toward "sick", and so does anxiety.
+  - Anxious, he over-reads a nothing: 0.56 of false signs read as sick, against 0.28 when he's calm.
+  - Calm, he can wave off a real one: 0.56 of real signs read as sick, against 0.88 when he's anxious.
+- **What he does with it:** he acts on his reading, right or wrong. He rests more, or buys cold medicine "just in case".
+- **The check:** two days later the truth checks him ("He read it right: it was a cold").
+- **Pain** is now a felt channel: a sprained ankle (worse when he's walking) and a migraine. It has high salience, because pain grabs attention.

@@ -260,6 +260,8 @@ export class Population {
     return out;
   }
 
+  /** (beta 10) something happens in their life (from the World Persona or the world's rules): their mood, their memory */
+  happen(id: string, at: Date, what: string, mood = 0, stress = 0): void { const L = this.s.lives[id]; if (!L) return; L.mood = r3(clamp(L.mood + mood)); L.stress = r3(clamp(L.stress + stress)); L.memories = [...L.memories, { at: at.toISOString(), what }].slice(-8); }
   /** a stretch he spends somewhere with people around: he notices faces, and sometimes they talk. `ctx` says what kind of
    *  moment it is (they serve him, they're in his class, they work with him, they were introduced by a friend, an event) */
   encounter(id: string, at: Date, minutes: number, ctx: 'serve' | 'class' | 'cowork' | 'friend-intro' | 'event' | 'regular' | 'dogs' | 'hangout', him: { open: number; likes: string[]; mood: number }, key: string, where = ''): { first?: 'familiar' | 'met'; stage?: Stage; talked: boolean; heard?: string } {

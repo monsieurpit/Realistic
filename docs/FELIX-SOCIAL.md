@@ -358,3 +358,35 @@ Four months, rules only. Hall found about 50 h together for a casual friend and 
 
 - The model lands in Hall's range for the person he clicks with best, and is slower for the rest.
 - The closeness rate was set before this measurement. Still, it's one run, and Hall's "casual friend" isn't exactly this model's "friend", so it's a weak check.
+
+## Texting first (PatOS 4.6.0 beta 11, `life/urges.ts`)
+
+Who he texts first, when, and why now come from his own urge to reach out, not a dice roll.
+
+### What builds the urge
+
+- **On his mind:** he's been thinking about them, in what won his attention and what came up in his stream of thought.
+- **Missing them:** loneliness, and how long since they last talked.
+- **Something to share:** a thing that just happened to him (a bad quiz, a first visit, a good game) goes to the closest friend.
+- **Closeness.**
+
+### What holds it back
+
+- **Anxiety:** strongest with the girl he likes. Confidence pushes back.
+- **An unanswered text of his:** he doesn't double-text, mostly.
+- **Too soon:** they talked an hour ago.
+
+### What happens
+
+- When the urge tips, the dice decide; the same urge doesn't always win.
+- His reason is recorded ("Felt like texting Noémie (he's been thinking about them)").
+- His reason goes into the prompt his model writes the text from, so the words are about something.
+- She answers from her own state, as before.
+
+### How often
+
+In a simulated week, a few times a day (29 in a week), never in the middle of the night.
+
+### The intentions you plant
+
+Planted intentions are unchanged and separate: they keep their private provenance.

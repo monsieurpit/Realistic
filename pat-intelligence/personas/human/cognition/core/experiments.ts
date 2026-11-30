@@ -253,7 +253,7 @@ export async function experimentS(days = 28): Promise<Result> {
     for (let d = 0; d < days; d++) await life.run(new Date(Date.parse('2026-11-03T05:10:00Z') + d * 864e5), false);
     const evs = life.db.events('2026-11-02T05:00:00Z', new Date(Date.parse('2026-11-03T05:10:00Z') + days * 864e5).toISOString(), 80000);
     const mid = Date.parse('2026-11-03T05:00:00Z') + (days / 2) * 864e5;
-    const asks = evs.filter((e) => e.kind === 'social' && /^Texted Jay/.test(e.text)); const no = (late: boolean): number => asks.filter((e) => (Date.parse(e.at) >= mid) === late).length;
+    const asks = evs.filter((e) => e.kind === 'social' && /^Texted Jay/.test(e.text) && e.data && (e.data as { yes?: boolean }).yes === false); /* (4.6.0 beta 11: only Jay's refusals; since Félix texts Jay first on his own, "Texted Jay" alone also counted friendly texts) */ const no = (late: boolean): number => asks.filter((e) => (Date.parse(e.at) >= mid) === late).length;
     const delays = evs.filter((e) => e.kind === 'social' && e.data && typeof (e.data as { delayMin?: number }).delayMin === 'number').map((e) => (e.data as { delayMin: number }).delayMin);
     const out = { jayRefusals: { early: no(false), late: no(true) }, jayModel: Object.fromEntries(Object.entries(life.predictor.s.models).filter(([k]) => k.startsWith('social:jay-free:')).map(([k, m]) => [['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][Number(k.slice(-1))], { expects: m.mean, n: m.n }])),
       noemie: life.npcs.s.inferences, seenLate: delays.filter((d) => d >= 30).length, messages: delays.length, maxDelayMin: delays.length ? Math.max(...delays) : 0 };

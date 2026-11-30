@@ -30,7 +30,7 @@ test('in LIFE: the OPUS pass once a month, Ubers only for a reason, run-ins only
     const passes = evs.filter((e) => /OPUS pass at the machine/.test(e.text)).map((e) => e.at.slice(0, 7)); console.log('# passes ' + passes.join(', '));
     assert.strictEqual(new Set(passes).size, passes.length, 'one pass a month'); assert.ok(passes.length >= 1, 'he buys his pass');
     for (const e of evs.filter((x) => /Uber/.test(x.text) && x.kind === 'money')) assert.ok(/metro was closed|snowstorm/.test(e.text), 'an Uber has a reason: ' + e.text);
-    const runs = evs.filter((e) => /^Ran into /.test(e.text)); console.log('# ran into people ' + runs.length + ' times');
+    const runs = evs.filter((e) => e.kind === 'social' && /^Ran into /.test(e.text)); /* (not his thoughts about them: the stream brings these back as memories) */ console.log('# ran into people ' + runs.length + ' times');
     for (const e of runs) if (e.data.person) assert.ok(STAGES.indexOf(life.pop.s.rel[e.data.person].stage) >= 3, 'only people he knows: ' + e.text);
     assert.ok(runs.length <= 35 / 7 * 4, 'a few times a week at most');
     const firsts = evs.filter((e) => e.data && e.data.firstVisit).map((e) => e.data.firstVisit); assert.strictEqual(new Set(firsts).size, firsts.length, 'a first visit happens once per place'); console.log('# first visits: ' + firsts.join(', '));

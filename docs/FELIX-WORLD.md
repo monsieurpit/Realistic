@@ -346,3 +346,25 @@ He checks the forecast at night. Something notable (a storm, 5 cm or more, −20
 - **The forecast isn't the weather.**
 
 **Honestly:** this is a plausible model of Montréal weather, not a record of any real day. The World Persona doesn't control it yet.
+
+## 16. Beta 10: the map's shapes and place panels; the World Persona knows the neighbourhood (roadmap §7, §10)
+
+### The map
+
+- **Shapes under the places** (`world/geometry.ts`), real places with approximate lines:
+  - the St. Lawrence along Verdun;
+  - the main streets (Wellington, avenue de Verdun, boulevard LaSalle, de l'Église, Atwater, Sainte-Catherine);
+  - the Lachine Canal;
+  - the parks along the river, Angrignon Park, Mount Royal.
+- **A panel for each place,** when you click its dot:
+  - what it is, and whether it's open or closed now (and why);
+  - what you can do there;
+  - who's working there now, among people he knows;
+  - what's going on there;
+  - whether he's ever been.
+
+### The World Persona
+
+- **What it sees:** a dozen of the neighbourhood's people who are out and about right now, with their public lives: role, where they are, what they want. It still sees nothing of Félix's private state.
+- **What it can do:** propose things in their lives, or for the businesses they run. The validator accepts them, and the event becomes part of that person's life: mood and memory. He hears about it when they talk.
+- **Not done:** it doesn't run the weather or have long-term objectives of its own.

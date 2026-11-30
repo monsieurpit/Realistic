@@ -302,3 +302,38 @@ The first time he goes somewhere, it's its own experience and memory: "First tim
 
 - **Christmas gifts:** a mall trip covers two gifts, and the last gift is as pressing as the first. Before, he could stop at 95%.
 - **His alarm** now also wakes him for any morning commitment, not just class or a shift. Before, he slept through the dentist during exams.
+
+## 12. Beta 10: inside an activity, resuming, discovering (`life/steps.ts`, roadmap §16.1, §16.2)
+
+### Steps inside a work session
+
+A session of studying, the project or code is made of steps, and only the good minutes count as progress:
+
+- **focus blocks:** about 20–50 min, longer when he's alert and in control;
+- **breaks:** more of them when he's tired;
+- **a snack:** when hunger nags;
+- **phone detours:** likelier with low self-control and boredom;
+- **a fade:** past a point, nothing more goes in.
+
+When a session ends, his timeline says what it was made of, for example "Worked on the web dev final project for 1.4 h: 3 focused blocks".
+
+How much it differs: alert and in control, two hours gives about 94 good minutes. Tired and low on self-control, about 17, with more phone detours, and it often ends in a fade.
+
+### Resuming
+
+A study session, project stretch, coding, reading or workout he dropped or had interrupted in the last 36 hours pulls him back ("picking up where he left off").
+
+### Discovering
+
+Board-game nights at Café Bloc aren't simply available. He finds out about them by going there, or from someone who goes (Léa, Tom, Karl): "Tom told him about the board-game nights at Café Bloc".
+
+## 13. Beta 10: birthdays (`life/birthdays.ts`, roadmap §9)
+
+- **His own birthday (April 3):** he turns a year older, his friends text, there's cake at supper.
+- **His family's birthdays:** cake at supper.
+- **His friends' birthdays (Jay, Kevin, Amira, Noémie):**
+  - he remembers to text, likelier with a working phone (it reminds him) and good self-control that day;
+  - or he forgets, realizes the next day, sends a late text, and the friend minds a little.
+- **Dates:**
+  - **from his profile:** his own and Chloé's;
+  - **authored here:** the others, because their profiles give only a year. They're marked `authored: true` in the file, to change in one place.
