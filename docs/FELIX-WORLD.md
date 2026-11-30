@@ -308,3 +308,41 @@ People are at these events by their own weeks (Benoît and Louise at the market,
   - Dawson still needs the metro, and that trip now honestly takes 33 minutes instead of 18.
   - The engine no longer adds the delay a second time.
 - **Honestly:** with a 10-minute wait, the metro or walking wins most ordinary trips, as in real Verdun. The bus earns its place when the metro is disrupted.
+
+## 15. Beta 9: the world's own weather (`world/weather.ts`, roadmap §2)
+
+The real Montréal weather feeds LIFE when it's available. The world now also keeps its own weather, which drives the ground under his feet either way and stands in for the whole weather when there's no live feed (simulations, an outage).
+
+- **Days:** each day's high and low come from approximate Montréal monthly normals (1991–2020), plus an anomaly that persists from day to day, so a cold snap lasts.
+- **Precipitation:** snow when it's cold, rain when it's mild, freezing rain or a mix around zero.
+- **Hours:** the temperature runs between the dawn low and the mid-afternoon high. The wind chill uses Environment Canada's formula.
+- **The ground:**
+  - snow depth piles up (about 1 cm per mm of water), packs down, and melts above zero;
+  - ice forms after freezing rain or a thaw that freezes again, and lasts a day or two (salt, melt);
+  - a storm is 15 cm or more in a day;
+  - the outdoor rink needs three days below −2.
+- **A forecast for tomorrow,** with a forecast's error: about ±2 °C, and an error on the amount of snow.
+- **With a live reading:** the real temperature and conditions replace the simulated ones, and snow and ice follow them the same way.
+- **Recorded with a cause:** conditions are written to the world when something changes (5 cm steps of snow, ice, a storm, the rink freezing).
+
+### What the weather changes
+
+| Weather | Effect |
+|---|---|
+| Snow on the ground | Walking is slower, and snow lands on the duplex's stairs (to shovel) |
+| Ice | Slip risk |
+| A storm | Outdoor plans are less likely; a storm in the forecast sets his alarm 20 minutes earlier |
+| Cold | Forgetting his tuque or mitts costs him (he's cold and irritated) |
+| The rink | Skating outdoors only when it's frozen; the Auditorium otherwise |
+
+He checks the forecast at night. Something notable (a storm, 5 cm or more, −20 °C) comes to mind as an expectation.
+
+### The model against Montréal (`felix-home.test.js`)
+
+- **January mean high:** −5.4 °C (the normal is about −5).
+- **Snow on the ground:** up to about 60 cm over a winter.
+- **Freezing rain and icy days:** both occur.
+- **Big storms are rare.** None in this run, which is plausible for one winter.
+- **The forecast isn't the weather.**
+
+**Honestly:** this is a plausible model of Montréal weather, not a record of any real day. The World Persona doesn't control it yet.

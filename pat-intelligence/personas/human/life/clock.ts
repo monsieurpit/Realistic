@@ -28,7 +28,8 @@ export const DURATION: Record<string, [number, number]> = {
   nap: [25, 60], get_ready: [15, 30], lunch_break: [30, 60], workout: [30, 60], noemie_show: [120, 180], breakfast: [15, 30], eat_home: [20, 40],
   family_supper: [40, 75], poutine: [30, 60], coffee: [20, 45], dep_run: [10, 25], study: [40, 110], project: [50, 150], code: [40, 130], rocket_league: [45, 150],
   youtube: [25, 100], netflix: [45, 120], walk_biscuit: [20, 40], park_walk: [30, 70], read: [25, 80], hang_jay: [90, 240], text_friends: [10, 40], scroll: [10, 45],
-  pharmacy_run: [10, 20], walk_in: [120, 240], cafe_coffee: [25, 60], bakery: [10, 25], eat_out: [45, 80], late_shawarma: [20, 40], skate: [45, 100], movie: [120, 160], gift_shopping: [60, 140], haircut: [25, 40], pints: [90, 200], board_games: [100, 200], see_friend: [45, 100], dog_park: [30, 55], event: [60, 140]
+  pharmacy_run: [10, 20], walk_in: [120, 240], cafe_coffee: [25, 60], bakery: [10, 25], eat_out: [45, 80], late_shawarma: [20, 40], skate: [45, 100], movie: [120, 160], gift_shopping: [60, 140], haircut: [25, 40], pints: [90, 200], board_games: [100, 200], see_friend: [45, 100], dog_park: [30, 55], event: [60, 140],
+  shovel: [20, 45], laundry: [60, 100], clean_room: [30, 70], shower: [10, 20], cook: [25, 45], groceries: [30, 50], dentist: [45, 60], replace_item: [10, 20]
 };
 export const MIN_GAP = 15, HEARTBEAT = 15, /* (beta 21: every 15 minutes while he's awake, sooner when something calls for it; was 180) */ THRESHOLD: Needs = { energy: 0.18, hunger: 0.3, social: 0.25, fun: 0.25 };
 
@@ -60,6 +61,7 @@ export interface ClockState {
   travelUntil?: string | null;
   /** (Phase 2, from LIFE's physiology) asleep: when he'd wake up on his own; awake: when he'll get sleepy enough to want bed */
   wakeAt?: string | null; sleepyAt?: string | null;
+  /** (beta 9) minutes earlier he sets his alarm (a storm in the forecast) */ extraPrepMin?: number;
   /** (from LIFE) can he actually start an obligation at that moment (the place open, the trip possible)? */
   ready?: (at: Date) => boolean;
   activity: string; since: string; expectedEnd: string | null; needs: Needs; asleep: boolean; pending: Array<{ at: string; cause: PointCause; detail?: string }>; plans: Array<{ date: string; minute: number | null; text: string }>; energy: number; nightDone: string | null }
@@ -81,7 +83,9 @@ export function nextPoint(after: Date, s: ClockState): Point {
     const obl = first(after, 20, (wd, m, date) => m >= 5 * 60 && m < 14 * 60 && opens(wd, m, date));
     const rested = new Date(t0 + Math.max(0.5, (0.92 - s.energy) / 0.14) * 3600e3);
     const lateFree = first(after, 20, (_wd, m) => m === 11 * 60 + 30);
-    let wake: Date | null = obl && (!lateFree || obl < lateFree) ? new Date(obl.getTime() - (40 + Math.round(dice('wake:' + local(obl).date) * 20)) * 60000) : null;
+    let wake: Date | null = obl && (!lateFree || obl < lateFree) ? new Date(obl.getTime() - (40 + Math.round(dice('wake:' + local(obl).date) * 20) + (s.extraPrepMin || 0)) * 60000) : null;
+    // (beta 9: anything on his calendar in the morning (the dentist, a plan) sets an alarm too, an hour before)
+    for (const p of s.plans) { if (p.minute === null || p.minute < 6 * 60 || p.minute > 14 * 60) continue; const at = first(after, 20, (_wd, m, date) => date === p.date && m === p.minute! - 60); if (at && (!wake || at < wake)) wake = at; }
     const natural = s.wakeAt ? new Date(Date.parse(s.wakeAt)) : null; // (Phase 2: the two-process model says when he'd wake up on his own)
     if (natural && wake && natural < wake) wake = natural; // (awake before his alarm)
     if (!wake && natural) wake = natural; // (a free day: when his body is done)

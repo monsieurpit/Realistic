@@ -225,3 +225,80 @@ Adding places, people and activities changed his days enough to surface older fl
 - **Experiment K's promise moved from 8 pm to 6:30 pm.** With lateness as its own outcome, the 6-to-9 shift no longer broke an 8 pm promise: he'd show up at 9:15, late. At 6:30 the shift really makes it impossible.
   - Result: Jay's trust is 1.0 when kept vs 0.72 when broken, and Jay said yes 72 vs 65 times out of 74.
   - Félix sought Jay out 14 vs 7 times after breaking it.
+
+## 10. Beta 9: the home and his things (`life/household.ts`, roadmap §13, §15, §16, §17)
+
+Each part of the home has its own state and a reason to act. Each chore happens only when it's needed:
+
+| Part of the home | What changes it | What he does |
+|---|---|---|
+| The stairs (the duplex's outdoor staircase, his family's and Madame Thibodeau's) | Collect the snow that falls; until someone shovels, she can't get out | Shovelling, his job, from 3 cm. She stops for a word, so their relationship moves too |
+| The fridge | Every meal lowers it, the family's too; his mom shops on Wednesdays and Saturdays | Empty, eating at home isn't much of an option: he cooks or eats out (money), or does the groceries himself |
+| Clean clothes | One outfit a day | Laundry (washer, then dryer) at two outfits or fewer |
+| His room | Gets messier day by day, faster when he's stressed | Cleaning it. Past a point his mom brings it up, and it can turn into a fight |
+| A shower | Daily, more or less | Sooner after a workout |
+| An appointment | The dentist on December 16 at 10:30 | An alarm an hour before, so he makes it even during exams, when he sleeps in |
+
+### His things
+
+He carries his keys, wallet, phone, OPUS card, laptop charger and backpack, plus a tuque and mitts when it's cold.
+
+- **Forgetting:** leaving home, he can forget one. It's likelier when he's tired or rushing.
+- **Leaving one behind:** he can leave one at a place without noticing. Back there, it's usually still there, because the staff kept it behind the counter.
+- **Replacing:** a lost tuque gets replaced at the Dollarama when it's cold.
+- **What it costs him:**
+  - no tuque in the cold means he's cold;
+  - no keys and nobody home means he's locked out, waiting on the stairs for his mom.
+
+### Four weeks of December (`felix-home.test.js`)
+
+- shovelling twice;
+- laundry 4 times;
+- cleaning his room 3 times;
+- groceries twice;
+- cooking 14 times;
+- 24 showers.
+
+### Calibration
+
+The first trial had the fridge empty every week, so he lived on poutine (19 in four weeks). His mom's twice-weekly shop now covers what the family eats (9–13 poutines).
+
+### Not modelled
+
+Thirst, doors and furniture, and clothing beyond winter wear.
+
+## 11. Beta 9 (continued): his phone, getting around, people on the way
+
+### His phone (`life/phone.ts`, roadmap §3)
+
+- **Battery:** it drains with use: scrolling, texting, the metro's bad signal, and faster in the cold. It charges at home, overnight by his bed or plugged in by his desk.
+- **When it's dead, or left at home:**
+  - no texts out;
+  - nothing comes in until it's back, then "Phone back on: 3 messages waiting";
+  - no scrolling, and no inviting friends.
+- **Notifications:** while he's studying or on the project, an incoming message can pull him off it. It's likelier when his self-control is low or he's bored. It costs about twenty minutes and a little guilt.
+
+### Getting around (roadmap §11, §12)
+
+- **The OPUS monthly pass:** bought at the station machine on his first trip of the month ($58.75, the world's price), if he can afford it; otherwise single fares.
+- **Uber:** only when the metro is closed or a storm makes a long walk, and only with money and a working phone. A car can beat the walking route, and the world's validator now accepts that for a car.
+- **Missed metros:** the doors close in his face sometimes, more when he's running for it.
+- **The map:** while he's travelling, it shows where he is, along the straight line between the two places.
+
+### People on the way (roadmap §18)
+
+- **Running into people:** someone he actually knows (an acquaintance or a friend) whose own week has them on the move along the same way at the same time. About twice a week. They talk a few minutes, or it's a wave.
+- **What people ask of him, from their own goals,** once he knows them and they're talking:
+  - Benoît needs volunteers for the Christmas market;
+  - Hugo fills his Smash tournament;
+  - Priya wants the project finished before the deadline.
+- **His answer** comes from how much he likes them, his confidence, his boredom or anxiety, and how tired he is. A yes becomes a plan on his calendar.
+
+### First visits (roadmap §19)
+
+The first time he goes somewhere, it's its own experience and memory: "First time at Café Rapido". A Verdun kid has been to most places in the neighbourhood, so only a few are new.
+
+### Other fixes
+
+- **Christmas gifts:** a mall trip covers two gifts, and the last gift is as pressing as the first. Before, he could stop at 95%.
+- **His alarm** now also wakes him for any morning commitment, not just class or a shift. Before, he slept through the dentist during exams.

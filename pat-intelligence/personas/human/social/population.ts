@@ -192,6 +192,16 @@ export const PEOPLE_DEFS: PersonDef[] = [
     week: [{ days: WK, from: H(8, 30), to: H(17), place: 'place:poly', doing: 'at Polytechnique', busy: true }, { days: [6], from: H(18), to: H(22), place: 'place:pho', doing: 'eating at the Nguyens\' restaurant' }], links: [{ to: 'kevin', how: 'his friend' }] }
 ];
 
+/** (beta 10) what people ask of him, from their own goals, when they know him well enough and they're talking: Benoît
+ *  needs volunteers for the Christmas market, Hugo fills his Smash tournament, Priya wants the project done before the deadline */
+export interface Ask { id: string; who: string; from: string; to: string; minStage: Stage; ask: string; activity: string; next: (date: string) => { date: string; minute: number } | null; durationMin: number; why: string }
+const nextWd = (date: string, wd: number, hour: number): { date: string; minute: number } => { let d = new Date(date + 'T12:00:00Z'); for (let i = 1; i <= 7; i++) { d = new Date(d.getTime() + 864e5); if (d.getUTCDay() === wd) return { date: d.toISOString().slice(0, 10), minute: hour * 60 }; } return { date, minute: hour * 60 }; };
+export const ASKS: Ask[] = [
+  { id: 'market', who: 'benoit', from: '2026-11-25', to: '2026-12-18', minStage: 'met', ask: 'help out at the Christmas market on Saturday', activity: 'event', next: (d) => nextWd(d, 6, 10), durationMin: 180, why: 'he needs twenty volunteers' },
+  { id: 'smash', who: 'hugo', from: '2026-11-01', to: '2027-03-31', minStage: 'met', ask: 'come to the Smash tournament on Friday', activity: 'event', next: (d) => { const n = nextWd(d, 5, 18); const day = new Date(n.date + 'T12:00:00Z'); const last = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + 1, 0)).getUTCDate(); return day.getUTCDate() > last - 7 ? n : null; }, durationMin: 180, why: 'he likes a full bracket' },
+  { id: 'project', who: 'priya', from: '2026-11-23', to: '2026-12-09', minStage: 'acquaintance', ask: 'meet at the library to finish the project', activity: 'project', next: (d) => { const n = nextWd(d, new Date(d + 'T12:00:00Z').getUTCDay() >= 5 ? 1 : new Date(d + 'T12:00:00Z').getUTCDay() + 1, 16); return n; }, durationMin: 120, why: 'the deadline is the 11th and Olivier won\'t' }
+];
+
 export interface Rel { stage: Stage; seen: number; talks: number; hours: number; liking: number; theirs: number; close: number; met: string | null; how: string | null; since: string | null; last: string | null; heard: string[]; hoursAtFriend?: number }
 export interface Lived { mood: number; stress: number; memories: Array<{ at: string; what: string }> }
 export interface PopulationState { v: 1; rel: Record<string, Rel>; lives: Record<string, Lived>; lastDay: string | null; arrived?: Record<string, string>; signSince?: string | null }

@@ -64,7 +64,7 @@ export class Minds {
   }
 
   /** a new day: they form intentions from their own goals and situation, forget some, let stale ones go */
-  day(date: string, now: Date, ctx: { chars: Record<CharacterId, CharacterState>; felixShortNights: number; showDate: string | null }): Array<{ id: CharacterId; intent: CharIntent; change: 'formed' | 'forgot' | 'dropped' }> {
+  day(date: string, now: Date, ctx: { chars: Record<CharacterId, CharacterState>; felixShortNights: number; showDate: string | null; felixRoomMess?: number }): Array<{ id: CharacterId; intent: CharIntent; change: 'formed' | 'forgot' | 'dropped' }> {
     if (this.s.lastDay === date) return []; this.s.lastDay = date; const out: Array<{ id: CharacterId; intent: CharIntent; change: 'formed' | 'forgot' | 'dropped' }> = [];
     for (const id of CHARACTER_IDS) {
       const m = this.s.minds[id]; const def = CHARACTERS.find((x) => x.id === id)!; const p = def.personality; const c = ctx.chars[id];
@@ -85,6 +85,7 @@ export class Minds {
         const news = c.memories.filter((x) => x.own && !x.toldFelix && now.getTime() - Date.parse(x.at) < 36 * 3600e3 && now.getTime() >= Date.parse(x.at)).pop();
         if (news && !m.intents.some((x) => x.kind === 'share' && x.ref === news.ref) && d('share') < 0.4 + p.openness * 0.3) add({ kind: 'share', about: news.what, aboutFr: news.what, valence: news.valence, ref: news.ref, channel: 'text' });
       }
+      if (id === 'mom' && (ctx.felixRoomMess || 0) >= 0.75 && !pending('bring_up', 'the state of his room') && d('room') < 0.5) add({ kind: 'bring_up', about: 'the state of his room', aboutFr: 'l\'état de sa chambre', channel: 'in person' }); // (beta 9: she notices, past a point)
       if (id === 'mom' && ctx.felixShortNights >= 2 && !pending('bring_up', 'how little he\'s been sleeping') && d('sleep') < 0.6) add({ kind: 'bring_up', about: 'how little he\'s been sleeping', aboutFr: 'le peu qu\'il dort ces temps-ci', channel: 'in person' });
       if (id === 'dad' && !pending('bring_up', 'the DEP in electricity') && d('dep') < 0.12) add({ kind: 'bring_up', about: 'the DEP in electricity', aboutFr: 'le DEP en électricité', channel: 'in person' });
       if (id === 'chloe' && !pending('bring_up', 'help with her laptop') && d('laptop') < 0.08) add({ kind: 'bring_up', about: 'help with her laptop', aboutFr: 'de l\'aide avec son portable', channel: 'in person' });

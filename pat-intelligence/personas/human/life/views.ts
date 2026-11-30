@@ -26,7 +26,7 @@ export function lifeView(life: Life, view: string, day?: string): Any {
     const lines = W.store.all('line').map((l) => ({ id: l.id, name: l.name, stations: l.props.stations, mode: l.props.mode || 'metro' }));
     const people = CHARACTERS.map((c) => { const w = c.where(now); return { id: c.id, name: c.name, doing: w.doing, place: w.place }; });
     const known = life.pop.view(now).filter((p) => ['acquaintance', 'friend'].includes(String(p.stage))); for (const p of known) { const w = life.pop.where(String(p.id), now); if (!w.asleep && !w.place.endsWith('home')) people.push({ id: String(p.id), name: String(p.name || p.knownAs), doing: w.doing, place: w.place }); } // (§4: the people he knows well enough, where they are)
-    return { map: { places, stations, lines, felix: { place: 'place:' + life.state.place, travelling: life.state.travelUntil && Date.parse(life.state.travelUntil) > now.getTime() ? life.state.travelTo : null }, people } };
+    return { map: { places, stations, lines, felix: { place: 'place:' + life.state.place, travelling: life.state.travelUntil && Date.parse(life.state.travelUntil) > now.getTime() ? life.state.travelTo : null, coord: ((): [number, number] | null => { const st = life.state; if (!st.travelUntil || !st.travelStart || !st.travelFrom || Date.parse(st.travelUntil) <= now.getTime()) return null; const a = W.get('place:' + st.travelFrom)?.props.coord as [number, number] | undefined, b = W.get('place:' + st.place)?.props.coord as [number, number] | undefined; if (!a || !b) return null; const f = Math.max(0, Math.min(1, (now.getTime() - Date.parse(st.travelStart)) / (Date.parse(st.travelUntil) - Date.parse(st.travelStart)))); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; })() /* (beta 10: where he is on the way, roughly: along the straight line) */ }, people } };
   }
   if (view === 'world') {
     const seen = life.db.noticedWorld();
@@ -66,7 +66,7 @@ export function lifeView(life: Life, view: string, day?: string): Any {
   if (view === 'health') {
     const BODY = /too tired for it|wiped out|needs a coffee|exhausted|feels sick|class or work in the morning/; // (Phase 2: what his body changed in what he chose)
     const changed = life.db.actions(200).filter((x) => x.options.some((o) => o.id === x.chosen && o.why.some((w) => BODY.test(w))) || x.options.some((o) => o.why.some((w) => /too tired for it/.test(w)))).slice(0, 10).map((x) => ({ at: x.at, chosen: x.chosen, why: [...new Set(x.options.flatMap((o) => o.why.filter((w) => BODY.test(w)).map((w) => (o.id === x.chosen ? '' : o.id + ': ') + w)))].slice(0, 3) }));
-    return { health: { ...life.body.view(now), skills: life.skills.view(), sleep: life.physio.view(now), felt: life.intero.s.felt, truth: life.bodyNow(now), mind: life.mods(now), changed } };
+    return { health: { ...life.body.view(now), skills: life.skills.view(), sleep: life.physio.view(now), home: life.house.view(), outside: { ...(life.world.conditions() as unknown as Record<string, unknown>), wx: undefined, forecast: life.world.forecast(now) }, felt: life.intero.s.felt, truth: life.bodyNow(now), mind: life.mods(now), changed } };
   }
   if (view === 'computer') return { computer: life.computer.view() };
   if (view === 'creator') {

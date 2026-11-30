@@ -27,8 +27,8 @@ export interface Change {
   kind: ChangeKind; entity: string; at: string;
   /** create: the whole thing; update: the properties that change (null removes one) */
   type?: string; name?: string; props?: Record<string, unknown>;
-  /** move: where to, and how long the trip takes (minutes) */
-  to?: string; minutes?: number;
+  /** move: where to, and how long the trip takes (minutes); `by: 'car'` (an Uber) can beat the walking and transit route */
+  to?: string; minutes?: number; by?: 'car';
   cause: string; source: string;
   /** the same key twice = the same change: applied once (a restart or a replay adds nothing) */
   key?: string;
@@ -179,7 +179,7 @@ export class WorldDb {
     if (c.to === from) return ['already there'];
     const arr = cur.props.arrives ? Date.parse(String(cur.props.arrives)) : 0; if (arr && Date.parse(c.at) < arr) R.push('still on the way (arrives ' + cur.props.arrives + ')');
     if (typeof c.minutes !== 'number' || c.minutes < 0) R.push('a move needs its trip time');
-    else if (this.routeMinutes) { const need = this.routeMinutes(from, c.to, new Date(c.at)); if (need === null) R.push('no route from ' + from + ' to ' + c.to); else if (c.minutes < need * 0.8 - 1) R.push('too fast: ' + c.minutes + ' min where the route takes ' + need); }
+    else if (this.routeMinutes) { const need = this.routeMinutes(from, c.to, new Date(c.at)); if (need === null) R.push('no route from ' + from + ' to ' + c.to); else if (c.minutes < need * (c.by === 'car' ? 0.15 : 0.8) - 1) R.push('too fast: ' + c.minutes + ' min where the route takes ' + need); }
     return R;
   }
 }

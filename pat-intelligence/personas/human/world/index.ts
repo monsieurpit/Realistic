@@ -8,6 +8,7 @@
 import { log } from '../../../config.ts';
 import type { Weather } from '../tools/everyday.ts';
 import { WorldDb, type Applied, type Entity, type HistoryRow } from './store.ts';
+import { WeatherModel, type WeatherState } from './weather.ts';
 import { ALL_SEEDS, ACTIVITY_PRICE, SEED_PATCHES, SEED_VERSION, type Hours } from './verdun.ts';
 import { RouteGraph, routeWords, type Route } from './routes.ts';
 import { openAt, worldNow } from './time.ts';
@@ -68,8 +69,8 @@ export class World {
   routeWords(r: Route): string { return routeWords(r, (id) => this.name(id)); }
 
   /** Félix's move, validated (from where he is, at least the route's time) */
-  move(person: string, to: string, at: Date, minutes: number, cause: string): Applied {
-    return this.store.apply({ kind: 'move', entity: person, to, minutes, at: at.toISOString(), cause, source: 'life' }, at);
+  move(person: string, to: string, at: Date, minutes: number, cause: string, by?: 'car'): Applied {
+    return this.store.apply({ kind: 'move', entity: person, to, minutes, at: at.toISOString(), cause, source: 'life', by }, at);
   }
   /** where the world has him (LIFE's state is synced to it at start-up if they disagree) */
   locationOf(person: string): string | null { const e = this.store.get(person); return e ? String(e.props.location || '') || null : null; }
@@ -80,6 +81,8 @@ export class World {
   }
 
   /** the recorded environment (what tick() last wrote) */
+  /** (beta 9) tomorrow's forecast, as he'd read it */
+  forecast(at: Date): ReturnType<WeatherModel['forecast']> { const c = this.conditions() as Conditions & { wx?: WeatherState }; return new WeatherModel(c.wx || null).forecast(at); }
   conditions(): Conditions { return (this.store.get('condition:montreal')?.props || {}) as unknown as Conditions; }
   /** what something costs now, from the world's prices (fallback: the number LIFE had) */
   price(id: string, fallback = 0): number { const e = this.store.get(id); return e && typeof e.props.amount === 'number' ? (e.props.amount as number) : fallback; }
@@ -92,8 +95,18 @@ export class World {
       const last = this.store.lastAt(entity); if (last && iso < last) return; // (a tick for a moment already past: nothing to record)
       const r = this.store.apply({ kind: 'update', entity, props, at: iso, cause, source: 'world:environment', key }, at); if (r.ok && !r.duplicate) out.push({ entity, cause });
     };
-    const prev = this.conditions(); const c = conditionsAt(at, w, prev); const why = changedEnough(prev, c);
-    if (why) apply('condition:montreal', { ...c, weather: c.weather }, why, 'env:' + iso.slice(0, 16));
+    const prev = this.conditions() as Conditions & { wx?: WeatherState | null; snowCm?: number; ice?: boolean; storm?: boolean; rinkFrozen?: boolean };
+    // (beta 9: the world's own weather; a live reading drives it when there is one: world/weather.ts)
+    const model = new WeatherModel(prev.wx || null); const n = model.now(at, w ? { tempC: w.tempC, feelsC: w.feelsC, code: w.code, now: w.now } : null);
+    const ww = { place: 'Montréal', now: n.now, tempC: n.tempC, feelsC: n.feelsC, code: n.code, tomorrow: '', date: L.date } as Weather;
+    const c = { ...conditionsAt(at, ww, prev), groundSnow: n.depthCm >= 1, snowCm: Math.round(n.depthCm), ice: n.ice, storm: n.storm, rinkFrozen: n.rinkFrozen };
+    let why = changedEnough(prev, c);
+    if (!why && Math.floor((prev.snowCm || 0) / 5) !== Math.floor(c.snowCm / 5)) why = c.snowCm > (prev.snowCm || 0) ? c.snowCm + ' cm of snow on the ground' : 'the snow is down to ' + c.snowCm + ' cm';
+    if (!why && !!prev.ice !== c.ice) why = c.ice ? 'ice on the sidewalks (' + (model.s.iceCause || 'a freeze') + ')' : 'the sidewalks are clear of ice';
+    if (!why && !!prev.storm !== c.storm) why = c.storm ? 'a snowstorm' : 'the storm is over';
+    if (!why && !!prev.rinkFrozen !== c.rinkFrozen) why = c.rinkFrozen ? 'cold enough for the outdoor rinks' : 'the outdoor rinks are soft';
+    const newDay = !prev.wx || prev.wx.lastDate !== model.s.lastDate;
+    if (why || newDay) apply('condition:montreal', { ...c, weather: c.weather, wx: model.s }, why || 'a new day\'s weather: ' + n.now, 'env:' + iso.slice(0, 16));
     const trees = this.store.get('feature:park_trees'); const leaves = leavesOf(L.date);
     if (trees && trees.props.leaves !== leaves) apply('feature:park_trees', { leaves }, 'the season: the leaves are ' + leaves, 'leaves:' + L.date);
     const river = this.store.get('feature:st_lawrence'); const ice = iceOf(c, String(river?.props.ice || 'none'));

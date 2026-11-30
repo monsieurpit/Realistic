@@ -163,7 +163,7 @@ test('One Félix: a plan he made in a conversation steers his life, a chat lands
   assert.equal(planActivity('coding Biscuit Bot tonight'), 'code'); assert.equal(planActivity('call my grandma'), null);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'felix-one-'));
   const store = new MemoryStore(dir);
-  const life = new Life(dir, { feelings: new FeelingsStore(dir), store, chat: () => { throw new Error('no model'); }, weather: () => null });
+  const life = new Life(dir, { feelings: new FeelingsStore(dir), store, chat: () => { throw new Error('no model'); }, weather: () => ({ place: 'Montréal', now: 'clear', tempC: 3, feelsC: 0, code: 1, tomorrow: '', date: '2026-11-25' }) }); // (a dry afternoon: since beta 9 the world has its own weather, and he doesn't walk by the river in the rain)
   // Wednesday Nov 25: he told someone he'd go for a walk by the river at 4 pm
   store.add({ id: newId('m'), kind: 'plan', summary: 'I\'m going for a walk by the river after school', when: { start: '2026-11-25T21:00:00.000Z', precision: 'time' }, recordedAt: '2026-11-25T14:00:00.000Z', source: 'self', people: [], places: [], tags: [], importance: 0.5, feelings: {}, valence: 0, vividness: 0.7, links: [], status: 'active', scope: 'self', confidence: 1, recalls: 0 });
   assert.deepEqual(life.plans(new Date('2026-11-25T15:00:00Z')).map((p) => [p.activity, p.date, p.minute]), [['park_walk', '2026-11-25', 16 * 60]]);

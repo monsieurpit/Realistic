@@ -31,7 +31,7 @@ export function sunTimes(date: string): { sunrise: number; sunset: number } {
 }
 
 const SNOW = (code: number): boolean => (code >= 71 && code <= 77) || code === 85 || code === 86;
-export interface Conditions { season: Season; dark: boolean; sunrise: number; sunset: number; weather: { code: number; tempC: number; feelsC: number; now: string } | null; groundSnow: boolean }
+export interface Conditions { season: Season; dark: boolean; sunrise: number; sunset: number; weather: { code: number; tempC: number; feelsC: number; now: string } | null; groundSnow: boolean; /** (beta 9, world/weather.ts) */ snowCm?: number; ice?: boolean; storm?: boolean; rinkFrozen?: boolean }
 
 /** what the environment is at this moment, from the last recorded state (snow stays on the ground until it's warm) */
 export function conditionsAt(at: Date, w: Weather | null, prev: Partial<Conditions>): Conditions {
