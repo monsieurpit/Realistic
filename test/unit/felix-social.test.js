@@ -68,7 +68,7 @@ test('commitments: made, kept in their window or broken after it, with consequen
     life.commitments.add({ id: 'task:t-gaby', kind: 'promise', text: 'Library with Amira, Tuesday at 10 pm', to: 'person:amira', activity: 'read', date: '2026-11-24', minute: 22 * 60, source: 'experiment', createdAt: t.toISOString() }, t);
     life.commitments.add({ id: 'task:t-call', kind: 'promise', text: 'Call Grand-maman Lise', to: null, activity: null, date: '2026-11-24', minute: 19 * 60, source: 'experiment', createdAt: t.toISOString() }, t);
     const trust = life.npcs.chars.s.amira.trust;
-    await life.run(new Date('2026-11-25T06:00:00Z'), false);
+    await life.run(new Date('2026-11-25T13:00:00Z'), false); // (to the next morning: since beta 7 a plan with someone has a 90-minute late window, so a 10 pm one is settled at his next moment awake)
     const lib = life.commitments.get('task:t-gaby'); assert.equal(lib.status, 'broken', 'the library closes at 8: he couldn\'t, and didn\'t'); assert.ok(lib.history.length >= 2);
     assert.ok(life.npcs.chars.s.amira.trust < trust, 'Amira trusts him a little less');
     assert.ok(store.view(null).some((m) => m.tags.includes('broken') && /Amira was counting on me/.test(m.summary)), 'he remembers it');

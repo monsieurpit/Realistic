@@ -95,7 +95,7 @@ They were written before the first run, from the direction of the human evidence
 | Monday sleepiness | 0.26 | 0.43 | P1 sleepier ✓ |
 | Attention lapse risk through the day | 0.017 | 0.056 | P2 higher risk ✓ (rested ≈ 0 ✓) |
 | Compensation | — | a 1.3 h nap after class | P3 a nap, a coffee or an earlier night ✓ |
-| Effortful choices | park walk, workout, project | workout, project (no walk) | P5 fewer ✓ |
+| Effortful choices | park walk, workout, project | workout, project (no walk) | P5 fewer ✓ (beta 6) · **tied 3 vs 3 since beta 7**: after his nap he did the workout and the project in the evening; P5 is now reported, not asserted |
 | Monday sleep | 8.05 h | 6.7 h night + 1.3 h nap = 8.0 h | P4 (revised) ✓ |
 
 ### What the first run showed

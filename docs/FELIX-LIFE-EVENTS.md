@@ -208,3 +208,20 @@ Beta 5 removed the scripted random incidents, which left his days too gentle. Th
 - A plan's pull starts 15 minutes before its time, not 75: "Rocket League at 8" no longer starts at 6:51.
 - Experiment K counts Félix's *attempts* to be with Jay (including when Jay says no). It used to count only the times they ended up together, which mixed in Jay's own decisions. After a broken promise: 18 attempts vs 11.
 - The simulation no longer depends on the real date: finished homework and his "lived" record were pruned against the real clock, and runs across midnight came out differently.
+
+## 9. Beta 7: fixes that the expanded world exposed
+
+Adding places, people and activities changed his days enough to surface older flaws. These fixes are all in `life/engine.ts` and `social/commitments.ts`.
+
+- **Charged every 15 minutes:** an activity's price was charged again at every check-in, since the 15-minute pace (beta 1). He now pays once.
+- **Plans were marked done by text:** "Play Rocket League tonight" was marked done by its wording, so every later invitation worded the same way lost its pull and couldn't be kept. It's now keyed by date and plan.
+- **A same-day plan was "done" at any hour:** playing at 3:35 pm fulfilled an 8 pm plan. Only playing around its time counts now.
+- **Late is now its own outcome:** for a plan with a person, past the 45-minute grace he's late, not gone. Showing up within the next 90 minutes is "kept, late" (a small dent in trust); after that it's broken.
+- **Jay's answer and Jay's own plans agree:**
+  - If Jay was about to invite Félix for that tonight, he says yes.
+  - If he says no for tonight, he drops his own invite for tonight.
+  - Before, he could say "too tired tonight" and then invite Félix to play that night.
+- **Cold start:** a fresh life that begins asleep at night starts with mid-night sleep pressure, not a rested one, so it doesn't "wake up rested" at 5 am.
+- **Experiment K's promise moved from 8 pm to 6:30 pm.** With lateness as its own outcome, the 6-to-9 shift no longer broke an 8 pm promise: he'd show up at 9:15, late. At 6:30 the shift really makes it impossible.
+  - Result: Jay's trust is 1.0 when kept vs 0.72 when broken, and Jay said yes 72 vs 65 times out of 74.
+  - Félix sought Jay out 14 vs 7 times after breaking it.

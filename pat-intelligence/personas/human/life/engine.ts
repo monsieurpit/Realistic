@@ -48,6 +48,7 @@ import { Physiology, CAFFEINE, LOWER, type PhysioState } from './physiology.ts';
 import { Interoception, type Channel, type InteroState } from './interoception.ts';
 import { modulators, type Modulators } from './modulators.ts';
 import { atCounter, atHome, during, late, onTheWay, talkOrFight, type Hassle } from './hassles.ts';
+import { Population, PEOPLE_DEFS, STAGES, type PopulationState } from '../social/population.ts';
 import { unknownWords } from '../language/spell.ts';
 import { mainLanguage } from '../language/detect.ts';
 import { quebecize } from '../language/quebec/index.ts';
@@ -57,7 +58,7 @@ import { unresolved, consolidate, IDLE_EVERY_MIN } from '../cognition/autonomy.t
 import { NAMES, Npcs, charactersFromNpcs, type NpcsState, type NpcId, type NpcMessage } from './npcs.ts';
 import { Characters, CHARACTER_IDS, type CharacterId, type CharacterState } from '../social/characters.ts';
 import type { HistoryRow } from '../world/store.ts';
-import { Commitments, GRACE_MIN, type Commitment, type CommitmentsState } from '../social/commitments.ts';
+import { Commitments, GRACE_MIN, LATE_MIN, isMeetup, type Commitment, type CommitmentsState } from '../social/commitments.ts';
 import { Readings, truthOf, type ReadingsState } from '../social/readings.ts';
 import { Dreamer, type DreamingState } from '../dreams/index.ts';
 import { Questions, type QuestionsState } from '../cognition/questions.ts';
@@ -72,7 +73,7 @@ import { lifeView } from './views.ts';
 import { Body, ILLNESSES, type BodyState } from './body.ts';
 import { Skills, type SkillsState } from './skills.ts';
 import { Computer, type ComputerState } from '../computer/index.ts';
-import { applyEvent, endEvents, rulesProposals, type Proposal } from '../world/events.ts';
+import { applyEvent, calendarProposals, endEvents, rulesProposals, type Proposal } from '../world/events.ts';
 import { mayRun, propose, type PersonaState } from '../world/persona.ts';
 import { attentionFor, could, notices, type Observer, type Stimulus } from '../perception/perceive.ts';
 import { arriving, changeStimulus, initialKnown, passing, visibleState, type Known } from '../perception/observe.ts';
@@ -106,6 +107,7 @@ export interface LifeState {
   recent?: string[];
   /** (§6) the deed going on now (life/deeds.ts) */ deed?: string | null;
   /** (hassles) his charger stayed home; the last day the home hassles were lived; the last phone bill */ noCharger?: boolean; homeDay?: string; billMonth?: string; /** Jay said no: not again until then */ jayNoUntil?: string;
+  /** (§4) the friend he's with now (see_friend, board_games); a friend said no: not again until then */ withFriend?: string | null; friendNoUntil?: string; /** (beta 7) his last haircut; this illness's pharmacy run and clinic visit */ lastHaircut?: string; medsFor?: string; clinicFor?: string; medsUntil?: string;
   /** on his way somewhere: until when, and where to */
   travelUntil?: string; travelTo?: string;
   /** (Félix plan 4.4) what he knows of the world: the state he last saw of each thing (the world can differ) */
@@ -167,6 +169,8 @@ export class Life {
   readonly tom: Tom;
   /** (§6) what he actually does, step by step: wanted, decided, attempted, then completed / failed / interrupted / abandoned (life/deeds.ts) */
   readonly deeds: Deeds;
+  /** (§4) the people around him: who works where he goes, his classmates, the neighbours; met as he lives (social/population.ts) */
+  readonly pop: Population;
   /** (8.3) his skills, growing with practice */
   readonly skills: Skills;
   /** (Félix plan, batch 9) his computer: files, projects, notes, a small web (computer/) */
@@ -200,9 +204,11 @@ export class Life {
       lastScene: null, lastSceneAt: null, updatedAt: now.toISOString(), lived: {}
     };
     if (!this.db.objects().length) for (const o of START_OBJECTS) this.db.putObject(o);
+    if (!this.s.goals.some((g) => g.id === 'gifts')) this.s.goals.push({ id: 'gifts', text: 'Christmas gifts for his mom, his dad and Chloé', due: '2026-12-24', progress: 0, by: ['gift_shopping'] }); // (4.6.0 beta 7: December)
+    if (!this.s.lastHaircut) this.s.lastHaircut = new Date(Date.parse(this.s.updatedAt) - (8 + Math.floor(dice('haircut-seed') * 20)) * 864e5).toISOString();
     // (the world existed before the scenes LIFE may still catch up on: authored from an hour before the last one)
     const since = new Date(Math.min(now.getTime(), (this.s.lastSceneAt ? Date.parse(this.s.lastSceneAt) : now.getTime()) - 3600e3));
-    this.commitments = new Commitments(this.db.get<CommitmentsState | null>('commitments', null)); this.readings = new Readings(this.db.get<ReadingsState | null>('readings', null)); this.worldPersona = this.db.get<PersonaState | null>('worldPersona', null) || { calls: [] }; this.questions = new Questions(this.db.get<QuestionsState | null>('questions', null)); this.narrative = this.db.get<NarrativeState | null>('narrative', null) || { v: 1, chapters: [] }; this.strategies = new Strategies(this.db.get<StrategiesState | null>('strategies', null)); this.body = new Body(this.db.get<BodyState | null>('body', null)); this.physio = new Physiology(this.db.get<PhysioState | null>('physio', null)); this.intero = new Interoception(this.db.get<InteroState | null>('intero', null)); this.welfare = new Welfare(this.db.get<WelfareState | null>('welfare', null)); this.ego = new Ego(this.db.get<EgoState | null>('ego', null)); this.intents = { s: this.db.get<IntentionsState | null>('intentions', null) || { v: 1, items: [] } }; this.minds = new Minds(this.db.get<MindsState | null>('minds', null)); this.tom = new Tom(this.db.get<TomState | null>('tom', null)); this.recoverIntents(); this.skills = new Skills(this.db.get<SkillsState | null>('skills', null)); this.computer = new Computer(dir, this.db.get<ComputerState | null>('computer', null)); this.counterfactuals = this.db.get<LifeCF | null>('counterfactuals', null) || { v: 1, items: [], queue: [] }; this.dreamer = new Dreamer(this.db, this.db.get<DreamingState | null>('dreaming', null)); this.dreamer.mood = () => { const e = this.deps.feelings.state.emotions; return { anxiety: round(e.anxiety), fear: round(e.fear), sadness: round(e.sadness), happiness: round(e.happiness), fatigue: round(e.fatigue) }; };
+    this.commitments = new Commitments(this.db.get<CommitmentsState | null>('commitments', null)); this.readings = new Readings(this.db.get<ReadingsState | null>('readings', null)); this.worldPersona = this.db.get<PersonaState | null>('worldPersona', null) || { calls: [] }; this.questions = new Questions(this.db.get<QuestionsState | null>('questions', null)); this.narrative = this.db.get<NarrativeState | null>('narrative', null) || { v: 1, chapters: [] }; this.strategies = new Strategies(this.db.get<StrategiesState | null>('strategies', null)); this.body = new Body(this.db.get<BodyState | null>('body', null)); this.physio = new Physiology(this.db.get<PhysioState | null>('physio', null)); this.intero = new Interoception(this.db.get<InteroState | null>('intero', null)); this.welfare = new Welfare(this.db.get<WelfareState | null>('welfare', null)); this.ego = new Ego(this.db.get<EgoState | null>('ego', null)); this.intents = { s: this.db.get<IntentionsState | null>('intentions', null) || { v: 1, items: [] } }; this.minds = new Minds(this.db.get<MindsState | null>('minds', null)); this.tom = new Tom(this.db.get<TomState | null>('tom', null)); this.pop = new Population(this.db.get<PopulationState | null>('population', null)); this.recoverIntents(); this.skills = new Skills(this.db.get<SkillsState | null>('skills', null)); this.computer = new Computer(dir, this.db.get<ComputerState | null>('computer', null)); this.counterfactuals = this.db.get<LifeCF | null>('counterfactuals', null) || { v: 1, items: [], queue: [] }; this.dreamer = new Dreamer(this.db, this.db.get<DreamingState | null>('dreaming', null)); this.dreamer.mood = () => { const e = this.deps.feelings.state.emotions; return { anxiety: round(e.anxiety), fear: round(e.fear), sadness: round(e.sadness), happiness: round(e.happiness), fatigue: round(e.fatigue) }; };
     this.world = new World(dir, since); this.world.syncLocation('person:felix', 'place:' + this.s.place, since);
     this.mind = new Mind(this.db.get<MindState | null>('mind', null));
     this.mind.skillFactor = (id) => (id === 'project' ? 0.7 + this.skills.level('programming') * 0.6 : id === 'study' ? 0.75 + this.skills.level('studying') * 0.5 : 1) * (id === 'project' || id === 'study' ? this.mods(new Date(this.s.updatedAt)).learning : 1); // (8.3: a better programmer gets more done per session)
@@ -213,10 +219,10 @@ export class Life {
     if (!this.mind.s.lastDay && local(now).h >= 5) { this.mind.newDay(local(now).date, now, this.deps.store); this.db.set('mind', this.mind.s); } // (a new mind: today's already started)
   }
   get state(): LifeState { return this.s; }
-  private save(): void { this.db.set('state', this.s); this.db.set('mind', this.mind.s); this.db.set('core', this.core.s); this.db.set('self', this.self.s); this.db.set('predict', this.predictor.s); this.db.set('npcs', this.npcs.s); this.db.set('characters', this.npcs.chars.s); this.db.set('commitments', this.commitments.s); this.db.set('readings', this.readings.s); this.db.set('dreaming', this.dreamer.s); this.db.set('worldPersona', this.worldPersona); this.db.set('questions', this.questions.s); this.db.set('narrative', this.narrative); this.db.set('strategies', this.strategies.s); this.db.set('body', this.body.s); this.db.set('physio', this.physio.s); this.db.set('intero', this.intero.s); this.db.set('skills', this.skills.s); this.db.set('computer', this.computer.s); this.db.set('counterfactuals', this.counterfactuals); this.db.set('welfare', this.welfare.s); this.db.set('ego', this.ego.s); this.db.set('intentions', this.intents.s); this.db.set('minds', this.minds.s); this.db.set('tom', this.tom.s); }
+  private save(): void { this.db.set('state', this.s); this.db.set('mind', this.mind.s); this.db.set('core', this.core.s); this.db.set('self', this.self.s); this.db.set('predict', this.predictor.s); this.db.set('npcs', this.npcs.s); this.db.set('characters', this.npcs.chars.s); this.db.set('commitments', this.commitments.s); this.db.set('readings', this.readings.s); this.db.set('dreaming', this.dreamer.s); this.db.set('worldPersona', this.worldPersona); this.db.set('questions', this.questions.s); this.db.set('narrative', this.narrative); this.db.set('strategies', this.strategies.s); this.db.set('body', this.body.s); this.db.set('physio', this.physio.s); this.db.set('intero', this.intero.s); this.db.set('skills', this.skills.s); this.db.set('computer', this.computer.s); this.db.set('counterfactuals', this.counterfactuals); this.db.set('welfare', this.welfare.s); this.db.set('ego', this.ego.s); this.db.set('intentions', this.intents.s); this.db.set('minds', this.minds.s); this.db.set('tom', this.tom.s); this.db.set('population', this.pop.s); }
   saveMind(): void { this.db.set('mind', this.mind.s); }
   /** (5.4) commitments and readings, saved now (a conversation or outreach changed them) */
-  saveSocial(): void { this.db.set('tom', this.tom.s); this.db.set('ego', this.ego.s); this.db.set('intentions', this.intents.s); this.db.set('minds', this.minds.s); this.db.set('welfare', this.welfare.s); this.db.set('commitments', this.commitments.s); this.db.set('readings', this.readings.s); this.db.set('characters', this.npcs.chars.s); this.db.set('dreaming', this.dreamer.s); }
+  saveSocial(): void { this.db.set('population', this.pop.s); this.db.set('tom', this.tom.s); this.db.set('ego', this.ego.s); this.db.set('intentions', this.intents.s); this.db.set('minds', this.minds.s); this.db.set('welfare', this.welfare.s); this.db.set('commitments', this.commitments.s); this.db.set('readings', this.readings.s); this.db.set('characters', this.npcs.chars.s); this.db.set('dreaming', this.dreamer.s); }
   /* ---------- (track G) the ego: self-relevant events, through the welfare policy, into his feelings and plans ---------- */
   /** what an ego result does: its feelings (limited by the welfare policy) land on him, and a repair plan nudges his next choices */
   egoApply(r: EgoResult | null, at: Date): EgoResult | null {
@@ -403,6 +409,7 @@ export class Life {
   private witness(id: string, kind: Witnessed, at: Date, what: string): void { if (!(CHARACTER_IDS as string[]).includes(id)) return; const read = this.minds.witness(id as CharacterId, kind, at, this.npcs.chars.s[id as CharacterId], what); if (kind === 'broke' || kind === 'declined' || kind === 'ignored') transition({ at: at.toISOString(), subsystem: 'npc', entity: 'person:' + id, change: 'reads-felix', cause: what.slice(0, 100) + ' → ' + read }); }
   /** their day: intentions formed, forgotten or dropped; evenings they spend with each other, without him */
   private mindsDay(sc: Scene, ev: (k: string, t: string, d?: Record<string, unknown>) => number): void {
+    for (const x of this.pop.day(local(sc.start).date, sc.start)) transition({ at: sc.start.toISOString(), subsystem: 'npc', entity: 'person:' + x.id, change: 'life', cause: x.what }); // (§4: their lives go on, whether he's there or not)
     const L = local(sc.start); const show = ACTIVITIES.find((a) => a.id === 'noemie_show'); let showDate: string | null = null;
     for (let d = 0; d <= 7 && show && show.when; d++) { const dt = local(new Date(sc.start.getTime() + d * 864e5)).date; if (show.when(0, 20 * 60, dt)) { showDate = dt; break; } }
     const short = this.body.s.days.slice(-3).filter((x) => x.sleep !== null && x.sleep < 6.5).length;
@@ -480,7 +487,7 @@ export class Life {
     // (8.1) his body's own course; being sick or worn out costs energy
     { const w = this.deps.weather(); this.body.pass(to, { activity: this.s.activity, outside: !!a && a.tags.includes('outside'), tempC: w ? w.tempC : null, anxiety: this.deps.feelings.state.emotions.anxiety, asleep: !!a && a.id === 'sleep' });
       // (Phase 2: sleep pressure and his body clock; he's asleep only once the pressure lets him, not when he lies down)
-      const inBed = !!a && (a.id === 'sleep' || a.id === 'nap'); if (!this.physio.s.lastAt && a && a.id === 'sleep') this.physio.fallAsleep(new Date(from));
+      const inBed = !!a && (a.id === 'sleep' || a.id === 'nap'); if (!this.physio.s.lastAt) { this.physio.s.S = a && a.id === 'sleep' ? 0.5 : 0.35; if (a && a.id === 'sleep') this.physio.fallAsleep(new Date(from)); } // (a fresh start: asleep at night means mid-night pressure, not a rested 0.3)
       this.physio.pass(to, inBed, !!a && a.id === 'nap');
       n.energy = this.energyOf(to, this.physio.sleepiness(to)); }
     this.s.needs = n; this.s.updatedAt = to.toISOString();
@@ -521,7 +528,7 @@ export class Life {
     return this.commitments.open().some((c) => c.kind === 'obligation' && c.date === L.date && c.minute !== null && c.minute <= 10 * 60 + 30);
   }
   /** (Phase 2) his physical energy: alertness from the two-process model, less exertion and being sick */
-  private energyOf(at: Date, sleepiness: number): number { return round(clamp(1 - sleepiness * 0.9 - this.body.s.exertion * 0.25 - this.body.severity(at) * 0.35)); }
+  private energyOf(at: Date, sleepiness: number): number { const meds = this.s.medsUntil && Date.parse(this.s.medsUntil) > at.getTime() ? 0.7 : 1; return round(clamp(1 - sleepiness * 0.9 - this.body.s.exertion * 0.25 - this.body.severity(at) * 0.35 * meds)); } // (cold medicine takes the edge off: it doesn't cure)
   /** (views) his body's true signals now */
   bodyNow(at: Date): Record<Channel, number> { return this.bodyTruth(at); }
   /** (§60) his body's true signals, for interoception */
@@ -627,7 +634,7 @@ export class Life {
       const early = !owed && a.id === this.s.activity && a.tags.includes('obligation') && !!a.when && !a.when(wd, min, L.date) && [5, 10, 15, 20].some((dm) => a.when!(new Date(now.getTime() + dm * 60000).getDay() === now.getDay() ? wd : (wd + 1) % 7, (min + dm) % 1440, L.date)); // (beta 5: there a little early for his shift or class: he waits for it, he doesn't leave)
       if (owed) sc0 += 3; else if (early) sc0 += 3; else if (a.when && !a.when(wd, min, L.date)) continue;
       // where: here if possible, else the nearest open place
-      const where = a.places.includes('anywhere') ? [here.id] : a.places;
+      const where = a.places.includes('anywhere') ? [here.id] : a.id === 'event' ? a.places.filter((id) => this.world.store.all('event').some((e) => e.props.status === 'active' && e.props.kind === 'community' && e.props.place === 'place:' + id && Date.parse(String(e.props.startsAt)) <= now.getTime() + 30 * 60000 && Date.parse(String(e.props.endsAt || 0)) > now.getTime() + 30 * 60000)) : a.places; // (an event: where something is actually on)
       const best = where.map((id) => place(id)).filter((p): p is NonNullable<typeof p> => !!p)
         .map((p) => ({ p, t: p.id === here.id ? 0 : this.minutes(here.id, p.id, now) })).filter(({ p, t }) => t <= 60 && (this.openAt(p.id, new Date(now.getTime() + t * 60000), wd, (min + t) % 1440) || (a.id === 'shift' && this.openAt(p.id, new Date(now.getTime() + (t + 30) * 60000), wd, (min + t + 30) % 1440)))) /* (open when he gets there; for his shift, opening within half an hour: staff go in first) */
         .sort((x, y) => (x.p.id === here.id ? -1 : y.p.id === here.id ? 1 : x.t - y.t))[0];
@@ -675,15 +682,26 @@ export class Life {
       if (a.with && this.commitments.owes('person:' + a.with, now).length) { sc += 0.8; why.push('he owes ' + a.with + ' one'); } // (5.8: he let them down lately: he wants to make it up)
       if (a.with === 'jay') { const pj = this.predictor.expect('social:jay-free:' + wd, 0.8); sc += (pj - 0.8) * 1.5; } // (what he's learned about when Jay's free)
       // his goals: deadlines get closer
-      for (const g of this.s.goals) if (g.by && g.by.includes(a.id) && g.due) { const days = (Date.parse(g.due + 'T23:00:00Z') - now.getTime()) / 864e5; const u = clamp((14 - days) / 14) * 0.9 * (1 - g.progress); if (u > 0.05) { sc += u; why.push(g.id === 'project' ? 'the project deadline' : 'finals'); } }
+      for (const g of this.s.goals) if (g.by && g.by.includes(a.id) && g.due) { const days = (Date.parse(g.due + 'T23:00:00Z') - now.getTime()) / 864e5; const u = clamp((14 - days) / 14) * (g.id === 'gifts' ? 2.4 : 0.9) * (1 - g.progress); if (u > 0.05) { sc += u; why.push(g.id === 'project' ? 'the project deadline' : g.id === 'finals' ? 'finals' : g.id === 'gifts' ? 'Christmas is coming, no gifts yet' : g.text.slice(0, 40)); } /* (gifts for his family by the 24th: a deadline other people are counting on) */ }
       // his personality: what he loves
       if (has('screen')) sc += love('pc') * 0.15; if (a.id === 'rocket_league') sc += love('games') * 0.3; if (a.id === 'code') sc += love('code') * 0.25; if (a.id === 'poutine') sc += love('food') * 0.2;
-      for (const pl of plans) if (pl.activity === a.id && pl.date === L.date && !this.s.lived['plan:' + pl.text] && (pl.minute == null || (pl.minute - min <= 15 && min - pl.minute <= 75))) { sc += pl.minute == null ? 1.2 : 2.6; why.push('he said he would'); } /* (a plan at 8 starts around 8, not at 6:45; it can run late) */
+      for (const pl of plans) if (pl.activity === a.id && pl.date === L.date && !this.s.lived['plan:' + pl.date + ':' + pl.text] && (pl.minute == null || (pl.minute - min <= 15 && min - pl.minute <= 75))) { sc += pl.minute == null ? 1.2 : 2.6; why.push('he said he would'); } /* (a plan at 8 starts around 8, not at 6:45; it can run late) */
       const mp = this.mind.pull(a.id, now, { boredom: e.boredom, fatigue: Math.max(e.fatigue, 1 - n.energy), anxiety: e.anxiety, sessions: this.predictor.expect('task:sessions', 1.5) }); sc += mp.score; if (mp.why) why.push(mp.why);
       const pb = this.core.planBias(a.id, now); if (pb) { sc += pb; if (pb > 0.15) why.push('on his mind'); }
       if (this.clockMode() === 'events' && a.id === this.s.activity && a.id !== 'sleep' && this.s.expectedEnd && Date.parse(this.s.expectedEnd) > now.getTime() + 5 * 60000) { sc += 1.2; why.push('in the middle of it'); } /* (beta 21: stronger now that he checks in every 15 minutes) */ // (E2: a person finishes what they started, unless something matters more)
       for (const it of this.intents.s.items) if (it.status === 'pending' && it.enteredAt && it.target && this.channelFor(it, now).activity === a.id && this.canReach(it, now)) { const r = this.intentReadiness(it, now); if (r >= 0.6) { sc += r >= 1 ? 3 : 0.8 * r; why.push('been meaning to ' + it.goal.replace(/\byour\b/gi, 'his').slice(0, 60)); } } // (intentions: the moment he picks, or the one that can't wait)
       if (this.deps.ego !== false) { const ap = this.ego.approach(a.id, now); sc += ap.score; if (ap.why) why.push(ap.why); } // (track G: approach, self-protection, persistence)
+      { // (4.6.0 beta 7: the expanded world; each one only when there's a reason for it)
+        const sick = this.body.severity(now); const ill = this.body.s.illness;
+        if (a.id === 'pharmacy_run') { if (sick < 0.2 || !ill || this.s.medsFor === ill.since) continue; sc += 1 + sick * 2; why.push('feels sick, out of cold medicine'); }
+        if (a.id === 'walk_in') { if (!ill || (sick < 0.5 && ill.kind !== 'ankle') || this.s.clinicFor === ill.since) continue; sc += 1.5 + sick * 2; why.push(ill.kind === 'ankle' ? 'his ankle' : 'really sick'); }
+        if (a.id === 'haircut') { const days = this.s.lastHaircut ? (now.getTime() - Date.parse(this.s.lastHaircut)) / 864e5 : 30; if (days < 24) continue; sc += Math.min(1.2, (days - 24) / 8); why.push('needs a haircut'); }
+        if (a.id === 'gift_shopping') { const g = this.s.goals.find((x) => x.id === 'gifts'); if (!g || g.progress >= 0.99) continue; }
+        if (a.id === 'event') { const evx = this.world.store.all('event').find((e) => e.props.status === 'active' && e.props.kind === 'community' && e.props.place === 'place:' + best.p.id && Date.parse(String(e.props.startsAt)) <= now.getTime() + 30 * 60000 && Date.parse(String(e.props.endsAt || 0)) > now.getTime() + 30 * 60000); if (!evx) continue; sc += 0.6 + e.curiosity * 0.4; why.push(String(evx.props.what).slice(0, 50)); }
+        if (a.with === 'friend') { if (this.s.friendNoUntil && Date.parse(this.s.friendNoUntil) > now.getTime() && this.s.activity !== a.id) continue; const f = this.s.activity === a.id && this.s.withFriend ? { id: this.s.withFriend, name: this.s.withFriend, score: 0.6 } : this.pop.toSee(now); if (!f) continue; sc += f.score * 1.2 + e.loneliness * 0.5; why.push('see ' + f.name); }
+        if (a.id === 'late_shawarma' && ['pints', 'hang_jay', 'noemie_show', 'board_games'].includes(this.s.activity)) { sc += 0.8; why.push('after a night out'); }
+        if (a.id === 'dog_park') sc += 0.15; // (Biscuit likes the other dogs, a little)
+      }
       if (soonDuty && best.t > 0 && !has('obligation') && best.p.id !== soonDuty.place) { sc -= 3; why.push('class or work soon'); } // (he doesn't head off somewhere right before he has to be somewhere: he'd be late)
       if (a.cost) sc -= cost / 40;
       // (Phase 4) what he expects: how long the trip takes, how good it'll feel (his learned models, not the world's numbers)
@@ -752,6 +770,7 @@ export class Life {
     const a = activity(this.s.activity); if (a) this.work(a, new Date(this.s.lastSceneAt), h, sceneAt(new Date(this.s.lastSceneAt)).key, ev);
     if (a && a.id !== 'sleep') { // (hassles in the stretch he just lived: their chance grows with its length)
       const at = new Date(this.s.lastSceneAt); const L0 = local(at); const tasks = this.mind.pending(at).filter((x) => x.activity === 'study'); const g = this.s.goals.find((x) => x.id === 'project');
+      this.meetPeople(a, at, h, ev); // (§4: the people where he spent it)
       for (const x of during({ key: sceneAt(at).key + ':' + a.id, activity: a.id, hours: h, wd: new Date(L0.date + 'T12:00:00Z').getUTCDay(), hour: L0.h, sleepy: this.physio.sleepiness(at), repair: this.skills.level('pc_repair'), studying: this.skills.level('studying'), prepared: tasks.length ? tasks.reduce((n, x) => n + x.progress, 0) / tasks.length : 0.6, deadlineDays: g && g.due ? Math.round((Date.parse(g.due + 'T23:00:00Z') - at.getTime()) / 864e5) : null, noCharger: !!this.s.noCharger, jayStress: this.npcs.chars.s.jay.stress })) this.hassle(new Date(at.getTime() + h * 1800e3), sceneAt(at).key, x, ev);
     }
   }
@@ -908,7 +927,10 @@ export class Life {
     }
     // (Phase 6) plans with Jay need Jay: he decides for himself (and Félix learns when Jay tends to be free)
     if (chosen.act.with === 'jay' && this.s.activity !== chosen.act.id) {
-      const ans = this.npcs.jayAnswers(sc.start); transition({ at: sc.start.toISOString(), subsystem: 'npc', entity: 'person:jay', change: 'decision', to: { yes: ans.yes }, cause: ans.why }); const wd = new Date(local(sc.start).date + 'T12:00:00Z').getUTCDay();
+      const Lj = local(sc.start); const jayPlans = this.minds.s.minds.jay.intents.filter((x) => x.status === 'pending' && x.kind === 'invite' && x.activity === chosen.act.id && x.date === Lj.date);
+      const ans0 = this.npcs.jayAnswers(sc.start); const ans = jayPlans.length && !ans0.yes && !/can't, he's/.test(ans0.why) ? { yes: true, why: 'Jay was about to ask him anyway', whyFr: 'Jay allait lui demander de toute façon' } : ans0; // (Jay's answer and Jay's own plans for tonight agree)
+      if (!ans.yes) for (const x of this.minds.s.minds.jay.intents) if (x.status === 'pending' && x.kind === 'invite' && x.date === Lj.date) x.status = 'dropped'; // (he said no for tonight: he won't turn around and invite him for tonight)
+      transition({ at: sc.start.toISOString(), subsystem: 'npc', entity: 'person:jay', change: 'decision', to: { yes: ans.yes }, cause: ans.why }); const wd = new Date(local(sc.start).date + 'T12:00:00Z').getUTCDay();
       this.predictor.resolve('social:jay-free:' + wd, ans.yes ? 1 : 0, sc.start, undefined, 0.8); this.egoAccept('jay', ans.yes ? 0.3 : -0.2, sc.start); // (track G: the sociometer)
       if (ans.yes && chosen.act.id === 'rocket_league') this.egoCompare('Jay', 'gaming', OTHERS.jay.rocket_league ?? 0.72, this.npcs.chars.s.jay.closeness, sc.start);
       if (!ans.yes) {
@@ -921,6 +943,13 @@ export class Life {
         if (alt) { note = 'Jay said no (' + ans.why + '): ' + alt.act.id; chosen = alt; }
       } else { this.npcs.together('jay', sc.start, chosen.act.id); this.witness('jay', 'together', sc.start, chosen.act.id); this.tellAbout(['jay'], sc.start); this.hearFrom(['jay'], sc.start, ev); for (const rd of this.readings.open('jay')) this.reveal(rd.id, sc.start, ev); }
     }
+    // (§4) with a friend from the people he's met: he texts them, they decide from their own state
+    if (chosen.act.with === 'friend' && this.s.activity !== chosen.act.id) {
+      const f = this.pop.toSee(sc.start); const ans = f ? this.pop.answer(f.id, sc.start) : null;
+      if (f && ans && ans.yes) { this.s.withFriend = f.id; this.s.friendNoUntil = new Date(sc.start.getTime() + 20 * 3600e3).toISOString(); /* (one hangout an evening: not another invite right after) */ ev('social', 'Texted ' + f.name + ' to ' + (chosen.act.id === 'board_games' ? 'play board games at Café Bloc' : 'grab a coffee') + ': ' + ans.why, { person: f.id, yes: true }); }
+      else { if (f && ans) ev('social', 'Texted ' + f.name + ' to hang out: ' + ans.why, { person: f.id, yes: false }); this.s.friendNoUntil = new Date(sc.start.getTime() + 12 * 3600e3).toISOString(); const alt = opts.find((o) => o.act.with !== 'friend' && o.act.id !== 'sleep'); if (alt) { note = 'friend couldn\'t: ' + alt.act.id; chosen = alt; } }
+    }
+    if (chosen.act.with !== 'friend' && this.s.activity !== chosen.act.id) this.s.withFriend = null;
     this.db.action({ at: sc.start.toISOString(), scene: sc.key, options: [...top, ...(top.includes(chosen) ? [] : [chosen])].map((o) => ({ id: o.act.id, score: o.score, why: o.why.slice(0, 4), travel: o.travel })), chosen: chosen.act.id, by, thought, valid: !note.startsWith('refused') && !note.startsWith('the model gave'), note });
     const done = this.execute(sc, chosen, thought, ev);
     await this.composeTexts(sc, useModel, ev); // (roadmap §5: his words for the texts he just sent)
@@ -963,6 +992,34 @@ export class Life {
     if (x.money) this.s.money = round(this.s.money + x.money);
     if (x.relation && (CHARACTER_IDS as string[]).includes(x.relation.id)) { const C = this.npcs.chars.s[x.relation.id as CharacterId]; if (x.relation.trust) C.trust = round(clamp(C.trust + x.relation.trust)); if (x.relation.closeness) C.closeness = round(clamp(C.closeness + x.relation.closeness)); }
     if (x.effect === 'no-charger') this.s.noCharger = true;
+  }
+  /** (§4) the people where he spent a stretch: faces he notices, people he talks to (what kind of moment it is decides
+   *  how likely: they serve him, they're in his class, they work with him, a friend introduces them, an event), the news
+   *  they tell him, and how far he knows them. Only what happened: no one appears because the code wants them to */
+  private meetPeople(a: Activity, at: Date, hours: number, ev: (k: string, t: string, d?: Record<string, unknown>) => number): void {
+    const here = 'place:' + this.s.place; const mid = new Date(at.getTime() + hours * 1800e3); const minutes = hours * 60;
+    const ids = this.pop.presentAt(here, mid); if (here === 'place:home' && a.id !== 'sleep' && !this.s.lived['stairs:' + local(at).date] && dice('thibodeau:' + local(at).date) < 0.25) { this.s.lived['stairs:' + local(at).date] = at.toISOString(); ids.push('thibodeau'); } // (once in a while, on a given day) // (the duplex: the downstairs neighbour, on the stairs now and then)
+    if (!ids.length) return;
+    const em = this.deps.feelings.state.emotions; const open = clamp(0.5 + em.loneliness * 0.3 + em.confidence * 0.25 - em.anxiety * 0.25 - this.physio.sleepiness(at) * 0.3);
+    const him = { open, likes: INTERESTS.map((i) => i.id), mood: clamp(0.5 + valenceOf(em) * 0.5) }; const placeName = (this.world.get(here)?.name || this.s.place).replace(/ \(.*\)$/, '');
+    const buys = !!a.cost || ['pharmacy_run', 'walk_in', 'haircut', 'coffee', 'cafe_coffee', 'poutine', 'dep_run', 'eat_out', 'late_shawarma', 'bakery', 'gift_shopping'].includes(a.id);
+    for (const id of ids) {
+      const d = PEOPLE_DEFS.find((x) => x.id === id)!; const w = this.pop.where(id, mid); const classmate = /classmate/i.test(d.role);
+      const viaFriend = (d.links || []).some((l) => l.to === a.with || (l.to === 'jay' && ['hang_jay', 'pints'].includes(a.id)) || (l.to === 'noemie' && a.id === 'noemie_show') || (l.to === 'kevin' && this.s.withFriend === 'kevin'));
+      const ctx = this.s.withFriend === id && a.with === 'friend' ? 'hangout' : (a.id === 'classes' || a.id === 'lunch_break') && classmate ? 'class' : a.id === 'shift' && id === 'karim' ? 'cowork' : viaFriend ? 'friend-intro' : a.id === 'event' ? 'event' : (a.id === 'dog_park' || a.id === 'walk_biscuit') && /dog park/.test(w.doing) ? 'dogs' : w.busy && buys ? 'serve' : 'regular'; // (working and he isn't their customer, or just there too: a regular's chance of a word, now and then)
+      const visit = 'enc:' + id + ':' + this.s.since + ':' + this.s.place; if (this.s.lived[visit]) { this.pop.accrue(id, minutes, ctx); continue; } this.s.lived[visit] = at.toISOString(); // (one first moment per visit; the rest of the visit is time together)
+      const r0 = this.pop.s.rel[id].stage; const o = this.pop.encounter(id, mid, minutes, ctx, him, sceneAt(at).key + ':' + id, placeName); const name = d.name.replace(/ ".*"/, ''); const r = this.pop.s.rel[id];
+      if (o.first === 'met' && STAGES.indexOf(r0) < 2) {
+        const text = (ctx === 'friend-intro' ? 'Met ' + name + ' (' + ((d.links || []).find((l) => ['jay', 'noemie', 'amira', 'kevin'].includes(l.to))?.how || 'a friend of a friend') + ')' : 'Met ' + name + ', ' + d.knownAs.replace(/^the /, 'the ')) + ' — ' + (r.liking >= 0.5 ? 'easy to talk to' : 'a bit awkward');
+        ev('social', text, { person: id, stage: 'met', how: r.how }); this.seen.push(this.core.percept({ at: mid, kind: 'social', topic: 'friends', text, provenance: 'observed', confidence: 1, strength: 0.4, valence: r.liking >= 0.5 ? 0.3 : 0, people: [id] }));
+        this.remember(mid, 'daily', text, [id], 0.35, r.liking >= 0.5 ? { happiness: 0.03, curiosity: 0.03 } : { embarrassment: 0.02 }, ['people', 'met']);
+      } else if (o.stage === 'acquaintance' || o.stage === 'friend') {
+        const text = o.stage === 'friend' ? name + ' feels like a real friend now' : 'Getting to know ' + name + ' (' + d.role.split(';')[0] + ')';
+        ev('social', text, { person: id, stage: o.stage, hours: r.hours }); this.seen.push(this.core.percept({ at: mid, kind: 'social', topic: 'friends', text, provenance: 'inferred', confidence: 0.8, strength: o.stage === 'friend' ? 0.5 : 0.3, valence: 0.4, people: [id] }));
+        this.remember(mid, 'daily', text, [id], o.stage === 'friend' ? 0.5 : 0.3, { happiness: 0.04, affection: 0.03 }, ['people', o.stage]);
+      } else if (o.first === 'familiar') this.db.event({ at: mid.toISOString(), scene: sceneAt(at).key, kind: 'notice', place: this.s.place, activity: a.id, text: 'Starting to recognize ' + d.knownAs, data: { person: id, stage: 'familiar' } });
+      if (o.heard) { const text = name + ' told me: ' + o.heard.replace(new RegExp('^' + d.name.split(' ')[0].replace(/"/g, '') + ' '), '').replace(/^./, (c) => c.toLowerCase()); const xid = this.db.experience({ id: newTypedId('experience', mid), at: mid.toISOString(), mode: 'told', channel: 'conversation', text, place: here, ref: null, provenance: 'reported', clarity: 1, data: { from: 'person:' + id } }); ev('social', text, { person: id }); this.remember(mid, 'daily', text, [id], 0.25, {}, ['told', 'their-life'], undefined, xid); }
+    }
   }
   /** how many minutes the class or shift had already been going when he gets there (0 if he's on time) */
   private lateBy(a: Activity, arrive: Date): number {
@@ -1038,7 +1095,14 @@ export class Life {
       if (lat >= 30) { const why = this.physio.s.caffeine >= 40 ? 'the coffee from earlier' : 'he just isn\'t tired yet'; const text = 'Lying in bed, can\'t fall asleep (' + why + ')'; ev('awake', text, { latencyMin: Math.round(lat), caffeineMg: Math.round(this.physio.s.caffeine) }); this.seen.push(this.core.percept({ at: sc.start, kind: 'body', topic: 'body', text: 'Can\'t sleep', textFr: 'Pas capable de dormir', provenance: 'interoceptive', confidence: 0.9, strength: 0.35, valence: -0.2 })); }
     }
     if (!continuing && CAFFEINE[a.id]) this.physio.drink(CAFFEINE[a.id]); // (Phase 2: the caffeine is real: it holds sleepiness off for hours)
-    if (!continuing && ['coffee', 'poutine'].includes(a.id)) { /* (a counter: Tim's, Chez Gaby; not the cafeteria with classmates) */ const L0 = local(sc.start); const x = atCounter({ key: sc.key + ':' + a.id, activity: a.id, hour: L0.h + L0.min / 60, wd: new Date(L0.date + 'T12:00:00Z').getUTCDay() }); if (x) this.hassle(sc.start, sc.key, x, ev); }
+    if (!continuing) { // (4.6.0 beta 7: what the new places do)
+      const ill = this.body.s.illness;
+      if (a.id === 'pharmacy_run' && ill) { this.s.medsFor = ill.since; this.s.medsUntil = new Date(sc.start.getTime() + 3 * 864e5).toISOString(); this.deps.feelings.save(impulse(this.deps.feelings.state, { relief: 0.05, irritation: -0.03 }, { why: 'got cold medicine', now: sc.start })); }
+      if (a.id === 'walk_in' && ill) { this.s.clinicFor = ill.since; const k = ill.kind; const said = k === 'flu' ? 'the flu: rest, fluids, and a note for school' : k === 'ankle' ? 'a sprain, not a fracture: ice it, and no hockey for two weeks' : k === 'stomach' ? 'a stomach bug: it\'ll pass in a day or two' : 'viral: nothing to do but rest'; this.remember(sc.start, 'daily', 'The doctor at the walk-in said it\'s ' + said, ['caron'], 0.35, { relief: 0.08, anxiety: -0.06 }, ['body', 'clinic']); ev('body', 'At the walk-in clinic: ' + said, { illness: k }); }
+      if (a.id === 'haircut') this.s.lastHaircut = sc.start.toISOString();
+      if (a.id === 'gift_shopping') { const g = this.s.goals.find((x) => x.id === 'gifts'); if (g) { g.progress = round(Math.min(1, g.progress + 0.34)); ev('mind', g.progress >= 0.99 ? 'Christmas gifts: done (his mom, his dad, Chloé)' : 'Got a Christmas gift (' + Math.round(g.progress * 3) + ' of 3)', { goal: 'gifts', progress: g.progress }); } }
+    }
+    if (!continuing && ['coffee', 'poutine', 'cafe_coffee', 'bakery', 'eat_out', 'late_shawarma'].includes(a.id)) { /* (a counter: Tim's, Chez Gaby; not the cafeteria with classmates) */ const L0 = local(sc.start); const x = atCounter({ key: sc.key + ':' + a.id, activity: a.id, hour: L0.h + L0.min / 60, wd: new Date(L0.date + 'T12:00:00Z').getUTCDay() }); if (x) this.hassle(sc.start, sc.key, x, ev); }
     { const L0 = local(sc.start); if (to.id === 'home' && a.id !== 'sleep' && L0.h >= 7 && this.s.homeDay !== L0.date) { this.s.homeDay = L0.date; const wc = this.deps.weather(); const ch = this.npcs.chars.where('chloe', sc.start); for (const x of atHome({ key: L0.date, chloeHome: ch.place === 'place:home' && !ch.asleep, chloeMood: this.npcs.chars.s.chloe.mood, biscuitAge: 12, cold: !!wc && wc.tempC !== null && wc.tempC < -10 })) this.hassle(sc.start, sc.key, x, ev); }
       if (L0.d === 1 && this.s.billMonth !== L0.date.slice(0, 7)) { this.s.billMonth = L0.date.slice(0, 7); this.s.money = round(this.s.money - 45); ev('money', 'His phone bill came out: $45 (left: $' + Math.round(this.s.money) + ')', { money: this.s.money }); if (this.s.money < 120) this.hassle(sc.start, sc.key, { id: 'broke', text: 'Phone bill came out and he\'s down to $' + Math.round(this.s.money), textFr: 'Le compte de cell est passé pis il lui reste ' + Math.round(this.s.money) + ' $', why: 'money is tight', feel: { anxiety: 0.1, frustration: 0.04 }, importance: 0.3 }, ev); } }
     // (batch 9) on his computer: a session on his project moves it (skill, focus); on his phone he sometimes reads the web
@@ -1049,7 +1113,7 @@ export class Life {
     if (!continuing && this.s.tally && this.s.tally.activity !== a.id) this.flushTally(sc.start, ev); // (the session that just ended)
     if (!continuing) { transition({ at: sc.start.toISOString(), subsystem: 'life', entity: 'person:felix', change: 'activity', from: { activity: this.s.activity, place: from.id }, to: { activity: a.id, place: to.id }, cause: thought ? 'his choice: ' + thought.slice(0, 120) : undefined, ref: 'event:scene-' + sc.key.replace(/[^0-9]/g, '') }); this.s.activity = a.id; this.s.since = sc.start.toISOString(); }
     this.s.recent = [...(this.s.recent || []), a.id].slice(-6);
-    const cost = a.cost ? this.world.activityPrice(a.id, a.cost) : 0;
+    const cost = a.cost && !continuing ? this.world.activityPrice(a.id, a.cost) : 0; // (paid once, when he starts: since the 15-minute pace it was charged again at every check-in, fixed in 4.6.0 beta 7)
     if (cost) { this.s.money = round(this.s.money - cost); }
     const short = to.name.split(' (')[0]; const named = a.past.toLowerCase().includes(short.split(' ').slice(-1)[0].toLowerCase()) || a.past.toLowerCase().includes(short.split(' ')[0].toLowerCase());
     const text = continuing ? 'Still ' + a.doing.replace(/^(?:in|at|on) /, (m) => m) : a.past + (to.id === 'home' || named ? '' : ' (' + short + ')');
@@ -1074,8 +1138,8 @@ export class Life {
     if (a.id === 'noemie_show' && !continuing) { const her = this.npcs.noemieAfterShow(sc.start); const h = this.mind.showOutcome(sc.start, this.deps.feelings.state.emotions.confidence, her.open); if (h) this.npcs.together('noemie', sc.start, 'her show'); if (h) { this.happen(sc, [h], ev, 0.8, ['noemie']); said.push(h.text); } }
     for (const g of this.s.goals) if (g.by && g.by.includes(a.id)) g.progress = round(Math.min(1, g.progress + 0.03 * this.mind.skillFactor(a.id === 'code' ? 'project' : a.id))); // (8.3: skill speeds his work up)
     // a plan he made in a conversation, kept
-    { const Lk = local(sc.start); const mk = Lk.h * 60 + Lk.min; for (const c of this.commitments.open()) if (!c.durationMin && c.activity === a.id && c.date === Lk.date && (c.minute === null || Math.abs(c.minute - mk) <= GRACE_MIN) && this.together(c, a, sc.start)) { this.commitments.resolve(c.id, 'kept', sc.start, 'did it: ' + a.past.toLowerCase()); if (c.kind === 'plan' || c.kind === 'promise') { this.s.lived['plan:' + c.text] = sc.start.toISOString(); ev('plan', 'Did what I said I would: ' + c.text.replace(/^./, (x) => x.toLowerCase()), { commitment: c.id }); } const who = c.to && c.to.startsWith('person:') ? c.to.slice(7) : null; if (who && (CHARACTER_IDS as string[]).includes(who)) { this.npcs.chars.event(who as CharacterId, sc.start, 'Félix did what he said: ' + c.text, { trust: 0.04, closeness: 0.02, valence: 0.4, ref: c.id }); this.witness(who, 'kept', sc.start, c.text); } if (c.to) this.egoEvent({ kind: 'outcome', domain: 'integrity', valence: 1, magnitude: 0.25, cause: 'effort', text: 'Did what he said he would: ' + c.text, source: who ? { who, closeness: 0.6, credibility: 1 } : undefined, ref: c.id }, sc.start); } } // (5.4; track G)
-    for (const pl of this.plans(sc.start)) if (pl.activity === a.id && pl.date === local(sc.start).date && !this.s.lived['plan:' + pl.text]) { this.s.lived['plan:' + pl.text] = sc.start.toISOString(); ev('plan', 'Did what I said I would: ' + pl.text.replace(/^./, (c) => c.toLowerCase())); }
+    { const Lk = local(sc.start); const mk = Lk.h * 60 + Lk.min; for (const c of this.commitments.open()) if (!c.durationMin && c.activity === a.id && c.date === Lk.date && (c.minute === null || Math.abs(c.minute - mk) <= GRACE_MIN || (isMeetup(c) && mk - c.minute > 0 && mk - c.minute <= GRACE_MIN + LATE_MIN)) && this.together(c, a, sc.start)) { const lateBy = c.minute !== null && mk - c.minute > GRACE_MIN ? mk - c.minute : 0; this.commitments.resolve(c.id, 'kept', sc.start, (lateBy ? 'late (' + lateBy + ' min): ' : 'did it: ') + a.past.toLowerCase()); if (lateBy) { const w0 = c.to && c.to.startsWith('person:') ? c.to.slice(7) : null; if (w0 && (CHARACTER_IDS as string[]).includes(w0)) this.npcs.chars.event(w0 as CharacterId, sc.start, 'Félix showed up ' + lateBy + ' minutes late for: ' + c.text, { trust: -0.02, valence: -0.1, ref: c.id + ':late' }); ev('plan', 'Got there ' + lateBy + ' minutes late: ' + c.text.replace(/^./, (x) => x.toLowerCase()), { commitment: c.id, late: lateBy }); } if (c.kind === 'plan' || c.kind === 'promise') { this.s.lived['plan:' + c.date + ':' + c.text] = sc.start.toISOString(); ev('plan', 'Did what I said I would: ' + c.text.replace(/^./, (x) => x.toLowerCase()), { commitment: c.id }); } const who = c.to && c.to.startsWith('person:') ? c.to.slice(7) : null; if (who && (CHARACTER_IDS as string[]).includes(who)) { this.npcs.chars.event(who as CharacterId, sc.start, 'Félix did what he said: ' + c.text, { trust: 0.04, closeness: 0.02, valence: 0.4, ref: c.id }); this.witness(who, 'kept', sc.start, c.text); } if (c.to) this.egoEvent({ kind: 'outcome', domain: 'integrity', valence: 1, magnitude: 0.25, cause: 'effort', text: 'Did what he said he would: ' + c.text, source: who ? { who, closeness: 0.6, credibility: 1 } : undefined, ref: c.id }, sc.start); } } // (5.4; track G)
+    for (const pl of this.plans(sc.start)) if (pl.activity === a.id && pl.date === local(sc.start).date && !this.s.lived['plan:' + pl.date + ':' + pl.text] && (pl.minute == null || Math.abs(pl.minute - (local(sc.start).h * 60 + local(sc.start).min)) <= GRACE_MIN)) { /* (around its time: playing at 3:35 doesn't do an 8 pm plan) */ this.s.lived['plan:' + pl.date + ':' + pl.text] = sc.start.toISOString(); ev('plan', 'Did what I said I would: ' + pl.text.replace(/^./, (c) => c.toLowerCase())); }
     // the memory: what's worth remembering from it (going out, seeing people, work — not every YouTube video)
     const today = local(sc.start).date; const key = 'mem:' + a.id + ':' + today;
     if (!['sleep', 'youtube', 'scroll', 'eat_home', 'netflix', 'text_friends'].includes(a.id) && !this.s.lived[key]) {
@@ -1454,6 +1518,7 @@ export class Life {
       } else if (!this.s.lived['world-rules:' + L.date] && (mode === 'rules' || !useModel || !mayRun(this.worldPersona, sc.start))) {
         this.s.lived['world-rules:' + L.date] = sc.start.toISOString(); props = rulesProposals(this.world, sc.start);
       }
+      if (!this.s.lived['world-cal:' + L.date]) { this.s.lived['world-cal:' + L.date] = sc.start.toISOString(); for (const p of calendarProposals(this.world, sc.start)) { const r = applyEvent(this.world, p, sc.start, 'world:calendar'); if (r.ok) transition({ at: sc.start.toISOString(), subsystem: 'world', entity: r.id!, change: 'event', cause: 'on the calendar: ' + p.what }); } } // (4.6.0 beta 7: the neighbourhood's calendar, whoever runs the world)
       let accepted = 0;
       for (const p of props) {
         const r = applyEvent(this.world, p, sc.start, source); if (!r.ok) continue; accepted++;

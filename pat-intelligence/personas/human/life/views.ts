@@ -25,6 +25,7 @@ export function lifeView(life: Life, view: string, day?: string): Any {
     const stations = W.store.all('station').map((s) => ({ id: s.id, name: s.name, coord: s.props.coord, lines: s.props.lines }));
     const lines = W.store.all('line').map((l) => ({ id: l.id, name: l.name, stations: l.props.stations }));
     const people = CHARACTERS.map((c) => { const w = c.where(now); return { id: c.id, name: c.name, doing: w.doing, place: w.place }; });
+    const known = life.pop.view(now).filter((p) => ['acquaintance', 'friend'].includes(String(p.stage))); for (const p of known) { const w = life.pop.where(String(p.id), now); if (!w.asleep && !w.place.endsWith('home')) people.push({ id: String(p.id), name: String(p.name || p.knownAs), doing: w.doing, place: w.place }); } // (§4: the people he knows well enough, where they are)
     return { map: { places, stations, lines, felix: { place: 'place:' + life.state.place, travelling: life.state.travelUntil && Date.parse(life.state.travelUntil) > now.getTime() ? life.state.travelTo : null }, people } };
   }
   if (view === 'world') {
@@ -36,7 +37,7 @@ export function lifeView(life: Life, view: string, day?: string): Any {
   }
   if (view === 'people') {
     const C = life.npcs.chars.s;
-    return { people: CHARACTER_IDS.map((id) => { const c = C[id]; const def = CHARACTERS.find((x) => x.id === id)!; return { id, name: def.name, now: def.where(now).doing, goals: def.goals, mood: c.mood, stress: c.stress, closeness: c.closeness, trust: c.trust, lastWithFelix: c.lastWithFelix, knows: Object.entries(c.knows).map(([k, v]) => ({ entity: k, how: v.how, since: v.since })).slice(-12), memoriesOfHim: c.memories.slice(-8).reverse(), mind: (life.minds.view() as Record<string, unknown>)[id] /* (§78.1: what they believe about him, what they mean to do) */, hisModel: (life.tom.view() as Record<string, unknown>)[id] || [] /* (§46.1: what HE thinks they know) */ }; }), commitments: life.commitments.s.items.slice(-20).reverse().map((c) => ({ id: c.id, kind: c.kind, text: c.text, to: c.to && c.to.startsWith('user:') ? 'someone he talks with' : c.to, date: c.date, minute: c.minute, status: c.status, why: c.why })) };
+    return { people: CHARACTER_IDS.map((id) => { const c = C[id]; const def = CHARACTERS.find((x) => x.id === id)!; return { id, name: def.name, now: def.where(now).doing, goals: def.goals, mood: c.mood, stress: c.stress, closeness: c.closeness, trust: c.trust, lastWithFelix: c.lastWithFelix, knows: Object.entries(c.knows).map(([k, v]) => ({ entity: k, how: v.how, since: v.since })).slice(-12), memoriesOfHim: c.memories.slice(-8).reverse(), mind: (life.minds.view() as Record<string, unknown>)[id] /* (§78.1: what they believe about him, what they mean to do) */, hisModel: (life.tom.view() as Record<string, unknown>)[id] || [] /* (§46.1: what HE thinks they know) */ }; }), others: life.pop.view(now) /* (§4: the people he's met, as far as he knows them) */, commitments: life.commitments.s.items.slice(-20).reverse().map((c) => ({ id: c.id, kind: c.kind, text: c.text, to: c.to && c.to.startsWith('user:') ? 'someone he talks with' : c.to, date: c.date, minute: c.minute, status: c.status, why: c.why })) };
   }
   if (view === 'timelines') {
     const d = /^\d{4}-\d{2}-\d{2}$/.test(day || '') ? day! : local(now).date;

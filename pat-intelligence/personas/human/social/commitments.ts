@@ -35,7 +35,8 @@ export interface Commitment {
 export interface CommitmentsState { v: 1; items: Commitment[] }
 
 /** how long after its time a commitment can still be kept (minutes) */
-export const GRACE_MIN = 45; // (beta 21: was 90, for a clock that decided every 45 minutes; at 15-minute moments, an hour late isn't on time)
+export const GRACE_MIN = 45, LATE_MIN = 90; // (4.6.0 beta 7: a plan with someone: past the grace he's late, not gone; it's broken only after another 90 minutes)
+export const isMeetup = (c: { kind: string; to?: string | null; minute: number | null; durationMin?: number }): boolean => (c.kind === 'plan' || c.kind === 'promise') && !!c.to && c.to.startsWith('person:') && c.minute !== null && !c.durationMin; // (beta 21: was 90, for a clock that decided every 45 minutes; at 15-minute moments, an hour late isn't on time)
 
 export class Commitments {
   s: CommitmentsState;
@@ -66,7 +67,7 @@ export class Commitments {
   /** due and not done: the ones whose window passed (for the engine to resolve, with consequences) */
   overdue(now: Date): Commitment[] {
     const L = local(now); const min = L.h * 60 + L.min;
-    return this.open().filter((c) => c.date < L.date || (c.date === L.date && c.minute !== null && min > c.minute + (c.durationMin || GRACE_MIN)));
+    return this.open().filter((c) => c.date < L.date || (c.date === L.date && c.minute !== null && min > c.minute + (c.durationMin || (isMeetup(c as never) ? GRACE_MIN + LATE_MIN : GRACE_MIN))));
   }
   /** recently broken toward someone (what he wants to make up for) */
   owes(to: string, now: Date, days = 7): Commitment[] { return this.s.items.filter((c) => c.to === to && c.status === 'broken' && c.resolvedAt && now.getTime() - Date.parse(c.resolvedAt) < days * 864e5); }

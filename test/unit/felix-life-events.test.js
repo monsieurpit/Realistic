@@ -49,8 +49,9 @@ test('E2: a plan with a time happens at its time when he\'s free; a message reac
     await life.run(new Date('2026-12-07T02:30:00Z'), false); // (9:30 pm)
     const acts = life.db.actions(200).reverse().filter((a) => a.at >= '2026-12-07T00:45:00Z' && a.at <= '2026-12-07T01:30:00Z');
     // (he goes for it at its time; Jay decides for himself whether he's in: if Jay says no, the plan is called off on his side, never "broken" by Félix)
-    const went = acts.find((a) => a.at >= '2026-12-07T00:45:00Z' && a.at <= '2026-12-07T01:15:00Z' && (a.chosen === 'rocket_league' || /^Jay said no/.test(a.note)));
-    assert.ok(went, 'he goes for the plan at its time (±15 min): ' + acts.map((a) => mtl(a.at) + ' ' + a.chosen).join(', '));
+    const acts2 = life.db.actions(300).reverse().filter((a) => a.at >= '2026-12-07T00:15:00Z' && a.at <= '2026-12-07T01:15:00Z'); /* (around its time: the plan's own grace, GRACE_MIN = 45, so starting at 7:25 with Jay for an 8 pm plan counts) */
+    const went = acts2.find((a) => a.chosen === 'rocket_league' || /^Jay said no/.test(a.note));
+    assert.ok(went, 'he goes for the plan around its time (within its 45-minute grace): ' + acts.map((a) => mtl(a.at) + ' ' + a.chosen).join(', '));
     const st = life.commitments.get('task:test-plan').status; assert.strictEqual(st, went.chosen === 'rocket_league' ? 'kept' : 'cancelled', 'kept if Jay was in, called off if he wasn\'t (' + st + ')');
     assert.ok(acts.filter((a) => /^Jay said no/.test(a.note)).length <= 1, 'after a no, he doesn\'t ask again every 15 minutes');
     // a message while he's free: a decision point right away

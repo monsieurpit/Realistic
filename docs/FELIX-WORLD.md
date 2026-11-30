@@ -212,3 +212,86 @@ the world reaches his memory except what LIFE already did before (his trips and 
 - the hand-off;
 - four weeks of the world on its own with LIFE: consistent, every closure reopened, news only through people, the
   perception boundary intact.
+
+## 11. The expanded world (roadmap §1, PatOS 4.6.0 beta 7)
+
+`world/montreal.ts`, seed version 5, applied to existing worlds as recorded changes.
+
+### What's in it
+
+- **Places:** 78, up from 18, in 26 categories:
+  - **Services:** police, fire, the hospital, the CLSC, a walk-in clinic, the borough hall, a post counter.
+  - **Daily needs:** pharmacies, groceries, a fruiterie, a dollar store, a hardware store, the SAQ, a thrift store, a used-games store, a barber, a laundromat, banks.
+  - **Food and drink:** two cafés, a bakery, five restaurants (including Kevin's parents' phở place, which his profile mentions), a brasserie.
+  - **Community and faith:** the community centre, the cultural centre, a church, a mosque, an elementary school, a daycare.
+  - **Sport and parks:** the Auditorium, an outdoor rink, a gym, a skatepark, a dog park, parks.
+  - **Homes:** the homes of the people around him.
+  - **Beyond Verdun:** Atwater Market, the Lachine Canal, Alexis Nihon, the Forum (Cineplex), the Bell Centre, Polytechnique, Cégep André-Laurendeau, Carrefour Angrignon, Angrignon Park, a web agency in Griffintown.
+- **New areas:** LaSalle, Griffintown, and the Plateau around Berri-UQAM.
+- **The whole metro lines:**
+  - the green line, 15 stations from Angrignon to Berri-UQAM;
+  - the orange line, 11 stations from Lionel-Groulx to Laurier.
+  - UQAM is now a 32-minute green-line ride, and Noémie's apartment is 42 minutes by green then orange.
+- **Prices** for the new activities.
+
+### How real it is
+
+The `basis` field says it for every place:
+
+- **real** for public landmarks. Coordinates are approximate, up to a few hundred metres for the ones whose address I know only roughly.
+- **real-type** for a kind of place that exists there, with the specific one invented.
+- **fictional** for independent businesses and private homes.
+
+Hours are a plausible model, not a listing.
+
+### Places have roles
+
+Each place has `services` and `staff` roles. Most are used:
+
+- **by an activity** (§12 below);
+- **by someone's week:** where they work, live or are a regular;
+- **by the neighbourhood calendar** (§13).
+
+Twelve are only the city around him: police, fire, the banks, the borough hall, the post counter, the dentist, the laundromat, the mosque, the daycare, the skatepark and the Bell Centre. He passes them, they can close or post signs, and the World Persona can use them. `felix-map.test.js` lists them and fails on any other unused place.
+
+### The map
+
+- Each place gets a ring in its category's colour: food, shops, health, services, community, sport and parks, school and work, homes.
+- Chips show or hide each category. Félix's own place always stays visible.
+
+## 12. New things to do, each with a reason (`life/world.ts`, `life/engine.ts`)
+
+| Activity | When it happens |
+|---|---|
+| Pharmacy run | Only when he's sick (once per illness). Cold medicine takes the edge off the energy cost of being sick; it doesn't cure |
+| Walk-in clinic | Only when he's really sick, or for his ankle. The wait is 2–4 h, then what the doctor said becomes a memory |
+| A latte at Café Rapido; studying or the project at the café | Café Rapido is a study spot; a latte has caffeine |
+| Bakery | Mornings |
+| Eating out (phở, pizza, sushi, weekend brunch) | Hunger, fun and money |
+| A late shawarma | Late at night, more likely after a night out |
+| Skating | December to March, at the outdoor rink or the Auditorium (effortful, so less likely when he's tired) |
+| A movie at the Forum | An evening out |
+| Christmas shopping | His family's gifts by the 24th. The deadline pulls harder as it nears: a deadline other people are counting on |
+| A haircut | Only when it's been 24 days or more |
+| Pints with Jay | Thursday to Sunday nights (Jay decides) |
+| Board games or a coffee with a friend | Someone from the people around him (§13), free right now, who decides for themselves |
+| The dog park with Biscuit | Dog owners talk |
+| A neighbourhood event | Only when one is actually on |
+
+### Bugs fixed along the way
+
+- **He was charged every 15 minutes.** Since the 15-minute pace (4.6.0 beta 1), an activity's price was charged again at every check-in, so the live Félix had been going broke. He now pays once, when he starts. In the trial his money went from below zero by December 1 to between $260 and $550.
+- **Every goal but the project was labelled "finals"** in his reasons. Each goal now shows its own reason.
+- **Events:** an event took the nearest venue instead of the one actually holding the event.
+
+## 13. The neighbourhood calendar (`world/events.ts › communityCalendar`)
+
+A real borough's kind of calendar, on fixed dates and rules, announced two days ahead whoever runs the world (rules or the World Persona):
+
+- the Christmas market at the community centre on December weekends;
+- a free choir concert at the church in mid-December;
+- the monthly Smash tournament at Pixel Échange on the last Friday;
+- pickup hockey at the outdoor rink when it's frozen;
+- free Thursday shows at the cultural centre.
+
+People are at these events by their own weeks (Benoît and Louise at the market, Julie at choir, Olivier at the tournament). Events are one of the ways he meets people.

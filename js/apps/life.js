@@ -36,7 +36,7 @@
 .lf-scene { margin: 12px 0 2px; font-weight: 700; font-size: 12px; opacity: .8; } .lf-scene.night { color: #5e5ce6; }
 .lf-day { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 10px; }`));
       const root = h('div', { class: 'lf' }); win.body.appendChild(root);
-      let tab = 'now', day = null, timer = 0, busy = false, mapView = null; // (the map's framing survives refreshes)
+      let tab = 'now', day = null, timer = 0, busy = false, mapView = null, mapHide = new Set(); // (the map's framing survives refreshes)
       const tabs = h('div', { class: 'lf-tabs', role: 'tablist' });
       const main = h('div', { class: 'lf-main' });
       root.append(h('div', { class: 'lf-head' }, h('div', { class: 'lf-title' }, h('b', {}, 'Félix'), h('small', { class: 'lf-sub' }, L('His life, simulated on PatOS’s computer', 'Sa vie, simulée sur l’ordinateur de PatOS'))), tabs), main);
@@ -129,7 +129,12 @@
           // wheel or the buttons, drag to move; whole metro lines; labels placed so they don't overlap or leave the frame;
           // places out of view shown at the edge with their direction and distance; who's where; a list by distance)
           const m = d.map || {}; const W = 820, H = 460, PAD = 34, NS = 'http://www.w3.org/2000/svg';
-          const places = (m.places || []).filter((p) => Array.isArray(p.coord)), stations = (m.stations || []).filter((p) => Array.isArray(p.coord));
+          // (4.6.0 beta 7: the expanded world, by category; a ring of the category's colour, and chips to show or hide each one)
+          const GROUPS = { food: ['restaurant', 'cafe', 'bakery', 'bar', 'grocery'], shops: ['store', 'mall', 'pharmacy', 'bank', 'business'], health: ['hospital', 'clinic'], services: ['police', 'fire', 'public'], community: ['community', 'culture', 'worship', 'venue', 'cinema'], sport: ['sport', 'park'], school: ['school', 'workplace'], homes: ['home', 'residence'] };
+          const GCOL = { food: '#ff9f0a', shops: '#ffd60a', health: '#ff375f', services: '#64d2ff', community: '#bf5af2', sport: '#30d158', school: '#5e5ce6', homes: '#ac8e68' };
+          const GNAME = { food: L('Food', 'Bouffe'), shops: L('Shops', 'Commerces'), health: L('Health', 'Santé'), services: L('Services', 'Services'), community: L('Community', 'Communauté'), sport: L('Sport & parks', 'Sport et parcs'), school: L('School & work', 'École et travail'), homes: L('Homes', 'Maisons') };
+          const groupOf = (p) => Object.keys(GROUPS).find((g) => GROUPS[g].includes(p.kind)) || 'shops';
+          const places = (m.places || []).filter((p) => Array.isArray(p.coord) && (!mapHide.has(groupOf(p)) || (m.felix && p.id === m.felix.place))), stations = (m.stations || []).filter((p) => Array.isArray(p.coord));
           const all = [...places, ...stations]; if (!all.length) return message(L('No map yet.', 'Pas encore de carte.'));
           const LAT0 = 45.47, KX = 111.32 * Math.cos((LAT0 * Math.PI) / 180), KY = 110.57;
           const km = (c) => [(c[1] + 73.57) * KX, (c[0] - LAT0) * KY];
@@ -166,7 +171,7 @@
           const shown = all.filter((p) => inView(sx(p), sy(p))); const off = places.filter((p) => !inView(sx(p), sy(p)));
           // markers first (so labels keep clear of them), Félix and open places above the rest
           for (const p of shown) { const st = p.id.startsWith('station:'); const r = st ? 4.5 : 6; boxes.push({ x0: sx(p) - r, x1: sx(p) + r, y0: sy(p) - r, y1: sy(p) + r });
-            const c = el('circle', { cx: sx(p), cy: sy(p), r, fill: color(p), stroke: st ? '#30d158' : 'rgba(0,0,0,.35)', 'stroke-width': st ? 2 : 1, style: 'cursor:pointer' }); el('title', {}, nice(p) + (p.sign ? ' — ' + tr(p.sign) : '') + (st ? '' : p.status === 'closed' ? L(' (closed)', ' (fermé)') : p.open ? L(' (open)', ' (ouvert)') : L(' (closed now)', ' (fermé là)')), c); }
+            const c = el('circle', { cx: sx(p), cy: sy(p), r, fill: color(p), stroke: st ? '#30d158' : GCOL[groupOf(p)], 'stroke-width': st ? 2 : 2.5, style: 'cursor:pointer' }); el('title', {}, nice(p) + (p.sign ? ' — ' + tr(p.sign) : '') + (st ? '' : p.status === 'closed' ? L(' (closed)', ' (fermé)') : p.open ? L(' (open)', ' (ouvert)') : L(' (closed now)', ' (fermé là)')), c); }
           if (felixAt && inView(sx(felixAt), sy(felixAt))) { el('circle', { cx: sx(felixAt), cy: sy(felixAt), r: 13, fill: 'rgba(10,132,255,.18)' }); el('circle', { cx: sx(felixAt), cy: sy(felixAt), r: 7, fill: '#0a84ff', stroke: '#fff', 'stroke-width': 2 }); label(sx(felixAt), sy(felixAt), 'Félix', 12, 13, true); }
           // who else is where (initials, next to the place)
           const people = (m.people || []).filter((q) => q.place && byId[q.place] && inView(sx(byId[q.place]), sy(byId[q.place])));
@@ -195,6 +200,7 @@
           main.appendChild(h('div', { class: 'lf-day' }, h('b', {}, L('Félix is at ', 'Félix est à ') + (felixAt ? nice(felixAt) : '…') + (m.felix && m.felix.travelling ? L(' (on his way to ', ' (en route vers ') + m.felix.travelling + ')' : '')),
             btn('Verdun', V.preset === 'verdun', () => { Object.assign(V, fit(verdun), { preset: 'verdun' }); redraw(); }), btn('Montréal', V.preset === 'all', () => { Object.assign(V, fit(all), { preset: 'all' }); redraw(); }),
             btn('+', false, () => zoom(1.4, W / 2, H / 2)), btn('−', false, () => zoom(1 / 1.4, W / 2, H / 2))));
+          main.appendChild(h('div', { class: 'lf-day' }, ...Object.keys(GROUPS).map((g) => h('button', { class: 'btn' + (mapHide.has(g) ? '' : ' on'), style: { borderColor: GCOL[g] }, onclick: () => { if (mapHide.has(g)) mapHide.delete(g); else mapHide.add(g); redraw(); } }, '● ' + GNAME[g] + ' (' + (m.places || []).filter((p) => groupOf(p) === g).length + ')'))));
           main.appendChild(svg);
           main.appendChild(h('p', { class: 'lf-note' }, L('● green: open · grey: closed now · red: closed for a reason · blue: Félix · purple: someone he knows · white: metro. Scroll to zoom, drag to move, click a place below to go there. ', '● vert : ouvert · gris : fermé là · rouge : fermé pour une raison · bleu : Félix · mauve : quelqu’un qu’il connaît · blanc : métro. Défile pour zoomer, glisse pour bouger, clique un lieu en bas pour y aller. ') , note, L('Coordinates approximate.', 'Coordonnées approximatives.')));
           const listed = places.slice().sort((a, b) => (felixAt ? dist(a, felixAt) - dist(b, felixAt) : 0));
@@ -214,6 +220,10 @@
         people(d) {
           main.appendChild(h('div', { class: 'lf-grid' }, ...(d.people || []).map((p) => card(p.name, h('p', { class: 'lf-doing' }, tr(p.now)), bar(L('Mood', 'Humeur'), p.mood, 'e'), bar(L('Stress', 'Stress'), p.stress, 'e'), bar(L('Close to him', 'Proche de lui'), p.closeness, 'g'), bar(L('Trusts him', 'Lui fait confiance'), p.trust, 'g'),
             h('p', { class: 'lf-meta' }, L('Knows ', 'Sait ') + p.knows.length + L(' things about the world (seen or told)', ' affaires du monde (vues ou racontées)')), ...p.memoriesOfHim.slice(0, 3).map((m) => h('p', { class: 'lf-meta' }, '· ' + tr(m.what))), ...(p.mind ? [h('p', { class: 'lf-meta' }, L('Thinks he’s: ', 'Pense qu’il est : ') + L('reliable ', 'fiable ') + Math.round(p.mind.beliefs.reliable * 100) + '% · ' + L('cares ', 'tient à elle/lui ') + Math.round(p.mind.beliefs.cares * 100) + '% · ' + L('around ', 'dispo ') + Math.round(p.mind.beliefs.around * 100) + '%'), ...p.mind.intents.filter((x) => x.status === 'pending').slice(0, 2).map((x) => h('p', { class: 'lf-meta' }, L('Means to: ', 'A l’intention de : ') + tr(x.about))), ...p.mind.readings.slice(0, 1).map((r) => h('p', { class: 'lf-meta' }, L('Read it as: ', 'L’a pris comme : ') + '“' + tr(r.read) + '”'))] : []), ...((p.hisModel || []).length ? [h('p', { class: 'lf-meta' }, L('Félix thinks they know: ', 'Félix pense qu’ils savent : ') + p.hisModel.slice(-3).map((b) => b.entity.replace(/^place:/, '') + ' ' + (b.status === 'closed' ? L('closed', 'fermé') : L('open', 'ouvert')) + ' (' + ({ 'saw-with-me': L('saw it with him', 'vu avec lui'), 'i-told': L('he told them', 'il leur a dit'), 'they-told': L('they told him', 'ils lui ont dit') }[b.how] || b.how) + ')').join(', '))] : [])))));
+          if ((d.others || []).length) { const ST = { familiar: L('a familiar face', 'une face connue'), met: L('met', 'rencontré'), acquaintance: L('an acquaintance', 'une connaissance'), friend: L('a friend', 'un ami') };
+            main.appendChild(h('h3', { class: 'lf-h' }, L('People he\'s met (' + d.others.length + ')', 'Les gens qu’il a rencontrés (' + d.others.length + ')')));
+            main.appendChild(h('div', { class: 'lf-grid' }, ...d.others.map((o) => card(o.name || tr(o.knownAs), h('p', { class: 'lf-doing' }, (ST[o.stage] || o.stage) + (o.how ? ' · ' + tr(o.how) : '')), ...(o.role ? [h('p', { class: 'lf-meta' }, tr(o.role))] : [h('p', { class: 'lf-meta' }, tr(o.knownAs))]), ...(o.history ? [h('p', { class: 'lf-meta' }, tr(o.history))] : []), ...(o.goal ? [h('p', { class: 'lf-meta' }, L('Wants: ', 'Veut : ') + tr(o.goal))] : []), ...(o.now ? [h('p', { class: 'lf-meta' }, L('Now: ', 'Là : ') + tr(o.now))] : []),
+              bar(L('He likes them', 'Il l’aime bien'), o.liking, 'g'), bar(L('Close', 'Proche'), o.close, 'g'), h('p', { class: 'lf-meta' }, L('Seen ', 'Vu ') + o.seen + L(' times · talked ', ' fois · a jasé ') + o.talks + L(' times · ', ' fois · ') + Math.round(o.hours) + L(' h together', ' h ensemble')), ...(o.heard || []).slice(-2).map((x) => h('p', { class: 'lf-meta' }, '· ' + tr(x))))))); }
           if ((d.commitments || []).length) main.appendChild(card(L('His commitments', 'Ses engagements'), ...d.commitments.map((c) => row(c.status + ' · ' + c.kind, tr(c.text) + ' — ' + c.date + (c.why ? ' (' + tr(c.why) + ')' : '')))));
         },
         timelines(d) {

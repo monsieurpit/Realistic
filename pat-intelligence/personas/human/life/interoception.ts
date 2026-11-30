@@ -18,7 +18,7 @@ export interface InteroState { v: 1; felt: Record<Channel, number>; expected: Re
 export interface Signal { channel: Channel; felt: number; surprise: number; text: string; textFr: string; strength: number; valence: number }
 
 /** how absorbed an activity keeps him (1 = he hardly feels his body) */
-const ABSORB: Record<string, number> = { rocket_league: 0.8, code: 0.65, project: 0.55, study: 0.5, netflix: 0.45, youtube: 0.45, scroll: 0.4, classes: 0.35, shift: 0.5, text_friends: 0.35, noemie_show: 0.6, hang_jay: 0.45 };
+const ABSORB: Record<string, number> = { rocket_league: 0.8, code: 0.65, project: 0.55, study: 0.5, netflix: 0.45, youtube: 0.45, scroll: 0.4, classes: 0.35, shift: 0.5, text_friends: 0.35, noemie_show: 0.6, hang_jay: 0.45, movie: 0.7, board_games: 0.5, pints: 0.5, see_friend: 0.4, skate: 0.5, event: 0.4, eat_out: 0.3 };
 const clamp = (n: number): number => (n < 0 ? 0 : n > 1 ? 1 : n);
 const r3 = (n: number): number => Math.round(n * 1000) / 1000;
 const BASE: Record<Channel, number[]> = { sleepy: [0.85, 0.95, 0.4, 0.3, 0.35, 0.4, 0.55, 0.75], hungry: [0.3, 0.2, 0.5, 0.5, 0.5, 0.45, 0.5, 0.35], sore: Array(8).fill(0.05), cold: Array(8).fill(0.1) };

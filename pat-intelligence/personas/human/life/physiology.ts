@@ -21,7 +21,7 @@
 import { local } from '../memory/chronology.ts';
 
 export const TAU_RISE = 18.2, TAU_FALL = 4.2, C_AMP = 0.12, UPPER = 0.62, LOWER = 0.19, PHASE0 = 20, CAF_HALF = 5, INERTIA_MIN = 25, NAP = 0.32, SLEEPY0 = 0.25, SLEEPY_SPAN = 0.4;
-export const CAFFEINE: Record<string, number> = { coffee: 90 }; // (an Iced Capp: roughly; mg)
+export const CAFFEINE: Record<string, number> = { coffee: 90, cafe_coffee: 75, bakery: 80 }; // (an Iced Capp, a latte, a coffee with a chocolatine: roughly; mg)
 const clamp = (n: number, a = 0, b = 1): number => (n < a ? a : n > b ? b : n);
 const r4 = (n: number): number => Math.round(n * 10000) / 10000;
 

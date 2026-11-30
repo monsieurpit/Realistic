@@ -15,7 +15,7 @@ import { local } from '../memory/chronology.ts';
 import type { World } from './index.ts';
 import type { Applied } from './store.ts';
 
-export type EventKind = 'closure' | 'sign' | 'construction' | 'disruption' | 'social' | 'opportunity';
+export type EventKind = 'closure' | 'sign' | 'construction' | 'disruption' | 'social' | 'opportunity' | 'community';
 /** the contract (what any proposer must send) */
 export interface Proposal {
   kind: EventKind;
@@ -62,7 +62,7 @@ export function plausible(p: Proposal, world: World, now: Date): string[] {
   for (const b of p.because || []) if (!world.get(b)) R.push('cause not in the world: ' + b);
   const open = world.store.all('event').filter((e) => e.props.status === 'active' && e.props.place === p.place && p.place && e.props.kind === p.kind);
   if (open.length) R.push('the same thing is already going on at ' + p.place);
-  if (Date.parse(p.startsAt) > now.getTime() + 60000 && p.kind !== 'opportunity' && p.kind !== 'social') R.push('world changes start now (future events are only social plans or opportunities)');
+  if (Date.parse(p.startsAt) > now.getTime() + 60000 && p.kind !== 'opportunity' && p.kind !== 'social' && p.kind !== 'community') R.push('world changes start now (future events are only social plans or opportunities)');
   return R;
 }
 
@@ -116,4 +116,22 @@ export function rulesProposals(world: World, now: Date): Proposal[] {
   ];
   C.forEach(([p, make], i) => { if (p && d('c' + i) < p) { const x = make(); if (!plausible(x, world, now).length) out.push(x); } }); // (the rules know the world: nothing that doesn't fit)
   return out.slice(0, 2); // (most days: nothing, or one thing)
+}
+/** what's on the neighbourhood calendar two days from now (announced: posters, the borough's page), not yet in the world */
+export function calendarProposals(world: World, now: Date): Proposal[] {
+  return communityCalendar(world, new Date(now.getTime() + 2 * 864e5)).filter((x) => !plausible(x, world, now).length && !world.store.all('event').some((e) => e.props.what === x.what && e.props.startsAt === x.startsAt));
+}
+
+/** (4.6.0 beta 7) the neighbourhood's own calendar: what's on, like any borough (the Christmas market, a choir concert,
+ *  a free show, pickup hockey when it's cold, a tournament at the game store). Fixed dates and rules, not dice */
+export function communityCalendar(world: World, at: Date): Proposal[] {
+  const L = local(at); const day = (h: number, m = 0): string => { const base = Date.parse(L.date + 'T12:00:00Z'); const off = local(new Date(base)).h - 12; return new Date(base + ((h - 12 - off) * 60 + m) * 60000).toISOString(); };
+  const wd = new Date(L.date + 'T12:00:00Z').getUTCDay(); const out: Proposal[] = [];
+  const ev = (what: string, place: string, from: number, to: number, cause: string): void => { if (world.get(place)) out.push({ kind: 'community', what, place, startsAt: day(from), endsAt: day(to), cause, visibility: 'public' }); };
+  if (L.m === 12 && L.d <= 21 && (wd === 6 || wd === 0)) ev('The Christmas market at the community centre', 'place:community', 10, 17, 'the community centre\'s December weekends');
+  if (L.m === 12 && L.d >= 10 && L.d <= 16 && wd === 0) ev('A Christmas choir concert at the church (free)', 'place:church', 15, 17, 'the parish choir\'s December concert');
+  if (wd === 5 && L.d > new Date(Date.UTC(L.y, L.m, 0)).getUTCDate() - 7) ev('The monthly Smash tournament at Pixel Échange', 'place:games', 18, 22, 'the last Friday of the month');
+  if ((wd === 4 || wd === 6) && (L.m === 1 || L.m === 2 || (L.m === 12 && L.d >= 15))) ev('Pickup hockey at the outdoor rink', 'place:rink', 19, 22, 'the regulars, when the rink is frozen');
+  if (wd === 4 && L.m !== 7 && L.m !== 8 && dice('culture-show:' + L.date) < 0.5) ev('A free show at the cultural centre', 'place:culture', 19, 21, 'the borough\'s free series');
+  return out;
 }

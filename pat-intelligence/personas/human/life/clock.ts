@@ -27,7 +27,8 @@ export interface Point { at: Date; cause: PointCause; detail?: string }
 export const DURATION: Record<string, [number, number]> = {
   nap: [25, 60], get_ready: [15, 30], lunch_break: [30, 60], workout: [30, 60], noemie_show: [120, 180], breakfast: [15, 30], eat_home: [20, 40],
   family_supper: [40, 75], poutine: [30, 60], coffee: [20, 45], dep_run: [10, 25], study: [40, 110], project: [50, 150], code: [40, 130], rocket_league: [45, 150],
-  youtube: [25, 100], netflix: [45, 120], walk_biscuit: [20, 40], park_walk: [30, 70], read: [25, 80], hang_jay: [90, 240], text_friends: [10, 40], scroll: [10, 45]
+  youtube: [25, 100], netflix: [45, 120], walk_biscuit: [20, 40], park_walk: [30, 70], read: [25, 80], hang_jay: [90, 240], text_friends: [10, 40], scroll: [10, 45],
+  pharmacy_run: [10, 20], walk_in: [120, 240], cafe_coffee: [25, 60], bakery: [10, 25], eat_out: [45, 80], late_shawarma: [20, 40], skate: [45, 100], movie: [120, 160], gift_shopping: [60, 140], haircut: [25, 40], pints: [90, 200], board_games: [100, 200], see_friend: [45, 100], dog_park: [30, 55], event: [60, 140]
 };
 export const MIN_GAP = 15, HEARTBEAT = 15, /* (beta 21: every 15 minutes while he's awake, sooner when something calls for it; was 180) */ THRESHOLD: Needs = { energy: 0.18, hunger: 0.3, social: 0.25, fun: 0.25 };
 

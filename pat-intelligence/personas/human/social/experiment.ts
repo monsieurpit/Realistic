@@ -1,5 +1,5 @@
 /* Experiment K (Félix plan 5.8): do consequences change later behaviour, not just dialogue? Two copies of the same Félix,
-   the same week, the same promise to Jay ("Rocket League with Jay, Thursday at 8"). The only difference: in one he keeps
+   the same week, the same promise to Jay ("Rocket League with Jay, Thursday at 6:30"; 4.6.0 beta 7: it was 8, but once lateness became its own outcome he'd show up at 9:15 after the 6-to-9 shift, late but there, so the manipulation no longer broke anything: at 6:30, the shift makes it impossible). The only difference: in one he keeps
    it, in the other he doesn't (settled through the same consequence path LIFE uses). Then the next 14 days are lived
    by the rules, and measured:
      Jay      his trust in Félix, and how often he says yes when Félix asks (his own decisions, 28 fixed evenings)
@@ -20,7 +20,7 @@ async function branch(keep: boolean): Promise<{ trust: number; chance: number; y
     const runTo = async (iso: string): Promise<void> => { let t = Date.parse(life.state.lastSceneAt || iso); const end = Date.parse(iso); while (t < end) { t = Math.min(end, t + 12 * 3600e3); await life.run(new Date(t), false); } };
     life.state.lastSceneAt = '2026-11-23T05:00:00Z'; life.state.updatedAt = '2026-11-23T05:00:00Z';
     await runTo('2026-11-24T15:00:00Z');
-    const c = life.commitments.add({ id: 'task:exp-k-rl', kind: 'promise', text: 'Rocket League with Jay, Thursday at 8', to: 'person:jay', activity: 'rocket_league', date: '2026-11-26', minute: 20 * 60, source: 'experiment', createdAt: '2026-11-24T15:00:00Z' }, new Date('2026-11-24T15:00:00Z'));
+    const c = life.commitments.add({ id: 'task:exp-k-rl', kind: 'promise', text: 'Rocket League with Jay, Thursday at 6:30', to: 'person:jay', activity: 'rocket_league', date: '2026-11-26', minute: 18 * 60 + 30, source: 'experiment', createdAt: '2026-11-24T15:00:00Z' }, new Date('2026-11-24T15:00:00Z'));
     // the manipulated cause, in one copy only: Tuesday evening Karim asks him to cover a shift Thursday 6–9 pm, and he can't
     // say no to his boss (an obligation). What follows (at work at 8, the promise broken, the consequences) is LIFE's own doing
     if (!keep) life.commitments.add({ id: 'task:exp-k-shift', kind: 'obligation', text: 'Cover a shift for Karim, Thursday 6 to 9', to: 'person:karim', activity: 'shift', date: '2026-11-26', minute: 18 * 60, durationMin: 180, source: 'experiment', createdAt: '2026-11-25T00:00:00Z' }, new Date('2026-11-25T00:00:00Z'));
@@ -42,7 +42,7 @@ export async function experimentK(): Promise<Result> {
   const supports = kept.status === 'kept' && broken.status === 'broken' && broken.trust < kept.trust && broken.chance < kept.chance && broken.yes <= kept.yes && broken.remembers && !kept.remembers && broken.withJay >= kept.withJay;
   return {
     id: 'K', question: 'Do the consequences of keeping or breaking a commitment change what happens later (other people\'s decisions, his own choices), not just what he says?',
-    setup: 'Two copies of the same Félix and the same week. Tuesday he promises Jay Rocket League Thursday at 8. In one copy only, Karim asks him Tuesday evening to cover a shift Thursday 6 to 9 pm (the one manipulation: an obligation that clashes); everything after is LIFE\'s own rules. Then 14 days by the rules; Jay\'s answers asked every evening hour (4 pm to 10 pm) for 14 days in both copies (the same dice).',
+    setup: 'Two copies of the same Félix and the same week. Tuesday he promises Jay Rocket League Thursday at 6:30. In one copy only, Karim asks him Tuesday evening to cover a shift Thursday 6 to 9 pm (the one manipulation: an obligation that clashes); everything after is LIFE\'s own rules. Then 14 days by the rules; Jay\'s answers asked every evening hour (4 pm to 10 pm) for 14 days in both copies (the same dice).',
     data: { kept, broken },
     supports,
     reading: 'Jay\'s trust: ' + kept.trust + ' when Félix kept his word, ' + broken.trust + ' when he didn\'t. Jay said yes ' + kept.yes + '/' + kept.asked + ' vs ' + broken.yes + '/' + broken.asked + ' times he was free (his chance of yes now: ' + kept.chance + ' vs ' + broken.chance + '). Félix chose to be with Jay ' + kept.withJay + ' vs ' + broken.withJay + ' times (of ' + kept.choices + ' / ' + broken.choices + ' choices); ' + (broken.remembers ? 'he remembers letting Jay down' : 'he does NOT remember letting Jay down') + ' (guilt right after: ' + kept.guilt + ' vs ' + broken.guilt + ').',

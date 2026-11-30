@@ -231,3 +231,98 @@ The tests (`felix-tom.test.js`) check it three ways:
 - **The classic false-belief task.** It is checked against what Jay actually believes.
 - **400 random false-belief cases.** The model is compared with a baseline that assumes everyone knows the world's current state. It must beat that baseline, and its only errors must be cases where Jay learned something on his own.
 - **LIFE.** Whenever he thinks he told someone something, they really were told.
+
+## The people around him (roadmap §4, PatOS 4.6.0 beta 7)
+
+`social/population.ts`. There are 41 people, written by hand. These aren't the six main characters (who have their own minds); they're everyone else.
+
+### Who
+
+- **People his profile names, now with lives:** Kevin, Karim, Madame Thibodeau, Priya, Olivier, Maude, Camille, and Kevin's parents.
+- **People who work where he goes:** the baristas at Café Rapido, the pharmacist, the hardware-store owner, the barber, the used-games store owner and clerk, Gaby, the dep owner, the Tim's shift lead, the walk-in doctor, the bartender, the librarian and the evening desk clerk, the community-centre coordinator, the shawarma cook, Biscuit's vet.
+- **His classmates.**
+- **Neighbours and regulars:** the lady with the little dog, the old man with the husky, the night-shift ER nurse, a developer at the Griffintown agency and his partner, a choir volunteer.
+- **Friends of his friends:** Jay's coworker, Noémie's drummer, Amira's photographer friend, Kevin's friend from Poly.
+
+### What each person has
+
+- a name, age and role;
+- a Big Five personality;
+- what they like;
+- a history, a goal, and how he'd describe them before knowing their name;
+- a week: work, school, the places they're regulars at;
+- links to other people;
+- dated events in their lives.
+
+### They live without him
+
+- Where they are follows their week, even when he isn't there.
+- Their moods drift around a baseline set by their personality.
+- Students get stressed during finals.
+- What's coming in their lives happens on its date (Léa sells her first illustration on December 9).
+
+### Stages
+
+| Stage | What it means |
+|---|---|
+| stranger | |
+| familiar | a face he recognizes ("the barista with paint on her hands") |
+| met | they've talked and he knows the name |
+| acquaintance | he knows a bit about their life |
+| friend | they can hang out |
+
+People who are named in his profile start where his history puts them. His classmates have been "met" since August.
+
+### How he meets people
+
+One first moment per visit. How likely they are to talk depends on the kind of moment:
+
+- they serve him;
+- they're in his class;
+- they work with him;
+- a friend introduces them;
+- an event;
+- being a regular at the same place;
+- the dog park.
+
+Their sociability, how open he is right now (loneliness and confidence raise it; anxiety and sleepiness lower it) and their stress all count. Names come after a few conversations, rarely the first.
+
+### Liking and closeness
+
+- **Liking** is a running average of how their conversations go: shared interests, their agreeableness, both moods. It isn't a counter that only climbs.
+- **Closeness** grows with hours together and liking on both sides.
+- **Friendship** needs closeness ≥ 0.4 and liking ≥ 0.55 on both sides.
+- Talking, they tell him their news once he knows them.
+
+### Hanging out
+
+- He texts a friend his age who is free right now (not his boss or the 84-year-old downstairs).
+- They decide from how much they like him, their sociability, their mood and their stress.
+- A no holds him off for 12 hours. A yes means no second invite that evening.
+
+### The People page
+
+It shows what he knows, never more:
+
+- a familiar face has no name;
+- he learns a role when they meet;
+- a history once they're acquaintances;
+- their goals and where they are now once they're friends.
+
+Acquaintances and friends appear on the map.
+
+### Tests (`felix-population.test.js`)
+
+- **Whole people:** every person has an identity, real places and real links.
+- **Their lives go on.**
+- **Meeting takes time:**
+  - a name on the first visit is rare (< 12%);
+  - forty purchases don't make a friend;
+  - less in common means less liking.
+- **Five weeks in LIFE:**
+  - he notices new people where he goes (the evening barista, the shawarma cook, the librarian, the library clerk) and talks with some of them;
+  - names come later;
+  - the people he knew stay known;
+  - he only asks people his age to hang out;
+  - the People page grows.
+- **Hall (2019) comparison:** the hours at which a friendship forms are recorded, to compare with Hall (about 50 h for a casual friend, 90 h for a friend). In five weeks no new friendship formed, so there's nothing to compare yet.

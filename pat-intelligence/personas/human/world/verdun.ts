@@ -15,6 +15,8 @@
    Prices are authored estimates for late 2026 in CAD, not live data. From here on they change only through recorded
    world changes (world/economy.ts), never at the moment someone mentions them. */
 
+import { AREAS_MORE, LINE_PATCHES, PLACES_MORE, PRICES_MORE, STATIONS_MORE, STREETS_MORE } from './montreal.ts';
+
 export type Hours = 'always' | Partial<Record<'0' | '1' | '2' | '3' | '4' | '5' | '6', Array<[number, number]>>>;
 export interface Seed { id: string; type: string; name: string; props: Record<string, unknown> }
 
@@ -100,7 +102,7 @@ export const PRICES: Seed[] = [
 ];
 
 /** what each activity costs, or pays, from the world's prices (LIFE reads them instead of fixed numbers) */
-export const ACTIVITY_PRICE: Record<string, string> = { poutine: 'price:poutine_gaby', coffee: 'price:iced_capp', dep_run: 'price:ketchup_chips', lunch_break: 'price:lunch_dawson', noemie_show: 'price:cover_mile_end', shift: 'price:shop_wage' };
+export const ACTIVITY_PRICE: Record<string, string> = { pharmacy_run: 'price:cold_meds', eat_out: 'price:pho_bowl', late_shawarma: 'price:shawarma', bakery: 'price:chocolatine', cafe_coffee: 'price:latte', movie: 'price:movie', haircut: 'price:haircut', pints: 'price:pints', gift_shopping: 'price:gift', board_games: 'price:board_games', poutine: 'price:poutine_gaby', coffee: 'price:iced_capp', dep_run: 'price:ketchup_chips', lunch_break: 'price:lunch_dawson', noemie_show: 'price:cover_mile_end', shift: 'price:shop_wage' };
 
 /** the world's current condition (weather, season, daylight): one record, updated by world/environment.ts */
 export const CONDITIONS: Seed[] = [
@@ -112,13 +114,14 @@ export const PEOPLE_SEEDS: Seed[] = [
   { id: 'person:felix', type: 'person', name: 'Félix Bergeron-Walsh', props: { location: 'place:home' } }
 ];
 
-export const SEED_VERSION = 3;
+export const SEED_VERSION = 5; // (5: the expanded world, world/montreal.ts, PatOS 4.6.0 beta 7)
 /** (seed v2, Félix plan 4.5) changes to authored entities that already exist on the Mac: applied once, recorded */
 export const SEED_PATCHES: Array<{ id: string; props: Record<string, unknown>; version: number; why: string }> = [
   { id: 'price:shop_wage', props: { posted: false }, version: 4, why: 'his wage isn\'t posted anywhere: he learns of a change when Karim tells him or on his pay' },
-  { id: 'price:gas_regular', props: { at: 'place:gas_station', posted: true }, version: 2, why: 'the gas price is posted on the sign of the station near De l\'Église' }
+  { id: 'price:gas_regular', props: { at: 'place:gas_station', posted: true }, version: 2, why: 'the gas price is posted on the sign of the station near De l\'Église' },
+  ...LINE_PATCHES.map((l) => ({ id: l.id, props: l.props, version: 5, why: 'the whole line, every station (the expanded world)' }))
 ];
-export const ALL_SEEDS: Seed[] = [...AREAS, ...STREETS, ...LINES, ...STATIONS, ...PLACE_SEEDS, ...FEATURES, ...PRICES, ...CONDITIONS, ...PEOPLE_SEEDS];
+export const ALL_SEEDS: Seed[] = [...AREAS, ...AREAS_MORE, ...STREETS, ...STREETS_MORE, ...LINES, ...STATIONS, ...STATIONS_MORE, ...PLACE_SEEDS, ...PLACES_MORE, ...FEATURES, ...PRICES, ...PRICES_MORE, ...CONDITIONS, ...PEOPLE_SEEDS];
 
 /** for life/world.ts: the authored hours of a place (its fallback when the world database isn't open) */
-export function seedHours(placeKey: string): Hours | null { const s = PLACE_SEEDS.find((p) => p.id === 'place:' + placeKey); return s ? (s.props.hours as Hours) : null; }
+export function seedHours(placeKey: string): Hours | null { const s = [...PLACE_SEEDS, ...PLACES_MORE].find((p) => p.id === 'place:' + placeKey); return s ? (s.props.hours as Hours) : null; }
