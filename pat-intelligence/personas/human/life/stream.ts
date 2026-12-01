@@ -22,13 +22,17 @@
 import { dice } from '../cognition/core/dice.ts';
 
 export type Source = 'activity' | 'task' | 'concern' | 'worry' | 'person' | 'plan' | 'memory' | 'body' | 'perception' | 'meta';
-export interface Seed { text: string; source: Source; orientation: 'past' | 'present' | 'future'; valence: number; people?: string[]; salience: number; key: string }
+export interface Seed { text: string; source: Source; orientation: 'past' | 'present' | 'future'; valence: number; people?: string[]; salience: number; key: string; /** (beta 28) what thinking it pulls him toward doing (an activity id) */ act?: string }
 export interface Thought { at: string; onTask: boolean; seed: Seed; caught?: boolean }
 const clamp = (n: number, a = 0, b = 1): number => (n < a ? a : n > b ? b : n);
+const STOP = new Set(['about', 'after', 'again', 'there', 'their', 'these', 'thing', 'things', 'still', 'would', 'could', 'should', 'being', 'where', 'which', 'while', 'what\'s', 'doesn\'t', 'never', 'really', 'today', 'tomorrow', 'with', 'from', 'that', 'this', 'what', 'when', 'into', 'just', 'some', 'they', 'them', 'have', 'been', 'were', 'wondering', 'thinking', 'remembering', 'picturing']);
+/** (beta 28) the content words of a thought, for association by topic */
+export function words(t: string): Set<string> { return new Set(t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !STOP.has(w))); }
+const overlap = (a: Set<string>, t: string): number => { let n = 0; for (const w of words(t)) if (a.has(w)) n++; return n; };
 
 /** how demanding / absorbing an activity is (0–1): demanding tasks leave less room to wander; absorbing ones hold attention */
-export const DEMAND: Record<string, number> = { classes: 0.6, study: 0.75, project: 0.8, code: 0.7, shift: 0.65, rocket_league: 0.7, board_games: 0.6, read: 0.55, movie: 0.5, netflix: 0.35, youtube: 0.25, scroll: 0.2, eat_home: 0.15, breakfast: 0.15, family_supper: 0.4, park_walk: 0.15, walk_biscuit: 0.15, dog_park: 0.15, shower: 0.1, laundry: 0.15, shovel: 0.2, travel: 0.2, get_ready: 0.2 };
-export const ABSORB: Record<string, number> = { date: 0.7, park_walk: 0.2, /* (beta 23: on a date he's absorbed in her) */ rocket_league: 0.6, movie: 0.5, board_games: 0.5, code: 0.4, netflix: 0.3, youtube: 0.2, read: 0.3 };
+export const DEMAND: Record<string, number> = { classes: 0.6, study: 0.75, project: 0.8, code: 0.7, shift: 0.65, rocket_league: 0.7, board_games: 0.6, read: 0.55, movie: 0.5, netflix: 0.35, youtube: 0.25, scroll: 0.2, eat_home: 0.15, breakfast: 0.15, family_supper: 0.4, park_walk: 0.15, walk_biscuit: 0.15, dog_park: 0.15, shower: 0.1, laundry: 0.15, shovel: 0.2, travel: 0.2, get_ready: 0.2, hang_noemie: 0.35, playlist_her: 0.35, plan_surprise: 0.45, note_her: 0.5, journal: 0.45, thrift: 0.25, games_hunt: 0.25, old_port: 0.15, angrignon_walk: 0.12, album: 0.15 };
+export const ABSORB: Record<string, number> = { date: 0.7, hang_noemie: 0.55, album: 0.35, park_walk: 0.2, /* (beta 23: on a date he's absorbed in her) */ rocket_league: 0.6, movie: 0.5, board_games: 0.5, code: 0.4, netflix: 0.3, youtube: 0.2, read: 0.3 };
 
 /** three minutes of thoughts (about every 25–40 s), from what's on task and what's on his mind */
 export function sample(key: string, start: Date, o: { activity: string; onTask: Seed[]; concerns: Seed[]; boredom: number; sleepy: number; anxiety: number; sadness: number; control: number; /** (beta 12, §62) the network state from his modulators */ mode?: 'focused' | 'wandering' | 'vigilant'; /** (beta 16, §73.1) practised tasks take less attention: the procedure's demand factor */ demandScale?: number; /** (beta 22) how long the window lasts, in seconds (180; 60 on a date) */ window?: number; /** (beta 17) the attention schema's extra chance of catching a drift */ catchBoost?: number; /** (beta 15, §29/§36) thoughts left unfinished earlier (before an interruption, before sleep): they can come back */ carried?: Seed[] }): Thought[] {
@@ -53,7 +57,8 @@ export function sample(key: string, start: Date, o: { activity: string; onTask: 
       seed = pick(concerns, (s) => s.salience * (s.key.startsWith('carried:') ? 1.6 : 1) /* (an unfinished thought pulls) */
         * (s.source === 'worry' ? 1 + o.anxiety * 2 : 1) * (s.source === 'worry' && prev && prev.seed.key === s.key ? 1 + o.anxiety * 3 : 1)   // (anxiety: worries are sticky)
         * (s.orientation === 'future' ? (o.sadness > 0.4 ? 0.8 : 1.15) : s.orientation === 'past' ? (o.sadness > 0.4 ? 1.6 : 1.0) : 1)        // (prospective bias; past when low)
-        * (prev && !prev.onTask && (s.people || []).some((p) => (prev!.seed.people || []).includes(p)) ? 2 : 1), 'stream-pick:' + key + ':' + i); // (association: a person leads to more of that person)
+        * (prev && !prev.onTask && (s.people || []).some((p) => (prev!.seed.people || []).includes(p)) ? 2 : 1) // (association: a person leads to more of that person)
+        * (prev && s.key !== prev.seed.key ? 1 + Math.min(1, overlap(words(prev.seed.text), s.text) * 0.5) : 1), 'stream-pick:' + key + ':' + i); // (beta 28: and a topic to more of that topic: a shared word, a place, a thing)
     }
     if (!seed) { off = false; seed = pick(o.onTask, (s) => s.salience, 'stream-task:' + key + ':' + i) || { text: 'what he\'s doing', source: 'activity', orientation: 'present', valence: 0, salience: 0.2, key: 'activity' }; }
     used.set(seed.key, (used.get(seed.key) || 0) + 1);

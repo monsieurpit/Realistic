@@ -67,7 +67,7 @@ export class Couple {
 
 /** where they could go on a date, with what each of them would get out of it (Noémie's tastes are hers: music, cafés,
  *  the Plateau, vintage, cheap good food; Félix's come from what he's actually enjoyed) */
-export const DATE_OPTIONS: Array<{ id: string; label: string; place: string; cost: number; her: number; tags: string[] }> = [
+export const DATE_OPTIONS: Array<{ id: string; label: string; place: string; cost: number; her: number; tags: string[]; /** (beta 28) months it makes sense (1–12) */ months?: number[]; /** (beta 28) when it starts (minutes after midnight) */ minute?: number }> = [
   { id: 'cafe', label: 'coffee at Café Rapido', place: 'cafe', cost: 12, her: 0.6, tags: ['calm'] },
   { id: 'pho', label: 'phở at Kevin\'s parents\' place', place: 'pho', cost: 30, her: 0.55, tags: ['food'] },
   { id: 'sushi', label: 'sushi at Sushi Mika', place: 'sushi', cost: 55, her: 0.6, tags: ['food'] },
@@ -76,5 +76,16 @@ export const DATE_OPTIONS: Array<{ id: string; label: string; place: string; cos
   { id: 'games', label: 'board games at Café Bloc', place: 'cafe_bloc', cost: 15, her: 0.5, tags: ['games'] },
   { id: 'market', label: 'the Atwater market and a walk on the canal', place: 'atwater_market', cost: 15, her: 0.7, tags: ['outside'] },
   { id: 'cook', label: 'cooking supper together at his place', place: 'home', cost: 20, her: 0.55, tags: ['home'] },
-  { id: 'friperie', label: 'thrifting at Friperie Le Retour', place: 'friperie', cost: 10, her: 0.75, tags: ['vintage'] }
+  { id: 'friperie', label: 'thrifting at Friperie Le Retour', place: 'friperie', cost: 10, her: 0.75, tags: ['vintage'], minute: 14 * 60 },
+  /* (beta 28) more of the city, each in its season */
+  { id: 'skating', label: 'skating at the outdoor rink, then a hot chocolate', place: 'rink', cost: 5, her: 0.7, tags: ['outside', 'winter'], months: [12, 1, 2], minute: 18 * 60 + 30 },
+  { id: 'old_port', label: 'the Old Port at night, the lights and the cold', place: 'old_port', cost: 10, her: 0.75, tags: ['outside'], months: [11, 12, 1, 2, 5, 6, 7, 8, 9, 10], minute: 18 * 60 + 30 },
+  { id: 'brunch', label: 'a late brunch at Chez Lili', place: 'brunch', cost: 35, her: 0.65, tags: ['food'], minute: 11 * 60 },
+  { id: 'pizza', label: 'pizza at Nonna, then a walk', place: 'pizza', cost: 30, her: 0.5, tags: ['food'] },
+  { id: 'movie_home', label: 'a movie night at his place, under a blanket', place: 'home', cost: 8, her: 0.6, tags: ['home', 'screen'] },
+  { id: 'angrignon', label: 'a long walk in Angrignon Park', place: 'angrignon_park', cost: 0, her: 0.55, tags: ['outside'], months: [4, 5, 6, 7, 8, 9, 10], minute: 14 * 60 },
+  { id: 'beach', label: 'the Verdun beach at the end of the afternoon', place: 'beach', cost: 0, her: 0.7, tags: ['outside', 'summer'], months: [6, 7, 8], minute: 16 * 60 },
+  { id: 'canal_bikes', label: 'BIXIs along the Lachine Canal', place: 'canal', cost: 12, her: 0.65, tags: ['outside', 'summer'], months: [5, 6, 7, 8, 9, 10], minute: 15 * 60 }
 ];
+/** (beta 28) the options that make sense this month */
+export function dateOptions(month: number): typeof DATE_OPTIONS { return DATE_OPTIONS.filter((x) => !x.months || x.months.includes(month)); }

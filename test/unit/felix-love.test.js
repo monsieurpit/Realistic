@@ -35,3 +35,20 @@ test('romantic thoughts come from his record: what just happened, real shared me
   const empty = romanticSeeds({ ...base, together: false, depth: 0.1, affectionFelt: 0, moments: [], shared: [], upcoming: [], herGoals: [], herLately: [] }, 5);
   assert.ok(empty.length === 0, 'no record, no made-up romance');
 });
+test('beta 28: what he makes for her is given in person, once; apart, his thoughts of her come from the record and pull toward seeing her', async () => {
+  const { Love } = await import(path.join(H, 'social', 'love.ts')); const { romanticSeeds } = await import(path.join(H, 'social', 'romantic-mind.ts'));
+  const L = new Love(null); L.made('playlist_her', 'gave her the playlist he made for her', new Date('2026-12-03T20:00:00Z')); assert.equal(L.pending().length, 1);
+  const given = []; for (let i = 0; i < 20 && L.pending().length; i++) given.push(...L.together({ at: new Date(Date.UTC(2026, 11, 5, 0, i * 3)).toISOString(), name: 'Noémie', key: 'g' + i, distracted: 0.1, tired: 0.2, irritated: 0, trust: 0.6, herWarmth: 0.6, stage: 'dating', herNews: null, outside: false }));
+  assert.equal(given.filter((m) => /playlist/.test(m.text)).length, 1, 'given once'); assert.equal(L.pending().length, 0);
+  const at = new Date('2026-12-06T18:00:00Z');
+  const s = romanticSeeds({ at, name: 'Noémie', together: false, stage: 'dating', monthsTogether: 0.5, moments: [], shared: [], upcoming: [], herGoals: [], herLately: [], depth: 0.1, affection: 0.3, anxiety: 0.4, affectionFelt: 0.2, happiness: 0.5, around: null, herText: 'trop hâte à vendredi', waiting: 140, lastTogether: { at: '2026-12-03T03:00:00Z', what: 'a long walk by the river' }, reminder: 'the phở on Wellington, knees touching under the table' }, 6);
+  const txt = s.map((x) => x.text).join(' | ');
+  assert.match(txt, /missing Noémie; 4 days since a long walk/); assert.match(txt, /trop hâte/); assert.match(txt, /hasn't answered yet \(2 hours\)/); assert.match(txt, /makes him think of Noémie/);
+  assert.equal(s.find((x) => x.key === 'rom:missing').act, 'hang_noemie', 'missing her pulls toward seeing her');
+});
+test('beta 28: date ideas follow the seasons; thoughts associate by topic', async () => {
+  const { dateOptions } = await import(path.join(H, 'social', 'couple.ts')); const { words } = await import(path.join(H, 'life', 'stream.ts'));
+  const dec = dateOptions(12).map((x) => x.id), jul = dateOptions(7).map((x) => x.id);
+  assert.ok(dec.includes('skating') && !dec.includes('beach')); assert.ok(jul.includes('beach') && !jul.includes('skating'));
+  const w = words('the Biscuit Bot bug he couldn\'t fix'); assert.ok(w.has('biscuit') && w.has('couldn') && !w.has('the'));
+});

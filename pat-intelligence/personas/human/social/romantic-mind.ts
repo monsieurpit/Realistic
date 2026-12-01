@@ -11,11 +11,15 @@
                     thinking" about the beloved, and about what matters to them)
      what he feels  noticing his own feelings, naming them or not yet (meta-emotion); the wish to be closer
      unsure         wondering if she feels the same, after a missed bid or when he's anxious (Murray, Holmes & Griffin 2000)
+   Apart (beta 28): missing her as the days since they saw each other add up; the afterglow of the last time; what she
+   texted; waiting for her answer (the longer, the more it nags: Shaver & Mikulincer's attachment activation, small here);
+   places that bring her back (cue-dependent recall: Tulving & Thomson 1973). Some thoughts carry what they pull him
+   toward: seeing her, making her something, planning the next date (life/engine.ts › pull)
    Deterministic (the record and the dice). Model behaviour, not a claim about what he feels. */
 import { dice } from '../cognition/core/dice.ts';
 import { AFFECTION, DEPTH, type Moment } from './love.ts';
 
-export interface RomSeed { text: string; source: 'person' | 'memory' | 'plan' | 'meta' | 'perception'; orientation: 'past' | 'present' | 'future'; valence: number; salience: number; key: string }
+export interface RomSeed { text: string; source: 'person' | 'memory' | 'plan' | 'meta' | 'perception'; orientation: 'past' | 'present' | 'future'; valence: number; salience: number; key: string; /** (beta 28) what the thought pulls him toward doing */ act?: string }
 export interface RomInput {
   at: Date; name: string; together: boolean; stage: string; monthsTogether: number;
   moments: Moment[];                                 /* the last of theirs, newest last */
@@ -25,6 +29,11 @@ export interface RomInput {
   depth: number; affection: number;                  /* love state */
   anxiety: number; affectionFelt: number; happiness: number;
   around: string | null;                             /* where they are, from the world (weather, light, place), or null */
+  /* (beta 28) apart */
+  herText?: string | null;                           /* the last thing she texted (recent) */
+  waiting?: number | null;                           /* minutes since his last text, unanswered */
+  lastTogether?: { at: string; what: string } | null;
+  reminder?: string | null;                          /* a memory of her at the place he is now */
 }
 const ago = (at: Date, iso: string): number => (at.getTime() - Date.parse(iso)) / 60000;
 const lc = (s: string): string => s.replace(/^./, (c) => c.toLowerCase());
@@ -38,7 +47,7 @@ export function romanticSeeds(o: RomInput, n = 5): RomSeed[] {
   /* a moment that went wrong sticks too */
   const miss = recent.filter((x) => x.delta < 0 && ago(o.at, x.at) < 15).slice(-1)[0]; if (miss) out.push({ text: 'still a bit stuck on it: ' + lc(miss.text), source: 'person', orientation: 'past', valence: -0.3, salience: 0.5 + o.anxiety * 0.3, key: 'rom:miss:' + miss.at });
   /* reminiscing: a shared memory, likelier the more it mattered */
-  o = { ...o, shared: o.shared.filter((m) => m.summary.length >= 30 && o.at.getTime() - Date.parse(m.at) > 3 * 3600e3 && !/^(texted|asked|i asked|still unsure|the week of)\b|patrick|\bAI\b|["“«*]/i.test(m.summary)) }; /* (a memory worth dwelling on, not the log of a text) */
+  o = { ...o, shared: o.shared.filter((m) => m.summary.length >= 30 && o.at.getTime() - Date.parse(m.at) > 3 * 3600e3 && !/^(texted|asked|i asked|still unsure|the week of|\w+day \d\d-\d\d)\b|patrick|\bAI\b|["“«*]/i.test(m.summary)) }; /* (a memory worth dwelling on, not the log of a text) */
   if (o.shared.length) { const tot = o.shared.reduce((a, m) => a + m.importance, 0); let r = d('mem') * tot; const m = o.shared.find((x) => (r -= x.importance) <= 0) || o.shared[0]; out.push({ text: 'remembering, with ' + nm + ': ' + lc(m.summary.slice(0, 140)), source: 'memory', orientation: 'past', valence: 0.45, salience: 0.42, key: 'rom:mem:' + m.at }); }
   /* how far they've come: the first memory of her against now */
   { const first = [...o.shared].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0]; if (first && d('far') < 0.35) out.push({ text: 'how far they\'ve come since ' + lc(first.summary.slice(0, 110)) + (o.monthsTogether < 1 ? ', not even a month ago' : ''), source: 'memory', orientation: 'past', valence: 0.5, salience: 0.38, key: 'rom:far' }); }
@@ -55,6 +64,17 @@ export function romanticSeeds(o: RomInput, n = 5): RomSeed[] {
   if ((miss || o.anxiety > 0.3) && d('unsure') < 0.5 + o.anxiety * 0.4) out.push({ text: 'wondering if ' + nm + ' feels the same way he does', source: 'meta', orientation: 'present', valence: -0.2, salience: 0.3 + o.anxiety * 0.4, key: 'rom:unsure' });
   /* where they are, with her in it */
   if (o.together && o.around && d('here') < 0.5) out.push({ text: nm + ' next to him; ' + o.around, source: 'perception', orientation: 'present', valence: 0.4, salience: 0.38, key: 'rom:here' });
+  /* apart */
+  if (!o.together) {
+    const days = o.lastTogether ? (o.at.getTime() - Date.parse(o.lastTogether.at)) / 864e5 : null;
+    if (days !== null && days < 0.6 && o.lastTogether!.what) out.push({ text: 'still on a high from ' + lc(o.lastTogether!.what), source: 'memory', orientation: 'past', valence: 0.65, salience: 0.6 - days * 0.4, key: 'rom:afterglow' });
+    if (days !== null && days >= 1.5) out.push({ text: 'missing ' + nm + '; ' + Math.round(days) + ' days since ' + (o.lastTogether!.what ? lc(o.lastTogether!.what) : 'he saw her'), source: 'person', orientation: 'past', valence: -0.1, salience: Math.min(0.65, 0.3 + days * 0.07), key: 'rom:missing', act: 'hang_noemie' });
+    if (o.herText) out.push({ text: 'what ' + nm + ' texted: "' + o.herText + '"', source: 'person', orientation: 'past', valence: 0.4, salience: 0.5, key: 'rom:text' });
+    if (o.waiting) out.push({ text: nm + ' hasn\'t answered yet (' + (o.waiting < 90 ? o.waiting + ' minutes' : Math.round(o.waiting / 60) + ' hours') + ')', source: 'meta', orientation: 'present', valence: -0.15 - o.anxiety * 0.3, salience: Math.min(0.6, 0.25 + o.waiting / 300 + o.anxiety * 0.3), key: 'rom:waiting' });
+    if (o.reminder) out.push({ text: 'this place makes him think of ' + nm + ': ' + lc(o.reminder), source: 'memory', orientation: 'past', valence: 0.45, salience: 0.5, key: 'rom:cue' });
+  }
+  /* what thinking it pulls him toward */
+  for (const x of out) if (!x.act && !o.together) { const k = x.key.split(':')[1]; x.act = k === 'goal' ? 'note_her' : k === 'feel' || k === 'savour' || k === 'afterglow' ? (d('act:' + k) < 0.5 ? 'playlist_her' : 'note_her') : k === 'next' || k === 'far' ? 'plan_surprise' : undefined; }
   /* a few, varied: the most salient of each kind, then by salience with a little chance */
   const seen = new Set<string>(); const byKind = out.map((s, i) => ({ s, r: s.salience + (d('j' + i) - 0.5) * 0.15 })).sort((a, b) => b.r - a.r).filter((x) => { const k = x.s.key.split(':')[1]; if (seen.has(k)) return false; seen.add(k); return true; });
   return byKind.slice(0, n).map((x) => x.s);
