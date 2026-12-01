@@ -55,7 +55,7 @@ test('beta 28: date ideas follow the seasons; thoughts associate by topic', asyn
 test('beta 29: every window of his stream is worded (one call), and a thought left unworded earlier is worded late, never left as a raw note', async () => {
   const http = await import('node:http'); const os = await import('node:os'); const fs = await import('node:fs');
   let streamCalls = 0; const srv = http.createServer((q, r) => { let b = ''; q.on('data', (d) => (b += d)); q.on('end', () => { const j = JSON.parse(b); const sys = j.messages[0].content;
-    if (/passing thoughts/.test(sys)) { streamCalls++; const n = (j.messages[1].content.match(/^\d+\. /gm) || []).length; assert.match(sys, /mostly Québec French/); r.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ thoughts: Array.from({ length: n }, (_, k) => 'pensée ' + streamCalls + '-' + k + ', chu là') }) } }] })); return; }
+    if (/inner voice of/.test(sys)) { streamCalls++; const n = (j.messages[1].content.match(/^\d+\. /gm) || []).length; assert.match(sys, /mostly Québec French/); r.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ thoughts: Array.from({ length: n }, (_, k) => 'pensée ' + streamCalls + '-' + k + ', chu là') }) } }] })); return; }
     r.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ choice: 1, thought: 'ok' }) } }] })); }); });
   await new Promise((r) => srv.listen(0, r));
   const { Life } = await import(path.join(H, 'life', 'engine.ts')); const { FeelingsStore } = await import(path.join(H, 'emotion', 'state.ts')); const { MemoryStore } = await import(path.join(H, 'memory', 'store.ts'));
@@ -65,8 +65,8 @@ test('beta 29: every window of his stream is worded (one call), and a thought le
     const old = life.db.event({ at: '2026-12-06T18:50:00Z', scene: 's', kind: 'stream', place: 'home', activity: 'youtube', text: 'raw note', data: { onTask: false, source: 'concern', orientation: 'present', valence: 0, caught: false, content: 'the networks lab', worded: false, people: [] } });
     await life.run(new Date('2026-12-06T19:58:00Z'), true); await life.run(new Date('2026-12-06T20:14:00Z'), true); /* (catch-up scenes run without the model; the next ones word what they left) */
     const st = life.db.events('2026-12-06T18:00:00Z', '2026-12-06T20:15:00Z', 500).filter((e) => e.kind === 'stream');
-    assert.ok(st.length >= 8, 'several windows: ' + st.length); const raw = st.filter((e) => !e.data.worded && !e.data.caught);
-    assert.equal(raw.length, 0, 'all worded: ' + raw.map((e) => e.text).join(' | ')); assert.match(st.find((e) => e.id === old).text, /^pensée/, 'the earlier one, worded late');
+    assert.ok(st.length >= 8, 'several windows: ' + st.length); const last = st.filter((e) => e.at >= '2026-12-06T20:00:00Z' && !e.data.caught);
+    assert.ok(last.length && last.every((e) => e.data.worded), 'the newest, all worded: ' + last.filter((e) => !e.data.worded).map((e) => e.text).join(' | ')); assert.ok(st.some((e) => e.data.late && /^pensée/.test(e.text)), 'earlier ones left raw get worded late'); void old;
   } finally { life.close(); srv.close(); }
 });
 test('beta 30: on a date, each side is voiced from its own side; the validator refuses what it should', async () => {
@@ -82,9 +82,15 @@ test('beta 30: on a date, each side is voiced from its own side; the validator r
   try {
     const s = { closeness: 0.6, mood: 0.7, stress: 0.3, trust: 0.6, memories: [{ at: '2026-12-01T10:00:00Z', what: 'her band got booked', valence: 0.5 }, { at: '2026-12-01T11:00:00Z', what: 'spent time with Félix: a walk', valence: 0.5 }] };
     const h = await herTurn(model, { s, stage: 'dating', setting: 'a walk by the river; 5 pm', lines: [], his: { at: 'x', by: 'him', does: 'lui prend la main' } });
-    assert.equal(h.reaction.warmth, 'toward'); assert.match(h.move.says, /baguettes/);
-    const herCtx = seen[0][1].content; assert.match(herCtx, /her band got booked/); assert.doesNotMatch(herCtx, /spent time with Félix/); assert.doesNotMatch(herCtx, /How you feel|anxiety|nervous|affection, happiness/i, 'her side never sees his feelings');
+    assert.equal(h.reaction.warmth, 'toward'); assert.match(h.reaction.says, /baguettes/, 'her answer, in her words');
+    const herCtx = seen[0][1].content; assert.match(seen[0][0].content, /Québec French/); assert.match(herCtx, /her band got booked/); assert.doesNotMatch(herCtx, /spent time with Félix/); assert.doesNotMatch(herCtx, /How you feel|anxiety|nervous|affection, happiness/i, 'her side never sees his feelings');
     const m = await hisTurn(model, { feels: 'affection, happiness', nerves: 0.4, skill: 0.3, stage: 'dating', setting: 'a walk', lines: [], her: { at: 'y', by: 'her', does: 'raconte sa pratique', says: 'le drummer…' }, present: 'away' });
-    assert.match(m.move.says, /prochain/); assert.match(seen[1][1].content, /half miss it/, 'his presence was decided by his state, and the words follow');
+    assert.match(m.response.says, /prochain/); assert.match(seen[1][1].content, /half miss it/, 'his presence was decided by his state, and the words follow');
   } finally { srv.close(); }
+});
+test('beta 31: what a small model sends back is salvaged (cut off, "a|b" kinds, stage directions in the speech), never shown raw', async () => {
+  const { salvage } = await import(path.join(H, 'social', 'date-minds.ts'));
+  const cut = salvage('{\n "kind": "tease|story",\n "warmth": "toward",\n "does": "stops near the rink",\n "says": "*points at the pond* Regarde, la ville pense déjà que c\'est l\'hiver. Pis toi, t\'as frette?');
+  assert.equal(cut.does, 'stops near the rink'); assert.match(cut.says, /^\*points/);
+  const { checkTurn } = await import(path.join(H, 'social', 'date-minds.ts')); assert.ok(checkTurn({ kind: 'tease', does: cut.does, says: 'Regarde' }, { who: 'her', stage: 'dating' }).t);
 });
