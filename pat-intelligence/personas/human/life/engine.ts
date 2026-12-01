@@ -2174,7 +2174,7 @@ export class Life {
       const mems = this.deps.store.view(null).filter((m) => m.scope === 'self').slice(-60).reverse().map((m) => ({ id: m.id, kind: m.kind, summary: m.summary, when: m.when.start, source: m.source, importance: m.importance }));
       return { ...base, memories: mems };
     }
-    if (['map', 'world', 'people', 'timelines', 'mind', 'health', 'computer', 'creator', 'adult'].includes(view)) return { ...base, ...lifeView(this, view, day) }; // (Félix plan 7: read-only views of the world and of him)
+    if (['map', 'world', 'people', 'timelines', 'mind', 'health', 'computer', 'creator', 'adult', 'others'].includes(view)) return { ...base, ...lifeView(this, view, day) }; // (Félix plan 7: read-only views of the world and of him)
     return { ...base, recent: this.db.recentEvents(12) as LifeEvent[], decisions: this.db.actions(6) };
   }
   close(): void { this.db.close(); this.world.close(); this.computer.close(); }

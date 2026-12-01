@@ -1,7 +1,7 @@
 [
   {
     "version": "4.6.0",
-    "beta": 45,
+    "beta": 46,
     "date": "2026-11-30",
     "title": {
       "en": "PatOS 4.6: Félix, Continued",
@@ -25,7 +25,7 @@
         "L'amour pis les voyages, décidés des deux bords : il va peut-être trouver le courage d'inviter Noémie à sortir (ça prend souvent des mois), ou quelqu'un qui le trouve de son goût va l'inviter en premier, pis chaque réponse appartient à celui qui la donne. S'ils sortent ensemble, ça va aussi bien qu'ils vont bien ensemble : des désaccords, de la jalousie, rencontrer sa famille, des ruptures par l'un ou l'autre, le mariage juste en adultes pis à deux. Pis au plus deux voyages par année, sur une carte, selon les occasions dans sa vie, pis des fois quelque chose tourne mal en chemin"
       ]
     },
-    "shown": 12
+    "shown": 13
   },
   {
     "version": "4.5.0",

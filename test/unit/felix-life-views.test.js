@@ -17,7 +17,7 @@ test('watching never changes him: every LIFE view leaves his records, memories a
     for (let t = Date.parse('2026-11-23T05:00:00Z'); t < Date.parse('2026-11-26T05:00:00Z'); t += 12 * 3600e3) await life.run(new Date(t + 12 * 3600e3), false);
     const snap = () => JSON.stringify({ state: life.state, commitments: life.commitments.s, questions: life.questions.s, mems: store.view(null).length, feel: feelings.state.emotions, ev: life.db.recentEvents(1), tr: life.db.transitions(1), world: life.world.store.history({ limit: 1 }), exps: life.db.experiences({ limit: 1 }) });
     const before = snap();
-    const views = ['summary', 'timeline', 'memories', 'map', 'world', 'people', 'timelines', 'mind', 'health', 'computer', 'creator', 'adult'];
+    const views = ['summary', 'timeline', 'memories', 'map', 'world', 'people', 'timelines', 'mind', 'health', 'computer', 'creator', 'adult', 'others'];
     for (const v of views) { const d = life.summary(v); assert.ok(d && d.now, v); }
     assert.equal(snap(), before, 'nothing changed by watching');
     const m = life.summary('map'); assert.ok(m.map.places.length >= 10 && m.map.places.every((p) => Array.isArray(p.coord)));
