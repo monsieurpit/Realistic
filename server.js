@@ -16,6 +16,7 @@ const adminServer = require('./admin-server.js');
 const pushServer = require('./push-server.js');
 const analyticsServer = require('./analytics-server.js');
 const patRelay = require('./pat-relay.js');
+const backupServer = require('./backup-server.js');
 const linuxNet = require('./linux-net.js');
 const { sendFile, sendJSON, sendPyodide } = require('./http-util.js');
 const updateManager = require('./update-manager.js');
@@ -45,6 +46,10 @@ versions.problems().forEach((p) => console.error('PatOS update setup: ' + p));
 const server = http.createServer((req, res) => {
   let p;
   try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch (e) { res.writeHead(400); return res.end('Bad request'); }
+  /* (roadmap §8) after a move: PATOS_MOVED_TO=https://new-host on the OLD service sends every visit there (307 keeps the
+     method and body, so sign-ins and Sync requests follow too). Unset, nothing changes. The backup routes stay here, so the
+     old data can still be read for a final check. */
+  { const moved = (process.env.PATOS_MOVED_TO || '').trim().replace(/\/+$/, ''); if (/^https:\/\/[^\s/]+$/.test(moved) && !p.startsWith('/api/backup/')) { res.writeHead(307, { Location: moved + req.url, 'Cache-Control': 'no-store' }); return res.end(); } }
   if (p.startsWith('/api/yt/')) return yt.handle(req, res, new URL(req.url, 'http://x'));
   if (p.startsWith('/api/news') || p.startsWith('/api/books/') || p === '/api/suggest' || p === '/api/frameable') return services.handle(req, res, new URL(req.url, 'http://x'));
   if (p.startsWith('/api/sync/')) return syncServer.handle(req, res, new URL(req.url, 'http://x'));
@@ -58,6 +63,7 @@ const server = http.createServer((req, res) => {
   if (p.startsWith('/api/push/')) return pushServer.handle(req, res, new URL(req.url, 'http://x')); // Web Push for Messages (push-server.js)
   if (p.startsWith('/api/pat/')) return patRelay.handle(req, res, new URL(req.url, 'http://x')); // Pat Intelligence: to the owner's Mac and back (pat-relay.js)
   if (p.startsWith('/api/admin/')) return adminServer.handle(req, res, new URL(req.url, 'http://x')); // the PatOS account's powers (admin-server.js)
+  if (p.startsWith('/api/backup/')) return backupServer.handle(req, res, new URL(req.url, 'http://x')); // backups and restores of the data folder, for moving hosts (backup-server.js, docs/RAILWAY-MIGRATION.md)
   if (p === '/apprequests' || p === '/apprequests/') return appsServer.page(req, res);
   if (p.startsWith('/pyodide/')) return sendPyodide(req, res, p).then((ok) => { if (!ok) { res.writeHead(404); res.end('Not found'); } });
   if (p === '/api/config') return sendJSON(req, res, 200, { googleCx: (process.env.GOOGLE_CX || '').trim() });

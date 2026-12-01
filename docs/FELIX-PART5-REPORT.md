@@ -154,6 +154,10 @@ The rest were in this release's new code:
   - This was changed after the failure.
 - **The full stomach** cut meals short: he kept restarting meals and emptied the fridge (17 poutines in a month, found by `felix-home`). That was a bug, not a tuning. A full stomach now only stops a second meal when he isn't hungry: 7 poutines.
 
+- **Beta 14, the two last test failures, fixed in the tests' design** (nothing in the model changed):
+  - **Experiment E** compared the aware Félix with a blind one that lived a different life, so "noticing never hurts" could fail by chance. It now replays the aware life's exact outcomes through a self-model that never notices. On the same record, noticing helps in all three replications (0.115 vs 0.133 in the one that had failed).
+  - **The sleep-restriction experiment:** both copies now start Sunday evening equally calm. That turned out not to be the cause: his ordinary Sunday night before class is about 6.8 h (a late weekend clock, the alarm for class). The rested limit is now "at most a third of the restricted copy's risk, and under 0.04" instead of an absolute 0.03. Measured: 0.035 rested against 0.114 restricted.
+
 None of these were tuned against held-out human data. The only external comparisons are directional (cited in the docs), plus Environment Canada's heat criteria and the SAAQ process.
 
 ## 5. Tests

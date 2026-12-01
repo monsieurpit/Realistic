@@ -24,6 +24,7 @@ import { startOllamaCompat } from './inference/ollama-compat.ts';
 import { createPersonas, personaOf, PERSONAS } from './personas/index.ts';
 import { HumanPersona } from './personas/human/index.ts';
 import type { Emit, Job } from './personas/types.ts';
+import { execFile } from 'node:child_process';
 
 export const VERSION = '1.1.0'; // (1.1: two personas, TypeScript)
 let CFG: Config = config();
@@ -168,6 +169,10 @@ const server = http.createServer(async (req, res) => {
 
 if (import.meta.main) {
   for (const f of [CFG.llama, CFG.model, CFG.embedModel]) if (!fs.existsSync(f)) { console.error('Missing: ' + f + '\nRun pat-intelligence/install.sh first.'); process.exit(1); }
+  /* (roadmap §8) a verified copy of the PatOS server's data on this Mac, every day: so moving the server (a new Railway
+     service, another host) loses nothing, and the data never lives only on Railway (scripts/railway-data.js pull) */
+  if (CFG.relay && process.env.PAT_NO_BACKUP !== '1') { const pull = (): void => { execFile('/usr/bin/nice', ['-n', '19', process.execPath, path.join(import.meta.dirname, '..', 'scripts', 'railway-data.js'), 'pull', '--keep', '14'], { env: { ...process.env, PAT_AGENT_KEY: CFG.key, PAT_HOME: HOME }, timeout: 30 * 60000 }, (err, out, errOut) => log('server data backup: ' + (err ? 'failed: ' + String(errOut || err.message).trim().slice(0, 200) : String(out).trim().slice(0, 200)))); };
+    setTimeout(pull, 10 * 60000).unref(); setInterval(pull, 24 * 3600e3).unref(); }
   server.listen(CFG.port, '127.0.0.1', () => log('Pat Intelligence ' + VERSION + ' · personas: ' + PERSONAS.join(', ') + ' · test API on http://127.0.0.1:' + CFG.port + ' · PatOS server: ' + (CFG.relay || '(not set)') + ' · ' + (CFG.keepLoaded || CFG.idleSeconds <= 0 ? 'kept loaded' : 'unloads after ' + CFG.idleSeconds + 's idle')));
   startOllamaCompat(rt, CFG.port + 5); // (the human persona's Nexus engine talks to the model through this: inference/ollama-compat.ts)
   if (!process.env.PAT_NO_RELAY) void agent();

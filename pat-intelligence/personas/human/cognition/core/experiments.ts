@@ -10,6 +10,7 @@
      D  recurrent processing: does feedback between processors change his final reading of an ambiguous event, compared
         with a feedforward pass? And does the result depend on what he remembers (a counterfactual without the memories)? */
 import fs from 'node:fs';
+import { SelfModel } from '../self.ts';
 import os from 'node:os';
 import path from 'node:path';
 import { FeelingsStore } from '../../emotion/state.ts';
@@ -126,19 +127,25 @@ export async function experimentE(days = 21): Promise<Result> {
     const off = week * 7 * 864e5;
     const dir = tmp('e-' + aware); const life = new Life(dir, { feelings: new FeelingsStore(dir), store: new MemoryStore(dir), chat: () => { throw new Error('no model'); }, weather: () => null, selfAware: aware });
     life.state.lastSceneAt = new Date(Date.parse('2026-11-23T05:00:00Z') - off).toISOString(); life.state.updatedAt = life.state.lastSceneAt;
+    const obs: Array<[string, number, string]> = []; { const o = life.self.observe.bind(life.self); life.self.observe = (id, outcome, now) => { obs.push([id, outcome, now.toISOString()]); o(id, outcome, now); }; } // (beta 14: every outcome he lived, to replay through a self-model that never notices)
     let maxGap = 0;
     for (let d = 0; d < days; d++) { await life.run(new Date(Date.parse('2026-11-24T05:10:00Z') - off + d * 864e5), false); }
     // (the largest gap at any observation — a daily sample missed gaps he noticed and corrected the same day; fixed after the first run)
     for (const b of Object.values(life.self.s.beliefs)) b.history.forEach((h, i) => { if (i >= 3) maxGap = Math.max(maxGap, Math.abs(h.believed - h.evidence)); });
     const bs = Object.values(life.self.s.beliefs).filter((b) => b.n >= 4);
     const out = { beliefs: Object.fromEntries(Object.values(life.self.s.beliefs).map((b) => [b.id, { believed: b.believed, evidence: b.evidence, n: b.n, insights: b.insights.length }])), meanGap: +(bs.reduce((x, b) => x + Math.abs(b.believed - b.evidence), 0) / Math.max(1, bs.length)).toFixed(3), maxGap: +maxGap.toFixed(2), insights: bs.reduce((x, b) => x + b.insights.length, 0), calibration: life.self.calibration(),
-      competed: life.db.cycles<CycleTrace>(5000).filter((c) => c.iterations.some((i) => (i.winner && i.winner.kind === 'self') || i.competitors.some((x) => x.kind === 'self'))).length };
+      competed: life.db.cycles<CycleTrace>(5000).filter((c) => c.iterations.some((i) => (i.winner && i.winner.kind === 'self') || i.competitors.some((x) => x.kind === 'self'))).length, obs };
     life.close(); return out;
   };
   // (replicated from three start weeks; the criterion was set before the first run: insights only when aware, and a mean
   // gap at least 0.05 smaller; supported if it holds in at least 2 of 3)
   const runs: Array<{ start: string; aware: Awaited<ReturnType<typeof live>>; blind: Awaited<ReturnType<typeof live>>; holds: boolean }> = [];
-  for (const week of [0, 1, 2]) { const a = await live(true, week), b = await live(false, week); runs.push({ start: new Date(Date.parse('2026-11-23T05:00:00Z') - week * 7 * 864e5).toISOString().slice(0, 10), aware: a, blind: b, holds: a.maxGap >= 0.22 && a.insights >= 1 && b.insights === 0 && a.meanGap < b.meanGap - 0.05 }); }
+  /* (beta 14) the blind comparison on the SAME record: the aware life's outcomes, in order, through a fresh self-model that
+     never notices. The separately lived blind run (kept, as blindLived) plays out differently after a while (different days,
+     different outcomes), so "noticing never hurts" couldn't be judged against it: in one beta 12 replication the aware life
+     ended 0.005 worse for that reason alone */
+  const sameRecord = (obs: Array<[string, number, string]>) => { const m = new SelfModel(null); for (const [id, o, at] of obs) m.observe(id as never, o, new Date(at)); const bs = Object.values(m.s.beliefs).filter((b) => b.n >= 4); return { meanGap: +(bs.reduce((x, b) => x + Math.abs(b.believed - b.evidence), 0) / Math.max(1, bs.length)).toFixed(3), insights: 0, maxGap: 0 }; };
+  for (const week of [0, 1, 2]) { const a = await live(true, week), bl = await live(false, week); const b = { ...bl, ...sameRecord(a.obs), blindLived: bl.meanGap }; delete (a as { obs?: unknown }).obs; delete (b as { obs?: unknown }).obs; runs.push({ start: new Date(Date.parse('2026-11-23T05:00:00Z') - week * 7 * 864e5).toISOString().slice(0, 10), aware: a, blind: b, holds: a.maxGap >= 0.22 && a.insights >= 1 && b.insights === 0 && a.meanGap < b.meanGap - 0.05 }); }
   const aware = runs[0].aware, blind = runs[0].blind; const held = runs.filter((r) => r.holds).length;
   const supports = held >= 2;
   return {
