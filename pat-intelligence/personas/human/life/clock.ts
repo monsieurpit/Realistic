@@ -32,7 +32,7 @@ export const DURATION: Record<string, [number, number]> = {
   shovel: [20, 45], laundry: [60, 100], clean_room: [30, 70], shower: [10, 20], cook: [25, 45], groceries: [30, 50], dentist: [45, 60], replace_item: [10, 20], pickup_parcel: [10, 20], job_apps: [45, 100], taxes: [60, 120], hobby: [45, 120], family_outing: [120, 300], office_hours: [20, 45], chill: [15, 45], buy_fan: [15, 25], driving_lesson: [60, 60], road_test: [45, 60], interview: [45, 75], video_interview: [30, 50], internship: [420, 480], date: [100, 180], trip_do: [90, 180], trip_free: [45, 120]
 };
 export const SOCIAL_BEAT = 10; /* (beta 12) */
-export const DATE_BEAT = 5; /* (beta 22: on a date, every 5 minutes) */
+export const DATE_BEAT = 3; /* (beta 26: on a date or with Noémie, every 3 minutes) */
 export const MIN_GAP = 15, HEARTBEAT = 15, /* (beta 21: every 15 minutes while he's awake, sooner when something calls for it; was 180) */ THRESHOLD: Needs = { energy: 0.18, hunger: 0.3, social: 0.25, fun: 0.25 };
 
 /** a decision point as a scene (the processing unit the engine already has), at any minute */
