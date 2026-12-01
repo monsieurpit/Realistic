@@ -7,7 +7,7 @@ const H = path.join(__dirname, '..', '..', 'pat-intelligence', 'personas', 'huma
 
 test('bids: attentive, he turns toward most of hers (near the stable couples\' ~86%); distracted on his phone, far fewer; turning toward helps, missing hurts', async () => {
   const { Love } = await import(path.join(H, 'social', 'love.ts'));
-  const run = (distracted) => { const L = new Love({ v: 1, skill: 0.6, depth: 0.2, affection: 0.3, bids: { toward: 0, away: 0, against: 0 }, moments: [], lastUpkeep: null, lastGift: null }); let sum = 0; for (let i = 0; i < 400; i++) for (const m of L.together({ name: 'Noémie', key: 'k' + i, distracted, tired: 0.2, irritated: 0.05, trust: 0.6, herWarmth: 0.7, stage: 'dating', herNews: null, outside: true })) sum += m.delta; return { rate: L.turnRate(), sum }; };
+  const run = (distracted) => { const L = new Love({ v: 1, skill: 0.6, depth: 0.2, affection: 0.3, bids: { toward: 0, away: 0, against: 0 }, moments: [], lastUpkeep: null, lastGift: null }); let sum = 0; for (let i = 0; i < 400; i++) for (const m of L.together({ at: new Date(Date.UTC(2026, 11, 1) + i * 18e4).toISOString(), name: 'Noémie', key: 'k' + i, distracted, tired: 0.2, irritated: 0.05, trust: 0.6, herWarmth: 0.7, stage: 'dating', herNews: null, outside: true })) sum += m.delta; return { rate: L.turnRate(), sum }; };
   const att = run(0.05), phone = run(0.8); console.log('# turned toward: attentive ' + att.rate + ', on his phone ' + phone.rate);
   assert.ok(att.rate > 0.7 && att.rate < 0.95); assert.ok(phone.rate < att.rate - 0.2); assert.ok(att.sum > phone.sum, 'attention builds the relationship');
 });
@@ -24,4 +24,14 @@ test('practice makes dates easier; upkeep between dates happens on many days, wi
   let n = 0, gifts = 0; for (let d = 0; d < 120; d++) { const u = L.upkeep(new Date(Date.parse('2027-01-01T12:00:00Z') + d * 864e5).toISOString().slice(0, 10), { name: 'Noémie', conscientiousness: 0.5, satisfaction: 0.7, herEvent: null, money: 200 }); if (u) { n++; if (u.gift) gifts++; } }
   console.log('# 120 days apart: upkeep on ' + n + ' days, ' + gifts + ' gifts'); assert.ok(n > 30 && n < 110); assert.ok(gifts >= 1 && gifts <= 6);
   assert.ok(L.onMind(0) > L.onMind(18) && L.onMind(60) >= 0.35);
+});
+test('romantic thoughts come from his record: what just happened, real shared memories (not logs of texts), what\'s next, her life; nothing when there is nothing', async () => {
+  const { romanticSeeds } = await import(path.join(H, 'social', 'romantic-mind.ts'));
+  const at = new Date('2026-12-01T22:00:00Z');
+  const base = { at, name: 'Noémie', together: true, stage: 'dating', monthsTogether: 0.5, depth: 0.4, affection: 0.3, anxiety: 0.1, affectionFelt: 0.5, happiness: 0.6, around: 'the dark, the city lights, -2°C' };
+  const seeds = romanticSeeds({ ...base, moments: [{ at: '2026-12-01T21:55:00Z', by: 'her', kind: 'bid', text: 'Noémie took a Polaroid of them by the river; he turned to her, all in', response: 'toward', delta: 0.012 }], shared: [{ summary: 'met Noémie at Amira\'s friend\'s party in the Mile End; we talked about Radiohead for an hour', at: '2026-10-01T02:00:00Z', importance: 0.8 }, { summary: 'texted Noémie: "yo"', at: '2026-11-01T02:00:00Z', importance: 0.9 }], upcoming: ['phở on Wellington'], herGoals: ['the band\'s next show'], herLately: ['her EP got its first review'] }, 8);
+  const all = seeds.map((s) => s.text).join(' | ');
+  assert.match(all, /Polaroid/); assert.doesNotMatch(all, /texted Noémie/); assert.ok(new Set(seeds.map((s) => s.key.split(':')[1])).size === seeds.length, 'one of each kind');
+  const empty = romanticSeeds({ ...base, together: false, depth: 0.1, affectionFelt: 0, moments: [], shared: [], upcoming: [], herGoals: [], herLately: [] }, 5);
+  assert.ok(empty.length === 0, 'no record, no made-up romance');
 });
