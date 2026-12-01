@@ -38,7 +38,7 @@ export interface Override { wd: number[]; from: number; to: number; doing: strin
 export interface Fact { key: string; text: string; true: boolean }
 export interface Knows { since: string; how: 'own' | 'saw' | 'told'; by?: string; text: string; distorted?: boolean }
 export interface LifeOf { tier: Tier; goals: Goal[]; changes: Change[]; interests: string[]; expectYes: number; answers: number }
-export interface LivesState { v: 1; lives: Record<CharacterId, LifeOf>; rel: Record<string, number>; know: Record<string, Record<CharacterId, Knows>>; facts: Record<string, Fact>; plans: Array<{ at: string; who: CharacterId[]; what: string; place: string }>; lastDay: string | null; seq: number }
+export interface LivesState { v: 1; lives: Record<CharacterId, LifeOf>; rel: Record<string, number>; know: Record<string, Record<CharacterId, Knows>>; facts: Record<string, Fact>; plans: Array<{ at: string; who: CharacterId[]; what: string; place: string }>; lastDay: string | null; seq: number; /** (beta 15, §46) disagreements between them, with a cause; some last */ fights?: Array<{ pair: string; cause: string; since: string; lasting?: boolean; ended?: string; how?: string }> }
 
 export const TIERS: Record<CharacterId, Tier> = { jay: 'rich', noemie: 'rich', amira: 'rich', mom: 'medium', dad: 'medium', chloe: 'simple' };
 const r3 = (n: number): number => Math.round(n * 1000) / 1000;
@@ -104,10 +104,18 @@ export class Lives {
         l.changes = [...l.changes, x].slice(-12); out.push({ id, kind: 'change', text: ch.what + ' (' + cause + ')' }); this.fact('change:' + id + ':' + ch.id + ':' + date, ch.what, true, [{ id, how: 'own' }], now); }
       if (l.tier === 'rich' && l.interests.length < 2 && d('interest:' + id) < 0.002 + c.mood * 0.002) { const pick = INTERESTS[id].filter((x) => !l.interests.includes(x)); if (pick.length) { const it = pick[Math.floor(d('interest-pick:' + id) * pick.length)]; l.interests.push(it); out.push({ id, kind: 'interest', text: this.say(id) + ' got into ' + it }); this.fact('interest:' + id + ':' + it, this.say(id) + ' got into ' + it, true, [{ id, how: 'own' }], now); } }
     }
+    // (beta 15, §46) disagreements between them: from stress and closeness (close people clash too); talked out, or they last
+    const CAUSES: Record<string, string[]> = { 'amira|jay': ['Jay bailed on her photo walk', 'politics, at 1 a.m.'], 'jay|noemie': ['Jay joked about her band once too often', 'who was supposed to drive'], 'amira|noemie': ['a misunderstanding over a group chat message'], 'dad|mom': ['money, again', 'Félix\'s future (the DEP thing)', 'who does more around the house'], 'chloe|mom': ['her curfew'], 'chloe|dad': ['her phone at the table'] };
+    const fights = this.s.fights || (this.s.fights = []);
+    for (const [k, causes] of Object.entries(CAUSES)) { const [a, b] = k.split('|') as [CharacterId, CharacterId]; const open = fights.find((f) => f.pair === k && !f.ended); const st = ((chars[a]?.stress ?? 0.3) + (chars[b]?.stress ?? 0.3)) / 2;
+      if (!open && d('fight:' + k) < 0.002 + st * 0.006) { const cause = causes[Math.floor(d('fight-why:' + k) * causes.length)]; fights.push({ pair: k, cause, since: now.toISOString() }); this.s.rel[k] = r3(Math.max(0, this.closeness(a, b) - 0.03)); out.push({ id: a, kind: 'change', text: this.say(a) + ' and ' + this.say(b, true) + ' had a fight (' + cause + ')' }); this.fact('fight:' + k + ':' + date, this.say(a) + ' and ' + this.say(b, true) + ' are fighting (' + cause + ')', true, [{ id: a, how: 'own' }, { id: b, how: 'own' }], now); }
+      else if (open) { const age = (now.getTime() - Date.parse(open.since)) / 864e5; if (d('makeup:' + k) < 0.08 + this.closeness(a, b) * 0.12) { open.ended = now.toISOString(); open.how = 'made up'; this.s.rel[k] = r3(Math.min(1, this.closeness(a, b) + 0.02)); out.push({ id: a, kind: 'change', text: this.say(a) + ' and ' + this.say(b, true) + ' made up' }); }
+        else if (age > 14 && !open.lasting) { open.lasting = true; this.s.rel[k] = r3(Math.max(0, this.closeness(a, b) - 0.06)); out.push({ id: a, kind: 'change', text: this.say(a) + ' and ' + this.say(b, true) + ' still aren\'t really talking (' + open.cause + ')' }); } } }
+    this.s.fights = fights.slice(-30);
     // plans with each other: two of them, both free that evening, close enough; the rich ones plan more
     const evening = new Date(Date.parse(date + 'T23:30:00Z')); // (19:30 in Montréal)
     for (const [a, b] of [['jay', 'amira'], ['jay', 'noemie'], ['amira', 'noemie'], ['mom', 'dad']] as Array<[CharacterId, CharacterId]>) {
-      const ta = this.s.lives[a].tier, tb = this.s.lives[b].tier; if (ta === 'simple' || tb === 'simple') continue; const k = pair(a, b);
+      const ta = this.s.lives[a].tier, tb = this.s.lives[b].tier; if (ta === 'simple' || tb === 'simple') continue; const k = pair(a, b); if ((this.s.fights || []).some((f) => f.pair === k && !f.ended)) continue; // (not while they're fighting)
       const pRate = (ta === 'rich' && tb === 'rich' ? 0.06 : 0.04) * (0.4 + this.closeness(a, b)); if (d('plan:' + k) >= pRate) continue;
       const wa = where(a, evening), wb = where(b, evening); if (wa.busy || wb.busy) continue;
       const shared = this.s.lives[a].interests.filter((x) => this.s.lives[b].interests.includes(x))[0]; const opts: Array<[string, string]> = a === 'mom' ? [['went out for supper, just the two of them', 'place:brasserie'], ['walked along the river', 'place:park']] : [['saw a movie at the Forum', 'place:forum'], ['got poutine on Wellington', 'place:gaby'], ['played board games at Café Bloc', 'place:cafe_bloc'], ['went to a show in the Mile End', 'place:mile_end']];
@@ -130,6 +138,6 @@ export class Lives {
   say(id: CharacterId, lower = false): string { const n = ({ jay: 'Jay', noemie: 'Noémie', amira: 'Amira', mom: 'His mom', dad: 'His dad', chloe: 'Chloé' } as Record<string, string>)[id]; return lower && (id === 'mom' || id === 'dad') ? n.toLowerCase() : n; }
   view(): Record<string, unknown> {
     return { lives: Object.fromEntries(CHARACTER_IDS.map((id) => { const l = this.s.lives[id]; return [id, { tier: l.tier, goals: l.goals.map((g) => ({ text: g.text, progress: g.progress, status: g.status })), changes: l.changes.slice(-4).map((c) => ({ what: c.what, cause: c.cause, until: c.until })), interests: l.interests, expectYes: l.expectYes }]; })),
-      between: this.s.rel, plans: this.s.plans.slice(-8).reverse(), facts: Object.values(this.s.facts).slice(-12).map((f) => ({ text: f.text, knownBy: Object.entries(this.s.know[f.key] || {}).map(([id, k]) => ({ id, how: k.how, by: k.by || null, distorted: !!k.distorted })) })) };
+      between: this.s.rel, fights: (this.s.fights || []).slice(-6).reverse(), plans: this.s.plans.slice(-8).reverse(), facts: Object.values(this.s.facts).slice(-12).map((f) => ({ text: f.text, knownBy: Object.entries(this.s.know[f.key] || {}).map(([id, k]) => ({ id, how: k.how, by: k.by || null, distorted: !!k.distorted })) })) };
   }
 }

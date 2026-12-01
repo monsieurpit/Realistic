@@ -31,7 +31,7 @@ export const DEMAND: Record<string, number> = { classes: 0.6, study: 0.75, proje
 export const ABSORB: Record<string, number> = { rocket_league: 0.6, movie: 0.5, board_games: 0.5, code: 0.4, netflix: 0.3, youtube: 0.2, read: 0.3 };
 
 /** three minutes of thoughts (about every 25–40 s), from what's on task and what's on his mind */
-export function sample(key: string, start: Date, o: { activity: string; onTask: Seed[]; concerns: Seed[]; boredom: number; sleepy: number; anxiety: number; sadness: number; control: number; /** (beta 12, §62) the network state from his modulators */ mode?: 'focused' | 'wandering' | 'vigilant' }): Thought[] {
+export function sample(key: string, start: Date, o: { activity: string; onTask: Seed[]; concerns: Seed[]; boredom: number; sleepy: number; anxiety: number; sadness: number; control: number; /** (beta 12, §62) the network state from his modulators */ mode?: 'focused' | 'wandering' | 'vigilant'; /** (beta 15, §29/§36) thoughts left unfinished earlier (before an interruption, before sleep): they can come back */ carried?: Seed[] }): Thought[] {
   const demand = DEMAND[o.activity] ?? 0.3, absorb = ABSORB[o.activity] ?? 0;
   const pOff = clamp(0.47 + (0.4 - demand) * 0.6 + o.boredom * 0.25 + o.sleepy * 0.15 - absorb * 0.3 + (o.mode === 'wandering' ? 0.08 : o.mode === 'vigilant' ? 0.05 : 0), 0.08, 0.88); // (beta 12: the default-mode state wanders more; a vigilant one is pulled off task by whatever stands out)
   const out: Thought[] = []; let t = 0; let i = 0; let prev: Thought | null = null; const used = new Map<string, number>();
@@ -45,8 +45,12 @@ export function sample(key: string, start: Date, o: { activity: string; onTask: 
     let off = prev && !prev.onTask && !prev.caught ? d('cont') < 0.6 : d('off') < pOff;
     if (prev && !prev.onTask && !prev.caught && demand >= 0.5 && d('catch') < 0.08 + o.control * 0.25) { out.push({ at: new Date(start.getTime() + t * 1000).toISOString(), onTask: true, caught: true, seed: { text: 'catches himself drifting, back to ' + (o.onTask[0]?.text || 'what he was doing'), source: 'meta', orientation: 'present', valence: 0, salience: 0.3, key: 'meta' } }); off = false; t += 15 + d('gap') * 15; i++; prev = out[out.length - 1]; continue; }
     let seed: Seed | null = null;
-    if (off && o.concerns.length) {
-      seed = pick(o.concerns, (s) => s.salience
+    // (beta 15, §29) sometimes nothing: the mind goes blank, more when sleepy or bored (mind-blanking is reported in a minority of
+    // experience samples, roughly 5–15%: Ward & Wegner 2013; Andrillon et al. 2021)
+    if (off && d('blank') < 0.04 + o.sleepy * 0.12 + o.boredom * 0.06) seed = { text: 'nothing, really: his mind goes blank', source: 'meta', orientation: 'present', valence: 0, salience: 0.1, key: 'blank' };
+    const concerns = o.carried && o.carried.length ? [...o.concerns, ...o.carried.filter((c) => !o.concerns.some((x) => x.key === c.key))] : o.concerns;
+    if (!seed && off && concerns.length) {
+      seed = pick(concerns, (s) => s.salience * (s.key.startsWith('carried:') ? 1.6 : 1) /* (an unfinished thought pulls) */
         * (s.source === 'worry' ? 1 + o.anxiety * 2 : 1) * (s.source === 'worry' && prev && prev.seed.key === s.key ? 1 + o.anxiety * 3 : 1)   // (anxiety: worries are sticky)
         * (s.orientation === 'future' ? (o.sadness > 0.4 ? 0.8 : 1.15) : s.orientation === 'past' ? (o.sadness > 0.4 ? 1.6 : 1.0) : 1)        // (prospective bias; past when low)
         * (prev && !prev.onTask && (s.people || []).some((p) => (prev!.seed.people || []).includes(p)) ? 2 : 1), 'stream-pick:' + key + ':' + i); // (association: a person leads to more of that person)

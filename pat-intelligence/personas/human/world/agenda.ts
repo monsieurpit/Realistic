@@ -16,7 +16,7 @@ import { local } from '../memory/chronology.ts';
 import { applyEvent } from './events.ts';
 import type { World } from './index.ts';
 
-export interface AgendaState { v: 1; season: { year: number; planned: number; done: number; current: { place: string; until: string; street: string } | null }; promenade: string | null; shop: { health: number; visits: number; sign: string | null; closed: string | null }; log: Array<{ at: string; what: string }>; lastDay: string | null }
+export interface AgendaState { v: 1; season: { year: number; planned: number; done: number; current: { place: string; until: string; street: string } | null }; promenade: string | null; shop: { health: number; visits: number; sign: string | null; closed: string | null; replaced?: string }; log: Array<{ at: string; what: string }>; lastDay: string | null }
 const STRETCHES: Array<[string, string]> = [['place:bakery', 'Wellington'], ['place:pharmacy', 'Wellington'], ['place:pharmaprix', 'de l\'Église'], ['place:pizza', 'Verdun Avenue'], ['place:cafe', 'Wellington'], ['place:td', 'de l\'Église']];
 const r3 = (n: number): number => Math.round(n * 1000) / 1000;
 
@@ -40,6 +40,8 @@ export class Agenda {
       if (sh.health < 0.15 && !sh.sign) { sh.sign = L.date; const r = applyEvent(world, { kind: 'sign', what: 'Pixel Échange has a closing-sale sign in the window', place: 'place:games', startsAt: at.toISOString(), endsAt: new Date(at.getTime() + 28 * 864e5).toISOString(), cause: 'sales have been down for months', sign: 'Liquidation — tout doit partir', visibility: 'public' }, at, 'world:agenda'); void r; out.push('Pixel Échange put up a closing-sale sign'); }
       else if (sh.sign && sh.health >= 0.25) { sh.sign = null; out.push('Pixel Échange took the closing-sale sign down: things picked up'); }
       else if (sh.sign && (Date.parse(L.date) - Date.parse(sh.sign)) / 864e5 > 28 && sh.health < 0.15) { sh.closed = L.date; world.store.apply({ kind: 'remove', entity: 'place:games', at: at.toISOString(), cause: 'Pixel Échange closed for good: sales never came back', source: 'world:agenda', key: 'games-closed' } as never, at); out.push('Pixel Échange closed for good'); } }
+    if (sh.closed && !sh.replaced && (Date.parse(L.date) - Date.parse(sh.closed)) / 864e5 > 60 && d('open') < 0.05) { sh.replaced = L.date; // (beta 15, §51: an empty storefront doesn't stay empty: a new business, with its own hours)
+      world.store.apply({ kind: 'create', entity: 'place:bubble_tea', type: 'place', name: 'Thé Bulle Verdun (bubble tea)', props: { basis: 'fictional', kind: 'cafe', area: 'area:verdun', street: 'street:wellington', coord: [45.4637, -73.5644], hours: { '0': [[12 * 60, 21 * 60]], '1': [[12 * 60, 21 * 60]], '2': [[12 * 60, 21 * 60]], '3': [[12 * 60, 21 * 60]], '4': [[12 * 60, 22 * 60]], '5': [[12 * 60, 22 * 60]], '6': [[11 * 60, 22 * 60]] }, about: 'opened where Pixel Échange used to be', services: ['drinks'] }, at: at.toISOString(), cause: 'a new business in the old Pixel Échange storefront', source: 'world:agenda', key: 'bubble-tea' } as never, at); world.invalidateRoutes(); out.push('A bubble tea place opened where Pixel Échange used to be'); }
     for (const o of out) this.note(at, o); return out;
   }
   view(): Record<string, unknown> { return { roadwork: this.s.season, promenade: this.s.promenade, shop: this.s.shop, log: this.s.log.slice(-8).reverse() }; }

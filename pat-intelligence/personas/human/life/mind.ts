@@ -70,6 +70,10 @@ export interface Happening { kind: string; text: string; feel?: EmotionDelta; at
 
 export class Mind {
   s: MindState;
+  /** (beta 15) where things really are with Noémie (life/romance.ts), for his conversations; null: the profile's version */
+  romanceNote: ((lang: 'en' | 'fr', open: boolean, now: Date) => string | null) | null = null;
+  /** (beta 15) secrets that aren't secrets anymore (his crush on Noémie, once they're dating) */
+  retired: Set<string> = new Set();
   constructor(s: MindState | null) { this.s = s ? { ...newMind(), ...s } : newMind(); }
 
   /* ---------- thoughts ---------- */
@@ -246,7 +250,7 @@ export class Mind {
 
   /** Noémie right now, as he lives it (before her show, the show, after): the same girl, a story that moves */
   noemie(now: Date, lang: 'en' | 'fr', open = true): string {
-    const fr = lang === 'fr';
+    const fr = lang === 'fr'; { const rn = this.romanceNote ? this.romanceNote(lang, open, now) : null; if (rn) return rn; } // (beta 15: the relationship as it is, not his old crush)
     if (!open) { // (to someone he doesn't confide in: who she is, what's going on — not what he feels)
       const who = fr ? 'Noémie Gauthier : une amie d\'Amira, elle étudie en musique à l\'UQAM pis elle joue de la basse dans un petit band indie, Les Fils Électriques; vous vous textez des fois' : 'Noémie Gauthier: a friend of Amira\'s, studies music at UQAM and plays bass in a small indie band, Les Fils Électriques; you text sometimes';
       const days0 = (Date.parse('2026-12-05T20:00:00-05:00') - now.getTime()) / 864e5;
@@ -268,7 +272,7 @@ export class Mind {
   /** secrets his reply gave away to someone he doesn't confide in (it says it, or answers the question with it) */
   leaked(reply: string, text: string, who: string, trust: number): string[] {
     const out: string[] = [];
-    for (const sec of SECRETS) {
+    for (const sec of SECRETS) { if (this.retired.has(sec.id)) continue;
       if (this.opensUp(sec.id, who, trust)) continue;
       const [a1, a2] = TOLD[sec.id] || [sec.keys, /./];
       if ((a1.test(reply) && a2.test(reply)) || (sec.keys.test(text) && /\?/.test(text) && !a1.test(text) && a1.test(reply))) out.push(sec.id);
@@ -281,7 +285,7 @@ export class Mind {
   /* ---------- privacy: what he keeps to himself, and with whom ---------- */
   disclosure(text: string, who: string, trust: number, lang: 'en' | 'fr'): string[] {
     const out: string[] = []; const fr = lang === 'fr';
-    for (const sec of SECRETS) {
+    for (const sec of SECRETS) { if (this.retired.has(sec.id)) continue;
       if (!sec.keys.test(text)) continue;
       const told = (this.s.told[who] || []).includes(sec.id);
       const direct = /\?/.test(text);
@@ -295,7 +299,7 @@ export class Mind {
   }
   /** after a reply: did he just tell them a secret? (it's then something they know) */
   noteTold(reply: string, who: string): void {
-    for (const sec of SECRETS) {
+    for (const sec of SECRETS) { if (this.retired.has(sec.id)) continue;
       const [a1, a2] = TOLD[sec.id] || [sec.keys, /./]; const said = a1.test(reply) && a2.test(reply);
       if (said) { const l = this.s.told[who] || (this.s.told[who] = []); if (!l.includes(sec.id)) l.push(sec.id); }
     }

@@ -204,7 +204,7 @@ export const ASKS: Ask[] = [
 
 export interface Rel { stage: Stage; seen: number; talks: number; hours: number; liking: number; theirs: number; close: number; met: string | null; how: string | null; since: string | null; last: string | null; heard: string[]; hoursAtFriend?: number }
 export interface Lived { mood: number; stress: number; memories: Array<{ at: string; what: string }> }
-export interface PopulationState { v: 1; rel: Record<string, Rel>; lives: Record<string, Lived>; lastDay: string | null; arrived?: Record<string, string>; signSince?: string | null }
+export interface PopulationState { v: 1; rel: Record<string, Rel>; lives: Record<string, Lived>; lastDay: string | null; arrived?: Record<string, string>; signSince?: string | null; /** (beta 15, §51) who moved away, when and why */ left?: Record<string, { date: string; why: string }> }
 
 const clamp = (n: number, a = 0, b = 1): number => (n < a ? a : n > b ? b : n);
 const r3 = (n: number): number => Math.round(n * 1000) / 1000;
@@ -232,8 +232,18 @@ export class Population {
   }
   /** is this person part of his world yet (and still)? Most always were; some arrive later, for a reason */
   isHere(id: string, at: Date): boolean {
-    const p = this.def(id)!; if (!p.arrives) return true; const d = local(at).date; const a = (this.s.arrived || {})[id];
+    const p = this.def(id)!; const d = local(at).date; { const gone = (this.s.left || {})[id]; if (gone && gone.date <= d) return false; } if (!p.arrives) return true; const a = (this.s.arrived || {})[id];
+    const gone = (this.s.left || {})[id]; if (gone && gone.date <= d) return false;
     return !!a && a <= d && (!p.leaves || d < p.leaves);
+  }
+  /** (beta 15, §51) moving day (July 1) and the odd move during the year: a few neighbours leave the neighbourhood, for their
+   *  own reasons (Québec's moving day turns over a large share of leases every year). Main characters and the people Félix's
+   *  life is built around stay */
+  departures(date: string): Array<{ id: string; why: string }> {
+    const out: Array<{ id: string; why: string }> = []; const left = this.s.left || (this.s.left = {}); const july = date.slice(5) === '07-01';
+    for (const p of PEOPLE_DEFS) { if (left[p.id] || ['karim', 'kevin', 'priya', 'olivier', 'maude', 'thibodeau', 'gaby', 'anh', 'bao'].includes(p.id) || !/sixplex|river_tower/.test(p.home)) continue;
+      if (dice('leave:' + p.id + ':' + date) < (july ? 0.08 : 0.0004)) { const why = ['a bigger place in Lachine', 'moving in with their partner', 'a job in Toronto', 'the rent went up too much'][Math.floor(dice('leave-why:' + p.id + date) * 4)]; left[p.id] = { date, why }; out.push({ id: p.id, why }); } }
+    return out;
   }
   /** (once a day) who arrives today: a date reached, or enough days since something in the world (Karim's sign) */
   arrivals(date: string, signUp: boolean): Array<{ id: string; because: string }> {

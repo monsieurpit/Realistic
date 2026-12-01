@@ -16,18 +16,21 @@
    premium). Deterministic. */
 import { dice } from '../cognition/core/dice.ts';
 
-export interface DrivingState { v: 1; stage: 'none' | 'learner' | 'probation'; since: string | null; lessons: number; practice: number; tests: Array<{ at: string; passed: boolean; score: number }>; nextTest: string | null; car: { what: string; price: number; since: string; insurance: number } | null; considered: Record<string, string> }
+export interface DrivingState { v: 1; /** (beta 15) he's decided to take the road test again */ trying?: boolean; stage: 'none' | 'learner' | 'probation'; since: string | null; lessons: number; practice: number; tests: Array<{ at: string; passed: boolean; score: number }>; nextTest: string | null; car: { what: string; price: number; since: string; insurance: number } | null; considered: Record<string, string> }
 export const COURSE = 1000, PERMIT = 40, LESSONS = 15, LEARNER_MONTHS = 8, CAR = 8500, INSURANCE = 190;
 const clamp = (n: number): number => (n < 0 ? 0 : n > 1 ? 1 : n);
 const r2 = (n: number): number => Math.round(n * 100) / 100;
 
 export class Driving {
   s: DrivingState;
-  constructor(s: DrivingState | null) { this.s = s && s.v === 1 ? s : { v: 1, stage: 'none', since: null, lessons: 0, practice: 0, tests: [], nextTest: null, car: null, considered: {} }; }
+  constructor(s: DrivingState | null) { this.s = s && s.v === 1 ? s : { v: 1, stage: 'learner', since: '2024-08-15', lessons: LESSONS, practice: 6, tests: [{ at: '2025-05-21T14:00:00Z', passed: false, score: 0.48 }, { at: '2025-08-13T14:00:00Z', passed: false, score: 0.51 }], nextTest: null, car: null, considered: {} }; } // (beta 15: his profile: the course done, two road tests failed in 2025, "doesn't need a car in Montréal")
   /** how ready he is behind the wheel (0–1): lessons count most, practice with his dad too */
   ready(): number { return r2(clamp(this.s.lessons / LESSONS * 0.7 + Math.min(1, this.s.practice / 20) * 0.3)); }
   /** once a day: does he decide to get his licence? */
   consider(date: string, o: { working: boolean; graduated: boolean; money: number; pressure: number; partner: boolean; tripsThisYear: number; age: number }): boolean {
+    if (this.s.stage === 'learner' && this.s.lessons >= LESSONS && !this.s.trying) { // (beta 15: two fails behind him: does he try again? same reasons as starting, plus getting over the sting)
+      if (o.pressure > 0.4 || o.money < 100 || !(o.working || o.graduated || o.partner || o.tripsThisYear > 0)) return false; const p = 0.002 * (1 + (o.partner ? 0.8 : 0) + o.tripsThisYear * 0.3 + (o.graduated ? 0.5 : 0));
+      if (dice('drive-retry:' + date) >= p) return false; this.s.trying = true; this.s.considered[date] = 'retry'; return true; }
     if (this.s.stage !== 'none' || o.age < 18 || !(o.working || o.graduated) || o.pressure > 0.4 || o.money < COURSE + PERMIT + 300) return false;
     const p = 0.0025 * (1 + (o.partner ? 0.6 : 0) + o.tripsThisYear * 0.3 + (o.graduated ? 0.5 : 0));
     if (dice('drive-decide:' + date) >= p) return false; this.s.stage = 'learner'; this.s.since = date; this.s.considered[date] = 'started'; return true;
@@ -37,7 +40,7 @@ export class Driving {
   lesson(): void { this.s.lessons = Math.min(LESSONS, this.s.lessons + 1); }
   practise(hours: number): void { this.s.practice = r2(this.s.practice + hours); }
   /** eligible for the road test: the course done and the minimum time on the learner's licence */
-  eligible(date: string): boolean { if (this.s.stage !== 'learner' || this.s.lessons < LESSONS || !this.s.since || this.s.nextTest) return false; const months = (Date.parse(date) - Date.parse(this.s.since)) / (30.4 * 864e5); const last = this.s.tests[this.s.tests.length - 1]; return months >= LEARNER_MONTHS && (!last || (Date.parse(date) - Date.parse(last.at)) / 864e5 >= 28); }
+  eligible(date: string): boolean { if (this.s.stage !== 'learner' || this.s.lessons < LESSONS || !this.s.since || this.s.nextTest || (this.s.tests.length && !this.s.trying)) return false; const months = (Date.parse(date) - Date.parse(this.s.since)) / (30.4 * 864e5); const last = this.s.tests[this.s.tests.length - 1]; return months >= LEARNER_MONTHS && (!last || (Date.parse(date) - Date.parse(last.at)) / 864e5 >= 28); }
   book(date: string): void { this.s.nextTest = date; }
   /** the road test: how ready he is, his nerves, his sleep, the examiner's day */
   test(at: Date, o: { anxiety: number; sleepiness: number; key: string }): { passed: boolean; score: number } {

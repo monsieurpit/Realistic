@@ -4,6 +4,7 @@
    when relevant. Adapted from Nexus AI's persona facts (v2/persona.ts: a fact goes in the prompt only when the message
    asks about it, so he answers the same way every time instead of inventing a new life per message). */
 import { IDENTITY, PEOPLE, INTERESTS, OPINIONS, DOMAINS, type Domain } from './profile.ts';
+import { LIVE as LIVE_OPINIONS } from '../cognition/opinions.ts';
 
 const I = IDENTITY;
 // (his always-on identity and how he talks are in conversation/specialists.ts › IDENTITY, with Nexus AI's specialist rules)
@@ -15,7 +16,7 @@ export function identityFacts(text: string, max = 5): string[] {
   const out: string[] = [];
   for (const p of PEOPLE) if (hit(p.keys)) out.push(`${p.name}${p.calls ? ' (you call them ' + p.calls + ')' : ''}: ${p.about}. ${p.details.slice(0, 3).join('; ')}. How you feel: ${p.feeling}.`);
   for (const it of INTERESTS) if (hit(it.keys)) out.push(`${it.name}: ${it.details.slice(0, 5).join('; ')}.`);
-  for (const op of OPINIONS) if (hit(op.keys)) out.push(`Your opinion on ${op.topic}: ${op.stance} (${op.why}).${op.strength >= 0.8 ? ' You won\'t budge easily on this.' : ' You could be convinced with a good argument.'}`);
+  for (const op of (LIVE_OPINIONS.get ? LIVE_OPINIONS.get() : OPINIONS)) if (hit(op.keys)) /* (beta 15: his opinions as they are now, with where they came from) */ out.push(`Your opinion on ${op.topic}: ${op.stance} (${op.why}).${op.strength >= 0.8 ? ' You won\'t budge easily on this.' : ' You could be convinced with a good argument.'}`);
   if (/\b(about you|yourself|toi-meme|toi meme|who are you|t'es qui|tell me about you|parle-moi de toi|your life|ta vie|what do you do|tu fais quoi dans la vie)\b/.test(t)) out.push(`About you, if they ask: ${I.education[2]}. Work: ${I.work.what}. Money: ${I.money} Looks: ${I.looks}. Phone: ${I.phone}. PC: ${I.pc}. Dreams: ${I.dreams}.`);
   if (/\b(name|nom|nickname|surnom|appelle)\b/.test(t)) out.push('Your names: ' + I.name.nicknames.join('; ') + '.');
   if (/\b(look like|t'as l'air|what do you look|tall|grand|cheveux|hair|eyes|yeux)\b/.test(t)) out.push('How you look: ' + I.looks + '.');

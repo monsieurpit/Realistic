@@ -40,8 +40,8 @@ test('heat: Montréal summers get a heat wave or two, never in winter; an upstai
 
 test('a licence: not before a paycheque or his DEC, a course paid up front, 15 lessons, 8 months as a learner, then a road test about half pass first time; a car is rare', async () => {
   const { Driving, LESSONS } = await import(path.join(H, 'life', 'driving.ts'));
-  const d0 = new Driving(null); let started = 0;
-  for (let i = 0; i < 2000; i++) if (new Driving(null).consider('2027-' + String(1 + (i % 12)).padStart(2, '0') + '-' + String(1 + (i % 28)).padStart(2, '0') + '-' + i, { working: false, graduated: false, money: 5000, pressure: 0, partner: false, tripsThisYear: 0, age: 19 })) started++;
+  const d0 = new Driving(null); Object.assign(d0.s, { stage: 'none', since: null, lessons: 0, practice: 0, tests: [] }); let started = 0; // (beta 15: his profile starts him with two failed road tests; this measures a fresh learner's path)
+  for (let i = 0; i < 2000; i++) if (Object.assign(new Driving(null), {}).s && (() => { const x = new Driving(null); Object.assign(x.s, { stage: 'none', since: null, lessons: 0, practice: 0, tests: [] }); return x; })().consider('2027-' + String(1 + (i % 12)).padStart(2, '0') + '-' + String(1 + (i % 28)).padStart(2, '0') + '-' + i, { working: false, graduated: false, money: 5000, pressure: 0, partner: false, tripsThisYear: 0, age: 19 })) started++;
   assert.strictEqual(started, 0, 'no job, no DEC: not yet');
   let days = 0; while (!d0.consider('2027-06-' + days, { working: true, graduated: true, money: 3000, pressure: 0, partner: true, tripsThisYear: 1, age: 20 }) && days < 5000) days++;
   assert.ok(days > 30, 'it takes a while to decide (' + days + ' days)'); assert.strictEqual(d0.s.stage, 'learner');
@@ -61,7 +61,7 @@ test('love both ways: someone who likes him can ask him first; jealousy with low
   console.log('# asked out first, within a year: ' + asked + '/40'); assert.ok(asked >= 3 && asked <= 30, 'it happens, not on a schedule');
   const r = new Romance(null); r.askedBy('lea', 'Léa', 0.7, 0.8, true, new Date('2027-01-01T20:00:00Z')); assert.strictEqual(r.partner().id, 'lea', 'he said yes: they\'re seeing each other');
   const p = r.partner(); p.stage = 'together'; p.trust = 0.25; p.since = '2026-06-01T00:00:00Z'; let jealous = 0, fights = 0, family = null;
-  for (let d = 0; d < 400; d++) { const at = new Date(Date.parse('2027-01-02T20:00:00Z') + d * 864e5); for (const e of r.day(at, { ...base, date: at.toISOString().slice(0, 10), candidates: [] })) { if (e.kind === 'jealous') jealous++; if (e.kind === 'conflict' && /jealous/.test(e.text)) fights++; if (e.kind === 'family') family = e.text; } if (!r.partner()) break; }
+  for (let d = 0; d < 400; d++) { const at = new Date(Date.parse('2027-01-02T20:00:00Z') + d * 864e5); if (d % 7 === 3 && r.partner()) r.dated(r.partner().id, at, { mood: 0.6, anxiety: 0.3, sleepiness: 0.3, theirMood: 0.6, key: 'j' + d }); /* (beta 15: a couple that never sees each other doesn't last long enough to test jealousy) */ for (const e of r.day(at, { ...base, date: at.toISOString().slice(0, 10), candidates: [] })) { if (e.kind === 'jealous') jealous++; if (e.kind === 'conflict' && /jealous/.test(e.text)) fights++; if (e.kind === 'family') family = e.text; } if (!r.partner()) break; }
   console.log('# jealous ' + jealous + ', fights from it ' + fights + ', family: ' + family); assert.ok(jealous >= 1, 'jealousy happens'); assert.ok(fights <= jealous);
   assert.ok(family || !r.partner(), 'a while in, he meets her family (or they ended first)');
 });
