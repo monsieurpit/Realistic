@@ -24,10 +24,10 @@ export type BondStage = 'none' | 'interested' | 'dating' | 'together' | 'engaged
 export interface Bond {
   id: string; name: string; his: number; theirs: number; stage: BondStage; since: string | null; dates: number; good: number; trust: number;
   sat: { his: number; theirs: number }; conflict: { cause: string; since: string } | null; conflicts: number; lastDate: string | null; lastAsked: string | null;
-  lastAnswer: string | null; /** how well they actually fit, found out over time (drawn once per couple; neither knows it) */ fit?: number; seeing: string | null; seeingUntil: string | null; endedBy?: 'him' | 'them'; endedAt?: string; wedding?: string; history: Array<{ at: string; what: string }>;
+  lastAnswer: string | null; /** (beta 12) met her family: when and how it went */ metFamily?: { at: string; how: 'well' | 'awkward' }; askedHim?: string; /** how well they actually fit, found out over time (drawn once per couple; neither knows it) */ fit?: number; seeing: string | null; seeingUntil: string | null; endedBy?: 'him' | 'them'; endedAt?: string; wedding?: string; history: Array<{ at: string; what: string }>;
 }
 export interface RomanceState { v: 1; bonds: Record<string, Bond>; current: string | null }
-export type RomanceEvent = { kind: 'ask' | 'seeing' | 'stopped-seeing' | 'together' | 'conflict' | 'made-up' | 'lingering' | 'drifting' | 'breakup' | 'engaged' | 'married' | 'new-crush' | 'fading'; id: string; text: string; by?: 'him' | 'them' };
+export type RomanceEvent = { kind: 'asked-him' | 'jealous' | 'family' | 'ask' | 'seeing' | 'stopped-seeing' | 'together' | 'conflict' | 'made-up' | 'lingering' | 'drifting' | 'breakup' | 'engaged' | 'married' | 'new-crush' | 'fading'; id: string; text: string; by?: 'him' | 'them' };
 const clamp = (n: number): number => (n < 0 ? 0 : n > 1 ? 1 : n);
 const r2 = (n: number): number => Math.round(n * 100) / 100;
 const days = (a: string | null, t: number): number => (a ? (t - Date.parse(a)) / 864e5 : Infinity);
@@ -58,6 +58,12 @@ export class Romance {
     else if (decision === 'maybe') { b.stage = 'interested'; this.note(b, at, 'she said maybe, not right now'); }
     else { b.his = r2(b.his * 0.85); this.note(b, at, 'she said no'); }
   }
+  /** (beta 12) she asked him; his answer (decided by LIFE from his state) */
+  askedBy(id: string, name: string, liking: number, theirs: number, yes: boolean, at: Date): void {
+    const b = this.s.bonds[id] || (this.s.bonds[id] = this.bond(id, name, r2(liking), r2(theirs))); b.askedHim = at.toISOString(); b.theirs = Math.max(b.theirs, theirs);
+    if (yes) { b.his = Math.max(b.his, 0.55); b.fit = r2(0.3 + dice('fit:' + id + ':' + at.toISOString().slice(0, 10)) * 0.6); b.stage = 'dating'; b.since = at.toISOString(); this.s.current = id; this.note(b, at, 'she asked him out; he said yes'); }
+    else { b.theirs = r2(b.theirs * 0.7); this.note(b, at, 'she asked him out; he said no'); }
+  }
   /** a date: how it goes, from both of them (his mood and nerves and sleep, her mood, the night's luck) */
   dated(id: string, at: Date, o: { mood: number; anxiety: number; sleepiness: number; theirMood: number; key: string }): number {
     const b = this.s.bonds[id]; if (!b) return 0;
@@ -81,6 +87,11 @@ export class Romance {
       // a disagreement: from causes (he let her down, his stress, hers, long silences), talked out or left to linger
       if (!p.conflict) { const pc = 0.008 + o.hisStress * 0.015 + o.theirStress * 0.01 + Math.min(2, o.brokenToThem) * 0.04 + (o.contactDays > 5 ? 0.03 : 0); if (k('conflict', p.id) < pc) { const cause = o.brokenToThem > 0 ? CAUSES[0] : o.contactDays > 5 ? CAUSES[1] : o.hisStress > 0.6 ? CAUSES[2] : CAUSES[3 + Math.floor(k('cause', p.id) * 3)]; p.conflict = { cause, since: at.toISOString() }; p.conflicts++; p.sat.his = r2(clamp(p.sat.his - 0.05)); p.sat.theirs = r2(clamp(p.sat.theirs - 0.07)); this.note(p, at, 'a disagreement: ' + cause); out.push({ kind: 'conflict', id: p.id, text: 'He and ' + p.name + ' had a disagreement (' + cause + ')' }); } }
       else { const age = days(p.conflict.since, t); const repair = 0.25 + p.trust * 0.3 + o.theirWarmth * 0.2 - o.hisStress * 0.15; if (k('repair', p.id) < repair) { this.note(p, at, 'talked it out'); out.push({ kind: 'made-up', id: p.id, text: 'He and ' + p.name + ' talked it out' }); p.trust = r2(clamp(p.trust + 0.03)); p.conflict = null; } else if (age > 4) { p.trust = r2(clamp(p.trust - 0.06)); p.sat.theirs = r2(clamp(p.sat.theirs - 0.05)); out.push({ kind: 'lingering', id: p.id, text: 'Still a bit off with ' + p.name + ' since the disagreement' }); p.conflict = null; } }
+      // (beta 12) jealousy: something about her life with other people gets to him, more when trust is low; sometimes it becomes the disagreement
+      if (!p.conflict && k('jealous', p.id) < 0.006 * (1.3 - p.trust)) { const what = ['she\'s been texting a lot with a guy from her program', 'she went out with her ex\'s friends', 'someone kept liking all her photos'][Math.floor(k('jwhat', p.id) * 3)]; out.push({ kind: 'jealous', id: p.id, text: 'He felt jealous: ' + what });
+        if (k('jfight', p.id) < 0.5 - p.trust * 0.4) { p.conflict = { cause: 'his jealousy', since: at.toISOString() }; p.conflicts++; p.sat.theirs = r2(clamp(p.sat.theirs - 0.06)); this.note(p, at, 'a disagreement: his jealousy'); out.push({ kind: 'conflict', id: p.id, text: 'He and ' + p.name + ' had a disagreement (his jealousy)' }); } }
+      // (beta 12) meeting her family: a while in, official; how it goes is his nerves and the evening
+      if (p.stage === 'together' && !p.metFamily && days(p.since, t) > 90 && k('family', p.id) < 0.02) { const how: 'well' | 'awkward' = k('family-how', p.id) < 0.65 - o.hisStress * 0.3 ? 'well' : 'awkward'; p.metFamily = { at: at.toISOString(), how }; if (how === 'well') { p.trust = r2(clamp(p.trust + 0.03)); p.sat.theirs = r2(clamp(p.sat.theirs + 0.03)); } this.note(p, at, 'met her family (' + how + ')'); out.push({ kind: 'family', id: p.id, text: 'Supper at ' + p.name + '\'s parents\': ' + (how === 'well' ? 'it went well, her dad even laughed at his joke' : 'awkward; he talked too much about Rocket League') }); }
       // seeing each other rarely: drifting
       if (o.contactDays > 10) { p.sat.theirs = r2(clamp(p.sat.theirs - 0.02)); p.sat.his = r2(clamp(p.sat.his - 0.01)); if (k('drift', p.id) < 0.1) out.push({ kind: 'drifting', id: p.id, text: 'He and ' + p.name + ' have barely seen each other lately' }); }
       else { const fit = p.fit ?? 0.6; const n = (x: string): number => (k(x, p.id) - 0.5) * 0.03; p.sat.his = r2(clamp(p.sat.his + (fit + 0.05 + (p.trust - 0.5) * 0.3 - p.sat.his) * 0.02 + n('nh'))); p.sat.theirs = r2(clamp(p.sat.theirs + (fit + (p.trust - 0.5) * 0.4 - p.sat.theirs) * 0.02 + n('nt'))); } /* (day to day, each of them settles toward how well they really fit, with ordinary ups and downs) */
@@ -95,6 +106,8 @@ export class Romance {
     } else {
       // single, a while since anything: someone he's met and likes might become more than that (or not)
       const last = Object.values(this.s.bonds).map((b) => b.endedAt || b.lastAsked || null).filter(Boolean).sort().pop() || null;
+      // (beta 12) someone who likes him might ask him first: her courage, her call
+      for (const c of o.candidates) { const b0 = this.s.bonds[c.id]; if (c.theirs < 0.65 || (b0 && (b0.askedHim || b0.stage !== 'none'))) continue; if (k('asks-him', c.id) < 0.001 * (1 + (c.theirs - 0.65) * 4)) { out.push({ kind: 'asked-him', id: c.id, text: c.name + ' asked him out' }); break; } }
       if (!this.crush() && days(last, t) > 90) for (const c of o.candidates) { if (this.s.bonds[c.id] || c.liking < 0.6) continue; if (k('spark', c.id) < 0.01) { this.s.bonds[c.id] = this.bond(c.id, c.name, r2(0.55 + k('his', c.id) * 0.3), r2(clamp(c.theirs * 0.6 + k('theirs', c.id) * 0.4))); this.note(this.s.bonds[c.id], at, 'he started to like her'); out.push({ kind: 'new-crush', id: c.id, text: 'He\'s started to like ' + c.name }); break; } }
     }
     return out;

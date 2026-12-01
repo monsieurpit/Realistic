@@ -34,7 +34,7 @@ const clamp = (n: number, a = 0, b = 1): number => (n < a ? a : n > b ? b : n);
 const r4 = (n: number): number => Math.round(n * 10000) / 10000;
 
 export interface Night { date: string; bed: string; onset: string; wake: string; hours: number; latencyMin: number; sOnset: number; sWake: number; alarm: boolean; midpoint: number }
-export interface PhysioState { v: 1; S: number; phase: number; caffeine: number; lastAt: string | null; asleep: boolean; bedAt: string | null; onsetAt: string | null; wokeAt: string | null; inertia0: number; nights: Night[]; naps?: Array<{ onset: string; wake: string; hours: number }>; debt?: number; eveningLight?: number }
+export interface PhysioState { v: 1; S: number; phase: number; caffeine: number; lastAt: string | null; asleep: boolean; bedAt: string | null; onsetAt: string | null; wokeAt: string | null; inertia0: number; nights: Night[]; naps?: Array<{ onset: string; wake: string; hours: number }>; debt?: number; eveningLight?: number; /** (beta 12) how hot his bed is (0–1): harder to fall asleep, earlier waking [Okamoto-Mizuno & Mizuno 2012; Minor et al. 2022] */ heat?: number; /** (beta 12, §59) stress arousal at night (the acute stress hormone and allostatic load): hyperarousal keeps him up [Riemann et al. 2010] */ stressArousal?: number }
 
 /** local clock hour as a fraction (0–24) */
 export function hourOf(at: Date): number { const L = local(at); return L.h + L.min / 60 + (at.getUTCSeconds() / 3600); }
@@ -55,7 +55,7 @@ export class Physiology {
     const from = this.s.lastAt ? Date.parse(this.s.lastAt) : to.getTime(); this.s.lastAt = to.toISOString(); let t = from; const end = to.getTime(); if (end <= t) return;
     while (t < end) {
       const step = Math.min(end - t, 15 * 60000); const h = step / 3600e3;
-      if (inBed && !this.s.asleep && this.pressure(new Date(t)) + this.debtLoad() * SLEEPY_SPAN >= (nap ? NAP : UPPER - 0.06)) this.fallAsleep(new Date(t)); /* (owed sleep: he falls asleep sooner) */ // (in the dark, in bed: a little before the threshold he'd reach up and about; a nap needs only some pressure)
+      if (inBed && !this.s.asleep && this.pressure(new Date(t)) + this.debtLoad() * SLEEPY_SPAN >= (nap ? NAP : UPPER - 0.06) + (this.s.heat || 0) * 0.1 + (this.s.stressArousal || 0) * 0.08) this.fallAsleep(new Date(t)); /* (owed sleep: he falls asleep sooner) */ // (in the dark, in bed: a little before the threshold he'd reach up and about; a nap needs only some pressure)
       if (!inBed && this.s.asleep) this.wake(new Date(t), false);
       this.s.S = r4(clamp(Physiology.evolve(this.s.S, h, this.s.asleep)));
       this.s.caffeine = r4(this.s.caffeine * Math.pow(0.5, h / CAF_HALF));
@@ -96,12 +96,12 @@ export class Physiology {
 
   /** if he went to bed now: when he'd fall asleep (searched ahead, his pressure rising), within 6 h */
   onsetIfBed(at: Date): Date | null {
-    let S = this.s.S, caf = this.s.caffeine; for (let m = 0; m <= 360; m += 5) { const t = new Date(at.getTime() + m * 60000); if (S - C_AMP * circ(t, this.s.phase) - mask(caf) + this.debtLoad() * SLEEPY_SPAN >= UPPER - 0.06) return t; S = Physiology.evolve(S, 5 / 60, false); caf *= Math.pow(0.5, 5 / 60 / CAF_HALF); }
+    let S = this.s.S, caf = this.s.caffeine; for (let m = 0; m <= 360; m += 5) { const t = new Date(at.getTime() + m * 60000); if (S - C_AMP * circ(t, this.s.phase) - mask(caf) + this.debtLoad() * SLEEPY_SPAN >= UPPER - 0.06 + (this.s.heat || 0) * 0.1 + (this.s.stressArousal || 0) * 0.08) return t; S = Physiology.evolve(S, 5 / 60, false); caf *= Math.pow(0.5, 5 / 60 / CAF_HALF); }
     return null;
   }
   /** asleep: when he'd wake up on his own (the pressure down to the lower threshold), within 16 h */
   naturalWake(from: Date, minMin = 60): Date {
-    let S = this.s.S; for (let m = 0; m <= 960; m += 5) { const t = new Date(from.getTime() + m * 60000); if (m >= minMin && S - C_AMP * circ(t, this.s.phase) <= LOWER - Math.min(0.06, (this.s.debt || 0) * 0.006)) return t; /* (owed sleep: he sleeps longer when nothing wakes him) */ S = Physiology.evolve(S, 5 / 60, true); }
+    let S = this.s.S; for (let m = 0; m <= 960; m += 5) { const t = new Date(from.getTime() + m * 60000); if (m >= minMin && S - C_AMP * circ(t, this.s.phase) <= LOWER - Math.min(0.06, (this.s.debt || 0) * 0.006) + (this.s.heat || 0) * 0.07) return t; /* (owed sleep: he sleeps longer when nothing wakes him) */ S = Physiology.evolve(S, 5 / 60, true); }
     return new Date(from.getTime() + 16 * 3600e3);
   }
   /** awake: when the sleepiness will reach `level` (searched ahead, up to 20 h) */

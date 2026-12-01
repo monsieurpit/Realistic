@@ -58,6 +58,8 @@ export class World {
   }
 
   /** the fastest way there, leaving at `at` (cached per pair and quarter hour: the metro's hours are the only thing that varies) */
+  /** (beta 12) a place was added or moved: rebuild the routes on the next ask */
+  invalidateRoutes(): void { this.graph = null as never; this.routeCache.clear(); }
   route(from: string, to: string, at: Date): Route | null {
     if (!this.graph || Date.now() - this.graphAt > 3600e3) { this.graph = new RouteGraph(this.store.all()); this.graphAt = Date.now(); this.routeCache.clear(); }
     const snow = !!(this.store.get('condition:montreal')?.props.groundSnow); const wf = snow ? 1.2 : 1; // (4.6.0 beta 8: on snow and slush he walks about a fifth slower)
@@ -99,11 +101,12 @@ export class World {
     // (beta 9: the world's own weather; a live reading drives it when there is one: world/weather.ts)
     const model = new WeatherModel(prev.wx || null); const n = model.now(at, w ? { tempC: w.tempC, feelsC: w.feelsC, code: w.code, now: w.now } : null);
     const ww = { place: 'Montréal', now: n.now, tempC: n.tempC, feelsC: n.feelsC, code: n.code, tomorrow: '', date: L.date } as Weather;
-    const c = { ...conditionsAt(at, ww, prev), groundSnow: n.depthCm >= 1, snowCm: Math.round(n.depthCm), ice: n.ice, storm: n.storm, rinkFrozen: n.rinkFrozen };
+    const c = { ...conditionsAt(at, ww, prev), groundSnow: n.depthCm >= 1, snowCm: Math.round(n.depthCm), ice: n.ice, storm: n.storm, rinkFrozen: n.rinkFrozen, heat: !!n.heat, humidex: n.humidex };
     let why = changedEnough(prev, c);
     if (!why && Math.floor((prev.snowCm || 0) / 5) !== Math.floor(c.snowCm / 5)) why = c.snowCm > (prev.snowCm || 0) ? c.snowCm + ' cm of snow on the ground' : 'the snow is down to ' + c.snowCm + ' cm';
     if (!why && !!prev.ice !== c.ice) why = c.ice ? 'ice on the sidewalks (' + (model.s.iceCause || 'a freeze') + ')' : 'the sidewalks are clear of ice';
     if (!why && !!prev.storm !== c.storm) why = c.storm ? 'a snowstorm' : 'the storm is over';
+    if (!why && !!(prev as { heat?: boolean }).heat !== c.heat) why = c.heat ? 'a heat wave (humidex ' + Math.round(c.humidex || 0) + ')' : 'the heat wave broke';
     if (!why && !!prev.rinkFrozen !== c.rinkFrozen) why = c.rinkFrozen ? 'cold enough for the outdoor rinks' : 'the outdoor rinks are soft';
     const newDay = !prev.wx || prev.wx.lastDate !== model.s.lastDate;
     if (why || newDay) apply('condition:montreal', { ...c, weather: c.weather, wx: model.s }, why || 'a new day\'s weather: ' + n.now, 'env:' + iso.slice(0, 16));

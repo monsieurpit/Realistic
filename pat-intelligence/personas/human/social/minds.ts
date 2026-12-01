@@ -64,7 +64,7 @@ export class Minds {
   }
 
   /** a new day: they form intentions from their own goals and situation, forget some, let stale ones go */
-  day(date: string, now: Date, ctx: { chars: Record<CharacterId, CharacterState>; felixShortNights: number; showDate: string | null; felixRoomMess?: number }): Array<{ id: CharacterId; intent: CharIntent; change: 'formed' | 'forgot' | 'dropped' }> {
+  day(date: string, now: Date, ctx: { chars: Record<CharacterId, CharacterState>; felixShortNights: number; showDate: string | null; felixRoomMess?: number; /** (beta 12) how likely each thinks he is to say yes (social/lives.ts) */ expect?: Partial<Record<CharacterId, number>> }): Array<{ id: CharacterId; intent: CharIntent; change: 'formed' | 'forgot' | 'dropped' }> {
     if (this.s.lastDay === date) return []; this.s.lastDay = date; const out: Array<{ id: CharacterId; intent: CharIntent; change: 'formed' | 'forgot' | 'dropped' }> = [];
     for (const id of CHARACTER_IDS) {
       const m = this.s.minds[id]; const def = CHARACTERS.find((x) => x.id === id)!; const p = def.personality; const c = ctx.chars[id];
@@ -75,7 +75,7 @@ export class Minds {
       const pending = (k: IntentKind, about: string): boolean => m.intents.some((x) => x.status === 'pending' && x.kind === k && x.about === about);
       const add = (it: Omit<CharIntent, 'id' | 'created' | 'status'>): void => { const x: CharIntent = { ...it, id: 'ci:' + id + ':' + (++this.s.seq).toString(36), created: now.toISOString(), status: 'pending' }; m.intents = [...m.intents, x].slice(-20); out.push({ id, intent: x, change: 'formed' }); };
       const sinceTogether = c.lastWithFelix ? (now.getTime() - Date.parse(c.lastWithFelix)) / 864e5 : 9;
-      const d = (k: string): number => dice(id + ':' + k + ':' + date);
+      const ex = ctx.expect?.[id] ?? 0.6; const d = (k: string): number => dice(id + ':' + k + ':' + date) / (0.4 + ex); // (beta 12: he keeps saying no, they ask less; he says yes, a little more)
       if (id === 'jay' && sinceTogether >= 2 && c.closeness > 0.55 && !pending('invite', 'play Rocket League tonight') && d('rl') < 0.35 + p.impulsive * 0.3) add({ kind: 'invite', about: 'play Rocket League tonight', aboutFr: 'jouer à Rocket League ce soir', activity: 'rocket_league', date, minute: 20 * 60, channel: 'text' });
       if (id === 'noemie' && ctx.showDate && ctx.showDate >= date && (Date.parse(ctx.showDate) - Date.parse(date)) / 864e5 <= 6 && c.closeness >= 0.4 && !pending('invite', 'come to her show') && !m.intents.some((x) => x.about === 'come to her show' && x.date === ctx.showDate) && d('show') < 0.5) add({ kind: 'invite', about: 'come to her show', aboutFr: 'venir à son show', activity: 'noemie_show', date: ctx.showDate, minute: 19 * 60 + 30, channel: 'text' });
       if (id === 'amira' && local(now).wd === 4 && c.closeness > 0.5 && d('walk') < p.openness * 0.5) { const sat = local(new Date(now.getTime() + 2 * 864e5)).date; add({ kind: 'invite', about: 'a photo walk by the river Saturday afternoon', aboutFr: 'une marche photo au bord de l\'eau samedi après-midi', activity: 'park_walk', date: sat, minute: 14 * 60, channel: 'text' }); }

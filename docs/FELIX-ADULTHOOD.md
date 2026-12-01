@@ -58,7 +58,16 @@ Nothing here is scripted to happen. Each thing that comes up comes from his life
 - one video interview, then an offer he accepted (a fintech startup downtown);
 - 13 internship days from January 19, paid on payday.
 
-**Not yet:** moving his LIFE home to the apartment on July 1 (his parents not there, his own groceries). For now the lease, the rent and the move-in date are recorded.
+**Moving day (beta 12):** July 1, when the lease starts.
+- LIFE's "home" becomes his apartment: the world's map moves it, and his parents' duplex becomes a place of its own ("family").
+- **His family:** mom, dad and Chloé are now at their place, not his. With Jay as a roommate, Jay is home in the evenings.
+- **Everyday life:**
+  - The fridge starts empty and only he fills it; with nobody else shopping, groceries get urgent.
+  - Laundry is at the laundromat on Bannantyne.
+  - Supper with the family is on Sundays at their place (or when they've planned one).
+  - His mom no longer sees his room.
+- **His own bills** (docs/FELIX-MONEY.md).
+- **Simulated:** moved in on July 1 (his dad's F-150, two trips). He signed up for Netflix the same day, groceries three days later, laundry at the laundromat, Sunday supper at his parents'.
 
 ## 3. Dating, and what two people decide (`romance.ts`, §22)
 
@@ -147,9 +156,43 @@ A yes is booked and paid. If his shop shift falls on those days, he asks Karim f
 - School, work and money say no before wanting does.
 - In LIFE, a planted Carnival trip: left Saturday at 9:00, the night parade and the ice palace, slept there, came home Sunday evening, kept a memory.
 
-**Not yet:** a place on the map for the trip itself (he's "away"); things going wrong on a trip.
+**Beta 12, a map off the island:** each destination has coordinates. LIFE's Life tab draws Montréal, the river and lines to each trip, coloured by status.
 
-## 5. Honest limits
+**Things going wrong:** about one trip in three (100 of 319 simulated) has something go wrong, from that trip's own list:
+- the Mazda won't start at −24 °C;
+- a thunderstorm floods the tents at Oka, and they drive home early, which ends the trip;
+- his phone gets pickpocketed in New York ($250);
+- an argument with his dad on the dock.
+
+It costs mood, sometimes money or closeness, and leaves a memory.
+
+## 5. Beta 12: love both ways, a licence, maybe a car
+
+**Someone asks him first:**
+- A woman he knows who likes him a lot can work up the courage herself. Her dice, her timing: in simulations, 17 of 40 years with such a person.
+- **His answer:** from how much he likes her, whether he's still hung up on someone else, loneliness, confidence and nerves.
+- **A yes:** they're dating, with the same mechanics as when he asks.
+
+**Jealousy:**
+- Something about her life with other people gets to him: more likely, and stronger, when trust is low.
+- Sometimes it becomes the disagreement ("his jealousy").
+
+**Meeting her family:** a few months in and official, supper at her parents'. How it goes depends on his nerves and the evening:
+- well: trust up;
+- awkward: "he talked too much about Rocket League".
+
+**A licence** (`life/driving.ts`), following Québec's path (SAAQ):
+- **Deciding:** only once he has a paycheque or his DEC, and money isn't tight. More likely with trips, a girlfriend or graduating. Usually months.
+- **The process:**
+  - the knowledge test and driving school ($1,040 up front);
+  - 15 lessons on Saturday mornings, booked as commitments;
+  - his dad takes him out in the F-150 on some Sundays;
+  - at least 8 months as a learner (with the course).
+- **The road test:** about half pass the first time (simulated: 53%); a fail means another try in a month.
+
+**A car:** only with a probationary licence, a steady job, savings and a reason, and rarely even then: a used Civic, about $8,500, partly a loan, plus $190/month insurance.
+
+## 6. Honest limits
 
 - The weights are this model's. Wages, rents, prices and the list of employers are plausible estimates.
 - The trip and romance chances are authored from his profile.

@@ -59,6 +59,7 @@ export class Body {
     const p = 0.008 * (1 + this.s.strain * 1.5) * (o.sleepH !== null && o.sleepH < 6 ? 1.6 : 1) * (winter ? 1.8 : 1) * (o.familySick ? 4 : 1);
     if (dice('ill:' + L.date) >= p) return null;
     const options = ILLNESSES.filter((k) => !k.season || k.season.includes(L.m)); const w = options.map((k) => (k.id === 'cold' ? 5 : k.id === 'flu' ? 1.5 : k.id === 'stomach' ? 1.5 : k.id === 'migraine' ? 1 : 0.6));
+    { const recent = (k: string): boolean => this.s.history.some((x) => x.kind === k && at.getTime() - Date.parse(x.until) < (k === 'flu' ? 300 : 45) * 864e5); options.forEach((k, i) => { if (k.contagious && recent(k.id)) w[i] *= k.id === 'flu' ? 0.05 : 0.3; }); } // (beta 12, §59 immune: just over a cold, that strain can't get him for a while; a flu, most of the season)
     let r = dice('ill-kind:' + L.date) * w.reduce((a, b) => a + b, 0); let k = options[0]; for (let i = 0; i < options.length; i++) { r -= w[i]; if (r <= 0) { k = options[i]; break; } }
     const days = k.days[0] + Math.floor(dice('ill-days:' + L.date) * (k.days[1] - k.days[0] + 1));
     this.s.illness = { kind: k.id, since: at.toISOString(), until: new Date(at.getTime() + days * 864e5).toISOString(), days, peakDay: Math.max(0, Math.round(days * 0.3)) };

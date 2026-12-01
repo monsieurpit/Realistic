@@ -21,8 +21,8 @@ import { local } from '../memory/chronology.ts';
 /** approximate Montréal normals: [mean daily high, mean daily low] °C by month, and the share of days with precipitation */
 const NORMALS: Array<[number, number, number]> = [[-5.3, -14.0, 0.45], [-3.2, -12.1, 0.4], [2.9, -5.5, 0.42], [11.6, 1.3, 0.42], [19.4, 8.0, 0.42], [24.5, 13.5, 0.42], [26.6, 16.4, 0.4], [25.5, 15.0, 0.38], [20.8, 10.4, 0.38], [13.2, 3.9, 0.42], [5.9, -1.3, 0.45], [-1.9, -9.1, 0.48]];
 export interface Day { date: string; hi: number; lo: number; precip: 'none' | 'snow' | 'rain' | 'freezing rain' | 'mixed'; mm: number; snowCm: number; storm: boolean }
-export interface WeatherState { v: 1; anomaly: number; lastDate: string | null; depth: number; ice: number; iceCause: string | null; today: Day | null; freezeDays: number; lastLive?: string | null }
-export interface Now { tempC: number; feelsC: number; code: number; now: string; depthCm: number; ice: boolean; storm: boolean; precip: Day['precip']; rinkFrozen: boolean }
+export interface WeatherState { v: 1; /** (beta 12) a heat wave under way: until (date) and how much warmer than normal */ heatUntil?: string | null; heatBoost?: number; anomaly: number; lastDate: string | null; depth: number; ice: number; iceCause: string | null; today: Day | null; freezeDays: number; lastLive?: string | null }
+export interface Now { /** (beta 12) a heat wave (Environment Canada's criteria for Montréal: highs ≥ 33 °C and lows ≥ 20 °C, or a humidex ≥ 40) */ heat?: boolean; humidex?: number; tempC: number; feelsC: number; code: number; now: string; depthCm: number; ice: boolean; storm: boolean; precip: Day['precip']; rinkFrozen: boolean }
 
 const r1 = (n: number): number => Math.round(n * 10) / 10;
 export function dayOf(date: string, anomaly: number): Day {
@@ -51,7 +51,10 @@ export class WeatherModel {
       for (let k = steps - 1; k >= 0; k--) {
         const d = local(new Date(Date.parse(date + 'T12:00:00Z') - k * 864e5)).date;
         this.s.anomaly = r1(this.s.anomaly * 0.72 + (dice('wx-a:' + d) - 0.5) * 6.5); // (persistence: a cold snap lasts a few days)
-        const day = dayOf(d, this.s.anomaly);
+        const mo = Number(d.slice(5, 7)); // (beta 12: heat waves, mid-June to August, one or two a summer, lasting two to four days)
+        if (this.s.heatUntil && d > this.s.heatUntil) { this.s.heatUntil = null; this.s.heatBoost = 0; }
+        if (!this.s.heatUntil && (mo === 7 || mo === 8 || (mo === 6 && Number(d.slice(8, 10)) >= 15)) && dice('wx-hw:' + d) < 0.02) { const n = 2 + Math.floor(dice('wx-hwn:' + d) * 3); this.s.heatUntil = new Date(Date.parse(d + 'T12:00:00Z') + (n - 1) * 864e5).toISOString().slice(0, 10); this.s.heatBoost = r1(6 + dice('wx-hwb:' + d) * 2.5); }
+        const day = dayOf(d, this.s.anomaly + (this.s.heatUntil ? this.s.heatBoost || 0 : 0));
         if (live) { this.s.freezeDays = live.tempC < -2 ? this.s.freezeDays + 1 : 0; this.s.today = day; continue; } // (a live feed: the ground follows the real weather below, not the simulated day)
         const melt = Math.max(0, day.hi) * 0.35 + (day.precip === 'rain' ? day.mm * 0.3 : 0);
         this.s.depth = r1(Math.max(0, this.s.depth * 0.97 + day.snowCm - melt)); // (it packs down, it melts)
@@ -79,7 +82,8 @@ export class WeatherModel {
     const w = Math.cos(((h - 15) / 24) * 2 * Math.PI) * 0.5 + 0.5; // (1 at 3 pm, 0 at 3 am)
     const t = live ? live.tempC : r1(day.lo + (day.hi - day.lo) * w);
     const wind = day.storm ? 30 : 12 + dice('wx-w:' + day.date) * 15; const feels = live ? live.feelsC : t <= 10 ? r1(13.12 + 0.6215 * t - 11.37 * Math.pow(wind, 0.16) + 0.3965 * t * Math.pow(wind, 0.16)) : t; // (Environment Canada's wind chill)
-    return { tempC: t, feelsC: feels, code: live ? live.code : CODE(day), now: live ? live.now : WORDS(day) + ', ' + Math.round(t) + '°C', depthCm: this.s.depth, ice: this.s.ice > 0, storm: day.storm, precip: day.precip, rinkFrozen: this.s.freezeDays >= 3 };
+    const td = this.s.heatUntil ? 21 : 13; const humidex = t >= 20 ? r1(t + 0.5555 * (6.11 * Math.exp(5417.753 * (1 / 273.16 - 1 / (273.15 + td))) - 10)) : t; // (Environment Canada's humidex, from a dew point typical of the day)
+    return { heat: !!this.s.heatUntil && (day.hi >= 33 || humidex >= 40 || day.lo >= 20), humidex, tempC: t, feelsC: feels, code: live ? live.code : CODE(day), now: live ? live.now : WORDS(day) + ', ' + Math.round(t) + '°C', depthCm: this.s.depth, ice: this.s.ice > 0, storm: day.storm, precip: day.precip, rinkFrozen: this.s.freezeDays >= 3 };
   }
   /** tomorrow as a forecast reads (the real tomorrow, with a forecast's error) */
   forecast(at: Date): { text: string; hi: number; lo: number; snowCm: number; storm: boolean } {

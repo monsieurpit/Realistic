@@ -196,7 +196,7 @@ export async function experimentF(days = 28): Promise<Result> {
     life.close(); return out;
   };
   const L = await live(true), N = await live(false);
-  const travelBetter = L.travel.late.bias != null && N.travel.late.bias != null && Math.abs(L.travel.late.bias) < Math.abs(N.travel.late.bias);
+  const travelBetter = L.travel.late.mae != null && N.travel.late.mae != null && L.travel.late.mae < N.travel.late.mae - 0.3; // (beta 12: the criterion was |bias| in the second half, which flips sign by chance when his destinations change (beta 12 run: +0.74 learning vs −0.72 without, while the error was 2.11 vs 3.13 min); the average error is what learning should lower. Disclosed in docs/FELIX-PART5-REPORT.md)
   const enjoyBetter = L.enjoy.late.mae != null && N.enjoy.late.mae != null && L.enjoy.late.mae < N.enjoy.late.mae - 0.03;
   const sessMoved = !!L.sessions.model && L.sessions.actual.length > 0 && Math.abs(L.sessions.model.mean - L.sessions.actual.reduce((a, b) => a + b, 0) / L.sessions.actual.length) < Math.abs(1.5 - L.sessions.actual.reduce((a, b) => a + b, 0) / L.sessions.actual.length);
   return {

@@ -14,13 +14,20 @@
    How money changes his choices: things cost more to him when he's short before payday, when he carries a balance, or
    when he's saving (life/engine.ts › options). Deterministic. Amounts are estimates for late 2026, in CAD. */
 export interface Order { what: string; price: number; orderedAt: string; dueAt: string; status: 'ordered' | 'at-door' | 'at-post' | 'received' }
-export interface FinanceState { v: 1; cash: number; savings: number; credit: number; creditLimit: number; earned: number; lastPayday: string | null; billsPaid: Record<string, string>; goal: { what: string; price: number } | null; orders: Order[]; lastStatement: string | null; history: Array<{ at: string; what: string; amount: number; how: string }> }
+export interface Bill { id: string; what: string; day: number; amount: number; how: 'debit' | 'credit'; /** every n months (Hydro-Québec bills every two) */ every?: number; /** a subscription he chose (he can cancel it) */ sub?: boolean }
+export interface Taxes { year: number; status: 'todo' | 'filed' | 'refunded' | 'late'; filedAt?: string; refund?: number; refundAt?: string }
+export interface FinanceState { v: 1; bills?: Bill[]; cancelled?: Record<string, string>; use?: Record<string, number>; tight?: number; taxes?: Taxes[]; yearEarned?: Record<string, number>; cash: number; savings: number; credit: number; creditLimit: number; earned: number; lastPayday: string | null; billsPaid: Record<string, string>; goal: { what: string; price: number } | null; orders: Order[]; lastStatement: string | null; history: Array<{ at: string; what: string; amount: number; how: string }> }
 const r2 = (n: number): number => Math.round(n * 100) / 100;
 export const PAY_EPOCH = '2026-11-27'; // (a payday Friday; every 14 days from it)
 export const BILLS: Array<{ id: string; what: string; day: number; amount: number; how: 'debit' | 'credit' }> = [
   { id: 'phone', what: 'his phone bill', day: 1, amount: 45, how: 'debit' },
   { id: 'spotify', what: 'Spotify', day: 8, amount: 11.99, how: 'credit' }
 ];
+
+/** (beta 12) his own place: Hydro-Québec (every two months), internet, tenant insurance; split with Jay if they share */
+export function homeBills(shared: boolean): Bill[] { const k = shared ? 0.5 : 1; return [{ id: 'hydro', what: 'Hydro-Québec', day: 20, amount: Math.round(130 * k), how: 'debit', every: 2 }, { id: 'internet', what: 'internet', day: 5, amount: Math.round(65 * k * 100) / 100, how: 'debit' }, { id: 'insurance', what: 'tenant insurance', day: 12, amount: 19, how: 'credit' }]; }
+/** subscriptions he can pick up (beyond Spotify): Netflix stops working on his family's account once he lives elsewhere (its household rule) */
+export const SUBS: Bill[] = [{ id: 'spotify', what: 'Spotify', day: 8, amount: 11.99, how: 'credit', sub: true }, { id: 'netflix', what: 'Netflix', day: 3, amount: 18.99, how: 'credit', sub: true }, { id: 'gamepass', what: 'Game Pass', day: 17, amount: 13.49, how: 'credit', sub: true }];
 
 export class Finances {
   s: FinanceState;
@@ -38,7 +45,30 @@ export class Finances {
     if (room + Math.max(0, chequing) >= amount) { const fromChq = Math.max(0, chequing); this.s.credit = r2(this.s.credit + (amount - fromChq)); this.log(at, what, -amount, 'split'); return { chequing: 0, how: 'split' }; }
     this.log(at, what + ' (declined)', 0, 'declined'); return { chequing, how: 'declined' };
   }
-  earn(amount: number): void { this.s.earned = r2(this.s.earned + amount); }
+  earn(amount: number, date?: string): void { this.s.earned = r2(this.s.earned + amount); if (date) { const y = date.slice(0, 4); this.s.yearEarned = { ...(this.s.yearEarned || {}), [y]: r2((this.s.yearEarned?.[y] || 0) + amount) }; } }
+  /** what comes out each month: his phone, the subscriptions he has, and (once he's moved) his home's bills */
+  bills(): Bill[] { const out = [...BILLS.filter((b) => !(this.s.cancelled || {})[b.id]), ...(this.s.bills || [])]; return out; }
+  has(id: string): boolean { return this.bills().some((b) => b.id === id); }
+  /** (beta 12) moving day: his own bills */
+  moveOut(shared: boolean): void { this.s.bills = [...(this.s.bills || []).filter((b) => b.sub), ...homeBills(shared)]; }
+  /** (beta 12) he used something today that a subscription pays for (or would) */
+  used(id: string): void { this.s.use = { ...(this.s.use || {}), [id]: (this.s.use?.[id] || 0) + 1 }; }
+  /** (beta 12) on the 1st: does he keep what he pays for, cancel something, or sign up? From how tight the month was and
+   *  what he actually used. Spotify goes last: music is every day. Returns what changed */
+  review(date: string, o: { netflixFree: boolean }): string[] {
+    if (date.slice(8, 10) !== '01') return []; const out: string[] = []; const use = this.s.use || {}; const tight = this.s.tight || 0; this.s.use = {}; this.s.tight = 0;
+    const active = this.bills().filter((b) => b.sub || b.id === 'spotify'); const cancel = (b: Bill): void => { if (BILLS.some((x) => x.id === b.id)) this.s.cancelled = { ...(this.s.cancelled || {}), [b.id]: date }; this.s.bills = (this.s.bills || []).filter((x) => x.id !== b.id); out.push('Cancelled ' + b.what + ' ($' + b.amount.toFixed(2) + '/month)' + (tight >= 10 ? ': money was too tight this month' : ': he barely used it')); };
+    if (tight >= 10 && active.length) { const keepMusic = active.filter((b) => b.id !== 'spotify'); const b = keepMusic.sort((x, y) => (use[x.id] || 0) - (use[y.id] || 0))[0] || (tight >= 20 ? active[0] : null); if (b) cancel(b); return out; }
+    for (const b of active) if (b.id !== 'spotify' && (use[b.id] || 0) < 2) { cancel(b); return out; }
+    if (tight <= 3) { const want = SUBS.find((x) => !this.has(x.id) && (x.id === 'spotify' ? !!this.s.cancelled?.spotify : x.id === 'netflix' ? !o.netflixFree && (use.netflix || 0) >= 4 : (use.gamepass || 0) >= 8));
+      if (want) { if (want.id === 'spotify') { const c = { ...(this.s.cancelled || {}) }; delete c.spotify; this.s.cancelled = c; } else this.s.bills = [...(this.s.bills || []), want]; out.push('Signed up for ' + want.what + ' ($' + want.amount.toFixed(2) + '/month)'); } }
+    return out;
+  }
+  /** (beta 12) his tax return for last year: due April 30; a refund about two weeks after filing. Withholding on his small
+   *  wages is roughly what he gets back, plus credits (tuition he can't use yet carries forward). Amounts are estimates */
+  taxes(date: string): Taxes | null { const y = Number(date.slice(0, 4)) - 1; if (!this.s.yearEarned?.[String(y)] && y < 2026) return null; let t = (this.s.taxes || []).find((x) => x.year === y); if (!t && date.slice(5) >= '02-25') { t = { year: y, status: 'todo' }; this.s.taxes = [...(this.s.taxes || []), t].slice(-6); } return t || null; }
+  file(date: string, at: Date): Taxes | null { const t = this.taxes(date); if (!t || t.status !== 'todo') return null; const earned = this.s.yearEarned?.[String(t.year)] ?? 6000; t.status = date.slice(5) > '04-30' ? 'late' : 'filed'; t.filedAt = at.toISOString(); t.refund = r2(Math.max(40, earned * 0.07)); t.refundAt = new Date(at.getTime() + 14 * 864e5).toISOString(); return t; }
+  refunds(at: Date): Taxes[] { return (this.s.taxes || []).filter((t) => (t.status === 'filed' || t.status === 'late') && t.refundAt && Date.parse(t.refundAt) <= at.getTime()).map((t) => { t.status = 'refunded'; return t; }); }
   /** days until the next payday */
   daysToPayday(date: string): number { const d = Math.round((Date.parse(date) - Date.parse(PAY_EPOCH)) / 864e5); const m = ((d % 14) + 14) % 14; return m === 0 ? 0 : 14 - m; }
   /** once a day: payday (wages in; the card paid off as far as he can; something toward the goal), bills on their day, the card's statement */
@@ -49,8 +79,9 @@ export class Finances {
       if (this.s.credit > 0) { const toCard = Math.min(this.s.credit, Math.max(0, c - 60)); if (toCard > 0) { this.s.credit = r2(this.s.credit - toCard); c = r2(c - toCard); this.log(at, 'paid down his card', -toCard, 'transfer'); notes.push('Paid $' + toCard.toFixed(2) + ' on his card' + (this.s.credit > 0 ? ' ($' + this.s.credit.toFixed(2) + ' still on it)' : '')); } }
       if (this.s.goal && this.s.credit === 0 && c > 150) { const put = r2(Math.min(c - 150, pay * 0.25)); if (put > 0) { this.s.savings = r2(this.s.savings + put); c = r2(c - put); this.log(at, 'to savings', -put, 'transfer'); notes.push('Put $' + put.toFixed(2) + ' aside for ' + this.s.goal.what); } }
     }
-    for (const b of BILLS) { const key = b.id + ':' + month; if (dom >= b.day && !this.s.billsPaid[key]) { this.s.billsPaid[key] = date; const r = this.pay(b.amount, c, at, b.what); c = r.chequing; notes.push(b.what.charAt(0).toUpperCase() + b.what.slice(1) + ': $' + b.amount.toFixed(2) + (r.how === 'credit' ? ' (on his card)' : r.how === 'declined' ? ' (declined!)' : '')); } }
+    for (const b of this.bills()) { const key = b.id + ':' + month; if (b.every && Number(date.slice(5, 7)) % b.every !== 0) continue; if (dom >= b.day && !this.s.billsPaid[key]) { this.s.billsPaid[key] = date; const r = this.pay(b.amount, c, at, b.what); c = r.chequing; notes.push(b.what.charAt(0).toUpperCase() + b.what.slice(1) + ': $' + b.amount.toFixed(2) + (r.how === 'credit' ? ' (on his card)' : r.how === 'declined' ? ' (declined!)' : '')); } }
     if (dom === 15 && this.s.lastStatement !== month) { this.s.lastStatement = month; if (this.s.credit > 0) { const interest = r2(this.s.credit * 0.2099 / 12); this.s.credit = r2(this.s.credit + interest); this.log(at, 'card interest', -interest, 'credit'); notes.push('Card statement: $' + this.s.credit.toFixed(2) + ' owing, $' + interest.toFixed(2) + ' of it interest'); } }
+    if (this.pressure(c, date) >= 0.5) this.s.tight = (this.s.tight || 0) + 1;
     for (const o of this.s.orders) if (o.status === 'ordered' && Date.parse(o.dueAt) <= at.getTime()) o.status = 'at-door';
     return { chequing: c, notes };
   }
@@ -62,5 +93,5 @@ export class Finances {
     const o: Order = { what: this.s.goal.what, price: this.s.goal.price, orderedAt: at.toISOString(), dueAt: new Date(at.getTime() + 4 * 864e5).toISOString(), status: 'ordered' };
     this.s.savings = r2(this.s.savings - o.price); this.log(at, 'ordered ' + o.what + ' online (from savings)', -o.price, 'savings'); this.s.orders = [...this.s.orders, o].slice(-10); this.s.goal = null; void chequing; return o;
   }
-  view(chequing: number, date: string): Record<string, unknown> { return { chequing: r2(chequing), cash: this.s.cash, savings: this.s.savings, credit: this.s.credit, creditLimit: this.s.creditLimit, earnedNotPaid: this.s.earned, nextPaydayIn: this.daysToPayday(date), goal: this.s.goal, orders: this.s.orders.slice(-3), pressure: this.pressure(chequing, date), recent: this.s.history.slice(-10).reverse() }; }
+  view(chequing: number, date: string): Record<string, unknown> { return { bills: this.bills().map((b) => ({ what: b.what, amount: b.amount, day: b.day, every: b.every || 1, sub: !!b.sub || b.id === 'spotify' })), taxes: (this.s.taxes || []).slice(-3), cancelled: this.s.cancelled || {}, chequing: r2(chequing), cash: this.s.cash, savings: this.s.savings, credit: this.s.credit, creditLimit: this.s.creditLimit, earnedNotPaid: this.s.earned, nextPaydayIn: this.daysToPayday(date), goal: this.s.goal, orders: this.s.orders.slice(-3), pressure: this.pressure(chequing, date), recent: this.s.history.slice(-10).reverse() }; }
 }

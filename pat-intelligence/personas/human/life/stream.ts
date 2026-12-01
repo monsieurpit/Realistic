@@ -31,9 +31,9 @@ export const DEMAND: Record<string, number> = { classes: 0.6, study: 0.75, proje
 export const ABSORB: Record<string, number> = { rocket_league: 0.6, movie: 0.5, board_games: 0.5, code: 0.4, netflix: 0.3, youtube: 0.2, read: 0.3 };
 
 /** three minutes of thoughts (about every 25–40 s), from what's on task and what's on his mind */
-export function sample(key: string, start: Date, o: { activity: string; onTask: Seed[]; concerns: Seed[]; boredom: number; sleepy: number; anxiety: number; sadness: number; control: number }): Thought[] {
+export function sample(key: string, start: Date, o: { activity: string; onTask: Seed[]; concerns: Seed[]; boredom: number; sleepy: number; anxiety: number; sadness: number; control: number; /** (beta 12, §62) the network state from his modulators */ mode?: 'focused' | 'wandering' | 'vigilant' }): Thought[] {
   const demand = DEMAND[o.activity] ?? 0.3, absorb = ABSORB[o.activity] ?? 0;
-  const pOff = clamp(0.47 + (0.4 - demand) * 0.6 + o.boredom * 0.25 + o.sleepy * 0.15 - absorb * 0.3, 0.08, 0.88);
+  const pOff = clamp(0.47 + (0.4 - demand) * 0.6 + o.boredom * 0.25 + o.sleepy * 0.15 - absorb * 0.3 + (o.mode === 'wandering' ? 0.08 : o.mode === 'vigilant' ? 0.05 : 0), 0.08, 0.88); // (beta 12: the default-mode state wanders more; a vigilant one is pulled off task by whatever stands out)
   const out: Thought[] = []; let t = 0; let i = 0; let prev: Thought | null = null; const used = new Map<string, number>();
   const pick = (pool: Seed[], weight: (s: Seed) => number, k: string): Seed | null => {
     const w = pool.map((s) => Math.max(0, weight(s)) * (1 / (1 + (used.get(s.key) || 0)))); const tot = w.reduce((a, b) => a + b, 0); if (!tot) return null;

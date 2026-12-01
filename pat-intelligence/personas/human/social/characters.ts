@@ -93,7 +93,11 @@ export function newCharacter(id: CharacterId, from?: { mood?: number; closeness?
 export class Characters {
   s: Record<CharacterId, CharacterState>;
   constructor(s: Record<string, CharacterState> | null) { this.s = {} as Record<CharacterId, CharacterState>; for (const id of CHARACTER_IDS) this.s[id] = s && s[id] ? { ...newCharacter(id), ...s[id] } : newCharacter(id); }
-  where(id: CharacterId, at: Date): Where { return character(id)!.where(at); }
+  /** (beta 12) after Félix moves out: his family's "home" is their duplex, not his; a roommate's is his */
+  relocated: { family: boolean; roommate: boolean } = { family: false, roommate: false };
+  /** (beta 12) their lives' changes that move their week (social/lives.ts) */
+  lives: { override: (id: CharacterId, at: Date) => { doing: string; busy: boolean; place: string | null } | null } | null = null;
+  where(id: CharacterId, at: Date): Where { const base = character(id)!.where(at); const o = !base.asleep && this.lives ? this.lives.override(id, at) : null; const w: Where = o ? { doing: o.doing, busy: o.busy, place: o.place } : base; if (this.relocated.family && (id === 'mom' || id === 'dad' || id === 'chloe') && w.place === 'place:home') return { ...w, place: 'place:family' }; if (this.relocated.roommate && id === 'jay' && w.place === 'place:jay' && local(at).h >= 21) return { ...w, place: 'place:home' }; return w; }
 
   /** a day of their own: their mood moves with their own life (not with time away from Félix) */
   day(date: string): void {

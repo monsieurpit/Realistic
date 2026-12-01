@@ -219,3 +219,61 @@ He no longer wakes up with a diagnosis. Before, the code told him "coming down w
   - asleep at 18.5 °C under the covers: about +0.5.
   - In the warm months: 33 °C in a T-shirt reads +2.8, 10 °C in a jacket −1, 20 °C comfortable.
 - **Honest note:** these are this model's approximations of those standards, not a fitted PMV.
+
+## 11. Beta 12: heat waves, a fan, hot nights (`world/weather.ts`, `life/thermal.ts`, roadmap §24)
+
+**Heat waves:**
+- From mid-June to August, a heat wave can start on any day (about 2% a day): 2–4 days, 6–8.5 °C above normal.
+- It counts as a heat wave when it meets Environment Canada's criteria for Montréal: highs ≥ 33 °C and lows ≥ 20 °C, or a humidex ≥ 40.
+- The humidex is computed from a dew point typical of the day.
+- Over 20 simulated summers: about 1.5 a summer on average, some summers none, never outside June–August.
+
+**At home in summer:**
+- With no air conditioning upstairs, the indoor temperature follows the day's high (about 22 °C plus 0.6 °C for every degree the high is above 22).
+- From May to September there's no heating to turn up: cool, he just pulls on a hoodie.
+- **A fan:** in a heat wave with no fan, buying one at the Dollarama ($30) becomes an option, stronger after a hot, sleepless night. Its moving air feels about 2.5 °C cooler (ASHRAE 55's elevated air speed).
+- **Simulated:** he bought one the morning after the first hot night. The next night his bed read −0.17 with the fan; in an earlier run with no fan, the same night read +0.46.
+
+**Hot nights:**
+- A hot bed raises the pressure he needs to fall asleep and wakes him earlier [Okamoto-Mizuno & Mizuno 2012; Minor et al. 2022, who found hot nights shorten sleep].
+- **Sweaty:** on a hot day, a second shower comes due after 12 hours.
+- **Outside:** in the afternoon sun during a heat wave, outdoor activities lose appeal.
+
+## 12. Beta 12: the rest of the body's regulation (`life/allostasis.ts`, roadmap §59)
+
+This is the L1 "allostatic body" from FELIX-EMBODIMENT-RESEARCH §5.2. It talks to his mind only through three paths:
+- interoceptive signals;
+- global modulators;
+- his drives.
+
+| Part | Dynamics | What it changes |
+|---|---|---|
+| **Stress hormone** (cortisol-like) | A daily rhythm, plus an acute part, plus a slow load. The rhythm rises in the small hours to a morning peak, rises further in the first ~45 min after waking (Clow et al. 2010), then declines until midnight. The acute part is driven by anxiety, fear, pain and illness, with a ~1.1 h half-life. The load builds while the acute part stays high for days and clears with sleep (McEwen 1998) | Acute: workspace capacity, lapses, how faint things get missed, learning (§62); hyperarousal that delays sleep (Riemann et al. 2010). Load: body strain (illness risk) |
+| **Heart, breath, HRV** | Heart rate from effort (met), arousal, heat, fever, alcohol and sleep. Resting rate is lower when he's fitter (about 68 bpm at his fitness). HRV (RMSSD) is lower with stress, short sleep, alcohol and illness (Thayer et al. 2012) | The heart and breath channels he feels (§60); an unexplained racing heart reads as nerves (§61) |
+| **Water** | A deficit in litres. He loses about 0.1 L/h awake and 0.04 L/h asleep, plus sweat with effort or heat. Meals, coffees, beers and water put it back. Thirst starts around 1% of body mass; past about 1.4%, a headache | The thirst he feels (he drinks when he notices, and notices late when absorbed); slightly more tired and irritable (Ganio et al. 2011; Armstrong et al. 2012) |
+| **Sickness behaviour** | An inflammation-like signal while he has a cold, the flu or a stomach bug (not for a sprain or a migraine) (Dantzer et al. 2008) | Less wanting company, less pleasure from fun, more rest |
+
+**Checked (`test/unit/felix-part5.test.js`):**
+- **Stress hormone:** the waking rise, then the decline; an acute rise half gone in an hour; load built by five days of stress, partly cleared by a night.
+- **Heart rate:** sleep lowers it; effort, nerves and fever raise it; a fitter body rests lower.
+- **Water:** heat and effort dry him out, then come thirst and a headache, and drinking fixes them.
+- **In LIFE:**
+  - His hormone is higher in the morning than in the evening.
+  - **The same five days, with and without a planted flu:**
+    - well: 3 social activities and 6 of rest;
+    - with the flu: 1 social activity and 8 of rest.
+
+**Also in beta 12:**
+- **Stomach:** a meal fills it, and it empties with a ~1.5 h half-life (Camilleri 2006). Full, food and a workout don't appeal ("still full", "just ate").
+- **Immune memory:** just over a cold, the same bug is about a third as likely for 45 days, and a flu about 5% as likely for most of the season.
+- **Walking:** with a sprained ankle (+35%), or with legs that are very sore, every trip on foot takes longer.
+
+**Against human data:** these are calibration checks. The ranges informed the design, so they aren't held out.
+
+| Measure | Range | Result |
+|---|---|---|
+| Resting heart rate, seated | 60–80 bpm | 75.6 bpm |
+| HRV | 20–80 ms | 53 ms |
+| Night-time heart-rate dip | 8–20% (set before measuring) | **21%: a miss**, reported, not tuned |
+
+**Honest note:** the magnitudes are this model's, shaped to the direction and rough size of the findings. It's an analogue of a body, not physiology.

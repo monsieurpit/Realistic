@@ -20,7 +20,7 @@ import { dice } from '../cognition/core/dice.ts';
 import { ACTIVITIES, DRIFT, NEEDS, activity, type Needs } from './world.ts';
 import type { Scene } from './schedule.ts';
 
-export type PointCause = 'end' | 'obligation' | 'plan' | 'threshold' | 'late' | 'night' | 'wake' | 'arrival' | 'heartbeat';
+export type PointCause = 'end' | 'obligation' | 'plan' | 'threshold' | 'late' | 'night' | 'wake' | 'arrival' | 'heartbeat' | /* (beta 12, §76–76.1) */ 'body' | 'social' | 'travel';
 export interface Point { at: Date; cause: PointCause; detail?: string }
 
 /** how long each activity tends to last, in minutes [shortest, longest] (an obligation lasts its window) */
@@ -29,8 +29,9 @@ export const DURATION: Record<string, [number, number]> = {
   family_supper: [40, 75], poutine: [30, 60], coffee: [20, 45], dep_run: [10, 25], study: [40, 110], project: [50, 150], code: [40, 130], rocket_league: [45, 150],
   youtube: [25, 100], netflix: [45, 120], walk_biscuit: [20, 40], park_walk: [30, 70], read: [25, 80], hang_jay: [90, 240], text_friends: [10, 40], scroll: [10, 45],
   pharmacy_run: [10, 20], walk_in: [120, 240], cafe_coffee: [25, 60], bakery: [10, 25], eat_out: [45, 80], late_shawarma: [20, 40], skate: [45, 100], movie: [120, 160], gift_shopping: [60, 140], haircut: [25, 40], pints: [90, 200], board_games: [100, 200], see_friend: [45, 100], dog_park: [30, 55], event: [60, 140],
-  shovel: [20, 45], laundry: [60, 100], clean_room: [30, 70], shower: [10, 20], cook: [25, 45], groceries: [30, 50], dentist: [45, 60], replace_item: [10, 20], pickup_parcel: [10, 20], job_apps: [45, 100], interview: [45, 75], video_interview: [30, 50], internship: [420, 480], date: [100, 180], trip_do: [90, 180], trip_free: [45, 120]
+  shovel: [20, 45], laundry: [60, 100], clean_room: [30, 70], shower: [10, 20], cook: [25, 45], groceries: [30, 50], dentist: [45, 60], replace_item: [10, 20], pickup_parcel: [10, 20], job_apps: [45, 100], taxes: [60, 120], buy_fan: [15, 25], driving_lesson: [60, 60], road_test: [45, 60], interview: [45, 75], video_interview: [30, 50], internship: [420, 480], date: [100, 180], trip_do: [90, 180], trip_free: [45, 120]
 };
+export const SOCIAL_BEAT = 10; /* (beta 12) */
 export const MIN_GAP = 15, HEARTBEAT = 15, /* (beta 21: every 15 minutes while he's awake, sooner when something calls for it; was 180) */ THRESHOLD: Needs = { energy: 0.18, hunger: 0.3, social: 0.25, fun: 0.25 };
 
 /** a decision point as a scene (the processing unit the engine already has), at any minute */
@@ -59,6 +60,7 @@ export function lengthOf(activityId: string, start: Date, o: { boredom: number; 
 export interface ClockState {
   /** (beta 21) on his way somewhere: until when (no deciding mid-trip; his next moment is when he gets there) */
   travelUntil?: string | null;
+  /** (beta 12, §76.1) when he set off, and whether he's with people in something social (finer steps for both) */ travelStart?: string | null; social?: boolean;
   /** (Phase 2, from LIFE's physiology) asleep: when he'd wake up on his own; awake: when he'll get sleepy enough to want bed */
   wakeAt?: string | null; sleepyAt?: string | null;
   /** (beta 9) minutes earlier he sets his alarm (a storm in the forecast) */ extraPrepMin?: number;
@@ -97,7 +99,9 @@ export function nextPoint(after: Date, s: ClockState): Point {
     soon(wake, 'wake'); void today;
     if (obl) soon(readyAt(obl, s), 'obligation'); // (asleep when a class or a shift can start: that moment still comes)
   } else if (s.travelUntil && Date.parse(s.travelUntil) > t0) {
-    return { at: new Date(Date.parse(s.travelUntil)), cause: 'end', detail: 'arrives' }; // (on the metro or walking: the next moment is when he gets there)
+    const arrive = Date.parse(s.travelUntil); const started = s.travelStart ? Date.parse(s.travelStart) : t0; // (beta 12, §76.1: on a trip longer than 20 minutes, a checkpoint every 10: where he is, what he passes, his body; no new decision)
+    if (arrive - started > 20 * 60000 && arrive - t0 > 12 * 60000) return { at: new Date(t0 + 10 * 60000), cause: 'travel', detail: 'on the way' };
+    return { at: new Date(arrive), cause: 'end', detail: 'arrives' }; // (on the metro or walking: the next moment is when he gets there)
   } else {
     if (s.expectedEnd) soon(new Date(Math.max(Date.parse(s.expectedEnd), t0 + MIN_GAP * 60000)), 'end');
     const cur = activity(s.activity);
@@ -113,11 +117,12 @@ export function nextPoint(after: Date, s: ClockState): Point {
     const L = local(after); const m = L.h * 60 + L.min;
     if (m >= 22 * 60 + 30 || m < 4 * 60) soon(new Date(t0 + 45 * 60000), 'late'); else soon(first(after, 20, (_wd, mm) => mm === 22 * 60 + 30), 'late');
     soon(new Date(t0 + HEARTBEAT * 60000), 'heartbeat');
+    if (s.social) soon(new Date(t0 + SOCIAL_BEAT * 60000), 'social', 'with people'); // (beta 12, §76.1: a conversation moves faster than a quiet evening)
   }
   cands.sort((a, b) => a.at.getTime() - b.at.getTime());
   const p = cands[0] || { at: new Date(t0 + HEARTBEAT * 60000), cause: 'heartbeat' as PointCause };
   // never two points closer than the minimum gap (except something arriving)
   // (a fixed time, a class, a shift or a plan, isn't pushed back: only the soft ones wait)
-  if (!['arrival', 'obligation', 'plan', 'wake'].includes(p.cause) && p.at.getTime() - t0 < MIN_GAP * 60000) return { ...p, at: new Date(t0 + MIN_GAP * 60000) };
+  if (!['arrival', 'obligation', 'plan', 'wake', 'body', 'social', 'travel'].includes(p.cause) && p.at.getTime() - t0 < MIN_GAP * 60000) return { ...p, at: new Date(t0 + MIN_GAP * 60000) };
   return p;
 }

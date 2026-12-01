@@ -37,4 +37,23 @@ Before beta 11, money was one balance. Wages went in at every 15-minute tick, an
 - Payday falls every second Friday and pays the card down first.
 - Pressure is higher with little in the account.
 
+## Beta 12: his own bills, subscriptions, taxes
+
+**His own place** (from moving day):
+- Hydro-Québec every two months: $130, or $65 split with Jay;
+- internet: $65 a month, or half;
+- tenant insurance: $19 on the card.
+
+**Subscriptions he picks and drops:** on the 1st he reviews what he pays for:
+- **A tight month** (10 or more days of tight money): something goes, Netflix or Game Pass before Spotify. Spotify goes only after 20 tight days, because music is every day.
+- **Barely used** (fewer than two uses in the month): it goes.
+- **An easy month:** he signs up for what he'd use.
+- **Netflix:** stops working on the family's account once he lives elsewhere (its household rule). If he watched it in June, he gets his own on July 1.
+
+**His first tax return** (for 2026):
+- **The season:** from late February. The deadline is April 30, and he does it on his laptop.
+- **Procrastinated, then pulled:** the urge grows as the deadline nears, more with self-control, less when bored.
+- **The refund:** about two weeks later, roughly what was withheld from his small wages (an estimate, about 7% of what he earned).
+- **Late:** past April 30 there's no penalty when you're owed a refund, but his credits wait, and he feels it.
+
 All amounts are estimates for late 2026, in CAD.
