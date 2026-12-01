@@ -95,6 +95,8 @@ export class LifeDb {
     const r = this.db.prepare('INSERT INTO events (at, scene, kind, place, activity, text, data) VALUES (?, ?, ?, ?, ?, ?, ?)').run(e.at, e.scene, e.kind, e.place, e.activity, e.text, e.data ? JSON.stringify(e.data) : null) as { lastInsertRowid: number | bigint };
     return Number(r.lastInsertRowid);
   }
+  /** (beta 29) a thought worded later: its text and data replaced */
+  retext(id: number, text: string, data: Record<string, unknown>): void { this.db.prepare('UPDATE events SET text = ?, data = ? WHERE id = ?').run(text, JSON.stringify(data), id); }
   action(a: LifeAction): void { this.db.prepare('INSERT INTO actions (at, scene, options, chosen, by, thought, valid, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(a.at, a.scene, JSON.stringify(a.options), a.chosen, a.by, a.thought, a.valid ? 1 : 0, a.note); }
   events(fromIso: string, toIso: string, limit = 400): LifeEvent[] {
     return (this.db.prepare('SELECT * FROM events WHERE at >= ? AND at < ? ORDER BY at, id LIMIT ?').all(fromIso, toIso, limit) as Array<LifeEvent & { data: string | null }>).map((r) => ({ ...r, data: r.data ? JSON.parse(String(r.data)) : undefined }));

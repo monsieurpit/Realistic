@@ -52,3 +52,20 @@ test('beta 28: date ideas follow the seasons; thoughts associate by topic', asyn
   assert.ok(dec.includes('skating') && !dec.includes('beach')); assert.ok(jul.includes('beach') && !jul.includes('skating'));
   const w = words('the Biscuit Bot bug he couldn\'t fix'); assert.ok(w.has('biscuit') && w.has('couldn') && !w.has('the'));
 });
+test('beta 29: every window of his stream is worded (one call), and a thought left unworded earlier is worded late, never left as a raw note', async () => {
+  const http = await import('node:http'); const os = await import('node:os'); const fs = await import('node:fs');
+  let streamCalls = 0; const srv = http.createServer((q, r) => { let b = ''; q.on('data', (d) => (b += d)); q.on('end', () => { const j = JSON.parse(b); const sys = j.messages[0].content;
+    if (/passing thoughts/.test(sys)) { streamCalls++; const n = (j.messages[1].content.match(/^\d+\. /gm) || []).length; assert.match(sys, /mostly Québec French/); r.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ thoughts: Array.from({ length: n }, (_, k) => 'pensée ' + streamCalls + '-' + k + ', chu là') }) } }] })); return; }
+    r.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ choice: 1, thought: 'ok' }) } }] })); }); });
+  await new Promise((r) => srv.listen(0, r));
+  const { Life } = await import(path.join(H, 'life', 'engine.ts')); const { FeelingsStore } = await import(path.join(H, 'emotion', 'state.ts')); const { MemoryStore } = await import(path.join(H, 'memory', 'store.ts'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'felix-words-')); const life = new Life(dir, { feelings: new FeelingsStore(dir), store: new MemoryStore(dir), chat: () => ({ name: 'fake', url: (p) => 'http://127.0.0.1:' + srv.address().port + p }), weather: () => null, worldMind: 'rules' });
+  try {
+    const t0 = '2026-12-06T19:00:00Z'; life.state.lastSceneAt = t0; life.state.updatedAt = t0; life.state.activity = 'youtube'; life.state.since = t0; life.state.next = null; life.state.streamSlot = Math.floor(Date.parse(t0) / 9e5) - 1;
+    const old = life.db.event({ at: '2026-12-06T18:50:00Z', scene: 's', kind: 'stream', place: 'home', activity: 'youtube', text: 'raw note', data: { onTask: false, source: 'concern', orientation: 'present', valence: 0, caught: false, content: 'the networks lab', worded: false, people: [] } });
+    await life.run(new Date('2026-12-06T19:58:00Z'), true); await life.run(new Date('2026-12-06T20:14:00Z'), true); /* (catch-up scenes run without the model; the next ones word what they left) */
+    const st = life.db.events('2026-12-06T18:00:00Z', '2026-12-06T20:15:00Z', 500).filter((e) => e.kind === 'stream');
+    assert.ok(st.length >= 8, 'several windows: ' + st.length); const raw = st.filter((e) => !e.data.worded && !e.data.caught);
+    assert.equal(raw.length, 0, 'all worded: ' + raw.map((e) => e.text).join(' | ')); assert.match(st.find((e) => e.id === old).text, /^pensée/, 'the earlier one, worded late');
+  } finally { life.close(); srv.close(); }
+});
