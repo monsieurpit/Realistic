@@ -60,6 +60,8 @@ export function lifeView(life: Life, view: string, day?: string): Any {
       counterfactuals: life.counterfactuals.items.slice(-8).reverse().map((c) => ({ at: c.at, text: c.text, lesson: c.lesson || null })),
       story: life.narrative.chapters.slice(-6).reverse().map((c) => ({ week: c.week, text: c.text })),
       dreams: life.dreamer.recent(nowMs).map((x) => ({ dream: x.trace.dream, level: x.level, recollection: x.text, kind: life.dreamer.kindOf(x.trace.dream) })),
+      /* (beta 18) the dreams themselves, the record: he remembers few of them (that's normal: 1–4 mornings a week with content, FELIX-DREAMS B4), so the record and his recall are shown apart */
+      dreamRecord: life.db.dreams({ limit: 40 }).slice(0, 40).map((d) => { const p = d.plan as { stage: string; at: string; plot: string; emotion: { dominant: string; valence: number }; bizarreness: number; nightmare: boolean }; const w = life.db.dreamRecalls(d.id).find((r) => r.offset === 'waking'); return { night: d.night, at: p.at, stage: p.stage, plot: p.plot, feeling: p.emotion.dominant, valence: p.emotion.valence, bizarre: p.bizarreness, kind: life.dreamer.kindOf(d.id), recalled: w ? w.level : 'none' }; }),
       beliefs: life.dreamer.active().map((b) => ({ text: b.text, kind: b.kind, confidence: b.confidence })),
       core: { delayed: life.core.s.delayed || {}, typing: life.core.s.typingStats ? Object.keys(life.core.s.typingStats).length : 0 },
       ego: life.egoOn() ? life.ego.view(now) : null, // (track G: his self-concept, as records)
@@ -81,7 +83,7 @@ export function lifeView(life: Life, view: string, day?: string): Any {
   }
   if (view === 'cognition') { /* (beta 17, §81: Part VI's processes, and every recent cycle with provenance) */
     const cycles = life.db.cycles<{ at: string; mode: string; stop: string; flags?: string[]; percepts: number; missed?: Array<{ text: string; why: string }>; iterations: Array<{ winner: { text: string; kind: string; provenance: string; score: number } | null; reactions: Array<{ by: string }> }> }>(40).map((c) => ({ at: c.at, mode: c.mode, stop: c.stop, flags: c.flags, percepts: c.percepts, missed: (c.missed || []).map((m) => ({ text: m.text, why: m.why })), winners: c.iterations.filter((i) => i.winner).map((i) => ({ text: i.winner!.text, kind: i.winner!.kind, provenance: i.winner!.provenance, score: i.winner!.score, by: i.reactions.map((r) => r.by) })) }));
-    const P = life.predictor.s; return { cognition: { semantic: life.semantic.view(), procedures: life.procs.view(), values: life.values.view(), attention: life.attn.view(), prediction: { parents: P.parents || {}, noise: P.noise || {} }, cycles } };
+    const P = life.predictor.s; return { cognition: { semantic: life.semantic.view(), procedures: life.procs.view(), values: life.values.view(), attention: life.attn.view(), forward: life.fwd.view(), development: life.mat.view(), prediction: { parents: P.parents || {}, noise: P.noise || {} }, cycles } };
   }
   if (view === 'creator') {
     /* (beta 17, §82) what running him costs: this process's memory and CPU, how long his workspace cycles take, the World Persona's calls */

@@ -98,8 +98,8 @@ export function endEvents(world: World, now: Date): string[] {
 }
 
 /** the rules-only world: ordinary things that happen in Verdun, seeded by the day (the same day, the same events) */
-export function rulesProposals(world: World, now: Date): Proposal[] {
-  const L = local(now); const d = (k: string): number => dice('world:' + L.date + ':' + k); const out: Proposal[] = []; const iso = now.toISOString();
+export function rulesProposals(world: World, now: Date, period = ''): Proposal[] {
+  const L = local(now); const d = (k: string): number => dice('world:' + L.date + period + ':' + k); const out: Proposal[] = []; const iso = now.toISOString();
   const end = (h: number): string => new Date(now.getTime() + h * 3600e3).toISOString();
   const winter = L.m === 12 || L.m <= 3;
   const C: Array<[number, () => Proposal]> = [
@@ -113,10 +113,26 @@ export function rulesProposals(world: World, now: Date): Proposal[] {
     [0.04, () => ({ kind: 'social', what: 'Chloé made the volleyball team\'s starting line-up', people: ['chloe'], startsAt: iso, cause: 'her coach noticed her serves', effect: { mood: 0.2 }, visibility: 'private' })],
     [0.03, () => ({ kind: 'social', what: 'His dad got a big contract for Électrique Bergeron', people: ['dad'], startsAt: iso, cause: 'a contractor he knows recommended him', effect: { mood: 0.15, stress: 0.1 }, visibility: 'private' })],
     [0.03, () => ({ kind: 'social', what: 'Amira\'s film photos were picked for a student exhibit', people: ['amira'], startsAt: iso, cause: 'her teacher submitted them', effect: { mood: 0.2 }, visibility: 'private' })],
+    /* (beta 18) more of ordinary life: small things that happen in a neighbourhood every day, each with its cause */
+    [winter ? 0.05 : 0.02, () => ({ kind: 'disruption', what: 'A power outage on part of his street', place: 'place:home', startsAt: iso, endsAt: end(1 + d('po') * 2), cause: winter ? 'ice on the lines after the freezing rain' : 'Hydro-Québec repairing a transformer', sign: 'Panne de courant', visibility: 'public' })],
+    [0.04, () => ({ kind: 'disruption', what: 'The 58 bus is on a detour', place: 'place:tims', startsAt: iso, endsAt: end(4), cause: 'a water main repair on Wellington', sign: 'Détour: ligne 58', visibility: 'public' })],
+    [0.03, () => ({ kind: 'disruption', what: 'A fire alarm emptied Dawson for half an hour', place: 'place:dawson', startsAt: iso, endsAt: end(0.6), cause: 'someone burned popcorn in the cafeteria microwave', visibility: 'public' })],
+    [0.04, () => ({ kind: 'sign', what: 'Café Rapido has a new seasonal drink on the board', place: 'place:cafe', startsAt: iso, endsAt: end(24 * 14), cause: winter ? 'the winter menu' : 'the owner trying something new', sign: winter ? 'Nouveau: latte érable-cannelle' : 'Nouveau: limonade lavande', visibility: 'public' })],
+    [0.05, () => ({ kind: 'sign', what: 'Chez Gaby\'s special of the day is on the chalkboard', place: 'place:gaby', startsAt: iso, endsAt: end(10), cause: 'Gaby had extra smoked meat', sign: 'Spécial: poutine smoked meat', visibility: 'public' })],
+    [0.03, () => ({ kind: 'closure', what: 'The library closed early for staff training', place: 'place:library', startsAt: iso, endsAt: end(6), cause: 'the borough\'s training day', sign: 'Fermeture hâtive: formation', visibility: 'public' })],
+    [0.03, () => ({ kind: 'construction', what: 'A water main break dug up the corner by the pharmacy', place: 'place:pharmacy', startsAt: iso, endsAt: end(24 * (1 + Math.floor(d('wm') * 3))), cause: winter ? 'an old pipe cracked in the cold' : 'an old pipe gave out', sign: 'Bris d\'aqueduc', visibility: 'public' })],
+    [0.03, () => ({ kind: 'closure', what: 'The barber is closed today', place: 'place:barber', startsAt: iso, endsAt: end(12), cause: 'the barber is at his daughter\'s graduation', sign: 'Fermé aujourd\'hui', visibility: 'public' })],
+    [0.04, () => ({ kind: 'social', what: 'His mom had a really hard shift at the clinic', people: ['mom'], startsAt: iso, cause: 'two nurses called in sick', effect: { mood: -0.15, stress: 0.2 }, visibility: 'private' })],
+    [0.03, () => ({ kind: 'social', what: 'His dad\'s work truck broke down', people: ['dad'], startsAt: iso, cause: 'the transmission, again', effect: { mood: -0.15, stress: 0.15 }, visibility: 'private' })],
+    [0.04, () => ({ kind: 'social', what: 'Jay aced a practical test at his DEP', people: ['jay'], startsAt: iso, cause: 'he rebuilt a brake system faster than anyone', effect: { mood: 0.2 }, visibility: 'private' })],
+    [0.04, () => ({ kind: 'social', what: 'Drama in Chloé\'s friend group', people: ['chloe'], startsAt: iso, cause: 'a group chat screenshot got around', effect: { mood: -0.2, stress: 0.1 }, visibility: 'private' })],
+    [0.03, () => ({ kind: 'social', what: 'Noémie\'s band rehearsal got cancelled', people: ['noemie'], startsAt: iso, cause: 'their drummer has the flu', effect: { mood: -0.05 }, visibility: 'private' })],
+    [0.03, () => ({ kind: 'social', what: 'Amira found a great second-hand film camera', people: ['amira'], startsAt: iso, cause: 'a garage sale in Pointe-Saint-Charles', effect: { mood: 0.2 }, visibility: 'private' })],
+    [0.03, () => ({ kind: 'opportunity', what: 'Karim could use extra hands at the shop this week', people: ['karim'], startsAt: new Date(now.getTime() + 864e5).toISOString(), cause: 'a school board dropped off twenty laptops', effect: { stress: 0.1 }, visibility: 'private' })],
     [0.03, () => ({ kind: 'sign', what: 'Haddad Informatique put up a "help wanted" sign', place: 'place:shop', startsAt: iso, endsAt: end(24 * 10), cause: 'Karim is busier than he can handle', sign: 'On embauche / Help wanted', visibility: 'public' })]
   ];
   C.forEach(([p, make], i) => { if (p && d('c' + i) < p) { const x = make(); if (!plausible(x, world, now).length) out.push(x); } }); // (the rules know the world: nothing that doesn't fit)
-  return out.slice(0, 2); // (most days: nothing, or one thing)
+  return out.slice(0, period ? 1 : 2); // (most of the day: nothing, or one thing)
 }
 /** what's on the neighbourhood calendar two days from now (announced: posters, the borough's page), not yet in the world */
 export function calendarProposals(world: World, now: Date): Proposal[] {

@@ -50,8 +50,19 @@ const GOALS: Record<CharacterId, Array<[string, string, number]>> = {
   amira: [['photo', 'finish her film photography project', 0.04], ['expo', 'get her photos into a student exhibit', 0.025]],
   mom: [['garden', 'the balcony garden', 0.06], ['hours', 'fewer evening shifts at the clinic', 0.015]],
   dad: [['contract', 'land the big contract for Électrique Bergeron', 0.03], ['habs', 'take Félix to a Habs game', 0.04]],
-  chloe: []
+  chloe: [['volley', 'make the senior volleyball team', 0.04], ['sec5', 'finish Secondaire 5', 0.03]]
 };
+/* (beta 18) lives keep moving: when a goal is reached or given up, the next one in that part of their life follows (a
+   life-course step: a diploma leads to a job search, a first show to more shows), so nobody's life stalls after a year */
+const NEXT: Record<CharacterId, Record<string, [string, string, number]>> = {
+  jay: { dep: ['hired', 'get hired at a garage', 0.04], hired: ['ownbay', 'save for his own tools and a bay someday', 0.01], maude: ['savings', 'save for an apartment with Maude', 0.03], champ2: ['gc', 'reach Grand Champion', 0.02] },
+  noemie: { show: ['tour', 'play a few shows outside Montréal', 0.02], harmony: ['bac', 'finish her bachelor\'s in music', 0.01], ep: ['release', 'release the EP and play the launch', 0.03] },
+  amira: { photo: ['zine', 'make a photo zine and sell it', 0.03], expo: ['comms', 'land a communications internship', 0.025] },
+  mom: { garden: ['garden2', 'a bigger garden next spring', 0.04], hours: ['slower', 'start planning to work less in a few years', 0.01] },
+  dad: { contract: ['hire', 'hire a second electrician', 0.02], habs: ['fishing', 'the fishing trip with Félix and Uncle Steve', 0.03] },
+  chloe: { volley: ['captain', 'become captain of the volleyball team', 0.025], sec5: ['cegep', 'get into the CEGEP program she wants', 0.025] }
+};
+const rateOf = (id: CharacterId, g: string): number => (GOALS[id].find((x) => x[0] === g) || Object.values(NEXT[id]).find((x) => x[0] === g) || ['', '', 0.02])[2];
 /** what can change in their lives, each with its cause and how it moves their week */
 const CHANGES: Record<CharacterId, Array<{ id: string; what: string; cause: (o: Ctx) => string | null; p: number; override?: Omit<Override, 'since' | 'until'>; days?: number }>> = {
   jay: [{ id: 'more-nights', what: 'Jay picked up Tuesday nights at the Couche-Tard', cause: (o) => (o.stress > 0.45 ? 'money\'s short and the Mazda needs brakes' : null), p: 0.01, override: { wd: [2], from: 16 * 60, to: 23 * 60, doing: 'working at the Couche-Tard (his new Tuesday shift)', busy: true, place: 'place:couche_tard' }, days: 90 },
@@ -70,6 +81,7 @@ export class Lives {
   s: LivesState;
   constructor(s: LivesState | null) {
     this.s = s && s.v === 1 ? s : { v: 1, lives: {} as Record<CharacterId, LifeOf>, rel: { 'amira|jay': 0.7, 'jay|noemie': 0.4, 'amira|noemie': 0.45, 'dad|mom': 0.8, 'chloe|mom': 0.75, 'chloe|dad': 0.65 }, know: {}, facts: {}, plans: [], lastDay: null, seq: 0 };
+    for (const id of CHARACTER_IDS) if (this.s.lives[id] && !this.s.lives[id].goals.length && GOALS[id].length) this.s.lives[id].goals = GOALS[id].map(([g, text]) => ({ id: g, text, progress: r3(0.1 + dice('goal0:' + id + g) * 0.3), status: 'active', setbacks: 0, last: null })); /* (beta 18: Chloé gets goals too) */
     for (const id of CHARACTER_IDS) if (!this.s.lives[id]) this.s.lives[id] = { tier: TIERS[id], goals: GOALS[id].map(([g, text]) => ({ id: g, text, progress: r3(0.1 + dice('goal0:' + id + g) * 0.3), status: 'active', setbacks: 0, last: null })), changes: [], interests: [], expectYes: 0.6, answers: 0 };
   }
   setTier(id: CharacterId, t: Tier): void { this.s.lives[id].tier = t; }
@@ -94,10 +106,10 @@ export class Lives {
     if (this.s.lastDay === date) return []; this.s.lastDay = date; const out: ReturnType<Lives['day']> = []; const d = (k: string): number => dice('lives:' + k + ':' + date);
     for (const id of CHARACTER_IDS) {
       const l = this.s.lives[id]; if (l.tier === 'simple') continue; const c = chars[id]; const ctx: Ctx = { stress: c.stress, goal: (g) => l.goals.find((x) => x.id === g)?.progress ?? 0 };
-      for (const g of l.goals.filter((x) => x.status === 'active')) { const rate = GOALS[id].find((x) => x[0] === g.id)![2]; const effort = 0.6 + (0.6 - c.stress) * 0.5 + (c.mood - 0.6) * 0.3;
+      for (const g of l.goals.filter((x) => x.status === 'active')) { const rate = rateOf(id, g.id); const effort = 0.6 + (0.6 - c.stress) * 0.5 + (c.mood - 0.6) * 0.3;
         g.progress = r3(Math.min(1, g.progress + (rate / 7) * effort * (0.5 + d(id + g.id))));
-        if (d('setback:' + id + g.id) < 0.006) { g.progress = r3(Math.max(0, g.progress - 0.1)); g.setbacks++; g.last = date; out.push({ id, kind: 'setback', text: this.say(id) + ': a setback with ' + g.text }); if (g.setbacks >= 3 && d('quit:' + id + g.id) < 0.3) { g.status = 'abandoned'; out.push({ id, kind: 'setback', text: this.say(id) + ' gave up on ' + g.text }); } }
-        if (g.progress >= 1) { g.status = 'done'; g.last = date; out.push({ id, kind: 'done', text: this.say(id) + ': ' + g.text + ', done' }); this.fact('goal:' + id + ':' + g.id, this.say(id) + ' ' + this.doneText(id, g), true, [{ id, how: 'own' }], now); }
+        if (d('setback:' + id + g.id) < 0.006) { g.progress = r3(Math.max(0, g.progress - 0.1)); g.setbacks++; g.last = date; out.push({ id, kind: 'setback', text: this.say(id) + ': a setback with ' + g.text }); if (g.setbacks >= 3 && d('quit:' + id + g.id) < 0.3) { g.status = 'abandoned'; out.push({ id, kind: 'setback', text: this.say(id) + ' gave up on ' + g.text }); this.nextGoal(id, g.id, date, out); } }
+        if (g.progress >= 1) { g.status = 'done'; g.last = date; out.push({ id, kind: 'done', text: this.say(id) + ': ' + g.text + ', done' }); this.nextGoal(id, g.id, date, out); this.fact('goal:' + id + ':' + g.id, this.say(id) + ' ' + this.doneText(id, g), true, [{ id, how: 'own' }], now); }
         else if (Math.floor(g.progress * 4) > Math.floor((g.progress - (rate / 7)) * 4) && d('milestone:' + id + g.id) < 0.5) out.push({ id, kind: 'goal', text: this.say(id) + ' is getting somewhere with ' + g.text }); }
       for (const ch of CHANGES[id]) { if (l.changes.some((x) => x.id === ch.id && (!x.until || x.until >= date))) continue; const cause = ch.cause(ctx); if (!cause || d('change:' + id + ch.id) >= ch.p) continue;
         const until = ch.days ? local(new Date(now.getTime() + ch.days * 864e5)).date : null; const x: Change = { id: ch.id, at: now.toISOString(), what: ch.what, cause, until, override: ch.override ? { ...ch.override, since: date, until } : undefined };
@@ -135,6 +147,8 @@ export class Lives {
   }
   private distort(t: string): string { return /quit|asked/.test(t) ? t.replace(/quit/, 'got fired from').replace(/asked (\S+) out/, 'is dating $1') : t.replace(/is getting|got/, 'apparently got') + ' (or so they heard)'; }
   private doneText(id: CharacterId, g: Goal): string { return ({ dep: 'finished his DEP', maude: 'moved in with Maude', champ2: 'hit Champion 2', show: 'played a real show with the band', harmony: 'passed her harmony class', ep: 'recorded an EP with the band', photo: 'finished her photo project', expo: 'got into a student exhibit', garden: 'got the balcony garden going', hours: 'got off evening shifts', contract: 'landed the big contract', habs: 'got Habs tickets for him and Félix' } as Record<string, string>)[g.id] || 'did it: ' + g.text; void id; }
+  /** (beta 18) the next step in that part of their life, once one is reached or dropped */
+  private nextGoal(id: CharacterId, done: string, date: string, out: Array<{ id: CharacterId; kind: string; text: string }>): void { const n = NEXT[id][done]; const l = this.s.lives[id]; if (!n || l.goals.some((x) => x.id === n[0])) return; l.goals.push({ id: n[0], text: n[1], progress: 0.05, status: 'active', setbacks: 0, last: date } as typeof l.goals[number]); out.push({ id, kind: 'goal', text: this.say(id) + ' has a new goal: ' + n[1] }); }
   say(id: CharacterId, lower = false): string { const n = ({ jay: 'Jay', noemie: 'Noémie', amira: 'Amira', mom: 'His mom', dad: 'His dad', chloe: 'Chloé' } as Record<string, string>)[id]; return lower && (id === 'mom' || id === 'dad') ? n.toLowerCase() : n; }
   view(): Record<string, unknown> {
     return { lives: Object.fromEntries(CHARACTER_IDS.map((id) => { const l = this.s.lives[id]; return [id, { tier: l.tier, goals: l.goals.map((g) => ({ text: g.text, progress: g.progress, status: g.status })), changes: l.changes.slice(-4).map((c) => ({ what: c.what, cause: c.cause, until: c.until })), interests: l.interests, expectYes: l.expectYes }]; })),

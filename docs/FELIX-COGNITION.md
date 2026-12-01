@@ -107,6 +107,31 @@ Tests: `test/unit/felix-part6.test.js`.
   et al. 2011). Steadier outcomes earn more trust.
 - **Thresholds:** the parent changes nothing before 3 outcomes; learned precision changes nothing before 5.
 
+## §9 Attention schema: `cognition/attention-schema.ts` (beta 17)
+
+- **What:** a model of his own attention, learned from his thought stream: how often he drifts during each activity (prior
+  0.47: Killingsworth & Gilbert 2010) and what pulls him (people, worries).
+- **Control:** knowing where he drifts raises his chance of catching it (meta-awareness: Schooler et al. 2011; Mrazek et al.
+  2013).
+  - Test: catches went from 125 to 180 and the off-task rate from 0.463 to 0.448. That is a small effect, reported as small.
+- **Use:** he can say what he knows about his focus when asked; it comes from his record. Basis: Graziano's attention schema
+  theory.
+
+## §10 Expecting percepts: `perception/expect.ts` (beta 18)
+
+- **What:** per place and time of day, what he usually perceives. Expected percepts are dampened (×0.75 at most): repetition
+  suppression (Grill-Spector et al. 2006; Summerfield et al. 2008). Unexpected ones are boosted (×1.3 at most): surprise draws
+  attention (Itti & Baldi 2009).
+- **Test:** a howl heard 30 times went from 0.35 to 0.30; a new siren went from 0.30 to 0.39.
+
+## §11 A forward model of his body: `cognition/forward.ts` (beta 18)
+
+- **What:** per activity, how each need moves per hour, learned from what actually happened. It starts from nothing, with no
+  authored rates. Basis: forward models (Wolpert, Ghahramani & Jordan 1995); sensorimotor contingencies (O'Regan & Noë 2001).
+- **Use:** an activity that would leave him starving by the end counts against it. That is his prediction, not an authored rule.
+- **Measured:** over 4 lived days it learned 18 activities, its error fell from 0.032 to 0.022 per hour, and it weighed in on
+  9 decisions.
+
 ## What remains for Part VI
 
 Part VI is complete. Next is §74: autonomous cognition measured against scripted baselines (a §90 item).

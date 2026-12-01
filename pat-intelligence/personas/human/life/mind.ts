@@ -74,6 +74,8 @@ export class Mind {
   romanceNote: ((lang: 'en' | 'fr', open: boolean, now: Date) => string | null) | null = null;
   /** (beta 17, audit) he and Noémie are seeing each other (LIFE's romance): her show is no longer the crush's "talk to her or chicken out" */
   seeingNoemie: (() => boolean) | null = null;
+  /** (beta 18, life/maturation.ts) how fast his self-control wears down (conscientiousness) and how much worries weigh (neuroticism); 1 = as at the start */
+  traitControl = 1; traitWorry = 1;
   /** (beta 15) secrets that aren't secrets anymore (his crush on Noémie, once they're dating) */
   retired: Set<string> = new Set();
   constructor(s: MindState | null) { this.s = s ? { ...newMind(), ...s } : newMind(); }
@@ -92,7 +94,7 @@ export class Mind {
     if (hours <= 0) return;
     for (const t of this.s.wm) t.salience = round(t.salience * Math.pow(0.85, hours));
     this.s.wm = this.s.wm.filter((t) => t.salience >= 0.12);
-    this.s.control = round(clamp(ctx.sleeping ? this.s.control + 0.12 * hours : this.s.control - (0.015 + ctx.fatigue * 0.03 + ctx.stress * 0.02) * hours));
+    this.s.control = round(clamp(ctx.sleeping ? this.s.control + 0.12 * hours : this.s.control - (0.015 + ctx.fatigue * 0.03 + ctx.stress * 0.02) * hours * this.traitControl));
     for (const k of Object.keys(this.s.motivation) as Domain[]) this.s.motivation[k] = round(this.s.motivation[k] + (BASE[k] - this.s.motivation[k]) * Math.min(1, 0.012 * hours)); // (a mood about something lasts a few days)
     for (const w of this.s.worries) w.intensity = round(w.intensity * Math.pow(0.97, hours));
   }
@@ -219,6 +221,7 @@ export class Mind {
 
   /* ---------- worries ---------- */
   worry(key: string, text: string, textFr: string, intensity: number, now: Date): void {
+    intensity = Math.min(1, intensity * this.traitWorry); /* (beta 18: neuroticism, which matures) */
     const w = this.s.worries.find((x) => x.key === key);
     if (w) w.intensity = round(Math.max(w.intensity, intensity)); else this.s.worries.push({ key, text, textFr, intensity: round(intensity), since: now.toISOString() });
     this.s.worries = this.s.worries.filter((x) => x.intensity > 0.08).sort((a, b) => b.intensity - a.intensity).slice(0, 5);

@@ -133,3 +133,22 @@ test('attention schema (beta 17): learned from his own stream, it knows where he
   assert.ok(boost > 0, 'he learned he drifts while studying'); assert.ok(withS.caught > without.caught && withS.off < without.off, 'knowing it, he catches more and drifts less');
   assert.match(S.note('study', (k) => k.slice(7)) || '', /drift|stay on task/);
 });
+
+test('PP-1 (beta 18): what he expects to perceive somewhere gets a little fainter, what he doesn\'t a little louder; a new routine becomes expected', async () => {
+  const { PerceptExpect } = await import(path.join(H, 'perception', 'expect.ts'));
+  const E = new PerceptExpect(null); const howl = () => ({ kind: 'event', text: '(sound) Biscuit howling at the snowplow, again', strength: 0.35 });
+  const first = [howl()]; E.adjust('home', 23, first); assert.strictEqual(first[0].strength, 0.35, 'no history: nothing to expect');
+  for (let i = 0; i < 30; i++) E.adjust('home', 23, [howl(), { kind: 'event', text: '(sound) The radiator clanking', strength: 0.15 }]);
+  const a = [howl(), { kind: 'event', text: '(sound) A siren going by', strength: 0.3 }]; E.adjust('home', 23, a);
+  console.log('# expected howl ' + a[0].strength + ' (from 0.35), unexpected siren ' + a[1].strength + ' (from 0.3)');
+  assert.ok(a[0].strength < 0.35 && a[1].strength > 0.3);
+  const cafe = [howl()]; E.adjust('cafe', 10, cafe); assert.strictEqual(cafe[0].strength, 0.35, 'expectations belong to a place and time');
+});
+
+test('AE-2 (beta 18): his forward model learns what an activity does to his body (its error shrinks), starting from nothing', async () => {
+  const { ForwardModel } = await import(path.join(H, 'cognition', 'forward.ts'));
+  const F = new ForwardModel(null); assert.strictEqual(F.ahead('rocket_league', 'hunger', 0.4, 2), null, 'no idea at first');
+  let h = 0.7; for (let i = 0; i < 30; i++) { const hours = 1 + (i % 3); const after = { energy: 0.6, hunger: Math.max(0, h - 0.08 * hours + ((i % 5) - 2) * 0.01), social: 0.5, fun: 0.6 }; F.learn('rocket_league', { energy: 0.62, hunger: h, social: 0.5, fun: 0.5 }, after, hours); h = 0.7; }
+  const v = F.view(); console.log('# hunger rate learned ' + F.rate('rocket_league', 'hunger') + ' per h (true −0.08); error early ' + v.errorEarly + ' → late ' + v.errorLate);
+  assert.ok(Math.abs(F.rate('rocket_league', 'hunger') + 0.08) < 0.02); assert.ok(v.errorLate < v.errorEarly); assert.ok(F.ahead('rocket_league', 'hunger', 0.2, 2) < 0.1, 'he can see starving coming');
+});

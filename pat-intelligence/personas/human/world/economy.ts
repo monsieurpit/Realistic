@@ -48,5 +48,8 @@ export function priceChanges(at: Date, get: (id: string) => Entity | null): Chan
       if (next > cur) out.push({ kind: 'update', entity: id, at: iso, props: { amount: next }, cause: 'the yearly STM fare increase on July 1 (' + cur.toFixed(2) + ' → ' + next.toFixed(2) + ')', source: 'world:economy', key: 'econ:' + id + ':' + L.y });
     }
   }
+  // (beta 18) wages and the cost of living move with the years: Québec raises its minimum wage every May 1 (Karim follows it); in January, some everyday prices go up with inflation (the Bank of Canada's 2% target, a little more or less)
+  if (L.date.slice(5) >= '05-01' && L.date.slice(5) <= '05-07') { const e = get('price:shop_wage'); if (e) { const cur = Number(e.props.amount); const next = r05(cur * 1.03); if (next > cur) out.push({ kind: 'update', entity: e.id, at: iso, props: { amount: next }, cause: 'Québec\'s minimum wage went up on May 1, and Karim follows it (' + cur.toFixed(2) + ' → ' + next.toFixed(2) + ' $/h)', source: 'world:economy', key: 'econ:wage:' + L.y }); } }
+  if (L.date.slice(5) >= '01-08' && L.date.slice(5) <= '01-14') for (const id of ['price:latte', 'price:pho_bowl', 'price:shawarma', 'price:chocolatine', 'price:movie', 'price:cold_meds']) { const e = get(id); if (!e || dice('cpi:' + id + ':' + L.y) > 0.6) continue; const cur = Number(e.props.amount); const next = r05(cur * (1.015 + dice('cpi-pct:' + id + ':' + L.y) * 0.025)); if (next > cur) out.push({ kind: 'update', entity: id, at: iso, props: { amount: next }, cause: 'the new year\'s price increase (inflation: ' + cur.toFixed(2) + ' → ' + next.toFixed(2) + ')', source: 'world:economy', key: 'econ:cpi:' + id + ':' + L.y }); }
   return out;
 }

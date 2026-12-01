@@ -61,10 +61,10 @@ Any indicator count is therefore conditional on theories that are themselves und
 | HOT-2 metacognitive monitoring of perceptual reliability | Telling reliable perception from noise | Monitor v2 and calibration. It monitors decisions and errors (careful mode), not the reliability of perception itself | weak |
 | HOT-3 agency guided by beliefs that metacognition updates | Monitoring changes beliefs and action | Careful mode changes processing; beliefs (self-model, opinions) change with evidence. The coupling is thin | partial |
 | HOT-4 sparse, smooth coding (a "quality space") | Similarity structure among states | Emotions are a 20-dimension continuous space with a similarity structure; there are no perceptual quality spaces | weak |
-| AST-1 a model of his own attention | Representing and controlling his attention | Interoceptive attention is learned per activity, and attention bias is a state, but there is no explicit model of his own attention that he uses for control | absent → **build first** |
-| PP-1 predictive coding in input modules | Prediction errors drive perception | Prediction exists at the level of outcomes (Kalman models, a hierarchical parent, learned precision: beta 16) and semantic checks. It is not in perception | partial |
+| AST-1 a model of his own attention | Representing and controlling his attention | Interoceptive attention is learned per activity, and attention bias is a state, but there is no explicit model of his own attention that he uses for control | beta 17: built (cognition/attention-schema.ts: learned from his stream, used to catch drifts; small measured effect) | partial |
+| PP-1 predictive coding in input modules | Prediction errors drive perception | Prediction at the level of outcomes (Kalman models, a hierarchical parent, learned precision: beta 16); beta 18: expected percepts are dampened and unexpected ones boosted before the workspace (perception/expect.ts) | partial |
 | AE-1 agency: learning from feedback, flexible goals | Pursuing competing goals, learning | Homeostatic TD values, strategies cross-validated, goals that compete, intentions | present |
-| AE-2 embodiment: modelling output–input contingencies | Knowing how his actions change his inputs | His body changes with what he does (sleep, food, exercise, heat), but he has no model predicting the sensory consequences of his own actions | weak |
+| AE-2 embodiment: modelling output–input contingencies | Knowing how his actions change his inputs | His body changes with what he does; beta 18: a learned forward model of what each activity does to his needs, used ahead in his choices (cognition/forward.ts) | partial |
 
 This tally is behaviour of a model, not felt experience. A higher count would make him a better *candidate* under contested
 theories. It would not show that anything is felt.
@@ -97,7 +97,8 @@ These are design rules for Part IX, written now so that the work done before it 
 3. **Scene structure (RPT-2).** Percepts bound into one scene object (place, people, sounds, weather) before competing.
 4. **Sensorimotor contingencies (AE-2).** He predicts what his own actions will do to his body and senses ("if I skip supper
    I'll be starving at 10"), and learns from the error.
-5. **Revisit Experiment H's inert processors** (attention, planning, self): make each one change something measurable, or
+5. **Revisit Experiment H's inert processors.** Their outputs do reach his choices in the code (planning → option scores). The null may be the metrics. Re-running H is 13 configurations × 3 × 14 days (several hours of CPU), so it waits for Patrick's go-ahead.
+6. **(was 5)** (attention, planning, self): make each one change something measurable, or
    remove it.
 
 ## Sources
