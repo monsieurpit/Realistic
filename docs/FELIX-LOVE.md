@@ -68,3 +68,39 @@ These are model behaviours drawn from relationship research. They are not claims
   - the Old Port;
   - a long walk in Angrignon Park;
   - a whole album, headphones on.
+
+## Beta 30: a date, voiced from both sides (`social/date-minds.ts`)
+
+### Her side: the World Persona
+- **The role:** the World Persona voices Noémie in person, as it already voices the characters' texts.
+- **What it decides:** what she does and says next, and how she takes his last move (toward, neutral or away).
+- **What it sees:**
+  - her life: her profile, goals, mood, stress and what's been happening to her;
+  - the place, the time and the weather;
+  - what has visibly passed between them tonight.
+- **What it never sees:** his feelings, thoughts or memories. A test checks this.
+
+### His side: his own model
+- **The role:** his own model decides what he does and says, from his feelings, nerves and practice.
+- **Present or not:** whether he's present for her move is decided first by his state (attention, tiredness,
+  irritation). His words follow that outcome.
+
+### The conversation
+- **One thread:** the last exchanges go to both sides, so the conversation builds on itself.
+- **Pace:** a turn about every 6 minutes, alternating between them.
+- **Unanswered moves:** after 12 minutes without an answer, the move is resolved by state.
+
+### Validation
+- **Kinds:** a closed list of kinds of move.
+- **Length:** capped.
+- **Content:** nothing explicit; affection never ahead of their stage.
+- **Each side's limit:** neither writes the other's actions or feelings.
+
+### Without the model
+- **Fallback:** the small repertoire in `love.ts` runs instead, and nothing is quoted.
+
+### After the evening
+- **The memory:** it's kept by its best moment and its ending (the peak-end rule: Kahneman et al. 1993).
+- **Her text:** 20–45 minutes after they part, she texts him in her own words (the World Persona).
+  - Without the model: "Noémie texted that she got home", with no invented quote.
+- **Bug fixed:** since beta 25, his own decisions were skipped while he was with her. They now run alongside the date.

@@ -69,3 +69,22 @@ test('beta 29: every window of his stream is worded (one call), and a thought le
     assert.equal(raw.length, 0, 'all worded: ' + raw.map((e) => e.text).join(' | ')); assert.match(st.find((e) => e.id === old).text, /^pensée/, 'the earlier one, worded late');
   } finally { life.close(); srv.close(); }
 });
+test('beta 30: on a date, each side is voiced from its own side; the validator refuses what it should', async () => {
+  const { checkTurn, herTurn, hisTurn } = await import(path.join(H, 'social', 'date-minds.ts'));
+  assert.ok(checkTurn({ kind: 'tease', does: 'lui vole sa tuque', says: 'elle me fait mieux qu\'à toi' }, { who: 'her', stage: 'dating' }).t);
+  assert.ok(!checkTurn({ kind: 'dance', does: 'x' }, { who: 'her', stage: 'dating' }).t, 'closed list of kinds');
+  assert.ok(!checkTurn({ kind: 'affection', does: 'starts to undress' }, { who: 'her', stage: 'dating' }).t, 'nothing explicit');
+  assert.ok(!checkTurn({ kind: 'bid', does: 'smiles, and Félix feels his heart race' }, { who: 'her', stage: 'dating' }).t, 'never writes his feelings');
+  assert.ok(!checkTurn({ kind: 'affection', does: 'kisses him' }, { who: 'her', stage: 'interested' }).t, 'not ahead of their stage');
+  const http = await import('node:http'); const seen = []; const srv = http.createServer((q, r) => { let b = ''; q.on('data', (d) => (b += d)); q.on('end', () => { const j = JSON.parse(b); seen.push(j.messages); const her = /Noémie Gauthier in person/.test(j.messages[0].content);
+    r.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(her ? { reaction: { warmth: 'toward', does: 'rit', says: 'nono' }, move: { kind: 'story', does: 'raconte sa pratique', says: 'le drummer a encore oublié ses baguettes' } } : { response: { does: 'rit avec elle', says: 'classique' }, move: { kind: 'question', does: 'demande pour le show', says: 'c\'est quand le prochain?' } }) } }] })); }); });
+  await new Promise((r) => srv.listen(0, r)); const model = { name: 'fake', url: (p) => 'http://127.0.0.1:' + srv.address().port + p };
+  try {
+    const s = { closeness: 0.6, mood: 0.7, stress: 0.3, trust: 0.6, memories: [{ at: '2026-12-01T10:00:00Z', what: 'her band got booked', valence: 0.5 }, { at: '2026-12-01T11:00:00Z', what: 'spent time with Félix: a walk', valence: 0.5 }] };
+    const h = await herTurn(model, { s, stage: 'dating', setting: 'a walk by the river; 5 pm', lines: [], his: { at: 'x', by: 'him', does: 'lui prend la main' } });
+    assert.equal(h.reaction.warmth, 'toward'); assert.match(h.move.says, /baguettes/);
+    const herCtx = seen[0][1].content; assert.match(herCtx, /her band got booked/); assert.doesNotMatch(herCtx, /spent time with Félix/); assert.doesNotMatch(herCtx, /How you feel|anxiety|nervous|affection, happiness/i, 'her side never sees his feelings');
+    const m = await hisTurn(model, { feels: 'affection, happiness', nerves: 0.4, skill: 0.3, stage: 'dating', setting: 'a walk', lines: [], her: { at: 'y', by: 'her', does: 'raconte sa pratique', says: 'le drummer…' }, present: 'away' });
+    assert.match(m.move.says, /prochain/); assert.match(seen[1][1].content, /half miss it/, 'his presence was decided by his state, and the words follow');
+  } finally { srv.close(); }
+});

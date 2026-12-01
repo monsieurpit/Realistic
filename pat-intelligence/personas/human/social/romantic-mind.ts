@@ -43,7 +43,9 @@ export function romanticSeeds(o: RomInput, n = 5): RomSeed[] {
   const slot = Math.floor(o.at.getTime() / 18e4); const d = (k: string): number => dice('rom:' + k + ':' + slot); const out: RomSeed[] = []; const nm = o.name;
   const recent = o.moments.filter((m) => ago(o.at, m.at) >= 0 && ago(o.at, m.at) < (o.together ? 45 : 24 * 60));
   /* savouring: a good moment, still warm (or, apart, the best of today) */
-  for (const [i, m] of recent.filter((x) => x.delta > 0).slice(-3).reverse().entries()) out.push({ text: (o.together ? 'what just happened: ' : 'replaying earlier: ') + lc(m.text), source: 'person', orientation: o.together ? 'present' : 'past', valence: 0.6, salience: 0.62 - i * 0.08, key: 'rom:savour:' + m.at });
+  for (const [i, m] of recent.filter((x) => x.delta > 0).slice(-3).reverse().entries()) out.push({ text: (o.together ? 'what just happened: ' : 'replaying earlier: ') + lc(m.text) + (m.says ? ' (« ' + m.says + ' »)' : ''), source: 'person', orientation: o.together ? 'present' : 'past', valence: 0.6, salience: 0.62 - i * 0.08, key: 'rom:savour:' + m.at });
+  /* (beta 30) what she just said, in her words */
+  { const said = recent.filter((m) => m.by === 'her' && m.says && ago(o.at, m.at) < 8).slice(-1)[0]; if (said) out.push({ text: 'what ' + nm + ' just said: « ' + said.says + ' »', source: 'person', orientation: 'present', valence: 0.5, salience: 0.68, key: 'rom:said' }); }
   /* a moment that went wrong sticks too */
   const miss = recent.filter((x) => x.delta < 0 && ago(o.at, x.at) < 15).slice(-1)[0]; if (miss) out.push({ text: 'still a bit stuck on it: ' + lc(miss.text), source: 'person', orientation: 'past', valence: -0.3, salience: 0.5 + o.anxiety * 0.3, key: 'rom:miss:' + miss.at });
   /* reminiscing: a shared memory, likelier the more it mattered */

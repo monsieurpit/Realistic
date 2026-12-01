@@ -98,8 +98,9 @@ import { Civic, type CivicState } from '../world/civic.ts';
 import { MoneyLife, type MoneyLifeState } from './money.ts';
 import { classify as classifyNudge } from '../cognition/nudges.ts';
 import { stepAt as specialStepAt, guestHere as specialGuest, type SpecialPlan } from './special.ts';
-import { Love, type LoveState } from '../social/love.ts';
+import { Love, type LoveState, type Moment } from '../social/love.ts';
 import { romanticSeeds, type RomSeed } from '../social/romantic-mind.ts';
+import { herTurn, hisTurn, herAfter } from '../social/date-minds.ts';
 import { Colleagues, drift as closenessDrift, type ColleaguesState } from '../social/colleagues.ts';
 import { Planner, type PlannerState } from './planner.ts';
 import { Values, context as valueContext, type ValuesState } from '../cognition/values.ts';
@@ -167,7 +168,7 @@ export interface LifeState {
   idleAt?: string; revisited?: Record<string, string>;
   /** his last activities, newest last (variety: the same kind of thing over and over gets old) */
   recent?: string[];
-  /** (§6) the deed going on now (life/deeds.ts) */ deed?: string | null; /** (beta 28) what he keeps thinking about doing (activity → pull, decaying) */ pull?: Record<string, { v: number; at: string }>; /** (beta 28) what they're doing on an evening in */ withHer?: string | null; /** (beta 18) dreams he told himself in his own words */ dreamTold?: Record<string, string>; /** (beta 22) the stream's window spacing in minutes (15, or 5 on a date) */ streamQ?: number; /** (beta 22) a special plan from the Creator (life/special.ts), and what of it has happened */ special?: SpecialPlan & { done: string[] }; /** (beta 21) actions given by the Creator: things he's been meaning to do */ nudges?: Array<{ id: string; activity: string; goal: string; status: string; at: string; doneAt?: string }>; /** (beta 18, HOT-2) observed percepts: degraded (truth), unsure (his sense), both */ perc?: { n: number; degraded: number; unsure: number; both: number };
+  /** (§6) the deed going on now (life/deeds.ts) */ deed?: string | null; /** (beta 28) what he keeps thinking about doing (activity → pull, decaying) */ pull?: Record<string, { v: number; at: string }>; /** (beta 28) what they're doing on an evening in */ withHer?: string | null; /** (beta 30) the date's model turns: last call, last success, failures in a row */ dateCalls?: { at: string | null; ok: string | null; fails: number }; /** (beta 18) dreams he told himself in his own words */ dreamTold?: Record<string, string>; /** (beta 22) the stream's window spacing in minutes (15, or 5 on a date) */ streamQ?: number; /** (beta 22) a special plan from the Creator (life/special.ts), and what of it has happened */ special?: SpecialPlan & { done: string[] }; /** (beta 21) actions given by the Creator: things he's been meaning to do */ nudges?: Array<{ id: string; activity: string; goal: string; status: string; at: string; doneAt?: string }>; /** (beta 18, HOT-2) observed percepts: degraded (truth), unsure (his sense), both */ perc?: { n: number; degraded: number; unsure: number; both: number };
   /** (hassles) his charger stayed home; the last day the home hassles were lived; the last phone bill */ noCharger?: boolean; homeDay?: string; billMonth?: string; /** (beta 11) the last time a thermal response made his timeline */ thermalNote?: string; /** (beta 11) the last quarter hour his stream of thought covered */ streamSlot?: number; /** (beta 10) activities he found out about */ discovered?: string[]; /** (beta 10) a friend's birthday he forgot (he realizes the next day) */ forgotBday?: { id: string; name: string; date: string } | null; /** (beta 10) the month of his OPUS pass; where a trip started, for the map; the places he's been */ passMonth?: string; travelFrom?: string; travelStart?: string; visited?: string[]; asked?: Record<string, string>; /** (beta 9) the evening he checked the forecast, and the date a storm makes him leave earlier */ forecastDay?: string; stormDay?: string; /** Jay said no: not again until then */ jayNoUntil?: string;
   /** (§4) the friend he's with now (see_friend, board_games); a friend said no: not again until then */ withFriend?: string | null; friendNoUntil?: string; /** (beta 7) his last haircut; this illness's pharmacy run and clinic visit */ lastHaircut?: string; medsFor?: string; clinicFor?: string; medsUntil?: string;
   /** on his way somewhere: until when, and where to */
@@ -1465,10 +1466,11 @@ export class Life {
     if (!sc.night) { this.small(sc, ev); await this.tellDream(sc, useModel, ev); this.mindScene(sc, ev); /* (Phase 2: body signals come from interoception, in advance()) */ await this.wordReplies(sc, useModel); this.inbox(sc, ev); }
     let summary = '';
     const forced = this.specialScene(sc, ev);
+    if (!sc.night && this.onDate(sc.start)) { const voiced = await this.dateTurns(sc, useModel, ev); this.loveMoments(sc, ev, voiced); } /* (beta 25; beta 30: the two of them voiced by the models; alongside his own decisions, not instead of them) */
     if (forced) summary = forced;
-    if (!sc.night && this.onDate(sc.start)) this.loveMoments(sc, ev); /* (beta 25) */
     else if (sc.night && this.s.activity === 'sleep') summary = await this.night(sc, useModel, ev);
     else summary = await this.decide(sc, useModel, ev);
+    await this.dateClose(sc, useModel, ev); /* (beta 30) */
     // (research) what reached him in this scene goes through his cognitive core: competition, broadcast, recurrence
     if (!sc.night) this.dreamTick(sc, ev);
     if (useModel) while (this.toNarrate.length && !(this.yieldSignal && this.yieldSignal.aborted)) await this.narrate(this.toNarrate.shift()!);
@@ -2622,12 +2624,67 @@ export class Life {
     const reminder = !together ? (() => { const here = this.s.place; const m = this.deps.store.view(null).filter((x) => (x.people || []).includes(p.id) && (x.places || []).some((pl) => pl.includes(here)) && x.kind !== 'dream' && x.summary.length >= 30 && !/\b(texted|answered|replied)\b|["“«]|^\w+day \d\d-\d\d/i.test(x.summary)).slice(-1)[0]; return m && here !== 'home' ? m.summary.slice(0, 120) : null; })() : null;
     return romanticSeeds({ herText, waiting, lastTogether: lastT, reminder, at, name: p.name, together, stage: p.stage, monthsTogether: months, moments: this.love.s.moments.slice(-12), shared, upcoming, herGoals, herLately, depth: this.love.s.depth, affection: this.love.s.affection, anxiety: e.anxiety, affectionFelt: e.affection, happiness: e.happiness, around }, together ? 5 : 2);
   }
-  private loveMoments(sc: Scene, ev: (k: string, t: string, d?: Record<string, unknown>) => number): void {
+  /** (beta 30) one moment between them, recorded with its consequences */
+  private applyMoment(sc: Scene, ev: (k: string, t: string, d?: Record<string, unknown>) => number, p: NonNullable<ReturnType<Romance['partner']>>, m: Moment): void {
+    const isChar = (CHARACTER_IDS as string[]).includes(p.id); p.trust = round(clamp(p.trust + m.delta * 0.6)); p.sat.his = round(clamp(p.sat.his + m.delta)); p.sat.theirs = round(clamp(p.sat.theirs + m.delta * (m.by === 'her' && m.response === 'away' ? 1.6 : 1)));
+    ev('romance', m.text + (m.says ? ' : « ' + m.says + ' »' : ''), { by: m.by, kind: m.kind, response: m.response, ...(m.says ? { says: m.says, voiced: true } : {}) });
+    if (m.delta > 0) this.deps.feelings.save(impulse(this.deps.feelings.state, { affection: 0.03, happiness: 0.02 }, { why: m.text.toLowerCase().slice(0, 100), now: sc.start }));
+    if (m.kind === 'depth' || m.kind === 'affection' || (m.says && m.delta >= 0.012)) this.remember(sc.start, 'daily', m.text + (m.says ? ' (« ' + m.says + ' »)' : '') + ' (with ' + p.name + ')', isChar ? [p.id] : [], 0.45, { affection: 0.05 }, ['romance']);
+  }
+  /** (beta 30) a date's turns: Noémie's from the World Persona (her life, never his mind), his from his own model (his
+   *  feelings); whether he's present for her bid is decided by his state first. Returns whether they're being voiced */
+  private async dateTurns(sc: Scene, useModel: boolean, ev: (k: string, t: string, d?: Record<string, unknown>) => number): Promise<boolean> {
+    const p = this.romance.partner(); if (!p || p.id !== 'noemie') return false; const L = this.love.s; const t = sc.start.getTime();
+    if (!L.run) { L.run = { from: sc.start.toISOString(), with: p.id }; L.lines = []; L.awaiting = null; }
+    const lines = L.lines || (L.lines = []); const calls = this.s.dateCalls || (this.s.dateCalls = { at: null, ok: null, fails: 0 });
+    const voiced = !!calls.ok && t - Date.parse(calls.ok) < 15 * 60000;
+    const C = this.npcs.chars.s.noemie; const em = this.deps.feelings.state.emotions; const tired = this.physio.sleepiness(sc.start); const distracted = ['scroll', 'youtube'].includes(this.s.activity) ? 0.8 : em.anxiety * 0.4 + (this.phone.dead ? 0 : 0.1);
+    const momentFor = (by: 'him' | 'her', at: string): Moment | undefined => [...L.moments].reverse().find((m) => m.kind === 'turn' && m.by === by && m.at === at);
+    /* a move left unanswered too long: the other's state answers it */
+    if (L.awaiting && t - Date.parse(L.awaiting.at) > 12 * 60000) { const m0 = momentFor(L.awaiting.by, L.awaiting.at); if (m0 && m0.response === null) { const ok0 = dice('late-answer:' + L.awaiting.at) < (L.awaiting.by === 'her' ? 0.72 + this.love.s.skill * 0.2 : 0.75); m0.response = ok0 ? 'toward' : 'away'; m0.delta = ok0 ? 0.01 : -0.004; p.trust = round(clamp(p.trust + m0.delta * 0.6)); } L.awaiting = null; }
+    if (!useModel || (calls.at && t - Date.parse(calls.at) < 5 * 60000) || calls.fails >= 4) return voiced;
+    const herNext = L.awaiting ? L.awaiting.by === 'him' : (lines[lines.length - 1]?.by ?? 'him') === 'him';
+    const w = this.weatherNow(); const st = this.s.special ? specialStepAt(this.s.special, sc.start) : null;
+    const doing = st ? st.text : this.s.activity === 'hang_noemie' && this.s.withHer ? this.s.withHer + ' at ' + (this.s.place === 'home' ? 'his place' : 'her place') : this.s.activity === 'date' ? (this.commitments.s.items.filter((c) => c.id.startsWith('task:date-') && c.date === local(sc.start).date).slice(-1)[0]?.text || 'a date') : (activity(this.s.activity)?.doing || 'together');
+    const setting = doing.replace(/^./, (c) => c.toLowerCase()) + '; ' + (place(this.s.place)?.name || this.s.place) + ', ' + clock(sc.start) + (w ? ', ' + Math.round(w.tempC) + '°C' + (w.code >= 71 && w.code <= 77 ? ', snowing' : w.code >= 51 && w.code <= 67 ? ', raining' : '') : '');
+    const model = this.deps.chat(); calls.at = sc.start.toISOString(); const mk = (by: 'him' | 'her', does: string, says: string | undefined, delta: number, response: Moment['response']): Moment => ({ at: sc.start.toISOString(), by, kind: 'turn', text: (by === 'her' ? (/^No[ée]mie\b/.test(does) ? '' : 'Noémie ') : (/^F[ée]lix\b/.test(does) ? '' : 'Félix ')) + does, ...(says ? { says } : {}), response, delta });
+    const push = (m: Moment): void => { L.moments = [...L.moments, m].slice(-80); lines.push({ at: m.at, by: m.by, does: m.text.replace(/^(Noémie|Félix) /, ''), ...(m.says ? { says: m.says } : {}) }); L.lines = lines.slice(-24); this.applyMoment(sc, ev, p, m); };
+    if (herNext) {
+      const his = L.awaiting && L.awaiting.by === 'him' ? { at: L.awaiting.at, by: 'him' as const, does: L.awaiting.does, says: L.awaiting.says } : null;
+      const run = (sig?: AbortSignal): ReturnType<typeof herTurn> => herTurn(model, { s: C, stage: p.stage, setting, lines, his, signal: sig });
+      const r = (this.deps.turns ? await this.deps.turns.asWorld(model, run, this.yieldSignal) : await run(this.yieldSignal)) || { reaction: null, move: null, refused: ['skipped'] };
+      if (!r.reaction && !r.move) { calls.fails++; return voiced; } calls.fails = 0; calls.ok = sc.start.toISOString();
+      if (r.reaction && his) { const m0 = momentFor('him', his.at); const dl = r.reaction.warmth === 'toward' ? 0.012 : r.reaction.warmth === 'neutral' ? 0.003 : -0.004; if (m0) { m0.response = r.reaction.warmth === 'away' ? 'away' : 'toward'; m0.delta = dl; p.trust = round(clamp(p.trust + dl * 0.6)); p.sat.his = round(clamp(p.sat.his + dl)); } push(mk('her', r.reaction.does, r.reaction.says, 0, null)); L.awaiting = null; }
+      if (r.move) { const m = mk('her', r.move.does, r.move.says, r.move.kind === 'affection' ? 0.008 : 0, null); if (r.move.kind === 'affection') this.love.s.affection = round(clamp(this.love.s.affection + 0.02)); push(m); L.awaiting = { by: 'her', at: m.at, does: r.move.does, ...(r.move.says ? { says: r.move.says } : {}) }; }
+    } else {
+      const her = L.awaiting && L.awaiting.by === 'her' ? { at: L.awaiting.at, by: 'her' as const, does: L.awaiting.does, says: L.awaiting.says } : null;
+      const pToward = clamp(0.72 + this.love.s.skill * 0.25 - distracted * 0.35 - tired * 0.15); const present: 'toward' | 'away' | 'against' | null = her ? (dice('present:' + her.at) < pToward ? 'toward' : dice('present2:' + her.at) < 0.04 + em.irritation * 0.5 ? 'against' : 'away') : null;
+      const r = await hisTurn(model, { feels: salient(this.deps.feelings.state, 3).map((x) => x.e).join(', ') || 'calm', nerves: em.anxiety, skill: this.love.s.skill, stage: p.stage, setting, lines, her, present, signal: this.yieldSignal });
+      if (!r.response && !r.move) { calls.fails++; return voiced; } calls.fails = 0; calls.ok = sc.start.toISOString();
+      if (her && present) { const m0 = momentFor('her', her.at); const dl = present === 'toward' ? 0.012 : present === 'away' ? -0.006 : -0.02; this.love.s.bids[present]++; if (m0) { m0.response = present; m0.delta = dl; p.trust = round(clamp(p.trust + dl * 0.6)); p.sat.theirs = round(clamp(p.sat.theirs + dl * (present === 'away' ? 1.6 : 1))); } if (r.response) push(mk('him', r.response.does, r.response.says, 0, null)); L.awaiting = null; }
+      if (r.move) { const m = mk('him', r.move.does, r.move.says, 0, null); if (r.move.kind === 'affection') this.love.s.affection = round(clamp(this.love.s.affection + 0.02)); push(m); L.awaiting = { by: 'him', at: m.at, does: r.move.does, ...(r.move.says ? { says: r.move.says } : {}) }; }
+    }
+    return true;
+  }
+  /** (beta 30) when they've parted: the evening as he'll remember it (its best moment and its end: the peak-end rule,
+   *  Kahneman et al. 1993; Fredrickson & Kahneman 1993), and her text once she's home (the World Persona's words) */
+  private async dateClose(sc: Scene, useModel: boolean, ev: (k: string, t: string, d?: Record<string, unknown>) => number): Promise<void> {
+    const L = this.love.s; if (!L.run || this.onDate(sc.start) || this.peopleHere(sc.start).includes(L.run.with)) return;
+    const run = L.run; L.run = null; L.awaiting = null; const p = this.romance.partner(); if (!p || p.id !== run.with) return;
+    const ms = L.moments.filter((m) => m.at >= run.from && ['turn', 'bid', 'affection', 'depth', 'gift', 'news'].includes(m.kind)); if (ms.length < 2) return;
+    const peak = [...ms].sort((a, b) => (b.delta + (b.says ? 0.005 : 0)) - (a.delta + (a.says ? 0.005 : 0)))[0]; const end = ms[ms.length - 1]; const quality = clamp(0.55 + ms.reduce((a, m) => a + m.delta, 0) * 2.5);
+    const say = (m: Moment): string => m.text.replace(/^./, (c) => c.toLowerCase()) + (m.says ? ' (« ' + m.says + ' »)' : '');
+    this.remember(sc.start, 'life-event', 'The evening with ' + p.name + ': the best part, ' + say(peak) + (end !== peak ? '; at the end, ' + say(end) : ''), [p.id], 0.55 + quality * 0.25, { affection: 0.08, happiness: quality > 0.6 ? 0.08 : 0 }, ['romance', 'peak-end']);
+    ev('romance', 'What stays from the evening: ' + say(peak), { peakEnd: true, quality: round(quality) });
+    const id = 'npc:after:' + sc.start.getTime().toString(36); const at2 = new Date(sc.start.getTime() + (20 + Math.round(dice(id) * 25)) * 60000);
+    let words: string | null = null; if (useModel) { const model = this.deps.chat(); const r0 = (sig?: AbortSignal): Promise<string | null> => herAfter(model, { s: this.npcs.chars.s.noemie, best: peak.text, quality, signal: sig }); words = (this.deps.turns ? await this.deps.turns.asWorld(model, r0, this.yieldSignal) : await r0(this.yieldSignal)) || null; }
+    this.npcs.s.inbox.push({ id, from: 'noemie', deliverAt: at2.toISOString(), text: words ? 'Noémie: "' + words + '"' : 'Noémie texted that she got home', textFr: words ? 'Noémie : « ' + words + ' »' : 'Noémie a texté qu\'elle était rendue chez elle', valence: quality > 0.6 ? 0.6 : 0.3, worded: true } as never); if (words) this.npcs.line('noemie', 'them', words, at2);
+  }
+  private loveMoments(sc: Scene, ev: (k: string, t: string, d?: Record<string, unknown>) => number, voiced = false): void {
     const p = this.romance.partner(); if (!p) return; const em = this.deps.feelings.state.emotions; const isChar = (CHARACTER_IDS as string[]).includes(p.id);
     const goals = isChar ? (this.lives.s.lives[p.id as CharacterId]?.goals || []) : []; const news = goals.find((g) => g.status === 'done' && g.last && (Date.parse(local(sc.start).date) - Date.parse(g.last)) / 864e5 <= 3);
-    const ms = this.love.together({ at: sc.start.toISOString(), name: p.name, key: sc.key, distracted: ['scroll', 'youtube'].includes(this.s.activity) ? 0.8 : em.anxiety * 0.4 + (this.phone.dead ? 0 : 0.1), tired: this.physio.sleepiness(sc.start), irritated: em.irritation, trust: p.trust, herWarmth: isChar ? (CHARACTERS.find((c) => c.id === p.id)?.personality.warmth ?? 0.6) : 0.6, stage: p.stage, herNews: news ? 'that ' + news.text + ' is done' : null, outside: this.s.place === 'park' || this.s.place === 'beach', setting: this.settingNow(sc.start) });
-    for (const m of ms) { p.trust = round(clamp(p.trust + m.delta * 0.6)); p.sat.his = round(clamp(p.sat.his + m.delta)); p.sat.theirs = round(clamp(p.sat.theirs + m.delta * (m.by === 'her' && m.response === 'away' ? 1.6 : 1))); ev('romance', m.text, { by: m.by, kind: m.kind, response: m.response });
-      if (m.delta > 0) this.deps.feelings.save(impulse(this.deps.feelings.state, { affection: 0.03, happiness: 0.02 }, { why: m.text.toLowerCase().slice(0, 100), now: sc.start })); if (m.kind === 'depth' || m.kind === 'affection') this.remember(sc.start, 'daily', m.text + ' (with ' + p.name + ')', isChar ? [p.id] : [], 0.45, { affection: 0.05 }, ['romance']); }
+    const ms = this.love.together({ voiced, at: sc.start.toISOString(), name: p.name, key: sc.key, distracted: ['scroll', 'youtube'].includes(this.s.activity) ? 0.8 : em.anxiety * 0.4 + (this.phone.dead ? 0 : 0.1), tired: this.physio.sleepiness(sc.start), irritated: em.irritation, trust: p.trust, herWarmth: isChar ? (CHARACTERS.find((c) => c.id === p.id)?.personality.warmth ?? 0.6) : 0.6, stage: p.stage, herNews: news ? 'that ' + news.text + ' is done' : null, outside: this.s.place === 'park' || this.s.place === 'beach', setting: this.settingNow(sc.start) });
+    for (const m of ms) this.applyMoment(sc, ev, p, m);
   }
   /** (beta 22) a special plan: the thought (as his own), his ask, her yes, then the steps at their times. Returns a summary when a step decides this scene */
   private specialScene(sc: Scene, ev: (k: string, t: string, d?: Record<string, unknown>) => number): string | null {
