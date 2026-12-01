@@ -8,12 +8,14 @@
                   produced nothing to send)
      interrupted  something else came first (an obligation, a message, hunger) before it ran its course
      abandoned    he stopped on his own before the end (bored, tired), nothing else forcing it
+     uncertain    (beta 17, §82.1) it was under way when PatOS stopped, and nothing recorded how it ended: not counted as done
+                  or as failed, and never retried on its own (a restart can't double an act)
 
    One row per deed in life.db › deeds, with the cause of each step, so LIFE and research can see the difference between
    wanting, deciding, trying and succeeding. Nothing here decides anything: it records what the rest of his life did. */
 import type { DatabaseSync } from 'node:sqlite';
 
-export type DeedStatus = 'wanted' | 'decided' | 'attempted' | 'completed' | 'failed' | 'interrupted' | 'abandoned';
+export type DeedStatus = 'wanted' | 'decided' | 'attempted' | 'completed' | 'failed' | 'interrupted' | 'abandoned' | 'uncertain';
 export interface Deed { id: string; kind: string; what: string; target: string | null; status: DeedStatus; wantedAt: string | null; decidedAt: string | null; attemptedAt: string | null; endedAt: string | null; why: string[]; ref: string | null }
 
 type Db = { exec(sql: string): void; prepare(sql: string): { run(...a: unknown[]): unknown; get(...a: unknown[]): unknown; all(...a: unknown[]): unknown[] } };
@@ -38,7 +40,9 @@ export class Deeds {
   }
   decide(id: string, at: Date, why?: string): void { this.step(id, 'decided', 'decided_at', at, why); }
   attempt(id: string, at: Date, why?: string): void { this.step(id, 'attempted', 'attempted_at', at, why); }
-  finish(id: string, outcome: 'completed' | 'failed' | 'interrupted' | 'abandoned', at: Date, why?: string): void { const d = this.get(id); if (!d || ['completed', 'failed', 'interrupted', 'abandoned'].includes(d.status)) return; this.step(id, outcome, 'ended_at', at, why); }
+  finish(id: string, outcome: 'completed' | 'failed' | 'interrupted' | 'abandoned', at: Date, why?: string): void { const d = this.get(id); if (!d || ['completed', 'failed', 'interrupted', 'abandoned', 'uncertain'].includes(d.status)) return; this.step(id, outcome, 'ended_at', at, why); }
+  /** (§82.1) after a restart: deeds left under way (attempted, never ended) that aren't the one he's still doing become uncertain */
+  recover(at: Date, current: string | null): number { const rows = this.db.prepare("SELECT id FROM deeds WHERE status = 'attempted' AND ended_at IS NULL AND kind IN ('activity', 'social', 'obligation')").all() as Array<{ id: string }>; let n = 0; for (const r of rows) { if (r.id === current) continue; this.step(r.id, 'uncertain', 'ended_at', at, 'PatOS stopped while it was under way; how it ended was not recorded'); n++; } return n; }
   recent(n = 20): Deed[] { return (this.db.prepare('SELECT * FROM deeds ORDER BY COALESCE(ended_at, attempted_at, decided_at, wanted_at) DESC LIMIT ?').all(n) as Array<Record<string, unknown>>).map((r) => this.row(r)!); }
   counts(): Record<string, number> { return Object.fromEntries((this.db.prepare('SELECT status, COUNT(*) AS n FROM deeds GROUP BY status').all() as Array<{ status: string; n: number }>).map((r) => [r.status, r.n])); }
 }

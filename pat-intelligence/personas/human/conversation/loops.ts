@@ -77,6 +77,10 @@ export class Loops {
     if (dice('loop:' + pick.id + ':' + now.toISOString().slice(0, 13)) > (pick.kind === 'their-event' ? 0.85 : 0.6)) return null; // (not every time: sometimes it slips his mind)
     pick.done = now.toISOString(); return pick;
   }
+  /** (beta 17) their events that have happened and he hasn't asked about (for texting first: outreach.ts) */
+  due(who: string, now: Date): Loop[] { const P = this.s.people[who]; if (!P) return []; const today = new Date(now.getTime() - 5 * 3600e3).toISOString().slice(0, 10); return P.loops.filter((l) => l.kind === 'their-event' && !l.done && !!l.due && l.due < today && now.getTime() - Date.parse(l.due + 'T23:59:00Z') < 3 * 864e5); }
+  /** he followed up (by text first): it's no longer open */
+  done(who: string, id: string, now: Date): void { const l = this.s.people[who]?.loops.find((x) => x.id === id); if (l) l.done = now.toISOString(); }
   view(who: string): Record<string, unknown> { const P = this.s.people[who]; return P ? { usual: this.usual(who), open: P.loops.filter((l) => !l.done).map((l) => l.text), claims: Object.values(P.claims).map((c) => c.key + ': ' + c.value) } : {}; }
 }
 

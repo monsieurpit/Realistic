@@ -121,3 +121,15 @@ test('§68 hierarchical prediction: what he learned about trips in general corre
   assert.ok(P.R('travel') < 16, 'steady trips: the noise he expects goes down'); assert.ok(P.s.parents.travel.mean > 1.2);
   const Q = new Predictor(null); for (let i = 0; i < 2; i++) { Q.predict('enjoy:a' + i, 0.5, t); Q.resolve('enjoy:a' + i, 0.2, t); } assert.strictEqual(Q.predict('enjoy:new', 0.5, t).expected, 0.5, 'two outcomes are not enough to generalize');
 });
+
+test('attention schema (beta 17): learned from his own stream, it knows where he drifts and to what, and knowing it makes him catch drifts more, which lowers his off-task rate', async () => {
+  const { AttentionSchema } = await import(path.join(H, 'cognition', 'attention-schema.ts')); const { sample } = await import(path.join(H, 'life', 'stream.ts'));
+  const S = new AttentionSchema(null); assert.strictEqual(S.catchBoost('study'), 0, 'no record: nothing known');
+  const seed = (key, people, onTask) => ({ text: key, source: onTask ? 'task' : 'concern', orientation: 'present', valence: 0, people, salience: 0.5, key });
+  const onTask = [seed('the databases assignment', [], true)]; const concerns = [seed('noemie text', ['noemie'], false), seed('money', [], false)];
+  const run = (boost) => { let off = 0, n = 0, caught = 0; for (let i = 0; i < 300; i++) { const th = sample('as' + i, new Date(Date.parse('2026-12-02T20:00:00Z') + i * 9e5), { activity: 'study', onTask, concerns, boredom: 0.5, sleepy: 0.3, anxiety: 0.2, sadness: 0, control: 0.4, catchBoost: boost }); for (const t of th) { n++; if (!t.onTask) off++; if (t.caught) caught++; } if (!boost) S.observe('study', th); } return { off: off / n, caught }; };
+  const without = run(0); const boost = S.catchBoost('study'); const withS = run(boost);
+  console.log('# drift learned for study ' + S.drift('study') + ', pull ' + JSON.stringify(S.topPull()) + '; catch boost ' + boost + '; off-task ' + without.off.toFixed(3) + ' → ' + withS.off.toFixed(3) + ' (caught ' + without.caught + ' → ' + withS.caught + ')');
+  assert.ok(boost > 0, 'he learned he drifts while studying'); assert.ok(withS.caught > without.caught && withS.off < without.off, 'knowing it, he catches more and drifts less');
+  assert.match(S.note('study', (k) => k.slice(7)) || '', /drift|stay on task/);
+});

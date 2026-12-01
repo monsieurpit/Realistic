@@ -2616,7 +2616,7 @@ seed memories (17 in 2024, starting cégep that August) already match, so no dat
 | 67 | Sleep and dreaming | ◑ | Dream system validated against human data (FELIX-DREAMS §9–14); redone with the two-process sleep in 4.6.0 beta 6: deep sleep follows sleep pressure (rebound), real sleep onset; B6 (dream emotion) now in the human range, held-out; new sleep targets B7, B9, B10 pass | B2 (NREM recall) and B5 (nightmare months) miss; B3 a disclosed calibration miss; B11 (social jet lag) misses; new clean held-out data for B1–B6 |
 | 68 | Prediction | ● | Kalman-like predictors with precision-weighted surprise (Experiments F, S); beta 16: a parent level per kind (partial pooling for new keys) and learned observation noise (FELIX-COGNITION §8) | — |
 | 69 | Counterfactuals | ◑ | "What if"s after things went worse, lessons that change choices | A comparison with model-assisted counterfactuals |
-| 70 | Metacognition | ● | Monitor v2 (loops, delay, overconfidence); calibration measures; beta 16: error monitoring that changes processing: two close failures → careful mode (slower, more accurate), back to normal after a good run (cognition/procedures.ts) | — |
+| 70 | Metacognition | ● | beta 17: an attention schema learned from his stream (where he drifts, to what) that raises his chance of catching drifts (cognition/attention-schema.ts); Monitor v2 (loops, delay, overconfidence); calibration measures; beta 16: error monitoring that changes processing: two close failures → careful mode (slower, more accurate), back to normal after a good run (cognition/procedures.ts) | — |
 | 71 | Ego and self-concept | ◑ | 10 domain self-views, trait and state self-esteem, sociometer, defence and reconsideration, identity core (FELIX-EGO.md). Held-out 6/8 clean; the four-year stability test H9 misses | A fix for H9 with a new held-out test |
 | 72 | Motivation | ● | Needs, motivation per domain, goals with deadlines, procrastination; beta 16: drives with setpoints and a convex cost, reward = drive reduction (homeostatic RL; cognition/values.ts) | — |
 | 72.1 | Executive control and planning | ● | Assignments with sessions, intentions with readiness; beta 16: plans with steps (finals, moving, taxes), underestimated (planning fallacy), forgettable (life/planner.ts) | — |
@@ -2640,11 +2640,11 @@ seed memories (17 in 2024, starting cégep that August) already match, so no dat
 | # | Objective | Status | What exists | What remains |
 |---|---|---|---|---|
 | 79 | One Félix everywhere | ● | One thread shared by Messages and Talk; LIFE and conversations share the same state; privileged sessions on copies | The phone and voice when they come |
-| 80 | LIFE interface | ◑ | Now, Map, World, People, Two timelines, Mind (incl. ego, intentions), His day, Memories, Body, Computer, Creator; live updates | Dreams and relationships views; future plans |
-| 80.1 | A richer timeline | ◑ | Beta 5: only real entries: actions, decisions, travel, what won his workspace (thoughts, memories, worries), perceptions, outcomes, messages; no scripted beats | Pauses and transitions within activities (§16.2) |
-| 81 | Research observability | ◑ | Félix Research view; LIFE's views are read-only (tested); provenance on records | All cognitive cycles exposed with provenance |
-| 82 | Performance | ◑ | E1 baseline tool measures cost; no constant model use; cached date formatter | Inference cost monitoring; CPU and memory dashboards |
-| 82.1 | Fault tolerance | ◐ | Daily snapshots and integrity checks; intentions recovered after restarts without double acts; the LIFE gap after long downtime | Deterministic replay; attempted / interrupted / uncertain action states everywhere; auto-start after a machine restart (prepared, see Part C) |
+| 80 | LIFE interface | ● | Now, Map, World, People, Two timelines, Mind (incl. ego, intentions, dreams), His day, Memories, Body, Computer, Life (relationships), Their lives, Creator; live updates; beta 17: Plans (two weeks from his life, plans with steps, maybes, double bookings) and Cognition (docs/FELIX-OBSERVABILITY.md) | — |
+| 80.1 | A richer timeline | ● | Beta 5: only real entries; beta 10: pauses and transitions within activities (life/steps.ts: focus, breaks, snacks, the phone, fading) | — |
+| 81 | Research observability | ● | Félix Research view; LIFE's views are read-only (tested); provenance on records; beta 17: the Cognition view lists recent cycles with each winner's provenance, why it stopped (incl. ignition fades) and what was missed | — |
+| 82 | Performance | ● | E1 baseline tool; no constant model use; beta 17: memory, CPU, cycle times (p50/p95) and the World Persona's calls in LIFE › Creator | — |
+| 82.1 | Fault tolerance | ◑ | Daily snapshots and integrity checks; intentions recovered after restarts; the LIFE gap; beta 17: deterministic replay (tested, event for event), acts left under way at a stop become uncertain (never redone) | Auto-start after a machine restart (prepared, see Part C: needs Patrick to install it) |
 
 ## B.9 Parts IX–XI — Research programme, ethics, rules
 

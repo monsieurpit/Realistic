@@ -125,7 +125,7 @@ export class HumanPersona {
     this.threads = new Threads(this.dir);
     this.translations = new Translations(this.dir);
     this.life = new Life(this.dir, { feelings: this.feelings, store: this.store, chat: () => this.rt.chat, weather: () => this.weatherNow, turns: this.rt.turns });
-    this.outreach = new Outreach(this.dir, { threads: this.threads, life: this.life, store: this.store, feelings: this.feelings, relationships: this.relationships, chat: () => this.rt.chat });
+    this.outreach = new Outreach(this.dir, { threads: this.threads, life: this.life, store: this.store, feelings: this.feelings, relationships: this.relationships, chat: () => this.rt.chat, loops: this.loops, saveLoops: () => this.cstate.save() });
     this.worldFile = path.join(this.dir, 'world.json'); this.seenWorld = readJson<Record<string, string>>(this.worldFile, {});
     if (!dir) { // (Félix plan 1.7: the state-change log, for the real service only; then what storage did at start)
       setTransitionSink((t) => this.life.db.transition(t));
@@ -537,6 +537,7 @@ export class HumanPersona {
       // how he sees himself (his self-model: his belief, which can be off — unless he's noticed lately)
       const selfTopic = /(?<!\p{L})(gym|work ?out|training|entraîn\w*|muscl\w*)(?!\p{L})/iu.test(T.text) ? 'training' : /(?<!\p{L})(homework|devoirs?|assignments?|school|école|studying|étudier)(?!\p{L})/iu.test(T.text) ? 'school' : /(?<!\p{L})(sleep|slept|dormi|dormir|tired|fatigué|brûlé)(?!\p{L})/iu.test(T.text) ? 'sleep' : /(?<!\p{L})(phone|cell|screen ?time|tiktok|reels)(?!\p{L})/iu.test(T.text) ? 'phone' : null;
       if (selfTopic) put(2, this.life.self.note(selfTopic, T.lang, T.now));
+      if (/(?<!\p{L})(focus\w*|concentrat\w*|distract\w*|attention|zone out|daydream\w*|dans la lune|lunatique)(?!\p{L})/iu.test(T.text)) { const an = this.life.attn.note(['study', 'project', 'code', 'classes'].includes(this.life.state.activity) ? this.life.state.activity : 'study', (k) => k.startsWith('person:') ? k.slice(7).replace(/^./, (c) => c.toUpperCase()).replace('Noemie', 'Noémie') : k.slice(7)); if (an) put(2, an.charAt(0).toUpperCase() + an.slice(1) + '.'); } /* (beta 17: his attention schema, his own record) */
       if (this.life.egoOn()) { const eg = this.egoFor(T).note(domainOfText(T.text), T.lang, T.now); if (eg) put(2, eg); } // (track G: how he feels about himself there, derived from his self-concept)
       // his secrets: what he keeps to himself with this person (trust), what he already told them
       put(1, ...mind.disclosure(T.text, T.who || 'anon', rel.trust, T.lang));
@@ -569,7 +570,7 @@ export class HumanPersona {
     const dayQ = /\b(tmrw|tmr|tomorrow|demain|today|tonight|after school|later|aujourd'hui|ce soir|à soir|après l'école|après les cours|tantôt|this weekend|weekend|fin de semaine|saturday|samedi|sunday|dimanche|monday|lundi|friday|vendredi)\b/i.exec(T.text);
     if (dayQ && /\b(work|working|shift|job|school|class|classes|cours|école|travaill\w*|job|plans?|doing|do|faire|fais|busy|free|libre|occupé|up to)\b/i.test(T.text)) {
       const w = dayQ[1].toLowerCase(); const wdNow = new Date(L.date + 'T12:00:00Z').getUTCDay(); const named = ['sunday|dimanche', 'monday|lundi', '', '', '', 'friday|vendredi', 'saturday|samedi|weekend|fin de semaine'].findIndex((x) => x && new RegExp('^(?:' + x + ')').test(w)); const off = /tmrw|tmr|tomorrow|demain/.test(w) ? 1 : named >= 0 ? (named - wdNow + 7) % 7 : 0; const day = addDays(L.date, off);
-      put(1, (fr ? 'Ton horaire ' : 'Your schedule ') + (off === 1 ? (fr ? 'demain' : 'tomorrow') : off > 1 ? (fr ? 'le ' : 'on ') + day : (fr ? 'aujourd\'hui' : 'today')) + ' : ' + scheduleOf(day, fr ? 'fr' : 'en') + '.');
+      put(1, (fr ? 'Ton horaire ' : 'Your schedule ') + (off === 1 ? (fr ? 'demain' : 'tomorrow') : off > 1 ? (fr ? 'le ' : 'on ') + day : (fr ? 'aujourd\'hui' : 'today')) + ' : ' + (this.life.dayPlan(day, fr ? 'fr' : 'en') /* (beta 17: from his real life) */ ?? scheduleOf(day, fr ? 'fr' : 'en')) + '.');
     }
     if (Date.now() - this.weatherAt > 30 * 60000) { this.weatherAt = Date.now(); weather('Montréal').then((w) => { if (w) { this.weatherNote = weatherLine(w); this.weatherNow = w; } }).catch(() => {}); }
     if (this.weatherNote && /\b(weather|météo|cold|froid|frette|snow|neige|rain|pluie|outside|dehors|hot|chaud)\b/i.test(T.text)) put(2, this.weatherNote);

@@ -72,6 +72,8 @@ export class Mind {
   s: MindState;
   /** (beta 15) where things really are with Noémie (life/romance.ts), for his conversations; null: the profile's version */
   romanceNote: ((lang: 'en' | 'fr', open: boolean, now: Date) => string | null) | null = null;
+  /** (beta 17, audit) he and Noémie are seeing each other (LIFE's romance): her show is no longer the crush's "talk to her or chicken out" */
+  seeingNoemie: (() => boolean) | null = null;
   /** (beta 15) secrets that aren't secrets anymore (his crush on Noémie, once they're dating) */
   retired: Set<string> = new Set();
   constructor(s: MindState | null) { this.s = s ? { ...newMind(), ...s } : newMind(); }
@@ -227,7 +229,8 @@ export class Mind {
     const out: Happening[] = [];
     const show = (Date.parse('2026-12-05T20:00:00-05:00') - now.getTime()) / 864e5;
     if (show > 0 && show < 4) {
-      this.worry('noemie_show', 'Noémie\'s show on Saturday (talking to her, or chickening out again)', "le show de Noémie samedi (lui parler, ou se dégonfler encore)", 0.35 + (4 - show) * 0.12, now);
+      if (this.seeingNoemie && this.seeingNoemie()) this.worry('noemie_show', 'Noémie\'s show on Saturday (the first one since they started seeing each other: meeting her bandmates as the guy she\'s seeing)', "le show de Noémie samedi (le premier depuis qu'ils se voient : rencontrer son band en tant que gars qu'elle fréquente)", 0.25 + (4 - show) * 0.08, now);
+      else this.worry('noemie_show', 'Noémie\'s show on Saturday (talking to her, or chickening out again)', "le show de Noémie samedi (lui parler, ou se dégonfler encore)", 0.35 + (4 - show) * 0.12, now);
       if (!this.s.show) this.s.show = { expectation: confidence > 0.55 ? 'talk' : 'chicken' };
     }
     const fin = (Date.parse('2026-12-08T09:00:00-05:00') - now.getTime()) / 864e5;
@@ -239,6 +242,11 @@ export class Mind {
    *  decided by her: life/npcs.ts). He can do his part and still not get the conversation. */
   showOutcome(now: Date, confidence: number, herOpen = true): Happening | null {
     if (!this.s.show || this.s.show.outcome) return null;
+    if (this.seeingNoemie && this.seeingNoemie()) { /* (beta 17: her date at her show; how the night goes is her call: whether she has time after) */
+      this.s.show.outcome = herOpen ? 'talked' : 'interrupted'; this.relieve('noemie_show');
+      if (herOpen) { this.think('noemie', 'hanging out with Noémie and her band after the show', 'avoir passé la soirée avec Noémie pis son band après le show', 0.85, now); return { kind: 'mind', text: 'Went to Noémie\'s show; after, she came straight over and they hung out with her band for a while', feel: { happiness: 0.2, affection: 0.15, excitement: 0.1 }, at: now }; }
+      this.think('noemie', 'Noémie busy after her show', 'Noémie occupée après son show', 0.6, now); return { kind: 'mind', text: 'Went to Noémie\'s show; she was busy packing up with the band after, a quick hug and "text me when you\'re home"', feel: { happiness: 0.08, disappointment: 0.08 }, at: now };
+    }
     const approach = dice('show-outcome') < 0.35 + confidence * 0.4; const talked = approach && herOpen;
     this.s.show.outcome = talked ? 'talked' : approach ? 'interrupted' : 'chickened'; this.relieve('noemie_show');
     if (approach && !herOpen) { this.think('noemie', 'the thirty seconds with Noémie after her show', 'les trente secondes avec Noémie après son show', 0.85, now); return { kind: 'mind', text: 'Went up to Noémie after the show, but she was packing up the gear with the band: thirty seconds, a hug, "text me!"', feel: { happiness: 0.1, disappointment: 0.1, hope: 0.12, confusion: 0.05 }, at: now }; }

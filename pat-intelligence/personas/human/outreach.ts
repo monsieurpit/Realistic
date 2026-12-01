@@ -30,7 +30,7 @@ import { mainLanguage } from './language/detect.ts';
 import { quebecize } from './language/quebec/index.ts';
 
 export interface Outgoing { id: string; who: string; name: string; text: string; at: string }
-interface Deps { threads: Threads; life: Life; store: MemoryStore; feelings: FeelingsStore; relationships: RelationshipStore; chat: () => Model }
+interface Deps { threads: Threads; life: Life; store: MemoryStore; feelings: FeelingsStore; relationships: RelationshipStore; chat: () => Model; /** (beta 17) what they said was coming up (conversation/loops.ts), and saving it */ loops?: import('./conversation/loops.ts').Loops; saveLoops?: () => void }
 interface Reason { kind: 'share' | 'follow' | 'miss' | 'apology' | 'confirm'; text: string; key: string; score: number }
 
 function dice(s: string): number { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; }
@@ -61,6 +61,7 @@ export class Outreach {
       if (d.length !== 10 || d > today || (Date.parse(today) - Date.parse(d)) / 864e5 > 3 || Date.parse(m.recordedAt) > now.getTime() - 6 * 3600e3) continue;
       out.push({ kind: 'follow', text: 'they told you about this and it has happened now, ask how it went: ' + m.summary, key: m.id, score: 0.7 });
     }
+    for (const l of this.deps.loops ? this.deps.loops.due(t.who, now) : []) if (!t.followed.includes(l.id)) out.push({ kind: 'follow', text: 'they told you about ' + l.text + ' and it has happened now: ask how it went', key: l.id, score: 0.7 }); /* (beta 17: deterministic, from what they said; not only from his diary) */
     const e = this.deps.feelings.state.emotions; const days = (now.getTime() - lastAt) / 864e5;
     if (days >= 2 && (e.loneliness > 0.35 || e.boredom > 0.45)) out.push({ kind: 'miss', text: 'you haven\'t talked in ' + Math.round(days) + ' days and you ' + (e.loneliness > 0.35 ? 'miss talking to people' : 'are bored'), key: 'miss-' + today, score: 0.35 + e.loneliness * 0.3 + e.boredom * 0.2 });
     return out.sort((a, b) => b.score - a.score);
@@ -96,7 +97,7 @@ export class Outreach {
     if (!text) { log('outreach: decided to text someone first, but the text didn\'t come out right (skipped)'); return null; }
     const at = new Date().toISOString();
     this.deps.threads.add(t.who, { id, from: 'felix', text, at, via: 'felix' }, t.name);
-    if (r.kind === 'share') t.shared.push(r.key); else if (r.kind === 'follow') t.followed.push(r.key);
+    if (r.kind === 'share') t.shared.push(r.key); else if (r.kind === 'follow') { t.followed.push(r.key); if (this.deps.loops && r.key.startsWith('ev:')) { this.deps.loops.done(t.who, r.key, now); this.deps.saveLoops?.(); } }
     else if (r.kind === 'apology' || r.kind === 'confirm') { const c = this.deps.life.commitments.get(r.key); if (c) c.consequences = [...(c.consequences || []), r.kind]; this.deps.life.saveSocial(); }
     t.shared = t.shared.slice(-100); t.followed = t.followed.slice(-100); this.deps.threads.save(t);
     const o: Outgoing = { id, who: t.who, name: t.name, text, at }; this.queue(o);

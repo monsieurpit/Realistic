@@ -47,7 +47,31 @@ export function worldContext(world: World, chars: Characters, now: Date): string
 function neighbours(now: Date): string[] {
   const pop = new Population(null); return PEOPLE_DEFS.filter((p) => pop.isHere(p.id, now) || !p.arrives).map((p) => { const w = pop.where(p.id, now); return w.asleep ? null : p.id + ' (' + p.name + ', ' + p.age + '): ' + p.role + '; now ' + w.doing + '; wants to ' + p.goal; }).filter((x): x is string => !!x).slice(0, 14);
 }
-export interface PersonaState { calls: Array<{ at: string; ms: number; ok: boolean; proposed: number; accepted: number }>; backoffUntil?: string }
+export interface PersonaState { calls: Array<{ at: string; ms: number; ok: boolean; proposed: number; accepted: number; repaired?: number }>; backoffUntil?: string; /** (beta 17) world changes it proposed for later in the next 3 days: they happen when their time comes, if they still fit */ scheduled?: Proposal[] }
+
+/* (beta 17) The audit of the live world found the World Persona nearly useless: of its 31 proposals in a week, 1 happened.
+   The refusals were almost all form, not sense: a place written "brasserie" or as a list, the visibility left out, the
+   JSON in a code fence, a sign written "null", and closures planned for later (which the world only took starting now).
+   Form is now repaired when the meaning is unambiguous (every repair logged with the call); sense is still the
+   validator's: plausibility, existing places and causes, nothing involving Félix. Later world changes are scheduled. */
+export function repairProposal(x: unknown, world: World): { x: unknown; fixes: string[] } {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return { x, fixes: [] };
+  const o: Record<string, unknown> = { ...(x as Record<string, unknown>) }; const fixes: string[] = [];
+  for (const k of Object.keys(o)) if (!['kind', 'what', 'place', 'people', 'startsAt', 'endsAt', 'cause', 'because', 'sign', 'effect', 'visibility'].includes(k)) { delete o[k]; fixes.push('dropped field ' + k); }
+  if (o.sign === null || o.sign === 'null' || o.sign === '') { delete o.sign; fixes.push('empty sign'); }
+  if (o.effect !== undefined && (typeof o.effect !== 'object' || o.effect === null)) { delete o.effect; fixes.push('bad effect'); }
+  else if (o.effect) { const e: Record<string, number> = {}; for (const [k, v] of Object.entries(o.effect as Record<string, unknown>)) if (['mood', 'stress'].includes(k) && typeof v === 'number') e[k] = Math.max(-0.3, Math.min(0.3, v)); o.effect = e; }
+  if (typeof o.place === 'string') { const raw = o.place; const first = raw.split(/[,;]/)[0].trim(); const slug = first.replace(/^place:/, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+    const places = world.store.all('place'); const hit = world.get('place:' + slug) ? 'place:' + slug : places.find((p) => p.name.toLowerCase() === first.toLowerCase() || p.name.toLowerCase().includes(first.toLowerCase().replace(/^place:/, '').replace(/_/g, ' ')))?.id;
+    if (hit && hit !== raw) { o.place = hit; fixes.push('place ' + raw.slice(0, 40) + ' → ' + hit); } }
+  if (o.place === null || o.place === '') delete o.place;
+  if (o.visibility !== 'public' && o.visibility !== 'private') { o.visibility = ['social', 'opportunity'].includes(String(o.kind)) ? 'private' : 'public'; fixes.push('visibility'); }
+  if (typeof o.sign === 'string' && o.sign.length > 80) { o.sign = o.sign.slice(0, 77) + '…'; fixes.push('sign shortened'); }
+  if (Array.isArray(o.because)) o.because = o.because.filter((b) => typeof b === 'string' && world.get(b));
+  return { x: o, fixes };
+}
+/** strip a code fence around JSON (```json … ```) */
+export function unfence(t: string): string { const m = /```(?:json)?\s*([\s\S]*?)(?:```|$)/i.exec(t); return m ? m[1].trim() : t; }
 /** may it run now? (budget, back-off) */
 export function mayRun(s: PersonaState, now: Date): boolean {
   if (s.backoffUntil && Date.parse(s.backoffUntil) > now.getTime()) return false;
@@ -60,13 +84,14 @@ export async function propose(model: Model, world: World, chars: Characters, now
   const t0 = Date.now(); let ok = false; const refused: Array<{ raw: unknown; reasons: string[] }> = []; const out: Proposal[] = [];
   try {
     const r = await complete(model, [{ role: 'system', content: WORLD_SYSTEM }, { role: 'user', content: worldContext(world, chars, now) + '\n\nWhat happens next? JSON only.' }], { temperature: 0.7, maxTokens: 400, slot: SLOT.other, timeoutMs: 90000, signal });
-    const j = parseJson<{ proposals?: unknown[] }>(String(r.text || ''));
+    const j = parseJson<{ proposals?: unknown[] }>(unfence(String(r.text || ''))); let repaired = 0;
     if (!j || !Array.isArray(j.proposals)) refused.push({ raw: String(r.text || '').slice(0, 300), reasons: ['not {"proposals": [...]}'] });
-    else for (const x of j.proposals.slice(0, 3)) { const p = parseProposal(x, now); if (p.ok) out.push(p.p); else refused.push({ raw: x, reasons: p.reasons }); }
-    ok = true;
+    else for (const x0 of j.proposals.slice(0, 3)) { const rp = repairProposal(x0, world); if (rp.fixes.length) repaired++; const x = rp.x; const p = parseProposal(x, now); if (p.ok) out.push(p.p); else refused.push({ raw: x, reasons: p.reasons }); }
+    ok = true; (s as PersonaState & { _rep?: number })._rep = repaired;
   } catch (e) { if (!(signal && signal.aborted)) log('world persona: ' + (e as Error).message); }
   const ms = Date.now() - t0;
-  s.calls = [...s.calls, { at: now.toISOString(), ms, ok, proposed: out.length + refused.length, accepted: 0 }].slice(-60);
+  s.calls = [...s.calls, { at: now.toISOString(), ms, ok, proposed: out.length + refused.length, accepted: 0, repaired: (s as PersonaState & { _rep?: number })._rep || 0 }].slice(-60);
+  delete (s as PersonaState & { _rep?: number })._rep;
   if (!ok || ms > 60000) s.backoffUntil = new Date(now.getTime() + 6 * 3600e3).toISOString(); // (failed or slow: leave the Mac alone for a while)
   return { proposals: out, refused, ms };
 }
