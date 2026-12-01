@@ -70,7 +70,7 @@ export class Commitments {
     return this.open().filter((c) => c.date < L.date || (c.date === L.date && c.minute !== null && min > c.minute + (c.durationMin || (isMeetup(c as never) ? GRACE_MIN + LATE_MIN : GRACE_MIN))));
   }
   /** recently broken toward someone (what he wants to make up for) */
-  owes(to: string, now: Date, days = 7): Commitment[] { return this.s.items.filter((c) => c.to === to && c.status === 'broken' && c.resolvedAt && now.getTime() - Date.parse(c.resolvedAt) < days * 864e5); }
+  owes(to: string, now: Date, days = 7): Commitment[] { return this.s.items.filter((c) => c.to === to && (c.status === 'broken' || (c.status === 'cancelled' && /^double-booked/.test(c.why || ''))) /* (beta 16: he cancelled on them himself: a rain check he owes) */ && c.resolvedAt && now.getTime() - Date.parse(c.resolvedAt) < days * 864e5); }
   private prune(now: Date): void { const cut = now.getTime() - 120 * 864e5; this.s.items = this.s.items.filter((c) => c.status === 'open' || !c.resolvedAt || Date.parse(c.resolvedAt) > cut); }
 }
 

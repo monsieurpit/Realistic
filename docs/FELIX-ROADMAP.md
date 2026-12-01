@@ -2587,11 +2587,11 @@ seed memories (17 in 2024, starting cégep that August) already match, so no dat
 | # | Objective | Status | What exists | What remains |
 |---|---|---|---|---|
 | 53 | Natural conversation | ◑ | Nexus engine, style checks, no AI-style lines, short texts, dictionaries for EN/FR/Québec | Variation, hesitation and self-correction from his state |
-| 54 | Conversational continuity | ◑ | Pronoun resolution, corrections, condensed history, per-person memory | Unfinished discussions; noticing contradictions |
+| 54 | Conversational continuity | ● | Pronoun resolution, corrections, condensed history, per-person memory; beta 16: their upcoming events followed up after they happen (once, not always), his unanswered questions come back, contradictions in what they say about themselves noticed more when recent (conversation/loops.ts, docs/FELIX-CONVERSATION.md) | — |
 | 55 | Conversation tied to his life | ◑ | His real situation, day log, plans, memories and ego in his notes; a fact check against his life | Talking about decisions and uncertainty; no invention (measured) |
-| 56 | Internal state → expression | ◐ | Perspective (patience, assertiveness…) from his feelings; brief vs full notes | What he wants to disclose, importance, length decided by his state |
+| 56 | Internal state → expression | ◑ | Perspective (patience, assertiveness…) from his feelings; brief vs full notes; length from his state (frameOf); beta 16: how much he discloses (trust, familiarity, loneliness, mood) and hesitation on decisions when unsure | Importance-weighted topics |
 | 57 | Voice | ✗ | — | Everything |
-| 58 | Language | ● | Québec French and Montréal English, code-switching rules, spell checks, quebecization; since beta 4, his LIFE texts too (real words, no AI lines, invitations that invite, one rewrite) | Consistent language choice per person (who he speaks French or English with) |
+| 58 | Language | ● | Québec French and Montréal English, code-switching rules, spell checks, quebecization; since beta 4, his LIFE texts too; beta 16: a usual language per person for ambiguous openers | — |
 
 ## B.5 Part V — Body and embodied cognition
 
@@ -2607,21 +2607,21 @@ seed memories (17 in 2024, starting cégep that August) already match, so no dat
 
 | # | Objective | Status | What exists | What remains |
 |---|---|---|---|---|
-| 64 | Workspace | ◑ | Competition, broadcast, recurrence; ablations (Experiment H: attention, planning and self had no measurable effect) | Ignition dynamics; revising processors H found ineffective |
-| 65 | Perception and attention | ◑ | could/notices rule, attention biases, missed information recorded (Experiment P) | Limited capacity tied to state |
-| 65.1 | Multisensory perception | ✗ | Sight-based world perception | Hearing, smell, touch; integration |
-| 66 | Memory | ◑ | Episodic memories with provenance, permanent memories, fading, recall by similarity and mood, nightly gists | Semantic and procedural memory, reconstruction errors |
-| 66.1 | Prospective memory | ◐ | Commitments (plans, promises, obligations, tasks) with times, kept or broken; mandatory intentions | Events he's considering vs committed to; conflicting dates |
-| 66.2 | Replay and structure | ✗ | Daily gist = a summary | Replay, pattern extraction, comparisons with simpler baselines |
+| 64 | Workspace | ◑ | Competition, broadcast, recurrence; ablations (Experiment H: attention, planning and self had no measurable effect); beta 16: ignition dynamics (all-or-none, bimodal near threshold; FELIX-COGNITION §6) | Revising processors H found ineffective |
+| 65 | Perception and attention | ● | could/notices rule, attention biases, missed information recorded (Experiment P); beta 16: a span of ~4 new things at once, narrower sleepy or very stressed (FELIX-COGNITION §7) | — |
+| 65.1 | Multisensory perception | ◑ | Sight-based world perception; beta 16: hearing and smell from the world's state (snowplow, Biscuit, sirens, café, fries, bread, rain, home sounds), integration with inverse effectiveness, smell→memory associations; they reach the workspace (and a bug that dropped body signals before the workspace saw them is fixed) (perception/senses.ts, docs/FELIX-COGNITION.md §5) | Touch beyond the body model |
+| 66 | Memory | ● | Episodic memories with provenance, permanent memories, fading, recall by similarity and mood, nightly gists; beta 16: semantic knowledge extracted at night (routines, people, the world) with provenance and confidence, checked as predictions (held-out: 0.59 vs baseline 0.12); old memories recalled as uncertain with logged drift (cognition/semantic.ts) | — |
+| 66.1 | Prospective memory | ● | Commitments (plans, promises, obligations, tasks) with times, kept or broken; mandatory intentions; beta 16: steps that slip his mind (more when busy or tired) and come back with a cue; considering vs committed; double bookings found and resolved (life/planner.ts) | — |
+| 66.2 | Replay and structure | ● | Daily gist; beta 12: sleep replay (plasticity); beta 16: pattern extraction after replay, compared with a most-frequent baseline on held-out weeks; reconstruction (FELIX-COGNITION §1) | — |
 | 67 | Sleep and dreaming | ◑ | Dream system validated against human data (FELIX-DREAMS §9–14); redone with the two-process sleep in 4.6.0 beta 6: deep sleep follows sleep pressure (rebound), real sleep onset; B6 (dream emotion) now in the human range, held-out; new sleep targets B7, B9, B10 pass | B2 (NREM recall) and B5 (nightmare months) miss; B3 a disclosed calibration miss; B11 (social jet lag) misses; new clean held-out data for B1–B6 |
-| 68 | Prediction | ◑ | Kalman-like predictors with precision-weighted surprise (Experiments F, S) | Hierarchical models; learned precision |
+| 68 | Prediction | ● | Kalman-like predictors with precision-weighted surprise (Experiments F, S); beta 16: a parent level per kind (partial pooling for new keys) and learned observation noise (FELIX-COGNITION §8) | — |
 | 69 | Counterfactuals | ◑ | "What if"s after things went worse, lessons that change choices | A comparison with model-assisted counterfactuals |
-| 70 | Metacognition | ◑ | Monitor v2 (loops, delay, overconfidence); calibration measures | Monitoring that measurably changes processing |
+| 70 | Metacognition | ● | Monitor v2 (loops, delay, overconfidence); calibration measures; beta 16: error monitoring that changes processing: two close failures → careful mode (slower, more accurate), back to normal after a good run (cognition/procedures.ts) | — |
 | 71 | Ego and self-concept | ◑ | 10 domain self-views, trait and state self-esteem, sociometer, defence and reconsideration, identity core (FELIX-EGO.md). Held-out 6/8 clean; the four-year stability test H9 misses | A fix for H9 with a new held-out test |
-| 72 | Motivation | ◐ | Needs, motivation per domain, goals with deadlines, procrastination | Drives with setpoints (homeostatic RL) |
-| 72.1 | Executive control and planning | ◐ | Assignments with sessions, intentions with readiness | Hierarchical plans with steps he can forget or misjudge |
-| 73 | Learning | ◐ | Predictions learned, strategies cross-validated, skills with practice | TD values, habits, generalization tests |
-| 73.1 | Procedural learning | ✗ | Skills as numbers that change outcomes | Procedures, automaticity, transfer |
+| 72 | Motivation | ● | Needs, motivation per domain, goals with deadlines, procrastination; beta 16: drives with setpoints and a convex cost, reward = drive reduction (homeostatic RL; cognition/values.ts) | — |
+| 72.1 | Executive control and planning | ● | Assignments with sessions, intentions with readiness; beta 16: plans with steps (finals, moving, taxes), underestimated (planning fallacy), forgettable (life/planner.ts) | — |
+| 73 | Learning | ● | Predictions learned, strategies cross-validated, skills with practice; beta 12: habits; beta 16: TD values per context, used in his choices, with a generalization test on unseen contexts (cognition/values.ts) | — |
+| 73.1 | Procedural learning | ● | Skills as numbers; beta 16: procedures with steps, automaticity by the power law of practice (less attention: the mind wanders more), transfer by shared elements (cognition/procedures.ts) | — |
 | 74 | Autonomous cognition | ◑ | Idle cycles, questions, counterfactuals, outreach; no constant model calls | Measured against scripted baselines (§90) |
 
 ## B.7 Part VII — Continuous life

@@ -31,6 +31,21 @@ import type { Content, CoreMode, CoreState, CycleTrace, IterationTrace, Reaction
 
 export const MAX_ITER = 4;
 const THRESHOLD = 0.22, NOTICE = 0.12, SETTLED = 0.005;
+/* (beta 16, §64) ignition. Reaching the workspace is not a smooth function of strength: in the global neuronal workspace
+   account, a content either "ignites" (recurrent self-amplification takes it to a sustained, globally available state)
+   or fades, with near-threshold contents sometimes making it and sometimes not (Dehaene & Changeux 2011; Sergent &
+   Dehaene 2004 for the all-or-none, bimodal pattern of seen/unseen near threshold). Here: a small recurrent unit,
+   driven by the content's score relative to the threshold, with self-excitation and noise, run to settle. Far above
+   the threshold it always ignites; far below, never; within about ±10% it's a coin that leans with strength. The final
+   activations are bimodal even when the inputs are spread evenly (tested). Deterministic noise. */
+export function ignite(score: number, key: string): { a: number; ignited: boolean } {
+  const x = score / THRESHOLD; let a = 0; const sig = (z: number): number => 1 / (1 + Math.exp(-z));
+  for (let t = 0; t < 30; t++) a += 0.25 * (-a + 0.324 * x + 0.7 * sig(12 * (a - 0.55)) + (dice('ign:' + key + ':' + t) - 0.5) * 0.35);
+  return { a: Math.round(a * 1000) / 1000, ignited: a > 0.6 };
+}
+/* (beta 16, §65) a limited span: only so many new things get noticed at once (about four: Cowan 2001; fewer when he's
+   sleepy or very stressed: modulators' span). Past it, the faintest are missed: "too much at once". */
+export const SPAN = 4;
 const clamp = (n: number, lo = 0, hi = 1): number => (n < lo ? lo : n > hi ? hi : n);
 const r2 = (n: number): number => Math.round(n * 100) / 100;
 
@@ -71,6 +86,7 @@ export class Core {
     const load = (['classes', 'shift'].includes(o.activity || '') ? 0.08 : 0) + (o.mod ? o.mod.notice : 0); // (Phase 2: sleepy, more gets past him: life/modulators.ts)
     const noticed: Content[] = []; const missed: CycleTrace['missed'] = [];
     for (const p of percepts) { const g = p.strength * (1 + (this.s.bias[p.topic] || 0)) - load; if (g >= NOTICE) noticed.push(p); else missed.push({ text: p.text, topic: p.topic, why: o.mod && o.mod.notice > 0.02 && g + o.mod.notice >= NOTICE ? 'too tired to notice' : load ? 'busy (' + o.activity + ')' : 'too faint' }); }
+    if (o.mod) { /* (applies to the lived Félix, whose state sets it; the bare-core experiments keep their published setup) */ const span = (o.mod as { span?: number }).span ?? SPAN; if (noticed.length > span) { const g = (p: Content): number => p.strength * (1 + (this.s.bias[p.topic] || 0)); noticed.sort((x, y) => g(y) - g(x)); for (const p of noticed.splice(span)) missed.push({ text: p.text, topic: p.topic, why: 'too much at once' }); } } /* (§65: a limited span) */
     let cands: Content[] = [...this.s.pending, ...noticed]; this.s.pending = [];
     if (!cands.length) return null; // (idle: nothing new, nothing waiting — no cycle, no log)
     // (the top of working memory competes too: what he was already thinking about can come back to the front)
@@ -93,7 +109,8 @@ export class Core {
       const iters = o.mod ? Math.min(MAX_ITER, o.mod.capacity) : MAX_ITER; // (Phase 2: foggy, fewer rounds of processing)
       for (let i = 0; i < iters; i++) {
         const scored = cands.map((c) => ({ c, s: this.score(c) })).sort((a, b) => b.s - a.s);
-        if (!scored.length || scored[0].s < THRESHOLD) { stop = 'quiet'; break; }
+        if (!scored.length) { stop = 'quiet'; break; }
+        const ig = ignite(scored[0].s, now.toISOString() + ':' + (o.scene || '') + ':' + i + ':' + scored[0].c.id); if (!ig.ignited) { stop = 'quiet'; if (scored[0].s >= THRESHOLD * 0.85) flags.push('faded'); break; } /* (§64: near the threshold, sometimes it fades instead of igniting) */
         // (Phase 2: a lapse: what should win just isn't processed this time; it stays waiting. Deterministic dice)
         if (o.mod && o.mod.lapse > 0 && dice('lapse:' + now.toISOString() + ':' + (o.scene || '') + ':' + i) < o.mod.lapse) { flags.push('lapse'); its.push({ i, winner: null, competitors: scored.slice(0, 4).map((x2) => ({ id: x2.c.id, kind: x2.c.kind, score: r2(x2.s) })), reactions: [{ by: 'lapse', note: 'a lapse: nothing processed' }], delta: 0 }); continue; }
         const win = scored[0].c; cands = cands.filter((c) => c !== win);

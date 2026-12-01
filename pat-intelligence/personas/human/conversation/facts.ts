@@ -13,9 +13,9 @@ const THEIR_FAMILY_Q = /(?<!\p{L})(?:my|mon|ma|mes) (?:sister|brother|mom|mother
 const HIS_FAMILY = /(?<!\p{L})(?:chloé|chloe|biscuit|lise|réal|real|martin|sarah|maureen)(?!\p{L})/iu;
 
 /** what in a reply contradicts his established facts (the user's message gives context) */
-export function factProblems(reply: string, theirs: string, lang: 'en' | 'fr'): string[] {
+export function factProblems(reply: string, theirs: string, lang: 'en' | 'fr', o: { /** (beta 16) officially together (LIFE's romance stage): then "my girlfriend" is true */ together?: boolean } = {}): string[] {
   const out: string[] = []; const fr = lang === 'fr';
-  for (const r of RULES) if (r.re.test(reply) && (!r.when || r.when.test(r.when.source.startsWith('^') ? theirs : reply + ' ' + theirs))) out.push((fr ? 'elle contredit un fait de ta vie : ' : 'it contradicted a fact of your life: ') + (fr ? r.whyFr : r.why));
+  for (const r of RULES) if (!(o.together && /girlfriend/.test(r.why)) && (r.re.test(reply) && (!r.when || r.when.test(r.when.source.startsWith('^') ? theirs : reply + ' ' + theirs)))) out.push((fr ? 'elle contredit un fait de ta vie : ' : 'it contradicted a fact of your life: ') + (fr ? r.whyFr : r.why));
   if (THEIR_FAMILY_Q.test(theirs) && /\?|guess|devine|remember|rappelles/i.test(theirs) && HIS_FAMILY.test(reply)) out.push(fr ? 'elle répondait à une question sur LEUR famille avec la tienne : tu sais pas ça d\'eux' : 'it answered a question about THEIR family with yours: you don\'t know that about them');
   return out;
 }

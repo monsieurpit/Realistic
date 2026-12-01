@@ -57,7 +57,7 @@ test('his waking mind reaches only what he recalls; the original stays for resea
     for (const d of ds) assert.ok(d.plan.fragments && life.db.dreamRecalls(d.id).some((r) => r.offset === 'waking'), 'original and a waking snapshot for ' + d.id);
     for (const m of store.view(null).filter((x) => x.tags.includes('dream-recall'))) {
       assert.equal(m.kind, 'dream'); assert.equal(m.provenance, 'dream'); const x = life.db.getExperience(m.experience); assert.equal(x.mode, 'dreamt');
-      const tr = life.dreamer.s.traces.find((tt) => m.tags.includes('dream:' + tt.dream)); if (!tr) continue; const lost = tr.elements.filter((e) => !life.dreamer.access(tr, tr.wokeAt).items.some((i) => i.id === e.id) && e.kind !== 'emotion' && e.text.length > 12);
+      const tr = life.dreamer.s.traces.find((tt) => m.tags.includes('dream:' + tt.dream)); if (!tr) continue; const got = life.dreamer.access(tr, tr.wokeAt).items; const lost = tr.elements.filter((e) => !got.some((i) => i.id === e.id) && e.kind !== 'emotion' && e.text.length > 12 && !got.some((i) => i.text.includes(e.text))); /* (a lost person element whose name is inside a recalled fragment, "his dad was somehow Grand-papa Réal", is legitimately in the memory: beta 16 fix) */
       for (const e of lost) assert.ok(!m.summary.includes(e.text), 'his memory has only what he recalled, not: ' + e.text);
     }
   } finally { life.close(); }

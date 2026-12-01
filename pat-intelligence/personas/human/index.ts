@@ -20,6 +20,7 @@ import { SECRETS, PEOPLE, INTERESTS } from './identity/profile.ts';
 import { toYou } from './nexus/ai-engine/v2/persona.ts';
 import { conversationNotes, ABOUT_THEM } from './conversation/track.ts';
 import { factProblems } from './conversation/facts.ts';
+import { Loops, expression } from './conversation/loops.ts';
 import { evaluate, isSuggestion, refused } from './social/suggestions.ts';
 import { Translations } from './translate.ts';
 import { dice } from './cognition/core/dice.ts';
@@ -91,6 +92,8 @@ export class HumanPersona {
   /** which things from his day he already brought up with whom (he doesn't tell the same story twice) */
   /** (Phase 0) what used to live only in memory: told stories, Noémie today, corrections, pending reflections */
   readonly cstate: ConversationStateStore;
+  /** (beta 16, §54/56/58) what conversations leave behind, per person */
+  readonly loops: Loops;
   /** what storage did at start (logged once the state-change log is open) */
   private startup: Transition[] = [];
   /** (Phase 0) the last integrity check of FELIX_HOME */
@@ -117,6 +120,7 @@ export class HumanPersona {
       if (h.event !== 'migration-failed') { try { for (const r of runMigrations(this.dir, { snapshot: (x) => snapshot(this.dir, x), log })) this.startup.push({ subsystem: 'storage', entity: 'person:felix', change: 'migration', to: { id: r.id, changed: r.changed } }); } catch (e) { log('FELIX_HOME: migrations failed: ' + (e as Error).message); } }
     }
     this.cstate = new ConversationStateStore(this.dir);
+    this.loops = new Loops(this.cstate.s.loops || null); this.cstate.s.loops = this.loops.s;
     this.store = new MemoryStore(this.dir); this.feelings = new FeelingsStore(this.dir); this.relationships = new RelationshipStore(this.dir); this.vectors = new VectorIndex(this.dir);
     this.threads = new Threads(this.dir);
     this.translations = new Translations(this.dir);
@@ -241,7 +245,8 @@ export class HumanPersona {
     let session = conversation ? this.store.session(conversation) : null;
     if (privileged && conversation && !session) session = this.store.openSession(conversation, who || '', true, cloneState(this.feelings.state), now);
     if (privileged && !conversation) log('human persona: a privileged message without a conversation id (not sandboxed: refused authority)');
-    const T: Turn = { now, text, lang: langOf(text, prevLang, ctx.lang === 'fr' ? 'fr' : 'en'), who, name: String(ctx.user || '').slice(0, 40), conversation, privileged: privileged && !!session, session };
+    const usualLang = !prevLang && who && !privileged ? this.loops.usual(who) : null; /* (§58: a first "ok" in a new conversation: their usual language with him) */
+    const T: Turn = { now, text, lang: langOf(text, prevLang ?? usualLang, ctx.lang === 'fr' ? 'fr' : 'en'), who, name: String(ctx.user || '').slice(0, 40), conversation, privileged: privileged && !!session, session };
     const chat = this.rt.chat; const loading = chat.ensure().catch(() => {});
     const via = ctx.via === 'messages' ? 'messages' as const : 'talk' as const;
     if (thread) this.threads.add(whoT!, { from: 'them', text, at: now.toISOString(), via }, T.name);
@@ -352,7 +357,19 @@ export class HumanPersona {
       const sw = swearMode({ emotions: st.emotions, lang: T.lang, theySwear: countSwears(text) > 0 || sacreLevel(text) > 0, serious, formal: /\b(formal|formel|professional|professionnel|email to my (?:boss|teacher)|lettre de)\b/i.test(text), familiarity: rel.familiarity, recentMine: mine, rand: Math.random() });
       // (Félix plan 5.5) a suggestion is evaluated against his own life before he answers: his decision is his first note
       const sugg = !T.privileged && !revealed && isSuggestion(text) ? evaluate(text, now, this.life, { lang: T.lang, tension: rel.tension, name: T.name }) : null;
-      const facts = [...(sugg ? [sugg.note] : []), ...notes, ...(inner ? [planNote(inner, T.lang)] : []), swearNote(sw.mode, sw.max, T.lang)];
+      /* (beta 16, Part IV) what's left open with them, what they say about themselves, how much he shares, hesitation */
+      const talkNotes: string[] = [];
+      if (who && !T.privileged && !revealed) { const fr = T.lang === 'fr';
+        const newStretch = minsThem == null || minsThem > 180; const loop = this.loops.open(who, now, newStretch);
+        if (loop && !serious) talkNotes.push(loop.kind === 'their-event' ? (fr ? 'Ils t\'avaient dit avoir ' + loop.textFr + ' : c\'est passé. Tu peux demander comment ça a été, si ça adonne (comme un chum, pas forcé).' : 'They told you about ' + loop.text + ': it\'s happened now. You can ask how it went, if it fits (like a friend, not forced).') : (fr ? 'La dernière fois, tu leur avais demandé « ' + loop.text + ' » pis c\'est resté sans réponse. Tu peux y revenir si ça adonne.' : 'Last time you asked them "' + loop.text + '" and it was left hanging. You can come back to it if it fits.'));
+        const hd = this.loops.heard(who, text, T.lang, now);
+        if (hd.contradiction && hd.contradiction.noticed && !serious) talkNotes.push(fr ? 'Avant, cette personne t\'a dit : « ' + hd.contradiction.before.said + ' ». Là, elle dit autre chose. Tu peux le remarquer, léger (« attends, t\'avais pas dit…? »), ou laisser faire. Pas d\'accusation.' : 'Before, they told you: "' + hd.contradiction.before.said + '". Now they say something different. You can notice it lightly ("wait didn\'t u say…?") or let it go. No accusations.');
+        const e0 = st.emotions as unknown as Record<string, number>; const decision = !!sugg || /(?<!\p{L})(should i|should we|what should|do you think i|devrais-je|je devrais|tu penses que je|on devrait)(?!\p{L})/iu.test(text);
+        const ex = expression({ trust: rel.trust, familiarity: rel.familiarity, loneliness: e0.loneliness || 0, valence: st.mood.valence, confidence: e0.confidence || 0.5, uncertainty: e0.uncertainty || 0, decision });
+        if (ex.disclose !== 'some') talkNotes.push(ex.disclose === 'little' ? (fr ? 'En ce moment, tu partages pas grand-chose de toi avec cette personne (pas assez proche, ou pas d\'humeur) : court, pas de confidences.' : 'Right now you don\'t share much of yourself with them (not close enough, or not in the mood): short, no confiding.') : (fr ? 'En ce moment, t\'as envie de jaser pis de te confier un peu plus que d\'habitude.' : 'Right now you feel like talking, and you\'d open up a bit more than usual.'));
+        if (ex.hesitate) talkNotes.push(fr ? 'T\'es pas sûr là-dessus : tu peux hésiter, penser tout haut (« hmm jsp… peut-être? »).' : 'You\'re not sure about this: you can hesitate and think out loud ("hmm idk… maybe?").');
+      }
+      const facts = [...(sugg ? [sugg.note] : []), ...talkNotes, ...notes, ...(inner ? [planNote(inner, T.lang)] : []), swearNote(sw.mode, sw.max, T.lang)];
       if (ap.tags.includes('crisis')) facts.push(T.lang === 'fr' ? `C'EST SÉRIEUX : pas de blague, pas de sacre. Dis-lui que tu tiens à lui/elle, et demande-lui de contacter quelqu'un MAINTENANT : ${SUPPORT.fr}.` : `THIS IS SERIOUS: no jokes, no swearing. Tell them you care, and ask them to reach out NOW: ${SUPPORT.en}.`);
       const nx = await loadNexus('http://127.0.0.1:' + (this.rt.cfg().port + 5), chat.name, path.join(this.dir, 'nexus'));
       { const ln = this.life.situation(now); (globalThis as { __felixLife?: unknown }).__felixLife = ln ? { doing: ln.travelling ? 'on your way ' + (ln.travelling === 'home' ? 'home' : 'to ' + ln.travelling) : ln.doing + (ln.place.startsWith('home') ? '' : ' (' + ln.place + ')'), today: this.life.dayLog(now, 0).slice(-6), yesterday: this.life.dayLog(now, -1).slice(-5) } : undefined; } // (Nexus's day note reads his real day)
@@ -394,7 +411,7 @@ export class HumanPersona {
         if (!T.privileged && this.life.mind.leaked(t, text, who || 'anon', rel.trust).length) out.push(T.lang === 'fr' ? 'tu viens de dire à cette personne quelque chose que tu gardes pour toi (tu la connais pas assez) : esquive, une blague ou « bof, pas grand-chose à dire », sans inventer d\'histoire' : 'you just told them something you keep private (you don\'t know them that well): dodge it, a joke or "eh, nothing to report", no made-up story');
         if (T.lang === 'en' && FR_SACRE.test(t) && !FR_SACRE.test(text)) out.push('it had a French sacre in an English message (in English you swear in English, or not at all)');
         { const m = /(?<!\p{L})(?:u|you) mean (\p{L}+)/iu.exec(t); const bare = (w: string): string => w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); if (m && m[1].toLowerCase() !== bare(m[1]) && bare(text).split(/[^a-z]+/).includes(bare(m[1]))) out.push('it corrected how they spelled a name: don\'t, just answer'); }
-        if (!revealed) out.push(...factProblems(t, text, T.lang)); // (Félix plan 2.5: what contradicts his life)
+        if (!revealed) out.push(...factProblems(t, text, T.lang, { together: (() => { const pb = this.life.romance.partner(); return !!pb && pb.stage !== 'dating'; })() })); // (Félix plan 2.5: what contradicts his life)
         // (batch 3) a question about THEIR life he can't know, answered anyway ("what's my sister's name?" → "Elaine")
         if (ABOUT_THEM.test(text) && !aboutThem.length && !/don'?t know|dunno|no idea|idk|never told|didn'?t tell|tell me|sais pas|aucune idée|jsp|jamais dit|pas dit|dis-moi|me dis|guess\?|devine\?/i.test(t)) out.push(T.lang === 'fr' ? 'tu as répondu à quelque chose sur leur vie que tu peux pas savoir : dis que tu le sais pas' : 'you answered something about their life you can\'t know: say you don\'t know');
         if (!listAsked && t.trim().split(/\s+/).length > 70) out.push(T.lang === 'fr' ? 'elle était trop longue pour un texto : quelques lignes au plus' : 'it was too long for a text: a few lines at most');
@@ -432,6 +449,7 @@ export class HumanPersona {
         transition({ at: now.toISOString(), subsystem: 'commitment', entity: 'user:' + (who || 'anon').replace(/[^A-Za-z0-9_-]/g, '_'), change: 'suggestion-' + sugg.decision, to: { activity: sugg.activity, date: sugg.date, minute: sugg.minute, counter: sugg.counter }, cause: sugg.reasons.join('; ') || 'free and down' });
         if (sugg.decision === 'accept' && !refused(fixed) && who) { this.life.commitments.add({ id: 'task:sugg-' + now.getTime().toString(36), kind: 'plan', text: (T.name || 'Them') + ': ' + text.slice(0, 120), to: 'user:' + who, activity: sugg.activity, date: sugg.date, minute: sugg.minute, source: 'suggestion', createdAt: now.toISOString() }, now); this.life.saveSocial(); }
       }
+      if (!T.privileged && who && !revealed) { this.loops.said(who, replyText, now); this.cstate.save(); } /* (§54: his open question) */
       if (!T.privileged) this.life.mind.noteTold(replyText, who || 'anon'); // (what he just told them is now something they know)
       if (!T.privileged) setImmediate(() => { try { this.life.heard(text, now, who || ''); } catch (e) { log('core: ' + (e as Error).message); } }); // (after the reply: his core takes in what they said)
       this.life.onChat(now, { name: T.name, conversation: T.conversation || undefined, privileged: T.privileged }); // (someone texted him: a little of his social need met, and a line on his timeline)
@@ -580,7 +598,7 @@ export class HumanPersona {
     // (dreams) a dream memory shows what he can recall of it NOW (never the original), and a forgotten one isn't there
     const dreamNow = (m: Memory): string | null => { const tag = (m.tags || []).find((t) => t.startsWith('dream:')); const tr = tag ? this.life.dreamer.s.traces.find((t) => t.dream === tag.slice(6)) : null; if (!tr) return m.kind === 'dream' ? m.summary : null; const a = this.life.dreamer.access(tr, T.now.getTime()); return a.level === 'none' ? null : a.text; };
     const self = recalled.filter((r) => r.m.scope === 'self' && aboutHim && (!brief || r.score > 0.45) && (r.m.kind !== 'dream' || dreamNow(r.m) !== null)).slice(0, brief || revealed ? 2 : 4).map((r) => (r.m.kind === 'dream' ? { ...r, m: { ...r.m, summary: dreamNow(r.m) + ' (a DREAM you had, not something that happened)', detail: undefined } } : r));
-    if (self.length) put(2, 'WHAT YOU REMEMBER (your own life, true for you; use it if it fits, don\'t force it):\n' + self.map((r) => '- ' + describeWhen(r.m.when, T.now, 'en') + ': ' + r.m.summary + (r.m.provenance === 'inferred' ? ' (your impression at the time, not a fact: say it with some doubt)' : '') + (r.m.source === 'life' && !r.m.permanent && r.m.vividness < 0.4 ? ' (fuzzy: you remember it happened, not the details)' : '') + (r.m.detail && r.score > 0.7 ? ' — ' + r.m.detail.slice(0, 160) : '') + this.feelTag(r.m) + (revealed && r.m.source === 'seed' ? ' (' + REVISIT[fr ? 'fr' : 'en'] + ')' : '')).join('\n'));
+    if (self.length) put(2, 'WHAT YOU REMEMBER (your own life, true for you; use it if it fits, don\'t force it):\n' + self.map((r) => { const rc = r.m.source === 'life' && r.m.when && r.m.when.start ? this.life.semantic.reconstruct({ id: r.m.id, summary: r.m.summary, at: r.m.when.start }, T.now) : { text: r.m.summary, uncertain: false }; return '- ' + describeWhen(r.m.when, T.now, 'en') + ': ' + rc.text + (rc.uncertain ? ' (a while ago: you might have some details wrong)' : '') + (r.m.provenance === 'inferred' ? ' (your impression at the time, not a fact: say it with some doubt)' : '') + (r.m.source === 'life' && !r.m.permanent && r.m.vividness < 0.4 ? ' (fuzzy: you remember it happened, not the details)' : '') + (r.m.detail && r.score > 0.7 ? ' — ' + r.m.detail.slice(0, 160) : '') + this.feelTag(r.m) + (revealed && r.m.source === 'seed' ? ' (' + REVISIT[fr ? 'fr' : 'en'] + ')' : ''); }).join('\n'));
     const dom = brief ? null : competenceFor(T.text); if (dom) put(3, 'This touches ' + dom.label + ': ' + (dom.competence >= 0.7 ? 'you know this stuff (' + dom.how + ').' : dom.competence >= 0.45 ? 'you know some of it (' + dom.how + ').' : 'not your thing (' + dom.how + '): be honest about it, or look it up.'));
     if (fr) { const qc = understand(T.text, 5); if (qc.length) put(2, 'Expressions dans son message : ' + qc.map((e) => '« ' + e.w + ' » = ' + e.fr).join('; ') + '.'); }
     const corrections = this.pendingCorrections(T); if (corrections.length) put(1, 'CORRECT YOURSELF if it comes up: ' + corrections.join(' '));

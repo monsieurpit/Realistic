@@ -10,14 +10,14 @@ import path from 'node:path';
 import { readJson, writeJson } from '../persistence.ts';
 
 export interface PendingReflection { at: string; who: string | null; name: string; lang: 'en' | 'fr'; conversation: string; theirs: string; mine: string; related: string[]; final: Array<{ role: string; content: string }> }
-export interface ConversationState { v: 1; mentioned: Record<string, number[]>; noemieDay: string[]; corrections: Record<string, string[]>; reflections: PendingReflection[] }
+export interface ConversationState { v: 1; mentioned: Record<string, number[]>; noemieDay: string[]; corrections: Record<string, string[]>; reflections: PendingReflection[]; /** (beta 16, §54/58) per person: open loops, their claims, their language (conversation/loops.ts) */ loops?: import('../conversation/loops.ts').LoopsState }
 
 export class ConversationStateStore {
   private file: string; s: ConversationState;
   constructor(dir: string) {
     this.file = path.join(dir, 'conversation-state.json');
     const r = readJson<ConversationState | null>(this.file, null);
-    this.s = r && r.v === 1 ? { v: 1, mentioned: r.mentioned || {}, noemieDay: r.noemieDay || [], corrections: r.corrections || {}, reflections: r.reflections || [] } : { v: 1, mentioned: {}, noemieDay: [], corrections: {}, reflections: [] };
+    this.s = r && r.v === 1 ? { v: 1, mentioned: r.mentioned || {}, noemieDay: r.noemieDay || [], corrections: r.corrections || {}, reflections: r.reflections || [], loops: r.loops } : { v: 1, mentioned: {}, noemieDay: [], corrections: {}, reflections: [] };
   }
   save(): void {
     // (bounded: the last 200 "told" entries per person, Noémie keys of the last 3 days, the newest 20 pending reflections)

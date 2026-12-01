@@ -206,7 +206,7 @@ Beta 5 removed the scripted random incidents, which left his days too gentle. Th
 - Félix doesn't text Jay again for 3 hours after a no.
 - Naps last at most 90 minutes, with none within 3 hours of the last.
 - A plan's pull starts 15 minutes before its time, not 75: "Rocket League at 8" no longer starts at 6:51.
-- Experiment K counts Félix's *attempts* to be with Jay (including when Jay says no). It used to count only the times they ended up together, which mixed in Jay's own decisions. After a broken promise: 18 attempts vs 11.
+- Experiment K counts Félix's *attempts* to be with Jay (including when Jay says no). It used to count only the times they ended up together, which mixed in Jay's own decisions. After a broken promise: 18 attempts vs 11. Beta 16: Karim's request now comes Thursday afternoon (asked on Tuesday, Félix may notice the clash ahead and cancel on Jay with a rain check, a separate path with its own smaller costs). With learned values, playing with Jay on the kept Thursday makes playing again worth more, so the raw attempt count rose in the kept copy too (20 vs 17); the make-it-up drive is now measured where it acts: 3 choices to be with Jay because he owed him one, vs 0.
 - The simulation no longer depends on the real date: finished homework and his "lived" record were pruned against the real clock, and runs across midnight came out differently.
 
 ## 9. Beta 7: fixes that the expanded world exposed

@@ -61,7 +61,9 @@ async function pull() {
   const v = compare(m, mine); fs.writeFileSync(path.join(dest, 'manifest.json'), JSON.stringify(mine, null, 1)); fs.writeFileSync(path.join(dest, 'server-manifest.json'), JSON.stringify(m, null, 1));
   const changedLive = v.changed.filter((p) => /^analytics\/|^push\/subs\.json$|^pat\/felix\.json$/.test(p)); const real = { missing: v.missing.filter((p) => !/^analytics\//.test(p)), changed: v.changed.filter((p) => !changedLive.includes(p)) };
   if (real.missing.length || real.changed.length) { console.error('NOT OK: missing ' + real.missing.length + ', different ' + real.changed.length + ' (kept as ' + dest + ')'); process.exitCode = 1; return; }
-  fs.renameSync(dest, path.join(out, stamp)); const all = snapshots(out); for (const d of all.slice(0, Math.max(0, all.length - keep))) fs.rmSync(path.join(out, d), { recursive: true, force: true });
+  fs.renameSync(dest, path.join(out, stamp)); const all = snapshots(out); const count = (d) => { try { return JSON.parse(fs.readFileSync(path.join(out, d, 'manifest.json'), 'utf8')).files; } catch { return 0; } }; const biggest = all.reduce((b, d) => (count(d) > count(b) ? d : b), all[0]);
+  for (const d of all.slice(0, Math.max(0, all.length - keep))) if (d !== biggest) fs.rmSync(path.join(out, d), { recursive: true, force: true }); // (never prune the fullest snapshot: if the server is ever replaced by an empty one, the real data stays)
+  if (prev && mine.files < prev.files * 0.5) console.error('WARNING: this server now has ' + mine.files + ' files; the previous snapshot had ' + prev.files + '. If the server was replaced, restore from the fuller snapshot (' + prevName + ') with --from.');
   console.log('OK: ' + mine.files + ' files, ' + mine.bytes + ' bytes (' + got + ' downloaded, ' + linked + ' unchanged) → ' + path.join(out, stamp) + (changedLive.length ? ' · ' + changedLive.length + ' live file(s) changed during the pull (normal)' : ''));
   return path.join(out, stamp);
 }
@@ -73,7 +75,9 @@ async function check() {
 }
 async function restore() {
   const url = base(opt('url')); if (!opt('url')) throw new Error('restore needs --url NEW (it never defaults to the current server)');
-  const out = path.join(HOME, 'railway-backups'); const from = path.resolve(opt('from', path.join(out, snapshots(out).pop() || '')));
+  const out = path.join(HOME, 'railway-backups'); const list = snapshots(out); const count = (d) => { try { return JSON.parse(fs.readFileSync(path.join(out, d, 'manifest.json'), 'utf8')).files; } catch { return 0; } };
+  const fullest = list.reduce((b, d) => (count(d) >= count(b) ? d : b), list[0]); if (!opt('from') && list.length && count(list[list.length - 1]) < count(fullest) * 0.5) throw new Error('the newest snapshot (' + list[list.length - 1] + ', ' + count(list[list.length - 1]) + ' files) is much smaller than ' + fullest + ' (' + count(fullest) + ' files): pick one explicitly with --from');
+  const from = path.resolve(opt('from', path.join(out, list[list.length - 1] || '')));
   const snap = JSON.parse(fs.readFileSync(path.join(from, 'manifest.json'), 'utf8')); const st = await json(url, '/api/backup/status');
   if (!st.volume) throw new Error('the new service has no volume attached: attach one first, or everything would be lost at its next deploy');
   if (st.restore === 'off') throw new Error('restoring is off on the new service: set PATOS_ALLOW_RESTORE=1 there (and remove it after)');

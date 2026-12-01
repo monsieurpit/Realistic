@@ -14,7 +14,7 @@
    it. With alertness 1 (rested, healthy) every modulator is neutral, so nothing changes for a rested Félix. */
 import { MAX_ITER } from '../cognition/core/workspace.ts';
 
-export interface Modulators { alertness: number; lapse: number; notice: number; capacity: number; learning: number; motor: number; /** (beta 12, §62) the acute stress hormone and core arousal behind these */ stress?: number; arousal?: number; /** how fast associations and context values are learned (emotional moments wire in faster) */ emoLearn?: number; /** the network state: focused (task), wandering (default mode), vigilant (salience: distractible) */ mode?: 'focused' | 'wandering' | 'vigilant' }
+export interface Modulators { alertness: number; lapse: number; notice: number; capacity: number; /** (beta 16, §65) how many new things he can notice at once (about 4; fewer sleepy or very stressed) */ span?: number; learning: number; motor: number; /** (beta 12, §62) the acute stress hormone and core arousal behind these */ stress?: number; arousal?: number; /** how fast associations and context values are learned (emotional moments wire in faster) */ emoLearn?: number; /** the network state: focused (task), wandering (default mode), vigilant (salience: distractible) */ mode?: 'focused' | 'wandering' | 'vigilant' }
 const clamp = (n: number): number => (n < 0 ? 0 : n > 1 ? 1 : n);
 const r3 = (n: number): number => Math.round(n * 1000) / 1000;
 
@@ -29,9 +29,9 @@ export function modulators(alertness: number, sick = 0, o: { stress?: number; ar
   const a = clamp(alertness - sick * 0.3); const d = 1 - a; const st = clamp(o.stress ?? 0); const ar = Math.max(-1, Math.min(1, o.arousal ?? 0));
   const over = Math.max(0, st - 0.5) / 0.5; /* (past ordinary levels: 0 … 1; beta 12: from 0.5, not 0.3, after the sleep experiment showed Monday-morning nerves adding lapses to a rested Félix: impairment is a high-stress effect, Arnsten 2009) */ const base = baseMods(a, d);
   const mode: Modulators['mode'] = ar > 0.45 || st > 0.55 ? 'vigilant' : a < 0.45 || ar < -0.35 ? 'wandering' : 'focused';
-  return { ...base, lapse: r3(Math.min(0.5, base.lapse + over * 0.08)), notice: r3(base.notice + over * 0.06), capacity: Math.max(1, Math.round(base.capacity * (1 - over * 0.35))), learning: r3(base.learning * (1 - over * 0.25)), stress: r3(st), arousal: r3(ar), emoLearn: r3(1 + Math.max(0, ar) * 0.8 + st * 0.4), mode };
+  return { ...base, lapse: r3(Math.min(0.5, base.lapse + over * 0.08)), notice: r3(base.notice + over * 0.06), capacity: Math.max(1, Math.round(base.capacity * (1 - over * 0.35))), span: Math.max(1, Math.round((base.span ?? 4) - over * 1.5)), learning: r3(base.learning * (1 - over * 0.25)), stress: r3(st), arousal: r3(ar), emoLearn: r3(1 + Math.max(0, ar) * 0.8 + st * 0.4), mode };
 }
 function baseMods(a: number, d: number): Modulators {
-  return { alertness: r3(a), lapse: r3(Math.min(0.5, (0.6 * Math.max(0, d - 0.2) ** 2) / 0.64)), /* (none at ordinary daytime sleepiness, steep past it: the formula 0.6·d² gave ~4% at d 0.27, against the "near zero rested" design) */ notice: r3(d * 0.12), capacity: Math.max(1, Math.round(MAX_ITER * (0.4 + 0.6 * a))), learning: r3(0.55 + 0.45 * a), motor: r3(0.8 + 0.2 * a) };
+  return { alertness: r3(a), lapse: r3(Math.min(0.5, (0.6 * Math.max(0, d - 0.2) ** 2) / 0.64)), /* (none at ordinary daytime sleepiness, steep past it: the formula 0.6·d² gave ~4% at d 0.27, against the "near zero rested" design) */ notice: r3(d * 0.12), capacity: Math.max(1, Math.round(MAX_ITER * (0.4 + 0.6 * a))), span: Math.max(1, Math.round(4 * (0.5 + 0.5 * a))), learning: r3(0.55 + 0.45 * a), motor: r3(0.8 + 0.2 * a) };
 }
 export const NEUTRAL: Modulators = modulators(1);

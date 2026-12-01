@@ -115,12 +115,15 @@ Everything is saved in his LIFE database (`romance`, `couple`). Tested: the bond
 
 | Outcome | Couples |
 |---|---|
-| Ended | 26 |
-| Still together and committed | 14 |
-| Married | 0 |
-| Moved in together at some point | 29 |
+| Ended | 15 |
+| Still together and committed | 23 |
+| Married (both after 24) | 2 |
+| Moved in together at some point | 35 |
 
-This is a prediction of the model, not of them. The breakup rate is in the range young unmarried couples show (Rhoades et al. 2011: 36.5% within 20 months).
+- This is a prediction of the model, not of them.
+- The fit of 0.65 they started with is better than average, which shows in how many last.
+- **Moving in is likely too common** (35 of 40): a known high, reported rather than tuned.
+- Yes to a step requires actually wanting it (above 0.5): asking again doesn't wear a lukewarm no into a yes.
 
 ## 10. Limits
 
