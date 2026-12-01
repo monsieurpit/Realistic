@@ -32,6 +32,7 @@ export const DURATION: Record<string, [number, number]> = {
   shovel: [20, 45], laundry: [60, 100], clean_room: [30, 70], shower: [10, 20], cook: [25, 45], groceries: [30, 50], dentist: [45, 60], replace_item: [10, 20], pickup_parcel: [10, 20], job_apps: [45, 100], taxes: [60, 120], hobby: [45, 120], family_outing: [120, 300], office_hours: [20, 45], chill: [15, 45], buy_fan: [15, 25], driving_lesson: [60, 60], road_test: [45, 60], interview: [45, 75], video_interview: [30, 50], internship: [420, 480], date: [100, 180], trip_do: [90, 180], trip_free: [45, 120]
 };
 export const SOCIAL_BEAT = 10; /* (beta 12) */
+export const DATE_BEAT = 5; /* (beta 22: on a date, every 5 minutes) */
 export const MIN_GAP = 15, HEARTBEAT = 15, /* (beta 21: every 15 minutes while he's awake, sooner when something calls for it; was 180) */ THRESHOLD: Needs = { energy: 0.18, hunger: 0.3, social: 0.25, fun: 0.25 };
 
 /** a decision point as a scene (the processing unit the engine already has), at any minute */
@@ -60,7 +61,7 @@ export function lengthOf(activityId: string, start: Date, o: { boredom: number; 
 export interface ClockState {
   /** (beta 21) on his way somewhere: until when (no deciding mid-trip; his next moment is when he gets there) */
   travelUntil?: string | null;
-  /** (beta 12, §76.1) when he set off, and whether he's with people in something social (finer steps for both) */ travelStart?: string | null; social?: boolean;
+  /** (beta 12, §76.1) when he set off, and whether he's with people in something social (finer steps for both) */ travelStart?: string | null; social?: boolean; /** (beta 22) on a date (finer still) */ date?: boolean;
   /** (Phase 2, from LIFE's physiology) asleep: when he'd wake up on his own; awake: when he'll get sleepy enough to want bed */
   wakeAt?: string | null; sleepyAt?: string | null;
   /** (beta 9) minutes earlier he sets his alarm (a storm in the forecast) */ extraPrepMin?: number;
@@ -117,7 +118,7 @@ export function nextPoint(after: Date, s: ClockState): Point {
     const L = local(after); const m = L.h * 60 + L.min;
     if (m >= 22 * 60 + 30 || m < 4 * 60) soon(new Date(t0 + 45 * 60000), 'late'); else soon(first(after, 20, (_wd, mm) => mm === 22 * 60 + 30), 'late');
     soon(new Date(t0 + HEARTBEAT * 60000), 'heartbeat');
-    if (s.social) soon(new Date(t0 + SOCIAL_BEAT * 60000), 'social', 'with people'); // (beta 12, §76.1: a conversation moves faster than a quiet evening)
+    if (s.date) soon(new Date(t0 + DATE_BEAT * 60000), 'social', 'on a date'); else if (s.social) soon(new Date(t0 + SOCIAL_BEAT * 60000), 'social', 'with people'); // (beta 12, §76.1: a conversation moves faster than a quiet evening)
   }
   cands.sort((a, b) => a.at.getTime() - b.at.getTime());
   const p = cands[0] || { at: new Date(t0 + HEARTBEAT * 60000), cause: 'heartbeat' as PointCause };

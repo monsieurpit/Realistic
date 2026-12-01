@@ -31,7 +31,7 @@ export const DEMAND: Record<string, number> = { classes: 0.6, study: 0.75, proje
 export const ABSORB: Record<string, number> = { rocket_league: 0.6, movie: 0.5, board_games: 0.5, code: 0.4, netflix: 0.3, youtube: 0.2, read: 0.3 };
 
 /** three minutes of thoughts (about every 25–40 s), from what's on task and what's on his mind */
-export function sample(key: string, start: Date, o: { activity: string; onTask: Seed[]; concerns: Seed[]; boredom: number; sleepy: number; anxiety: number; sadness: number; control: number; /** (beta 12, §62) the network state from his modulators */ mode?: 'focused' | 'wandering' | 'vigilant'; /** (beta 16, §73.1) practised tasks take less attention: the procedure's demand factor */ demandScale?: number; /** (beta 17) the attention schema's extra chance of catching a drift */ catchBoost?: number; /** (beta 15, §29/§36) thoughts left unfinished earlier (before an interruption, before sleep): they can come back */ carried?: Seed[] }): Thought[] {
+export function sample(key: string, start: Date, o: { activity: string; onTask: Seed[]; concerns: Seed[]; boredom: number; sleepy: number; anxiety: number; sadness: number; control: number; /** (beta 12, §62) the network state from his modulators */ mode?: 'focused' | 'wandering' | 'vigilant'; /** (beta 16, §73.1) practised tasks take less attention: the procedure's demand factor */ demandScale?: number; /** (beta 22) how long the window lasts, in seconds (180; 60 on a date) */ window?: number; /** (beta 17) the attention schema's extra chance of catching a drift */ catchBoost?: number; /** (beta 15, §29/§36) thoughts left unfinished earlier (before an interruption, before sleep): they can come back */ carried?: Seed[] }): Thought[] {
   const demand = (DEMAND[o.activity] ?? 0.3) * (o.demandScale ?? 1), absorb = ABSORB[o.activity] ?? 0;
   const pOff = clamp(0.47 + (0.4 - demand) * 0.6 + o.boredom * 0.25 + o.sleepy * 0.15 - absorb * 0.3 + (o.mode === 'wandering' ? 0.08 : o.mode === 'vigilant' ? 0.05 : 0), 0.08, 0.88); // (beta 12: the default-mode state wanders more; a vigilant one is pulled off task by whatever stands out)
   const out: Thought[] = []; let t = 0; let i = 0; let prev: Thought | null = null; const used = new Map<string, number>();
@@ -39,7 +39,7 @@ export function sample(key: string, start: Date, o: { activity: string; onTask: 
     const w = pool.map((s) => Math.max(0, weight(s)) * (1 / (1 + (used.get(s.key) || 0)))); const tot = w.reduce((a, b) => a + b, 0); if (!tot) return null;
     let r = dice(k) * tot; for (let j = 0; j < pool.length; j++) { r -= w[j]; if (r <= 0) return pool[j]; } return pool[pool.length - 1];
   };
-  while (t < 180 && i < 8) {
+  while (t < (o.window ?? 180) && i < 8) {
     const d = (x: string): number => dice('stream:' + key + ':' + i + ':' + x);
     // (a wandering episode continues for a while; otherwise each thought is a fresh draw)
     let off = prev && !prev.onTask && !prev.caught ? d('cont') < 0.6 : d('off') < pOff;
