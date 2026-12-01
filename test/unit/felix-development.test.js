@@ -18,10 +18,10 @@ test('maturity: over years he becomes more conscientious and emotionally stable,
   new Maturation(null); assert.strictEqual(CHARACTERS.find((c) => c.id === 'jay').personality.impulsive, 0.9, 'a fresh life starts from the characters as written (no leak between lives)');
 });
 
-test('their lives keep moving: a reached goal is followed by the next one; Chloé has goals of her own', async () => {
+test('their lives keep moving: a reached goal is followed by the next one; Chloé stays a simple mind', async () => {
   const { Lives } = await import(path.join(H, 'social', 'lives.ts')); const { Characters } = await import(path.join(H, 'social', 'characters.ts'));
   const chars = new Characters(null); const L = new Lives(null); chars.lives = L; let news = 0;
-  assert.ok(L.s.lives.chloe.goals.length >= 2);
+  assert.strictEqual(L.s.lives.chloe.tier, 'simple', 'Chloé stays the simple tier (schedule and mood)');
   for (let d = 0; d < 365 * 2; d++) { const at = new Date(Date.parse('2027-01-01T17:00:00Z') + d * 864e5); for (const x of L.day(at.toISOString().slice(0, 10), at, chars.s, (id, t) => chars.where(id, t))) if (/has a new goal/.test(x.text)) news++; }
   const all = Object.values(L.s.lives).flatMap((l) => l.goals); console.log('# two years: ' + news + ' new goals; ' + all.filter((g) => g.status === 'active').length + ' active now');
   assert.ok(news >= 3, 'lives went on after goals were reached'); assert.ok(all.filter((g) => g.status === 'active').length >= 5, 'nobody\'s life stalled');

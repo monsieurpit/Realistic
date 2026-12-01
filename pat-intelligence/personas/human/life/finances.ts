@@ -18,6 +18,11 @@ export interface Bill { id: string; what: string; day: number; amount: number; h
 export interface Taxes { year: number; status: 'todo' | 'filed' | 'refunded' | 'late'; filedAt?: string; refund?: number; refundAt?: string }
 export interface FinanceState { v: 1; bills?: Bill[]; cancelled?: Record<string, string>; use?: Record<string, number>; tight?: number; taxes?: Taxes[]; yearEarned?: Record<string, number>; cash: number; savings: number; credit: number; creditLimit: number; earned: number; lastPayday: string | null; billsPaid: Record<string, string>; goal: { what: string; price: number } | null; orders: Order[]; lastStatement: string | null; history: Array<{ at: string; what: string; amount: number; how: string }> }
 const r2 = (n: number): number => Math.round(n * 100) / 100;
+/** (beta 18) source deductions on a two-week pay in Québec, approximately (2026): QPP 6.4% above its $3,500 yearly
+ *  exemption, EI 1.31%, QPIP 0.494%; federal income tax 15% above ~$16,100 less the 16.5% Québec abatement, Québec tax 14%
+ *  above ~$18,600. A part-time student's pay is barely touched; a $25/h full-time job loses about a quarter. Before this,
+ *  paydays deposited the gross (the multi-year check found him saving $30k a year) */
+export function withholding(gross: number): number { const A = gross * 26; const qpp = Math.max(0, A - 3500) * 0.064, ei = A * 0.0131, qpip = A * 0.00494; const fed = Math.max(0, A - 16100) * 0.15 * (1 - 0.165), qc = Math.max(0, A - 18600) * 0.14; return Math.round((qpp + ei + qpip + fed + qc) / 26 * 100) / 100; }
 export const PAY_EPOCH = '2026-11-27'; // (a payday Friday; every 14 days from it)
 export const BILLS: Array<{ id: string; what: string; day: number; amount: number; how: 'debit' | 'credit' }> = [
   { id: 'phone', what: 'his phone bill', day: 1, amount: 45, how: 'debit' },
@@ -75,7 +80,7 @@ export class Finances {
   day(date: string, at: Date, chequing: number): { chequing: number; notes: string[] } {
     const notes: string[] = []; let c = chequing; const dom = Number(date.slice(8, 10)); const month = date.slice(0, 7);
     if (this.daysToPayday(date) === 0 && this.s.lastPayday !== date && this.s.earned > 0) {
-      const pay = this.s.earned; this.s.earned = 0; this.s.lastPayday = date; c = r2(c + pay); this.log(at, 'pay', pay, 'deposit'); notes.push('Payday: $' + pay.toFixed(2));
+      const gross = this.s.earned; const pay = r2(gross - withholding(gross)); this.s.earned = 0; this.s.lastPayday = date; c = r2(c + pay); this.log(at, 'pay', pay, 'deposit'); notes.push('Payday: $' + pay.toFixed(2) + (pay < gross - 0.5 ? ' (of $' + gross.toFixed(2) + ' before deductions)' : ''));
       if (this.s.credit > 0) { const toCard = Math.min(this.s.credit, Math.max(0, c - 60)); if (toCard > 0) { this.s.credit = r2(this.s.credit - toCard); c = r2(c - toCard); this.log(at, 'paid down his card', -toCard, 'transfer'); notes.push('Paid $' + toCard.toFixed(2) + ' on his card' + (this.s.credit > 0 ? ' ($' + this.s.credit.toFixed(2) + ' still on it)' : '')); } }
       if (this.s.goal && this.s.credit === 0 && c > 150) { const put = r2(Math.min(c - 150, pay * 0.25)); if (put > 0) { this.s.savings = r2(this.s.savings + put); c = r2(c - put); this.log(at, 'to savings', -put, 'transfer'); notes.push('Put $' + put.toFixed(2) + ' aside for ' + this.s.goal.what); } }
     }

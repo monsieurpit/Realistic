@@ -529,6 +529,8 @@ export class HumanPersona {
         if (!T.privileged) { this.cstate.s.noemieDay.push(dayKey); this.cstate.save(); }
         put(3, mind.noemie(T.now, T.lang, openNoemie) + (fr ? ' Elle peut sortir dans la conversation si ça adonne (pas forcé).' : ' She can come up if it fits (don\'t force it).'));
       }
+      /* (beta 18, §56) what really matters in his life right now (by importance): on an open message, with someone he's close enough to */
+      if ((light || /(?<!\p{L})(how(?:'s| is| are) (?:life|things|you)|what'?s (?:new|up with you)|anything new|quoi de neuf|comment ça va|ça va bien|how have you been|hbu|wbu|you\?)(?!\p{L})/iu.test(T.text)) && rel.trust >= 0.4) { const mt = this.life.matters(T.now, T.lang); if (mt.length) put(2, (fr ? 'Ce qui compte vraiment dans ta vie ces temps-ci (en anglais; parles-en si ça adonne, une affaire à la fois, pas une liste) : ' : 'What really matters in your life right now (bring one up if it fits, not a list): ') + mt.slice(0, 2).map((x) => x.text).join('; ') + '.'); }
       // his mind (life/mind.ts): what he's putting off, his training, what he's chewing on — only what fits their message
       put(2, ...mind.notes(T.text, T.now, T.lang, light));
       // (Phase 8) something he's still reading and isn't sure about (his core), when they bring it up

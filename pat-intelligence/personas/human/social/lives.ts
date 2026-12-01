@@ -50,7 +50,7 @@ const GOALS: Record<CharacterId, Array<[string, string, number]>> = {
   amira: [['photo', 'finish her film photography project', 0.04], ['expo', 'get her photos into a student exhibit', 0.025]],
   mom: [['garden', 'the balcony garden', 0.06], ['hours', 'fewer evening shifts at the clinic', 0.015]],
   dad: [['contract', 'land the big contract for Électrique Bergeron', 0.03], ['habs', 'take Félix to a Habs game', 0.04]],
-  chloe: [['volley', 'make the senior volleyball team', 0.04], ['sec5', 'finish Secondaire 5', 0.03]]
+  chloe: [] /* (her mind is the simple tier by design: schedule and mood, §78.1; she grows up through her schedule, not goals) */
 };
 /* (beta 18) lives keep moving: when a goal is reached or given up, the next one in that part of their life follows (a
    life-course step: a diploma leads to a job search, a first show to more shows), so nobody's life stalls after a year */

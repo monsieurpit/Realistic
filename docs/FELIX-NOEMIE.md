@@ -111,19 +111,20 @@ Everything is saved in his LIFE database (`romance`, `couple`). Tested: the bond
 
 ## 9. Measured
 
-**40 simulated couples starting from their exact state, over five years:**
+**40 simulated couples starting from their exact state, over five years** (recalibrated in beta 18):
 
 | Outcome | Couples |
 |---|---|
-| Ended | 15 |
-| Still together and committed | 23 |
+| Ended | 26 |
+| Still together and committed | 12 |
 | Married (both after 24) | 2 |
-| Moved in together at some point | 35 |
+| Moved in together at some point | 17 |
 
 - This is a prediction of the model, not of them.
-- The fit of 0.65 they started with is better than average, which shows in how many last.
-- **Moving in is likely too common** (35 of 40): a known high, reported rather than tuned.
-- Yes to a step requires actually wanting it (above 0.5): asking again doesn't wear a lukewarm no into a yes.
+- **Beta 18 recalibration.** Before it, only 15 of 40 couples ended and 35 moved in, which was too stable and too settled for 19-year-olds. Two changes:
+  - **Breakups.** Young relationships also just run their course, with no crisis needed: about 37% of unmarried 18–35-year-olds had a breakup within 20 months (Rhoades, Stanley & Markman's national sample). There's now a small daily chance of drifting apart, highest while dating and held down by commitment.
+  - **Moving in.** It's rarer this young: 13% of Québec men aged 20–24 live as a couple (ISQ, 2021 census). Couples raise it less, and far less before 22.
+- The test now requires 18–34 of 40 couples to end and at most 24 to move in.
 
 ## 10. Limits
 

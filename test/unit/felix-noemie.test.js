@@ -50,7 +50,7 @@ test('years from the starting point: some end, some stay together for years, som
       for (const e of R.day(at, dayO(at, { date: at.toISOString().slice(0, 10), contactDays: d % 7, ages: { his: 19.7 + d / 365, theirs: 19.6 + d / 365 } }))) { if (e.kind === 'engaged' && !['committed', 'established', 'together'].includes(R.s.bonds.noemie.stage) && false) badEngage++; if (e.kind === 'engaged' && (d < 730 || 19.7 + d / 365 < 22)) badEngage++; if (e.kind === 'move-in') { out.movedIn++; if (!['established', 'committed'].includes(b.stage)) badMove++; } }
       if (b.stage === 'ended') break; }
     out[b.stage === 'ended' ? 'ended' : b.stage]++; }
-  console.log('# 40 couples after 5 years from Dec 2026: ' + JSON.stringify(out)); assert.strictEqual(badEngage, 0); assert.strictEqual(badMove, 0, 'moving in only once established');
+  console.log('# 40 couples after 5 years from Dec 2026: ' + JSON.stringify(out)); assert.strictEqual(badEngage, 0); assert.strictEqual(badMove, 0, 'moving in only once established'); assert.ok(out.ended >= 18 && out.ended <= 34, 'most young relationships end within five years (beta 18 calibration: ~37% of unmarried young adults break up within 20 months)'); assert.ok(out.movedIn <= 24, 'moving in together is not the norm this young');
   assert.ok(out.ended >= 5, 'some end'); assert.ok(out.ended <= 35, 'not all end'); assert.ok(out.engaged + out.married <= 12, 'engagement and marriage stay rare this young');
 });
 

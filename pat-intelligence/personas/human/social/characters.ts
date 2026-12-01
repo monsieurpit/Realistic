@@ -74,10 +74,12 @@ export const CHARACTERS: CharacterDef[] = [
       if (weekday(wd) && m >= H(7) && m < H(16, 30)) return { doing: 'on a job site', busy: true, place: null };
       return { doing: 'at home', busy: false, place: 'place:home' }; } },
   { id: 'chloe', name: 'Chloé', personality: { warmth: 0.6, reliability: 0.5, impulsive: 0.7, openness: 0.8 }, goals: ['volleyball', 'her friends', 'Secondaire 5'],
-    where: (at) => { const { wd, m } = parts(at);
+    where: (at) => { const { wd, m, date } = parts(at); const md = date.slice(5); /* (beta 18: she grows up through her schedule: Secondaire 5 until June 2027, a summer job, then CEGEP at Dawson; a simple mind, a moving life) */
       if (night(m, H(6, 45), H(23))) return { doing: 'asleep', busy: true, place: 'place:home', asleep: true };
-      if (weekday(wd) && m >= H(8) && m < H(15, 30)) return { doing: 'at school', busy: true, place: 'place:high_school' };
-      if ((wd === 2 || wd === 4) && m >= H(15, 30) && m < H(17, 30)) return { doing: 'at volleyball practice', busy: true, place: 'place:high_school' };
+      const summer = md >= '06-23' && md <= '08-20'; const cegep = date >= '2027-08-21';
+      if (summer) { if ((wd === 2 || wd === 4 || wd === 6) && m >= H(12) && m < H(18)) return { doing: 'at her summer job at the dépanneur', busy: true, place: 'place:dep' }; return { doing: 'at home (summer)', busy: false, place: 'place:home' }; }
+      if (weekday(wd) && m >= H(cegep ? 9 : 8) && m < H(15, 30)) return cegep ? { doing: 'in class at Dawson', busy: true, place: 'place:dawson' } : { doing: 'at school', busy: true, place: 'place:high_school' };
+      if ((wd === 2 || wd === 4) && m >= H(15, 30) && m < H(17, 30)) return { doing: cegep ? 'at volleyball with the Dawson team' : 'at volleyball practice', busy: true, place: cegep ? 'place:dawson' : 'place:high_school' };
       return { doing: 'at home', busy: false, place: 'place:home' }; } }
 ];
 export const character = (id: string): CharacterDef | undefined => CHARACTERS.find((c) => c.id === id);

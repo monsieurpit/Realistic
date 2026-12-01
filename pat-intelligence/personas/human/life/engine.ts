@@ -84,6 +84,7 @@ import { Semantic, type SemanticState } from '../cognition/semantic.ts';
 import { Procedures, type ProcState } from '../cognition/procedures.ts';
 import { AttentionSchema, type AttnState } from '../cognition/attention-schema.ts';
 import { PerceptExpect, type ExpectState } from '../perception/expect.ts';
+import { gist as sceneGist, bind as bindScene, reliability as percReliability, perceive as percPerceive } from '../perception/scene.ts';
 import { ForwardModel, type FwdState } from '../cognition/forward.ts';
 import { Maturation, type MatState } from './maturation.ts';
 import { Planner, type PlannerState } from './planner.ts';
@@ -152,7 +153,7 @@ export interface LifeState {
   idleAt?: string; revisited?: Record<string, string>;
   /** his last activities, newest last (variety: the same kind of thing over and over gets old) */
   recent?: string[];
-  /** (§6) the deed going on now (life/deeds.ts) */ deed?: string | null;
+  /** (§6) the deed going on now (life/deeds.ts) */ deed?: string | null; /** (beta 18) dreams he told himself in his own words */ dreamTold?: Record<string, string>; /** (beta 18, HOT-2) observed percepts: degraded (truth), unsure (his sense), both */ perc?: { n: number; degraded: number; unsure: number; both: number };
   /** (hassles) his charger stayed home; the last day the home hassles were lived; the last phone bill */ noCharger?: boolean; homeDay?: string; billMonth?: string; /** (beta 11) the last time a thermal response made his timeline */ thermalNote?: string; /** (beta 11) the last quarter hour his stream of thought covered */ streamSlot?: number; /** (beta 10) activities he found out about */ discovered?: string[]; /** (beta 10) a friend's birthday he forgot (he realizes the next day) */ forgotBday?: { id: string; name: string; date: string } | null; /** (beta 10) the month of his OPUS pass; where a trip started, for the map; the places he's been */ passMonth?: string; travelFrom?: string; travelStart?: string; visited?: string[]; asked?: Record<string, string>; /** (beta 9) the evening he checked the forecast, and the date a storm makes him leave earlier */ forecastDay?: string; stormDay?: string; /** Jay said no: not again until then */ jayNoUntil?: string;
   /** (§4) the friend he's with now (see_friend, board_games); a friend said no: not again until then */ withFriend?: string | null; friendNoUntil?: string; /** (beta 7) his last haircut; this illness's pharmacy run and clinic visit */ lastHaircut?: string; medsFor?: string; clinicFor?: string; medsUntil?: string;
   /** on his way somewhere: until when, and where to */
@@ -289,6 +290,22 @@ export class Life {
   /** (beta 18) personality that matures, his and theirs (life/maturation.ts) */
   readonly mat: Maturation;
   private fwdStart: { act: string; at: number; needs: Record<string, number> } | null = null;
+  private lastScene: string | null = null;
+  private toTell: { dream: string; level: string; items: string[]; feel: string; nightmare: boolean; at: string } | null = null;
+  /** (beta 18) a dream he remembers, told in his own words by the model: only what he recalled, the gaps stay gaps. A
+   *  telling that brings in a name or a place that isn't in what he recalled is refused (the recollection stays) */
+  private async tellDream(sc: Scene, useModel: boolean, ev: (k: string, t: string, d?: Record<string, unknown>) => number): Promise<void> {
+    const x = this.toTell; if (!x || !useModel) return; this.toTell = null; if (sc.start.getTime() - Date.parse(x.at) > 3 * 3600e3) return;
+    const pieces = x.items.map((t) => t.replace(/\bhe's\b/g, 'I was').replace(/\bhis\b/g, 'my').replace(/\bhe\b/g, 'I').replace(/\bhim\b/g, 'me'));
+    try {
+      const r = await complete(this.deps.chat(), [{ role: 'system', content: 'You are ' + IDENTITY.name.full + ', ' + ageOn(local(sc.start).date) + ', from Verdun. You just woke up and you\'re going over a dream in your head, the way people do: casual, first person, a few short sentences, in English. Use ONLY the pieces given; do not add any person, place, object or event that isn\'t in them. ' + (x.level === 'full' ? 'You remember it fairly well.' : x.level === 'partial' ? 'You remember some of it; say the rest is gone.' : 'You only have fragments; say you can\'t put it together.') + ' Answer in JSON: {"telling": "..."}' }, { role: 'user', content: 'What you remember: ' + pieces.join('; ') + (x.feel ? '. How it felt: ' + x.feel : '') + (x.nightmare ? '. It was a nightmare and it woke you up.' : '') }], { temperature: 0.8, maxTokens: 120, json: true, slot: SLOT.other, timeoutMs: 40000, signal: this.yieldSignal });
+      const t = tidy(oneDraft(String(((parseJson(r.text) as { telling?: unknown } | null) || {}).telling || '').trim())).slice(0, 420); if (!t) return;
+      const allowed = (pieces.join(' ') + ' I Biscuit Félix').toLowerCase(); const names = (t.match(/(?<![.!?]\s|^)\b[A-ZÀ-Ý][a-zà-ÿ'-]{2,}/g) || []).filter((w) => !/^I'/.test(w) && !['Okay', 'Like', 'Weird', 'Then', 'And', 'But', 'Somehow'].includes(w) && !allowed.includes(w.toLowerCase()));
+      if (names.length || textProblems(t, 'talk', '').length) { log('dream telling refused (' + (names.join(', ') || 'text problems') + ')'); return; }
+      this.s.dreamTold = { ...(this.s.dreamTold || {}), [x.dream]: t }; const keys = Object.keys(this.s.dreamTold); if (keys.length > 30) delete this.s.dreamTold[keys[0]];
+      ev('dream-told', 'Going over the dream in his head: "' + t + '"', { dream: x.dream, level: x.level });
+    } catch { /* the model's busy: the recollection stays as it is */ }
+  }
   /** (beta 16, §72.1/§66.1) plans with steps, considering vs committed, double bookings */
   readonly planner: Planner;
   /** (beta 16, §72/§73) what things have been worth to his needs, by context (TD, homeostatic reward) */
@@ -720,6 +737,7 @@ export class Life {
           else if (r.what === 'ghosted') this.db.event({ at: sc.start.toISOString(), scene: sc.key, kind: 'notice', place: this.s.place, activity: this.s.activity, text: 'Still nothing from ' + ap.employer + ': probably never', data: { app: ap.id } });
           else if (r.what === 'offer') { const want = (ap.kind === 'internship' && this.career.needsInternship(L6.date)) || (ap.kind === 'job' && !this.career.s.job); ev('work', ap.employer.charAt(0).toUpperCase() + ap.employer.slice(1) + ' offered him ' + (ap.kind === 'internship' ? 'the internship' : 'a job') + (want ? ': he said yes' : ': he said no, thanks'), { app: ap.id, offer: true }); if (want) { this.career.accept(ap.id, sc.start); for (const c of this.commitments.open().filter((x) => x.id.startsWith('task:interview-'))) this.commitments.resolve(c.id, 'cancelled', sc.start, 'he took another offer'); this.egoEvent({ kind: 'outcome', domain: 'work', valence: 1, magnitude: 0.6, cause: 'ability', public: true, text: 'Got ' + (ap.kind === 'internship' ? 'his internship' : 'a job') + ' at ' + ap.employer, ref: 'app:' + ap.id }, sc.start); this.remember(sc.start, 'life-event', 'Got ' + (ap.kind === 'internship' ? 'my internship' : 'a job') + ' at ' + ap.employer, ['mom', 'dad'], 0.7, { pride: 0.15, relief: 0.15, happiness: 0.12 }, ['work', 'career']); for (const id of ['mom', 'dad'] as CharacterId[]) this.npcs.chars.event(id, sc.start, 'Félix got ' + (ap.kind === 'internship' ? 'his internship' : 'a job'), { mood: 0.1, valence: 1, ref: 'career:' + ap.id }); } else this.career.s.apps.find((x) => x.id === ap.id)!.status = 'declined'; }
         }
+        if (L6.date.slice(8) === '01' && this.career.s.job && !this.moved() && this.s.lived['pension:' + L6.date.slice(0, 7)] === undefined) { this.s.lived['pension:' + L6.date.slice(0, 7)] = sc.start.toISOString(); const r0 = this.fin.pay(450, this.s.money, sc.start, 'his share at home (groceries, Hydro)'); this.s.money = r0.chequing; ev('money', 'Gave his parents his $450 for the month (his share now that he works full-time)', {}); } /* (beta 18, multi-year check: a working adult child living at home usually chips in) */
         const wasHome = this.career.s.home.kind; for (const d of this.career.dues(L6.date)) { const r = this.fin.pay(d.amount, this.s.money, sc.start, d.what); this.s.money = r.chequing; ev('money', d.what.charAt(0).toUpperCase() + d.what.slice(1) + ': $' + d.amount.toFixed(2) + (r.how === 'credit' ? ' (on his card)' : r.how === 'declined' ? ' (declined!)' : ''), { money: this.s.money }); }
         if (wasHome === 'family' && this.moved()) this.moveOut(sc.start, ev);
         { const auto = 0.4 + this.deps.feelings.state.emotions.confidence * 0.4; /* (wanting his own place: steadier when he feels capable) */ const lz = this.career.lease(L6.date, sc.start, { money: this.s.money + this.fin.s.savings, autonomy: auto, jayWants: dice('jay-moves-out:' + L6.date.slice(0, 4)) < 0.45 }); if (lz?.signed) { this.opinions.evidence('own-place', 0.7, 0.4, { at: sc.start.toISOString(), kind: 'lived', what: 'signed a lease' }); ev('life', 'Signed a lease for July 1: ' + lz.why, { lease: true }); this.remember(sc.start, 'life-event', 'Signed my first lease: ' + lz.why, ['mom', 'dad'], 0.75, { excitement: 0.15, anxiety: 0.08, pride: 0.1 }, ['home', 'career']); for (const id of ['mom', 'dad'] as CharacterId[]) this.npcs.chars.event(id, sc.start, 'Félix is moving out on July 1', { mood: id === 'mom' ? -0.05 : 0.02, valence: 0, ref: 'lease' }); } }
@@ -733,7 +751,7 @@ export class Life {
           this.planner.s.conflicts = [...this.planner.s.conflicts, { at: sc.start.toISOString(), a: ia, b: ib, kept: keep.id, noticed: (ahead ? 'ahead' : 'late') as 'ahead' | 'late' }].slice(-20); if (ahead) { this.commitments.resolve(drop.id, 'cancelled', sc.start, 'double-booked with ' + keep.text); this.cancelledOn(sc, drop, keep.text); ev('mind', 'Noticed he double-booked ' + keep.date + ': kept ' + keep.text.toLowerCase() + ', cancelled ' + drop.text.toLowerCase(), { conflict: [ia, ib] }); } } } // (beta 16, §66.1: double bookings, noticed ahead or not)
       { /* (beta 18) growing up: maturity, adult roles, and what his days were like */ const wd6 = new Date(L6.date + 'T12:00:00Z').getUTCDay(); const prevD = local(new Date(sc.start.getTime() - 864e5)).date; const pb = this.romance.partner(); const res = this.commitments.s.items.filter((c) => c.resolvedAt && local(new Date(c.resolvedAt)).date === prevD);
         const socialH = this.db.events(new Date(sc.start.getTime() - 864e5).toISOString(), sc.start.toISOString(), 3000).filter((e) => e.kind === 'activity' && activity(e.activity || '')?.tags.includes('social')).length * 0.5;
-        this.mat.day(L6.date, { age: ageOn(L6.date), working: !!this.career.working(L6.date, wd6) || !!this.career.s.job, committed: !!pb && ['together', 'established', 'committed', 'engaged', 'married'].includes(pb.stage), ownPlace: this.moved(), anxiety: this.deps.feelings.state.emotions.anxiety, socialHours: socialH, kept: res.filter((c) => c.status === 'kept').length, broke: res.filter((c) => c.status === 'broken').length, goalsDone: CHARACTER_IDS.flatMap((id) => (this.lives.s.lives[id]?.goals || []).filter((g) => g.status === 'done').map((g) => 'goal:' + id + ':' + g.id)) });
+        this.mat.day(L6.date, { age: ageOn(L6.date), working: !!this.career.working(L6.date, wd6) || !!this.career.s.job, committed: !!pb && ['together', 'established', 'committed', 'engaged', 'married'].includes(pb.stage), ownPlace: this.moved(), anxiety: this.courseMode ? 0.3 : this.deps.feelings.state.emotions.anxiety, socialHours: this.courseMode ? 1.5 : socialH, kept: res.filter((c) => c.status === 'kept').length, broke: res.filter((c) => c.status === 'broken').length, goalsDone: CHARACTER_IDS.flatMap((id) => (this.lives.s.lives[id]?.goals || []).filter((g) => g.status === 'done').map((g) => 'goal:' + id + ':' + g.id)) });
         const f = this.mat.s.felix; this.mind.traitControl = Math.round((1 + (0.45 - f.conscientiousness) * 0.8) * 1000) / 1000; this.mind.traitWorry = Math.round((1 + (f.neuroticism - 0.5) * 0.8) * 1000) / 1000; }
       for (const x of this.pop.departures(L6.date)) { const r0 = this.pop.s.rel[x.id]; const nm = PEOPLE_DEFS.find((p0) => p0.id === x.id)?.name.split(' ')[0] || x.id; transition({ at: sc.start.toISOString(), subsystem: 'npc', entity: 'person:' + x.id, change: 'moved away', cause: x.why }); if (r0 && STAGES.indexOf(r0.stage) >= 2) { this.db.event({ at: sc.start.toISOString(), scene: sc.key, kind: 'notice', place: this.s.place, activity: this.s.activity, text: nm + ' moved away (' + x.why + ')', data: { left: x.id } }); this.remember(sc.start, 'daily', nm + ' moved away', [], 0.3, { nostalgia: 0.03 }, ['neighbourhood']); } } // (beta 15, §51: people leave)
       { const em7 = this.deps.feelings.state.emotions; const busyWk = (d0: string): boolean => this.commitments.open().some((c) => c.date === d0) || !!this.career.working(d0, new Date(d0 + 'T12:00:00Z').getUTCDay()); // (beta 15, §47)
@@ -1126,6 +1144,7 @@ export class Life {
       if (a.id === 'breakfast' && min < 9 * 60 + 30) sc += 0.6;
       if (has('study') && wd >= 1 && wd <= 5 && min >= 19 * 60 && min < 22 * 60 + 30) sc += 0.45 * (1 - e.boredom); // (weeknight homework guilt)
       if (has('social')) { sc += e.loneliness * 1.0 + (1 - n.social) * 0.3 + e.confidence * 0.15; if (e.loneliness > 0.4) why.push('loneliness'); }
+      { const V = this.mat.s.values; if (V) { if (has('fun') && !has('learn')) sc += (V.hedonism - 0.65) * 1.2; if (a.id === 'study' || a.id === 'project' || a.id === 'code' || a.id === 'job_apps') sc += (V.achievement - 0.5) * 1.2; if (a.with === 'family' || a.id === 'date' || a.id === 'hang_jay') sc += (V.benevolence - 0.6) * 1.0; } } /* (beta 18: what he values, which shifts with age and roles: life/maturation.ts) */
       if (has('rest')) { sc += e.fatigue * 0.6 + (1 - n.energy) * 0.5; }
       if (has('study')) { sc += e.anxiety * 0.6; }
       if (a.id === 'classes') { sc += n.energy < 0.12 ? 0.4 : 2.2; why.push('class'); }
@@ -1349,7 +1368,7 @@ export class Life {
     await this.worldEvents(sc, useModel, ev); // (6.7: things happen in the world on their own)
     if (!sc.night) this.reviewCommitments(sc, ev);
     this.perceiveWorld(sc, ev); // (4.4: what changed in the world since the last scene, where he could perceive it)
-    if (!sc.night) { this.small(sc, ev); this.mindScene(sc, ev); /* (Phase 2: body signals come from interoception, in advance()) */ await this.wordReplies(sc, useModel); this.inbox(sc, ev); }
+    if (!sc.night) { this.small(sc, ev); await this.tellDream(sc, useModel, ev); this.mindScene(sc, ev); /* (Phase 2: body signals come from interoception, in advance()) */ await this.wordReplies(sc, useModel); this.inbox(sc, ev); }
     let summary = '';
     if (sc.night && this.s.activity === 'sleep') summary = await this.night(sc, useModel, ev);
     else summary = await this.decide(sc, useModel, ev);
@@ -1357,6 +1376,18 @@ export class Life {
     if (!sc.night) this.dreamTick(sc, ev);
     if (useModel) while (this.toNarrate.length && !(this.yieldSignal && this.yieldSignal.aborted)) await this.narrate(this.toNarrate.shift()!);
     if (!sc.night) await this.deliverAnswers(sc, false, ev); // (intentions: answers that have come, when he can see them)
+    { /* (beta 18, RPT-2) arriving somewhere, or who's there changing: the scene as one gist, its parts bound into it */
+      const travelling = !!this.s.travelUntil && Date.parse(this.s.travelUntil) > sc.start.getTime(); const here = this.peopleHere(sc.start); const key = this.s.place + '|' + here.slice().sort().join(',');
+      if (!travelling && !this.physio.s.asleep && key !== this.lastScene) { this.lastScene = key; const pl = place(this.s.place); const names = here.map((id) => (CHARACTER_IDS as string[]).includes(id) ? display(id as CharacterId).replace(/^your /, 'his ') : (PEOPLE_DEFS.find((p0) => p0.id === id)?.name.split(' ')[0] || id));
+        const w = this.weatherNow(); const wx = !w ? null : w.code >= 71 && w.code <= 77 ? 'snow outside' : w.code >= 51 && w.code <= 67 ? 'rain on the windows' : w.code <= 1 ? 'sun outside' : 'a grey sky'; const h = local(sc.start).h; const dp = h < 6 ? 'the middle of the night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 21 ? 'evening' : 'late evening';
+        const g = sceneGist({ placeName: pl ? pl.name : this.s.place, people: names, senses: this.seen.filter((p) => /^\((sound|smell)\)/.test(p.text)).map((p) => p.text.replace(/^\((sound|smell)\) /, '').replace(/^./, (c) => c.toLowerCase())), weather: wx, daypart: dp });
+        if (g) { bindScene(this.seen, () => true); this.seen.push(this.core.percept({ at: sc.start, kind: 'event', topic: 'day', text: g, provenance: 'observed', confidence: 1, strength: 0.28, valence: 0.05, people: here })); } }
+    }
+    { /* (beta 18, HOT-2) how reliable his perception is right now, and how reliable he feels it is */
+      const r = percReliability({ alertness: this.physio.alertness(sc.start), load: STREAM_DEMAND[this.s.activity] ?? 0.3, feltSleepy: this.intero.s.felt.sleepy || 0, absorbed: (STREAM_DEMAND[this.s.activity] ?? 0.3) * 0.5 });
+      const before = this.seen.map((p) => p as unknown as { degraded?: boolean; unsure?: boolean }); const st = percPerceive(this.seen as unknown as Array<{ kind: string; text: string; strength: number; confidence: number; provenance?: string; degraded?: boolean; unsure?: boolean }>, r, sc.key);
+      if (st.degraded || st.unsure || before.length) { const P = this.s.perc || (this.s.perc = { n: 0, degraded: 0, unsure: 0, both: 0 }); for (const p of before) { const q = p as { degraded?: boolean; unsure?: boolean; kind?: string; provenance?: string }; if (!/^\(?(sound|smell)\)|^Maybe: \((sound|smell)\)/.test(String((q as { text?: string }).text || '').replace(/^\((sound|smell)\) maybe /, '($1) ')) && !(q.kind === 'social' && ((q as { people?: string[] }).people || []).length)) continue; P.n++; if (q.degraded) P.degraded++; if (q.unsure) P.unsure++; if (q.degraded && q.unsure) P.both++; } }
+    }
     if (this.seen.length) this.expectP.adjust(this.s.place, local(sc.start).h, this.seen); /* (beta 18, PP-1: what he expected here is a little fainter, what he didn't a little louder) */
     if (this.seen.length || this.core.s.pending.length) { const tr = this.core.cycle(sc.start, this.seen, { scene: sc.key, activity: this.s.activity, mod: this.mods(new Date(this.s.updatedAt)) }); if (tr) { this.lastCycle = tr; this.noteConsidered(tr, sc.start); this.logThoughts(tr, sc.start, sc.key); } }
     await this.thoughtStream(sc, useModel); // (beta 11: three minutes of his stream of thought, every quarter hour he's awake)
@@ -1973,7 +2004,7 @@ export class Life {
       { const why0 = (o as unknown as { why?: string }).why; if (why0) msgs[1].content += '\nWhy you\'re texting them right now: ' + why0 + '.'; } // (beta 11: his reason, in his words)
       try {
         const r = await complete(this.deps.chat(), msgs, { temperature: 0.85, maxTokens: 90, json: true, slot: SLOT.other, timeoutMs: 45000, signal: this.yieldSignal });
-        let t = tidy(oneDraft(String(((parseJson(r.text) as { message?: unknown } | null) || {}).message || '').trim())).slice(0, 300);
+        let t = tidy(oneDraft(String(((parseJson(r.text) as { message?: unknown } | null) || {}).message || '').trim().replace(/^(?:Félix|Felix|Fé|Me|Moi)\s*:\s*/i, ''))).slice(0, 300); /* (beta 18: a model wrote "Félix: hey noé…": his name label isn't part of a text) */
         if (t && textProblems(t, 'talk', name).length) t = ''; // (words that don't exist, AI lines: not sent as his)
         if (!t) continue; if (mainLanguage(t) === 'fr') t = quebecize(t);
         o.text = t; this.npcs.line(o.to, 'felix', t, new Date(o.at)); this.witness(o.to, 'texted', new Date(o.at), t); this.npcs.chars.event(o.to as CharacterId, new Date(o.at), 'Félix texted: "' + t.slice(0, 120) + '"', { valence: 0.05 });
@@ -2332,6 +2363,7 @@ export class Life {
         const mid = this.remember(sc.start, 'dream', acc.text, [...new Set(acc.items.flatMap((e) => e.people || []))], round(0.1 + inten * 0.3), feel, ['dream', 'dream-recall', 'recall-' + acc.level, 'dream:' + tr.dream], 'A dream, not something that really happened.', { mode: 'dreamt', channel: 'thought', provenance: 'dream', ref: 'dream:' + tr.dream });
         if (mid) this.dreamer.s.memories[tr.dream] = mid;
         ev('dream', acc.text, { dream: tr.dream, level: acc.level });
+        if (['full', 'partial', 'fragmented'].includes(acc.level)) this.toTell = { dream: tr.dream, level: acc.level, items: acc.items.map((e) => e.text), feel: (p as { emotion?: { dominant?: string } }).emotion?.dominant || '', nightmare: !!p.nightmare, at: sc.start.toISOString() }; /* (beta 18: told in his own words, later) */
         if ((acc.level === 'full' || acc.level === 'partial' || acc.level === 'fragmented') && !this.toNarrate.includes(tr.dream)) this.toNarrate.push(tr.dream);
         // what the dream leaves: its mood (the feeling outlasts the events), seen by his mind as a dream
         if (Object.keys(feel).length && k > 0.005 && DREAM_PARAMS.use.carryover) this.deps.feelings.save(impulse(this.deps.feelings.state, feel, { why: (p.nightmare ? 'the nightmare' : 'the dream') + ' he woke up from', now: sc.start, weight: 0.8 }));
@@ -2384,7 +2416,8 @@ export class Life {
     const who = c.to && c.to.startsWith('person:') ? c.to.slice(7) : null; if (!who) return; const isChar = (CHARACTER_IDS as string[]).includes(who);
     const nm = isChar ? display(who as CharacterId) : (PEOPLE_DEFS.find((p0) => p0.id === who)?.name.split(' ')[0] || who);
     if (isChar) this.npcs.chars.event(who as CharacterId, sc.start, 'Félix cancelled ahead: ' + c.text + ' (he had ' + because.toLowerCase() + ')', { trust: -0.04, mood: -0.04, closeness: -0.01, valence: -0.3, ref: c.id });
-    if (!this.phone.dead) this.db.event({ at: sc.start.toISOString(), scene: sc.key, kind: 'social', place: this.s.place, activity: this.s.activity, text: 'Texted ' + nm + ': "hey sorry, I can\'t anymore, I have ' + because.toLowerCase().replace(/^task:|^shift:/, '') + ' 😭 rain check?"', data: { cancelled: c.id } });
+    if (!this.phone.dead) { if (NAMES[who as NpcId]) { const ob = this.npcs.s.outbox || (this.npcs.s.outbox = []); ob.push({ id: 'out:' + sc.start.getTime().toString(36) + who + 'c', to: who as NpcId, at: sc.start.toISOString(), text: null, why: 'you have to cancel (' + c.text.slice(0, 80) + ') because you have ' + because.toLowerCase().replace(/^task:|^shift:/, '').slice(0, 80) + '; say sorry and offer another time' } as unknown as (typeof ob)[number]); } /* (beta 18: his own words, written by the model with the rest of his texts; no template) */
+      this.db.event({ at: sc.start.toISOString(), scene: sc.key, kind: 'social', place: this.s.place, activity: this.s.activity, text: 'Let ' + nm + ' know he can\'t make it anymore (he has ' + because.toLowerCase().replace(/^task:|^shift:/, '').slice(0, 60) + ')', data: { cancelled: c.id } }); }
     this.deps.feelings.save(impulse(this.deps.feelings.state, { guilt: 0.04 }, { why: 'cancelling on ' + nm, now: sc.start }));
     this.remember(sc.start, 'daily', 'Had to cancel on ' + nm + ' (' + c.text.slice(0, 80) + ') because of ' + because.toLowerCase().slice(0, 60) + '; ' + nm + ' was counting on me', [], 0.35, { guilt: 0.04 }, ['commitment', 'cancelled']);
   }
@@ -2395,7 +2428,8 @@ export class Life {
     const name = who ? (who === 'karim' ? 'Karim' : who === 'jay' ? 'Jay' : who === 'noemie' ? 'Noémie' : who === 'amira' ? 'Amira' : who) : '';
     if (who && !this.phone.dead) { const isChar = (CHARACTER_IDS as string[]).includes(who); const truth = 'was ' + (activity(this.s.activity)?.doing || 'doing something else').replace(/\byour\b/g, 'his').replace(/\byou\b/g, 'him'); void why; const exName = isChar ? display(who as CharacterId) : (PEOPLE_DEFS.find((p0) => p0.id === who)?.name.split(' ')[0] || who); const witnesses = this.peopleHere(sc.start).filter((p0) => p0 !== who); // (beta 15, §38: the truth, or an excuse)
       const ex = this.rep.excuse({ to: who, truth: /oversl|asleep|sleep/.test(this.s.activity) ? 'overslept' : this.s.activity === 'rocket_league' ? 'lost track of time gaming' : truth, closeness: isChar ? this.npcs.chars.s[who as CharacterId].closeness : 0.4, integrity: Math.max(0, Math.min(1, this.ego.s.domains.integrity?.level ?? 0.6)), wouldKnow: Math.min(1, witnesses.length * 0.4), key: c.id, at: sc.start });
-      ev('social', 'Texted ' + exName + ': "sorry, ' + ex.told.replace(/^./, (x0) => x0.toLowerCase()) + '"' + (ex.lie ? ' (not quite true)' : ''), { excuse: c.id, lie: ex.lie }); if (ex.lie) { this.deps.feelings.save(impulse(this.deps.feelings.state, { guilt: 0.05 }, { why: 'the excuse he gave ' + name, now: sc.start })); if (witnesses.length) this.lives.fact('lie:' + c.id, 'Félix was really ' + truth + ' when he told ' + name + ' that ' + ex.told, true, witnesses.filter((p0) => (CHARACTER_IDS as string[]).includes(p0)).map((p0) => ({ id: p0 as CharacterId, how: 'saw' as const })), sc.start); } }
+      if (NAMES[who as NpcId]) { const ob = this.npcs.s.outbox || (this.npcs.s.outbox = []); ob.push({ id: 'out:' + sc.start.getTime().toString(36) + who + 'x', to: who as NpcId, at: sc.start.toISOString(), text: null, why: 'you didn\'t do what you said (' + c.text.slice(0, 80) + '); say sorry' + (ex.lie ? ', and your excuse (not quite true) is: ' + ex.told : ', and tell them what really happened: ' + ex.told) } as unknown as (typeof ob)[number]); } /* (beta 18: the decision (the truth or an excuse) is his rules'; the words are his own, written by the model) */
+      ev('social', 'Texted ' + exName + ' to say sorry' + (ex.lie ? ', with an excuse that isn\'t quite true (' + ex.told.replace(/^./, (x0) => x0.toLowerCase()) + ')' : ' (' + ex.told.replace(/^./, (x0) => x0.toLowerCase()) + ')'), { excuse: c.id, lie: ex.lie }); if (ex.lie) { this.deps.feelings.save(impulse(this.deps.feelings.state, { guilt: 0.05 }, { why: 'the excuse he gave ' + name, now: sc.start })); if (witnesses.length) this.lives.fact('lie:' + c.id, 'Félix was really ' + truth + ' when he told ' + name + ' that ' + ex.told, true, witnesses.filter((p0) => (CHARACTER_IDS as string[]).includes(p0)).map((p0) => ({ id: p0 as CharacterId, how: 'saw' as const })), sc.start); } }
     const text = 'I didn\'t do what I said I would: ' + c.text.replace(/^./, (x) => x.toLowerCase()) + (name ? ' (' + name + ' was counting on me)' : '');
     ev('commitment', text, { commitment: c.id, status: 'broken' });
     (this.counterfactuals.queue || (this.counterfactuals.queue = [])).push({ id: 'cf:' + c.id, about: text, at: c.minute !== null ? new Date(Date.parse(c.date + 'T12:00:00Z') + (c.minute - 12 * 60) * 60000 - (local(new Date(c.date + 'T12:00:00Z')).h - 12) * 3600e3).toISOString() : sc.start.toISOString() });
@@ -2406,6 +2440,49 @@ export class Life {
   }
 
   /** his situation right now, for his conversations: what he's doing, on his way somewhere, busy, worn out, what happened lately */
+  /** (beta 18, §56) what matters in his life right now, weighted by importance, not by what's on his mind this minute:
+   *  stakes (finals, the internship search, money tight), people (where things stand with Noémie, a fight at home, Biscuit
+   *  sick), what's coming up this week, and something big that just happened. Importance = stakes × closeness in time; what
+   *  people share in conversation is mostly what's personally significant to them (Rimé 2009 on the social sharing of
+   *  emotion: most emotional experiences are shared, within days). From his record only */
+  matters(now: Date, lang: 'en' | 'fr' = 'en'): Array<{ text: string; weight: number }> {
+    const out: Array<{ text: string; weight: number }> = []; const L = local(now); const md = L.date.slice(5); const days = (iso: string): number => (Date.parse(iso + 'T12:00:00Z') - now.getTime()) / 864e5;
+    if (md >= '11-25' && md <= '12-20') { const d0 = days(L.date.slice(0, 4) + '-12-08'); out.push({ text: d0 > 0 ? 'finals start in ' + Math.ceil(d0) + ' days (databases scares you)' : 'you\'re in the middle of finals', weight: 0.8 }); }
+    if (this.career.needsInternship(L.date) && L.date >= '2026-11-15') out.push({ text: 'you still don\'t have your internship for January' + (this.career.s.apps.length ? ' (' + this.career.s.apps.filter((a) => a.status === 'applied' || a.status === 'interview').length + ' applications out)' : ''), weight: 0.7 });
+    if (this.s.money < 80) out.push({ text: 'money is tight ($' + Math.round(this.s.money) + ' left)', weight: 0.55 });
+    { const p = this.romance.partner(); if (p) out.push({ text: p.stage === 'dating' ? 'you and ' + p.name + ' are seeing each other (not official yet)' + (p.conflict ? '; things are a bit off since ' + p.conflict.cause : '') : 'you and ' + p.name + ' are ' + p.stage + (p.conflict ? '; things are a bit off since ' + p.conflict.cause : ''), weight: p.conflict ? 0.75 : 0.6 }); }
+    { const f = this.family.s.fights.filter((x) => !x.repaired).slice(-1)[0]; if (f) out.push({ text: 'still not made up with ' + f.who + ' after the fight about ' + f.about, weight: 0.65 }); }
+    if (this.biscuit.alive() && (this.biscuit.s.condition || this.biscuit.s.health < 0.5)) out.push({ text: 'Biscuit isn\'t doing great' + (this.biscuit.s.condition ? ' (' + this.biscuit.s.condition.what + ')' : ''), weight: 0.6 });
+    for (const c of this.commitments.open().filter((x) => days(x.date) >= 0 && days(x.date) <= 5 && (x.kind === 'obligation' || (x.to || '').startsWith('person:'))).slice(0, 2)) out.push({ text: 'coming up: ' + c.text + ' (' + (days(c.date) < 1 ? 'today' : days(c.date) < 2 ? 'tomorrow' : 'in ' + Math.round(days(c.date)) + ' days') + ')', weight: 0.4 + Math.max(0, 0.2 - days(c.date) * 0.04) });
+    for (const e of this.db.events(new Date(now.getTime() - 3 * 864e5).toISOString(), now.toISOString(), 3000).filter((x) => x.kind === 'life' || (x.kind === 'work' && /offer|hired|accepted/i.test(x.text)) || (x.kind === 'romance')).slice(-2)) out.push({ text: 'recently: ' + e.text.slice(0, 120), weight: 0.65 });
+    for (const g of (this.mat.s.lifeGoals || []).slice(-2)) out.push({ text: 'a goal of yours now: ' + g.text, weight: 0.45 });
+    void lang; return out.sort((a, b) => b.weight - a.weight).slice(0, 4);
+  }
+  /** (beta 18) the life-course mode: a whole day at the level of his slow life (work and pay, his commitments kept or not
+   *  by how reliable he is, the daily hooks: money, career, romance, family, growing up, the others' lives), without the
+   *  minute-by-minute scenes. Years in minutes, for the multi-year check; approximations disclosed in docs/FELIX-LONGRUN.md */
+  courseMode = false;
+  courseDay(date: string): void {
+    this.courseMode = true; const at = new Date(Date.parse(date + 'T17:00:00Z')); const sc = { key: date + ' 12:00', start: at, night: false } as unknown as Scene;
+    const ev = (k: string, t: string, d?: Record<string, unknown>): number => this.db.event({ at: at.toISOString(), scene: sc.key, kind: k, place: this.s.place, activity: this.s.activity, text: t, data: d });
+    const wd = new Date(date + 'T12:00:00Z').getUTCDay(); const job = this.career.working(date, wd); const shop = !job && (wd === 3 ? 4 : wd === 6 ? 7.5 : 0);
+    if (job) this.fin.earn(job.wage * 7.5, date); else if (shop) this.fin.earn(this.world.activityPrice('shift', 16.1) * shop, date);
+    { const net = job ? job.wage * 1950 * 0.75 : 0; const creep = 1 + Math.max(0, net - 20000) / 25000; /* (spending rises with income: going out, tech, trips, dates) */ this.s.money = round(Math.max(0, this.s.money - (this.moved() ? 30 : 18) * creep * (0.8 + dice('course-spend:' + date) * 0.4))); } /* (groceries or food out, transit, clothes, going out: about $850 a month on his own beyond rent and bills, less at his parents') */
+    const rel = Math.min(0.97, 0.62 + this.mat.s.felix.conscientiousness * 0.5);
+    const em = this.deps.feelings.state.emotions; const sk = this.skills.level('programming');
+    /* what the scenes would have done, approximated: applying when he's looking, interviews, dates, time with friends */
+    if (this.career.searching(date) && this.career.canApply(at) && (!this.s.lived['apps-sent'] || at.getTime() - Date.parse(this.s.lived['apps-sent']) > 6 * 864e5) && dice('course-apps:' + date) < 0.4) { this.s.lived['apps-sent'] = at.toISOString(); this.career.apply(at, 2 + Math.floor(dice('course-n:' + date) * 3), sk); }
+    for (const app of this.career.s.apps.filter((x) => x.status === 'interview' && this.commitments.get('task:interview-' + x.id)?.date === date)) this.career.interviewed(app.id, at, { skill: sk, confidence: em.confidence, anxiety: em.anxiety, sleepiness: 0.3 });
+    for (const c of this.commitments.open().filter((x) => x.date === date)) {
+      const keep = c.kind === 'obligation' || dice('course:' + c.id) < rel; const p = this.romance.partner();
+      if (keep && c.id.startsWith('task:date-') && p) { const isChar = (CHARACTER_IDS as string[]).includes(p.id); this.romance.dated(p.id, at, { mood: 0.6, anxiety: em.anxiety, sleepiness: 0.3, theirMood: isChar ? this.npcs.chars.s[p.id as CharacterId].mood : 0.6, key: 'course:' + date }); if (isChar) this.npcs.chars.together(p.id as CharacterId, at, 'a date'); }
+      this.settle(c.id, keep ? 'kept' : 'broken', new Date(at.getTime() + 3 * 3600e3), 'life-course day'); }
+    for (const [id, p0] of [['jay', wd === 5 || wd === 6 ? 0.35 : 0.08], ['amira', 0.1], ['noemie', 0.05]] as Array<[CharacterId, number]>) if (dice('course-with:' + id + date) < p0) this.npcs.chars.together(id, at, id === 'jay' ? 'Rocket League' : 'hanging out');
+    this.s.lastSceneAt = at.toISOString(); this.s.updatedAt = at.toISOString();
+    try { this.bodyDay(sc, ev); } catch (e) { log('course body: ' + (e as Error).message); }
+    try { this.mindsDay(sc, ev); } catch (e) { log('course day: ' + (e as Error).message); }
+    this.mind.s.lastDay = date; this.save(); this.courseMode = false;
+  }
   /** (beta 17, audit) what a given day holds for him, from his real life (classes, shifts, his internship or job, what he
    *  committed to, what he's only considering), instead of a written weekly script. Null when his life doesn't run. */
   dayPlan(date: string, lang: 'en' | 'fr' = 'en'): string | null {
