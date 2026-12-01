@@ -38,7 +38,10 @@ export const CHANCES: Chance[] = [
   { id: 'getaway', coord: [46.2098, -74.5850], mishaps: [{ text: 'they got on each other\'s nerves by the second day', mood: -0.12, closeness: -0.03 }, { text: 'the chalet\'s hot tub was broken', mood: -0.05 }], what: 'a weekend away together', where: 'Mont-Tremblant', with: ['partner'], by: 'partner', transport: 'the bus to Tremblant (about 2 h)', lodging: 'a small chalet rental, split', cost: 260, days: 2, needs: 'partner', doThere: ['the village and the gondola', 'a hike up to the lookout', 'a long supper', 'a hot tub in the cold'],
     when: (y) => (dice('trip:getaway:' + y) < 0.5 ? { propose: back(nthWd(y, 10, 6, 3), 20), start: nthWd(y, 10, 6, 3) } : null) },
   { id: 'nyc', coord: [40.7128, -74.0060], mishaps: [{ text: 'two hours at the border at Lacolle while they searched the bus', mood: -0.06 }, { text: 'his phone got pickpocketed on the subway', mood: -0.2, cost: 250 }, { text: 'everything cost twice what he thought', mood: -0.08, cost: 120 }], what: 'New York by bus with Jay, after graduating', where: 'New York', with: ['jay'], by: 'jay', transport: 'the overnight bus (about 8 h)', lodging: 'a cheap hotel in Queens, split', cost: 650, days: 4, needs: 'graduated', doThere: ['Times Square at midnight (overrated, still cool)', 'a slice at 2 a.m.', 'Central Park', 'the subway, which makes the STM look calm', 'the Brooklyn Bridge at sunset'],
-    when: (y) => (dice('trip:nyc:' + y) < 0.25 ? { propose: y + '-05-20', start: y + '-06-12' } : null) }
+    when: (y) => (dice('trip:nyc:' + y) < 0.25 ? { propose: y + '-05-20', start: y + '-06-12' } : null) },
+  /* (beta 21) the dream from his profile: Barcelona, a match at the Camp Nou. Only once he's saved for it (life/money.ts), proposed by him, for the fall (the season's on, flights cheaper) */
+  { id: 'barcelona', coord: [41.3874, 2.1686], mishaps: [{ text: 'his flight through Lisbon was cancelled: a night in the airport', mood: -0.15, cost: 60 }, { text: 'someone lifted his wallet on the metro at Sagrada Família', mood: -0.2, cost: 120 }, { text: 'Barça lost at home, 0–1, in the rain', mood: -0.1 }], what: 'Barcelona: a Barça match at the Camp Nou, finally', where: 'Barcelona', with: [], by: 'felix', transport: 'a flight (about 8 h, one stop)', lodging: 'a hostel in the Gràcia neighbourhood', cost: 2600, days: 8, needs: 'barcelona', doThere: ['the Camp Nou, the whole stadium singing', 'tapas at midnight like everyone else', 'the Sagrada Família (it\'s still not finished)', 'the beach at Barceloneta in October', 'Park Güell and the whole city below', 'trying to order in Spanish and getting answered in English'],
+    when: (y) => ({ propose: y + '-08-20', start: y + '-10-10' }) }
 ];
 
 export class Travel {
@@ -49,9 +52,9 @@ export class Travel {
   /** trips this calendar year that count (planned, under way or done) */
   count(year: number): number { return this.s.trips.filter((t) => t.start.slice(0, 4) === String(year) && ['planned', 'away', 'done'].includes(t.status)).length; }
   /** today: what comes up (a chance proposed today) */
-  proposals(date: string, o: { partner: string | null; graduated: boolean }): Trip[] {
+  proposals(date: string, o: { partner: string | null; graduated: boolean; barcelona?: boolean }): Trip[] {
     const out: Trip[] = []; const y = Number(date.slice(0, 4));
-    for (const c of CHANCES) { if (c.needs === 'partner' && !o.partner) continue; if (c.needs === 'graduated' && !o.graduated) continue;
+    for (const c of CHANCES) { if (c.needs === 'partner' && !o.partner) continue; if (c.needs === 'graduated' && !o.graduated) continue; if (c.needs === 'barcelona' && !o.barcelona) continue;
       const w = c.when(y); if (!w || w.propose !== date || this.s.seen[c.id + ':' + y]) continue; this.s.seen[c.id + ':' + y] = date;
       const withIds = c.with.map((x) => (x === 'partner' ? o.partner! : x)); const end = iso(new Date(Date.parse(w.start + 'T12:00:00Z') + (c.days - 1) * 864e5));
       const mm = dice('trip-mishap:' + c.id + ':' + y) < 0.3 ? c.mishaps[Math.floor(dice('trip-mishap-k:' + c.id + ':' + y) * c.mishaps.length)] : null; // (about a trip in three has something go wrong)
@@ -62,9 +65,9 @@ export class Travel {
   decide(t: Trip, o: { busyDays: string[]; canAfford: boolean; pressure: number; closeness: number; anxiety: number; boredom: number; family: boolean; canTakeDays: boolean }): { yes: boolean; why: string } {
     const y = Number(t.start.slice(0, 4)); let r: { yes: boolean; why: string };
     if (this.count(y) >= 2) r = { yes: false, why: 'he already has two trips this year' };
-    else if (o.busyDays.length && !(o.family && o.canTakeDays)) r = { yes: false, why: 'he has ' + (o.busyDays.length > 1 ? 'work or school those days' : 'something he can\'t miss on ' + o.busyDays[0]) };
+    else if (o.busyDays.length && !o.canTakeDays) r = /* (beta 21: a working adult takes vacation days for a trip, not only for family ones) */ { yes: false, why: 'he has ' + (o.busyDays.length > 1 ? 'work or school those days' : 'something he can\'t miss on ' + o.busyDays[0]) };
     else if (!o.canAfford || o.pressure > 0.7) r = { yes: false, why: 'he can\'t afford it right now ($' + t.cost + ')' };
-    else { const want = sig((o.closeness - 0.5) * 3 + (o.family ? 0.6 : 1.0) - o.anxiety * 0.8 + o.boredom * 0.5 - o.pressure * 1.2 + (t.cost > 300 ? -0.5 : 0)); r = dice('trip-yes:' + t.id) < want ? { yes: true, why: 'he wants to go' } : { yes: false, why: 'he doesn\'t really feel like it' }; }
+    else { const want = sig((o.closeness - 0.5) * 3 + (o.family ? 0.6 : 1.0) - o.anxiety * 0.8 + o.boredom * 0.5 - o.pressure * 1.2 + (t.cost > 300 ? -0.5 : 0) + (t.by === 'felix' ? 2.5 : 0)); /* (his own dream, planned and saved for) */ r = dice('trip-yes:' + t.id) < want ? { yes: true, why: 'he wants to go' } : { yes: false, why: 'he doesn\'t really feel like it' }; }
     t.status = r.yes ? 'planned' : 'declined'; t.why = r.why; this.s.trips = [...this.s.trips, t].slice(-30); return r;
   }
   /** what they do next while there (the trip's list, in order, then free time) */

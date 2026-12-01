@@ -68,7 +68,7 @@ test('love both ways: someone who likes him can ask him first; jealousy with low
 
 test('trips off the island: each destination is on a map; about one trip in three has something go wrong; a flooded campsite sends them home early', async () => {
   const { Travel, CHANCES } = await import(path.join(H, 'life', 'travel.ts'));
-  for (const c of CHANCES) { assert.ok(c.coord[0] > 40 && c.coord[0] < 49 && c.coord[1] < -70 && c.coord[1] > -76, c.id + ' on the map'); assert.ok(c.mishaps.length >= 2); }
+  for (const c of CHANCES) { assert.ok(c.id === 'barcelona' ? Math.abs(c.coord[0] - 41.39) < 0.1 && Math.abs(c.coord[1] - 2.17) < 0.1 : c.coord[0] > 40 && c.coord[0] < 49 && c.coord[1] < -70 && c.coord[1] > -76, c.id + ' on the map'); /* (beta 21: Barcelona, abroad, at its own coordinates) */ assert.ok(c.mishaps.length >= 2); }
   let n = 0, bad = 0; for (let y = 2027; y < 2127; y++) { const t = new Travel(null); for (const c of CHANCES) { const w = c.when(y); if (!w) continue; for (const p of t.proposals(w.propose, { partner: 'lea', graduated: true })) { n++; if (p.mishap) bad++; } } }
   console.log('# trips with a mishap ' + bad + '/' + n); assert.ok(bad / n > 0.18 && bad / n < 0.42, 'about a third');
   const t = new Travel(null); t.s.trips.push({ id: 'oka-2027', what: 'camping', where: 'Oka', with: ['jay'], start: '2027-08-14', end: '2027-08-15', transport: 'car', lodging: 'tents', cost: 90, doThere: ['the beach'], status: 'away', proposedAt: '2027-07-31', by: 'jay', mishap: { text: 'flooded tents', mood: -0.15, early: true, at: 0, done: true } });

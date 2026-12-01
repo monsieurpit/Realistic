@@ -41,6 +41,16 @@ export class Family {
     const out: Array<{ t: Tradition; date: string }> = []; const y = Number(date.slice(0, 4)); const until = new Date(Date.parse(date + 'T12:00:00Z') + days * 864e5).toISOString().slice(0, 10);
     for (const t of TRADITIONS) for (const yy of [y, y + 1]) { const d = t.date(yy); if (d >= date && d <= until) out.push({ t, date: d }); } return out;
   }
+  /** (beta 21) Chloé and him, growing up: sibling conflict declines from adolescence into young adulthood while warmth can
+   *  grow, more once they don't share a hallway anymore (Scharf, Shulman & Avigad-Spitz 2005; Conger & Little 2010).
+   *  The tension's resting point drops as she gets older; from about 17, moments of a different kind: she asks his
+   *  advice, they get a bubble tea, she visits his place. Returns those moments (the engine records them) */
+  siblings(date: string, o: { chloeAge: number; livesTogether: boolean }): Array<{ text: string; closeness: number }> {
+    const rest = Math.max(0.04, 0.2 - Math.max(0, o.chloeAge - 16) * 0.04); const t = this.s.tension.chloe ?? 0.15; this.s.tension.chloe = r3(t + (rest - t) * 0.02);
+    if (o.chloeAge < 17) return []; const p = (o.livesTogether ? 0.02 : 0.035) * Math.min(1.5, (o.chloeAge - 16) / 2); if (dice('sib:' + date) >= p) return [];
+    const M = o.livesTogether ? ['Chloé knocked on his door to ask about CEGEP programs; they talked for an hour', 'Chloé asked his advice about a guy (he tried not to be weird about it)', 'He drove Chloé to volleyball and they actually talked the whole way', 'Chloé showed him a video edit she made; it was good, and he told her'] : ['Chloé came over to his place for supper; she criticized his cooking, he didn\'t mind', 'Grabbed a bubble tea with Chloé on Wellington', 'Chloé texted him first about a problem with her friends', 'Helped Chloé with her CEGEP application over FaceTime'];
+    return [{ text: M[Math.floor(dice('sib-what:' + date) * M.length)], closeness: 0.04 }];
+  }
   /** an argument or a calm talk that happened (social/talk.ts › talkOrFight decides which): it raises the tension, and a fight lingers until it's repaired */
   record(who: string, about: string, fight: boolean, at: Date): void { const t = this.s.tension[who] ?? 0.2; this.s.tension[who] = r3(clamp(t + (fight ? 0.25 : 0.03))); if (fight) this.s.fights = [...this.s.fights, { who, about, at: at.toISOString() }].slice(-30); }
   /** a topic one of them brings up: does it turn into an argument? (tension, his stress and fatigue, how sure he is on it) */

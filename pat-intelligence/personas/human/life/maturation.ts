@@ -47,7 +47,8 @@ export class Maturation {
     f.extraversion = cl(r4(f.extraversion + (Math.min(4, o.socialHours) - 1.5) * 0.00003));
     f.openness = cl(r4(f.openness + y * (o.age < 23 ? 0.004 : -0.002)));
     for (const c of CHARACTERS) { const p = this.s.chars[c.id] || (this.s.chars[c.id] = { ...BASE[c.id] }); const age = (AGE[c.id] || 30) + (Date.parse(date) - Date.parse('2026-12-01')) / 365.25 / 864e5; const yg = age < 30 ? 1 : 0.3;
-      p.impulsive = cl(r4(p.impulsive - y * yg * 0.015)); p.reliability = cl(r4(p.reliability + y * yg * 0.012)); }
+      p.impulsive = cl(r4(p.impulsive - y * yg * 0.015)); p.reliability = cl(r4(p.reliability + y * yg * 0.012)); p.warmth = cl(r4(p.warmth + y * 0.004)); if (age > 22) p.openness = cl(r4(p.openness - y * 0.002)); /* (beta 21: they mature like he does: agreeableness up with age, openness easing after the early twenties) */
+      if (date === '2028-05-01' && (c.id === 'noemie' || c.id === 'amira')) { p.reliability = cl(r4(p.reliability + 0.03)); this.s.log = [...this.s.log, { at: date, who: c.id, what: 'graduated: a bit more sure of herself' }].slice(-50); } }
     for (const g of o.goalsDone) if (!this.s.doneSeen.includes(g)) { this.s.doneSeen = [...this.s.doneSeen, g].slice(-100); const who = g.split(':')[1]; const p = this.s.chars[who]; if (p) { p.reliability = cl(r4(p.reliability + 0.02)); this.s.log = [...this.s.log, { at: date, who, what: 'reached a goal: a little more sure of themselves, a little more reliable' }].slice(-50); } }
     { const v = this.s.values || (this.s.values = { ...VSTART }); const yv = y * young;
       v.hedonism = cl(r4(v.hedonism - yv * 0.01)); v.stimulation = cl(r4(v.stimulation - yv * 0.01)); v.security = cl(r4(v.security + yv * (0.008 + (o.working ? 0.005 : 0) + (o.ownPlace ? 0.008 : 0))));

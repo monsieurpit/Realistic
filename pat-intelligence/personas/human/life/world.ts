@@ -76,7 +76,9 @@ export const BREAKS: Array<[number, number, 'break' | 'lunch']> = [[10 * 60 + 30
 const classTime = (wd: number, m: number, date: string): boolean => weekday(wd) && !offSchool(date) && (m >= 8 * 60 && m < PERIODS[0][1] || PERIODS.slice(1).some(([a, b]) => m >= a - 10 && m < b));
 const lunchTime = (wd: number, m: number, date: string): boolean => weekday(wd) && !offSchool(date) && m >= 12 * 60 + 10 && m < 13 * 60 + 15;
 /** no regular class: holidays, and the exam period (December 8 to 20) */
-export function offSchool(date: string): boolean { const md = date.slice(5); if (date >= '2027-01-13' && date <= '2027-05-20') return true; /* (beta 11: his last semester is the internship, not classes) */ return md >= '12-08' || md <= '01-12' || (md >= '05-20' && md <= '08-22') || md === '07-01' || md === '06-24'; }
+/** (beta 21) snow days: schools close for a big storm (LIFE adds them the morning of) */
+export const SNOW_DAYS = new Set<string>();
+export function offSchool(date: string): boolean { if (SNOW_DAYS.has(date)) return true; const md = date.slice(5); if (date >= '2027-01-13' && date <= '2027-05-20') return true; /* (beta 11: his last semester is the internship, not classes) */ return md >= '12-08' || md <= '01-12' || (md >= '05-20' && md <= '08-22') || md === '07-01' || md === '06-24'; }
 const shiftTime = (wd: number, m: number): boolean => (wd === 3 && m >= 17 * 60 && m < 21 * 60) || (wd === 6 && m >= 9 * 60 + 30 && m < 17 * 60);
 const awakeHours = (_wd: number, m: number): boolean => m >= 6 * 60 + 30 || m < 60;
 /** (Félix plan 5.5) what he has to be doing at that moment anyway: his shift, his classes, or nothing */

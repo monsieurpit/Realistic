@@ -30,6 +30,7 @@ export const HOBBIES: Hobby[] = [
   { id: 'electronics', name: 'Arduino and electronics', nameFr: 'l\'Arduino pis l\'électronique', place: 'home', cue: 'shop', cost: 45, interest: 'pc' },
   { id: 'cooking', name: 'cooking real meals', nameFr: 'cuisiner pour vrai', place: 'home', cue: 'youtube', cost: 25, interest: 'food' },
   { id: 'running', name: 'running by the river', nameFr: 'courir au bord du fleuve', place: 'park', cue: 'world', cost: 0, season: [5, 6, 7, 8, 9, 10] },
+  { id: 'futsal', name: 'a futsal league', nameFr: 'une ligue de futsal', place: 'gym', cue: 'world', cost: 10, season: [10, 11, 12, 1, 2, 3, 4], interest: 'soccer-playing' }, /* (beta 21: indoor soccer through the winter, a weekly league) */
   { id: 'pickup', name: 'pickup soccer', nameFr: 'du soccer pickup', place: 'park', cue: 'world', cost: 0, season: [6, 7, 8, 9], interest: 'soccer-playing' }
 ];
 export interface ProjectDef { id: string; title: string; titleFr: string; from: string; activity: 'project' | 'hobby'; steps: string[]; money?: number; season?: number[] }

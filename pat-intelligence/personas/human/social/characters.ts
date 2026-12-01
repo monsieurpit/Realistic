@@ -52,16 +52,18 @@ export const CHARACTERS: CharacterDef[] = [
       if (weekday(wd) && m >= H(8) && m < H(15)) return { doing: 'at his DEP (auto mechanics)', busy: true, place: null };
       return { doing: 'at home, probably on Rocket League', busy: false, place: 'place:jay' }; } },
   { id: 'noemie', name: 'Noémie', personality: { warmth: 0.6, reliability: 0.7, impulsive: 0.35, openness: 0.75 }, goals: ['the band\'s next show', 'pass her harmony class', 'figure out what she wants'],
-    where: (at) => { const { wd, m } = parts(at);
+    where: (at) => { const { wd, m, date } = parts(at); const grad = date >= '2028-05-01'; /* (beta 21: her three-year music bachelor's at UQAM ends in spring 2028; then music lessons and more gigs) */
       if (night(m, H(8), H(24))) return { doing: 'asleep', busy: true, place: null, asleep: true };
       if ((wd === 2 || wd === 4) && m >= H(18, 30) && m < H(22)) return { doing: 'at band rehearsal', busy: true, place: null };
       if (wd === 6 && m >= H(8) && m < H(13)) return { doing: 'working at the café', busy: true, place: null };
-      if (weekday(wd) && m >= H(10) && m < H(16)) return { doing: 'in class at UQAM', busy: true, place: 'place:uqam' };
+      if (grad && (wd === 1 || wd === 3 || wd === 5) && m >= H(14) && m < H(19)) return { doing: 'teaching bass and guitar lessons at a music school', busy: true, place: 'place:mile_end' };
+      if (!grad && weekday(wd) && m >= H(10) && m < H(16)) return { doing: 'in class at UQAM', busy: true, place: 'place:uqam' };
       return { doing: 'free', busy: false, place: null }; } },
   { id: 'amira', name: 'Amira', personality: { warmth: 0.7, reliability: 0.85, impulsive: 0.3, openness: 0.9 }, goals: ['her film photography project', 'Communication Studies at Concordia'],
-    where: (at) => { const { wd, m } = parts(at);
+    where: (at) => { const { wd, m, date } = parts(at);
       if (night(m)) return { doing: 'asleep', busy: true, place: null, asleep: true };
-      if (weekday(wd) && m >= H(10) && m < H(17)) return { doing: 'at Concordia', busy: true, place: 'place:concordia' };
+      if (date >= '2028-05-01') { if (weekday(wd) && m >= H(9) && m < H(17)) return { doing: 'at work (communications, downtown)', busy: true, place: null }; } /* (beta 21: her Concordia degree ends in spring 2028; then a job) */
+      else if (weekday(wd) && m >= H(10) && m < H(17)) return { doing: 'at Concordia', busy: true, place: 'place:concordia' };
       return { doing: 'free', busy: false, place: null }; } },
   { id: 'mom', name: 'his mom', personality: { warmth: 0.85, reliability: 0.9, impulsive: 0.2, openness: 0.7 }, goals: ['her patients', 'the balcony garden', 'Félix and Chloé doing okay'],
     where: (at) => { const { wd, m } = parts(at);

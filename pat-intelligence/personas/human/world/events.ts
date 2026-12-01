@@ -150,14 +150,18 @@ export function communityCalendar(world: World, at: Date): Proposal[] {
   if (wd === 5 && L.d > new Date(Date.UTC(L.y, L.m, 0)).getUTCDate() - 7) ev('The monthly Smash tournament at Pixel Échange', 'place:games', 18, 22, 'the last Friday of the month');
   if ((wd === 4 || wd === 6) && (L.m === 1 || L.m === 2 || (L.m === 12 && L.d >= 15))) ev('Pickup hockey at the outdoor rink', 'place:rink', 19, 22, 'the regulars, when the rink is frozen');
   if (wd === 4 && L.m !== 7 && L.m !== 8 && dice('culture-show:' + L.date) < 0.5) ev('A free show at the cultural centre', 'place:culture', 19, 21, 'the borough\'s free series');
-  /* (beta 19) Montréal's year, at its real places and approximate real dates (what he'd plan around or talk about). Igloofest
-     (Old Port), Osheaga and the Grand Prix (Parc Jean-Drapeau) wait for those places to exist in his world */
+  /* (beta 19) Montréal's year, at its real places and approximate real dates (what he'd plan around or talk about); beta 21: Igloofest, the Fête des neiges, Osheaga and the Grand Prix too */
   const md = L.date.slice(5);
   if ((L.m >= 10 || L.m <= 4) && !(L.m === 4 && L.d > 18) && [2, 4, 6].includes(wd) && dice('habs-home:' + L.date) < 0.55) ev('A Canadiens home game at the Bell Centre', 'place:bell_centre', 19, 22, 'the NHL season (about 41 home games, October to April)');
   if (md >= '06-12' && md <= '06-21') ev('Les Francos: free outdoor shows in the Quartier des spectacles', 'place:uqam', 17, 23, 'the Francos de Montréal, every June');
   if ((md >= '06-26' || md <= '07-05') && L.m >= 6 && L.m <= 7 && !(L.m === 6 && L.d < 26) && !(L.m === 7 && L.d > 5)) ev('The Jazz Fest: free outdoor stages in the Quartier des spectacles', 'place:uqam', 12, 23, 'the Festival International de Jazz, late June to early July');
   if (md >= '07-15' && md <= '07-28') ev('Just for Laughs: street shows in the Quartier des spectacles', 'place:uqam', 18, 23, 'Juste pour rire, every July');
   if (L.m === 3 && wd === 6 && L.d <= 7) ev('Nuit blanche: the whole downtown open all night (Montréal en lumière)', 'place:uqam', 20, 27, 'Montréal en lumière\'s all-nighter, early March');
+  { const nthDow = (m: number, dow: number, n: number): number => { const first = new Date(Date.UTC(L.y, m - 1, 1)).getUTCDay(); return 1 + ((dow - first + 7) % 7) + (n - 1) * 7; };
+    if ((L.m === 1 && L.d >= 15) || (L.m === 2 && L.d <= 7)) { if ([4, 5, 6].includes(wd)) ev('Igloofest: an outdoor electronic music party in the snow', 'place:old_port', 20, 25, 'Igloofest, Thursday to Saturday nights in late January'); }
+    if (L.m === 1 && (wd === 6 || wd === 0) && L.d >= 15) ev('The Fête des neiges on Île Sainte-Hélène', 'place:parc_jean_drapeau', 10, 17, 'the Fête des neiges, January weekends');
+    { const sun = nthDow(5, 0, 4); if (L.m === 5 && L.d >= sun - 2 && L.d <= sun) ev('The Canadian Grand Prix on the Gilles-Villeneuve circuit', 'place:parc_jean_drapeau', 10, 18, 'Formula 1 in Montréal, late May since 2026'); }
+    { const fri = nthDow(8, 5, 1); if (L.m === 8 && L.d >= fri && L.d <= fri + 2) ev('Osheaga: three days of music at Parc Jean-Drapeau', 'place:parc_jean_drapeau', 12, 23, 'Osheaga, the first weekend of August'); } }
   if (md === '06-24') ev('Fête nationale: a free show and fireworks in the park', 'place:park', 19, 23, 'the Saint-Jean, June 24');
   if (md === '07-01') ev('Moving day: trucks, couches on the sidewalks, everybody moving', 'place:home', 7, 21, 'July 1, Québec\'s moving day');
   if (md === '10-31') ev('Halloween: kids trick-or-treating up and down the street', 'place:home', 17, 20, 'October 31');

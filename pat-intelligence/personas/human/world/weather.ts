@@ -30,7 +30,7 @@ export function dayOf(date: string, anomaly: number): Day {
   const hi = r1(nh + anomaly + (dice('wx-hi:' + date) - 0.5) * 3), lo = r1(nl + anomaly + (dice('wx-lo:' + date) - 0.5) * 3);
   let precip: Day['precip'] = 'none', mm = 0;
   if (dice('wx-p:' + date) < pp) {
-    mm = r1(-Math.log(1 - dice('wx-mm:' + date) * 0.98) * 4); // (most days a few mm, sometimes a big one)
+    mm = r1(dice('wx-big:' + date) < 0.06 ? 8 + -Math.log(1 - dice('wx-mm:' + date) * 0.99) * 9 : -Math.log(1 - dice('wx-mm:' + date) * 0.98) * 4); // (most days a few mm; about 1 in 16 a real system, with a heavy tail: beta 21, Montréal gets a few 15+ cm storms a winter and a 25+ cm one most years)
     precip = hi <= 0.5 ? 'snow' : lo >= 1 ? 'rain' : dice('wx-fz:' + date) < 0.35 ? 'freezing rain' : 'mixed';
   }
   const snowCm = r1(precip === 'snow' ? mm * 1.1 : precip === 'mixed' ? mm * 0.4 : 0);

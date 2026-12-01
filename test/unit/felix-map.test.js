@@ -42,7 +42,7 @@ test('the bus (beta 8): a real alternative when the green line is slowed down; s
 test('every new place is used (an activity, a person\'s week or home, the calendar), except the listed city-only ones', async () => {
   const { PLACES_MORE } = await import(path.join(H, 'world', 'montreal.ts')); const { ACTIVITIES } = await import(path.join(H, 'life', 'world.ts')); const { PEOPLE_DEFS } = await import(path.join(H, 'social', 'population.ts'));
   const used = new Set(); for (const a of ACTIVITIES) for (const p of a.places) used.add('place:' + p); for (const p of PEOPLE_DEFS) { used.add(p.home); for (const b of p.week) used.add(b.place); }
-  for (const x of ['place:community', 'place:culture', 'place:church', 'place:games', 'place:rink']) used.add(x);
+  for (const x of ['place:community', 'place:culture', 'place:church', 'place:games', 'place:rink', 'place:old_port', 'place:parc_jean_drapeau']) used.add(x); /* (the calendar: beta 21's festivals) */
   assert.deepStrictEqual(PLACES_MORE.filter((p) => !used.has(p.id) && !CITY_ONLY.includes(p.id)).map((p) => p.id), [], 'no place exists only to fill the map');
 });
 

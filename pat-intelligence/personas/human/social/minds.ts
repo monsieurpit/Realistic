@@ -103,6 +103,8 @@ export class Minds {
   }
   done(id: CharacterId, intentId: string, at: Date): void { const it = this.s.minds[id].intents.find((x) => x.id === intentId); if (it) { it.status = 'done'; it.doneAt = at.toISOString(); } }
   /** what they believe about him, for their own decisions (0–1) */
+  /** (beta 21) a tip from the Creator becomes one of THEIR intentions: acted on when they're free, forgettable like any of theirs */
+  introduce(id: CharacterId, x: { kind: IntentKind; about: string; activity?: string }, now: Date): CharIntent { const m = this.s.minds[id]; const tomorrow = local(new Date(now.getTime() + 864e5)).date; const it: CharIntent = { id: 'ci:' + id + ':' + (++this.s.seq).toString(36), kind: x.kind, about: x.about, aboutFr: x.about, activity: x.activity, date: x.kind === 'invite' ? tomorrow : undefined, minute: null, channel: 'text', created: now.toISOString(), status: 'pending' }; (it as CharIntent & { creator?: boolean }).creator = true; m.intents = [...m.intents, it].slice(-20); return it; }
   belief(id: CharacterId, k: 'reliable' | 'cares' | 'around'): number { return this.s.minds[id].beliefs[k].v; }
   view(): Record<string, unknown> { return Object.fromEntries(CHARACTER_IDS.map((id) => [id, { beliefs: Object.fromEntries(Object.entries(this.s.minds[id].beliefs).map(([k, b]) => [k, b.v])), intents: this.s.minds[id].intents.slice(-5).reverse().map((x) => ({ about: x.about, status: x.status, created: x.created })), readings: this.s.minds[id].readings.slice(-3).reverse() }])); }
 }

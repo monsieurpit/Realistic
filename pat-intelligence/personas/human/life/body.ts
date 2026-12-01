@@ -21,6 +21,7 @@ export const ILLNESSES: IllnessKind[] = [
   { id: 'flu', name: 'the flu', days: [5, 8], peak: 0.85, stages: ['chills and aches out of nowhere', 'a fever, everything hurts', 'wiped out, fever breaking', 'weak but better'], contagious: true, season: [11, 12, 1, 2, 3] },
   { id: 'stomach', name: 'a stomach bug', days: [1, 3], peak: 0.75, stages: ['his stomach feels wrong', 'sick all night', 'empty and tired'], contagious: true },
   { id: 'migraine', name: 'a migraine', days: [1, 1], peak: 0.65, stages: ['a pounding headache, light hurts'], contagious: false },
+  { id: 'sport', name: 'a sports injury (a twisted ankle playing)', days: [7, 21], peak: 0.45, stages: ['his ankle swelled up right away', 'limping, ice and Advil', 'better, but not ready to play'], contagious: false, season: [] }, /* (beta 21: only from playing (life/health.ts), never drawn at random: an empty season) */
   { id: 'ankle', name: 'a sprained ankle (he slipped on ice)', days: [7, 14], peak: 0.4, stages: ['his ankle swelled up', 'limping', 'sore when he walks a lot'], contagious: false, season: [12, 1, 2, 3] }
 ];
 export interface Illness { kind: string; since: string; until: string; days: number; peakDay: number; announced?: string[] }
@@ -51,6 +52,8 @@ export class Body {
     return r2(k.peak * s);
   }
   stage(at: Date): string | null { const x = this.s.illness; if (!x || !this.severity(at)) return null; const k = ILLNESSES.find((i) => i.id === x.kind)!; const t = (at.getTime() - Date.parse(x.since)) / 864e5; return k.stages[Math.min(k.stages.length - 1, Math.floor((t / x.days) * k.stages.length))]; }
+  /** (beta 21) hurt playing: the sports injury, now */
+  injure(at: Date): boolean { if (this.s.illness && at.getTime() < Date.parse(this.s.illness.until)) return false; const days = 7 + Math.floor(dice('inj-days:' + at.toISOString().slice(0, 10)) * 15); this.s.illness = { kind: 'sport', since: at.toISOString(), until: new Date(at.getTime() + days * 864e5).toISOString(), days, peakDay: 1 }; return true; }
   /** once a day: does he come down with something? (uncommon; strain, short sleep, winter, family sick raise it) */
   maybeFallIll(at: Date, o: { sleepH: number | null; familySick: boolean }): IllnessKind | null {
     if (this.s.illness && at.getTime() < Date.parse(this.s.illness.until)) return null;

@@ -7,7 +7,7 @@
    Deterministic. */
 import { dice } from '../cognition/core/dice.ts';
 
-export interface Colleague { id: string; name: string; at: string; role: string; liking: number; theirs: number; hours: number; stage: 'colleague' | 'casual' | 'friend' | 'close'; since: string; last: string | null; current: boolean }
+export interface Colleague { id: string; name: string; at: string; /** (beta 21) work, or a hobby group (the futsal league, the climbing gym) */ kind?: 'work' | 'hobby'; role: string; liking: number; theirs: number; hours: number; stage: 'colleague' | 'casual' | 'friend' | 'close'; since: string; last: string | null; current: boolean }
 export interface ColleaguesState { v: 1; people: Colleague[] }
 const FIRST = ['Maxime', 'Sarah', 'Olivier', 'Camille', 'Raphaël', 'Inès', 'Thomas', 'Léa', 'Antoine', 'Yasmine', 'Gabriel', 'Mia', 'Samuel', 'Rosalie', 'Karim', 'Jessica', 'Vincent', 'Priya', 'Hugo', 'Amélie'];
 const ROLES = ['a senior developer', 'another junior dev', 'the team lead', 'a QA tester', 'the designer', 'a sysadmin', 'a data analyst', 'the project manager'];
@@ -17,15 +17,17 @@ export class Colleagues {
   s: ColleaguesState;
   constructor(s: ColleaguesState | null) { this.s = s && s.v === 1 ? s : { v: 1, people: [] }; }
   /** a new job or internship: the people there (only once per workplace) */
-  join(at: string, date: string): Colleague[] { if (this.s.people.some((p) => p.at === at)) return []; const n = 3 + Math.floor(dice('col-n:' + at) * 2); const out: Colleague[] = [];
-    for (let i = 0; i < n; i++) { const k = 'col:' + at + ':' + i; const c: Colleague = { id: 'col-' + Math.floor(dice(k + 'id') * 1e9).toString(36), name: FIRST[Math.floor(dice(k + 'name') * FIRST.length)], at, role: ROLES[Math.floor(dice(k + 'role') * ROLES.length)], liking: r3(0.3 + dice(k + 'lk') * 0.6), theirs: r3(0.3 + dice(k + 'th') * 0.6), hours: 0, stage: 'colleague', since: date, last: null, current: true }; out.push(c); }
-    for (const p of this.s.people) if (p.at !== at) p.current = false; this.s.people = [...this.s.people, ...out].slice(-40); return out; }
+  join(at: string, date: string, kind: 'work' | 'hobby' = 'work'): Colleague[] { if (this.s.people.some((p) => p.at === at)) { for (const p of this.s.people) if (p.at === at) p.current = true; return []; } const n = 3 + Math.floor(dice('col-n:' + at) * 2); const out: Colleague[] = []; const HOBBY_ROLES = ['a regular', 'the one who organizes it', 'a guy from work who also comes', 'a really good player', 'someone his age'];
+    for (let i = 0; i < n; i++) { const k = 'col:' + at + ':' + i; const c: Colleague = { id: 'col-' + Math.floor(dice(k + 'id') * 1e9).toString(36), name: FIRST[Math.floor(dice(k + 'name') * FIRST.length)], at, role: kind === 'hobby' ? HOBBY_ROLES[Math.floor(dice(k + 'role') * HOBBY_ROLES.length)] : ROLES[Math.floor(dice(k + 'role') * ROLES.length)], kind, liking: r3(0.3 + dice(k + 'lk') * 0.6), theirs: r3(0.3 + dice(k + 'th') * 0.6), hours: 0, stage: 'colleague', since: date, last: null, current: true }; out.push(c); }
+    if (kind === 'work') for (const p of this.s.people) if (p.at !== at && (p.kind || 'work') === 'work') p.current = false; this.s.people = [...this.s.people, ...out].slice(-40); return out; }
+  /** (beta 21) a session with a hobby group (a futsal game, an evening at the climbing gym): hours with each regular there */
+  session(at: string, date: string, minutes: number): Array<{ who: Colleague; to: Colleague['stage'] }> { const out: Array<{ who: Colleague; to: Colleague['stage'] }> = []; for (const p of this.s.people.filter((x) => x.at === at && x.current)) { const click = Math.min(p.liking, p.theirs); p.hours = r3(p.hours + (minutes / 60) * (0.3 + click * 0.7)); p.last = date; const next: Colleague['stage'] = p.hours >= 200 && click >= 0.65 ? 'close' : p.hours >= 90 && click >= 0.58 ? 'friend' : p.hours >= 50 && click >= 0.5 ? 'casual' : 'colleague'; if (['colleague', 'casual', 'friend', 'close'].indexOf(next) > ['colleague', 'casual', 'friend', 'close'].indexOf(p.stage)) { p.stage = next; out.push({ who: p, to: next }); } } return out; }
   /** he left that workplace */
   leave(at: string): void { for (const p of this.s.people) if (p.at === at) p.current = false; }
   /** a workday: time with each colleague (more with the ones he clicks with); friendship by Hall's hours when both like each other */
   workday(date: string): Array<{ who: Colleague; to: Colleague['stage'] }> {
     const out: Array<{ who: Colleague; to: Colleague['stage'] }> = [];
-    for (const p of this.s.people.filter((x) => x.current)) { const click = Math.min(p.liking, p.theirs); const mins = 15 + click * 50 * (0.7 + dice('col-day:' + p.id + date) * 0.6); p.hours = r3(p.hours + mins / 60); p.last = date;
+    for (const p of this.s.people.filter((x) => x.current && (x.kind || 'work') === 'work')) { const click = Math.min(p.liking, p.theirs); const mins = 15 + click * 50 * (0.7 + dice('col-day:' + p.id + date) * 0.6); p.hours = r3(p.hours + mins / 60); p.last = date;
       const next: Colleague['stage'] = p.hours >= 200 && click >= 0.65 ? 'close' : p.hours >= 90 && click >= 0.58 ? 'friend' : p.hours >= 50 && click >= 0.5 ? 'casual' : 'colleague';
       if (['colleague', 'casual', 'friend', 'close'].indexOf(next) > ['colleague', 'casual', 'friend', 'close'].indexOf(p.stage)) { p.stage = next; out.push({ who: p, to: next }); } }
     return out;
