@@ -2862,7 +2862,8 @@ export class Life {
       const d = /^\d{4}-\d{2}-\d{2}$/.test(day || '') ? day! : L.date;
       const start = new Date(Date.parse(d + 'T00:00:00Z') - 2 * 3600e3).toISOString(), end = new Date(Date.parse(d + 'T00:00:00Z') + 30 * 3600e3).toISOString();
       const evs = this.db.events(start, end, 2000).filter((x) => x.scene.slice(0, 10) === d && (x.kind !== 'stream' || (!!x.data && (x.data.worded !== false || !!x.data.caught)))); /* (beta 31: only thoughts in his own words) */
-      return { ...base, day: d, events: evs, actions: this.db.actions(40).filter((x) => x.scene.slice(0, 10) === d) };
+      const slim = evs.slice(-1500).map((x) => ({ at: x.at, scene: x.scene, kind: x.kind, text: String(x.text || '').slice(0, 400), ...(x.data && (x.data as Record<string, unknown>).thought ? { data: { thought: String((x.data as Record<string, unknown>).thought).slice(0, 240) } } : {}) })); /* (beta 34: only what the timeline shows; a full day with a date went past what the relay carries, and the app timed out) */
+      return { ...base, day: d, events: slim, actions: this.db.actions(40).filter((x) => x.scene.slice(0, 10) === d) };
     }
     if (view === 'memories') {
       const mems = this.deps.store.view(null).filter((m) => m.scope === 'self').slice(-60).reverse().map((m) => ({ id: m.id, kind: m.kind, summary: m.summary, when: m.when.start, source: m.source, importance: m.importance }));

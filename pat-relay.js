@@ -211,7 +211,7 @@ async function handle(req, res, url) {
         return send(res, 200, { ok });
       }
       if (p === '/api/pat/agent/events' && req.method === 'POST') {
-        let j; try { j = JSON.parse(await body(req, 200000)); } catch (e) { return send(res, 400, { error: 'Bad request' }); }
+        let j; try { j = JSON.parse(await body(req, 2000000)); } catch (e) { return send(res, 400, { error: 'Bad request' }); } /* (PatOS 4.6.0 beta 34: a LIFE view can be a few hundred KB) */
         const job = jobs.get(String(j.job || '')); send(res, 200, { ok: true });
         if (!job) return;
         for (const ev of (Array.isArray(j.events) ? j.events : []).slice(0, 500)) {

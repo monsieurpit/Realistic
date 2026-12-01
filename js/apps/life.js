@@ -65,7 +65,7 @@
       async function get(view) {
         if (!(PatOS.account && PatOS.account.signedIn && PatOS.account.signedIn())) throw Object.assign(new Error('signin'), { code: 'signin' });
         const F = await PatOS.account.cloud(); const token = await F.currentToken();
-        const r = await fetch('/api/pat/life?view=' + view + (day && (view === 'timeline' || view === 'timelines') ? '&day=' + day : '') + (FR() ? '&lang=fr' : ''), { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
+        const r = await fetch('/api/pat/life?view=' + view + (day && (view === 'timeline' || view === 'timelines') ? '&day=' + day : '') + (FR() ? '&lang=fr' : ''), { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(25000) : undefined }).catch((e) => { throw Object.assign(new Error('timeout'), { code: 'timeout' }); }); /* (beta 34: never hang: a slow answer is dropped and the next refresh tries again) */
         if (!r.ok) { let e = 'failed'; try { e = (await r.json()).error || e; } catch (x) {} throw Object.assign(new Error(e), { code: e }); }
         return r.json();
       }
