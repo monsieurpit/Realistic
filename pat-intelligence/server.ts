@@ -37,7 +37,8 @@ const queue: Queued[] = []; let running = false; const recent: number[] = [];
 export function enqueue(job: Job, emit: Emit): Promise<void> {
   return new Promise((resolve) => {
     const now = Date.now(); while (recent.length && now - recent[0] > 600000) recent.shift();
-    if (job.forget || job.felix || (job.life && !job.life.run)) { queue.unshift({ job, emit, resolve }); pump(); return; } // (forgetting is quick, never refused)
+    if (job.life && !job.life.run) { void personas.answer(job, emit).catch((e) => { log('life view failed:', (e as Error).message); emit({ type: 'error', error: 'failed' }); }).finally(() => resolve()); return; } // (PatOS 4.6.0 beta 33: LIFE's views only read his state: answered at once, even while a scene with the model is running, so the app never shows "can't load" while he thinks or talks)
+    if (job.forget || job.felix) { queue.unshift({ job, emit, resolve }); pump(); return; } // (forgetting is quick, never refused)
     if (!job.warm && !job.local && recent.length >= CFG.maxPer10Min) { /* (the Mac's own test API, used by the benchmark, isn't counted) */ emit({ type: 'error', error: 'busy' }); return resolve(); }
     if (queue.length >= 8) { emit({ type: 'error', error: 'busy' }); return resolve(); }
     // (already there; the human persona still reads its own instructions, so its first answer starts as fast as Pat's)

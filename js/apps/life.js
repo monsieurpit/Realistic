@@ -69,17 +69,20 @@
         if (!r.ok) { let e = 'failed'; try { e = (await r.json()).error || e; } catch (x) {} throw Object.assign(new Error(e), { code: e }); }
         return r.json();
       }
+      let shownOnce = false, lastErr = 0;
       async function load() {
         if (busy) return; busy = true;
         try {
           const d = await get(tab);
           if (!win.el.isConnected) return;
+          shownOnce = true; lastErr = 0;
           main.innerHTML = '';
           tr = (x) => (d.fr && typeof x === 'string' && d.fr[x]) || x; // (7.2: French where it's been translated; English until then)
           if (d.parts) { const before = JSON.stringify(parts); parts = d.parts; if (JSON.stringify(parts) !== before) drawTabs(); }
           if (tab === 'now') now(d); else if (tab === 'timeline') timeline(d); else if (tab === 'memories') memories(d); else (VIEWS[tab] || (() => message('…')))(d);
         } catch (e) {
           const c = e.code; if (!c) console.warn('LIFE view:', e); // (a bug in a view, not a network or sign-in problem: say so in the console)
+          if ((c === 'timeout' || c === 'failed' || c === 'offline' || c === 'busy') && shownOnce && main.childElementCount) { lastErr = (lastErr || 0) + 1; if (lastErr < 4) return; } /* (beta 33: a moment while he's thinking: keep what's on screen and try again at the next refresh; only say so if it lasts) */
           message(c === 'system' ? L('Only the PatOS account can watch Félix’s life.', 'Seul le compte PatOS peut suivre la vie de Félix.')
             : c === 'signin' ? L('Sign in with the PatOS account first.', 'Connecte-toi d’abord avec le compte PatOS.')
             : c === 'offline' ? L('Pat Intelligence’s computer isn’t reachable right now. Félix’s life goes on there; try again in a bit.', 'L’ordinateur de Pat Intelligence est injoignable pour l’instant. La vie de Félix continue là-bas; réessaie tantôt.')
