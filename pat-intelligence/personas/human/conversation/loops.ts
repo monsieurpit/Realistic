@@ -21,7 +21,7 @@ import { dice } from '../cognition/core/dice.ts';
 
 export interface Loop { id: string; kind: 'unanswered' | 'their-event'; text: string; textFr: string; at: string; due?: string; done?: string }
 export interface Claim { key: string; value: string; said: string; at: string }
-export interface PersonTalk { lang: { en: number; fr: number }; loops: Loop[]; claims: Record<string, Claim>; noticed: string[]; lastAt: string | null }
+export interface PersonTalk { lang: { en: number; fr: number }; loops: Loop[]; claims: Record<string, Claim>; noticed: string[]; lastAt: string | null; /** (beta 19) when they first talked, and the laughs they shared (his line they laughed at; reused, it becomes theirs) */ first?: string; laughs?: Array<{ line: string; at: string; uses: number; last: string }>; lastMine?: string }
 export interface LoopsState { v: 1; people: Record<string, PersonTalk> }
 
 const WD: Record<string, number> = { sunday: 0, dimanche: 0, monday: 1, lundi: 1, tuesday: 2, mardi: 2, wednesday: 3, mercredi: 3, thursday: 4, jeudi: 4, friday: 5, vendredi: 5, saturday: 6, samedi: 6 };
@@ -53,7 +53,9 @@ export class Loops {
 
   /** a message from them: language, what they say about themselves (and whether it clashes), events coming up for them, and the answers to his open questions */
   heard(who: string, text: string, lang: 'en' | 'fr', now: Date): { contradiction: { before: Claim; now: Claim; noticed: boolean } | null } {
-    const P = this.p(who); P.lang[lang]++; const at = now.toISOString(); let contradiction: { before: Claim; now: Claim; noticed: boolean } | null = null;
+    const P = this.p(who); P.lang[lang]++; const at = now.toISOString(); if (!P.first) P.first = at;
+    /* (beta 19) they laughed at what he just said: a shared laugh, kept (inside jokes start as shared laughs and become theirs with reuse: Bitterly, Brooks & Schweitzer 2017 on shared humour and closeness) */
+    if (P.lastMine && P.lastAt && now.getTime() - Date.parse(P.lastAt) < 30 * 60000 && /(?<!\p{L})(lol+|lmao+|haha+|hahaha|mdr+|ptdr|😂|🤣|💀|dead|jpp|trop drôle|so funny)(?!\p{L})/iu.test(text)) { const line = P.lastMine.slice(0, 90); const L0 = P.laughs || (P.laughs = []); const same = L0.find((x) => x.line === line); if (same) { same.uses++; same.last = at; } else P.laughs = [...L0, { line, at, uses: 1, last: at }].slice(-12); } let contradiction: { before: Claim; now: Claim; noticed: boolean } | null = null;
     // (a reply after his question: the question is answered)
     if (P.lastAt && now.getTime() - Date.parse(P.lastAt) < 3 * 3600e3) for (const l of P.loops) if (l.kind === 'unanswered' && !l.done && Date.parse(l.at) >= Date.parse(P.lastAt) - 60000) l.done = at;
     for (const c of CLAIMS) { const m = c.re.exec(text); if (!m) continue; const cl: Claim = { key: c.key, value: norm(m[1]), said: text.slice(0, 120), at };
@@ -67,7 +69,7 @@ export class Loops {
     P.lastAt = at; return { contradiction };
   }
   /** his reply: a question he asked stays open until they answer */
-  said(who: string, reply: string, now: Date): void { const P = this.p(who); const q = reply.split(/(?<=[.!?\n])\s+/).reverse().find((x) => /\?\s*$/.test(x)); if (q && q.split(/\s+/).length >= 3) P.loops = [...P.loops.filter((l) => !(l.kind === 'unanswered' && !l.done)), { id: 'q:' + now.getTime().toString(36), kind: 'unanswered' as const, text: q.trim().slice(0, 120), textFr: q.trim().slice(0, 120), at: now.toISOString() }].slice(-12); P.lastAt = now.toISOString(); }
+  said(who: string, reply: string, now: Date): void { const P = this.p(who); P.lastMine = reply.trim().split('\n')[0]; const q = reply.split(/(?<=[.!?\n])\s+/).reverse().find((x) => /\?\s*$/.test(x)); if (q && q.split(/\s+/).length >= 3) P.loops = [...P.loops.filter((l) => !(l.kind === 'unanswered' && !l.done)), { id: 'q:' + now.getTime().toString(36), kind: 'unanswered' as const, text: q.trim().slice(0, 120), textFr: q.trim().slice(0, 120), at: now.toISOString() }].slice(-12); P.lastAt = now.toISOString(); }
 
   /** at the start of a new stretch of talk (3 h or more since): what was left open, now relevant. Marks it used. */
   open(who: string, now: Date, newStretch: boolean): Loop | null {
@@ -81,6 +83,12 @@ export class Loops {
   due(who: string, now: Date): Loop[] { const P = this.s.people[who]; if (!P) return []; const today = new Date(now.getTime() - 5 * 3600e3).toISOString().slice(0, 10); return P.loops.filter((l) => l.kind === 'their-event' && !l.done && !!l.due && l.due < today && now.getTime() - Date.parse(l.due + 'T23:59:00Z') < 3 * 864e5); }
   /** he followed up (by text first): it's no longer open */
   done(who: string, id: string, now: Date): void { const l = this.s.people[who]?.loops.find((x) => x.id === id); if (l) l.done = now.toISOString(); }
+  /** (beta 19) the history of talking with them: since when, how long since last time, and a shared laugh he could call back to (it fades unless reused) */
+  history(who: string, now: Date): { since: string | null; months: number; gapDays: number | null; laugh: string | null } {
+    const P = this.s.people[who]; if (!P) return { since: null, months: 0, gapDays: null, laugh: null }; const months = P.first ? Math.floor((now.getTime() - Date.parse(P.first)) / 864e5 / 30) : 0; const gap = P.lastAt ? Math.floor((now.getTime() - Date.parse(P.lastAt)) / 864e5) : null;
+    const live = (P.laughs || []).filter((x) => (now.getTime() - Date.parse(x.last)) / 864e5 < 60 * (1 + x.uses)); const pick = live.length && dice('laugh:' + who + ':' + now.toISOString().slice(0, 13)) < 0.15 ? live.sort((a, b) => b.uses - a.uses)[0] : null;
+    return { since: P.first ? P.first.slice(0, 7) : null, months, gapDays: gap, laugh: pick ? pick.line : null };
+  }
   view(who: string): Record<string, unknown> { const P = this.s.people[who]; return P ? { usual: this.usual(who), open: P.loops.filter((l) => !l.done).map((l) => l.text), claims: Object.values(P.claims).map((c) => c.key + ': ' + c.value) } : {}; }
 }
 

@@ -16,7 +16,7 @@ import { dice } from '../cognition/core/dice.ts';
 
 export interface Application { id: string; employer: string; kind: 'internship' | 'job'; appliedAt: string; replyAt: string | null; status: 'applied' | 'interview' | 'offer' | 'rejected' | 'ghosted' | 'accepted' | 'declined'; interviewAt?: string; decideAt?: string; place?: string; quality?: number }
 export interface Loan { what: string; principal: number; rate: number; months: number; balance: number; monthly: number; since: string }
-export interface CareerState { v: 1; apps: Application[]; internship: { employer: string; place: string; start: string; end: string; wage: number } | null; job: { employer: string; place: string; start: string; wage: number } | null; graduated: string | null; home: { kind: 'family' | 'apartment'; rent: number; since: string | null; with?: string }; loans: Loan[]; seq: number; lease?: { start: string; rent: number; with?: string; signedAt: string } }
+export interface CareerState { v: 1; apps: Application[]; internship: { employer: string; place: string; start: string; end: string; wage: number } | null; job: { employer: string; place: string; start: string; wage: number; /** (beta 19) how good his manager is (0–1), how he feels about the job, when his pay was last reviewed, whether he's looking elsewhere, a course he's taking */ manager?: number; satisfaction?: number; reviewed?: string; looking?: boolean; course?: { what: string; until: string } | null } | null; /** (beta 19) jobs he's had, and how each ended */ past?: Array<{ employer: string; from: string; to: string; why: string; wage: number }>; graduated: string | null; home: { kind: 'family' | 'apartment'; rent: number; since: string | null; with?: string }; loans: Loan[]; seq: number; lease?: { start: string; rent: number; with?: string; signedAt: string } }
 const clamp = (n: number): number => (n < 0 ? 0 : n > 1 ? 1 : n);
 const sig = (x: number): number => 1 / (1 + Math.exp(-x));
 export const EMPLOYERS = ['a fintech startup downtown', 'the IT department of a hospital', 'a game studio in the Mile End', 'a web agency in Old Montréal', 'an insurance company\'s help desk', 'a small e-commerce company in Saint-Laurent', 'a municipal IT office', 'a software consultancy in Griffintown', 'a logistics company in Lachine', 'a bank\'s digital team downtown', 'a SaaS startup in Griffintown', 'a school board\'s IT service', 'an engineering firm\'s internal tools team', 'a mobile app studio in Saint-Henri', 'a telecom\'s support centre', 'a nonprofit that needs a website', 'a retail chain\'s head office', 'a video-streaming startup in the Plateau', 'a university research lab', 'an accounting firm\'s IT department'];
@@ -70,7 +70,7 @@ export class Career {
   accept(id: string, at: Date): void {
     const a = this.s.apps.find((x) => x.id === id); if (!a) return; a.status = 'accepted';
     if (a.kind === 'internship' && !this.s.internship) this.s.internship = { employer: a.employer, place: /Griffintown/.test(a.employer) ? 'agency' : 'office', start: '2027-01-19', end: '2027-04-30', wage: 18 };
-    else if (a.kind === 'job') { const two = new Date(at.getTime() + 14 * 864e5).toISOString().slice(0, 10); const after = this.s.internship && this.s.internship.end >= two ? new Date(Date.parse(this.s.internship.end + 'T12:00:00Z') + 3 * 864e5).toISOString().slice(0, 10) : two; this.s.job = { employer: a.employer, place: /Griffintown/.test(a.employer) ? 'agency' : 'office', start: after, wage: 25 }; } /* (a job offered during the internship starts after it) */
+    else if (a.kind === 'job') { const two = new Date(at.getTime() + 14 * 864e5).toISOString().slice(0, 10); const after = this.s.internship && this.s.internship.end >= two ? new Date(Date.parse(this.s.internship.end + 'T12:00:00Z') + 3 * 864e5).toISOString().slice(0, 10) : two; const prev = this.s.job; if (prev) this.s.past = [...(this.s.past || []), { employer: prev.employer, from: prev.start, to: after, why: 'left for a better job', wage: prev.wage }].slice(-10); this.s.job = { employer: a.employer, place: /Griffintown/.test(a.employer) ? 'agency' : 'office', start: after, wage: prev ? Math.round(Math.max(25, prev.wage * 1.08) * 100) / 100 : 25 }; } /* (beta 19: changing jobs usually pays: ~8%) */ /* (a job offered during the internship starts after it) */
     for (const b of this.s.apps) if (b !== a && (b.status === 'offer' || b.status === 'interview' || b.status === 'applied') && b.kind === a.kind) b.status = 'declined'; /* (he withdraws from the rest) */
   }
   /** at work today? (the internship's weekdays, a job's) */
@@ -79,7 +79,24 @@ export class Career {
     const j = this.s.job; if (j && date >= j.start && wd >= 1 && wd <= 5) return { employer: j.employer, place: j.place, wage: j.wage }; return null;
   }
   /** looking for work: an internship until he has one; a job from March of his last semester until he has one */
-  searching(date: string): boolean { return this.needsInternship(date) || (!this.s.job && date >= '2027-03-01'); }
+  /** (beta 19) set by LIFE from the world's agenda: gentrification nudges renewals up */
+  condoPressure = 0;
+  searching(date: string): boolean { return this.needsInternship(date) || (!this.s.job && date >= '2027-03-01') || !!(this.s.job && this.s.job.looking); }
+  /** (beta 19) a working life that moves, once a day: how he feels about his job (his manager matters most: the manager
+   *  accounts for a large share of how engaged people are, Gallup 2015), a raise at each anniversary (Canadian wages grow a
+   *  few percent a year; more for good work), looking elsewhere when it's been bad for a while, sometimes a layoff (about 7%
+   *  of workers a year: StatCan's monthly layoff rate is ~0.5–0.7%), and a course he chooses when getting ahead matters to him */
+  jobDay(date: string, at: Date, o: { skill: number; conscientiousness: number; achievement: number; stress: number }): Array<{ kind: 'raise' | 'looking' | 'settled' | 'laid-off' | 'course' | 'course-done'; text: string }> {
+    const j = this.s.job; if (!j || date < j.start) return []; const out: Array<{ kind: 'raise' | 'looking' | 'settled' | 'laid-off' | 'course' | 'course-done'; text: string }> = []; const d = (k: string): number => dice('job:' + k + ':' + j.employer + ':' + date);
+    if (j.manager === undefined) j.manager = Math.round((0.3 + dice('manager:' + j.employer + j.start) * 0.65) * 100) / 100;
+    const target = 0.5 + (j.manager - 0.5) * 0.6 - o.stress * 0.25 + Math.min(0.1, (j.wage - 25) / 50); j.satisfaction = Math.round(((j.satisfaction ?? 0.6) + (target - (j.satisfaction ?? 0.6)) * 0.02) * 1000) / 1000;
+    if (j.satisfaction < 0.4 && !j.looking) { j.looking = true; out.push({ kind: 'looking', text: 'Started quietly looking for another job (' + (j.manager < 0.45 ? 'his manager' : 'it\'s just not it') + ')' }); }
+    else if (j.looking && j.satisfaction > 0.55) { j.looking = false; out.push({ kind: 'settled', text: 'Stopped looking: the job got better' }); }
+    const since = j.reviewed || j.start; if (date.slice(5) === j.start.slice(5) && date.slice(0, 4) > since.slice(0, 4)) { const pct = Math.round((0.02 + o.skill * 0.02 + o.conscientiousness * 0.015 + (j.course === null ? 0.005 : 0)) * 1000) / 1000; j.wage = Math.round(j.wage * (1 + pct) * 100) / 100; j.reviewed = date; out.push({ kind: 'raise', text: 'His yearly review: a ' + (pct * 100).toFixed(1) + '% raise ($' + j.wage.toFixed(2) + '/h)' }); }
+    if (j.course && date >= j.course.until) { out.push({ kind: 'course-done', text: 'Finished ' + j.course.what }); j.course = null; } else if (!j.course && j.course !== null && o.achievement > 0.53 && d('course') < 0.004) { const what = ['an AWS cloud certification', 'a course on React and TypeScript', 'a data engineering course', 'a cybersecurity certificate'][Math.floor(d('cw') * 4)]; j.course = { what, until: new Date(at.getTime() + 75 * 864e5).toISOString().slice(0, 10) }; out.push({ kind: 'course', text: 'Signed up for ' + what + ', evenings, on his own' }); }
+    if (d('layoff') < 0.0002) { this.s.past = [...(this.s.past || []), { employer: j.employer, from: j.start, to: date, why: 'laid off (budget cuts)', wage: j.wage }].slice(-10); out.push({ kind: 'laid-off', text: 'Laid off: ' + j.employer + ' cut its team' }); this.s.job = null; }
+    return out;
+  }
   /** spring before July 1 (Québec's moving day, when most leases turn over): does he sign a lease? He needs a job (or one
       starting), enough put aside for the first month and moving (~$1,500), and to want it (how much he wants his own
       space). A roommate decides for himself: Jay, if Jay wants out of his parents' too (his own dice). */
@@ -94,7 +111,10 @@ export class Career {
   /** what's due on the 1st: rent once he's moved out, and each loan's payment (interest first, as amortization does) */
   dues(date: string): Array<{ what: string; amount: number }> {
     const out: Array<{ what: string; amount: number }> = []; if (date.slice(8, 10) !== '01') return out;
-    const l = this.s.lease; if (l && date >= l.start) { if (this.s.home.kind === 'family') this.s.home = { kind: 'apartment', rent: l.rent, since: l.start, with: l.with }; out.push({ what: 'rent', amount: l.rent }); }
+    const l = this.s.lease; if (l && date >= l.start) { if (this.s.home.kind === 'family') this.s.home = { kind: 'apartment', rent: l.rent, since: l.start, with: l.with };
+      /* (beta 19) each July 1 after the first year, the lease renews with an increase: the Tribunal administratif du logement's guideline has run ~4–6% lately (5.9% in 2025), and landlords in a gentrifying Verdun ask for it */
+      if (date.slice(5) === '07-01' && date > l.start && (l as { raisedFor?: string }).raisedFor !== date.slice(0, 4)) { const pct = 0.04 + dice('rent-raise:' + date.slice(0, 4)) * 0.025 + this.condoPressure; l.rent = Math.round(l.rent * (1 + pct)); this.s.home.rent = l.rent; (l as { raisedFor?: string }).raisedFor = date.slice(0, 4); out.push({ what: 'rent (renewed: +' + (pct * 100).toFixed(1) + '%, now $' + l.rent + ')', amount: 0 }); }
+      out.push({ what: 'rent', amount: l.rent }); }
     for (const x of this.s.loans) if (x.balance > 0 && x.since.slice(0, 10) < date) { const interest = Math.round(x.balance * x.rate / 12 * 100) / 100; const pay = Math.min(x.monthly, Math.round((x.balance + interest) * 100) / 100); x.balance = Math.max(0, Math.round((x.balance + interest - pay) * 100) / 100); out.push({ what: x.what + ' loan', amount: pay }); }
     return out;
   }

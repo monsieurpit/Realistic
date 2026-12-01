@@ -13,6 +13,7 @@
                 saved, he orders it online, and it's delivered a few days later (or he picks it up at the post counter)
    How money changes his choices: things cost more to him when he's short before payday, when he carries a balance, or
    when he's saving (life/engine.ts › options). Deterministic. Amounts are estimates for late 2026, in CAD. */
+import { dice } from '../cognition/core/dice.ts';
 export interface Order { what: string; price: number; orderedAt: string; dueAt: string; status: 'ordered' | 'at-door' | 'at-post' | 'received' }
 export interface Bill { id: string; what: string; day: number; amount: number; how: 'debit' | 'credit'; /** every n months (Hydro-Québec bills every two) */ every?: number; /** a subscription he chose (he can cancel it) */ sub?: boolean }
 export interface Taxes { year: number; status: 'todo' | 'filed' | 'refunded' | 'late'; filedAt?: string; refund?: number; refundAt?: string }
@@ -74,6 +75,13 @@ export class Finances {
   taxes(date: string): Taxes | null { const y = Number(date.slice(0, 4)) - 1; if (!this.s.yearEarned?.[String(y)] && y < 2026) return null; let t = (this.s.taxes || []).find((x) => x.year === y); if (!t && date.slice(5) >= '02-25') { t = { year: y, status: 'todo' }; this.s.taxes = [...(this.s.taxes || []), t].slice(-6); } return t || null; }
   file(date: string, at: Date): Taxes | null { const t = this.taxes(date); if (!t || t.status !== 'todo') return null; const earned = this.s.yearEarned?.[String(t.year)] ?? 6000; t.status = date.slice(5) > '04-30' ? 'late' : 'filed'; t.filedAt = at.toISOString(); t.refund = r2(Math.max(40, earned * 0.07)); t.refundAt = new Date(at.getTime() + 14 * 864e5).toISOString(); return t; }
   refunds(at: Date): Taxes[] { return (this.s.taxes || []).filter((t) => (t.status === 'filed' || t.status === 'late') && t.refundAt && Date.parse(t.refundAt) <= at.getTime()).map((t) => { t.status = 'refunded'; return t; }); }
+  /** (beta 19) tech moves on: once he's bought what he was saving for, a next want comes up some weeks later, from his
+   *  interests, at today's price (consumer tech gets ~10–15% cheaper a year for the same part; new generations come out) */
+  newWant(date: string): string | null {
+    if (this.s.goal) return null; const had = (this.s as unknown as { wants?: string[] }).wants || []; const months = Math.max(0, (Date.parse(date) - Date.parse('2026-12-01')) / 864e5 / 30);
+    if (dice('want:' + date.slice(0, 7)) > 0.3 || date.slice(8) !== '15') return null; const W: Array<[string, number]> = [['32 GB more RAM', 120], ['a better mechanical keyboard', 160], ['a second monitor', 250], ['a new phone (his is getting old)', 900], ['a new graphics card', 750], ['noise-cancelling headphones', 300]];
+    const next = W.find(([w]) => !had.includes(w)); if (!next) return null; const price = Math.round(next[1] * Math.pow(0.99, months)); this.s.goal = { what: next[0], price }; (this.s as unknown as { wants?: string[] }).wants = [...had, next[0]]; return next[0] + ' ($' + price + ')';
+  }
   /** days until the next payday */
   daysToPayday(date: string): number { const d = Math.round((Date.parse(date) - Date.parse(PAY_EPOCH)) / 864e5); const m = ((d % 14) + 14) % 14; return m === 0 ? 0 : 14 - m; }
   /** once a day: payday (wages in; the card paid off as far as he can; something toward the goal), bills on their day, the card's statement */

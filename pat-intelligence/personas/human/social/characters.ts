@@ -108,7 +108,7 @@ export class Characters {
   /** (5.3) what's between them and Félix changes through an event, recorded with its cause */
   event(id: CharacterId, at: Date, what: string, d: { closeness?: number; trust?: number; mood?: number; valence?: number; ref?: string }): void {
     const c = this.s[id]; const before = { closeness: c.closeness, trust: c.trust, mood: c.mood };
-    c.closeness = r2(clamp(c.closeness + (d.closeness || 0))); c.trust = r2(clamp(c.trust + (d.trust || 0))); c.mood = r2(clamp(c.mood + (d.mood || 0)));
+    { const dc = d.closeness || 0; c.closeness = Math.round(clamp(c.closeness + (dc > 0 ? dc * Math.min(1, (1 - c.closeness) * 1.6) : dc)) * 1000) / 1000; } /* (beta 20: closeness has diminishing returns: the hundredth evening adds less than the first, so it doesn't pin at the maximum) */ c.trust = r2(clamp(c.trust + (d.trust || 0))); c.mood = r2(clamp(c.mood + (d.mood || 0)));
     c.memories = [...c.memories, { at: at.toISOString(), what, valence: d.valence ?? Math.sign((d.closeness || 0) + (d.trust || 0) + (d.mood || 0)), ref: d.ref }].slice(-30);
     if (before.closeness !== c.closeness || before.trust !== c.trust || before.mood !== c.mood) transition({ at: at.toISOString(), subsystem: 'character', entity: 'person:' + id, change: 'relationship', from: before, to: { closeness: c.closeness, trust: c.trust, mood: c.mood }, cause: what, ref: d.ref });
   }

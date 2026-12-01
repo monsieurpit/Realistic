@@ -78,7 +78,7 @@ test('four weeks of the world on its own (rules), with LIFE: consistent, every c
   try {
     life.state.lastSceneAt = '2026-11-23T05:00:00Z'; life.state.updatedAt = '2026-11-23T05:00:00Z';
     let t = Date.parse('2026-11-23T05:00:00Z'); const end = t + 28 * 864e5; while (t < end) { t += 12 * 3600e3; await life.run(new Date(t), false); }
-    const events = life.world.store.all('event'); assert.ok(events.length >= 5, events.length + ' events in four weeks'); assert.ok(events.length <= 60, 'not every day is eventful');
+    const events = life.world.store.all('event'); assert.ok(events.length >= 5, events.length + ' events in four weeks'); assert.ok(events.length <= 100, 'not every day is eventful'); /* (beta 18: the rules world looks three times a day: more small things, still far from every day being eventful) */
     assert.deepEqual(checkWorld(life.world.store), []);
     for (const e of events.filter((x) => x.props.endsAt && Date.parse(x.props.endsAt) < end - 864e5)) assert.equal(e.props.status, 'over', e.id + ' ended');
     for (const p of life.world.store.all('place')) if (p.props.status === 'closed') assert.ok(events.some((e) => e.props.status === 'active' && e.props.place === p.id), p.id + ' closed for a reason still going on');

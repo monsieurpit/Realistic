@@ -45,7 +45,8 @@ export class Plasticity {
     const f = Math.exp(-h / (DECAY_DAYS * 24)); for (const k of Object.keys(this.s.w)) this.s.w[k] = r4(this.s.w[k] * f);
   }
   /** a repetition of an action in its context (habit learning) */
-  repeat(context: string, action: string, at: Date): void { const k = context + '>' + action; const x = this.s.habit[k] || { w: 0, last: at.toISOString(), n: 0 }; x.w = r4(x.w + HABIT_STEP * (1 - x.w)); x.n++; x.last = at.toISOString(); this.s.habit[k] = x; }
+  /** (beta 19) per DAY, not per repetition: automaticity rises along an asymptotic curve, 95% of its plateau after a median of 66 days of daily repetition (Lally, van Jaarsveld, Potts & Wardle 2010; range 18–254), slower for effortful behaviours (exercise) than simple ones; repeating it twice in a day doesn't count twice, and missing a day barely matters */
+  repeat(context: string, action: string, at: Date, effort = 0.5): void { const k = context + '>' + action; const x = (this.s.habit[k] || { w: 0, last: at.toISOString(), n: 0 }) as { w: number; last: string; n: number; day?: string }; const day = at.toISOString().slice(0, 10); if (x.day !== day) { x.day = day; x.w = r4(x.w + 0.044 * (1.5 - effort) * (1 - x.w)); } x.n++; x.last = at.toISOString(); this.s.habit[k] = x; }
   /** how automatic an action is in this context (0–1), faded by time since he last did it there (half-life ~ a month) */
   habit(context: string, action: string, at: Date): number { const x = this.s.habit[context + '>' + action]; if (!x) return 0; const d = (at.getTime() - Date.parse(x.last)) / 864e5; return r4(x.w * Math.pow(0.5, Math.max(0, d - 2) / 30)); }
   /** a night's sleep (or a nap): replay of today's tagged connections, then downscaling and pruning */

@@ -63,6 +63,8 @@ export class Physiology {
     }
   }
   /** S − A·C − caffeine: what decides sleep onset and natural waking */
+  /** (beta 19) his age, for the chronotype's slow advance after 20 */
+  age = 0;
   pressure(at: Date, S = this.s.S, caffeine = this.s.caffeine): number { return S - C_AMP * circ(at, this.s.phase) - mask(caffeine); }
   /** how sleepy he is right now (0–1): the pressure on a scale, plus grogginess after waking */
   sleepiness(at: Date): number { const inert = this.s.asleep ? this.inertiaIfWoken() : this.inertia(at); return r4(clamp((this.pressure(at) - SLEEPY0) / SLEEPY_SPAN + inert + this.debtLoad())); }
@@ -85,7 +87,7 @@ export class Physiology {
     const hours = (at.getTime() - Date.parse(onset)) / 3600e3; if (hours < 2.5) { this.s.naps = [...(this.s.naps || []), { onset, wake: at.toISOString(), hours: Math.round(hours * 100) / 100 }].slice(-30); return null; } // (a nap: no night, no entrainment)
     const midMs = (Date.parse(onset) + at.getTime()) / 2; const mid = hourOf(new Date(midMs));
     // (entrainment: the alertness peak sits about 15 h after the middle of his sleep; it moves 15% of the way each night)
-    let d = ((mid + 15) % 24) - this.s.phase; if (d > 12) d -= 24; if (d < -12) d += 24; const lightDelay = 0.25 * Math.min(1, (this.s.eveningLight || 0) / 180); this.s.eveningLight = 0; this.s.phase = r4(clamp(this.s.phase + 0.15 * d + lightDelay, 17.5, 22)); // (and the evening's light pushes it later)
+    let d = ((mid + 15) % 24) - this.s.phase; if (d > 12) d -= 24; if (d < -12) d += 24; const lightDelay = 0.25 * Math.min(1, (this.s.eveningLight || 0) / 180); this.s.eveningLight = 0; const agePull = this.age ? 0.03 * ((18.5 - Math.max(0, this.age - 20.5) * 0.1) - this.s.phase) : 0; /* (beta 19: the chronotype is latest around 20, then advances ~6 min a year: Roenneberg et al. 2004; a weak pull toward his age's set point, which his actual sleep can override) */ this.s.phase = r4(clamp(this.s.phase + 0.15 * d + lightDelay + agePull, 17.5, 22)); // (and the evening's light pushes it later)
     const n: Night = { date: local(new Date(Date.parse(onset) - 6 * 3600e3)).date, bed: bed || onset, onset, wake: at.toISOString(), hours: Math.round(hours * 100) / 100, latencyMin: bed ? Math.round((Date.parse(onset) - Date.parse(bed)) / 60000) : 0, sOnset: 0, sWake: this.s.S, alarm, midpoint: Math.round(mid * 100) / 100 };
     n.sOnset = r4(this.s.S / Math.exp(-hours / TAU_FALL));
     this.s.nights = [...this.s.nights, n].slice(-150); return n;
