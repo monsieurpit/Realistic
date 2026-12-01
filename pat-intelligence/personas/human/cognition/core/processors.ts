@@ -114,7 +114,7 @@ export const memory: Processor = {
     if (c.kind === 'memory' || (c.kind === 'thought' && !c.ref && c.provenance !== 'dream') || c.kind === 'activity') return null; // (a dream that stays with him does bring memories back: the people and places in it) // (a thought about something specific — rumination — does bring memories back)
     // (about someone: memories with that person — a shared word like "left" isn't a reason to remember a scar)
     const recent = x.core.recalled || (x.core.recalled = {}); for (const [k, v] of Object.entries(recent)) if (x.now.getTime() - Date.parse(v) > 12 * 3600e3) delete recent[k]; // (beta 5: habituation — what just came back doesn't come back again for a while)
-    const mems = x.memories().filter((m) => m.scope === 'self' && m.status === 'active' && m.kind !== 'dream' && !x.surfaced.has(m.id) && m.id !== c.ref && !recent[m.id]);
+    const mems = x.memories().filter((m) => m.scope === 'self' && m.status === 'active' && m.kind !== 'dream' && !x.surfaced.has(m.id) && m.id !== c.ref && !recent[m.id] && !(m.recordedAt && x.now.getTime() - Date.parse(m.recordedAt) < 2 * 3600e3 && x.now.getTime() >= Date.parse(m.recordedAt))); /* (beta 32: what happened in the last two hours isn't remembered, it's still now: no "remembering" holding her hand while he's holding it) */
     const about = (m: Memory): boolean => !(c.people || []).length || (c.people || []).some((p) => m.people.includes(p));
     if (!mems.length) return null;
     const cur = valenceOf(x.emotions.emotions);

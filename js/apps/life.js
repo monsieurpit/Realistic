@@ -31,6 +31,7 @@
 .lf-goal { margin: 6px 0; font-size: 12px; } .lf-goal .lf-bar { grid-template-columns: 0 1fr 38px; }
 .lf-dec { margin: 6px 0; font-size: 12px; } .lf-dec small { display: block; opacity: .7; }
 .lf-ev { display: flex; gap: 10px; padding: 6px 0; font-size: 13px; border-bottom: 1px solid rgba(127,127,127,.12); }
+.lf-talk.k-her span:last-child { color: #e88aa8; } .lf-talk.k-him span:last-child { color: inherit; } .lf-talk .lf-kind { min-width: 110px; }
 .lf-time, .lf-kind { flex: 0 0 auto; min-width: 64px; opacity: .6; font-size: 11px; text-transform: uppercase; padding-top: 2px; }
 .lf-th { display: block; opacity: .6; font-style: italic; margin-top: 2px; } .lf-ev.k-dream { color: #bf5af2; } .lf-ev.k-talk { color: #0a84ff; } .lf-ev.k-plan { color: #30d158; } .lf-ev.k-incident { font-weight: 600; }
 .lf-scene { margin: 12px 0 2px; font-weight: 700; font-size: 12px; opacity: .8; } .lf-scene.night { color: #5e5ce6; }
@@ -98,6 +99,7 @@
         main.appendChild(h('div', { class: 'lf-grid' },
           card(L('Right now', 'En ce moment'), h('p', { class: 'lf-doing' }, st.doing || '…'), h('p', { class: 'lf-meta' }, (st.placeName || '') + ' · ' + L('since ', 'depuis ') + t(st.since)),
             h('p', { class: 'lf-meta' }, '$' + Number(st.money || 0).toFixed(2) + ' · ' + L('laptop: ', 'portable : ') + (st.laptop === 'felix' ? L('with him', 'avec lui') : L('at home', 'à la maison')))),
+          (d.tonight && d.tonight.lines.length ? card(L('Tonight with ', 'Ce soir avec ') + d.tonight.with, ...d.tonight.lines.slice(-12).map((x) => h('div', { class: 'lf-ev lf-talk ' + (x.by === 'him' ? 'k-him' : 'k-her') }, h('span', { class: 'lf-kind' }, t(x.at) + ' · ' + (x.by === 'him' ? 'Félix' : d.tonight.with)), h('span', {}, (x.says ? '« ' + x.says + ' »' : '') + (x.does ? (x.says ? '  ' : '') + '(' + x.does + ')' : ''))))) : null),
           ((d.stream || []).length ? card(L('What\'s going through his head', 'Ce qui lui passe par la tête'), ...d.stream.filter((x) => Date.parse(x.at) <= Date.now()).slice(-8).map((x) => h('div', { class: 'lf-ev' }, h('span', { class: 'lf-kind' }, t(x.at) + ' · ' + (x.caught ? L('back to it', 'revient') : x.onTask ? L('on task', 'sur sa tâche') : L('wandering', 'dans la lune'))), h('span', {}, tr(x.text)))),
             h('p', { class: 'lf-note' }, L('Every 15 minutes he\'s awake: three minutes of what goes through his head. What comes up is sampled from his state (what he\'s doing, his concerns, his body); his model only puts it into words. Model behaviour, not proof of experience.', 'Aux 15 minutes quand il est réveillé : trois minutes de ce qui lui passe par la tête. Ce qui monte est tiré de son état (ce qu’il fait, ses préoccupations, son corps); son modèle ne fait que le mettre en mots. Un comportement du modèle, pas une preuve d’expérience.'))) : null),
           card(L('Needs', 'Besoins'), bar(L('Energy', 'Énergie'), n.energy, 'n'), bar(L('Hunger (fed)', 'Faim (rassasié)'), n.hunger, 'n'), bar(L('Social', 'Social'), n.social, 'n'), bar(L('Fun', 'Plaisir'), n.fun, 'n')),

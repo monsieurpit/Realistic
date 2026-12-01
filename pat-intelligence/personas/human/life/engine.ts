@@ -1763,7 +1763,7 @@ export class Life {
       const j = parseJson(r.text) as { thoughts?: unknown[] } | null; words = Array.isArray(j && j.thoughts) ? (j!.thoughts as unknown[]).map((x) => { const t = typeof x === 'string' ? x : x && typeof x === 'object' ? String((x as Record<string, unknown>).text ?? (x as Record<string, unknown>).thought ?? (x as Record<string, unknown>).line ?? Object.values(x as Record<string, unknown>).find((v) => typeof v === 'string') ?? '') : ''; return tidy(t.replace(/\*([^*\n]{1,40})\*/g, '$1')).slice(0, 160); }) : []; /* (a thought sent as an object was shown as "[object Object]"; beta 31: an *emphasized* word is his emphasis, kept, not cut as a stage direction) */
     } catch { words = []; }
     const off = items.length - todo.length;
-    items.forEach(({ x, id, data }, n0) => { const n = n0 - off; const w0 = n >= 0 ? words[n] : undefined; const w = w0 && !/\[object /.test(w0) && !(!(x.seed.people || []).length && /\b(he|his|him|himself|Félix|lui)\b/i.test(w0)) && !textProblems(w0, 'talk', '').some((p) => /AI|assistant/i.test(p)) ? w0 : null; /* (his own head is first person: "why is he working on this" with nobody else in it is a slip) */
+    items.forEach(({ x, id, data }, n0) => { const n = n0 - off; const w0 = n >= 0 ? words[n] : undefined; const w = w0 && !/\[object /.test(w0) && !/^\s*\[[^\]]*\]\s*$/.test(w0) && !/^\s*\[(with what|mind wandering|he notices)/i.test(w0) && !(!(x.seed.people || []).length && /\b(he|his|him|himself|Félix|lui)\b/i.test(w0)) && !textProblems(w0, 'talk', '').some((p) => /AI|assistant/i.test(p)) ? w0 : null; /* (his own head is first person: "why is he working on this" with nobody else in it is a slip) */
       if (id !== null && w) this.db.retext(id, w, { ...(data || {}), worded: true, own: true, ...(batch.some((b) => b.ids.includes(id)) ? {} : { late: true }) }); });
     this.s.streamSlot = slot;
   }
@@ -2617,7 +2617,7 @@ export class Life {
   /** (beta 27) his romantic thoughts' content, from his record (social/romantic-mind.ts) */
   private romSeeds(at: Date, p: { id: string; name: string; stage: string; since?: string | null }, together: boolean, outside: boolean, dark: boolean, w: { tempC: number; code: number } | null): RomSeed[] {
     const isChar = (CHARACTER_IDS as string[]).includes(p.id); const t = at.getTime(); const sp = this.s.special;
-    const shared = this.deps.store.view(null).filter((m) => (m.people || []).includes(p.id) && m.kind !== 'dream' && m.importance >= 0.4).slice(-40).map((m) => ({ summary: m.summary, at: m.when.start.length > 10 ? m.when.start : m.when.start + 'T12:00:00Z', importance: m.importance })).filter((m) => t - Date.parse(m.at) > 50 * 60000);
+    const shared = this.deps.store.view(null).filter((m) => (m.people || []).includes(p.id) && m.kind !== 'dream' && m.importance >= 0.4).slice(-40).map((m) => ({ summary: m.summary, at: m.when.start.length > 10 ? m.when.start : m.when.start + 'T12:00:00Z', importance: m.importance })).filter((m) => t - Date.parse(m.at) > 3 * 3600e3);
     const upcoming = [...(sp ? sp.steps.filter((x) => Date.parse(x.from) > t && Date.parse(x.from) - t < 14 * 3600e3).map((x) => x.text) : []), ...this.commitments.open().filter((c) => c.to === 'person:' + p.id && Date.parse(c.date + 'T12:00:00Z') - t < 4 * 864e5).map((c) => c.text)].filter((x, i, a) => a.indexOf(x) === i);
     const C = isChar ? this.npcs.chars.s[p.id as CharacterId] : null; const herLately = C ? C.memories.filter((m) => !/Félix|Felix/.test(m.what) && t - Date.parse(m.at) < 14 * 864e5).slice(-6).map((m) => m.what) : [];
     const herGoals = isChar ? [...(this.lives.s.lives[p.id as CharacterId]?.goals || []).filter((g) => g.status === 'active').map((g) => g.text), ...(CHARACTERS.find((c) => c.id === p.id)?.goals || [])].slice(0, 5) : [];
@@ -2642,34 +2642,45 @@ export class Life {
     const p = this.romance.partner(); if (!p || p.id !== 'noemie') return false; const L = this.love.s; const t = sc.start.getTime();
     if (!L.run) { L.run = { from: sc.start.toISOString(), with: p.id }; L.lines = []; L.awaiting = null; }
     const lines = L.lines || (L.lines = []); const calls = this.s.dateCalls || (this.s.dateCalls = { at: null, ok: null, fails: 0 });
-    const voiced = !!calls.ok && t - Date.parse(calls.ok) < 15 * 60000;
+    const voiced = !!calls.ok && t - Date.parse(calls.ok) < 20 * 60000;
     const C = this.npcs.chars.s.noemie; const em = this.deps.feelings.state.emotions; const tired = this.physio.sleepiness(sc.start); const distracted = ['scroll', 'youtube'].includes(this.s.activity) ? 0.8 : em.anxiety * 0.4 + (this.phone.dead ? 0 : 0.1);
     const momentFor = (by: 'him' | 'her', at: string): Moment | undefined => [...L.moments].reverse().find((m) => m.kind === 'turn' && m.by === by && m.at === at);
-    /* a move left unanswered too long: the other's state answers it */
-    if (L.awaiting && t - Date.parse(L.awaiting.at) > 12 * 60000) { const m0 = momentFor(L.awaiting.by, L.awaiting.at); if (m0 && m0.response === null) { const ok0 = dice('late-answer:' + L.awaiting.at) < (L.awaiting.by === 'her' ? 0.72 + this.love.s.skill * 0.2 : 0.75); m0.response = ok0 ? 'toward' : 'away'; m0.delta = ok0 ? 0.01 : -0.004; p.trust = round(clamp(p.trust + m0.delta * 0.6)); } L.awaiting = null; }
-    if (!useModel || (calls.at && t - Date.parse(calls.at) < 5 * 60000) || calls.fails >= 4) return voiced;
-    const herNext = L.awaiting ? L.awaiting.by === 'him' : (lines[lines.length - 1]?.by ?? 'him') === 'him';
+    if (L.awaiting && t - Date.parse(L.awaiting.at) > 15 * 60000) { const m0 = momentFor(L.awaiting.by, L.awaiting.at); if (m0 && m0.response === null) { const ok0 = dice('late-answer:' + L.awaiting.at) < (L.awaiting.by === 'her' ? 0.72 + this.love.s.skill * 0.2 : 0.75); m0.response = ok0 ? 'toward' : 'away'; m0.delta = ok0 ? 0.01 : -0.004; p.trust = round(clamp(p.trust + m0.delta * 0.6)); } L.awaiting = null; }
+    if (!useModel || (calls.at && t - Date.parse(calls.at) < 6 * 60000)) return voiced; if (calls.fails >= 6) { if (calls.at && t - Date.parse(calls.at) < 30 * 60000) return voiced; calls.fails = 0; } /* (after failures, a pause, then it tries again) */
     const w = this.weatherNow(); const st = this.s.special ? specialStepAt(this.s.special, sc.start) : null;
     const doing = st ? st.text : this.s.activity === 'hang_noemie' && this.s.withHer ? this.s.withHer + ' at ' + (this.s.place === 'home' ? 'his place' : 'her place') : this.s.activity === 'date' ? (this.commitments.s.items.filter((c) => c.id.startsWith('task:date-') && c.date === local(sc.start).date).slice(-1)[0]?.text || 'a date') : (activity(this.s.activity)?.doing || 'together');
     const setting = doing.replace(/^./, (c) => c.toLowerCase()) + '; ' + (place(this.s.place)?.name || this.s.place) + ', ' + clock(sc.start) + (w ? ', ' + Math.round(w.tempC) + '°C' + (w.code >= 71 && w.code <= 77 ? ', snowing' : w.code >= 51 && w.code <= 67 ? ', raining' : '') : '');
-    const model = this.deps.chat(); calls.at = sc.start.toISOString(); const mk = (by: 'him' | 'her', does: string, says: string | undefined, delta: number, response: Moment['response']): Moment => ({ at: sc.start.toISOString(), by, kind: 'turn', text: (by === 'her' ? (/^No[ée]mie\b/.test(does) ? '' : 'Noémie ') : (/^F[ée]lix\b/.test(does) ? '' : 'Félix ')) + does, ...(says ? { says } : {}), response, delta });
-    const push = (m: Moment): void => { L.moments = [...L.moments, m].slice(-80); lines.push({ at: m.at, by: m.by, does: m.text.replace(/^(Noémie|Félix) /, ''), ...(m.says ? { says: m.says } : {}) }); L.lines = lines.slice(-24); this.applyMoment(sc, ev, p, m); };
-    if (herNext) {
-      const his = L.awaiting && L.awaiting.by === 'him' ? { at: L.awaiting.at, by: 'him' as const, does: L.awaiting.does, says: L.awaiting.says } : null;
-      const run = (sig?: AbortSignal): ReturnType<typeof herTurn> => herTurn(model, { s: C, stage: p.stage, setting, lines, his, signal: sig });
-      const r = (this.deps.turns ? await this.deps.turns.asWorld(model, run, this.yieldSignal) : await run(this.yieldSignal)) || { reaction: null, move: null, refused: ['skipped'] };
-      if (!r.reaction && !r.move) { calls.fails++; return voiced; } calls.fails = 0; calls.ok = sc.start.toISOString();
-      if (r.reaction && his) { const m0 = momentFor('him', his.at); const dl = r.reaction.warmth === 'toward' ? 0.02 : r.reaction.warmth === 'neutral' ? 0.004 : -0.004; if (m0) { m0.response = r.reaction.warmth === 'away' ? 'away' : 'toward'; m0.delta = dl; p.trust = round(clamp(p.trust + dl * 0.6)); p.sat.his = round(clamp(p.sat.his + dl)); } const mr = mk('her', r.reaction.does, r.reaction.says, r.reaction.warmth === 'toward' ? 0.01 : 0, null); push(mr); L.awaiting = { by: 'her', at: mr.at, does: r.reaction.does, ...(r.reaction.says ? { says: r.reaction.says } : {}) }; if (r.reaction.warmth === 'toward') this.npcs.chars.event('noemie', sc.start, 'a warm moment with Félix: ' + r.reaction.does.slice(0, 80), { closeness: 0.012, trust: 0.01, valence: 0.6 }); } /* (beta 31: her answer is also something for him to answer; warm exchanges bring them closer) */
-      if (r.move) { const m = mk('her', r.move.does, r.move.says, r.move.kind === 'affection' ? 0.008 : 0, null); if (r.move.kind === 'affection') this.love.s.affection = round(clamp(this.love.s.affection + 0.03)); push(m); L.awaiting = { by: 'her', at: m.at, does: r.move.does, ...(r.move.says ? { says: r.move.says } : {}) }; }
-    } else {
-      const her = L.awaiting && L.awaiting.by === 'her' ? { at: L.awaiting.at, by: 'her' as const, does: L.awaiting.does, says: L.awaiting.says } : null;
-      const pToward = clamp(0.72 + this.love.s.skill * 0.25 - distracted * 0.35 - tired * 0.15); const present: 'toward' | 'away' | 'against' | null = her ? (dice('present:' + her.at) < pToward ? 'toward' : dice('present2:' + her.at) < 0.04 + em.irritation * 0.5 ? 'against' : 'away') : null;
-      const r = await hisTurn(model, { feels: salient(this.deps.feelings.state, 3).map((x) => x.e).join(', ') || 'calm', nerves: em.anxiety, skill: this.love.s.skill, stage: p.stage, setting, lines, her, present, signal: this.yieldSignal });
-      if (!r.response && !r.move) { calls.fails++; return voiced; } calls.fails = 0; calls.ok = sc.start.toISOString();
-      if (her && present) { const m0 = momentFor('her', her.at); const dl = present === 'toward' ? 0.02 : present === 'away' ? -0.006 : -0.02; this.love.s.bids[present]++; if (m0) { m0.response = present; m0.delta = dl; p.trust = round(clamp(p.trust + dl * 0.6)); p.sat.theirs = round(clamp(p.sat.theirs + dl * (present === 'away' ? 1.6 : 1))); } if (r.response) { const mh = mk('him', r.response.does, r.response.says, present === 'toward' ? 0.01 : 0, null); push(mh); L.awaiting = { by: 'him', at: mh.at, does: r.response.does, ...(r.response.says ? { says: r.response.says } : {}) }; } else L.awaiting = null; if (present === 'toward') this.npcs.chars.event('noemie', sc.start, 'Félix really listened: ' + her.does.slice(0, 80), { closeness: 0.01, trust: 0.012, valence: 0.5 }); }
-      if (r.move) { const m = mk('him', r.move.does, r.move.says, 0, null); if (r.move.kind === 'affection') this.love.s.affection = round(clamp(this.love.s.affection + 0.03)); push(m); L.awaiting = { by: 'him', at: m.at, does: r.move.does, ...(r.move.says ? { says: r.move.says } : {}) }; }
+    /* what each of them could bring up: his own life (his record), hers (her own), and what they share (each from their own side) */
+    const mems = this.deps.store.view(null).filter((m) => m.kind !== 'dream' && m.importance >= 0.4 && m.summary.length >= 25 && !/patrick|texted|^\w+day \d\d-\d\d/i.test(m.summary));
+    const hisLife = mems.filter((m) => !(m.people || []).includes('noemie') && t - Date.parse(m.recordedAt || m.when.start) < 5 * 864e5).slice(-4).map((m) => m.summary.slice(0, 110));
+    const hisPlans = this.commitments.open().filter((c) => c.date >= local(sc.start).date && !(c.to || '').includes('noemie')).slice(0, 2).map((c) => c.text);
+    const ours = mems.filter((m) => (m.people || []).includes('noemie') && t - Date.parse(m.recordedAt || m.when.start) > 3 * 3600e3).slice(-3).map((m) => m.summary.slice(0, 110));
+    const herOurs = C.memories.filter((m) => /Félix/.test(m.what) && t - Date.parse(m.at) > 3 * 3600e3).slice(-3).map((m) => m.what.replace(/^spent time with Félix: /, '').slice(0, 100));
+    const model = this.deps.chat(); calls.at = sc.start.toISOString();
+    const push = (m: Moment): void => { L.moments = [...L.moments, m].slice(-80); lines.push({ at: m.at, by: m.by, does: m.text.replace(/^(Noémie|Félix) /, ''), ...(m.says ? { says: m.says } : {}) }); L.lines = lines.slice(-30); this.applyMoment(sc, ev, p, m); };
+    /* (beta 32) a conversation: up to four lines back and forth, each answering the last */
+    let any = false;
+    for (let step = 0; step < 4; step++) {
+      const at = new Date(t + step * 35000).toISOString(); const mk = (by: 'him' | 'her', does: string, says: string | undefined, delta: number): Moment => ({ at, by, kind: 'turn', text: (by === 'her' ? (/^No[ée]mie\b/.test(does) ? '' : 'Noémie ') : (/^F[ée]lix\b/.test(does) ? '' : 'Félix ')) + does, ...(says ? { says } : {}), response: null, delta });
+      const herNext = L.awaiting ? L.awaiting.by === 'him' : (lines[lines.length - 1]?.by ?? 'him') === 'him';
+      if (herNext) {
+        const his = L.awaiting && L.awaiting.by === 'him' ? { at: L.awaiting.at, by: 'him' as const, does: L.awaiting.does, says: L.awaiting.says } : null;
+        const run = (sig?: AbortSignal): ReturnType<typeof herTurn> => herTurn(model, { s: C, stage: p.stage, setting, lines, his, ours: herOurs, signal: sig });
+        const r = (this.deps.turns ? await this.deps.turns.asWorld(model, run, this.yieldSignal) : await run(this.yieldSignal)) || { reaction: null, move: null, refused: ['skipped (someone needed the model)'] };
+        const said = r.reaction || r.move; if (!said) { calls.fails++; log('life: Noémie\'s turn refused: ' + r.refused.join('; ').slice(0, 160)); break; }
+        if (r.reaction && his) { const m0 = momentFor('him', his.at); const dl = r.reaction.warmth === 'toward' ? 0.02 : r.reaction.warmth === 'neutral' ? 0.004 : -0.004; if (m0) { m0.response = r.reaction.warmth === 'away' ? 'away' : 'toward'; m0.delta = dl; p.trust = round(clamp(p.trust + dl * 0.6)); p.sat.his = round(clamp(p.sat.his + dl)); } if (r.reaction.warmth === 'toward') this.npcs.chars.event('noemie', sc.start, 'a warm moment with Félix: ' + (r.reaction.says || r.reaction.does).slice(0, 80), { closeness: 0.012, trust: 0.01, valence: 0.6 }); }
+        const m = mk('her', said.does, said.says, r.reaction?.warmth === 'toward' ? 0.01 : 0); if (r.move?.kind === 'affection' || /\b(hand|main|shoulder|épaule|hug|câlin|kiss|bec|embrass)/i.test(said.does)) this.love.s.affection = round(clamp(this.love.s.affection + 0.03)); push(m); L.awaiting = { by: 'her', at, does: said.does, ...(said.says ? { says: said.says } : {}) };
+      } else {
+        const her = L.awaiting && L.awaiting.by === 'her' ? { at: L.awaiting.at, by: 'her' as const, does: L.awaiting.does, says: L.awaiting.says } : null;
+        const pToward = clamp(0.72 + this.love.s.skill * 0.25 - distracted * 0.35 - tired * 0.15); const present: 'toward' | 'away' | 'against' | null = her ? (dice('present:' + her.at) < pToward ? 'toward' : dice('present2:' + her.at) < 0.04 + em.irritation * 0.5 ? 'against' : 'away') : null;
+        const r = await hisTurn(model, { feels: salient(this.deps.feelings.state, 4).map((x) => x.e).join(', ') || 'calm', nerves: em.anxiety, skill: this.love.s.skill, stage: p.stage, setting, lines, her, present, life: hisLife, plans: hisPlans, ours, signal: this.yieldSignal });
+        const said = r.response || r.move; if (!said) { calls.fails++; log('life: Félix\'s turn refused: ' + r.refused.join('; ').slice(0, 160)); break; }
+        if (her && present) { const m0 = momentFor('her', her.at); const dl = present === 'toward' ? 0.02 : present === 'away' ? -0.006 : -0.02; this.love.s.bids[present]++; if (m0) { m0.response = present; m0.delta = dl; p.trust = round(clamp(p.trust + dl * 0.6)); p.sat.theirs = round(clamp(p.sat.theirs + dl * (present === 'away' ? 1.6 : 1))); } if (present === 'toward') this.npcs.chars.event('noemie', sc.start, 'Félix really listened: ' + (her.says || her.does).slice(0, 80), { closeness: 0.01, trust: 0.012, valence: 0.5 }); }
+        const m = mk('him', said.does, said.says, present === 'toward' ? 0.01 : 0); if (r.move?.kind === 'affection' || /\b(hand|main|shoulder|épaule|hug|câlin|kiss|bec|embrass)/i.test(said.does)) this.love.s.affection = round(clamp(this.love.s.affection + 0.03)); push(m); L.awaiting = { by: 'him', at, does: said.does, ...(said.says ? { says: said.says } : {}) };
+      }
+      calls.fails = 0; calls.ok = sc.start.toISOString(); any = true;
     }
-    return true;
+    return any || voiced;
   }
   /** (beta 30) when they've parted: the evening as he'll remember it (its best moment and its end: the peak-end rule,
    *  Kahneman et al. 1993; Fredrickson & Kahneman 1993), and her text once she's home (the World Persona's words) */
@@ -2839,7 +2850,7 @@ export class Life {
       return { ...base, memories: mems };
     }
     if (['map', 'world', 'people', 'timelines', 'mind', 'health', 'computer', 'creator', 'adult', 'others', 'plans', 'cognition'].includes(view)) return { ...base, ...lifeView(this, view, day) }; // (Félix plan 7: read-only views of the world and of him)
-    return { ...base, recent: (this.db.recentEvents(60) as LifeEvent[]).filter((e) => e.kind !== 'stream' || (!!e.data && (e.data.worded !== false || !!e.data.caught))).slice(0, 12), /* (beta 31: a raw note is never shown as a thought, here either) */ decisions: this.db.actions(6) };
+    return { ...base, recent: (this.db.recentEvents(60) as LifeEvent[]).filter((e) => e.kind !== 'stream' || (!!e.data && (e.data.worded !== false || !!e.data.caught))).slice(0, 12), /* (beta 31: a raw note is never shown as a thought, here either) */ decisions: this.db.actions(6), tonight: ((): { with: string; lines: Array<{ at: string; by: string; does: string; says?: string }> } | null => { const ls = (this.love.s.lines || []).filter((l) => now.getTime() - Date.parse(l.at) < 14 * 3600e3 && Date.parse(l.at) <= now.getTime()); return ls.length ? { with: 'Noémie', lines: ls.slice(-30) } : null; })() }; /* (beta 32: their conversation, as it happened) */
   }
   close(): void { this.db.close(); this.world.close(); this.computer.close(); }
 }
