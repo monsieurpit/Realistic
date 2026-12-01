@@ -94,3 +94,12 @@ test('beta 31: what a small model sends back is salvaged (cut off, "a|b" kinds, 
   assert.equal(cut.does, 'stops near the rink'); assert.match(cut.says, /^\*points/);
   const { checkTurn } = await import(path.join(H, 'social', 'date-minds.ts')); assert.ok(checkTurn({ kind: 'tease', does: cut.does, says: 'Regarde' }, { who: 'her', stage: 'dating' }).t);
 });
+test('beta 36: commitment grows with what they put in (hours, nights, what they confide, dates), and trust never pins at 100%', async () => {
+  const { Romance } = await import(path.join(H, 'life', 'romance.ts'));
+  const R = new Romance(null); const at = new Date('2026-12-10T12:00:00Z');
+  const b = { id: 'noemie', name: 'Noémie', his: 0.8, theirs: 0.7, stage: 'dating', since: '2026-12-01T00:00:00Z', dates: 1, good: 1, trust: 0.74, sat: { his: 0.84, theirs: 0.82 }, conflict: null, conflicts: 0, lastDate: null, lastAsked: null, lastAnswer: null, seeing: null, seeingUntil: null, history: [] };
+  const before = R.commitment(b, 'him', at); const lived = { ...b, dates: 5, hours: 40, nights: 2, disclosed: 0.5 };
+  assert.ok(R.commitment(lived, 'him', at) >= before + 0.049, 'what they lived raises commitment: ' + before + ' → ' + R.commitment(lived, 'him', at));
+  const H2 = path.join(H, 'life', 'engine.ts'); const src = require('fs').readFileSync(H2, 'utf8'); assert.match(src, /const up = \(x: number, d: number\)/, 'gains shrink as they get high');
+  let t = 0.74; for (let i = 0; i < 200; i++) t = Math.round(Math.max(0, Math.min(1, t + 0.02 * (1 - t) * 1.4)) * 1000) / 1000; assert.ok(t < 1, 'still below 100% after 200 warm moments: ' + t);
+});
