@@ -13,7 +13,10 @@ test('Orb Runner: the shop, worlds, power-ups, and it all stays', { skip: skipNo
   const ev = (f, a) => page.evaluate(f, a);
   await ev(() => { window.O = () => PatOS.wm.windowsOf('orbrunner')[0]._orb; });
   await ev(() => PatOS.launch('orbrunner')); await page.waitForSelector('.or-over.menu h1', { timeout: 20000 });
-  assert.equal(await page.locator('[data-or-admin]').count(), 0, 'the admin panel is hidden from regular accounts');
+  const adminMenuItem = () => page.locator('#menu-layer .menu-item').filter({ hasText: 'Admin Panel' });
+  assert.equal(await adminMenuItem().count(), 0, 'the admin panel is hidden from regular accounts');
+  await page.locator('.or-over.menu').click({ button: 'right', position: { x: 120, y: 120 } });
+  assert.equal(await adminMenuItem().count(), 0, 'regular accounts cannot open the admin menu');
   if (!(await ev(() => PatOS.has3D))) { await page.close(); return; } // (no WebGL here)
   assert.match(await page.innerText('.or-over'), /ORB RUNNER[\s\S]*Best\s*0[\s\S]*0[\s\S]*World\s*1[\s\S]*Play[\s\S]*Balls/);
 
@@ -52,11 +55,25 @@ test('Orb Runner: the shop, worlds, power-ups, and it all stays', { skip: skipNo
   // power-ups show in the HUD
   await ev(() => { O().power('magnet'); O().power('shield'); O().power('double'); }); await page.waitForTimeout(200);
   assert.match(await page.innerText('.or-pows'), /Shield[\s\S]*Magnet[\s\S]*Double|Shield[\s\S]*Double[\s\S]*Magnet/);
+  const streak = await ev(() => {
+    delete O().S.power.double;
+    const t = performance.now();
+    return [O().collectGem(t), O().collectGem(t + 500), O().collectGem(t + 800), O().collectGem(t + 900), O().collectGem(t + 1000)];
+  });
+  assert.deepEqual(streak.map((x) => [x.chain, x.multiplier, x.points]), [[1, 1, 50], [2, 1, 50], [3, 2, 100], [4, 2, 100], [5, 2, 100]]);
+  await page.waitForFunction(() => document.querySelector('.or-streak').textContent.includes('Gem streak ×2'));
+  const expiredStreak = await ev(() => O().collectGem(performance.now() + 4000));
+  assert.deepEqual([expiredStreak.chain, expiredStreak.multiplier, expiredStreak.points], [1, 1, 50]);
   // double counts twice
   const a = await ev(() => O().S.pts); await page.waitForTimeout(600); const b2 = await ev(() => O().S.pts);
   assert.ok(b2 > a, 'the run goes on');
   // pause
   await ev(() => O().pause()); assert.match(await page.innerText('.or-over'), /Paused[\s\S]*Resume/);
+  assert.equal(await ev(() => {
+    O().reset(); O().gem(0, 1, -20); const first = O().objs().at(-1).m;
+    O().reset(); O().gem(0, 1, -20);
+    return O().objs().at(-1).m === first;
+  }), true, 'collected objects are reused from the pool');
   assert.deepEqual(errors, []);
 
   // it stays: the ball you use and what you own, after closing and opening again
@@ -81,8 +98,11 @@ test('Orb Runner: the shop, worlds, power-ups, and it all stays', { skip: skipNo
     });
     PatOS.emit('account');
   });
-  await page.waitForSelector('[data-or-admin]');
-  await page.click('[data-or-admin]');
+  await page.waitForSelector('.or-over.menu h1');
+  assert.equal(await adminMenuItem().count(), 0, 'the admin option is hidden until the main menu is right-clicked');
+  await page.locator('.or-over.menu').click({ button: 'right', position: { x: 120, y: 120 } });
+  await page.waitForFunction(() => [...document.querySelectorAll('#menu-layer .menu-item')].some((item) => item.textContent.includes('Admin Panel')));
+  await adminMenuItem().click();
   await page.locator('.or-admin-score').fill('0');
   await page.click('[data-or-admin-score-save]');
   await page.waitForFunction(() => window.__globalScore === 0);

@@ -597,6 +597,7 @@ window.PatOS.frStrings = {
     'New Best': 'Nouveau record',
     'Game Over': 'Partie terminée',
     'Gems': 'Gemmes',
+    'Gem streak': 'Série de gemmes',
     'Admin Panel': 'Panneau d’administration',
     'Top score': 'Meilleur score',
     'Set Top Score': 'Définir le meilleur score',

@@ -407,6 +407,8 @@ kbd { font-family: var(--mono); font-size: 11.5px; padding: 3px 8px; border-radi
 .or-prog { display: flex; align-items: center; gap: 8px; font: 600 11px var(--font); letter-spacing: .6px; text-transform: uppercase; color: rgba(255,255,255,.75); }
 .or-bar { width: 120px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.18); overflow: hidden; } .or-bar i { display: block; height: 100%; width: 0; background: #fff; border-radius: 2px; transition: width .3s; }
 .or-pows { display: flex; gap: 6px; }
+.or-streak { align-self: flex-start; padding: 3px 9px; border-radius: 8px; color: #fff3b0; background: rgba(255,79,176,.2); box-shadow: inset 0 0 0 1px rgba(255,211,77,.38); font: 800 11px var(--font); opacity: 0; transform: translateY(-3px); transition: opacity .16s, transform .16s; }
+.or-streak.on { opacity: 1; transform: none; }
 .or-pow { position: relative; overflow: hidden; padding: 3px 9px; border-radius: 8px; font: 700 11px var(--font); background: rgba(0,0,0,.35); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
 .or-pow::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: var(--left, 100%); background: currentColor; }
 .or-pow.magnet { color: #ff7088; } .or-pow.double { color: #ffd34d; } .or-pow.shield { color: #6fdcff; }
