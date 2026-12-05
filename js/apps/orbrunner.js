@@ -256,6 +256,7 @@
       const owned = () => { const l = store.get('orbOwned', ['neon']) || ['neon']; return l.includes('neon') ? l : ['neon'].concat(l); };
       const wallet = () => Math.max(0, +store.get('orbWallet', 0) || 0);
       const addGems = (n) => store.set('orbWallet', wallet() + n);
+      const isSystem = () => !!(PatOS.account && PatOS.account.isSystem && PatOS.account.isSystem());
       makeBall(ballOf(store.get('orbBall', 'neon')));
 
       let objs = [], parts = [];
@@ -336,12 +337,16 @@
       const gemSym = () => h('span', { class: 'or-gem', html: PatOS.sym('gem') });
       const chip = (...k) => h('span', { class: 'or-chip' }, ...k);
       function showOverlay(kind) {
-        overlay.classList.remove('hidden', 'shop'); overlay.classList.toggle('menu', kind === 'menu'); overlay.innerHTML = '';
+        overlay.classList.remove('hidden', 'shop', 'admin'); overlay.classList.toggle('menu', kind === 'menu'); overlay.innerHTML = '';
         if (kind === 'menu') {
+          const actions = [h('button', { class: 'or-btn', translate: 'no', onclick: start }, G('Play', 'Jouer')), h('button', { class: 'or-btn ghost', onclick: shop }, T('Balls'))];
+          if (isSystem()) actions.push(h('button', { class: 'or-btn ghost', 'data-or-admin': '', onclick: () => showOverlay('admin') }, T('Admin Panel')));
           overlay.append(h('h1', {}, 'ORB RUNNER'),
             h('div', { class: 'or-chips' }, chip(T('Best') + ' ', h('b', {}, String(S.best))), chip(gemSym(), h('b', {}, String(wallet()))), chip(T('World') + ' ', h('b', {}, String(+store.get('orbWorldMax', 1) || 1)))),
-            h('div', { class: 'or-btns' }, h('button', { class: 'or-btn', translate: 'no', onclick: start }, G('Play', 'Jouer')), h('button', { class: 'or-btn ghost', onclick: shop }, T('Balls'))),
+            h('div', { class: 'or-btns' }, ...actions),
             h('small', { class: 'or-keys' }, T('← → to switch lanes · Space to jump')));
+        } else if (kind === 'admin') {
+          adminPanel();
         } else {
           const w = worldOf(S.world);
           overlay.append(h('h1', { class: 'sm' }, S.newBest ? T('New Best') : T('Game Over')),
@@ -349,10 +354,68 @@
             h('div', { class: 'or-btns' }, h('button', { class: 'or-btn', onclick: start }, T('Play Again')), h('button', { class: 'or-btn ghost', onclick: shop }, T('Balls'))),
             h('small', { class: 'or-keys' }, S.newBest ? '' : T('Best') + ' ' + S.best));
         }
-        setTimeout(() => { const b = overlay.querySelector('.or-btn'); if (b) b.focus(); }, 30);
+        setTimeout(() => { const b = overlay.querySelector(kind === 'admin' ? '.or-admin-input' : '.or-btn'); if (b) b.focus(); }, 30);
+      }
+      function adminPanel() {
+        if (!isSystem()) { S.state = 'menu'; return showOverlay('menu'); }
+        S.state = 'admin'; holder.visible = true; overlay.classList.add('shop', 'admin');
+        const scoreInput = h('input', { class: 'field or-admin-input or-admin-score', type: 'number', min: 0, max: 100000000, step: 1, value: S.best, 'aria-label': T('Top score') });
+        const gemInput = h('input', { class: 'field or-admin-input or-admin-gems', type: 'number', min: 0, step: 1, value: wallet(), 'aria-label': T('Gem Number') });
+        const scoreStatus = h('p', { class: 'or-admin-status', role: 'status' }, T('Checking global best…'));
+        const gemStatus = h('p', { class: 'or-admin-status', role: 'status' });
+        const scoreSave = h('button', { class: 'or-btn', 'data-or-admin-score-save': '' }, T('Set Top Score'));
+        const gemSave = h('button', { class: 'or-btn', 'data-or-admin-gems-save': '' }, T('Set Gem Number'));
+        const account = PatOS.account, currentUser = () => account && account.info && account.info();
+        let scoreTouched = false, scoreEdited = false;
+        scoreInput.addEventListener('input', () => { scoreEdited = true; });
+        const readGlobal = async () => {
+          if (!isSystem()) throw new Error(T('Sign in as the PatOS system account.'));
+          const me = currentUser(); if (!me) throw new Error(T('Sign in as the PatOS system account.'));
+          const cloud = await account.cloud(); const rows = await cloud.scoreOf('orbrunner', [me.uid]);
+          const record = rows.find((row) => row.uid === me.uid);
+          return { score: record ? record.score : 0, exists: !!record };
+        };
+        const showError = (el, err) => { el.textContent = T('Save failed:') + ' ' + String(err.message || err); };
+        scoreSave.onclick = async () => {
+          scoreTouched = true;
+          const score = scoreInput.valueAsNumber;
+          if (!Number.isSafeInteger(score) || score < 0 || score > 100000000) { scoreStatus.textContent = T('Enter a whole number from 0 to 100,000,000.'); return; }
+          scoreSave.disabled = true; scoreStatus.textContent = T('Saving…');
+          try {
+            const me = currentUser(); if (!me || !isSystem()) throw new Error(T('Sign in as the PatOS system account.'));
+            const cloud = await account.cloud(); let globalBest = await readGlobal();
+            if (score < globalBest.score) throw new Error(T('The global leaderboard score can only go up.') + ' ' + T('Current global best:') + ' ' + globalBest.score + '.');
+            if (score > globalBest.score || !globalBest.exists) {
+              const saved = await cloud.scorePut('orbrunner', { uid: me.uid, username: me.username }, score);
+              if (!saved) {
+                globalBest = await readGlobal();
+                if (score < globalBest.score) throw new Error(T('The global leaderboard score can only go up.') + ' ' + T('Current global best:') + ' ' + globalBest.score + '.');
+              }
+            }
+            store.set('orbBest', score); S.best = score;
+            scoreStatus.textContent = T('Top score saved globally.');
+          } catch (e) { showError(scoreStatus, e); }
+          finally { scoreSave.disabled = false; }
+        };
+        gemSave.onclick = () => {
+          const gems = gemInput.valueAsNumber;
+          if (!isSystem()) { showError(gemStatus, new Error(T('Sign in as the PatOS system account.'))); return; }
+          if (!Number.isSafeInteger(gems) || gems < 0) { gemStatus.textContent = T('Enter a whole number of gems (0 or more).'); return; }
+          store.set('orbWallet', gems);
+          gemStatus.textContent = T('Gem number saved to your PatOS account.');
+        };
+        overlay.append(
+          h('div', { class: 'or-shop-top' }, h('button', { class: 'or-back', 'aria-label': T('Back'), onclick: () => { S.state = 'menu'; showOverlay('menu'); } }, '‹'), h('h2', {}, T('Admin Panel')), PatOS.systemBadge(16)),
+          h('section', { class: 'or-admin-group' }, h('label', {}, T('Top score'), scoreInput), h('small', {}, T('The global leaderboard score can only go up.')), scoreStatus, scoreSave),
+          h('section', { class: 'or-admin-group' }, h('label', {}, T('Gem Number'), gemInput), h('small', {}, T('Your wallet follows your PatOS account across devices.')), gemStatus, gemSave)
+        );
+        readGlobal().then((best) => {
+          if (!scoreTouched && !scoreEdited && scoreInput.isConnected) scoreInput.value = String(Math.max(scoreInput.valueAsNumber || 0, best.score));
+          if (!scoreTouched && scoreStatus.isConnected) scoreStatus.textContent = T('Global best') + ': ' + best.score;
+        }).catch((e) => { if (!scoreTouched && scoreStatus.isConnected) scoreStatus.textContent = T('Could not read the global score.') + ' ' + String(e.message || e); });
       }
       function shop() {
-        S.state = 'shop'; holder.visible = true; overlay.classList.remove('hidden', 'menu'); overlay.classList.add('shop'); overlay.innerHTML = '';
+        S.state = 'shop'; holder.visible = true; overlay.classList.remove('hidden', 'menu', 'admin'); overlay.classList.add('shop'); overlay.innerHTML = '';
         const purse = h('b', {}, String(wallet())); const list = h('div', { class: 'or-shelf' });
         overlay.append(h('div', { class: 'or-shop-top' }, h('button', { class: 'or-back', 'aria-label': T('Back'), onclick: () => { S.state = 'menu'; showOverlay('menu'); } }, '‹'), h('h2', {}, T('Balls')), h('span', { class: 'or-chip' }, gemSym(), purse)), list);
         const draw = () => {
@@ -383,14 +446,14 @@
       stage.tabIndex = 0;
       stage.addEventListener('keydown', (e) => {
         const k = e.key.toLowerCase();
-        if (S.state === 'shop') { if (k === 'escape') { S.state = 'menu'; showOverlay('menu'); } return; }
+        if (S.state === 'shop' || S.state === 'admin') { if (k === 'escape') { S.state = 'menu'; showOverlay('menu'); } return; }
         if (k === 'arrowleft' || k === 'a') { e.preventDefault(); moveLane(-1); }
         else if (k === 'arrowright' || k === 'd') { e.preventDefault(); moveLane(1); }
         else if (k === ' ' || k === 'arrowup' || k === 'w') { if (e.target.closest('button') && S.state !== 'play') return; e.preventDefault(); if (S.state === 'play') jump(); else if (S.state !== 'pause') start(); }
         else if (k === 'p' || k === 'escape') pause();
       });
       let tx0 = null; // touch and swipe
-      stage.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; tx0 = { x: e.clientX, y: e.clientY }; stage.focus(); });
+      stage.addEventListener('pointerdown', (e) => { if (e.target.closest('button, input, select, textarea')) return; tx0 = { x: e.clientX, y: e.clientY }; stage.focus(); });
       stage.addEventListener('pointerup', (e) => { if (!tx0 || S.state !== 'play') { tx0 = null; return; } const dx = e.clientX - tx0.x, dy = e.clientY - tx0.y; if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) moveLane(dx > 0 ? 1 : -1); else if (dy < -30) jump(); else { const r = stage.getBoundingClientRect(); moveLane(e.clientX < r.left + r.width / 2 ? -1 : 1); } tx0 = null; });
       win.on('blur', pause);
 
@@ -420,7 +483,7 @@
         if (win.minimized || document.hidden) return;
         const dt = Math.min(0.05, clock.getDelta()); t += dt; frame++;
         const playing = S.state === 'play';
-        const v = playing ? S.speed : S.state === 'menu' || S.state === 'shop' ? 8 : 0;
+        const v = playing ? S.speed : S.state === 'menu' || S.state === 'shop' || S.state === 'admin' ? 8 : 0;
         grid.position.z = (grid.position.z + v * dt) % 2.5;
         if (shift) { // the road becoming the next world
           shift.p = Math.min(1, shift.p + dt / 2.5); const k = shift.p * shift.p * (3 - 2 * shift.p);
@@ -436,7 +499,7 @@
           Object.keys(S.power).forEach((k) => { S.power[k] -= dt; if (S.power[k] <= 0) delete S.power[k]; }); if (S.safe > 0) S.safe -= dt;
           S.spawnZ += v * dt;
           while (S.spawnZ > -110) { spawnRow(S.spawnZ - 100); S.spawnZ -= Math.max(9, 18 - S.dist / 400); }
-        } else if (S.state === 'menu' || S.state === 'shop') { if (S.state === 'shop') { const sw = stage.clientWidth, pw = overlay.offsetWidth || 0, halfW = 6 * Math.tan(cam.fov * Math.PI / 360) * cam.aspect; holder.position.set(sw < 640 ? 0 : (-1 + (sw - pw) / sw) * halfW, 1.55 + Math.sin(t * 2) * 0.1, 2); } else holder.position.set(Math.sin(t) * 2, 0.9 + Math.abs(Math.sin(t * 3)) * 0.6, 0); if (orb) { orb.rotation.x -= dt * (S.state === 'shop' ? 1 : 6); orb.rotation.y += dt * (S.state === 'shop' ? 0.8 : 0); } }
+        } else if (S.state === 'menu' || S.state === 'shop' || S.state === 'admin') { if (S.state === 'shop' || S.state === 'admin') { const sw = stage.clientWidth, pw = overlay.offsetWidth || 0, halfW = 6 * Math.tan(cam.fov * Math.PI / 360) * cam.aspect; holder.position.set(sw < 640 ? 0 : (-1 + (sw - pw) / sw) * halfW, 1.55 + Math.sin(t * 2) * 0.1, 2); } else holder.position.set(Math.sin(t) * 2, 0.9 + Math.abs(Math.sin(t * 3)) * 0.6, 0); if (orb) { orb.rotation.x -= dt * (S.state === 'shop' || S.state === 'admin' ? 1 : 6); orb.rotation.y += dt * (S.state === 'shop' || S.state === 'admin' ? 0.8 : 0); } }
         sats.forEach((m, i) => { const a = t * 2.2 + (i / sats.length) * Math.PI * 2; m.position.set(Math.cos(a) * 1.15, Math.sin(a * 1.3) * 0.25, Math.sin(a) * 1.15); m.rotation.y += dt * 3; });
         if (prismGeo && frame % 3 === 0) { const c = prismGeo.attributes.color; for (let f = 0; f < c.count / 3; f++) { tmp.setHSL((f / 20 + t * 0.08) % 1, 0.95, 0.6); for (let k = 0; k < 3; k++) c.setXYZ(f * 3 + k, tmp.r, tmp.g, tmp.b); } c.needsUpdate = true; }
         if (S.shield) shieldMesh.material.opacity = 0.18 + Math.sin(t * 6) * 0.06;
@@ -473,7 +536,7 @@
         decoG.attributes.position.needsUpdate = true; decoM.size = decoKind === 'warp' ? 0.5 : decoKind === 'fireflies' ? 0.45 : 0.3;
         // trail
         for (let i = TR - 1; i > 0; i--) { trP[i * 3] = trP[(i - 1) * 3] + (Math.random() - 0.5) * 0.05; trP[i * 3 + 1] = trP[(i - 1) * 3 + 1]; trP[i * 3 + 2] = trP[(i - 1) * 3 + 2] + v * dt; }
-        trP[0] = holder.position.x; trP[1] = holder.position.y; trP[2] = holder.position.z + 0.6; trailG.attributes.position.needsUpdate = true; trail.visible = holder.visible && S.state !== 'shop';
+        trP[0] = holder.position.x; trP[1] = holder.position.y; trP[2] = holder.position.z + 0.6; trailG.attributes.position.needsUpdate = true; trail.visible = holder.visible && S.state !== 'shop' && S.state !== 'admin';
         // camera
         S.shake *= 0.9;
         cam.position.set(S.x * 0.5 + (Math.random() - 0.5) * S.shake, 4 + (Math.random() - 0.5) * S.shake, 8);
@@ -484,7 +547,12 @@
       };
       resize(); showOverlay('menu'); loop();
       setTimeout(() => stage.focus(), 100);
-      win.on('closed', () => { cancelAnimationFrame(raf); disposeOrb(); renderer.dispose(); });
+      const onAccount = () => {
+        if (S.state === 'admin' && !isSystem()) { S.state = 'menu'; showOverlay('menu'); }
+        else if (S.state === 'menu') showOverlay('menu');
+      };
+      PatOS.on('account', onAccount);
+      win.on('closed', () => { PatOS.off('account', onAccount); cancelAnimationFrame(raf); disposeOrb(); renderer.dispose(); });
       // (for tests)
       win._orb = { S, objs: () => objs, worlds: WORLDS, balls: BALLS, start, shop, buy, equip, wallet, owned, pause, world: () => S.world, ball: () => ballDef.id, setScore: (n) => { S.pts = n; S.dist = Math.max(S.dist, n / 4); }, power: takePower, drawBall };
     }

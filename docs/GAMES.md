@@ -35,6 +35,8 @@ Every game calls `PatOS.gc.report(game, { score, win, level, tile, world, gems, 
   add rolling balls and gem arcs.
 - **The Ball Shop:** gems are money, and there are 11 balls.
 - **Power-ups:** Magnet, Shield and Double.
+- **PatOS system account:** an Admin Panel in the main menu can set the wallet and the top score. The wallet follows the
+  account through Sync; the global leaderboard still enforces scores that only go up.
 
 ## Tests
 

@@ -13,6 +13,7 @@ test('Orb Runner: the shop, worlds, power-ups, and it all stays', { skip: skipNo
   const ev = (f, a) => page.evaluate(f, a);
   await ev(() => { window.O = () => PatOS.wm.windowsOf('orbrunner')[0]._orb; });
   await ev(() => PatOS.launch('orbrunner')); await page.waitForSelector('.or-over.menu h1', { timeout: 20000 });
+  assert.equal(await page.locator('[data-or-admin]').count(), 0, 'the admin panel is hidden from regular accounts');
   if (!(await ev(() => PatOS.has3D))) { await page.close(); return; } // (no WebGL here)
   assert.match(await page.innerText('.or-over'), /ORB RUNNER[\s\S]*Best\s*0[\s\S]*0[\s\S]*World\s*1[\s\S]*Play[\s\S]*Balls/);
 
@@ -67,5 +68,34 @@ test('Orb Runner: the shop, worlds, power-ups, and it all stays', { skip: skipNo
   assert.match(await page.innerText('.or-ball[data-ball="royal"]'), /Or royal/);
   await page.keyboard.press('Escape'); await page.waitForSelector('.or-over.menu');
   assert.match(await page.innerText('.or-over'), /Jouer[\s\S]*Boules/);
+
+  await ev(() => PatOS.setLanguage('en'));
+  await ev(() => {
+    window.__globalScore = null; window.__postedScore = null;
+    PatOS.account.signedIn = () => true;
+    PatOS.account.info = () => ({ uid: 'system-test', username: 'patos' });
+    PatOS.account.isSystem = () => true;
+    PatOS.account.cloud = async () => ({
+      scoreOf: async () => window.__globalScore === null ? [] : [{ uid: 'system-test', score: window.__globalScore }],
+      scorePut: async (board, me, score) => { window.__postedScore = { board, me, score }; window.__globalScore = score; return true; }
+    });
+    PatOS.emit('account');
+  });
+  await page.waitForSelector('[data-or-admin]');
+  await page.click('[data-or-admin]');
+  await page.locator('.or-admin-score').fill('0');
+  await page.click('[data-or-admin-score-save]');
+  await page.waitForFunction(() => window.__globalScore === 0);
+  await page.locator('.or-admin-score').fill('4321');
+  await page.click('[data-or-admin-score-save]');
+  await page.waitForFunction(() => PatOS.store.get('orbBest') === 4321);
+  assert.deepEqual(await ev(() => [window.__globalScore, window.__postedScore]), [4321, { board: 'orbrunner', me: { uid: 'system-test', username: 'patos' }, score: 4321 }]);
+  await page.locator('.or-admin-score').fill('123');
+  await page.click('[data-or-admin-score-save]');
+  await page.waitForFunction(() => document.querySelector('.or-admin-status').textContent.includes('Save failed'));
+  assert.equal(await ev(() => PatOS.store.get('orbBest')), 4321, 'a score below the global best is not applied');
+  await page.locator('.or-admin-gems').fill('987');
+  await page.click('[data-or-admin-gems-save]');
+  assert.equal(await ev(() => PatOS.store.get('orbWallet')), 987);
   assert.deepEqual(errors, []); await page.close();
 });
