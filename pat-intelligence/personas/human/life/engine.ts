@@ -889,6 +889,7 @@ export class Life {
     for (let d = 0; d <= 7 && show && show.when; d++) { const dt = local(new Date(sc.start.getTime() + d * 864e5)).date; if (show.when(0, 20 * 60, dt)) { showDate = dt; break; } }
     const short = this.body.s.days.slice(-3).filter((x) => x.sleep !== null && x.sleep < 6.5).length;
     for (const c of this.minds.day(L.date, sc.start, { expect: Object.fromEntries(CHARACTER_IDS.map((id) => [id, this.lives.s.lives[id].expectYes])) as Record<CharacterId, number>, chars: this.npcs.chars.s, felixShortNights: short, showDate, felixRoomMess: this.moved() ? 0 : this.house.s.mess })) transition({ at: sc.start.toISOString(), subsystem: 'npc', entity: 'person:' + c.id, change: 'intent-' + c.change, cause: c.intent.about });
+    this.shareKnowledge(sc.start); /* (beta 37) */
     for (const x of this.lives.day(local(sc.start).date, sc.start, this.npcs.chars.s, (id, at) => this.npcs.chars.where(id, at))) { // (beta 12, §78: their own lives: goals, changes, interests, plans with each other, what passes between them)
       transition({ at: sc.start.toISOString(), subsystem: 'npc', entity: 'person:' + x.id, change: 'life-' + x.kind, cause: x.text.slice(0, 120) });
       if (x.kind === 'plan' && x.with) { const r = applyEvent(this.world, { kind: 'social', what: x.text, people: x.with, startsAt: sc.start.toISOString(), cause: 'their own plans, without him', visibility: 'private', effect: { mood: 0.05 } }, sc.start, 'world:characters'); if (r.ok) for (const id of x.with) this.npcs.chars.happen(id, sc.start, x.text, { mood: 0.05 }, r.id!); }
@@ -1122,6 +1123,19 @@ export class Life {
       if (e && e.type === 'place' && e.props.status === 'closed' && !e.props.sign) this.questions.ask({ id: 'q-' + id, text: 'What\'s going on at ' + e.name.replace(/ \(.*\)$/, '') + '?', topic: 'day', about: { kind: 'world', ref: 'world:' + st.entity + ':' + o.at.toISOString().slice(0, 10), entity: st.entity }, stakes: ['place:gaby', 'place:shop', 'place:dawson', 'place:dep'].includes(st.entity) ? 0.5 : 0.3, uncertainty: 0.8, createdAt: o.at.toISOString() });
     }
   }
+  /** (beta 37) what people know travels between them, the way it does: friends and family pass on what they saw or
+   *  heard when they talk (likelier the closer they are), and what's public across the city (the metro, the weather,
+   *  festivals, big venues, city events) reaches everyone in Montréal through the news and their phones, whatever their
+   *  neighbourhood. Each knows it as told or heard, with who from: never more than someone could plausibly have heard */
+  private shareKnowledge(at: Date): void {
+    const C = this.npcs.chars; const date = local(at).date; if (this.s.lived['share:' + date]) return; this.s.lived['share:' + date] = at.toISOString(); const rel = this.lives.s.rel as Record<string, number>; const d = (k: string): number => dice('share:' + k + ':' + date);
+    for (const [pair, close] of Object.entries(rel)) { const [a, b] = pair.split('|') as [CharacterId, CharacterId]; if (!C.s[a] || !C.s[b]) continue;
+      for (const [from, to] of [[a, b], [b, a]] as Array<[CharacterId, CharacterId]>) { if (d(from + '>' + to) > 0.25 + close * 0.6) continue; /* (did they talk today: closer, more often) */
+        const fresh = Object.entries(C.s[from].knows).filter(([k, v]) => v.how !== 'grew-up' && at.getTime() - Date.parse(v.since) < 5 * 864e5 && at.getTime() > Date.parse(v.since) && !C.s[to].knows[k]) /* (only what they knew before today: one step a day, not a chain in one moment) */.sort((x, y) => (x[1].since < y[1].since ? 1 : -1)).slice(0, 1 + Math.floor(d('n' + from + to) * 3));
+        for (const [k, v] of fresh) C.learn(to, k, { since: at.toISOString(), how: 'told', by: 'person:' + from, ref: v.ref, state: v.state }); } }
+    const pub = this.world.store.all('event').filter((e) => e.props.status === 'active' && at.getTime() - Date.parse(e.updatedAt) < 3 * 864e5 && (['disruption', 'festival', 'civic', 'strike', 'weather'].includes(String(e.props.kind)) || /^(place:(old_port|parc_jean_drapeau|bell_centre|forum)|line:|station:)/.test(String(e.props.place || ''))));
+    for (const e of pub) for (const id of CHARACTER_IDS) if (!C.s[id].knows[e.id] && d('news:' + id + e.id) < 0.7) C.learn(id, e.id, { since: at.toISOString(), how: 'heard', ref: e.id, state: { what: e.name } });
+  }
   /** (5.2) the other people perceive the world too, from where THEY are (the same rule): what each knows is theirs */
   private charactersPerceive(rows: HistoryRow[], at: Date): void {
     const env = this.world.conditions(); const C = this.npcs.chars;
@@ -1144,7 +1158,8 @@ export class Life {
    *  don't know or have wrong, from his own model of them (social/tom.ts), never from what they really know. A picture
    *  of theirs he thinks is out of date comes to mind first */
   private tellAbout(ids: CharacterId[], at: Date): void {
-    const xs = this.db.experiences({ fromIso: new Date(at.getTime() - 2 * 864e5).toISOString(), toIso: at.toISOString(), limit: 50 }).filter((x) => x.mode === 'perceived' && x.data && x.data.entity && Number(x.data.salience) >= 0.5);
+    const partner = this.romance.partner(); const close = ids.some((id) => (partner && partner.id === id) || id === 'jay'); /* (beta 37: his girlfriend and his best friend hear more of his days: the smaller things too, from the last few days) */
+    const xs = this.db.experiences({ fromIso: new Date(at.getTime() - (close ? 4 : 2) * 864e5).toISOString(), toIso: at.toISOString(), limit: 80 }).filter((x) => x.mode === 'perceived' && x.data && x.data.entity && Number(x.data.salience) >= (close ? 0.3 : 0.5));
     const seenE = new Set<string>(); const facts = xs.map((x) => { const e = this.world.get(String(x.data!.entity)); if (!e || seenE.has(e.id)) return null; seenE.add(e.id); return { entity: e.id, name: e.name.replace(/ \(.*\)$/, ''), state: (this.s.known && this.s.known[e.id] ? this.s.known[e.id].state : visibleState(e)), ref: x.id }; }).filter((f): f is { entity: string; name: string; state: Record<string, unknown>; ref: string } => !!f);
     for (const id of ids) {
       const tell = facts.filter((f) => this.tom.believes(id, f.entity, f.state).answer !== 'knows'); if (!tell.length) continue;
@@ -1490,6 +1505,7 @@ export class Life {
     else summary = await this.decide(sc, useModel, ev);
     if (this.s.bedTalk && !this.s.bedTalk.done) { this.s.bedTalk.done = true; if (useModel) await this.dateTurns(sc, useModel, ev, { bed: true }); } /* (beta 35) */
     await this.dateClose(sc, useModel, ev); /* (beta 30) */
+    if (!sc.night) this.shareKnowledge(sc.start); /* (beta 37: once a day, at the first scene of the day) */
     // (research) what reached him in this scene goes through his cognitive core: competition, broadcast, recurrence
     if (!sc.night) this.dreamTick(sc, ev);
     if (useModel) while (this.toNarrate.length && !(this.yieldSignal && this.yieldSignal.aborted)) await this.narrate(this.toNarrate.shift()!);

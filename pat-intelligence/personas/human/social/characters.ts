@@ -26,7 +26,7 @@ export interface CharacterDef {
   goals: string[];
   where: (at: Date) => Where;
 }
-export interface Known { since: string; how: 'saw' | 'told' | 'grew-up' | 'own'; by?: string; ref?: string; state: Record<string, unknown>; observer?: Record<string, unknown> }
+export interface Known { since: string; how: 'saw' | 'told' | 'grew-up' | 'own' | 'heard'; by?: string; ref?: string; state: Record<string, unknown>; observer?: Record<string, unknown> }
 export interface CharacterState {
   id: CharacterId; mood: number; stress: number;
   /** toward Félix, 0–1 */
