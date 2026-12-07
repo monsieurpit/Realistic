@@ -7,6 +7,7 @@
      accounts/{uid}/records/{r<rid>}        { t, del, n, iv, at }        one saved item: a file, a list, the settings (encrypted)
      accounts/{uid}/chunks/{c<rid>.<t>.<i>} { d }                        the scrambled content of an item, in pieces under 1 MB
      conversations/{uid1_uid2}              { members, usernames, status, requester, lastMessage, lastMessageAt, lastFrom }
+     conversations/g_{id}                   { group, name, members, usernames, status, requester, ... }   (4.6) a group: you, your friends, PatOS
      conversations/{id}/messages/{id}       { from, text, t, at }        the history, never changed afterwards
      config/system                          { uid }                      the system account (PatOS); written only in the Firebase console
      bans/{uid}                             { reason, username, at, by } banned accounts; written only by the system account
@@ -282,6 +283,23 @@ const api = {
   markSeen: wrap(async (cid, uid) => { init(); await updateDoc(doc(db, 'conversations', cid), { ['seen.' + uid]: serverTimestamp() }); }),
   typing: wrap(async (cid, uid) => { init(); await updateDoc(doc(db, 'conversations', cid), { ['typing.' + uid]: serverTimestamp() }); }),
   messageExists: wrap(async (cid, id) => { init(); return (await getDoc(doc(db, 'conversations', cid, 'messages', id))).exists(); }),
+  /* (4.6) groups: conversations/g_<random> with you, your friends and the system account (PatOS) in it */
+  groupId: () => { const a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'; let x = 'g_'; const r = crypto.getRandomValues(new Uint8Array(20)); for (const v of r) x += a[v % a.length]; return x; },
+  /* the username of an account, by its uid (null if none) */
+  usernameOf: wrap(async (uid) => { init(); const s = await getDocs(query(collection(db, 'usernames'), where('uid', '==', uid), limit(1))); return s.empty ? null : s.docs[0].id; }),
+  /* a new group: its name, everyone in it ({ uid: username }, you and PatOS included), and a first line from you */
+  createGroup: wrap(async (cid, me, name, people, text) => {
+    init(); const ref = doc(db, 'conversations', cid); const now = serverTimestamp(); const members = Object.keys(people);
+    const b = writeBatch(db);
+    b.set(ref, { group: true, name: String(name).slice(0, 60), members, usernames: people, status: 'accepted', requester: me.uid, createdAt: now, lastMessage: String(text).slice(0, 140), lastMessageAt: now, lastFrom: me.uid });
+    b.set(doc(db, 'conversations', cid, 'messages', 'm' + Date.now().toString(36)), { from: me.uid, text: String(text).slice(0, 2000), t: Date.now(), at: now });
+    await b.commit(); return cid;
+  }),
+  renameGroup: wrap(async (cid, name) => { init(); await updateDoc(doc(db, 'conversations', cid), { name: String(name).slice(0, 60) }); }),
+  /* who is in a group (whoever made it, or PatOS): the whole list, with a name for each */
+  setGroupMembers: wrap(async (cid, members, usernames) => { init(); await updateDoc(doc(db, 'conversations', cid), { members, usernames }); }),
+  /* leave a group (you only) */
+  leaveGroup: wrap(async (cid, members) => { init(); await updateDoc(doc(db, 'conversations', cid), { members }); }),
   /* the system account opens a conversation that was waiting or declined */
   open: wrap(async (cid) => { init(); await updateDoc(doc(db, 'conversations', cid), { status: 'accepted', decidedAt: serverTimestamp() }); }),
   respond: wrap(async (cid, accept) => { init(); await updateDoc(doc(db, 'conversations', cid), { status: accept ? 'accepted' : 'declined', decidedAt: serverTimestamp() }); }),

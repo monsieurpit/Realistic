@@ -1,7 +1,8 @@
 /* Messages (4.1): chat with people who have a PatOS account (see js/chat.js). Find a username, send a request, they accept,
    then talk. Messages are grouped by sender, with replies, reactions, photos, voice messages, game challenges, links, and
    (your own, in their first 15 minutes) edits and unsending. Chats can be pinned, muted and searched.
-   Pat, the command helper, is not here: it lives in the top bar (js/pat.js). */
+   Pat, the command helper, is not here: it lives in the top bar (js/pat.js).
+   (4.6) Groups: New Group picks a name and friends; PatOS (the system account) is in every group. */
 (function () {
   'use strict';
   const { h } = PatOS;
@@ -22,7 +23,7 @@
   const EMO = ['😀', '😂', '🥹', '😍', '😎', '🤔', '😭', '😡', '👍', '👎', '👏', '🙏', '❤️', '🔥', '🎉', '✨', '💀', '😴', '🤯', '🥳', '👀', '💯', '✅', '❌'];
 
   PatOS.registerApp({
-    id: 'messages', name: 'Messages', icon: 'messages', width: 920, height: 640, minWidth: 340, minHeight: 380, keywords: 'chat messages friends people users username request text voice reply',
+    id: 'messages', name: 'Messages', icon: 'messages', width: 920, height: 640, minWidth: 340, minHeight: 380, keywords: 'chat messages friends people users username request text voice reply group groups',
     about: 'Chat with people who have a PatOS account: replies, reactions, photos, voice messages and game challenges.',
     launch(win, args) {
       win.el.classList.add('has-toolbar');
@@ -37,6 +38,7 @@
       const fail = (e) => msg(T('That didn’t work'), String((e && e.message) || e));
       const isSys = (uid) => A && A.isSystem(uid);
       const av = (name, uid, cls) => isSys(uid) ? h('div', { class: 'msg-av sys' + (cls ? ' ' + cls : '') }, 'P') : (() => { const el = h('div', { class: 'msg-av' + (cls ? ' ' + cls : '') }, (name || '?').charAt(0).toUpperCase()); let x = 0; for (const ch of String(name)) x = (x * 31 + ch.charCodeAt(0)) % 360; el.style.setProperty('--h', x); return el; })();
+      const gav = (cls) => h('div', { class: 'msg-av grp' + (cls ? ' ' + cls : ''), html: sym('people'), 'aria-hidden': 'true' }); // (4.6) a group
       // a person's name: "PatOS" with the system badge for the system account, @name for everyone else
       const nameEl = (uid, username, tag) => h(tag || 'b', { class: 'm2-name', translate: 'no' }, A.display(uid, username), isSys(uid) ? PatOS.systemBadge(14) : A.isVerified(uid) ? PatOS.systemBadge(14, 'verified') : null);
       let everyone = null, everyoneAt = 0; // the system account: every account
@@ -47,9 +49,9 @@
       function row(u, sub, opts) {
         opts = opts || {};
         const b = h('div', { class: 'm2-row' + (opts.on ? ' on' : '') + (opts.unread ? ' unread' : ''), role: 'button', tabindex: '0', 'aria-current': opts.on ? 'true' : null, onclick: opts.onClick },
-          av(u.username, u.uid),
+          opts.group ? gav() : av(u.username, u.uid),
           h('div', { class: 'm2-rt' },
-            h('div', { class: 'm2-r1' }, nameEl(u.uid, u.username), opts.time ? h('small', { class: 'm2-time' }, opts.time) : null),
+            h('div', { class: 'm2-r1' }, opts.group ? h('b', { class: 'm2-name', translate: 'no' }, u.username) : nameEl(u.uid, u.username), opts.time ? h('small', { class: 'm2-time' }, opts.time) : null),
             h('div', { class: 'm2-r2' }, h('small', { translate: 'no' }, sub || ''), opts.muted ? h('span', { class: 'm2-ic', html: sym('bellOff'), title: T('Muted') }) : null, opts.unread ? h('span', { class: 'm2-dot', 'aria-label': T('Unread') }) : null, opts.badge || null)));
         b.addEventListener('keydown', (e) => { if (e.key === 'Enter') opts.onClick(); });
         if (opts.menu) b.addEventListener('contextmenu', (e) => { e.preventDefault(); PatOS.menu(opts.menu(), e.clientX, e.clientY); });
@@ -59,7 +61,7 @@
         const keep = side.querySelector('.m2-search'); const had = document.activeElement === keep; const val = keep ? keep.value : query;
         side.innerHTML = '';
         if (!signedIn()) return;
-        side.appendChild(h('div', { class: 'm2-top' }, h('h2', {}, T('Messages')), h('button', { class: 'm2-ibtn', title: T('New Message'), 'aria-label': T('New Message'), html: sym('pencil'), onclick: () => { const s = side.querySelector('.m2-search'); s && s.focus(); } })));
+        side.appendChild(h('div', { class: 'm2-top' }, h('h2', {}, T('Messages')), h('div', { class: 'm2-topb' }, h('button', { class: 'm2-ibtn', title: T('New Group'), 'aria-label': T('New Group'), html: sym('people'), onclick: () => groupSheet(null) }), h('button', { class: 'm2-ibtn', title: T('New Message'), 'aria-label': T('New Message'), html: sym('pencil'), onclick: () => { const s = side.querySelector('.m2-search'); s && s.focus(); } }))));
         const search = h('input', { class: 'field m2-search', type: 'search', placeholder: T('Search or find a person'), spellcheck: 'false', autocapitalize: 'none', autocomplete: 'off', 'aria-label': T('Search or find a person') }); search.value = val;
         search.addEventListener('input', () => { query = search.value.trim(); clearTimeout(searchTimer); if (!query) { results = null; drawList(); return; } drawList(); searchTimer = setTimeout(async () => { const q = query; try { const r = await C.search(q.replace(/^@/, '')); if (q === query) { results = r; drawList(); } } catch (e) { results = []; drawList(); } }, 250); });
         side.appendChild(h('div', { class: 'm2-sh' }, search)); const nb = notifBar(); if (nb) side.appendChild(nb); listEl = h('div', { class: 'm2-list' }); side.appendChild(listEl); drawList();
@@ -80,8 +82,9 @@
         { label: T(C.pinned().includes(c.id) ? 'Unpin Conversation' : 'Pin Conversation'), action: () => C.pin(c.id, !C.pinned().includes(c.id)) },
         { label: T(C.muted().includes(c.id) ? 'Unmute Conversation' : 'Mute Conversation'), action: () => C.mute(c.id, !C.muted().includes(c.id)) }
       ];
-      const preview = (c) => c.status === 'pending' ? (c.mine ? T('Waiting for them to accept') : T('Wants to message you')) : (c.lastFromMe ? T('You') + ': ' : '') + c.last;
-      function convRow(c) { return row(c.other, preview(c), { on: cur === c.id, unread: c.unread, time: when(c.lastAt), muted: C.muted().includes(c.id), onClick: () => openConv(c.id), menu: c.status === 'accepted' ? chatMenu(c) : null }); }
+      const who1 = (uid, username) => (isSys(uid) ? 'PatOS' : '@' + (username || '?'));
+      const preview = (c) => c.group ? (c.lastFromMe ? T('You') : who1(c.lastFrom, c.lastFromName)) + ': ' + c.last : c.status === 'pending' ? (c.mine ? T('Waiting for them to accept') : T('Wants to message you')) : (c.lastFromMe ? T('You') + ': ' : '') + c.last;
+      function convRow(c) { return row(c.other, preview(c), { group: !!c.group, on: cur === c.id, unread: c.unread, time: when(c.lastAt), muted: C.muted().includes(c.id), onClick: () => openConv(c.id), menu: c.status === 'accepted' ? chatMenu(c) : null }); }
       function drawList() {
         if (!listEl) return; listEl.innerHTML = '';
         const head = (t) => listEl.appendChild(h('div', { class: 'm2-h' }, T(t)));
@@ -129,7 +132,8 @@
       }
 
       /* ================= one message ================= */
-      const nameOf = (c, uid) => (uid && uid === (A.info() || {}).uid ? T('You') : '@' + (c ? c.other.username : '?'));
+      const memberName = (c, uid) => (c && c.group ? who1(uid, (c.names || {})[uid] || '?') : who1(uid, c ? c.other.username : '?'));
+      const nameOf = (c, uid) => (uid && uid === (A.info() || {}).uid ? T('You') : c && c.group ? memberName(c, uid) : '@' + (c ? c.other.username : '?'));
       function voicePlayer(m) {
         const audio = new Audio(); audio.preload = 'none'; audio.src = m.voice;
         const bars = h('div', { class: 'm2-wave', 'aria-hidden': 'true' }); let s = 0; for (const ch of m.id) s = (s * 31 + ch.charCodeAt(0)) >>> 0;
@@ -152,7 +156,7 @@
       }
       function bubble(c, m, pos) {
         const mine = m.mine;
-        if (m.unsent) return h('div', { class: 'm2-mw ' + (mine ? 'me' : 'them') + ' ' + pos, 'data-mid': m.id }, h('div', { class: 'msg-b unsent' }, mine ? T('You unsent a message') : '@' + c.other.username + ' ' + T('unsent a message')));
+        if (m.unsent) return h('div', { class: 'm2-mw ' + (mine ? 'me' : 'them') + ' ' + pos, 'data-mid': m.id }, h('div', { class: 'msg-b unsent' }, mine ? T('You unsent a message') : (c.group ? memberName(c, m.from) : '@' + c.other.username) + ' ' + T('unsent a message')));
         const parts = [];
         if (m.reply) parts.push(h('button', { class: 'm2-quote', onclick: (e) => { e.stopPropagation(); jumpTo(m.reply.id); } }, h('b', {}, nameOf(c, m.reply.from)), h('span', {}, m.reply.text || T('Photo'))));
         if (m.img) parts.push(h('img', { class: 'm2-img', src: m.img, alt: T('Photo'), loading: 'lazy', onclick: (e) => { e.stopPropagation(); viewPhoto(m.img); } }));
@@ -162,7 +166,7 @@
         if (m.edited) parts.push(h('small', { class: 'm2-edited' }, T('Edited')));
         const only = (m.img || m.game) && !m.text && !m.reply;
         const b = h('div', { class: 'msg-b ' + (mine ? 'me' : 'them') + (m.sending ? ' sending' : '') + (m.img ? ' has-img' : '') + (m.voice ? ' has-voice' : '') + (m.game ? ' has-game' : '') + (only ? ' only-media' : ''), title: new Date(m.t).toLocaleString(PatOS.locale) }, ...parts);
-        const wrap = h('div', { class: 'm2-mw ' + (mine ? 'me' : 'them') + ' ' + pos, 'data-mid': m.id }, b);
+        const wrap = h('div', { class: 'm2-mw ' + (mine ? 'me' : 'them') + ' ' + pos, 'data-mid': m.id }, c.group && !mine && (pos === 'first' || pos === 'solo') ? h('small', { class: 'm2-from', translate: 'no' }, memberName(c, m.from)) : null, b);
         const rs = Object.values(m.reactions || {});
         if (rs.length) { const count = {}; rs.forEach((e) => { count[e] = (count[e] || 0) + 1; }); const myR = (m.reactions || {})[(A.info() || {}).uid]; wrap.appendChild(h('div', { class: 'm2-reacts' }, ...Object.entries(count).map(([e, n]) => h('button', { class: e === myR ? 'mine' : '', onclick: (ev) => { ev.stopPropagation(); C.react(c.id, m.id, e).catch(fail); } }, e + (n > 1 ? ' ' + n : ''))))); }
         if (c.status === 'accepted' && !m.sending) {
@@ -205,7 +209,7 @@
         } finally { URL.revokeObjectURL(url); }
       }
       function openConv(id) { if (cur !== id) { replyTo = null; editing = null; find = null; nearBottom = true; } cur = id; target = null; win.el._felixOpen = id === 'felix'; if (id !== 'felix') C.open(id); drawSide(); drawMain(); win.el.classList.add('m2-chat'); }
-      function startReply(c, m) { editing = null; replyTo = { id: m.id, text: (m.text || (m.img ? T('Photo') : m.voice ? T('Voice message') : m.game ? m.game.label : '')).slice(0, 140), from: m.from || (m.mine ? (A.info() || {}).uid : c.other.uid) }; redraw(); focusInput(); }
+      function startReply(c, m) { editing = null; replyTo = { id: m.id, text: (m.text || (m.img ? T('Photo') : m.voice ? T('Voice message') : m.game ? m.game.label : '')).slice(0, 140), from: m.from || (m.mine ? (A.info() || {}).uid : c.other.uid || '') }; redraw(); focusInput(); }
       function startEdit(c, m) { replyTo = null; editing = { id: m.id, text: m.text }; redraw(); const i = main.querySelector('.msg-in'); if (i) { i.value = m.text; autosize(i); i.focus(); } }
       const focusInput = () => { const f = () => { const i = main.querySelector('.msg-in'); if (i && document.activeElement !== i) i.focus(); }; f(); setTimeout(f, 0); };
       const autosize = (i) => { i.style.height = 'auto'; i.style.height = Math.min(140, i.scrollHeight) + 'px'; };
@@ -276,6 +280,7 @@
         }
         if (cur === 'felix') return felixMain(); // (4.5: Félix, Pat Intelligence's human persona: his conversation lives on PatOS's Mac)
         const c = cur ? C.find(cur) : null; main.dataset.status = c ? c.status : '';
+        if (c && c.group) return groupMain(c); // (4.6)
         if (!c && !target) { main.appendChild(h('div', { class: 'm2-card' }, h('div', { class: 'm2-cart', html: PatOS.iconHTML('messages') }), h('h2', {}, T('Messages')), h('p', {}, T('Pick a conversation, or find someone by username in the search box.')), C.outbox() ? h('p', { class: 'm2-fine' }, C.outbox() + ' ' + T('waiting to be sent (you are offline or the connection is slow)')) : null)); return; }
         const name = c ? c.other.username : target.username, ouid = c ? c.other.uid : target.uid;
         const other = { uid: ouid, username: name }; const god = C.isSystem() && !isSys(ouid);
@@ -310,8 +315,8 @@
             const gap = !prev || m.t - prev.t > 45 * 60000 || !sameDay(prev.t, m.t);
             if (gap) list.appendChild(h('div', { class: 'm2-day' }, h('b', {}, sameDay(m.t, Date.now()) ? T('Today') : new Date(m.t).toLocaleDateString(PatOS.locale, { weekday: 'long', month: 'long', day: 'numeric' })), ' ' + new Date(m.t).toLocaleTimeString(PatOS.locale, { hour: 'numeric', minute: '2-digit' })));
             const next = ms[i + 1];
-            const joinPrev = prev && !gap && prev.mine === m.mine && m.t - prev.t < 5 * 60000 && !prev.unsent && !m.unsent;
-            const joinNext = next && next.mine === m.mine && next.t - m.t < 5 * 60000 && sameDay(m.t, next.t) && !next.unsent && !m.unsent;
+            const joinPrev = prev && !gap && prev.mine === m.mine && prev.from === m.from && m.t - prev.t < 5 * 60000 && !prev.unsent && !m.unsent;
+            const joinNext = next && next.mine === m.mine && next.from === m.from && next.t - m.t < 5 * 60000 && sameDay(m.t, next.t) && !next.unsent && !m.unsent;
             const pos = joinPrev && joinNext ? 'mid' : joinPrev ? 'last' : joinNext ? 'first' : 'solo';
             const el = bubble(c, m, pos); if (find && find.q && !hits.includes(m.id)) el.classList.add('dim');
             list.appendChild(el); prev = m;
@@ -339,6 +344,101 @@
         } else if (c && c.status === 'pending' && c.mine) {
           main.appendChild(h('div', { class: 'm2-ask' }, h('span', {}, T('Waiting for them to accept…'))));
         } else drawInput(c);
+      }
+
+      /* ================= (4.6) a group ================= */
+      const meUid = () => (A.info() || {}).uid;
+      const canManage = (c) => c.owner === meUid() || C.isSystem();
+      function groupMain(c) {
+        const typing = Date.now() - (c.otherTyping || 0) < 6000;
+        const names = c.members.filter((p) => p.uid !== meUid()).map((p) => who1(p.uid, p.username));
+        const status = typing && c.typingWho ? '@' + c.typingWho + ' ' + T('is typing…') : c.members.length + ' ' + T('people') + ' · ' + names.join(', ');
+        const back = h('button', { class: 'm2-ibtn m2-back', 'aria-label': T('Back'), onclick: () => { win.el.classList.remove('m2-chat'); } }, '‹');
+        const menu = () => chatMenu(c)().concat([{ divider: true },
+          { label: T('Group Members…'), action: () => membersSheet(c) },
+          { label: T('Rename Group…'), action: async () => { const n = await PatOS.ask(T('Rename Group'), c.name, { icon: 'messages', ok: T('Rename') }); if (n && n.trim()) C.renameGroup(c.id, n).catch(fail); } }]
+          .concat(canManage(c) ? [{ label: T('Add People…'), action: () => groupSheet(c) }] : [])
+          .concat(C.isSystem() ? [] : [{ divider: true }, { label: T('Leave Group'), action: async () => { if (!(await PatOS.confirmBox(T('Leave this group?'), T('You won’t get its messages anymore. Someone who made the group can add you back.'), { ok: T('Leave'), icon: 'messages', danger: true }))) return; try { await C.leaveGroup(c.id); cur = null; C.close(); drawSide(); drawMain(); } catch (e) { fail(e); } } }]));
+        const tools = h('div', { class: 'm2-htools' },
+          h('button', { class: 'm2-ibtn' + (find ? ' on' : ''), title: T('Search in this chat'), 'aria-label': T('Search in this chat'), html: sym('search'), onclick: () => { find = find ? null : { q: '', i: 0 }; redraw(); if (find) setTimeout(() => { const f = main.querySelector('.m2-find input'); f && f.focus(); }, 0); } }),
+          h('button', { class: 'm2-ibtn', title: T('Group Members'), 'aria-label': T('Group Members'), html: sym('people'), onclick: () => membersSheet(c) }),
+          h('button', { class: 'm2-ibtn', title: T('More'), 'aria-label': T('More'), html: sym('more'), onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); PatOS.menu(menu(), r.right - 190, r.bottom + 4); } }));
+        main.appendChild(h('div', { class: 'm2-head' }, back, gav('md'), h('div', { class: 'm2-hn' }, h('b', { class: 'm2-name', translate: 'no' }, c.name), h('small', { class: typing ? 'typing' : '', translate: 'no' }, status)), tools));
+        let hits = [];
+        if (find) {
+          const fi = h('input', { type: 'search', class: 'field', placeholder: T('Search in this chat'), value: find.q, 'aria-label': T('Search in this chat') }); const count = h('small', { class: 'm2-fcount' });
+          const step = (d) => { if (!hits.length) return; find.i = (find.i + d + hits.length) % hits.length; count.textContent = (find.i + 1) + ' / ' + hits.length; jumpTo(hits[find.i]); };
+          fi.addEventListener('input', () => { find.q = fi.value; find.i = 0; redraw(); });
+          fi.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); step(e.shiftKey ? -1 : 1); } if (e.key === 'Escape') { find = null; redraw(); } });
+          main.appendChild(h('div', { class: 'm2-find' }, fi, count, h('button', { class: 'm2-ibtn', 'aria-label': T('Previous'), onclick: () => step(-1) }, '↑'), h('button', { class: 'm2-ibtn', 'aria-label': T('Next'), onclick: () => step(1) }, '↓'), h('button', { class: 'm2-ibtn', 'aria-label': T('Close'), onclick: () => { find = null; redraw(); } }, '×')));
+          main._findCount = count;
+        }
+        const list = h('div', { class: 'm2-msgs', role: 'log', 'aria-live': 'polite' });
+        const ms = C.messages(); let prev = null;
+        if (find && find.q) hits = ms.filter((m) => m.text && m.text.toLowerCase().includes(find.q.toLowerCase())).map((m) => m.id);
+        if (!ms.length) list.appendChild(h('div', { class: 'm2-hello' }, gav('lg'), h('b', { class: 'm2-name', translate: 'no' }, c.name), h('p', { translate: 'no' }, names.join(', '))));
+        ms.forEach((m, i) => {
+          const gap = !prev || m.t - prev.t > 45 * 60000 || !sameDay(prev.t, m.t);
+          if (gap) list.appendChild(h('div', { class: 'm2-day' }, h('b', {}, sameDay(m.t, Date.now()) ? T('Today') : new Date(m.t).toLocaleDateString(PatOS.locale, { weekday: 'long', month: 'long', day: 'numeric' })), ' ' + new Date(m.t).toLocaleTimeString(PatOS.locale, { hour: 'numeric', minute: '2-digit' })));
+          const next = ms[i + 1];
+          const joinPrev = prev && !gap && prev.from === m.from && m.t - prev.t < 5 * 60000 && !prev.unsent && !m.unsent;
+          const joinNext = next && next.from === m.from && next.t - m.t < 5 * 60000 && sameDay(m.t, next.t) && !next.unsent && !m.unsent;
+          const el = bubble(c, m, joinPrev && joinNext ? 'mid' : joinPrev ? 'last' : joinNext ? 'first' : 'solo'); if (find && find.q && !hits.includes(m.id)) el.classList.add('dim');
+          list.appendChild(el); prev = m;
+        });
+        if (find && main._findCount) main._findCount.textContent = hits.length ? (Math.min(find.i, hits.length - 1) + 1) + ' / ' + hits.length : (find.q ? T('No results') : '');
+        // "Seen by" under your last message
+        const lastMine = [...ms].reverse().find((m) => m.mine && !m.sending);
+        if (lastMine && ms[ms.length - 1] === lastMine) {
+          const by = c.members.filter((p) => p.uid !== meUid() && (c.seenBy[p.uid] || 0) >= lastMine.t - 2000);
+          const all = c.members.length - 1;
+          list.appendChild(h('div', { class: 'm2-seen', translate: 'no' }, !by.length ? T('Delivered') : by.length >= all ? T('Seen by everyone') : T('Seen by') + ' ' + by.map((p) => who1(p.uid, p.username)).join(', ')));
+        }
+        list.appendChild(h('div', { class: 'm2-typing' + (typing ? ' on' : ''), 'aria-label': T('typing…') }, h('i'), h('i'), h('i')));
+        main.appendChild(list);
+        list.addEventListener('scroll', () => { nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80; keepTop = list.scrollTop; }, { passive: true });
+        if (!(find && find.q && hits.length)) { list.scrollTop = list.scrollHeight; setTimeout(() => { list.scrollTop = list.scrollHeight; }, 0); } else setTimeout(() => jumpTo(hits[Math.min(find.i, hits.length - 1)]), 0);
+        list.addEventListener('click', () => main.querySelectorAll('.m2-rbar, .m2-emo, .m2-plus').forEach((x) => x.remove()));
+        drawInput(c);
+      }
+      /* a sheet over the window: a new group (c = null), or adding people to one */
+      function sheet(title, body, foot) {
+        root.querySelectorAll('.m2-sheet').forEach((x) => x.remove());
+        const close = () => { layer.remove(); document.removeEventListener('keydown', onKey, true); };
+        const onKey = (e) => { if (e.key === 'Escape' && layer.isConnected) { e.stopPropagation(); close(); } };
+        const layer = h('div', { class: 'm2-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, onclick: (e) => { if (e.target === layer) close(); } },
+          h('div', { class: 'm2-sh-card' }, h('div', { class: 'm2-sh-head' }, h('b', {}, title), h('button', { class: 'm2-ibtn', 'aria-label': T('Close'), onclick: close }, '×')), body, foot ? foot(close) : null));
+        document.addEventListener('keydown', onKey, true); root.appendChild(layer); return close;
+      }
+      function groupSheet(c) {
+        const friends = C.friends().filter((f) => !c || !c.members.some((p) => p.uid === f.uid));
+        const room = C.MAX_GROUP - (c ? c.members.length : 2); const picked = new Set();
+        const nameIn = c ? null : h('input', { class: 'field', placeholder: T('Group name'), maxlength: '60', 'aria-label': T('Group name') });
+        const firstIn = c ? null : h('input', { class: 'field', placeholder: T('Hi everyone! 👋'), maxlength: '2000', 'aria-label': T('First message') });
+        const count = h('small', { class: 'm2-sh-count' });
+        const go = h('button', { class: 'btn primary' }, c ? T('Add') : T('Create Group'));
+        const paint = () => { count.textContent = picked.size + ' / ' + room; go.disabled = !picked.size || (!c && !nameIn.value.trim()); list.querySelectorAll('.m2-pick').forEach((el) => { const on = picked.has(el.dataset.uid); el.classList.toggle('on', on); el.setAttribute('aria-checked', on ? 'true' : 'false'); el.classList.toggle('off', !on && picked.size >= room); }); };
+        const list = h('div', { class: 'm2-sh-list', role: 'group', 'aria-label': T('Friends') }, ...friends.map((f) => { const el = h('div', { class: 'm2-pick', role: 'checkbox', tabindex: '0', 'aria-checked': 'false', 'data-uid': f.uid, onclick: () => { if (picked.has(f.uid)) picked.delete(f.uid); else if (picked.size < room) picked.add(f.uid); paint(); } }, av(f.username, f.uid, 'sm'), nameEl(f.uid, f.username, 'span'), h('span', { class: 'm2-tick', html: sym('check') })); el.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); el.click(); } }); return el; }));
+        if (nameIn) nameIn.addEventListener('input', paint);
+        const body = h('div', { class: 'm2-sh-body' },
+          nameIn, h('div', { class: 'm2-h' }, c ? T('Add friends') : T('Pick friends'), count),
+          friends.length ? list : h('div', { class: 'm2-empty' }, c ? T('All your friends are already in this group.') : T('No friends yet. Once someone accepts your message request, you can add them to a group.')),
+          h('p', { class: 'm2-sh-note' }, h('span', { class: 'm2-sh-sys' }, 'P'), T('PatOS is in every group.')),
+          firstIn);
+        sheet(c ? T('Add People') : T('New Group'), body, (close) => h('div', { class: 'm2-sh-foot' }, h('button', { class: 'btn', onclick: close }, T('Cancel')), (go.onclick = async () => {
+          const people = friends.filter((f) => picked.has(f.uid)); go.disabled = true;
+          try {
+            if (c) { await C.addToGroup(c.id, people); close(); }
+            else { const id = await C.createGroup(nameIn.value, people, firstIn.value); close(); stick = true; openConv(id); }
+          } catch (e) { go.disabled = false; fail(e); }
+        }, go)));
+        paint(); setTimeout(() => (nameIn || list.querySelector('.m2-pick') || go).focus(), 40);
+      }
+      function membersSheet(c) {
+        const body = h('div', { class: 'm2-sh-body' }, h('div', { class: 'm2-sh-list' }, ...c.members.map((p) => h('div', { class: 'm2-pick static' }, av(p.username, p.uid, 'sm'), nameEl(p.uid, p.username, 'span'),
+          h('small', { class: 'm2-role' }, p.uid === c.owner ? T('Made the group') : isSys(p.uid) ? T('In every group') : p.uid === meUid() ? T('You') : ''),
+          canManage(c) && p.uid !== meUid() && !isSys(p.uid) ? h('button', { class: 'btn small', onclick: async () => { if (!(await PatOS.confirmBox(T('Remove') + ' ' + who1(p.uid, p.username) + '?', T('They won’t get this group’s messages anymore.'), { ok: T('Remove'), icon: 'messages', danger: true }))) return; try { await C.removeFromGroup(c.id, p.uid); closeIt(); } catch (e) { fail(e); } } }, T('Remove')) : null))));
+        const closeIt = sheet(c.name + ' · ' + c.members.length + ' ' + T('people'), body, canManage(c) && c.members.length < C.MAX_GROUP ? (close) => h('div', { class: 'm2-sh-foot' }, h('button', { class: 'btn primary', onclick: () => { close(); groupSheet(c); } }, T('Add People…'))) : null);
       }
 
       /* ================= the composer ================= */
@@ -426,7 +526,7 @@
       const live = () => {
         const c = cur ? C.find(cur) : null; const t = main.querySelector('.m2-typing'); if (!c || !t) return;
         const on = Date.now() - (c.otherTyping || 0) < 6000;
-        if (t.classList.contains('on') !== on) { t.classList.toggle('on', on); const s = main.querySelector('.m2-hn small'); if (s) { s.textContent = on ? T('typing…') : C.muted().includes(c.id) ? T('Muted') : ''; s.classList.toggle('typing', on); } if (on) { const l = main.querySelector('.m2-msgs'); if (l && l.scrollHeight - l.scrollTop - l.clientHeight < 80) l.scrollTop = l.scrollHeight; } }
+        if (t.classList.contains('on') !== on) { t.classList.toggle('on', on); const s = main.querySelector('.m2-hn small'); if (c.group) { redraw(); return; } if (s) { s.textContent = on ? T('typing…') : C.muted().includes(c.id) ? T('Muted') : ''; s.classList.toggle('typing', on); } if (on) { const l = main.querySelector('.m2-msgs'); if (l && l.scrollHeight - l.scrollTop - l.clientHeight < 80) l.scrollTop = l.scrollHeight; } }
         if (main.dataset.seen !== String(c.otherSeen || 0)) { main.dataset.seen = String(c.otherSeen || 0); if (main.querySelector('.m2-msgs') && !main.querySelector('.m2-rbar, .m2-emo, .m2-plus')) redraw(); }
       };
       const liveTimer = setInterval(() => { if (root.isConnected) live(); }, 1500); win.on('closed', () => clearInterval(liveTimer));

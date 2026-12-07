@@ -127,6 +127,7 @@ async function conversation(cid, token) {
   const str = (x) => (x && (x.stringValue != null ? x.stringValue : x.timestampValue)) || '';
   return {
     members: ((f.members && f.members.arrayValue && f.members.arrayValue.values) || []).map((v) => v.stringValue),
+    group: !!(f.group && f.group.booleanValue), name: str(f.name), // (4.6) a group
     status: str(f.status), lastFrom: str(f.lastFrom), lastMessage: str(f.lastMessage), lastAt: Date.parse(str(f.lastMessageAt)) || 0,
     usernames: Object.fromEntries(Object.entries((f.usernames && f.usernames.mapValue && f.usernames.mapValue.fields) || {}).map(([k, v]) => [k, v.stringValue || '']))
   };
@@ -167,8 +168,10 @@ async function handle(req, res, url) {
       if (!c.members.includes(me.uid) || c.status !== 'accepted' || c.lastFrom !== me.uid) return send(res, 200, { sent: 0 });
       if (!(Date.now() - c.lastAt < 120000) || recent.get(cid) === c.lastAt) return send(res, 200, { sent: 0 }); // only a message just sent, once
       recent.set(cid, c.lastAt); if (recent.size > 10000) recent.clear();
-      const to = c.members.find((u) => u !== me.uid); const list = (load()[to] || []).filter((s) => !(s.muted || []).includes(cid));
-      const payload = { title: c.usernames[me.uid] || 'PatOS', body: c.lastMessage.slice(0, 140), tag: 'msg-' + cid, cid, at: c.lastAt };
+      // everyone else in it: the other person, or (4.6) everyone else in the group
+      const all = load(); const list = c.members.filter((u) => u !== me.uid).flatMap((to) => (all[to] || []).filter((s) => !(s.muted || []).includes(cid)));
+      const from = c.usernames[me.uid] || 'PatOS';
+      const payload = c.group ? { title: (c.name || 'PatOS').slice(0, 60), body: (from + ': ' + c.lastMessage).slice(0, 140), tag: 'msg-' + cid, cid, at: c.lastAt } : { title: from, body: c.lastMessage.slice(0, 140), tag: 'msg-' + cid, cid, at: c.lastAt };
       const subject = subjectOf(req);
       const out = await Promise.all(list.map((s) => pushTo(s, payload, subject).catch(() => 0)));
       return send(res, 200, { sent: out.filter((s) => s >= 200 && s < 300).length });

@@ -19,6 +19,7 @@ What the rules allow, in plain words:
 | `usernames/{name}` | Anyone signed in can look names up (that is search). You can only claim *your own* name (it must match your sign-in), once, and only you can release it. |
 | `accounts/{uid}` and everything under it (`records`, `chunks`) | Only that person, and only well-formed items. This is where everything you save goes. |
 | `conversations/{id}` | Only the two people in it. A first message makes a **request**; only the person asked can accept or decline it. |
+| `conversations/g_{id}` (groups) | Only the people in it. Whoever makes a group can only put in their friends (people with an accepted conversation with them), up to 10 people, and the system account (PatOS) is always in it: it can't be left out, leave or be removed. Anyone in it renames it or leaves; whoever made it (or PatOS) adds friends and removes people. |
 | `conversations/{id}/messages` | Only the two people can read; a message can only be written by its sender, 2000 characters at most, with the server's time. Messages are never edited or deleted. Before a request is accepted, the person who asked can send only that one first message. |
 | `spaces/{sid}` and `files`, `comments`, `activity` | Shared Spaces: only members, by role (owner > admin > editor > commenter > viewer). Saves need the next revision. |
 | `spaces/{sid}/presence/{uid}` | PatOS Live, who is here: members see it; you only write your own. |

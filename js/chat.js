@@ -5,7 +5,10 @@
      same on all your devices. Messages are not encrypted from the database (the other person has to read them): only the two
      people in a conversation can read it, and nobody can change or delete a message afterwards (see firestore.rules).
    - Notifications arrive while PatOS is open (also in a background tab). With PatOS closed there is no way to reach you.
-   - Offline: what you send waits in an outbox saved on the device and goes out when you are back. */
+   - Offline: what you send waits in an outbox saved on the device and goes out when you are back.
+   - (4.6) Groups: whoever makes one picks people from their friends (accepted conversations); the system account (PatOS)
+     is in every group and can't leave it. Up to 10 people. Anyone in it can rename it or leave; whoever made it adds and
+     removes people. */
 (function () {
   'use strict';
   const T = (s) => PatOS.t(s);
@@ -23,10 +26,21 @@
 
   /* a conversation, as the person sees it */
   function shape(c) {
+    if (c.group) { // (4.6) a group
+      const un = c.usernames || {}; const others = c.members.filter((u) => u !== me.uid);
+      const seenBy = {}; others.forEach((u) => { const t = ms(c.seen && c.seen[u]); if (t) seenBy[u] = t; });
+      let typer = null, typAt = 0; others.forEach((u) => { const t = ms(c.typing && c.typing[u]); if (t > typAt) { typAt = t; typer = u; } });
+      return { id: c.id, group: true, name: String(c.name || ''), owner: c.requester, members: c.members.map((u) => ({ uid: u, username: un[u] || '?' })), names: Object.assign({}, un), // (names: past members too, for their old messages)
+        other: { uid: null, username: String(c.name || '') }, status: 'accepted', mine: c.requester === me.uid, last: c.lastMessage || '', lastAt: ms(c.lastMessageAt),
+        lastFromMe: c.lastFrom === me.uid, lastFrom: c.lastFrom, lastFromName: un[c.lastFrom] || '', created: ms(c.createdAt), seenBy,
+        otherSeen: Math.max(0, ...Object.values(seenBy)), otherTyping: typAt, typingWho: typer ? un[typer] || '' : '' };
+    }
     const other = c.members.find((u) => u !== me.uid);
     return { id: c.id, other: { uid: other, username: (c.usernames && c.usernames[other]) || '?' }, status: c.status, mine: c.requester === me.uid, last: c.lastMessage || '', lastAt: ms(c.lastMessageAt), lastFromMe: c.lastFrom === me.uid, created: ms(c.createdAt),
       otherSeen: ms(c.seen && c.seen[other]), otherTyping: ms(c.typing && c.typing[other]) };
   }
+  /* (4.6) a group's names: everyone in it, and people who were (their old messages keep a name); 40 at most */
+  const keepNames = (c) => { const un = {}; c.members.forEach((m) => { un[m.uid] = m.username; }); for (const [u, n] of Object.entries(c.names || {})) { if (Object.keys(un).length >= 40) break; if (!(u in un)) un[u] = n; } return un; };
   const isUnread = (c) => c.status === 'accepted' && !c.lastFromMe && c.lastAt > (read()[c.id] || 0);
 
   function onConvs(list) {
@@ -47,7 +61,7 @@
   }
   function notify(c, body) {
     if (api && api.muted && api.muted().includes(c.id)) return; // (a quiet chat)
-    try { PatOS.notify({ title: PatOS.account.isSystem(c.other.uid) ? 'PatOS' : c.other.username, body: String(body).slice(0, 120), icon: 'messages', tag: 'msg-' + c.id, chat: c.id, onClick: () => PatOS.launch('messages', { chat: c.id }) }); if (PatOS.sound && PatOS.sound.pop) PatOS.sound.pop(); } catch (e) {}
+    try { PatOS.notify({ title: c.group ? c.name : PatOS.account.isSystem(c.other.uid) ? 'PatOS' : c.other.username, body: (c.group && !c.lastFromMe ? (PatOS.account.isSystem(c.lastFrom) ? 'PatOS' : c.lastFromName) + ': ' : '') + String(body).slice(0, 120), icon: 'messages', tag: 'msg-' + c.id, chat: c.id, onClick: () => PatOS.launch('messages', { chat: c.id }) }); if (PatOS.sound && PatOS.sound.pop) PatOS.sound.pop(); } catch (e) {}
   }
 
   async function start() {
@@ -130,7 +144,47 @@
     outbox: () => outbox().length,
     status: () => ({ signedIn: !!(PatOS.account && PatOS.account.signedIn()), ready: !!me, unread: convs.filter(isUnread).length + convs.filter((c) => c.status === 'pending' && !c.mine).length, outbox: outbox().length }),
     error: () => lastError,
-    async search(prefix) { if (!F) await start(); if (!F) return []; const r = await F.search(prefix, 8); return r.filter((u) => u.uid !== me.uid).map((u) => Object.assign({ cid: F.convId(me.uid, u.uid), conv: convs.find((c) => c.other.uid === u.uid) || null }, u)); },
+    /* (4.6) groups */
+    /* your friends: the people you have an accepted conversation with (PatOS is in every group anyway) */
+    friends: () => convs.filter((c) => !c.group && c.status === 'accepted' && c.other.uid && !PatOS.account.isSystem(c.other.uid)).map((c) => ({ uid: c.other.uid, username: c.other.username })).sort((a, b) => a.username.localeCompare(b.username)),
+    MAX_GROUP: 10,
+    async sysPerson() {
+      const uid = PatOS.account.systemUid(); if (!uid) throw new Error(T('Groups need the PatOS account, which isn’t set up yet.'));
+      if (me && uid === me.uid) return { uid, username: me.username };
+      const c = convs.find((x) => !x.group && x.other.uid === uid); if (c && c.other.username !== '?') return { uid, username: c.other.username };
+      return { uid, username: (await F.usernameOf(uid)) || 'patos' };
+    },
+    /* a new group with these friends (and PatOS); returns its id */
+    async createGroup(name, people, text) {
+      if (!F) await start(); if (!me) throw new Error(T('Sign in first.'));
+      name = String(name || '').trim().slice(0, 60); if (!name) throw new Error(T('Give the group a name.'));
+      const fr = api.friends(); const pick = (people || []).filter((p) => fr.some((f) => f.uid === p.uid));
+      if (!pick.length) throw new Error(T('Pick at least one friend.'));
+      const sys = await api.sysPerson(); const all = { [me.uid]: me.username, [sys.uid]: sys.username }; pick.forEach((p) => { all[p.uid] = p.username; });
+      if (Object.keys(all).length > api.MAX_GROUP) throw new Error(T('A group can have up to 10 people.'));
+      if (Object.keys(all).length < 3) throw new Error(T('Pick at least one friend.'));
+      const cid = F.groupId(); await withTimeout(F.createGroup(cid, me, name, all, String(text || '').trim() || T('Hi everyone! 👋')));
+      return cid;
+    },
+    async renameGroup(cid, name) { if (!F) await start(); name = String(name || '').trim().slice(0, 60); if (!name) return; await F.renameGroup(cid, name); },
+    /* whoever made the group (or PatOS): add friends, remove people */
+    async addToGroup(cid, people) {
+      if (!F) await start(); const c = convs.find((x) => x.id === cid); if (!c || !c.group) return;
+      const un = keepNames(c); const fr = api.friends(); const members = c.members.map((m) => m.uid);
+      (people || []).forEach((p) => { if ((PatOS.account.isSystem() || fr.some((f) => f.uid === p.uid)) && !members.includes(p.uid)) { members.push(p.uid); un[p.uid] = p.username; } });
+      if (members.length > api.MAX_GROUP) throw new Error(T('A group can have up to 10 people.'));
+      await F.setGroupMembers(cid, members, un);
+    },
+    async removeFromGroup(cid, uid) {
+      if (!F) await start(); const c = convs.find((x) => x.id === cid); if (!c || !c.group || PatOS.account.isSystem(uid)) return;
+      const keep = c.members.filter((m) => m.uid !== uid);
+      await F.setGroupMembers(cid, keep.map((m) => m.uid), keepNames(c));
+    },
+    async leaveGroup(cid) {
+      if (!F) await start(); const c = convs.find((x) => x.id === cid); if (!c || !c.group) return; if (PatOS.account.isSystem()) throw new Error(T('PatOS stays in every group.'));
+      await F.leaveGroup(cid, c.members.map((m) => m.uid).filter((u) => u !== me.uid));
+    },
+    async search(prefix) { if (!F) await start(); if (!F) return []; const r = await F.search(prefix, 8); return r.filter((u) => u.uid !== me.uid).map((u) => Object.assign({ cid: F.convId(me.uid, u.uid), conv: convs.find((c) => !c.group && c.other.uid === u.uid) || null }, u)); },
     /* look at one conversation: its history comes live */
     open(cid) {
       if (offMsg) offMsg(); offMsg = null; current = cid; msgs = []; attach();
@@ -141,7 +195,7 @@
     /* a first message to someone: they can accept or decline it */
     async request(other, text) {
       if (!F) await start(); text = String(text || '').trim(); if (!text) return; if (!me) throw new Error(T('Sign in first.'));
-      const cid = F.convId(me.uid, other.uid); const c = convs.find((x) => x.id === cid);
+      const cid = F.convId(me.uid, other.uid); const c = convs.find((x) => x.id === cid); // (never a group: its id starts with g_)
       if (c && c.status === 'accepted') return api.send(cid, text);
       // the system account doesn't wait: a waiting or declined conversation opens at once
       if (c && PatOS.account.isSystem()) { await F.open(cid); c.status = 'accepted'; return api.send(cid, text); }
@@ -179,7 +233,7 @@
     async everyone() {
       if (!F) await start(); if (!F || !PatOS.account.isSystem()) return [];
       const [all, bans] = await Promise.all([F.allUsers(), F.bans()]); const banned = new Map(bans.map((b) => [b.uid, b]));
-      return all.filter((u) => u.uid !== me.uid).map((u) => Object.assign({ cid: F.convId(me.uid, u.uid), conv: convs.find((c) => c.other.uid === u.uid) || null, ban: banned.get(u.uid) || null }, u)).sort((a, b) => a.username.localeCompare(b.username));
+      return all.filter((u) => u.uid !== me.uid).map((u) => Object.assign({ cid: F.convId(me.uid, u.uid), conv: convs.find((c) => !c.group && c.other.uid === u.uid) || null, ban: banned.get(u.uid) || null }, u)).sort((a, b) => a.username.localeCompare(b.username));
     },
     async banOf(uid) { if (!F) await start(); return (await F.bans()).find((b) => b.uid === uid) || null; },
     async ban(other, reason) { if (!F) await start(); if (!PatOS.account.isSystem()) throw new Error(T('Only the PatOS account can do this.')); await F.ban(me, other.uid, other.username, reason); emit(); },

@@ -1,6 +1,28 @@
 [
   {
     "version": "4.6.0",
+    "beta": 75,
+    "date": "2026-12-07",
+    "title": {
+      "en": "PatOS 4.6: Group Chats",
+      "fr": "PatOS 4.6 : Les groupes"
+    },
+    "notes": {
+      "en": [
+        "New in Messages: group chats. Press the people button next to New Message, give the group a name, pick friends (anyone who accepted your message request), and everyone chats in the same conversation, with replies, reactions, photos, voice messages and game challenges.",
+        "PatOS is in every group. Up to 10 people. Each message shows who wrote it, and “Seen by” tells you who read your last one.",
+        "Anyone in a group can rename it or leave it. Whoever made it can add more friends or remove people, from Group Members."
+      ],
+      "fr": [
+        "Nouveau dans Messages : les groupes. Appuie sur le bouton des personnes à côté de Nouveau message, donne un nom au groupe, choisis des amis (ceux qui ont accepté ta demande de message), et tout le monde jase dans la même conversation, avec les réponses, les réactions, les photos, les messages vocaux et les défis de jeux.",
+        "PatOS est dans chaque groupe. Jusqu’à 10 personnes. Chaque message montre qui l’a écrit, et « Vu par » te dit qui a lu ton dernier.",
+        "N’importe qui dans un groupe peut le renommer ou le quitter. La personne qui l’a créé peut ajouter d’autres amis ou retirer des gens, dans Membres du groupe."
+      ]
+    },
+    "shown": 42
+  },
+  {
+    "version": "4.6.0",
     "beta": 74,
     "date": "2026-12-07",
     "title": {
