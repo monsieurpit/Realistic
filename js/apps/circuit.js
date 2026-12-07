@@ -19,6 +19,8 @@
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmtLap = (ms) => (ms == null || !(ms > 0) ? '—' : Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0') + '.' + String(Math.floor(ms) % 1000).padStart(3, '0'));
   const fmtRun = (ms) => { ms = Math.max(0, ms || 0); return Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0') + '.' + Math.floor(ms / 100) % 10; };
+  /* (text from the server: a string, or the string inside whatever it came wrapped in; never "[object Object]") */
+  const txt = (v, d) => { d = d || 0; if (v == null || d > 3) return ''; if (typeof v === 'string') return /\[object \w+\]/.test(v) ? '' : v; if (typeof v === 'number' || typeof v === 'boolean') return String(v); if (Array.isArray(v)) return v.map((x) => txt(x, d + 1)).filter(Boolean).join(' '); if (typeof v === 'object') { for (const k of ['text', 'message', 'radio', 'content', 'value']) if (typeof v[k] === 'string') return txt(v[k], d + 1); for (const k in v) { const t = txt(v[k], d + 1); if (t) return t; } } return ''; };
   const fmtSec = (ms) => (ms == null || !(ms > 0) ? '—' : (ms / 1000).toFixed(3));
   const code = (name) => { const p = String(name || '').split(' '); return (p[p.length - 1] || '').normalize('NFD').replace(/[̀-ͯ]/g, '').slice(0, 3).toUpperCase(); };
   const ago = (iso) => { const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000); if (s < 60) return L('now', 'maintenant'); if (s < 3600) return Math.floor(s / 60) + ' min'; if (s < 86400) return Math.floor(s / 3600) + ' h'; return Math.floor(s / 86400) + ' ' + L('d', 'j'); };
@@ -192,7 +194,7 @@ button.ci-trk { cursor: pointer; } button.ci-trk:hover { background: rgba(255,25
         if (!f.frames || !f.frames.length) return;
         const reset = !pkt || pkt.track !== f.track || pkt.mode !== f.mode || pkt.gen !== f.gen || pkt.cars !== f.cars || (buf.length && f.t0 < buf[buf.length - 1].t - 1);
         if (reset) { buf = []; playT = null; prevStates = null; }
-        if (view && (f.track !== view.track.id || f.mode !== view.mode)) soon();
+        if (view && (f.track !== view.track.id || f.mode !== view.mode || f.gen !== view.gen)) soon(); /* (a new generation: the Learning tab moves on) */
         f.frames.forEach((fr, i) => { const t = Math.round((f.t0 + i * f.dt) * 1000) / 1000; if (!buf.length || t > buf[buf.length - 1].t) buf.push({ t, f: fr }); });
         const keep = buf[buf.length - 1].t - 10; while (buf.length > 2 && buf[0].t < keep) buf.shift();
         pkt = f; pkt.at = buf[buf.length - 1].t;
@@ -305,7 +307,7 @@ button.ci-trk { cursor: pointer; } button.ci-trk:hover { background: rgba(255,25
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         if (sc * 30 > 14) {
           ctx.font = '600 10.5px -apple-system, system-ui, sans-serif';
-          for (const c of shape.corners) { const p = shape.pts[c.at], m = shape.nor(c.at); const out = c.dir === 'right' ? 1 : -1; const d = shape.half + R + 4 + 9 * px; const [sx, sy] = W2S(p[0] + m[0] * out * d, p[1] + m[1] * out * d); if (sx < -20 || sy < -20 || sx > cw + 20 || sy > chh + 20) continue; ctx.fillStyle = 'rgba(10,12,16,.75)'; ctx.beginPath(); ctx.arc(sx, sy, 9, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(242,242,247,.85)'; ctx.fillText(String(c.n), sx, sy + 0.5); }
+          for (const c of shape.corners) { const p = shape.pts[c.at], m = shape.nor(c.at); const out = c.dir === 'right' ? 1 : -1; const d = shape.half + R + 4 + 9 * px; const [sx, sy] = W2S(p[0] + m[0] * out * d, p[1] + m[1] * out * d); if (sx < -20 || sy < -20 || sx > cw + 20 || sy > chh + 20) continue; const wk = view && view.learning && view.learning.work === c.n && mode !== 'race'; ctx.fillStyle = wk ? '#0a84ff' : 'rgba(10,12,16,.75)'; ctx.beginPath(); ctx.arc(sx, sy, wk ? 10.5 : 9, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = wk ? '#fff' : 'rgba(242,242,247,.85)'; ctx.fillText(String(c.n), sx, sy + 0.5); }
           ctx.font = '700 10px -apple-system, system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,214,10,.85)';
           shape.sectors.forEach((i, k) => { const p = shape.pts[i], m = shape.nor(i); const d = -(shape.half + R + 6 + 8 * px); const [sx, sy] = W2S(p[0] + m[0] * d, p[1] + m[1] * d); ctx.fillText('S' + (k + 2), sx, sy); });
         }
@@ -432,20 +434,26 @@ button.ci-trk { cursor: pointer; } button.ci-trk:hover { background: rgba(255,25
           const moods = { 'fired up': L('fired up', 'crinqué'), focused: L('focused', 'concentré'), calm: L('calm', 'calme'), happy: L('happy', 'content'), frustrated: L('frustrated', 'frustré'), tired: L('tired', 'fatigué'), proud: L('proud', 'fier'), nervous: L('nervous', 'nerveux') };
           add(H(L('The driver', 'Le pilote')), h('div', { class: 'ci-box' },
             h('div', { class: 'ci-drv' }, h('span', { class: 'ci-num', 'aria-hidden': 'true' }, String(v.driver.number)), h('div', {}, h('b', {}, v.driver.name), h('small', {}, v.driver.team + ' · ' + L('22, from Trois-Rivières', '22 ans, de Trois-Rivières')))),
-            h('div', { class: 'ci-tags' }, PatOS.ui.badge(L('Mood: ', 'Humeur : ') + (moods[v.driver.mood] || v.driver.mood)), PatOS.ui.badge(T[st.focus] || st.focus || ''), PatOS.ui.badge(T[st.risk] || st.risk || ''))));
-          const radio = (v.radio || []).slice(0, 30);
-          add(H(L('Team radio', 'Radio d’équipe')), radio.length ? h('div', { class: 'ci-radio' }, ...radio.map((r) => r.kind === 'radio' ? h('div', { class: 'ci-say' }, '“' + r.text + '”', h('small', {}, ago(r.at) + ' · ' + L('gen. ', 'gén. ') + r.gen)) : h('div', { class: 'ci-ev' }, h('span', {}, r.text), h('small', {}, ago(r.at))))) : h('p', { class: 'ci-muted' }, L('Nothing on the radio yet.', 'Rien à la radio pour l’instant.')));
-          if ((v.journal || []).length) add(H(L('His journal', 'Son journal')), h('div', {}, ...v.journal.slice(0, 6).map((j) => h('p', { class: 'ci-jr' }, j.text))));
+            h('div', { class: 'ci-tags' }, PatOS.ui.badge(L('Mood: ', 'Humeur : ') + (moods[v.driver.mood] || v.driver.mood)), PatOS.ui.badge(T[st.focus] || txt(st.focus)), PatOS.ui.badge(T[st.risk] || txt(st.risk)), st.work ? PatOS.ui.badge(L('Working on turn ', 'Travaille le virage ') + st.work, 'blue') : null)));
+          const radio = (v.radio || []).filter((r) => r && txt(r.text)).slice(0, 30);
+          add(H(L('Team radio', 'Radio d’équipe')), radio.length ? h('div', { class: 'ci-radio' }, ...radio.map((r) => r.kind === 'radio' ? h('div', { class: 'ci-say' }, '“' + txt(r.text) + '”', h('small', {}, ago(r.at) + ' · ' + L('gen. ', 'gén. ') + r.gen)) : h('div', { class: 'ci-ev' }, h('span', {}, txt(r.text)), h('small', {}, ago(r.at))))) : h('p', { class: 'ci-muted' }, L('Nothing on the radio yet.', 'Rien à la radio pour l’instant.')));
+          const jr = (v.journal || []).map((j) => txt(j && j.text)).filter(Boolean).slice(0, 6);
+          if (jr.length) add(H(L('His journal', 'Son journal')), h('div', {}, ...jr.map((t) => h('p', { class: 'ci-jr' }, t))));
         } else if (tab === 'progress') {
-          add(H(L('Best lap, generation after generation', 'Meilleur tour, génération après génération')), chart(v.history || []));
-          const ln = v.learning || {}; const c = v.career || {};
-          const stat = (label, val) => h('div', { class: 'ci-stat' }, h('span', { class: 'ci-lab' }, label), h('b', {}, String(val)));
-          add(H(L('Here', 'Ici')), h('div', { class: 'ci-stats' }, stat(L('Generation', 'Génération'), v.gen), stat(L('Best lap', 'Meilleur tour'), fmtLap(v.bestLap)), stat(L('First clean lap', 'Premier tour propre'), v.firstLapGen == null ? '—' : L('gen. ', 'gén. ') + v.firstLapGen), stat(L('Study sessions', 'Séances d’étude'), ln.studies || 0)));
+          const ln = v.learning || {}; const c = v.career || {}; const hist = v.history || [];
+          if (hist.some((x) => x[1] > 0)) add(H(L('Best lap, generation after generation', 'Meilleur tour, génération après génération')), chart(hist));
+          else add(H(L('How far he gets, generation after generation', 'Jusqu’où il se rend, génération après génération')), reach(hist, ln.lapLength || (v.track && v.track.length) || 1));
+          const stat = (label, val) => h('div', { class: 'ci-stat' }, h('span', { class: 'ci-lab' }, label), h('b', {}, txt(val) || '—'));
+          add(H(L('Here', 'Ici')), h('div', { class: 'ci-stats' }, stat(L('Generation', 'Génération'), v.gen), stat(L('Best lap', 'Meilleur tour'), fmtLap(v.bestLap)), stat(L('First clean lap', 'Premier tour propre'), v.firstLapGen == null ? '—' : L('gen. ', 'gén. ') + v.firstLapGen), stat(L('Study sessions', 'Séances d’étude'), ln.studies || 0),
+            stat(L('Working on', 'Travaille'), ln.work ? L('turn ', 'virage ') + ln.work : L('the whole lap', 'tout le tour')), stat(L('Without progress', 'Sans progrès'), (v.stuck || 0) + ' ' + L('gen.', 'gén.'))));
+          const la = v.last; if (la) add(h('p', { class: 'ci-muted' }, L('Last generation: ', 'Dernière génération : ') + la.finished + ' ' + L('finished', 'ont fini') + ' · ' + la.crashed + ' ' + L('crashed', 'accidents') + ' · ' + la.out + ' ' + L('stopped', 'arrêtées') + ' · ' + la.topSpeed + ' km/h' + (la.studied ? ' · ' + L('study session', 'séance d’étude') : '')));
+          if (ln.skill && v.track && ln.skill.track !== v.track.id) add(h('p', { class: 'ci-muted' }, L('Driving he brought from ', 'Conduite apportée de ') + txt(ln.skill.name) + (ln.skill.lap ? ' (' + fmtLap(ln.skill.lap) + ')' : '') + L(': nothing is lost when he changes circuit.', ' : il ne perd rien quand il change de circuit.')));
           if (ln.school) add(h('p', { class: 'ci-muted' }, L('Driving school: ', 'École de pilotage : ') + ln.school.samples.toLocaleString(PatOS.locale) + L(' moments copied from the coach before his first lap.', ' moments copiés du coach avant son premier tour.')));
           if ((ln.notebook || []).length) add(H(L('His notebook: where it goes wrong', 'Son carnet : là où ça accroche')), h('div', { class: 'ci-box' }, ...ln.notebook.map((n) => h('div', { class: 'ci-nb' }, h('span', {}, L('Turn ', 'Virage ') + n.n), h('span', {}, [n.crashes ? n.crashes + ' ' + L('crashes', 'accidents') : '', n.offs ? n.offs + ' ' + L('off track', 'sorties') : '', n.touches ? n.touches + ' ' + L('wall touches', 'touchettes') : ''].filter(Boolean).join(' · '))))));
           if ((ln.hall || []).length) add(H(L('Hall of fame', 'Temple de la renommée')), h('div', { class: 'ci-box' }, ...ln.hall.map((x, k) => h('div', { class: 'ci-nb' }, h('span', {}, (k + 1) + '. ' + fmtLap(x.lap)), h('span', {}, L('gen. ', 'gén. ') + x.gen)))));
-          if ((v.lessons || []).length) add(H(L('What the coach is drilling', 'Ce que le coach martèle')), h('div', {}, ...v.lessons.map((t) => h('p', { class: 'ci-lesson' }, t))));
-          if (v.track.notes) add(H(L('About this circuit', 'À propos de ce circuit')), h('p', { class: 'ci-muted' }, v.track.notes.text));
+          const les = (v.lessons || []).map((t) => txt(t)).filter(Boolean);
+          if (les.length) add(H(L('What the coach is drilling', 'Ce que le coach martèle')), h('div', {}, ...les.map((t) => h('p', { class: 'ci-lesson' }, t))));
+          if (v.track.notes && txt(v.track.notes.text)) add(H(L('About this circuit', 'À propos de ce circuit')), h('p', { class: 'ci-muted' }, txt(v.track.notes.text)));
           add(H(L('Career', 'Carrière')), h('div', { class: 'ci-stats' }, stat(L('Generations', 'Générations'), (c.generations || 0).toLocaleString(PatOS.locale)), stat(L('Laps', 'Tours'), (c.laps || 0).toLocaleString(PatOS.locale)), stat(L('Crashes', 'Accidents'), (c.crashes || 0).toLocaleString(PatOS.locale)), stat(L('Races · wins', 'Courses · victoires'), (c.races || 0) + ' · ' + (c.wins || 0)), stat(L('Podiums', 'Podiums'), c.podiums || 0), stat(L('Poles', 'Poles'), c.poles || 0)));
         } else if (tab === 'season') {
           const ch = v.champ;
@@ -473,6 +481,21 @@ button.ci-trk { cursor: pointer; } button.ci-trk:hover { background: rgba(255,25
           if (isSys() && v.mode === 'race') add(h('p', { class: 'ci-muted' }, L('He can change circuit once the race is over.', 'Il pourra changer de circuit une fois la course finie.')));
         }
         pane.scrollTop = keep;
+      }
+      // before his first clean lap: how far the best car got each generation (share of the 2-lap run), one series
+      function reach(hist, lap) {
+        const pts = hist.map((x) => [x[0], Math.max(0, Math.min(1, x[2] / (2 * lap)))]); const wrap = h('div', { class: 'ci-chart ci-box' });
+        if (pts.length < 2) { wrap.appendChild(h('p', { class: 'ci-muted' }, L('The chart fills in after his first generations.', 'Le graphique se remplit après ses premières générations.'))); return wrap; }
+        const W = 300, Hh = 150, l = 44, r = 8, t = 10, b = 22; const g0 = pts[0][0], g1 = pts[pts.length - 1][0];
+        const X = (g) => l + (g - g0) / Math.max(1, g1 - g0) * (W - l - r), Y = (v) => Hh - b - v * (Hh - t - b);
+        const line = pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('');
+        wrap.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + Hh + '" preserveAspectRatio="none" role="img" aria-label="' + esc(L('How far he gets per generation', 'Distance par génération')) + '">' +
+          [0, 0.5, 1].map((v) => '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="rgba(255,255,255,.08)"/><text x="' + (l - 6) + '" y="' + (Y(v) + 3.5).toFixed(1) + '" text-anchor="end" font-size="9.5" fill="rgba(242,242,247,.6)">' + (v === 1 ? L('2 laps', '2 tours') : v === 0.5 ? L('1 lap', '1 tour') : '0') + '</text>').join('') +
+          '<text x="' + l + '" y="' + (Hh - 6) + '" font-size="9.5" fill="rgba(242,242,247,.6)">' + L('gen. ', 'gén. ') + g0 + '</text><text x="' + (W - r) + '" y="' + (Hh - 6) + '" text-anchor="end" font-size="9.5" fill="rgba(242,242,247,.6)">' + g1 + '</text>' +
+          '<path d="' + line + '" fill="none" stroke="' + LEO_COLOR + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>';
+        const last = pts[pts.length - 1];
+        wrap.appendChild(h('p', { class: 'ci-muted' }, L('No clean lap yet. His furthest car last generation: ', 'Pas encore de tour propre. Sa voiture la plus loin à la dernière génération : ') + Math.round(last[1] * 100) + ' %' + L(' of the 2 laps.', ' des 2 tours.')));
+        return wrap;
       }
       // best lap per generation: one series, so no legend; hover for the exact value
       function chart(hist) {

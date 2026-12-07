@@ -7,13 +7,19 @@
         fastest, cleanly, is kept; the rest are changed a little. How much they change adapts on its own (the "one in five"
         rule: when improvements come often, try bigger changes; when they don't, smaller), times the risk he chooses (bold,
         steady, careful). Stuck for long: newcomers (from his hall of fame, or fresh) so the field isn't one idea.
-     3. Study sessions. Stuck at the same corner for 60 generations: he watches his own onboard with the coach, who says at
+     3. Study sessions. A few generations (8) without progress: he watches his own onboard with the coach, who says at
         every moment what he'd have done (DAgger: the states Léo really gets into, labelled by the coach), and a studied
         version of him joins the field.
    4. Traffic. Once he can get round, practice isn't empty any more: the programme's drivers are out there too (each of his
       40 variations gets its own), a little slower than him, so he has to find a way past without hitting them. More cars as
       he gets better (two, then up to five). Contact costs: a touch damages the car, a big one ends the run. Driving school
       shows him the coach passing slower cars; the rest he learns.
+   5. The simulator. Before a circuit he's never driven, and whenever he comes back to one, he does laps of it in the
+      simulator behind the coach, learned on top of what he already knows (a few gentle passes starting from his own
+      driving: nothing he knows is lost). His driving from the other circuits always comes with him (index.ts › skill):
+      the field on a circuit starts from it, and when he returns somewhere, what he learned since joins the field there.
+   6. His own call. His mind (index.ts) picks a corner to work on; practice then counts his mistakes there
+      more heavily.
    And he keeps a notebook: where he crashes, where he goes off, his best sectors, so he (and his mind, index.ts) knows
    where the time is. Everything here can be saved and picked up again exactly (EngineState is plain JSON). */
 import { type Geo, geo } from './track.ts';
@@ -25,7 +31,7 @@ import { PRINCIPLES } from './corpus.ts';
 
 export type Focus = 'pace' | 'safety' | 'consistency';
 export type Risk = 'bold' | 'steady' | 'careful';
-export interface Strategy { focus: Focus; risk: Risk }
+export interface Strategy { focus: Focus; risk: Risk; /** the corner he chose to work on (his mind), if any */ work?: number | null }
 export interface Notebook { corners: Record<string, { crashes: number; offs: number; touches: number }>; bestSectors: number[] | null }
 export interface EngineState {
   gen: number; pop: number[][]; sigma: number; best: number; stuck: number; wins: number[];
@@ -33,6 +39,8 @@ export interface EngineState {
   studies: number; lastStudyGen: number; notebook: Notebook;
   /** traffic: the generation he first got round (traffic from then on), and the traffic's pace (re-set every 25 generations) */
   trafficFrom?: number | null; tpace?: number | null; tpaceGen?: number;
+  /** moments of this circuit he learned in the simulator behind the coach (first visit, and each time he comes back) */
+  simulator?: number;
 }
 export const POP = 40, ELITE = 4, PRACTICE_LAPS = 2;
 
@@ -56,6 +64,7 @@ export function fitness(g: Geo, c: Car, s: Strategy): number {
   if (c.end === 'finish') f = base + (T - c.endT) * 40 + 500 - invalid * 160;
   else if (c.end === 'crash' || c.end === 'damage') f = base * (s.focus === 'safety' ? 0.8 : s.focus === 'consistency' ? 0.9 : 0.97) - c.endV * 8 + avg * 3; // (hitting the wall slower costs less: that is how braking is discovered)
   else f = base + avg * 3;
+  if (s.work) { const at = c.marks.filter((m) => Math.abs(m) === s.work).length; f -= at * offW * 1.5; if (c.end !== 'finish' && g.cornerAt[c.endAt] === s.work) f -= 250; } // (his own call: the corner he's working on)
   return f - c.offs * offW - c.touches * 60 - c.damage * 300 - c.smooth * smoothW / Math.max(1, c.endT || T) * 30 - (s.focus === 'consistency' ? c.wear * 150 : 0);
 }
 
@@ -65,9 +74,11 @@ const sense = new Float64Array(INPUTS);
 export function examples(ids: string[], rng: Rng, env: Env, margin: number, laps = 2, from?: { brain: number[]; share: number }, traffic = 0): Example[] {
   const out: Example[] = []; const act = new Float64Array(2);
   for (const id of ids) {
-    const g = geo(id); const c = newCar(g, { temp: 85 }); let t = 0; let wobble = 0, wob = 0; const limit = laps * g.L / 10;
+    const g = geo(id); let c = newCar(g, { temp: 85 }); let t = 0; let wobble = 0, wob = 0; const limit = laps * g.L / 10; let respawns = 0;
     const tr = traffic ? trafficCars(g, traffic, env.wet) : []; const group = [c, ...tr]; const touched: Record<string, number> = {}; const tp = margin * 0.8;
-    while (c.alive && t < limit) {
+    for (;;) {
+      if (!c.alive) { if (respawns++ >= 40 || t >= limit) break; const k = (c.idx + Math.round(15 / g.step)) % g.n; c = newCar(g, { idx: k, prog: c.prog + 15, temp: 85 }); c.stallT = c.lapStart = c.sectorStart = t; group[0] = c; wobble = 0; } // (off and out: back on the track a little further on, and on with the lesson)
+      if (t >= limit) break;
       t += DT; let want = drive(g, c, env, margin); if (tr.length) want = racecraft(g, group, c, 0.6, want); senses(g, c, env, sense, group); // (with traffic: the coach passing slower cars)
       if (rng.next() < 0.66) out.push({ x: Float64Array.from(sense), y: [want.steer, want.pedal] });
       // what actually drives: the coach, wobbled; or (in a study session) Léo himself part of the time, so his own mistakes get labelled
@@ -91,10 +102,27 @@ export function school(ids: string[], rng: Rng): { brain: number[]; loss: number
 /* ---------- the engine for one circuit ---------- */
 export function newEngine(id: string, from: number[] | null, rng: Rng, schoolOn: string[]): EngineState {
   let base = from; let sch: EngineState['school'] = null;
-  if (!base) { const s = school(schoolOn.filter((x) => x !== id).slice(0, 3), rng); base = s.brain; sch = { loss: s.loss, samples: s.samples }; }
-  const pop: number[][] = [base.slice()];
-  while (pop.length < POP) pop.push(pop.length < POP * 0.7 ? base.map((v) => r5(v + rng.gauss() * 0.1)) : randomBrain(rng));
-  return { gen: 0, pop, sigma: 0.15, best: -1e9, stuck: 0, wins: [], hall: [], school: sch, studies: 0, lastStudyGen: 0, notebook: { corners: {}, bestSectors: null }, trafficFrom: null, tpace: null, tpaceGen: 0 };
+  const g = geo(id); const dry = { wet: 0, track: 35 };
+  if (!base) { const s = school([id, ...schoolOn.filter((x) => x !== id).slice(0, 2)], rng); base = s.brain; sch = { loss: s.loss, samples: s.samples }; }
+  const sim = simulator(g, base, rng, dry);
+  // the field: what he knows, the same after the simulator, and variations of both (a few wild ones, so it isn't one idea)
+  const pop: number[][] = [base.slice(), sim.brain.slice()];
+  while (pop.length < POP) { const b = pop.length % 2 ? base : sim.brain; pop.push(pop.length < POP * 0.85 ? b.map((v) => r5(v + rng.gauss() * 0.08)) : randomBrain(rng)); }
+  return { gen: 0, simulator: sim.samples, pop, sigma: 0.15, best: -1e9, stuck: 0, wins: [], hall: [], school: sch, studies: 0, lastStudyGen: 0, notebook: { corners: {}, bestSectors: null }, trafficFrom: null, tpace: null, tpaceGen: 0 };
+}
+
+/** laps of this circuit in the simulator behind the coach, learned on top of what he knows (gently: nothing is lost) */
+export function simulator(g: Geo, brain: number[], rng: Rng, env: Env): { brain: number[]; samples: number } {
+  const data = [...examples([g.def.id], rng, env, PRINCIPLES.schoolMargin, 2), ...examples([g.def.id], rng, env, PRINCIPLES.schoolMargin, 2, { brain, share: 0.5 })];
+  const w = brain.slice(); train(w, data, { epochs: 5, rate: 0.01, rng: () => rng.next() });
+  return { brain: w.map(r5), samples: data.length };
+}
+/** back on a circuit (or bringing his newest skill to it): his driving from elsewhere, and the same after a simulator
+ *  session here, take the place of the weakest of the field (the elites stay: nothing learned here is lost either) */
+export function bringIn(e: EngineState, brain: number[], g: Geo, rng: Rng, env: Env): void {
+  const S = simulator(g, brain, rng, env); const sim = S.brain; const n = e.pop.length; e.simulator = (e.simulator || 0) + S.samples;
+  e.pop[n - 1] = brain.slice(); e.pop[n - 2] = sim; e.pop[n - 3] = sim.map((v) => r5(v + rng.gauss() * 0.05)); e.pop[n - 4] = brain.map((v) => r5(v + rng.gauss() * 0.05));
+  e.stuck = 0;
 }
 
 /** after a generation: what it learned, then the next generation's field. Returns what happened (for his radio). */
@@ -115,15 +143,15 @@ export function evolve(e: EngineState, cars: Car[], g: Geo, s: Strategy, rng: Rn
   const rate = e.wins.reduce((a, b) => a + b, 0) / Math.max(1, e.wins.length);
   e.sigma = Math.max(0.03, Math.min(0.6, e.sigma * (rate > 0.2 ? 1.15 : 0.93)));
   const sigma = e.sigma * (s.risk === 'bold' ? 1.8 : s.risk === 'careful' ? 0.55 : 1) * (e.stuck > 40 ? 2 : 1);
-  const p = s.risk === 'bold' ? 0.18 : s.risk === 'careful' ? 0.08 : 0.12;
+  const p = s.risk === 'bold' ? 0.1 : s.risk === 'careful' ? 0.04 : 0.06;
   const order = fit.map((f, i) => [f, i] as [number, number]).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
   const pick = (): number[] => { let b = order[Math.floor(rng.next() * order.length / 2)]; for (let k = 0; k < 2; k++) { const o = order[Math.floor(rng.next() * order.length / 2)]; if (fit[o] > fit[b]) b = o; } return e.pop[b]; };
   const next: number[][] = order.slice(0, ELITE).map((i) => e.pop[i].slice());
   // a study session when stuck a long while
   let studied = false;
-  if (e.stuck >= 60 && e.gen - e.lastStudyGen >= 60) {
+  if (e.gen > 0 && e.stuck >= 8 && e.gen - e.lastStudyGen >= 12) { // (a few generations without progress: he sits down with the coach)
     const st = study(g, e.pop[order[0]], rng, env, trafficFor(e, g, env).n); e.studies++; e.lastStudyGen = e.gen; studied = true;
-    next.push(st, st.map((v) => r5(v + rng.gauss() * 0.05)), st.map((v) => r5(v + rng.gauss() * 0.1)));
+    next.push(st, st.map((v) => r5(v + rng.gauss() * 0.04)));
   }
   const fresh = e.stuck > 30 ? Math.round(POP * 0.15) : 0;
   while (next.length < POP - fresh) {

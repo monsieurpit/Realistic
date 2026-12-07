@@ -27,7 +27,7 @@ import type { Emit, Job } from '../types.ts';
 import { geo, ids, shape, type Geo } from './track.ts';
 import { DT, tyreFor, type Compound } from './physics.ts';
 import { WEIGHTS } from './brain.ts';
-import { type EngineState, type Strategy, POP, PRACTICE_LAPS, Rng, newEngine, evolve, trafficFor } from './learningEngine.ts';
+import { type EngineState, type Strategy, POP, PRACTICE_LAPS, Rng, newEngine, evolve, trafficFor, bringIn } from './learningEngine.ts';
 import { type Weather, newWeather, envOf, describe } from './weather.ts';
 import { type Result, LEO, RIVALS, POINTS, field, matchField, startRace, results } from './weekend.ts';
 import { lessonsFor, circuitNotes, type Situation } from './corpus.ts';
@@ -53,6 +53,25 @@ interface State {
   think: { reason: string; detail: string; tries: number; situation: Situation } | null; lastThinkAt: number; unlocked: string[];
   last: { gen: number; finished: number; crashed: number; out: number; bestLap: number; topSpeed: number; studied: boolean } | null;
   champ: Champ; stops: number | null;
+  /** his driving, wherever he learned it: the newest best (a hall-of-fame lap anywhere, or the field's leader when he
+   *  leaves a circuit). It goes with him: a new circuit starts from it, and a circuit he comes back to gets it in its field */
+  skill?: { brain: number[]; track: string; gen: number; lap: number | null; at: string } | null;
+}
+/** text from the model, whatever shape it came in: a string, an object around one ({"text": …}), or a list */
+export function textOf(x: unknown, depth = 0): string {
+  if (x == null || depth > 3) return '';
+  if (typeof x === 'string') return x;
+  if (typeof x === 'number' || typeof x === 'boolean') return String(x);
+  if (Array.isArray(x)) return x.map((v) => textOf(v, depth + 1)).filter(Boolean).join(' ');
+  if (typeof x === 'object') { const o = x as Record<string, unknown>; for (const k of ['text', 'message', 'radio', 'say', 'content', 'line', 'value', 'journal', 'entry']) if (typeof o[k] === 'string') return o[k] as string; for (const v of Object.values(o)) { const t = textOf(v, depth + 1); if (t) return t; } }
+  return '';
+}
+/** a line for the radio or the journal: markdown, stage directions and labels out ("**Radio:** *deep breath* 'Okay…'" → "Okay…") */
+export function cleanLine(x: unknown): string {
+  let v = textOf(x).replace(/\*\*[^*]{1,30}:\*\*/g, ' ').replace(/^\s*(radio|journal|léo|leo|engineer|ingénieur)\s*:\s*/i, '')
+    .replace(/\*[^*]{1,60}\*/g, ' ').replace(/[*_`#]/g, '').replace(/\s+/g, ' ').trim();
+  for (let k = 0; k < 2; k++) { const m = /^["'“‘«]\s*([\s\S]*?)\s*["'”’»]$/.exec(v); if (m) v = m[1].trim(); }
+  return /\[object \w+\]/.test(v) ? '' : v;
 }
 const MOODS = ['fired up', 'focused', 'calm', 'happy', 'frustrated', 'tired', 'proud', 'nervous'];
 const now = (): string => new Date().toISOString();
@@ -96,6 +115,11 @@ export class RacerPersona {
     const s: State = fresh ? base : Object.assign(base, d, { career: Object.assign(base.career, d!.career) });
     if (!all.includes(s.track)) s.track = all[0];
     s.unlocked = s.unlocked.filter((id) => all.includes(id)); if (!s.unlocked.includes(s.track)) s.unlocked.push(s.track);
+    // (lines saved before the model's answers were cleaned: "[object Object]" and the like go)
+    s.radio = (s.radio || []).filter((r) => r && typeof r.text === 'string').map((r) => (r.kind === 'radio' ? { ...r, text: cleanLine(r.text) } : r)).filter((r) => r.text && !/\[object \w+\]/.test(r.text));
+    s.journal = (s.journal || []).filter((j) => j && typeof j.text === 'string').map((j) => ({ ...j, text: cleanLine(j.text) })).filter((j) => j.text);
+    if (s.skill && (!Array.isArray(s.skill.brain) || s.skill.brain.length !== WEIGHTS)) s.skill = null;
+    if (s.strategy.work != null && !(s.strategy.work >= 1 && s.strategy.work <= geo(s.track).corners.length)) s.strategy.work = null;
     return s;
   }
   rec(id: string): TrackRec {
@@ -111,13 +135,15 @@ export class RacerPersona {
   }
   /** the best driving he has on any other circuit (the most recent one with a lap): what he brings to a new one */
   private bestBrain(except: string): number[] | null {
-    let best: { brain: number[]; at: number } | null = null;
+    if (this.s.skill && this.s.skill.brain.length === WEIGHTS) return this.s.skill.brain;
+    let best: { brain: number[]; at: number } | null = null; let any: { brain: number[]; at: number } | null = null;
     for (const id of ids()) {
       if (id === except) continue; const f = path.join(this.dir, 'tracks', id + '.json'); let st: fs.Stats; try { st = fs.statSync(f); } catch { continue; }
       const r = this.recs.get(id) || this.read<TrackRec>(path.join('tracks', id + '.json'));
       if (r && r.engine && r.firstLapGen != null && (!best || st.mtimeMs > best.at)) best = { brain: r.engine.hall.length ? r.engine.hall[0].brain : r.engine.pop[0], at: st.mtimeMs };
+      if (r && r.engine && Array.isArray(r.engine.pop) && r.engine.pop[0] && r.engine.pop[0].length === WEIGHTS && (!any || st.mtimeMs > any.at)) any = { brain: r.engine.pop[0], at: st.mtimeMs };
     }
-    return best ? best.brain : null;
+    return best ? best.brain : any ? any.brain : null; // (a circuit he never got round still taught him something: never back to school)
   }
   save(force = false): void {
     if (!force) { if (!this.saveT) { this.saveT = setTimeout(() => { this.saveT = null; this.save(true); }, 2000); this.saveT.unref?.(); } return; }
@@ -148,13 +174,20 @@ export class RacerPersona {
   }
   private switchTrack(id: string, why: 'chosen' | 'next'): void {
     if (id === this.s.track) return;
-    this.save(true); this.s.track = id; this.s.pending = null; if (!this.s.unlocked.includes(id)) this.s.unlocked.push(id);
+    const from = this.s.track; const left = this.rec(from);
+    if (left.engine.gen > 0 && (left.engine.hall.length || !this.s.skill || this.s.skill.lap == null)) this.keepSkill(left, left.engine.hall.length ? left.engine.hall[0].brain : left.engine.pop[0]); // (what he leaves with)
+    this.save(true); this.s.track = id; this.s.pending = null; if (!this.s.unlocked.includes(id)) this.s.unlocked.push(id); this.s.strategy.work = null;
     this.s.weather = newWeather(geo(id).meta, this.rng);
+    const known = this.recs.has(id) || fs.existsSync(path.join(this.dir, 'tracks', id + '.json'));
     const r = this.rec(id); r.visits++; this.run = null; this.frames = [];
+    // back on a circuit he knows: what he has learned since (anywhere) joins the field here, after a simulator session
+    if (known && this.s.skill && this.s.skill.track !== id) { bringIn(r.engine, this.s.skill.brain, geo(id), this.rng, envOf(this.s.weather)); this.event(this.s.lang === 'fr' ? 'Simulateur : il ramène ce qu’il a appris à ' + geo(this.s.skill.track).def.name : 'Simulator: he brings back what he learned at ' + geo(this.s.skill.track).def.name); }
     const name = geo(id).def.name;
     this.event((this.s.lang === 'fr' ? 'Nouveau circuit : ' : 'New circuit: ') + name);
     this.wantThink('track', (why === 'next' ? 'You moved on to ' : 'Your engineer sent you to ') + name + (r.firstLapGen != null ? ' (you have driven here before, best lap ' + fmtLap(r.bestLap) + ')' : ' for the first time') + '. Weather: ' + describe(this.s.weather, 'en') + '.', { reason: 'track', track: id, wet: this.s.weather.wet });
   }
+
+  private keepSkill(r: TrackRec, brain: number[]): void { this.s.skill = { brain: brain.slice(), track: r.id, gen: r.engine.gen, lap: r.bestLap, at: now() }; }
 
   /* ---------- the session: called about 20 times a second by server.ts ---------- */
   setWatched(n: number): void { if (n > 0) this.watchedUntil = Date.now() + 8000; }
@@ -164,7 +197,7 @@ export class RacerPersona {
     if (gate.busy) { if (this.phase !== 'paused' || this.pausedFor !== gate.reason) { this.phase = 'paused'; this.pausedFor = gate.reason; this.changed = true; this.save(true); } return; } // (paused: every car stays exactly where it is)
     if (this.phase !== 'racing') { this.phase = 'racing'; this.pausedFor = null; this.changed = true; }
     if (!this.run) { if (this.s.pending === 'weekend') this.startWeekend(); else { const g = geo(this.s.track), e = this.rec(this.s.track).engine; this.run = S.newPractice(this.s.track, e.gen, this.s.weather, trafficFor(e, g, envOf(this.s.weather))); } this.frames = []; this.frameAcc = 0; }
-    const tail = this.run.mode === 'practice' && !this.run.cars[0].alive; // (the car the watchers follow is out: nothing left to see in this generation)
+    const tail = this.run!.mode === 'practice' && !this.run!.cars[0].alive; // (the car the watchers follow is out: nothing left to see in this generation)
     const watching = this.watched() && !tail; const speed = watching ? SPEED_WATCHED : tail && this.watched() ? SPEED_TAIL : SPEED_ALONE;
     this.acc += Math.min(realMs, 250) / 1000 * speed; let steps = Math.floor(this.acc / DT); this.acc -= steps * DT; steps = Math.min(steps, 3000);
     while (steps > 0 && this.run) {
@@ -197,7 +230,7 @@ export class RacerPersona {
     const gen = e.gen; const res = evolve(e, run.cars, g, this.s.strategy, this.rng, env); const genBest = res.bestLap;
     const prevBest = r.bestLap; const firstLap = genBest != null && r.firstLapGen == null;
     if (firstLap) r.firstLapGen = gen;
-    if (genBest != null && (r.bestLap == null || genBest < r.bestLap)) { r.bestLap = genBest; r.bestLapGen = gen; if (prevBest == null || prevBest - genBest >= 300) r.lastImproveGen = gen; }
+    if (genBest != null && (r.bestLap == null || genBest < r.bestLap)) { r.bestLap = genBest; r.bestLapGen = gen; if (prevBest == null || prevBest - genBest >= 300) r.lastImproveGen = gen; if (e.hall.length) this.keepSkill(r, e.hall[0].brain); }
     r.laps += laps; r.crashes += crashed;
     r.history.push([gen, genBest || 0, Math.round(Math.max(...run.cars.map((c) => c.prog)))]); if (r.history.length > 600) r.history.splice(0, r.history.length - 600);
     const C = this.s.career; C.generations++; C.laps += laps; C.crashes += crashed; C.simSeconds = Math.round(C.simSeconds + run.t); if (res.studied) C.studies++;
@@ -276,6 +309,10 @@ export class RacerPersona {
     const lang = this.s.lang; const id = this.s.track; const r = this.rec(id); const g = geo(id); const ch = this.s.champ; const C = this.s.career;
     const notes = circuitNotes(id, 'en'); const lessons = lessonsFor(t.situation || { reason: t.reason }, 'en', 3);
     const inRace = t.reason === 'prerace';
+    const nbTop = Object.entries(r.engine.notebook.corners).map(([k, v]) => ({ n: +k, score: v.crashes * 3 + v.offs + v.touches * 2, ...v })).sort((a, b) => b.score - a.score).slice(0, 3);
+    const trend = r.history.slice(-30).filter((h) => h[1] > 0);
+    const trendText = trend.length >= 2 ? 'Over the last ' + trend.length + ' generations with a clean lap your best went from ' + fmtLap(trend[0][1]) + ' to ' + fmtLap(Math.min(...trend.map((h) => h[1]))) + '.' : r.history.length ? 'Furthest any of your cars got lately: ' + Math.round(Math.max(...r.history.slice(-10).map((h) => h[2]))) + ' m of the ' + Math.round(g.L) + ' m lap.' : '';
+    const learnFacts = (nbTop.length ? 'Your notebook, where it goes wrong most: ' + nbTop.map((c) => 'turn ' + c.n + ' (' + c.crashes + ' crashes, ' + c.offs + ' offs)').join(', ') + '. ' : '') + trendText + (this.s.strategy.work ? ' You are working on turn ' + this.s.strategy.work + '.' : '');
     const facts = [
       'Circuit: ' + g.def.full + ' (' + g.def.name + ', ' + (g.def.length / 1000).toFixed(3) + ' km, ' + g.corners.length + ' corners).' + (notes ? ' ' + notes.text : ''),
       'Generation ' + r.engine.gen + ' here. Your best lap here: ' + fmtLap(r.bestLap) + (r.firstLapGen != null ? ' (first full lap at generation ' + r.firstLapGen + ')' : ' (no full lap yet)') + '.',
@@ -284,28 +321,33 @@ export class RacerPersona {
       'Your current approach: focus ' + this.s.strategy.focus + ', risk ' + this.s.strategy.risk + '. Your mood: ' + this.s.mood + '.',
       lessons.length ? 'What your coach drilled into you that fits right now: ' + lessons.map((l) => '"' + l + '"').join(' ') : '',
       this.s.journal.length ? 'Your last journal lines: ' + this.s.journal.slice(-3).map((j) => '"' + j.text + '"').join(' ') : '',
+      learnFacts,
       'What just happened: ' + (t.reason === 'hello' || t.reason === 'start' ? 'You are getting in the car for a practice session at ' + g.def.name + '. Weather: ' + describe(this.s.weather, 'en') + '.' : t.detail)
     ].filter(Boolean).join('\n');
     const stopsAsk = inRace ? (lang === 'fr' ? ', "stops": 0, 1 ou 2 (combien d\'arrêts aux puits tu veux faire)' : ', "stops": 0, 1 or 2 (how many pit stops you want to make)') : '';
     const ask = lang === 'fr'
-      ? 'Réponds en JSON seulement : {"radio": "ce que tu dis à ton ingénieur à la radio, 1 ou 2 phrases, en français québécois", "journal": "une phrase pour ton journal, en français québécois", "mood": "un de: ' + MOODS.join(', ') + '", "focus": "pace, safety ou consistency", "risk": "bold, steady ou careful"' + stopsAsk + '}. focus et risk, c\'est comment tu veux pousser pour la suite : bold essaie de plus gros changements, careful des petits; safety punit plus les sorties de piste, pace cherche la vitesse, consistency la régularité pis les pneus.'
-      : 'Answer in JSON only: {"radio": "what you say to your engineer on the radio, 1 or 2 sentences", "journal": "one sentence for your journal", "mood": "one of: ' + MOODS.join(', ') + '", "focus": "pace, safety or consistency", "risk": "bold, steady or careful"' + stopsAsk + '}. focus and risk are how you want to push next: bold tries bigger changes, careful smaller ones; safety punishes going off more, pace chases speed, consistency rewards smooth laps and saving tyres.';
+      ? 'Réponds en JSON seulement : {"radio": "ce que tu dis à ton ingénieur à la radio, 1 ou 2 phrases, en français québécois", "journal": "une phrase pour ton journal, en français québécois", "mood": "un de: ' + MOODS.join(', ') + '", "focus": "pace, safety ou consistency", "risk": "bold, steady ou careful", "work": le numéro du virage sur lequel tu veux travailler (1 à ' + g.corners.length + ') ou null' + stopsAsk + '}. Chaque valeur est une simple chaîne de texte (ou un nombre), jamais un objet. focus et risk, c\'est comment tu veux pousser pour la suite : bold essaie de plus gros changements, careful des petits; safety punit plus les sorties de piste, pace cherche la vitesse, consistency la régularité pis les pneus.'
+      : 'Answer in JSON only: {"radio": "what you say to your engineer on the radio, 1 or 2 sentences", "journal": "one sentence for your journal", "mood": "one of: ' + MOODS.join(', ') + '", "focus": "pace, safety or consistency", "risk": "bold, steady or careful", "work": the number of the corner you want to work on (1 to ' + g.corners.length + ') or null' + stopsAsk + '}. Every value is a plain string (or a number), never an object. focus and risk are how you want to push next: bold tries bigger changes, careful smaller ones; safety punishes going off more, pace chases speed, consistency rewards smooth laps and saving tyres.';
     const chat = this.rt.chat; let ok = false;
     try {
       await chat.ensure(); chat.hold();
       try {
         const out = await complete(chat, [{ role: 'system', content: IDENTITY[lang] }, { role: 'user', content: facts + '\n\n' + ask }], { slot: SLOT.other, temperature: 0.8, maxTokens: 240, json: true, signal: job.yield, timeoutMs: 45000 });
-        const j = parseJson<{ radio?: string; journal?: string; mood?: string; focus?: string; risk?: string; stops?: number }>(out.text);
-        const say = (x: unknown): string => { let v = stripEmoji(String(x || '')).replace(/\s+/g, ' ').trim().slice(0, 280); if (hasSwear(v)) v = cleanSwears(v, lang); return v; };
-        if (j && j.radio) {
-          const radio = say(j.radio), journal = say(j.journal);
+        const j = parseJson<{ radio?: unknown; journal?: unknown; mood?: unknown; focus?: unknown; risk?: unknown; stops?: unknown; work?: unknown }>(out.text);
+        const say = (x: unknown): string => { let v = cleanLine(stripEmoji(textOf(x))).slice(0, 280); if (hasSwear(v)) v = cleanSwears(v, lang); return v; };
+        const word = (x: unknown): string => textOf(x).toLowerCase().trim();
+        const radio = j ? say(j.radio) : '';
+        if (j && radio) {
+          const journal = say(j.journal); const mood = word(j.mood), focus = word(j.focus), risk = word(j.risk);
+          const stopsT = textOf(j.stops).trim(), stops = Number(stopsT); const work = parseInt(textOf(j.work).replace(/[^0-9]/g, ''), 10);
           this.s.radio.push({ at: now(), text: radio, track: id, gen: r.engine.gen, kind: 'radio' }); if (this.s.radio.length > 120) this.s.radio.splice(0, this.s.radio.length - 120);
           if (journal) { this.s.journal.push({ at: now(), text: journal, track: id }); if (this.s.journal.length > 60) this.s.journal.splice(0, this.s.journal.length - 60); }
-          if (j.mood && MOODS.includes(j.mood)) this.s.mood = j.mood;
-          if (j.focus === 'pace' || j.focus === 'safety' || j.focus === 'consistency') this.s.strategy.focus = j.focus;
-          if (j.risk === 'bold' || j.risk === 'steady' || j.risk === 'careful') this.s.strategy.risk = j.risk;
+          if (MOODS.includes(mood)) this.s.mood = mood;
+          if (focus === 'pace' || focus === 'safety' || focus === 'consistency') this.s.strategy.focus = focus;
+          if (risk === 'bold' || risk === 'steady' || risk === 'careful') this.s.strategy.risk = risk;
+          if (!inRace) this.s.strategy.work = work >= 1 && work <= g.corners.length ? work : null; // (his own call: practice weighs his mistakes there more)
           // his strategy call: how many stops (the race is already under way; the stops still to come follow his call)
-          if (inRace && (j.stops === 0 || j.stops === 1 || j.stops === 2) && this.run && this.run.race) this.run.race.plan.stops = j.stops;
+          if (inRace && stopsT !== '' && (stops === 0 || stops === 1 || stops === 2) && this.run && this.run.race) this.run.race.plan.stops = stops;
           ok = true; log('racer: radio (' + t.reason + ')');
         }
       } finally { chat.release(); }
@@ -329,7 +371,7 @@ export class RacerPersona {
       track: { id, name: g.def.name, full: g.def.full, country: g.meta.country, length: g.def.length, width: g.def.width, laps: R ? R.laps : PRACTICE_LAPS, raceLaps: g.meta.raceLaps, turns: g.corners.length, anticlockwise: !!g.meta.anticlockwise, notes, ...(o.geo ? shape(g) : {}) },
       weather: { rain: Math.round(w.rain * 100), wet: Math.round(w.wet * 100), track: Math.round(w.track), air: Math.round(w.air), text: describe(w, lang) },
       gen: e.gen, bestLap: r.bestLap, bestLapGen: r.bestLapGen, firstLapGen: r.firstLapGen, stuck: e.stuck, mastered: r.mastered,
-      traffic: this.run && this.run.traffic ? this.run.traffic[0].length : 0, learning: { sigma: Math.round(e.sigma * 1000) / 1000, studies: e.studies, school: e.school, hall: e.hall.slice(0, 5).map((h) => ({ lap: h.lap, gen: h.gen })), bestSectors: e.notebook.bestSectors, notebook: corners, trouble: trouble.n || null },
+      traffic: this.run && this.run.traffic ? this.run.traffic[0].length : 0, learning: { work: this.s.strategy.work || null, skill: this.s.skill ? { track: this.s.skill.track, name: geo(this.s.skill.track).def.name, lap: this.s.skill.lap, gen: this.s.skill.gen } : null, lapLength: Math.round(geo(id).L), sigma: Math.round(e.sigma * 1000) / 1000, studies: e.studies, school: e.school, hall: e.hall.slice(0, 5).map((h) => ({ lap: h.lap, gen: h.gen })), bestSectors: e.notebook.bestSectors, notebook: corners, trouble: trouble.n || null },
       lessons: lessonsFor(this.s.think ? this.s.think.situation : { reason: run && run.mode === 'race' ? 'prerace' : 'debrief', wet: w.wet, track: id, crashCorner: trouble.corner, worn: !!leo && leo.wear > 0.6 }, lang, 3),
       history: r.history.slice(-300), weekends: r.weekends.slice(-6).reverse(), last: this.s.last, career: this.s.career, tracks,
       champ: { season: this.s.champ.season, round: this.s.champ.round, rounds: ids().length, standings: this.s.champ.standings, results: this.s.champ.results.slice(-8).reverse(), champions: this.s.champ.champions },

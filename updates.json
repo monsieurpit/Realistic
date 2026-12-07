@@ -1,6 +1,34 @@
 [
   {
     "version": "4.6.0",
+    "beta": 74,
+    "date": "2026-12-07",
+    "title": {
+      "en": "PatOS 4.6: Circuit, Léo Learns Faster",
+      "fr": "PatOS 4.6 : Circuit, Léo apprend plus vite"
+    },
+    "notes": {
+      "en": [
+        "Léo learns much faster: before a circuit he does laps of it in the simulator behind the coach, he sits down with the coach whenever a few generations go by without progress, and he now often gets round on his first try. After 100 generations he laps Montréal about 12 seconds faster than before, often quicker than his own coach.",
+        "He never loses his skills: the driving he learned anywhere comes with him to the next circuit, and when he returns to a circuit, what he learned since joins his practice there.",
+        "He thinks, and it changes how he trains: after a session he picks a corner to work on (shown in blue on the map and on his card), and practice counts his mistakes there more.",
+        "The Learning tab updates as he goes: before his first clean lap it shows how far he gets each generation, plus the last generation's results, the corner he's working on and where his driving comes from.",
+        "When the car you're watching crashes in practice, the next try starts within seconds instead of making you wait for the other 39 versions.",
+        "Fixed: some radio lines showed as “[object Object]”, and some had stray formatting."
+      ],
+      "fr": [
+        "Léo apprend beaucoup plus vite : avant un circuit, il en fait des tours au simulateur derrière le coach, il s’assoit avec le coach dès que quelques générations passent sans progrès, et souvent il fait le tour dès son premier essai. Après 100 générations, il tourne à Montréal environ 12 secondes plus vite qu’avant, souvent plus vite que son propre coach.",
+        "Il ne perd jamais ses acquis : la conduite qu’il a apprise n’importe où le suit au prochain circuit, et quand il revient sur un circuit, ce qu’il a appris depuis rejoint sa pratique là-bas.",
+        "Il réfléchit, et ça change son entraînement : après une séance, il choisit un virage à travailler (en bleu sur la carte et sur sa fiche), et la pratique compte plus ses erreurs à cet endroit.",
+        "L’onglet Apprentissage se met à jour au fur et à mesure : avant son premier tour propre, il montre jusqu’où il se rend à chaque génération, en plus des résultats de la dernière génération, du virage qu’il travaille et d’où vient sa conduite.",
+        "Quand la voiture que tu regardes s’écrase en pratique, le prochain essai commence en quelques secondes au lieu de te faire attendre les 39 autres versions.",
+        "Corrigé : certaines lignes de radio s’affichaient comme « [object Object] », et d’autres avaient du formatage en trop."
+      ]
+    },
+    "shown": 41
+  },
+  {
+    "version": "4.6.0",
     "beta": 73,
     "date": "2026-12-07",
     "title": {
