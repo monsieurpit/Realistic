@@ -10,8 +10,11 @@
      - The race: five red lights, then go. The rivals drive with racecraft (traffic.ts, the corpus's rules); Léo sees the car
        ahead with his own network and learned what to do with it in practice traffic. Racecraft: seeing the car ahead, following in its slipstream, pulling out to pass on the side with room, lifting when there is none. DRS
        opens on the straights within about a second of the car ahead. Cars touch: a small one bends a wing (slower), a big one
-       ends the race for both. Tyres wear and the weather changes, so cars stop in the pits (about 20 seconds) for the
-       tyre that fits: the plan Léo chose before the race, or sooner if the rain comes.
+       ends the race for both. Tyres wear and the weather changes, so cars stop in the pits for the tyre that fits: the
+       plan Léo chose before the race, or sooner if the rain comes. A stop is a crew's stop: about 2.5 seconds stationary
+       (a few more with a broken wing to change), then out at pit-lane speed: some 6 to 8 seconds lost in all.
+     - The classification: finishers by the laps they did, then the order they crossed the line (a car a lap down is
+       never ahead of one that did every lap).
      - The points: 25, 18, 15, 12, 10, 8, 6, 4, 2, 1, and a championship across the circuits. */
 import { type Geo, inDrs } from './track.ts';
 import { type Car, type Compound, type Env, type Controls, DT, newCar, stepCar, tyreFor, bestValid } from './physics.ts';
@@ -118,7 +121,7 @@ export function stepRace(g: Geo, cars: Car[], R: RaceState, env: Env, t: number,
       const left = R.laps - c.lap; const e = R.entrants[i]; const right = tyreFor(env.wet, left); const kind = (x: Compound): string => (x === 'inter' || x === 'wet' ? x : 'slick');
       const planned = e.leo && c.stops < R.plan.stops && c.lap >= Math.round(R.laps / (R.plan.stops + 1)) * (c.stops + 1);
       if (left >= 1 && (c.wear > 0.7 || kind(right) !== kind(c.tyre) || planned || c.damage > 0.45)) {
-        c.pit = 20 + rng.next() * 2.5 + (c.damage > 0.3 ? 6 : 0); c.stops++; c.tyre = kind(right) === 'slick' && e.leo && planned ? (left > 5 ? 'medium' : 'soft') : right;
+        c.pit = 2.2 + rng.next() * 1.2 + (c.damage > 0.3 ? 3 : 0); c.stops++; c.tyre = kind(right) === 'slick' && e.leo && planned ? (left > 5 ? 'medium' : 'soft') : right;
         c.wear = 0; c.temp = 65; c.damage = c.damage > 0.3 ? 0.05 : c.damage; c.lat = -(g.half - 2); c.drs = false; c.tow = 0;
       }
     }
@@ -131,7 +134,8 @@ export function stepRace(g: Geo, cars: Car[], R: RaceState, env: Env, t: number,
 export function order(cars: Car[], R: RaceState): number[] {
   const rest = cars.map((_, i) => i).filter((i) => !R.finishOrder.includes(i));
   rest.sort((a, b) => { const A = cars[a], B = cars[b]; const ra = A.alive || A.end === 'finish' ? 0 : 1, rb = B.alive || B.end === 'finish' ? 0 : 1; if (ra !== rb) return ra - rb; return (B.prog - (B.pit > 0 ? B.pit * 70 : 0)) - (A.prog - (A.pit > 0 ? A.pit * 70 : 0)); });
-  return [...R.finishOrder, ...rest];
+  const done = R.finishOrder.map((i, k) => ({ i, k })).sort((a, b) => cars[b.i].lap - cars[a.i].lap || a.k - b.k).map((x) => x.i);
+  return [...done, ...rest];
 }
 export interface Result { pos: number; name: string; number: number; team: string; color: string; leo: boolean; laps: number; status: string; time: number | null; best: number | null; points: number; stops: number }
 export function results(cars: Car[], R: RaceState): Result[] {
