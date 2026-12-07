@@ -1,12 +1,14 @@
 /* The PatOS Pill (3.3): the live centre of PatOS. A capsule of dark glass at the top of the screen that shows what is happening
    right now and changes shape with it.
 
-   compact     the most important thing. A second one waits in a bubble beside it.
+   compact     the most important thing. A second one waits in a bubble beside it (5.0: scroll on the capsule, swipe it or
+               click the bubble to slide to the next one).
    expanded    (point at it or click it) the Activity Overview: the main activity with its controls, every other activity with
                its state and quick controls, and what finished recently. Click an activity to bring it to the top, its icon to
                open its app. Esc or a click outside closes it.
    flashes     the volume, the brightness, Do Not Disturb, charging, the network, finished or failed jobs, and messages and
                important notifications (they go to Notification Center too).
+   reply       (5.0) a message from a conversation: click it and answer in the Pill.
 
    What feeds it (only real things: nothing is invented, and progress is only what a job reports):
      live activities (copies, backups, downloads, Shared Spaces), Music (with what's next and the output device), the Clock's
@@ -34,7 +36,7 @@
   const PRI = { critical: 100, important: 80, normal: 55, background: 25 };
   const TONE = { warning: '#ff9f0a', critical: '#ff453a', failed: '#ff453a', done: '#34c759' };
   let wrap = null, pill = null, side = null, srLive = null, measure = null;
-  let mode = 'hidden', pinned = false, focusId = null, shown = [], flashNow = null, flashT = 0, hoverT = 0, leaveT = 0, tickT = 0, barsRaf = 0;
+  let mode = 'hidden', pinned = false, focusId = null, cycleId = null, sideId = null, replyTo = null, shown = [], flashNow = null, flashT = 0, hoverT = 0, leaveT = 0, tickT = 0, barsRaf = 0;
   const flashQ = [];
 
   /* ---------- small helpers ---------- */
@@ -124,7 +126,9 @@
         state: left != null ? clock(left) : a.progress != null ? Math.round(a.progress * 100) + '%' : T(a.status === 'paused' ? 'Paused' : 'Working…'), progress: a.progress, ticks: left != null,
         actions: acts2.concat([{ icon: 'close', label: T('Dismiss'), run: () => dismiss(a.id), quiet: true }]),
         open: a.open ? () => (typeof a.open === 'function' ? a.open() : PatOS.launch(a.open.app || a.app, a.open.args || {})) : PatOS.apps[a.app] && a.app !== 'about' ? () => PatOS.launch(a.app) : null,
-        big: a.progress != null || left != null ? () => h('div', { class: 'pl-big' }, h('div', { class: 'pl-bar' }, h('i', { style: { width: Math.round((a.progress != null ? a.progress : 0) * 100) + '%' } }))) : null
+        big: a.progress != null || left != null ? () => { const p = a.progress != null ? a.progress : 0, el = Date.now() - a.started, eta = a.progress != null && p > 0.04 && p < 1 && el > 3000 ? el * (1 - p) / p : null;
+          return h('div', { class: 'pl-big' }, h('div', { class: 'pl-bar' }, h('i', { style: { width: Math.round(p * 100) + '%' } })),
+            a.progress != null ? h('div', { class: 'pl-meta' }, h('span', {}, Math.round(p * 100) + '%'), h('span', {}, eta != null ? T('about') + ' ' + clock(eta) + ' ' + T('left') : T('Started') + ' ' + ago(a.started))) : null); } : null
       };
     }).filter(Boolean);
   }
@@ -319,7 +323,7 @@
     const base = { app: 'weather', open, actions: [{ icon: 'window', label: T('Open Weather'), run: open }] };
     if (w.severe && SEVERE[w.severe.kind]) {
       const [what, color] = SEVERE[w.severe.kind]; const soon = w.severe.at - Date.now() < 3600000;
-      return [Object.assign({ id: 'wx:severe', pri: 70, lead: glyph('warn', color), title: T(what) + ' ' + (soon ? T('now') : T('around') + ' ' + timeAt(w.severe.at)), sub: T('From the forecast') + ' · ' + w.place, tone: color, state: T(what), trail: '<b class="pl-num pl-temp">' + w.temp + '°</b>' }, base)];
+      return [Object.assign({ id: 'wx:severe', pri: 70, lead: glyph('warn', color), title: T(what) + ' ' + (soon ? T('now') : T('around') + ' ' + timeAt(w.severe.at)), sub: T('From the forecast') + ' · ' + w.place, tone: color, state: soon ? T('Now') : timeAt(w.severe.at), trail: '<b class="pl-num pl-temp">' + w.temp + '°</b>' }, base)];
     }
     if (w.rainIn != null && w.rainIn <= 60) {
       const what = w.rainKind === 'snow' ? 'Snow' : 'Rain';
@@ -369,11 +373,11 @@
       it.trail ? h('span', { class: 'pl-trail', html: it.trail }) : null);
   }
   function mainCard(it) {
-    const acts = (it.actions || []).filter((a) => !a.quiet || !(it.actions || []).some((b) => !b.quiet));
+    const all = it.actions || [], loud = all.filter((a) => !a.quiet), quiet = loud.length ? [] : all.filter((a) => a.quiet), acts = loud;
     return h('div', { class: 'pl-card' },
       h('div', { class: 'pl-head' }, h('button', { class: 'pl-lead big', html: it.lead || '', 'aria-label': T('Open'), onclick: (e) => { e.stopPropagation(); if (it.open) { collapse(); it.open(); } } }),
         h('span', { class: 'pl-t' }, h('b', {}, it.title || ''), it.sub ? h('small', {}, it.sub) : null),
-        it.open ? h('button', { class: 'pl-open', 'aria-label': T('Open'), title: T('Open') + ' ' + appName(it.app), onclick: (e) => { e.stopPropagation(); collapse(); it.open(); }, html: sym('up') }) : null),
+        it.open ? h('button', { class: 'pl-open', 'aria-label': T('Open'), title: T('Open') + ' ' + appName(it.app), onclick: (e) => { e.stopPropagation(); collapse(); it.open(); }, html: sym('up') }) : null, ...quiet.map((a) => actBtn(a, 'pl-qa pl-x'))),
       it.big ? it.big() : null, acts.length ? h('div', { class: 'pl-acts' }, ...acts.map((a) => actBtn(a))) : null);
   }
   function row(it) {
@@ -388,6 +392,21 @@
     return h('div', { class: 'pl-arow done' }, h('span', { class: 'pl-lead', html: hasApp ? appIcon(x.app) : g }),
       h('span', { class: 'pl-t' }, h('b', {}, x.title), h('small', {}, (x.sub ? x.sub + ' · ' : '') + ago(x.t))),
       hasApp ? h('span', { class: 'pl-state', html: g }) : null, h('button', { class: 'pl-qa', 'aria-label': T('Dismiss'), title: T('Dismiss'), html: sym('close'), onclick: (e) => { e.stopPropagation(); hist = hist.filter((y) => y !== x); saveHist(); render(); } }));
+  }
+  function replyCard(r) {
+    const input = h('input', { class: 'pl-in', type: 'text', maxlength: '2000', placeholder: T('Reply…'), 'aria-label': T('Reply'), enterkeyhint: 'send' });
+    const send = () => {
+      const t = input.value.trim(); if (!t) return;
+      try { PatOS.chat.send(r.reply, t); collapse(); flash({ kind: 'sent', lead: glyph('send', TONE.done), title: T('Sent'), sub: t.slice(0, 60), tone: TONE.done, status: 'done' }); }
+      catch (e) { input.classList.add('bad'); input.value = ''; input.placeholder = String(e.message || e); }
+    };
+    input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); send(); } if (e.key === 'Escape') collapse(); });
+    input.addEventListener('click', (e) => e.stopPropagation());
+    return h('div', { class: 'pl-list pl-reply' },
+      h('div', { class: 'pl-head' }, h('span', { class: 'pl-lead big', html: r.lead || '' }), h('span', { class: 'pl-t' }, h('b', {}, r.title || ''), h('small', {}, T('Messages'))),
+        h('button', { class: 'pl-open', 'aria-label': T('Open'), title: T('Open') + ' ' + appName('messages'), onclick: (e) => { e.stopPropagation(); collapse(); PatOS.launch('messages', { chat: r.reply }); }, html: sym('up') })),
+      h('div', { class: 'pl-bubble' }, r.sub || ''),
+      h('div', { class: 'pl-form' }, input, h('button', { class: 'pl-act main pl-send', 'aria-label': T('Send'), title: T('Send'), onclick: (e) => { e.stopPropagation(); send(); }, html: sym('send') })));
   }
   function overview(all) {
     const main = all[0], rest = all.slice(1);
@@ -406,19 +425,37 @@
     wrap.append(pill, side, srLive, measure); document.body.appendChild(wrap);
     pill.addEventListener('pointerenter', () => { clearTimeout(leaveT); if (flashNow) { clearTimeout(flashT); } else if (mode === 'compact' && !PatOS.isMobile && S().pillHover !== false) hoverT = setTimeout(() => expand(false), 420); });
     pill.addEventListener('pointerleave', () => { clearTimeout(hoverT); if (flashNow) flashT = setTimeout(endFlash, 900); if (mode === 'expanded' && !pinned && S().pillAutoCollapse !== false) leaveT = setTimeout(collapse, 380); });
+    let wheelAcc = 0, wheelT = 0, downX = null, swiped = false;
+    pill.addEventListener('wheel', (e) => {
+      if (mode !== 'compact' || flashNow) return; e.preventDefault();
+      wheelAcc += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (Math.abs(wheelAcc) >= 24 && Date.now() - wheelT > 380) { wheelT = Date.now(); cycle(wheelAcc > 0 ? 1 : -1); wheelAcc = 0; }
+    }, { passive: false });
+    pill.addEventListener('pointerdown', (e) => { downX = mode === 'compact' && !flashNow ? e.clientX : null; swiped = false; });
+    pill.addEventListener('pointerup', (e) => { if (downX != null && Math.abs(e.clientX - downX) > 28) { swiped = true; cycle(e.clientX < downX ? 1 : -1); } downX = null; });
     pill.addEventListener('click', () => {
+      if (swiped) { swiped = false; return; }
+      if (flashNow && flashNow.reply && PatOS.chat) { const f = flashNow; endFlash(); replyTo = f; expand(true); return; }
       if (flashNow) { const f = flashNow; endFlash(); if (f.onClick) f.onClick(); return; }
       if (mode === 'expanded') { pinned = true; return; }
       expand(true);
     });
     pill.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { if (e.target !== pill) return; e.preventDefault(); mode === 'expanded' ? collapse() : expand(true); } });
     pill.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); const it = shown[0]; PatOS.menu([it && it.open ? { label: T('Open') + ' ' + appName(it.app), action: it.open } : null, { label: T('Activity Overview'), action: () => expand(true) }, { label: T('PatOS Pill Settings…'), action: () => PatOS.launch('settings', { pane: 'dock' }) }, { divider: true }, { label: T('Hide the PatOS Pill'), action: () => PatOS.setSetting('pillOn', false) }].filter(Boolean), e.clientX, e.clientY + 8); });
-    side.addEventListener('click', (e) => { e.stopPropagation(); const l = collect().compact; if (l[1]) { focusId = l[1].id; expand(true); } });
+    side.addEventListener('click', (e) => { e.stopPropagation(); if (sideId) { cycleId = sideId; pill.dataset.dir = 'next'; schedule(); setTimeout(() => { delete pill.dataset.dir; }, 450); } });
     document.addEventListener('pointerdown', (e) => { if (mode === 'expanded' && wrap && !wrap.contains(e.target) && !e.target.closest('.menu')) collapse(); }, true);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && mode === 'expanded') collapse(); });
   }
-  function expand(pin) { if (flashNow) endFlash(); pinned = !!pin; mode = 'expanded'; render(); }
-  function collapse() { pinned = false; focusId = null; if (mode === 'expanded') { mode = 'compact'; render(); } }
+  function expand(pin) { if (flashNow) endFlash(); pinned = !!pin; mode = 'expanded'; if (!focusId && cycleId) focusId = cycleId; render(); }
+  function collapse() { pinned = false; focusId = null; replyTo = null; if (mode === 'expanded') { mode = 'compact'; render(); } }
+  // the capsule shows one thing at a time: swipe it, scroll on it or click the bubble for the next one (it slides in from that side)
+  function cycle(d) {
+    const l = collect().compact; if (l.length < 2) return;
+    const cur = Math.max(0, l.findIndex((x) => x.id === (cycleId || l[0].id)));
+    cycleId = l[(cur + d + l.length) % l.length].id; if (cycleId === l[0].id) cycleId = null;
+    pill.dataset.dir = d > 0 ? 'next' : 'prev'; render(); setTimeout(() => { delete pill.dataset.dir; }, 450);
+    if (PatOS.haptic) try { PatOS.haptic('light'); } catch (e) {}
+  }
 
   let lastKey = '';
   function morph(content, key, big) {
@@ -431,10 +468,13 @@
     if (old && key === lastKey) { old.replaceWith(box); if (scroll && box.firstChild) box.firstChild.scrollTop = scroll; }
     else {
       if (old) { old.classList.add('out'); setTimeout(() => old.remove(), 220); }
-      box.classList.add('in'); pill.appendChild(box); requestAnimationFrame(() => box.classList.remove('in'));
-      if (old && !PatOS.settings.reduceMotion && pill.animate) pill.animate([{ transform: big ? 'scale(.97,1.03)' : 'scale(1.05,.9)' }, { transform: 'none' }], { duration: 520, easing: PatOS.motion ? PatOS.motion.get().easing : 'ease-out' });
+      box.classList.add('in', 'fresh'); pill.appendChild(box); requestAnimationFrame(() => box.classList.remove('in')); setTimeout(() => box.classList.remove('fresh'), 900);
+      const ow = pill._w || w, grew = big !== !!pill._big;
+      if (old && !PatOS.settings.reduceMotion && pill.animate && (grew || Math.abs(ow - w) > 24)) pill.animate(grew
+        ? [{ transform: big ? 'scale(.96,.9)' : 'scale(1.08,.86)' }, { transform: big ? 'scale(1.01,1.02)' : 'scale(.98,1.04)', offset: 0.55 }, { transform: 'none' }]
+        : [{ transform: 'scale(1,.9)' }, { transform: 'none' }], { duration: grew ? 620 : 420, easing: 'cubic-bezier(.3,1.25,.5,1)' });
     }
-    lastKey = key;
+    lastKey = key; pill._w = w; pill._h = hh; pill._big = big;
     box.querySelectorAll('.pl-digits').forEach((d, di) => { const prev = (pill._digits || [])[di] || ''; [...d.children].forEach((c, i) => { if (prev[i] !== undefined && prev[i] !== c.textContent) c.classList.add('roll'); }); });
     pill._digits = [...box.querySelectorAll('.pl-digits')].map((d) => d.textContent);
   }
@@ -463,18 +503,25 @@
     if (mode === 'hidden' || mode === 'idle') mode = 'compact';
     wrap.classList.add('show'); wrap.classList.toggle('flashing', !!flashNow);
     wrap.className = wrap.className.replace(/\bfs-\w+/g, '').trim() + ' fs-' + (S().pillFs || 'important');
-    const it = flashNow || (mode === 'expanded' ? c.all[0] : c.compact[0]) || c.all[0] || {};
+    if (cycleId && !c.compact.some((x) => x.id === cycleId)) cycleId = null;
+    const cur = (cycleId && c.compact.find((x) => x.id === cycleId)) || c.compact[0];
+    const it = flashNow || (mode === 'expanded' ? c.all[0] : cur) || c.all[0] || {};
     wrap.classList.toggle('urgent', !!flashNow || (it.pri || 0) >= 80);
     pill.style.setProperty('--pl-tone', it.tone || 'transparent'); pill.classList.toggle('toned', !!it.tone);
     pill.style.setProperty('--pl-p', it.progress != null ? String(it.progress) : '0');
     pill.classList.toggle('has-p', it.progress != null && mode !== 'expanded' && !flashNow);
     pill.classList.toggle('ringing', it.status === 'ringing' && !flashNow);
+    if (mode === 'expanded' && replyTo && !flashNow) {
+      if (lastKey !== 'r:' + replyTo.kind) { morph(replyCard(replyTo), 'r:' + replyTo.kind, true); setTimeout(() => { const i = pill.querySelector('.pl-in'); if (i) i.focus(); }, 120); }
+      wrap.classList.remove('two'); tick(); return;
+    }
     if (mode === 'expanded' && !flashNow) morph(overview(c.all), 'x:' + c.all.map((x) => x.id).join(',') + ':' + hist.length, true);
     else morph(compactEl(it), flashNow ? 'f:' + (flashNow.kind || flashNow.title) : 'c:' + it.id, false);
     pill.setAttribute('aria-label', T('Activities') + ': ' + c.all.map((x) => x.title + (x.state ? ', ' + x.state : '')).join('; '));
     const two = mode === 'compact' && !flashNow && c.compact.length > 1 && S().pillBubble !== false;
     wrap.classList.toggle('two', two);
-    if (two) { side.innerHTML = c.compact[1].lead || ''; side.title = c.compact[1].title + (c.compact.length > 2 ? ' (+' + (c.compact.length - 2) + ')' : ''); }
+    if (two) { const nx = c.compact[(c.compact.indexOf(cur) + 1) % c.compact.length]; sideId = nx.id; side.innerHTML = nx.lead || ''; side.title = nx.title + (c.compact.length > 2 ? ' (+' + (c.compact.length - 2) + ')' : ''); }
+    wrap.classList.toggle('many', two && c.compact.length > 2); wrap.style.setProperty('--pl-n', String(c.compact.length));
     if (S().pillBars !== false) bars(); tick();
   }
   const schedule = PatOS.debounce ? PatOS.debounce(render, 40) : render;
@@ -512,7 +559,7 @@
     if (!on() || !PatOS.loggedIn || S().pillNotifs === false || document.hidden || !rec) return false;
     if (rec.priority === 'urgent' || !(rec.app === 'messages' || rec.priority === 'high')) return false;
     flash({ kind: 'notif:' + rec.key, notif: true, lead: appIcon(rec.app), title: rec.title + (rec.count > 1 ? ' ×' + rec.count : ''), sub: rec.body, ms: Math.max(4200, flashMs() * 2), tone: rec.priority === 'high' && rec.app !== 'messages' ? TONE.warning : '',
-      onClick: () => { PatOS.nc.open(rec.id); if (!(n && (n.onClick || n.open)) && PatOS.apps[rec.app]) PatOS.launch(rec.app); } });
+      reply: n && n.chat && PatOS.chat && PatOS.chat.send ? n.chat : null, trail: n && n.chat && PatOS.chat ? '<span class="pl-hint" title="' + esc(T('Reply')) + '">' + sym('reply') + '</span>' : '', onClick: () => { PatOS.nc.open(rec.id); if (!(n && (n.onClick || n.open)) && PatOS.apps[rec.app]) PatOS.launch(rec.app); } });
     return true;
   }
 

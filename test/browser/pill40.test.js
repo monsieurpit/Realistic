@@ -45,6 +45,7 @@ test('Pill: the weather now, rain coming, a storm from the forecast; turned off 
 test('Pill: Music favourites and up next; copies show their speed, the file and Open the destination folder', { skip: skipNoBrowser }, async () => {
   const page = await b.newPage({ viewport: { width: 1300, height: 800 } }); const errors = await boot(page, srv.base, { fresh: true });
   const ev = (f, a) => page.evaluate(f, a);
+  await ev(() => PatOS.setSetting('pillWeather', false)); // (the real forecast: a storm warning would come before the music)
   // music: a PatOS Original plays; favourite it from the Pill
   await ev(() => PatOS.launch('music')); await page.waitForTimeout(800);
   await ev(() => PatOS.music.toggle()); await page.waitForTimeout(600);
@@ -69,5 +70,28 @@ test('Pill: Music favourites and up next; copies show their speed, the file and 
   }));
   assert.ok(seen && seen.speed > 0 && /^f\d+\.txt$/.test(seen.file) && seen.dest === '/Desktop/Copies', 'measured: ' + JSON.stringify(seen));
   assert.equal(await ev(() => PatOS.fs.list('/Desktop/Copies').length), 60, 'and everything was copied');
+  assert.deepEqual(errors, []); await page.close();
+});
+
+test('Pill 5.0: the wheel and the bubble bring the next thing, and a message is answered right in the Pill', { skip: skipNoBrowser }, async () => {
+  const page = await b.newPage({ viewport: { width: 1300, height: 800 } }); const errors = await boot(page, srv.base, { fresh: true });
+  const ev = (f, a) => page.evaluate(f, a);
+  await ev(() => { PatOS.setSetting('pillWeather', false); PatOS.setSetting('pillHover', false); PatOS.store.set('clockTimer', { running: true, end: Date.now() + 300000, left: 0, total: 600000, label: '' }); PatOS.pill.create({ id: 'job', app: 'finder', title: 'Copying photos', progress: 0.4, priority: 'important' }); });
+  await page.waitForTimeout(900);
+  const cur = () => ev(() => document.querySelector('#pill .pl-c:not(.out) b').textContent);
+  assert.equal(await cur(), 'Copying photos');
+  const r = await ev(() => JSON.stringify(document.getElementById('pill').getBoundingClientRect())).then(JSON.parse);
+  await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await page.mouse.wheel(0, 100); await page.waitForTimeout(700);
+  assert.match(await cur(), /Timer|Minuteur/, 'the wheel brings the next one');
+  await page.click('#pill-side'); await page.waitForTimeout(700);
+  assert.equal(await cur(), 'Copying photos', 'the bubble brings the one it shows');
+  // a message: click it, answer, Enter
+  await ev(() => { PatOS.chat.send = (c, t) => { window.__sent = [c, t]; }; PatOS.pill.notify({ app: 'messages', title: 'Léa', body: 'Coming tonight?', key: 'k1', id: 'n1', priority: 'normal', count: 1 }, { chat: 'c42' }); });
+  await page.waitForTimeout(500); assert.ok(await page.$('#pill .pl-hint'), 'it shows it can be answered');
+  await page.click('#pill'); await page.waitForSelector('#pill .pl-in'); await page.waitForTimeout(300);
+  assert.equal(await page.textContent('#pill .pl-bubble'), 'Coming tonight?');
+  await page.keyboard.type('Yes!'); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+  assert.deepEqual(await ev(() => window.__sent), ['c42', 'Yes!']);
+  assert.equal(await ev(() => PatOS.pill.state.mode), 'compact');
   assert.deepEqual(errors, []); await page.close();
 });

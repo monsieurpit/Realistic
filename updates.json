@@ -1,7 +1,7 @@
 [
   {
     "version": "5.0.0",
-    "beta": 77,
+    "beta": 78,
     "date": "2026-12-07",
     "title": {
       "en": "PatOS 5.0: Daylight",
@@ -9,13 +9,15 @@
     },
     "notes": {
       "en": [
-        "Liquid Glass is clearer and more like real glass: it no longer tints or brightens what's behind it (a purple wallpaper stays purple, not magenta), the face of each pane magnifies very slightly like a thick piece of glass, its rounded edge bends the picture and splits its colors a little more, only that edge frosts, and glass casts a lighter shadow than a solid object, with a faint line of light it focuses."
+        "Liquid Glass is clearer and more like real glass: it no longer tints or brightens what's behind it (a purple wallpaper stays purple, not magenta), the face of each pane magnifies very slightly like a thick piece of glass, its rounded edge bends the picture and splits its colors a little more, only that edge frosts, and glass casts a lighter shadow than a solid object, with a faint line of light it focuses.",
+        "The PatOS Pill moves like a drop of liquid: it grows and shrinks on a real spring, what it shows rises into place piece by piece, and the second activity splits off from it like a drop (a third shows as a smaller drop behind). Scroll on it, swipe it or click the bubble to slide to the next activity. A message that arrives in the Pill can be answered right there: click it, type, Enter. Its card shows how far a job is and about how long it has left, puts Dismiss in the corner, and no longer draws some buttons as white squares; a weather warning says when it starts."
       ],
       "fr": [
-        "Le Liquid Glass est plus clair et ressemble plus à du vrai verre : il ne teinte plus et n’éclaircit plus ce qu’il y a derrière (un fond d’écran mauve reste mauve, pas magenta), la face de chaque panneau grossit très légèrement comme un morceau de verre épais, son bord arrondi courbe l’image et sépare un peu plus ses couleurs, seul ce bord est givré, et le verre projette une ombre plus pâle qu’un objet opaque, avec un mince trait de lumière qu’il concentre."
+        "Le Liquid Glass est plus clair et ressemble plus à du vrai verre : il ne teinte plus et n’éclaircit plus ce qu’il y a derrière (un fond d’écran mauve reste mauve, pas magenta), la face de chaque panneau grossit très légèrement comme un morceau de verre épais, son bord arrondi courbe l’image et sépare un peu plus ses couleurs, seul ce bord est givré, et le verre projette une ombre plus pâle qu’un objet opaque, avec un mince trait de lumière qu’il concentre.",
+        "La Pilule PatOS bouge comme une goutte de liquide : elle grandit et rapetisse sur un vrai ressort, ce qu’elle montre se met en place morceau par morceau, et la deuxième activité s’en détache comme une goutte (une troisième apparaît en plus petite goutte derrière). Fais défiler dessus, glisse-la ou clique la bulle pour passer à l’activité suivante. Un message qui arrive dans la Pilule se répond directement : clique-le, écris, Entrée. Sa carte montre où en est une tâche et à peu près combien de temps il reste, met Ignorer dans le coin, et ne dessine plus certains boutons en carrés blancs; une alerte météo dit quand elle commence."
       ]
     },
-    "shown": 1
+    "shown": 2
   },
   {
     "version": "4.6.0",
