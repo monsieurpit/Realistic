@@ -6,7 +6,7 @@ Linux, iPhone and Android. On a phone it turns into a phone OS.
 ![PatOS](assets/icon.svg)
 
 - **Released version:** 4.6.0, **Living Worlds** (frozen in `releases/4.6.0`): Félix's life grows up, Circuit (Léo, the racing driver who learns), group chats in Messages.
-- **In beta:** nothing right now. The next beta starts as a `"beta": 1` entry in `updates.json` (see [docs/UPDATES.md](docs/UPDATES.md)).
+- **In beta:** PatOS 5.0 "Daylight" (beta 1): clearer Liquid Glass, more like real glass. More is coming: a better Pill, LIFE, Messages and Orb Runner.
 - **Languages:** English and French, everywhere.
 - **AI only if you ask for it:** Pat, search and the "smart" features are written rules you can read. **Pat Intelligence** (4.2, beta, off unless you request it) adds a language model that runs on PatOS's own computer, not at an AI company. See [docs/PAT-INTELLIGENCE.md](docs/PAT-INTELLIGENCE.md).
 

@@ -1407,7 +1407,7 @@
        centre), and along the rounded rim the glass bends hardest (a quarter circle: flat face, steepest at the very edge).
        Returns the map (red = sideways, green = up/down, 128 = no move) and the filter scale that the map is encoded for. */
     const LENS_MAX = 120000; // px², about a 600 × 200 surface
-    const MAG = 1.0, MAG_MAX = 14, IOR = 1.5; // (4.2: like Apple's glass, the face is flat and clear; only the rounded edge bends)
+    const MAG = 1.03, MAG_MAX = 10, IOR = 1.5; // (5.0: a real pane is thick: its face magnifies what's behind it a little) // (4.2: like Apple's glass, the face is flat and clear; only the rounded edge bends)
     const DISP_MAX = 90000; // px²: the rainbow edge (three bends, one per color) only on surfaces up to about the Dock's size // 10% bigger, but never more than 14px of shift (so wide bars like the Dock don't swim)
     /* (4.4) the maps are pure math (lensMath: five pictures as pixel arrays), so they can be made off the main thread: a
        worker paints them on an OffscreenCanvas and they're kept in the browser's cache (Cache Storage 'patos-data-lens'), so
@@ -1420,7 +1420,7 @@
       const rim = B * 1.6; // the bevel's strongest bend, in screen px
       const scale = 2 * (rim + Math.max(magX, magY)); // the largest shift fits in 0..255
       const N = w * hh * 4; const a = new Uint8ClampedArray(N), a2 = new Uint8ClampedArray(N), a3 = new Uint8ClampedArray(N), a4 = new Uint8ClampedArray(N), a5 = new Uint8ClampedArray(N);
-      const frostBand = bezel * 2.2, reflBand = bezel * 1.4;
+      const frostBand = bezel * 1.6, reflBand = bezel * 1.4;
       for (let j = 0; j < hh; j++) {
         for (let i = 0; i < w; i++) {
           const px = i + 0.5 - w / 2, py = j + 0.5 - hh / 2;
@@ -1456,7 +1456,7 @@
           // (its alpha is also the rim band: where the rainbow edge is allowed. Real glass splits colors only where it bends hard.)
           a3[o] = a3[o + 1] = a3[o + 2] = 255; a3[o + 3] = sp; // (4.2 beta 7: white whose alpha is the light: screened on, it only ever brightens, and is nothing where there is no light)
           const fe = dist <= 0 ? 1 : Math.max(0, 1 - dist / frostBand); const fs = fe * fe * (3 - 2 * fe); // (smoothstep)
-          a4[o] = a4[o + 1] = a4[o + 2] = 255; a4[o + 3] = Math.round(255 * (0.1 + 0.9 * fs));
+          a4[o] = a4[o + 1] = a4[o + 2] = 255; a4[o + 3] = Math.round(255 * fs); // (5.0: the face is perfectly clear; only the rounded edge frosts)
           const rb = dist <= 0 ? 0 : Math.max(0, 1 - dist / reflBand) * Math.max(0, ny) * Math.min(1, dist * q / 2);
           a5[o] = a5[o + 1] = a5[o + 2] = 255; a5[o + 3] = Math.round(255 * Math.min(1, rb * 1.1));
         }
@@ -1484,7 +1484,7 @@
     }
     // the five pictures for one size, as blob URLs: from the cache, or made by the worker (then kept)
     async function lensMaps(key, W, H, R, B) {
-      const cache = await caches.open('patos-data-lens'); const base = '/__lens/v1/' + key + '/';
+      const cache = await caches.open('patos-data-lens'); const base = '/__lens/v2/' + key + '/';
       let blobs = await Promise.all(LENS_PARTS.map((p) => cache.match(base + p).then((r) => (r ? r.blob() : null))));
       if (blobs.some((b) => !b)) {
         blobs = await new Promise((res) => { const id = ++lensSeq; lensJobs.set(id, res); worker().postMessage({ id, W, H, R, B, MAG, MAG_MAX, IOR }); });
@@ -1494,7 +1494,7 @@
     }
     function filterFor(w, hh, r, rimW, plain, slab) {
       const disp0 = PatOS.settings.glassDispersion !== false && !plain;
-      const key = w + 'x' + hh + 'x' + r + 'x' + rimW + (disp0 ? 'd' : '') + (slab ? 's' : '') + 'p3'; if (maps.has(key)) return maps.get(key);
+      const key = w + 'x' + hh + 'x' + r + 'x' + rimW + (disp0 ? 'd' : '') + (slab ? 's' : '') + 'p4'; if (maps.has(key)) return maps.get(key);
       if (!svg) { svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.setAttribute('aria-hidden', 'true'); svg.style.position = 'absolute'; document.body.appendChild(svg); }
       if (maps.size > 40) prune(); // (never removes a filter a surface still uses: that made the glass draw black)
       const id = 'lg-lens-' + (++n), bezel = Math.round(Math.min(rimW, Math.min(w, hh) * 0.3)); // the same band as the CSS bevel ring (--g-rim-w, at most 30%)
@@ -1506,7 +1506,7 @@
       const disp = (sc, res) => '<feDisplacementMap in="SourceGraphic" in2="map" scale="' + Math.round(sc) + '" xChannelSelector="R" yChannelSelector="G" result="' + res + '"/>';
       const rainbow = disp0 && !PatOS.perf.slow() && w * hh <= DISP_MAX;
       const bend = rainbow
-        ? disp(m.scale * 0.95, 'bR') + disp(m.scale, 'bG') + disp(m.scale * 1.06, 'bB') +
+        ? disp(m.scale * 0.92, 'bR') + disp(m.scale, 'bG') + disp(m.scale * 1.09, 'bB') +
           '<feColorMatrix in="bR" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="cR"/>' +
           '<feColorMatrix in="bG" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="cG"/>' +
           '<feColorMatrix in="bB" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="cB"/>' +
@@ -1523,10 +1523,10 @@
         // (4.2 beta 7, Prism Glass) the frost: a blurred, more saturated copy of the bent picture (its colors bleed), shown
         // through the frost map: sharp face, frosted edge. Then light bouncing inside the slab: the picture, softened and
         // nudged up, added along the bottom inner edge
-        '<feGaussianBlur in="bent" stdDeviation="' + frost + '" result="soft"/><feColorMatrix in="soft" type="saturate" values="1.7" result="bleed"/>' + img('frost', 'frostMask') +
+        '<feGaussianBlur in="bent" stdDeviation="' + frost + '" result="soft"/><feColorMatrix in="soft" type="saturate" values="1.15" result="bleed"/>' + img('frost', 'frostMask') +
         '<feComposite in="bleed" in2="frostMask" operator="in" result="frosted"/><feComposite in="frosted" in2="bent" operator="over" result="glassy"/>' +
         '<feGaussianBlur in="bent" stdDeviation="3" result="r0"/><feOffset in="r0" dy="' + (-refl) + '" result="r1"/>' + img('inner', 'innerMask') +
-        '<feComposite in="r1" in2="innerMask" operator="in" result="r2"/><feComposite in="glassy" in2="r2" operator="arithmetic" k2="1" k3=".32" result="lit"/>' +
+        '<feComposite in="r1" in2="innerMask" operator="in" result="r2"/><feComposite in="glassy" in2="r2" operator="arithmetic" k2="1" k3=".16" result="lit"/>' +
         // the bevel, lit from above: a little deeper at the bottom and sides, a little lighter at the top, always in the background's
         // own color (bent × (.85 + .3 × shade)); the shade under the map is 128 (no change) where the picture is missing.
         '<feFlood flood-color="rgb(128,128,128)" result="even"/>' + img('rim', 'shadeImg') +

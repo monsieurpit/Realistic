@@ -15,11 +15,11 @@
 :root {
   /* blur per tier (CSS blur takes a standard deviation, so even 3px softens fine detail) and the body tint */
   --g-blur-clear: .5px; --g-blur: .6px; --g-blur-elev: 6px; /* (a blur you can almost not see: it softens the picture just enough to feel like glass) */
-  --g-tint-clear: rgba(255,255,255,.025); --g-tint: rgba(255,255,255,.035); --g-tint-elev: rgba(26,26,32,.34);
+  --g-tint-clear: rgba(255,255,255,.008); --g-tint: rgba(255,255,255,.012); --g-tint-elev: rgba(26,26,32,.28); /* (5.0: clearer: real glass adds almost nothing of its own) */
   --g-sat: 1.6; --g-bright: 1.04;
   --g-text: #fff; --g-text-shadow: 0 1px 3px rgba(0,0,0,.45);
   --g-pill: rgba(255,255,255,.14); --g-pill-on: rgba(255,255,255,.26); --g-rim-soft: rgba(255,255,255,.18);
-  --g-titlebar: 52%;
+  --g-titlebar: 46%;
   --mx: 30%; --my: 0%;
   /* one light, fixed above the upper left: every highlight is drawn from it */
   --g-angle: 150deg; --g-lx: 25%; --g-dx: 75%;
@@ -31,7 +31,7 @@
 /* (the glass follows what is behind it, not the light or dark setting: over a light wallpaper it takes dark words and a
    light body, over a dark one white words; only when the wallpaper can't be read does the theme decide) */
 html[data-wp-tone="light"], :root[data-theme="light"]:not([data-wp-tone]) {
-  --g-tint-clear: rgba(255,255,255,.05); --g-tint: rgba(255,255,255,.1); --g-tint-elev: rgba(250,250,252,.42);
+  --g-tint-clear: rgba(255,255,255,.03); --g-tint: rgba(255,255,255,.06); --g-tint-elev: rgba(250,250,252,.38);
   --g-text: #1d1d1f; --g-text-shadow: 0 0 4px rgba(255,255,255,.7);
   --g-pill: rgba(255,255,255,.5); --g-pill-on: rgba(255,255,255,.8); --g-rim-soft: rgba(255,255,255,.55);
   --g-glint: 1;
@@ -50,9 +50,9 @@ html[data-wp-tone="light"].lg-on[data-wp-busy].lg-tinted, :root[data-theme="ligh
 /* ---------- the three tiers: blur, body and how wide the bevel is ----------
    Saturation stays close to 1 everywhere: glass shows the color of what is behind it, it does not invent a brighter one
    (an earlier version saturated 1.6–3.2×, which turned a purple wallpaper into pink glass). */
-html.lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear) { --g-b: var(--g-blur-clear); --g-t: var(--g-tint-clear); --g-s: 1.06; --g-l: 1.05; --g-rim-w: 18px; }
-html.lg-on :is(.widget, .cc-tile, .toast:not(.static), .seg, .mw, .dock-label, #m-switcher .msw, .lg) { --g-b: var(--g-blur); --g-t: var(--g-tint); --g-s: 1.08; --g-l: 1.04; --g-rim-w: 16px; }
-html.lg-on :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) { --g-b: var(--g-blur-elev); --g-t: var(--g-tint-elev); --g-s: 1.12; --g-l: 1.03; --g-rim-w: 10px; }
+html.lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear) { --g-b: var(--g-blur-clear); --g-t: var(--g-tint-clear); --g-s: 1; --g-l: 1.01; --g-rim-w: 18px; }
+html.lg-on :is(.widget, .cc-tile, .toast:not(.static), .seg, .mw, .dock-label, #m-switcher .msw, .lg) { --g-b: var(--g-blur); --g-t: var(--g-tint); --g-s: 1.02; --g-l: 1.01; --g-rim-w: 16px; }
+html.lg-on :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) { --g-b: var(--g-blur-elev); --g-t: var(--g-tint-elev); --g-s: 1.06; --g-l: 1.02; --g-rim-w: 10px; }
 /* What sits on the wallpaper (the Dock, widgets, the menu bar) takes its words from the wallpaper (tokens above). What floats
    over windows (menus, Spotlight, dialogs, notifications, Control Center, Pat) usually has a window of the current theme
    behind it, so it follows light or dark mode; in light mode it has more body, so dark words stay readable even where it
@@ -65,7 +65,7 @@ html.lg-on :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) { --g-b
   --g-tint: rgba(255,255,255,.035); --g-text: #fff; --g-text-shadow: 0 1px 3px rgba(0,0,0,.45);
   --g-pill: rgba(255,255,255,.14); --g-pill-on: rgba(255,255,255,.26); --g-rim-soft: rgba(255,255,255,.18);
 }
-:root:not([data-theme="light"]).lg-on:not([data-wp-busy]) :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated, .toast:not(.static), .cc-tile, #control-center) { --g-tint-elev: rgba(26,26,32,.34); }
+:root:not([data-theme="light"]).lg-on:not([data-wp-busy]) :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated, .toast:not(.static), .cc-tile, #control-center) { --g-tint-elev: rgba(26,26,32,.28); }
 /* inside a widget or the Dock's labels, the app's own grey words follow the glass's words too */
 html.lg-on :is(.widget, .mw, .dock-label) { --text: var(--g-text); --text2: color-mix(in srgb, var(--g-text) 66%, transparent); --text3: color-mix(in srgb, var(--g-text) 48%, transparent); }
 
@@ -81,10 +81,10 @@ html.lg-on :is(.widget, .mw, .dock-label) { --text: var(--g-text); --text2: colo
    4. shadow   a contact shadow right under the slab (it is lifted) and a soft one further out. No outline anywhere. */
 html.lg-on :where(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear, .widget, .cc-tile, .toast:not(.static), .seg, .mw, .dock-label, #m-switcher .msw, .lg, .menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) {
   background: radial-gradient(circle at var(--g-tx, 50%) var(--g-ty, 50%), rgba(255,255,255,calc(.34 * var(--g-touch))), rgba(255,255,255,calc(.1 * var(--g-touch))) 40%, transparent 75%),
-    linear-gradient(180deg, rgba(255,255,255,calc(.08 * var(--g-glint))), rgba(255,255,255,0) 50%), var(--g-t) !important;
+    linear-gradient(180deg, rgba(255,255,255,calc(.045 * var(--g-glint))), rgba(255,255,255,0) 40%), var(--g-t) !important;
   -webkit-backdrop-filter: var(--lg-lens,) blur(var(--g-b)) saturate(var(--g-s)) brightness(var(--g-l)) !important;
   backdrop-filter: var(--lg-lens,) blur(var(--g-b)) saturate(var(--g-s)) brightness(var(--g-l)) !important;
-  box-shadow: inset 0 0 10px rgba(255,255,255,calc(.06 * var(--g-glint))), 0 1px 2px rgba(0,0,0,.12), 0 10px 30px -10px rgba(0,0,0,.24) !important;
+  box-shadow: inset 0 0 8px rgba(255,255,255,calc(.035 * var(--g-glint))), inset 0 -1px 1px rgba(0,0,0,.1), 0 1px 2px rgba(0,0,0,.12), 0 10px 30px -10px rgba(0,0,0,.24) !important; /* (the inset dark line: the thickness of the pane's lower edge) */
   isolation: isolate;
 }
 /* (only surfaces that aren't already placed: menus, Spotlight and Pat are absolute/fixed, and must stay so, or a menu
@@ -153,7 +153,7 @@ html.lg-on:not(.mobile) .window:not(.tb-hidden) {
 html.lg-on:not(.mobile) .window:not(.tb-hidden) > .win-body { background: radial-gradient(70% 38% at 0% 0%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%), linear-gradient(var(--win), var(--win)), var(--win-solid); }
 html.lg-on:not(.mobile) .window:not(.tb-hidden) > .titlebar {
   background: linear-gradient(180deg, rgba(255,255,255,.06), transparent), color-mix(in srgb, var(--toolbar) var(--g-titlebar), transparent);
-  -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); /* (window titles sit on it: always well frosted) */
+  -webkit-backdrop-filter: blur(20px) saturate(1.2); backdrop-filter: blur(20px) saturate(1.2); /* (window titles sit on it: always well frosted) */
   box-shadow: inset 0 1px 0 var(--g-rim-soft);
 }
 /* windows without a titlebar draw their own top: they stay one solid piece (no blur behind something that is opaque) */
@@ -667,3 +667,37 @@ html[data-wp-tone="light"].lg-on.lg-refract:not(.lg-tinted):not(.reduce-transpar
 html.lg-on:not(.lg-tinted):not(.reduce-transparency):not(.mobile) .window:not(.tb-hidden) > .titlebar:not(#_) {
   background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,0) 70%), color-mix(in srgb, var(--toolbar) 18%, transparent);
 }
+
+/* ---------- 5.0: real glass ----------
+   Clear glass doesn't change the color of what's behind it: no saturation boost, no brightening, next to no tint (the earlier
+   1.25–1.9× saturation is what turned a purple wallpaper into magenta glass). What makes it read as glass is all physical:
+   the lens bends the picture through the rounded edge and splits its colors a little there (js/shell.js), the face magnifies
+   very slightly, the pane's thickness shows as a lighter edge toward the light and a deeper one away from it, and a pane of
+   glass casts a lighter shadow than a solid thing (light goes through it), with a faint caustic, light it focused, inside it. */
+html.lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency) :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear, .widget, .seg, .mw, .dock-label, .lg, .toast:not(.static), .cc-tile, #m-switcher .msw):not(#_):not(#_) { --g-s: 1.02 !important; --g-l: 1 !important; }
+html.lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency) :is(.asw-row, .lp-search, .lg-clear, .widget, .seg, .mw, .dock-label, .lg, #m-switcher .msw):not(#_):not(#_) { --g-t: rgba(18,18,24,.006) !important; }
+html.lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency):not(.mobile) :is(.cc-tile, .toast:not(.static)):not(#_):not(#_) { --g-t: rgba(18,18,24,.01) !important; }
+html.lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency) :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated):not(#_):not(#_) { --g-s: 1.1 !important; --g-l: 1 !important; }
+html.lg-on:not(.lg-tinted):not(.reduce-transparency):not(.mobile) .window:not(.tb-hidden) > .titlebar:not(#_) {
+  -webkit-backdrop-filter: blur(24px) saturate(1.15); backdrop-filter: blur(24px) saturate(1.15);
+}
+/* the pane's shadow: lighter than a solid object's, with the light it focuses (a faint bright core under the lower edge) */
+html.lg-on.lg-refract:not(.reduce-transparency):not(#_):not(#_) :is(.asw-row, .lp-search, .lg-clear, .cc-tile, .toast:not(.static), .seg, .dock-label, .lg, #m-switcher .msw):not(:active) {
+  box-shadow: inset 10px 10px 16px -13px rgba(255,255,255,.16), inset -10px -12px 18px -13px rgba(0,0,0,.26), inset 0 0 0 1px rgba(255,255,255,.025),
+    0 1px 2px rgba(0,0,0,.1), 0 14px 28px -14px rgba(0,0,0,.28), 0 20px 26px -20px rgba(255,255,255,.08) !important;
+}
+html.lg-on.lg-refract:not(.reduce-transparency):not(#_):not(#_) :is(.widget, .mw):not(#_) {
+  box-shadow: inset 10px 10px 16px -13px rgba(255,255,255,.16), inset -10px -12px 18px -13px rgba(0,0,0,.26), inset 0 0 0 1px rgba(255,255,255,.025), 0 1px 2px rgba(0,0,0,.1), 0 8px 20px -8px rgba(0,0,0,.24) !important;
+}
+/* glass full of words (menus, Spotlight, dialogs, Pat): as clear in color, but frosted enough that a white window or a clock
+   face behind never washes out the words */
+html.lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency) :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated):not(#_):not(#_) { --g-b: 16px !important; }
+html.lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency):not([data-wp-busy]) :is(.menu, .dlg, .nc-list, #pat-panel, .lg-elevated):not(#_):not(#_):not(#_),
+html.lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency):not([data-wp-busy]):not(.mobile) .sp-box:not(#_):not(#_):not(#_) { --g-t: rgba(22,22,28,.22) !important; }
+:root[data-theme="light"].lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency):not([data-wp-busy]) :is(.menu, .dlg, .nc-list, #pat-panel, .lg-elevated):not(#_):not(#_):not(#_),
+:root[data-theme="light"].lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency):not([data-wp-busy]):not(.mobile) .sp-box:not(#_):not(#_):not(#_) { --g-t: rgba(248,248,250,.3) !important; }
+/* notifications hold a few words over whatever is on the desktop (an icon, a window): a light frost keeps them readable */
+html.lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency) .toast:not(.static):not(#_):not(#_) { --g-b: 4px !important; }
+/* light mode: notifications and Control Center use dark words, which a clear pane can't hold over a dark wallpaper; they get
+   a frosted, milky body instead (frosted glass, the way a phone shows notifications in light mode) */
+:root[data-theme="light"].lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency) :is(.cc-tile, .toast:not(.static)):not(#_):not(#_):not(#_) { --g-t: rgba(255,255,255,.58) !important; --g-b: 14px !important; }

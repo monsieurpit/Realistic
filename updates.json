@@ -1,5 +1,23 @@
 [
   {
+    "version": "5.0.0",
+    "beta": 77,
+    "date": "2026-12-07",
+    "title": {
+      "en": "PatOS 5.0: Daylight",
+      "fr": "PatOS 5.0 : Plein jour"
+    },
+    "notes": {
+      "en": [
+        "Liquid Glass is clearer and more like real glass: it no longer tints or brightens what's behind it (a purple wallpaper stays purple, not magenta), the face of each pane magnifies very slightly like a thick piece of glass, its rounded edge bends the picture and splits its colors a little more, only that edge frosts, and glass casts a lighter shadow than a solid object, with a faint line of light it focuses."
+      ],
+      "fr": [
+        "Le Liquid Glass est plus clair et ressemble plus à du vrai verre : il ne teinte plus et n’éclaircit plus ce qu’il y a derrière (un fond d’écran mauve reste mauve, pas magenta), la face de chaque panneau grossit très légèrement comme un morceau de verre épais, son bord arrondi courbe l’image et sépare un peu plus ses couleurs, seul ce bord est givré, et le verre projette une ombre plus pâle qu’un objet opaque, avec un mince trait de lumière qu’il concentre."
+      ]
+    },
+    "shown": 1
+  },
+  {
     "version": "4.6.0",
     "date": "2026-12-07",
     "title": {

@@ -213,3 +213,20 @@ the Clear variant, and kube.io's physically based recreation: a flat, undistorte
 - **Kept:** tiles tilting toward the pointer, the press-in, the touch light, Tinted (more body), Reduce transparency, the
   system preference, browsers without blur (thick tints) and forced colors.
 - A frosted version (12–30px blur) was tried first and rejected: on a Mac the wallpaper reads clearly through the glass.
+
+## Real glass (5.0)
+
+Clear glass doesn't change the color of what's behind it. 4.2–4.6 had piled up overrides that saturated the backdrop 1.25–1.9×
+and brightened it 4–5% (a purple wallpaper read as magenta glass); 5.0 ends `css/glass.css` with one section that wins over
+them all:
+
+- **No color of its own:** saturation 1.02 (1.1 for glass full of words), brightness 1, tints of 0.6–1% (`--g-t`). Window
+  titlebars saturate 1.15 instead of 1.9.
+- **The lens** (`js/shell.js`): the face magnifies a little (`MAG` 1.03, at most 10px), like a thick pane; the rainbow edge splits
+  colors a little more (red 0.92×, blue 1.09× the bend); only the rounded edge frosts (the face used to get 10% of a frosted,
+  1.7× saturated copy); the light bouncing inside the bottom edge is half as strong (0.16). The cached maps moved to
+  `/__lens/v2/`.
+- **Thickness and shadow:** an inset dark hairline along the bottom edge; a lighter shadow than a solid object's, with a faint
+  bright core under the lower edge (the caustic: light the pane focuses).
+- **Words stay readable:** menus, Spotlight, dialogs and Pat frost 16px with a 22% dark (30% light) body; notifications frost
+  4px; in light mode, notifications and Control Center tiles (dark words) get a frosted, milky body (58% white, 14px).

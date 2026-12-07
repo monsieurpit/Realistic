@@ -27,7 +27,7 @@ test('the glass is see-through, the Dock bends at its edges, and only titlebars 
   const g = await look(page);
   assert.match(g.cls, /\blg-on\b/); assert.match(g.cls, /\blg-refract\b/, 'Chromium gets the lens');
   assert.match(g.dock, /blur\(0px\)/, 'the Dock is the clear tier (no blur on top: the lens frosts only its edge): ' + g.dock);
-  assert.match(g.dock, /saturate\(1\.06\) brightness\(1\)/, 'the Dock\'s own look (4.2 beta 8: a clear slab) wins over the shared rule: ' + g.dock);
+  assert.match(g.dock, /saturate\(1\.0[0-6]\) brightness\(1\)/, 'the Dock\'s own look (4.2 beta 8: a clear slab; 5.0: barely saturated, like real glass) wins over the shared rule: ' + g.dock);
   assert.match(g.dock, /url\("?#lg-lens-\d+"?\)/, 'the Dock uses a lens made for its size: ' + g.dock);
   const filterOk = await page.evaluate((id) => { const f = document.getElementById(id); return !!(f && f.querySelector('feImage') && f.querySelector('feDisplacementMap')); }, g.lens.replace(/^url\(#|\)$/g, ''));
   assert.ok(filterOk, 'the lens filter exists: ' + g.lens);
