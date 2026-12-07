@@ -27,9 +27,9 @@ import type { Emit, Job } from '../types.ts';
 import { geo, ids, shape, type Geo } from './track.ts';
 import { DT, tyreFor, type Compound } from './physics.ts';
 import { WEIGHTS } from './brain.ts';
-import { type EngineState, type Strategy, POP, PRACTICE_LAPS, Rng, newEngine, evolve, trafficFor, bringIn } from './learningEngine.ts';
+import { type EngineState, type Strategy, POP, PRACTICE_LAPS, MINI, Rng, newEngine, evolve, trafficFor, bringIn, addLesson, raceLesson } from './learningEngine.ts';
 import { type Weather, newWeather, envOf, describe } from './weather.ts';
-import { type Result, LEO, RIVALS, POINTS, field, matchField, startRace, results } from './weekend.ts';
+import { type Result, type Report, LEO, RIVALS, POINTS, field, matchField, startRace, results, report, raceTape } from './weekend.ts';
 import { lessonsFor, circuitNotes, type Situation } from './corpus.ts';
 import * as S from './sim.ts';
 
@@ -37,7 +37,7 @@ export type Phase = 'stopped' | 'racing' | 'paused';
 export type PauseReason = 'pat' | 'felix' | 'life' | 'busy' | null;
 export interface Gate { busy: boolean; reason: PauseReason }
 interface RadioLine { at: string; text: string; track: string; gen: number; kind: 'radio' | 'event' }
-interface Weekend { at: string; round: number; season: number; grid: number; pos: number; status: string; best: number | null; points: number; winner: string }
+interface Weekend { at: string; round: number; season: number; grid: number; pos: number; status: string; best: number | null; points: number; winner: string; report?: Report }
 interface TrackRec {
   id: string; engine: EngineState; bestLap: number | null; bestLapGen: number | null; firstLapGen: number | null; lastImproveGen: number;
   laps: number; crashes: number; visits: number; mastered: boolean; weekends: Weekend[];
@@ -56,6 +56,8 @@ interface State {
   /** his driving, wherever he learned it: the newest best (a hall-of-fame lap anywhere, or the field's leader when he
    *  leaves a circuit). It goes with him: a new circuit starts from it, and a circuit he comes back to gets it in its field */
   skill?: { brain: number[]; track: string; gen: number; lap: number | null; at: string } | null;
+  /** (beta 76) his last race's debrief (for the app and his mind) */
+  lastRace?: (Report & { track: string; name: string; at: string }) | null;
 }
 /** text from the model, whatever shape it came in: a string, an object around one ({"text": …}), or a list */
 export function textOf(x: unknown, depth = 0): string {
@@ -227,7 +229,7 @@ export class RacerPersona {
     const run = this.run!; const r = this.rec(run.track); const g = geo(run.track); const e = r.engine; const env = envOf(this.s.weather);
     let finished = 0, crashed = 0, out = 0, laps = 0, top = 0; const leo = run.cars[0];
     for (const c of run.cars) { laps += c.laps.length; if (c.end === 'finish') finished++; else if (c.end === 'crash' || c.end === 'damage') crashed++; else out++; if (c.top > top) top = c.top; }
-    const gen = e.gen; const res = evolve(e, run.cars, g, this.s.strategy, this.rng, env); const genBest = res.bestLap;
+    const gen = e.gen; const res = evolve(e, run.cars, g, this.s.strategy, this.rng, env, S.tapes(run)); const genBest = res.bestLap;
     const prevBest = r.bestLap; const firstLap = genBest != null && r.firstLapGen == null;
     if (firstLap) r.firstLapGen = gen;
     if (genBest != null && (r.bestLap == null || genBest < r.bestLap)) { r.bestLap = genBest; r.bestLapGen = gen; if (prevBest == null || prevBest - genBest >= 300) r.lastImproveGen = gen; if (e.hall.length) this.keepSkill(r, e.hall[0].brain); }
@@ -239,14 +241,24 @@ export class RacerPersona {
     const fr = this.s.lang === 'fr'; const wet = this.s.weather.wet; const trouble = this.trouble(r, g);
     const sit = (reason: string): Situation => ({ reason, wet, track: run.track, crashCorner: trouble.corner, offs: leo.offs, worn: leo.wear > 0.6, stuck: e.stuck > 30 });
     if (firstLap) { this.event((fr ? 'Premier tour complet à ' : 'First full lap at ') + g.def.name + ' : ' + fmtLap(genBest)); this.wantThink('first-lap', 'You just completed your very first full clean lap of ' + g.def.name + ' in ' + fmtLap(genBest) + ' (generation ' + gen + ').', sit('first-lap')); }
-    else if (genBest != null && prevBest != null && prevBest - genBest >= 500) { this.event((fr ? 'Meilleur tour : ' : 'Best lap: ') + fmtLap(genBest) + ' (−' + ((prevBest - genBest) / 1000).toFixed(2) + ' s)'); this.wantThink('best', 'New personal best at ' + g.def.name + ': ' + fmtLap(genBest) + ', ' + ((prevBest - genBest) / 1000).toFixed(2) + ' s faster than your previous best ' + fmtLap(prevBest) + '. Top speed ' + Math.round(top * 3.6) + ' km/h.', sit('best')); }
+    else if (genBest != null && prevBest != null && prevBest - genBest >= 500) { this.event((fr ? 'Meilleur tour : ' : 'Best lap: ') + fmtLap(genBest) + ' (−' + ((prevBest - genBest) / 1000).toFixed(2) + ' s)'); this.wantThink('best', 'New personal best at ' + g.def.name + ': ' + fmtLap(genBest) + ', ' + ((prevBest - genBest) / 1000).toFixed(2) + ' s faster than your previous best ' + fmtLap(prevBest) + '. Top speed ' + Math.round(top * 3.6) + ' km/h.' + (res.from ? ' It came from ' + (ORIGIN_EN[res.from] || res.from) + '.' : '') + this.idealText(e), sit('best')); }
     else if (res.studied) { this.event(fr ? 'Séance d\'étude avec le coach (caméra embarquée)' : 'Study session with the coach (onboard footage)'); this.wantThink('study', 'You were stuck, so you sat down with the coach and studied your own onboard footage: at every moment he told you what he would have done. ' + trouble.text, sit('stuck')); }
     else if (e.stuck === 40) this.wantThink('stuck', 'For 40 generations you have not improved at ' + g.def.name + '. ' + trouble.text + (r.bestLap != null ? ' Your best lap is ' + fmtLap(r.bestLap) + '.' : ''), sit('stuck'));
-    else if (gen > 0 && gen % 25 === 0) this.wantThink('debrief', 'Debrief after generation ' + gen + ' at ' + g.def.name + ': best lap ' + fmtLap(r.bestLap) + '; this generation ' + finished + ' cars finished their ' + PRACTICE_LAPS + ' laps, ' + crashed + ' crashed, ' + out + ' stopped or went too slow. Top speed ' + Math.round(top * 3.6) + ' km/h. Weather: ' + describe(this.s.weather, 'en') + '. ' + trouble.text, sit('debrief'));
+    else if (gen > 0 && gen % 25 === 0) this.wantThink('debrief', 'Debrief after generation ' + gen + ' at ' + g.def.name + ': best lap ' + fmtLap(r.bestLap) + '; this generation ' + finished + ' cars finished their ' + PRACTICE_LAPS + ' laps, ' + crashed + ' crashed, ' + out + ' stopped or went too slow. Top speed ' + Math.round(top * 3.6) + ' km/h. Weather: ' + describe(this.s.weather, 'en') + '. ' + trouble.text + this.idealText(e) + this.creditText(e), sit('debrief'));
     // mastered: no real progress for a long while after the first lap. Then a race weekend (or, with auto off, he stays)
     const mastered = r.firstLapGen != null && gen - r.firstLapGen >= 80 && gen - r.lastImproveGen >= 60;
     if (mastered && !r.mastered) { r.mastered = true; this.event((fr ? 'Circuit maîtrisé : ' : 'Circuit mastered: ') + g.def.name + ' (' + fmtLap(r.bestLap) + ')'); if (this.s.auto) this.s.pending = 'weekend'; }
     this.run = null; this.frames = []; this.changed = true; this.save(true);
+  }
+  /** his ideal lap and where his best lap loses against it, in words for his mind */
+  private idealText(e: EngineState): string {
+    if (!e.ideal) return ''; const w = (e.where || []).filter((x) => x.ms >= 80);
+    return ' Your ideal lap (your best pass through each of the ' + MINI + ' mini-sectors, put together) is ' + fmtLap(e.ideal) + '.' + (w.length ? ' Your best lap loses the most ' + w.map((x) => (x.corner ? 'around turn ' + x.corner : 'in mini-sector ' + (x.seg + 1)) + ' (+' + (x.ms / 1000).toFixed(2) + ' s)').join(', ') + '.' : '');
+  }
+  /** which kinds of learning have made him faster here */
+  private creditText(e: EngineState): string {
+    const c = Object.entries(e.credit || {}).sort((a, b) => b[1] - a[1]).slice(0, 3); if (!c.length) return '';
+    return ' What has made you faster here: ' + c.map(([k, n]) => (ORIGIN_EN[k] || k) + ' (' + n + ')').join(', ') + '.';
   }
   /** where it goes wrong for him here (his notebook), for his mind and the app */
   private trouble(r: TrackRec, g: Geo): { corner: { dir: string; radius: number } | null; text: string; n: number } {
@@ -275,19 +287,24 @@ export class RacerPersona {
   private endRace(): void {
     const run = this.run!; const R = run.race!; const g = geo(run.track); const r = this.rec(run.track); const fr = this.s.lang === 'fr';
     const res: Result[] = results(run.cars, R); const me = res.find((x) => x.leo)!; const grid = R.quali.findIndex((q) => q.i === 0) + 1;
+    // the debrief, and what the race teaches him (learned now; it joins the field of the next circuit he drives)
+    const rep: Report = report(run.cars, R); const tape = raceTape(R); const li = R.entrants.findIndex((x) => x.leo);
+    let lesson: number[] | null = null;
+    if (tape && tape.n > 200 && li >= 0) { const L = raceLesson(R.entrants[li].brain, tape, this.rng); lesson = L.brain; rep.lesson = { samples: L.samples, own: L.own }; }
+    this.s.lastRace = { ...rep, track: run.track, name: g.def.name, at: now() };
     // the championship
     const ch = this.s.champ; ch.round++;
     for (const x of res) { const st = ch.standings.find((s) => s.name === x.name); if (!st) continue; st.points += x.points; if (x.pos === 1 && x.status === 'finished') st.wins++; if (x.pos <= 3 && x.status === 'finished') st.podiums++; }
     ch.standings.sort((a, b) => b.points - a.points || b.wins - a.wins);
     ch.results.push({ round: ch.round, track: run.track, podium: res.slice(0, 3).map((x) => x.name), leo: me.pos, at: now() }); if (ch.results.length > 40) ch.results.shift();
     const C = this.s.career; C.races++; C.points += me.points; if (me.pos === 1 && me.status === 'finished') C.wins++; if (me.pos <= 3 && me.status === 'finished') C.podiums++; C.simSeconds = Math.round(C.simSeconds + run.t);
-    r.weekends.push({ at: now(), round: ch.round, season: ch.season, grid, pos: me.pos, status: me.status, best: me.best, points: me.points, winner: res[0].name }); if (r.weekends.length > 20) r.weekends.shift();
+    r.weekends.push({ at: now(), round: ch.round, season: ch.season, grid, pos: me.pos, status: me.status, best: me.best, points: me.points, winner: res[0].name, report: rep }); if (r.weekends.length > 20) r.weekends.shift();
     const champPos = ch.standings.findIndex((s) => s.leo) + 1;
     const classified = me.status === 'finished' || me.status.startsWith('+');
     const how = classified ? 'P' + me.pos : (fr ? 'abandon' : 'DNF') + (me.status === 'crash' ? (fr ? ' (accident)' : ' (crash)') : '');
     this.event((fr ? 'Course à ' : 'Race at ') + g.def.name + ' : ' + how + ' · ' + (fr ? 'victoire ' : 'won by ') + res[0].name);
     const crash = run.cars[0].end === 'crash' || run.cars[0].end === 'damage';
-    this.wantThink('postrace', 'The Grand Prix of ' + g.def.name + ' is over. You started P' + grid + ' and ' + (classified ? 'finished P' + me.pos + ' (' + me.points + ' points)' : 'did not finish: ' + (crash ? 'you crashed on lap ' + (me.laps + 1) : 'you stopped on lap ' + (me.laps + 1))) + '. Your best lap ' + fmtLap(me.best) + ', ' + me.stops + ' pit stop' + (me.stops === 1 ? '' : 's') + '. Winner: ' + res[0].name + ' (' + res[0].team + '); podium: ' + res.slice(0, 3).map((x) => x.name).join(', ') + '. Championship after round ' + ch.round + ': you are P' + champPos + ' with ' + ch.standings[champPos - 1].points + ' points; leader ' + ch.standings[0].name + ' with ' + ch.standings[0].points + '.', { reason: 'postrace', race: true, damaged: crash, track: run.track });
+    this.wantThink('postrace', 'The Grand Prix of ' + g.def.name + ' is over. You started P' + grid + ' and ' + (classified ? 'finished P' + me.pos + ' (' + me.points + ' points)' : 'did not finish: ' + (crash ? 'you crashed on lap ' + (me.laps + 1) : 'you stopped on lap ' + (me.laps + 1))) + '. Your best lap ' + fmtLap(me.best) + ', ' + me.stops + ' pit stop' + (me.stops === 1 ? '' : 's') + '. Winner: ' + res[0].name + ' (' + res[0].team + '); podium: ' + res.slice(0, 3).map((x) => x.name).join(', ') + '. Championship after round ' + ch.round + ': you are P' + champPos + ' with ' + ch.standings[champPos - 1].points + ' points; leader ' + ch.standings[0].name + ' with ' + ch.standings[0].points + '.' + debriefText(rep), { reason: 'postrace', race: true, damaged: crash, track: run.track });
     this.run = null; this.frames = [];
     // the season: one round per circuit, then a champion and a new season
     if (ch.round >= ids().length) {
@@ -295,6 +312,7 @@ export class RacerPersona {
       const next = blankChamp(ch.season + 1); next.champions = [...ch.champions, { season: ch.season, name: champ.name, points: champ.points }].slice(-10); this.s.champ = next;
     }
     if (this.s.auto) { const all = ids(); this.switchTrack(all[(all.indexOf(run.track) + 1) % all.length], 'next'); }
+    if (lesson) { addLesson(this.rec(this.s.track).engine, lesson, this.rng); this.event(fr ? 'Leçon de course : ' + rep.lesson!.samples + ' moments de la course étudiés, ils rejoignent la pratique' : 'Race lesson: ' + rep.lesson!.samples + ' moments of the race studied; they join practice'); }
     this.changed = true; this.save(true);
   }
   private event(text: string): void { this.s.radio.push({ at: now(), text, track: this.s.track, gen: this.recs.get(this.s.track)?.engine.gen ?? 0, kind: 'event' }); if (this.s.radio.length > 120) this.s.radio.splice(0, this.s.radio.length - 120); this.changed = true; }
@@ -371,7 +389,9 @@ export class RacerPersona {
       track: { id, name: g.def.name, full: g.def.full, country: g.meta.country, length: g.def.length, width: g.def.width, laps: R ? R.laps : PRACTICE_LAPS, raceLaps: g.meta.raceLaps, turns: g.corners.length, anticlockwise: !!g.meta.anticlockwise, notes, ...(o.geo ? shape(g) : {}) },
       weather: { rain: Math.round(w.rain * 100), wet: Math.round(w.wet * 100), track: Math.round(w.track), air: Math.round(w.air), text: describe(w, lang) },
       gen: e.gen, bestLap: r.bestLap, bestLapGen: r.bestLapGen, firstLapGen: r.firstLapGen, stuck: e.stuck, mastered: r.mastered,
-      traffic: this.run && this.run.traffic ? this.run.traffic[0].length : 0, learning: { work: this.s.strategy.work || null, skill: this.s.skill ? { track: this.s.skill.track, name: geo(this.s.skill.track).def.name, lap: this.s.skill.lap, gen: this.s.skill.gen } : null, lapLength: Math.round(geo(id).L), sigma: Math.round(e.sigma * 1000) / 1000, studies: e.studies, school: e.school, hall: e.hall.slice(0, 5).map((h) => ({ lap: h.lap, gen: h.gen })), bestSectors: e.notebook.bestSectors, notebook: corners, trouble: trouble.n || null },
+      traffic: this.run && this.run.traffic ? this.run.traffic[0].length : 0, learning: { work: this.s.strategy.work || null, skill: this.s.skill ? { track: this.s.skill.track, name: geo(this.s.skill.track).def.name, lap: this.s.skill.lap, gen: this.s.skill.gen } : null, lapLength: Math.round(geo(id).L), sigma: Math.round(e.sigma * 1000) / 1000, studies: e.studies, school: e.school, hall: e.hall.slice(0, 5).map((h) => ({ lap: h.lap, gen: h.gen })), bestSectors: e.notebook.bestSectors, notebook: corners, trouble: trouble.n || null,
+        ideal: e.ideal ?? null, where: e.where || [], credit: e.credit || {}, lastWin: e.lastWin || null, self: e.self || 0, simulator: e.simulator || 0, origins: countOrigins(e.origin) },
+      lastRace: this.s.lastRace || null,
       lessons: lessonsFor(this.s.think ? this.s.think.situation : { reason: run && run.mode === 'race' ? 'prerace' : 'debrief', wet: w.wet, track: id, crashCorner: trouble.corner, worn: !!leo && leo.wear > 0.6 }, lang, 3),
       history: r.history.slice(-300), weekends: r.weekends.slice(-6).reverse(), last: this.s.last, career: this.s.career, tracks,
       champ: { season: this.s.champ.season, round: this.s.champ.round, rounds: ids().length, standings: this.s.champ.standings, results: this.s.champ.results.slice(-8).reverse(), champions: this.s.champ.champions },
@@ -407,4 +427,19 @@ export function gate(jobs: Job[], lifeBusy: boolean): Gate {
   for (const j of jobs) { const why = pauseReason(j); if (why) return { busy: true, reason: why }; }
   if (lifeBusy) return { busy: true, reason: 'life' };
   return { busy: false, reason: null };
+}
+
+/** (beta 76) where a member of the field came from, in words for his mind */
+const ORIGIN_EN: Record<string, string> = { school: 'driving school', sim: 'the simulator', skill: 'the driving you brought from other circuits', mutation: 'a small change to your best driving', cross: 'mixing two of your best versions', blend: 'the blend of your ten best versions', self: 'learning from your own best moments', study: 'a study session with the coach', race: 'what your last race taught you', newcomer: 'a wild new idea' };
+function countOrigins(o: string[] | undefined): Record<string, number> { const out: Record<string, number> = {}; for (const k of o || []) out[k] = (out[k] || 0) + 1; return out; }
+/** the race debrief in words, for his mind after the race */
+function debriefText(r: Report): string {
+  const p: string[] = [];
+  p.push(' Debrief: from P' + r.grid + ' you won ' + r.gained + ' place' + (r.gained === 1 ? '' : 's') + ' and lost ' + r.lost + ' along the way.');
+  if (r.gap != null) p.push(r.gap > 0 ? 'On the laps that compare you were ' + (r.gap / 1000).toFixed(2) + ' s a lap slower than the winner, ' + r.winner + '.' : 'On the laps that compare you were as fast as the winner, or faster.');
+  if (r.pitMs) p.push('You spent ' + (r.pitMs / 1000).toFixed(1) + ' s stationary in the pits.');
+  if (r.offs) p.push('You went off the track ' + r.offs + ' time' + (r.offs === 1 ? '' : 's') + '.');
+  if (r.contacts) p.push('Contact with other cars: ' + r.contacts + '.');
+  if (r.lesson) p.push('You studied ' + r.lesson.samples + ' moments of this race; that lesson joins your practice on the next circuit.');
+  return ' ' + p.join(' ');
 }

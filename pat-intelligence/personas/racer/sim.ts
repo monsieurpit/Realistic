@@ -2,12 +2,14 @@
    his driving on the circuit at once, ghosts that never touch, the field evolving after it: learningEngine.ts) or a race
    (twelve real cars: weekend.ts). Either can be saved mid-lap and picked up exactly where it was (RunState is plain JSON,
    and everything in it is deterministic), and the weather moves on through it (weather.ts).
+   (beta 76) Each practice car's run is recorded on a tape (tapes(): what it sensed and did, mini-sector by mini-sector) for
+   his own best moments (learningEngine.ts › 7); the tapes live in memory only.
    frame() is what the Circuit app sees of a run: every car's position, heading, state and a few flags, ten times a
    second of race time. */
 import { geo, type Geo } from './track.ts';
 import { type Car, DT, newCar, stepCar, tyreFor, COMPOUNDS } from './physics.ts';
-import { POP, PRACTICE_LAPS, practiceLimit, brainDrive, Rng } from './learningEngine.ts';
-import { trafficCars, trafficDrive, contacts } from './traffic.ts';
+import { POP, PRACTICE_LAPS, practiceLimit, brainDrive, Rng, Tape, lastSense } from './learningEngine.ts';
+import { trafficCars, trafficDrive, contacts, slipstream } from './traffic.ts';
 import { type Weather, stepWeather, envOf } from './weather.ts';
 import { type RaceState, stepRace } from './weekend.ts';
 
@@ -22,9 +24,14 @@ export function newPractice(track: string, gen: number, w: Weather, tr: { n: num
   if (tr.n > 0) { run.traffic = run.cars.map(() => trafficCars(g, tr.n, w.wet)); run.tpace = tr.pace; run.touched = run.cars.map(() => ({})); }
   return run;
 }
+/** the tapes of a practice run (one per car; made when first asked for, never saved) */
+const TAPES = new WeakMap<RunState, Tape[]>();
+export function tapes(run: RunState): Tape[] | null { return run.mode === 'practice' ? TAPES.get(run) || null : null; }
 /** moves a run on by up to `steps` steps; true when it's over (every car out, or the race finished) */
 export function advance(run: RunState, brains: number[][], steps: number, w: Weather, rng: Rng): boolean {
   const g = geo(run.track);
+  let tp = run.mode === 'practice' ? TAPES.get(run) : undefined;
+  if (run.mode === 'practice' && !tp) { const cap = Math.ceil(PRACTICE_LAPS * g.L / 30 * 15) + 50; /* (two laps at 30 m/s on average or better: a slower car just stops recording) */ tp = run.cars.map(() => new Tape(cap)); TAPES.set(run, tp); }
   for (let s = 0; s < steps; s++) {
     if (run.race && run.race.lights > 0) { stepRace(g, run.cars, run.race, envOf(w), run.t, rng); continue; } // (the lights: the clock waits)
     run.t = Math.round((run.t + DT) * 1e6) / 1e6;
@@ -34,11 +41,14 @@ export function advance(run: RunState, brains: number[][], steps: number, w: Wea
     let alive = 0; const lim = practiceLimit(g);
     for (let i = 0; i < run.cars.length; i++) {
       const c = run.cars[i]; const T = run.traffic ? run.traffic[i] : null;
-      if (!T) { if (!c.alive) continue; stepCar(g, c, brainDrive(g, c, env, brains[i]), env, run.t, true, PRACTICE_LAPS, lim); if (c.alive) alive++; continue; }
+      const tape = tp![i];
+      if (!T) { if (!c.alive) continue; const ctl = brainDrive(g, c, env, brains[i]); if (tape.wants()) tape.sample(lastSense(), ctl.steer, ctl.pedal); stepCar(g, c, ctl, env, run.t, true, PRACTICE_LAPS, lim); tape.track(g, c, run.t); if (c.alive) alive++; continue; }
       if (!c.alive && i !== 0) continue; // (a finished variation's traffic stops; the one the watchers follow carries on)
       const group = [c, ...T]; const ctl = c.alive ? brainDrive(g, c, env, brains[i], group) : null;
+      if (ctl && tape.wants()) tape.sample(lastSense(), ctl.steer, ctl.pedal);
       const tc = T.map((o) => (o.alive ? trafficDrive(g, group, o, run.tpace || 0.7, env, 0.4) : null));
-      if (ctl) stepCar(g, c, ctl, env, run.t, true, PRACTICE_LAPS, lim);
+      for (const o of group) if (o.alive) slipstream(g, group, o); // (everyone's slipstream, his too)
+      if (ctl) { stepCar(g, c, ctl, env, run.t, true, PRACTICE_LAPS, lim); tape.track(g, c, run.t); }
       T.forEach((o, k) => { if (tc[k]) stepCar(g, o, tc[k]!, env, run.t, true, 99, 1e9); });
       contacts(group, run.t, rng, run.touched![i]);
       if (c.alive) alive++;

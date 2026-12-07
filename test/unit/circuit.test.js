@@ -80,13 +80,19 @@ test('he learns: driving school, a first lap within a few generations, faster af
   assert.ok(e.school && e.school.samples > 1000, 'driving school behind the coach first');
   const s = { focus: 'pace', risk: 'steady' }; let first = null; const laps = [];
   let maxTraffic = 0;
-  for (let gen = 0; gen < 60; gen++) { const tr = E.trafficFor(e, g, W.envOf(w)); maxTraffic = Math.max(maxTraffic, tr.n); const run = S.newPractice('montreal', gen, w, tr); while (!S.advance(run, e.pop, 2000, w, rng)); const r = E.evolve(e, run.cars, g, s, rng, W.envOf(w)); if (r.bestLap != null) { if (first == null) first = gen; laps.push(r.bestLap); } }
+  for (let gen = 0; gen < 60; gen++) { const tr = E.trafficFor(e, g, W.envOf(w)); maxTraffic = Math.max(maxTraffic, tr.n); const run = S.newPractice('montreal', gen, w, tr); while (!S.advance(run, e.pop, 2000, w, rng)); const r = E.evolve(e, run.cars, g, s, rng, W.envOf(w), S.tapes(run)); if (r.bestLap != null) { if (first == null) first = gen; laps.push(r.bestLap); } }
   console.log('# Montréal: first clean lap at generation ' + first + ', ' + (laps[0] / 1000).toFixed(2) + ' s; best by generation 60: ' + (e.hall[0].lap / 1000).toFixed(2) + ' s');
   assert.ok(first != null && first < 20, 'a clean lap within 20 generations');
   assert.ok(maxTraffic >= 2, 'once he gets round, practice has traffic (' + maxTraffic + ' cars)');
   const coach = (await load('traffic')).coachLap(g, { wet: 0, track: 35 }, PRINCIPLES_MARGIN);
   assert.ok(e.hall[0].lap <= laps[0] && (e.hall[0].lap < laps[0] - 2000 || e.hall[0].lap < coach * 1.04), 'faster with practice, or already at the coach\'s pace (best ' + e.hall[0].lap + ', coach ' + coach + ')');
   assert.ok(Object.keys(e.notebook.corners).length > 0, 'a notebook of where it went wrong');
+  // (beta 76) his own best moments: an ideal lap from his best mini-sectors, learned from; and he knows what made him faster
+  assert.equal(e.minis.length, E.MINI); assert.ok(e.ideal != null && e.ideal <= e.hall[0].lap, 'an ideal lap no slower than his best (' + e.ideal + ' vs ' + e.hall[0].lap + ')');
+  assert.ok(e.self > 500, 'he learned from moments of his own driving (' + e.self + ')');
+  assert.equal(e.origin.length, E.POP); assert.ok(e.origin.includes('self') && e.origin.includes('blend'), 'his best moments and the blend are in the field');
+  assert.ok(Object.values(e.credit).reduce((a, b) => a + b, 0) >= 3 && Object.keys(e.credit).every((k) => E.ORIGINS.includes(k)), 'what made him faster: ' + JSON.stringify(e.credit));
+  console.log('# ideal lap ' + (e.ideal / 1000).toFixed(2) + ' s; what made him faster: ' + JSON.stringify(e.credit));
   const e2 = E.newEngine('interlagos', e.hall[0].brain, rng, T.ids()); assert.equal(e2.school, null, 'no school needed the second time');
   const g2 = T.geo('interlagos'); let first2 = null;
   for (let gen = 0; gen < 15 && first2 == null; gen++) { const run = S.newPractice('interlagos', gen, w); while (!S.advance(run, e2.pop, 2000, w, rng)); if (E.evolve(e2, run.cars, g2, s, rng, W.envOf(w)).bestLap != null) first2 = gen; }
@@ -103,7 +109,7 @@ test('he learns: driving school, a first lap within a few generations, faster af
   const ent = K.field(e.hall[0].brain, e.hall.map((h) => h.brain), rng); assert.equal(ent.length, 12); assert.ok(ent[0].leo);
   K.matchField(g, W.envOf(w), ent, e.hall[0].lap, rng); assert.ok(ent.slice(1).every((x) => x.pace > 0.45 && x.pace < 0.95));
   const st = K.startRace(g, ent, W.envOf(w), 8, { start: 'medium', stops: 1 }, 1);
-  assert.notEqual(st.race.quali[0].i, 0, 'a rookie isn\'t handed pole: the field is seasoned');
+  const qt = st.race.quali.map((q) => q.ms ?? 1e9); assert.deepEqual(qt, qt.slice().sort((a, b) => a - b), 'the grid follows the times (pole is earned)');
   assert.equal(st.race.quali.length, 12); assert.ok(st.race.quali.filter((q) => q.ms != null).length >= 8, 'most of the field sets a time');
   const run = { mode: 'race', track: 'montreal', gen: 0, t: 0, cars: st.cars, race: st.race };
   const fr = S.frame(run); assert.equal(fr.length, 12 * S.PER_CAR); assert.equal(run.race.lights, 5);
@@ -113,6 +119,25 @@ test('he learns: driving school, a first lap within a few generations, faster af
   assert.ok(done.length >= 6, 'most of the field sees the flag (' + done.length + ')');
   assert.equal(new Set(res.map((x) => x.name)).size, 12); assert.equal(res[0].points >= 25, true);
   assert.ok(res.slice(1).every((x) => x.points <= res[0].points));
+  // (beta 76) the debrief, and what the race teaches him
+  const rp = K.report(run.cars, run.race); const me = res.find((x) => x.leo);
+  assert.equal(rp.pos, me.pos); assert.equal(rp.positions[0], st.race.quali.findIndex((q) => q.i === 0) + 1, 'from his grid slot');
+  assert.equal(rp.positions.length, run.race.leo.laps.length + 1); assert.ok(rp.gained >= 0 && rp.lost >= 0 && rp.pitMs >= 0);
+  const tape = K.raceTape(run.race); assert.ok(tape && tape.n > 200 && tape.label, 'his race was recorded, with what the coach would have done');
+  const ls = E.raceLesson(ent[0].brain, tape, rng); assert.equal(ls.brain.length, ent[0].brain.length); assert.ok(ls.samples > 100);
+  assert.notDeepEqual(ls.brain, ent[0].brain, 'he learned something from it');
+  E.addLesson(e, ls.brain, rng); assert.equal(e.origin.filter((o) => o === 'race').length, 2, 'the race lesson joins the field: practice decides');
+  // classification: a car a lap down is never ahead of one that did every lap
+  const fake = run.cars.map((c) => ({ ...c })); const R2 = { ...run.race, finishOrder: [1, 0, 2] }; fake[0].lap = 7; fake[1].lap = 8; fake[2].lap = 8;
+  assert.deepEqual(K.order(fake, R2).slice(0, 3), [1, 2, 0]);
+});
+
+test('the slipstream is physics: Léo gets it too, right behind a car', async () => {
+  const P = await load('physics'); const T = await load('track'); const X = await load('traffic'); const g = T.geo('monza');
+  const front = P.newCar(g, { idx: 200, prog: 200 * g.step }); const leo = P.newCar(g, { idx: 198, prog: 200 * g.step - 10 }); front.lat = leo.lat = 0;
+  X.slipstream(g, [leo, front], leo); assert.ok(leo.tow > 0.5, 'right behind: ' + leo.tow);
+  leo.lat = 5; X.slipstream(g, [leo, front], leo); assert.equal(leo.tow, 0, 'not behind it: no tow');
+  const base = X.racecraft(g, [leo, front], leo, 0.5, { steer: 0, pedal: 1 }); assert.ok(base, 'racecraft no longer touches the tow'); assert.equal(leo.tow, 0);
 });
 
 test('contact: a nudge bends a wing, a big hit ends the race, and one touch is one touch', async () => {

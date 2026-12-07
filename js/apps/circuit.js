@@ -447,6 +447,17 @@ button.ci-trk { cursor: pointer; } button.ci-trk:hover { background: rgba(255,25
           add(H(L('Here', 'Ici')), h('div', { class: 'ci-stats' }, stat(L('Generation', 'Génération'), v.gen), stat(L('Best lap', 'Meilleur tour'), fmtLap(v.bestLap)), stat(L('First clean lap', 'Premier tour propre'), v.firstLapGen == null ? '—' : L('gen. ', 'gén. ') + v.firstLapGen), stat(L('Study sessions', 'Séances d’étude'), ln.studies || 0),
             stat(L('Working on', 'Travaille'), ln.work ? L('turn ', 'virage ') + ln.work : L('the whole lap', 'tout le tour')), stat(L('Without progress', 'Sans progrès'), (v.stuck || 0) + ' ' + L('gen.', 'gén.'))));
           const la = v.last; if (la) add(h('p', { class: 'ci-muted' }, L('Last generation: ', 'Dernière génération : ') + la.finished + ' ' + L('finished', 'ont fini') + ' · ' + la.crashed + ' ' + L('crashed', 'accidents') + ' · ' + la.out + ' ' + L('stopped', 'arrêtées') + ' · ' + la.topSpeed + ' km/h' + (la.studied ? ' · ' + L('study session', 'séance d’étude') : '')));
+          // (4.6 beta 76) where the time is: his ideal lap (his best pass through each mini-sector) and where his best lap loses
+          const row = (a, b) => h('div', { class: 'ci-nb' }, h('span', {}, a), h('span', {}, b));
+          if (ln.ideal) add(H(L('Where the time is', 'Où est le temps')), h('div', { class: 'ci-box' }, row(L('Ideal lap (his best mini-sectors)', 'Tour idéal (ses meilleurs mini-secteurs)'), fmtLap(ln.ideal)),
+            v.bestLap ? row(L('Best lap', 'Meilleur tour'), fmtLap(v.bestLap) + (v.bestLap > ln.ideal ? ' (+' + ((v.bestLap - ln.ideal) / 1000).toFixed(2) + ' s)' : '')) : null,
+            ...(ln.where || []).map((w) => row(w.corner ? L('Lost around turn ', 'Perdu autour du virage ') + w.corner : L('Lost in mini-sector ', 'Perdu au mini-secteur ') + (w.seg + 1), '+' + (w.ms / 1000).toFixed(2) + ' s'))));
+          // what made him faster: which kind of learning set each new best here
+          const ON = { school: L('Driving school', 'École de pilotage'), sim: L('Simulator', 'Simulateur'), skill: L('Skill from other circuits', 'Acquis des autres circuits'), mutation: L('Small changes', 'Petits changements'), cross: L('Mixing two versions', 'Mélange de deux versions'), blend: L('Blend of his ten best', 'Mélange de ses dix meilleurs'), self: L('His own best moments', 'Ses meilleurs moments'), study: L('Study with the coach', 'Étude avec le coach'), race: L('Race lessons', 'Leçons de course'), newcomer: L('Wild new ideas', 'Nouvelles idées') };
+          const cr = Object.entries(ln.credit || {}).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]);
+          if (cr.length) add(H(L('What made him faster', 'Ce qui l’a rendu plus rapide')), h('div', { class: 'ci-box' }, ...cr.map(([k, n]) => h('div', {}, row(ON[k] || k, n + ' ' + L(n === 1 ? 'time' : 'times', 'fois')), h('span', { style: { display: 'block', height: '4px', borderRadius: '2px', background: LEO_COLOR, width: Math.max(4, n / cr[0][1] * 100) + '%', margin: '0 0 6px' } })))),
+            h('p', { class: 'ci-muted' }, L('Each time he sets a new best, the version of him that did it came from one of these.', 'Chaque fois qu’il bat son record, la version de lui qui l’a fait venait d’une de ces sources.') + (ln.lastWin ? ' ' + L('Last time: ', 'La dernière fois : ') + (ON[ln.lastWin] || ln.lastWin).toLowerCase() + '.' : '')));
+          if (ln.self) add(h('p', { class: 'ci-muted' }, L('Moments of his own driving he learned from: ', 'Moments de sa propre conduite dont il a appris : ') + ln.self.toLocaleString(PatOS.locale) + '.'));
           if (ln.skill && v.track && ln.skill.track !== v.track.id) add(h('p', { class: 'ci-muted' }, L('Driving he brought from ', 'Conduite apportée de ') + txt(ln.skill.name) + (ln.skill.lap ? ' (' + fmtLap(ln.skill.lap) + ')' : '') + L(': nothing is lost when he changes circuit.', ' : il ne perd rien quand il change de circuit.')));
           if (ln.school) add(h('p', { class: 'ci-muted' }, L('Driving school: ', 'École de pilotage : ') + ln.school.samples.toLocaleString(PatOS.locale) + L(' moments copied from the coach before his first lap.', ' moments copiés du coach avant son premier tour.')));
           if ((ln.notebook || []).length) add(H(L('His notebook: where it goes wrong', 'Son carnet : là où ça accroche')), h('div', { class: 'ci-box' }, ...ln.notebook.map((n) => h('div', { class: 'ci-nb' }, h('span', {}, L('Turn ', 'Virage ') + n.n), h('span', {}, [n.crashes ? n.crashes + ' ' + L('crashes', 'accidents') : '', n.offs ? n.offs + ' ' + L('off track', 'sorties') : '', n.touches ? n.touches + ' ' + L('wall touches', 'touchettes') : ''].filter(Boolean).join(' · '))))));
@@ -463,6 +474,15 @@ button.ci-trk { cursor: pointer; } button.ci-trk:hover { background: rgba(255,25
             if (R.results) add(h('div', { class: 'ci-list' }, ...R.results.map((x) => h('div', { class: 'ci-li' + (x.leo ? ' me' : '') }, h('span', { class: 'p' }, String(x.pos)), h('span', { class: 'c', style: { background: x.color } }), h('span', {}, x.name, h('small', {}, x.status === 'finished' ? fmtLap(x.best) : x.status === 'crash' ? L('crash', 'accident') : x.status === 'retired' ? L('retired', 'abandon') : x.status)), h('span', {}, x.points ? '+' + x.points : '')))));
             else add(h('p', { class: 'ci-muted' }, L('Starting grid · ', 'Grille de départ · ') + R.plan.start + ' · ' + R.plan.stops + ' ' + L(R.plan.stops === 1 ? 'stop planned' : 'stops planned', R.plan.stops === 1 ? 'arrêt prévu' : 'arrêts prévus')), h('div', { class: 'ci-list' }, ...R.quali.map((q, k) => { const e = ent[q.i]; return h('div', { class: 'ci-li' + (e.leo ? ' me' : '') }, h('span', { class: 'p' }, String(k + 1)), h('span', { class: 'c', style: { background: e.color } }), h('span', {}, e.name, h('small', {}, e.team)), h('span', {}, q.ms ? fmtLap(q.ms) : L('no time', 'sans temps'))); })));
             if ((R.incidents || []).length) add(H(L('Incidents', 'Incidents')), h('div', { class: 'ci-box' }, ...R.incidents.map((x) => h('div', { class: 'ci-nb' }, h('span', {}, (ent[x.a] ? code(ent[x.a].name) : '?') + ' × ' + (ent[x.b] ? code(ent[x.b].name) : '?')), h('span', {}, L('lap ', 'tour ') + x.lap + (x.hard ? ' · ' + L('big one', 'gros impact') : ''))))));
+          }
+          // (4.6 beta 76) his last race, debriefed
+          const lr = v.lastRace;
+          if (lr) {
+            const row = (a, b) => h('div', { class: 'ci-nb' }, h('span', {}, a), h('span', {}, b)); const fin = lr.status === 'finished' || /^\+/.test(lr.status);
+            add(H(L('Debrief · ', 'Débrief · ') + lr.name), h('div', { class: 'ci-box' }, row(L('Start → finish', 'Départ → arrivée'), 'P' + lr.grid + ' → ' + (fin ? 'P' + lr.pos : L('DNF', 'abandon'))), row(L('Places won · lost', 'Places gagnées · perdues'), '+' + lr.gained + ' · −' + lr.lost),
+              lr.gap != null ? row(L('Pace against the winner', 'Rythme contre le gagnant'), (lr.gap > 0 ? '+' : '') + (lr.gap / 1000).toFixed(2) + ' s ' + L('a lap', 'au tour')) : null,
+              row(L('Stationary in the pits', 'Immobile aux puits'), (lr.pitMs / 1000).toFixed(1) + ' s'), row(L('Off the track · contact', 'Sorties · contacts'), lr.offs + ' · ' + lr.contacts),
+              lr.lesson ? row(L('Race lesson', 'Leçon de course'), lr.lesson.samples.toLocaleString(PatOS.locale) + ' ' + L('moments studied', 'moments étudiés')) : null), posChart(lr.positions || []));
           }
           add(H(L('Season ', 'Saison ') + ch.season + ' · ' + L('after round ', 'après la manche ') + ch.round + ' / ' + ch.rounds));
           add(h('div', { class: 'ci-list' }, ...ch.standings.map((x, k) => h('div', { class: 'ci-li' + (x.leo ? ' me' : '') }, h('span', { class: 'p' }, String(k + 1)), h('span', { class: 'c', style: { background: x.color } }), h('span', {}, x.name, h('small', {}, x.team + (x.wins ? ' · ' + x.wins + ' ' + L(x.wins === 1 ? 'win' : 'wins', x.wins === 1 ? 'victoire' : 'victoires') : ''))), h('span', {}, x.points + ' pts')))));
@@ -495,6 +515,19 @@ button.ci-trk { cursor: pointer; } button.ci-trk:hover { background: rgba(255,25
           '<path d="' + line + '" fill="none" stroke="' + LEO_COLOR + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>';
         const last = pts[pts.length - 1];
         wrap.appendChild(h('p', { class: 'ci-muted' }, L('No clean lap yet. His furthest car last generation: ', 'Pas encore de tour propre. Sa voiture la plus loin à la dernière génération : ') + Math.round(last[1] * 100) + ' %' + L(' of the 2 laps.', ' des 2 tours.')));
+        return wrap;
+      }
+      // (beta 76) his position lap by lap in his last race (P1 at the top); one series, a native tooltip per lap
+      function posChart(pos) {
+        const wrap = h('div', { class: 'ci-chart ci-box' }); if (pos.length < 2) return null;
+        const W = 300, Hh = 110, l = 28, r = 8, t = 8, b = 20; const n = pos.length - 1; const worst = Math.max(12, ...pos);
+        const X = (k) => l + k / Math.max(1, n) * (W - l - r), Y = (p) => t + (p - 1) / (worst - 1) * (Hh - t - b);
+        const line = pos.map((p, k) => (k ? 'L' : 'M') + X(k).toFixed(1) + ' ' + Y(p).toFixed(1)).join('');
+        wrap.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="' + esc(L('His position lap by lap', 'Sa position tour par tour')) + '">' +
+          [1, Math.round((1 + worst) / 2), worst].map((p) => '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + Y(p).toFixed(1) + '" y2="' + Y(p).toFixed(1) + '" stroke="rgba(255,255,255,.08)"/><text x="' + (l - 5) + '" y="' + (Y(p) + 3.5).toFixed(1) + '" text-anchor="end" font-size="9.5" fill="rgba(242,242,247,.6)">P' + p + '</text>').join('') +
+          '<text x="' + l + '" y="' + (Hh - 5) + '" font-size="9.5" fill="rgba(242,242,247,.6)">' + L('grid', 'grille') + '</text><text x="' + (W - r) + '" y="' + (Hh - 5) + '" text-anchor="end" font-size="9.5" fill="rgba(242,242,247,.6)">' + L('lap ', 'tour ') + n + '</text>' +
+          '<path d="' + line + '" fill="none" stroke="' + LEO_COLOR + '" stroke-width="2" stroke-linejoin="round"/>' +
+          pos.map((p, k) => '<circle cx="' + X(k).toFixed(1) + '" cy="' + Y(p).toFixed(1) + '" r="4" fill="' + LEO_COLOR + '" stroke="#0e1014" stroke-width="2"><title>' + esc((k ? L('Lap ', 'Tour ') + k : L('Grid', 'Grille')) + ' · P' + p) + '</title></circle>').join('') + '</svg>';
         return wrap;
       }
       // best lap per generation: one series, so no legend; hover for the exact value

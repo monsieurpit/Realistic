@@ -21,14 +21,16 @@ export function nearestAhead(g: Geo, cars: Car[], c: Car, range = 60): { car: Ca
   return best ? { car: best, gap } : null;
 }
 
-/** racecraft on top of a driver's controls (sets the car's slipstream as it goes) */
+/** the slipstream: physics, the same for every car (Léo included): right behind a car within 40 m, less drag */
+export function slipstream(g: Geo, cars: Car[], c: Car): void {
+  const ah = nearestAhead(g, cars, c, 45); c.tow = ah && Math.abs(ah.car.lat - c.lat) < 2.2 ? Math.max(0, 1 - ah.gap / 40) : 0;
+}
+/** racecraft on top of a driver's controls (what a driver does about the cars around: the slipstream itself is slipstream()) */
 export function racecraft(g: Geo, cars: Car[], c: Car, aggression: number, base: Controls): Controls {
   let { steer, pedal } = base;
-  c.tow = 0;
   for (const o of cars) { if (o === c || !o.alive || o.pit > 0) continue; if (Math.abs(o.prog - c.prog) < 6 && Math.abs(o.lat - c.lat) < 3.2) steer += (c.lat >= o.lat ? 1 : -1) * 0.12; } // (a car alongside: give it room)
   const ah = nearestAhead(g, cars, c, 45); if (!ah) return { steer, pedal };
   const a = ah.car, gap = ah.gap; const dl = a.lat - c.lat; const closing = c.v - a.v;
-  if (Math.abs(dl) < 2.2) c.tow = Math.max(0, 1 - gap / 40);
   const want = 12 + 18 * aggression; // (how close before trying something)
   if (gap < want && closing > -1) {
     const roomL = g.half - 1.5 - a.lat, roomR = a.lat + g.half - 1.5; const side = roomL > roomR ? 1 : -1; const room = Math.max(roomL, roomR);

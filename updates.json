@@ -1,6 +1,30 @@
 [
   {
     "version": "4.6.0",
+    "beta": 76,
+    "date": "2026-12-07",
+    "title": {
+      "en": "PatOS 4.6: Léo learns from himself",
+      "fr": "PatOS 4.6 : Léo apprend de lui-même"
+    },
+    "notes": {
+      "en": [
+        "Circuit: Léo now learns from his own best moments. Every version of him is recorded, and after each generation the fastest clean pass through each part of the lap, whoever drove it, becomes his ideal lap. He studies it.",
+        "The Learning tab shows his ideal lap, where his best lap loses the most time, and what made him faster each time (his own best moments, the blend of his ten best versions, small changes, study sessions, race lessons…).",
+        "Races teach him too: after the flag he studies his own race, and the lesson joins his practice. The Season tab has a debrief of his last race: start and finish, places won and lost, his pace against the winner, the pits, his position lap by lap.",
+        "Fairer races: Léo now gets a slipstream behind other cars like everyone else, pit stops take about 2.5 seconds, and a car a lap down is never classified ahead of one that ran every lap."
+      ],
+      "fr": [
+        "Circuit : Léo apprend maintenant de ses meilleurs moments. Chaque version de lui est enregistrée, et après chaque génération, le passage propre le plus rapide dans chaque partie du tour, peu importe qui l’a fait, devient son tour idéal. Il l’étudie.",
+        "L’onglet Apprentissage montre son tour idéal, là où son meilleur tour perd le plus de temps, et ce qui l’a rendu plus rapide à chaque fois (ses meilleurs moments, le mélange de ses dix meilleures versions, les petits changements, les séances d’étude, les leçons de course…).",
+        "Les courses lui apprennent aussi : après le drapeau, il étudie sa propre course, et la leçon rejoint sa pratique. L’onglet Saison a un débrief de sa dernière course : départ et arrivée, places gagnées et perdues, son rythme contre le gagnant, les puits, sa position tour par tour.",
+        "Des courses plus justes : Léo profite maintenant de l’aspiration derrière les autres voitures comme tout le monde, les arrêts aux puits prennent environ 2,5 secondes, et une voiture avec un tour de retard n’est jamais classée devant une qui a fait tous les tours."
+      ]
+    },
+    "shown": 43
+  },
+  {
+    "version": "4.6.0",
     "beta": 75,
     "date": "2026-12-07",
     "title": {
