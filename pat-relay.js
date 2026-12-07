@@ -26,6 +26,16 @@
      GET  /api/pat/life/stream        Authorization: Bearer <Firebase ID token>     -> text/event-stream (E2: the PatOS system account only)
      POST /api/pat/life/intend        Authorization: Bearer <Firebase ID token>     body { text, id } -> { intention } (the PatOS system account only:
                                       an intention for Félix; recorded privately on the Mac, never shown to his model as coming from anyone)
+     GET  /api/pat/race?lang=&geo=1   Authorization: Bearer <Firebase ID token>     -> JSON: Léo's state, for the Circuit app (any signed-in account)
+     POST /api/pat/race/control       Authorization: Bearer <Firebase ID token>     body { action: start|stop|track|auto|weekend, track, auto, lang } (the PatOS system account only)
+     GET  /api/pat/race/stream        Authorization: Bearer <Firebase ID token>     -> text/event-stream of { status, frames } (any signed-in account; 8 at most)
+     POST /api/pat/agent/race         Authorization: Bearer <PAT_AGENT_KEY>         body { status, frames } -> { listeners }
+
+   (Circuit, beta 73) Léo, the racer persona, races on the Mac when Pat Intelligence has nothing else to do. Anyone signed in
+   may watch; only the PatOS system account (checked here, like LIFE) may start or stop him or pick a circuit. While a
+   Circuit window is open it listens on /api/pat/race/stream; the Mac sends what changed (his status) and, only while someone
+   listens, the cars' positions every 0.1 s of race time, twice a second. The relay keeps only the latest status, in memory,
+   and tells the Mac how many are listening (so the race runs in real time while watched, and fast-forwards otherwise).
 
    (E2) LIFE live: at each decision point of his life, the Mac sends what changed (what he's doing, where, until when,
    and the next moment he'll decide, with why). Only the latest is kept, in memory. The LIFE app, while its window is
@@ -69,6 +79,7 @@ const body = (req, max) => new Promise((ok, bad) => { let s = '', over = false; 
 /* ---------- state (memory only) ---------- */
 let lifeLast = null; let lifeSeq = 0; const lifeListeners = new Set(); // (E2: the latest change of his life, and the LIFE windows listening)
 function lifeSend(res, x) { try { res.write('data: ' + JSON.stringify(x) + '\n\n'); } catch (e) {} }
+let raceLast = null; const raceListeners = new Set(); // (Circuit: Léo's latest status, and the Circuit windows listening)
 let agentSeen = 0;                 // when the Mac last asked for work
 const waiting = [];                // the Mac's open "next" requests: [{ res, timer }]
 const queue = [];                  // jobs no Mac has taken yet
@@ -157,6 +168,7 @@ function give() {
     if (job.forget) { jobs.delete(job.id); clearTimeout(job.timer); send(w.res, 200, { id: job.id, forget: job.forget, ctx: job.ctx }); continue; } // (4.5)
     if (job.life) { send(w.res, 200, { id: job.id, life: job.life, ctx: job.ctx }); continue; } // (4.5: Project LIFE: the answer comes back as events)
     if (job.felix) { send(w.res, 200, { id: job.id, felix: job.felix, ctx: job.ctx }); continue; } // (4.5: the shared conversation)
+    if (job.race) { send(w.res, 200, { id: job.id, race: job.race, ctx: job.ctx }); continue; } // (Circuit: Léo)
     send(w.res, 200, { id: job.id, messages: job.messages, ctx: job.ctx });
   }
 }
@@ -172,13 +184,46 @@ function end(job, ev) {
   if (job.res) { try { job.res.end(); } catch (e) {} job.res = null; }
 }
 
+/* ---------- (Circuit) what the Mac may send about Léo: checked and cut to size, never passed on as it came ---------- */
+const num = (v, a, b) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : null);
+const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : null);
+function raceStatusOf(s) {
+  const r = s.radio && typeof s.radio === 'object' ? { at: str(s.radio.at, 40), text: str(s.radio.text, 300), track: str(s.radio.track, 20), gen: num(s.radio.gen, 0, 1e7), kind: s.radio.kind === 'radio' ? 'radio' : 'event' } : null;
+  return { phase: ['stopped', 'racing', 'paused'].includes(s.phase) ? s.phase : 'stopped', pausedFor: ['pat', 'felix', 'life', 'busy'].includes(s.pausedFor) ? s.pausedFor : null, mode: s.mode === 'race' ? 'race' : 'practice', track: str(s.track, 20), gen: num(s.gen, 0, 1e7), bestLap: num(s.bestLap, 0, 1e8), radio: r };
+}
+function raceFramesOf(f) {
+  const cars = num(f.cars, 1, 64); if (!cars || !Array.isArray(f.frames)) return null;
+  // per car: x, y, heading, state, flags (PER_CAR in pat-intelligence/personas/racer/sim.ts)
+  const frames = f.frames.slice(0, 60).filter((x) => Array.isArray(x) && x.length === cars * 5 && x.every((v) => typeof v === 'number' && Number.isFinite(v))).map((x) => x.map((v) => Math.round(v)));
+  if (!frames.length) return null;
+  const l = f.leo && typeof f.leo === 'object' ? f.leo : {}; const nums = (a, n, hi) => (Array.isArray(a) ? a.slice(0, n).map((v) => num(v, 0, hi)) : []);
+  const leo = { v: num(l.v, 0, 500), lap: num(l.lap, 0, 99), laps: num(l.laps, 0, 99), lapT: num(l.lapT, 0, 1e7), lapsDone: nums(l.lapsDone, 30, 1e7), valid: Array.isArray(l.valid) ? l.valid.slice(0, 30).map((v) => v === true) : [],
+    sectors: nums(l.sectors, 3, 1e7), lastSectors: nums(l.lastSectors, 3, 1e7), alive: l.alive === true, end: str(l.end, 10), tyre: ['soft', 'medium', 'hard', 'inter', 'wet'].includes(l.tyre) ? l.tyre : null,
+    wear: num(l.wear, 0, 100), temp: num(l.temp, 0, 200), fuel: num(l.fuel, 0, 200), damage: num(l.damage, 0, 100), drs: l.drs === true, off: l.off === true, offs: num(l.offs, 0, 1e4), pit: l.pit === true, stops: num(l.stops, 0, 20), corner: num(l.corner, 0, 99) };
+  let race = null; const R = f.race && typeof f.race === 'object' ? f.race : null;
+  if (R) race = { lap: num(R.lap, 0, 99), laps: num(R.laps, 0, 99), lights: num(R.lights, 0, 9), order: nums(R.order, cars, 63), gaps: Array.isArray(R.gaps) ? R.gaps.slice(0, cars).map((v) => num(v, -1, 1e5)) : [],
+    fastest: R.fastest && typeof R.fastest === 'object' ? { i: num(R.fastest.i, 0, 63), ms: num(R.fastest.ms, 0, 1e7) } : null };
+  const E = f.env && typeof f.env === 'object' ? f.env : {};
+  return { mode: f.mode === 'race' ? 'race' : 'practice', track: str(f.track, 20), gen: num(f.gen, 0, 1e7), t0: num(f.t0, 0, 1e6), dt: num(f.dt, 0.01, 1), cars, traffic: num(f.traffic, 0, 16) || 0, frames, alive: num(f.alive, 0, 64), leo, race,
+    env: { rain: num(E.rain, 0, 100), wet: num(E.wet, 0, 100), track: num(E.track, -30, 80), air: num(E.air, -30, 60) } };
+}
+/* a question for the Mac about Léo (his state, or a control): answered at once there, the answer passed back as JSON */
+function askRace(res, race) {
+  let data = null;
+  const job = { id: crypto.randomBytes(12).toString('hex'), res: null, race, ctx: {}, done: false, taken: false,
+    collect: (ev) => { if (ev.type === 'race') data = ev.data; },
+    finish: (ev) => { if (res.writableEnded) return; if (data) send(res, 200, data); else send(res, 502, { error: (ev && ev.error) || (job.taken ? 'failed' : 'offline') }); } };
+  job.timer = setTimeout(() => end(job, { type: 'error', error: job.taken ? 'timeout' : 'offline' }), 20000); job.timer.unref?.();
+  jobs.set(job.id, job); queue.push(job); give();
+}
+
 async function handle(req, res, url) {
   const p = url.pathname;
   try {
     if (p === '/api/pat/status' && req.method === 'GET') return send(res, 200, { online: online() });
 
     /* ---------- the Mac ---------- */
-    if (p === '/api/pat/agent/next' || p === '/api/pat/agent/events' || p === '/api/pat/agent/notify' || p === '/api/pat/agent/life') {
+    if (p === '/api/pat/agent/next' || p === '/api/pat/agent/events' || p === '/api/pat/agent/notify' || p === '/api/pat/agent/life' || p === '/api/pat/agent/race') {
       if (!AGENT_KEY() || AGENT_KEY().length < 24) return send(res, 503, { error: 'PAT_AGENT_KEY is not set on this server (24 characters or more).' });
       if (!sameKey(bearer(req), AGENT_KEY())) return send(res, 401, { error: 'Wrong key' });
       agentSeen = Date.now();
@@ -194,6 +239,14 @@ async function handle(req, res, url) {
         lifeLast = { seq: ++lifeSeq, at: str(j.at, 40), activity: str(j.activity, 40), doing: str(j.doing, 200), place: str(j.place, 80), until: str(j.until, 40), next: j.next && typeof j.next === 'object' ? { at: str(j.next.at, 40), cause: str(j.next.cause, 20) } : null };
         for (const l of lifeListeners) lifeSend(l, lifeLast);
         return send(res, 200, { ok: true, listeners: lifeListeners.size });
+      }
+      if (p === '/api/pat/agent/race' && req.method === 'POST') { // (Circuit) Léo's status, and the cars while someone watches
+        let j; try { j = JSON.parse(await body(req, 120000)); } catch (e) { return send(res, 400, { error: 'Bad request' }); }
+        const st = j && j.status && typeof j.status === 'object' ? raceStatusOf(j.status) : null;
+        if (st && JSON.stringify(st) !== JSON.stringify(raceLast)) { raceLast = st; for (const l of raceListeners) lifeSend(l, { status: st }); }
+        const fr = j && j.frames && typeof j.frames === 'object' ? raceFramesOf(j.frames) : null;
+        if (fr) for (const l of raceListeners) lifeSend(l, { frames: fr });
+        return send(res, 200, { ok: true, listeners: raceListeners.size });
       }
       if (p === '/api/pat/agent/notify' && req.method === 'POST') { // (4.5) Félix texted someone first
         let j; try { j = JSON.parse(await body(req, 60000)); } catch (e) { return send(res, 400, { error: 'Bad request' }); }
@@ -365,6 +418,42 @@ async function handle(req, res, url) {
       return;
     }
 
+    /* ---------- (Circuit, beta 73) Léo: watching (anyone signed in), and the controls (the PatOS system account only) ---------- */
+    if (p === '/api/pat/race' && req.method === 'GET') {
+      if (over('ip:' + ipOf(req), 30, 60000)) return send(res, 429, { error: 'busy' });
+      let claims; try { claims = await admin.verifyIdToken(bearer(req)); } catch (e) { return send(res, 401, { error: 'signin' }); }
+      if (over('race:' + claims.sub, 20, 60000)) return send(res, 429, { error: 'busy' });
+      if (!online()) return send(res, 503, { error: 'offline' });
+      const race = { view: true, geo: url.searchParams.get('geo') === '1', lang: url.searchParams.get('lang') === 'fr' ? 'fr' : 'en' };
+      return askRace(res, race);
+    }
+    if (p === '/api/pat/race/control' && req.method === 'POST') {
+      if (over('ip:' + ipOf(req), 10, 60000)) return send(res, 429, { error: 'busy' });
+      const token = bearer(req); let claims; try { claims = await admin.verifyIdToken(token); } catch (e) { return send(res, 401, { error: 'signin' }); }
+      let sys = ''; try { sys = await (module.exports._sysUid || admin.systemUid)(token); } catch (e) {}
+      if (!sys || sys !== claims.sub) return send(res, 403, { error: 'system' });
+      let j; try { j = JSON.parse(await body(req, 400)); } catch (e) { return send(res, 400, { error: 'Bad request' }); }
+      const action = ['start', 'stop', 'track', 'auto', 'weekend'].includes(j && j.action) ? j.action : '';
+      if (!action) return send(res, 400, { error: 'action' });
+      const control = { action, lang: j.lang === 'fr' ? 'fr' : 'en' };
+      if (action === 'track') { if (typeof j.track !== 'string' || !/^[a-z]{2,20}$/.test(j.track)) return send(res, 400, { error: 'track' }); control.track = j.track; }
+      if (action === 'auto') control.auto = j.auto === true;
+      if (!online()) return send(res, 503, { error: 'offline' });
+      return askRace(res, { control, lang: control.lang });
+    }
+    if (p === '/api/pat/race/stream' && req.method === 'GET') {
+      if (over('ip:' + ipOf(req), 30, 60000)) return send(res, 429, { error: 'busy' });
+      try { await admin.verifyIdToken(bearer(req)); } catch (e) { return send(res, 401, { error: 'signin' }); }
+      if (raceListeners.size >= 8) return send(res, 429, { error: 'busy' });
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', Connection: 'keep-alive' });
+      res.write(': race\n\n'); if (raceLast) lifeSend(res, { status: raceLast });
+      raceListeners.add(res);
+      const ping = setInterval(() => { try { res.write(': ping\n\n'); } catch (e) {} }, 20000); ping.unref?.();
+      const stop = setTimeout(() => { try { res.end(); } catch (e) {} }, 10 * 60000); stop.unref?.();
+      req.on('close', () => { raceListeners.delete(res); clearInterval(ping); clearTimeout(stop); });
+      return;
+    }
+
     /* ---------- (4.4) a page back online, for the rest of its answer ---------- */
     if (p === '/api/pat/resume' && req.method === 'GET') {
       if (over('ip:' + ipOf(req), 30, 60000)) return send(res, 429, { error: 'busy' });
@@ -384,4 +473,4 @@ async function handle(req, res, url) {
   } catch (e) { if (!res.headersSent) send(res, e.status || 500, { error: 'Server error' }); }
 }
 
-module.exports = { handle, whoOf, _fx: () => fx(), _sysUid: null, _state: () => ({ queue: queue.length, waiting: waiting.length, jobs: jobs.size, online: online() }), _reset: () => { lifeLast = null; for (const l of lifeListeners) { try { l.end(); } catch (e) {} } lifeListeners.clear(); felix = { who: {}, unread: {}, pushed: [] }; agentSeen = 0; queue.length = 0; waiting.length = 0; jobs.clear(); kept.clear(); hits.clear(); } };
+module.exports = { handle, whoOf, _fx: () => fx(), _sysUid: null, _state: () => ({ queue: queue.length, waiting: waiting.length, jobs: jobs.size, online: online() }), _reset: () => { raceLast = null; for (const l of raceListeners) { try { l.end(); } catch (e) {} } raceListeners.clear(); lifeLast = null; for (const l of lifeListeners) { try { l.end(); } catch (e) {} } lifeListeners.clear(); felix = { who: {}, unread: {}, pushed: [] }; agentSeen = 0; queue.length = 0; waiting.length = 0; jobs.clear(); kept.clear(); hits.clear(); } };

@@ -418,6 +418,10 @@
       p.slab(rr(18, 47, 28, 6, 2.5), '#e7dfcf', { z: 1.4 }))),
     // Slither: a lime snake coiling over its tile
     slither: app('#1f7a3d', (p) => p.done(p.rope('M14 47c8 0 8-10 16-10s8 10 16 0c4-5 2-14-6-16-6-1.5-10 3-14 1', '#8fdc5e', 5.2, { z: 1.4 }) + p.sphere(26, 22, 4.4, '#8fdc5e') + p.fill(circ(25, 21, 1.1), '#1d1d1f'))),
+    // Circuit: a dark ribbon of track looping over a racing-red tile, its kerb in white, and Léo's yellow car on it
+    circuit: app('#c8322b', (p) => p.done(p.rope('M16 44c-5-6-3-17 5-21l10-5c6-3 14-2 17 4 3 5 0 9-5 10-5 1-7 5-4 9 2 4 7 3 9 7 1 4-3 7-8 7H23c-3 0-5-1-7-3z', '#2a2c31', 6.4, { z: 1.4 }) +
+      p.ink('M16 44c-5-6-3-17 5-21l10-5c6-3 14-2 17 4 3 5 0 9-5 10-5 1-7 5-4 9 2 4 7 3 9 7 1 4-3 7-8 7H23c-3 0-5-1-7-3z', '#f2f2f2', 1, { op: .75 }) +
+      p.slab(rr(24, 51, 3, 6, .6), '#f2f2f2', { z: .6, shadow: 0 }) + p.sphere(43, 22, 3.8, '#ffd60a'))),
     // Screenshot: white viewfinder corners and a metal-ringed red button (graphite tile in every mode)
     screenshot: app({ both: '#3a3d44' }, (p) => p.done(p.rope('M15 24v-9h9M40 15h9v9M49 40v9h-9M24 49h-9v-9', WHITE, 3.2, { z: .8 }) + p.metal(circ(32, 32, 10)) + p.sphere(32, 32, 7, PAL.red, { shadow: 0 }))),
     // Grapher: graph paper, axes and two raised curves

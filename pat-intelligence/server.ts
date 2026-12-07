@@ -22,6 +22,7 @@ import { createRuntime } from './inference/runtime.ts';
 import { stopLinuxModel } from './inference/linux-models.ts';
 import { startOllamaCompat } from './inference/ollama-compat.ts';
 import { createPersonas, personaOf, PERSONAS } from './personas/index.ts';
+import { gate as raceGate } from './personas/racer/index.ts';
 import { HumanPersona } from './personas/human/index.ts';
 import type { Emit, Job } from './personas/types.ts';
 import { execFile } from 'node:child_process';
@@ -37,6 +38,7 @@ const queue: Queued[] = []; let running = false; const recent: number[] = [];
 export function enqueue(job: Job, emit: Emit): Promise<void> {
   return new Promise((resolve) => {
     const now = Date.now(); while (recent.length && now - recent[0] > 600000) recent.shift();
+    if (job.race && !job.race.think) { void personas.answer(job, emit).catch((e) => { log('race view failed:', (e as Error).message); emit({ type: 'error', error: 'failed' }); }).finally(() => resolve()); return; } // (Circuit, beta 73: Léo's state and the PatOS account's controls only read or flip a switch: answered at once)
     if (job.life && !job.life.run) { void personas.answer(job, emit).catch((e) => { log('life view failed:', (e as Error).message); emit({ type: 'error', error: 'failed' }); }).finally(() => resolve()); return; } // (PatOS 4.6.0 beta 33: LIFE's views only read his state: answered at once, even while a scene with the model is running, so the app never shows "can't load" while he thinks or talks)
     if (job.forget || job.felix) { queue.unshift({ job, emit, resolve }); pump(); return; } // (forgetting is quick, never refused)
     if (!job.warm && !job.local && recent.length >= CFG.maxPer10Min) { /* (the Mac's own test API, used by the benchmark, isn't counted) */ emit({ type: 'error', error: 'busy' }); return resolve(); }
@@ -46,15 +48,21 @@ export function enqueue(job: Job, emit: Emit): Promise<void> {
     // a fine-tuning run is using this Mac's memory (train/TRAINING exists): the model isn't loaded, PatOS answers the classic way
     if (!process.env.PAT_NO_RELAY && fs.existsSync(path.join(HOME, 'train', 'TRAINING'))) { /* (the benchmark's own copy is what's being tested) */ emit(job.warm ? { type: 'done', warm: true } : { type: 'error', error: 'busy' }); return resolve(); }
     // people first (4.5): a message to Félix or Pat goes ahead of any waiting life scene; a life scene waits its turn at the end
-    const isLife = !!(job.life && job.life.run); if (!job.life && !job.felix && !job.warm && !job.forget && lifeYield) lifeYield.abort(); const firstLife = queue.findIndex((q) => !!(q.job.life && q.job.life.run));
-    if (!isLife && firstLife >= 0) queue.splice(firstLife, 0, { job, emit, resolve }); else queue.push({ job, emit, resolve });
+    // (Circuit, beta 73) Léo comes after everyone: his thinking waits at the very end, and gives way to people and to Félix's life
+    const isLife = !!(job.life && job.life.run); const isRace = !!job.race; if (!job.life && !job.felix && !job.warm && !job.forget && !isRace && lifeYield) lifeYield.abort();
+    if (!isRace && !job.warm && !job.forget && raceYield) raceYield.abort();
+    const firstLife = queue.findIndex((q) => !!(q.job.life && q.job.life.run)); const firstRace = queue.findIndex((q) => !!q.job.race);
+    if (isRace) queue.push({ job, emit, resolve });
+    else if (!isLife && firstLife >= 0) queue.splice(firstLife, 0, { job, emit, resolve });
+    else if (firstRace >= 0) queue.splice(firstRace, 0, { job, emit, resolve }); else queue.push({ job, emit, resolve });
     pump();
   });
 }
+let current: Job | null = null; // (what the model is doing now: the race's gate looks at it)
 async function pump(): Promise<void> {
-  if (running) return; const it = queue.shift(); if (!it) return; running = true; if (!it.job.warm && !it.job.local && !it.job.forget) recent.push(Date.now());
+  if (running) return; const it = queue.shift(); if (!it) return; running = true; current = it.job; if (!it.job.warm && !it.job.local && !it.job.forget) recent.push(Date.now());
   try { await personas.answer(it.job, it.emit); } catch (e) { log('answer failed:', (e as Error).message); it.emit({ type: 'error', error: 'failed' }); }
-  finally { running = false; it.resolve(); void pump(); }
+  finally { running = false; current = null; it.resolve(); void pump(); }
 }
 
 /* ---------- the website: waiting for messages on the PatOS server (no open port on this Mac) ---------- */
@@ -75,6 +83,7 @@ async function agent(): Promise<void> {
   }
 }
 function handleRelayJob(job: Job): void {
+  if (job.race) delete job.race.think; // (Circuit: only this Mac decides when Léo thinks)
   const out: unknown[] = []; let sending: Promise<unknown> = Promise.resolve(), flushT: NodeJS.Timeout | null = null, ended = false;
   const post = (): Promise<unknown> => { const events = out.splice(0); if (!events.length) return sending; sending = sending.then(() => fetch(CFG.relay.replace(/\/+$/, '') + '/api/pat/agent/events', { method: 'POST', headers: { Authorization: 'Bearer ' + CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ job: job.id, events }), signal: AbortSignal.timeout(15000) }).catch(() => {})); return sending; };
   const emit: Emit = (ev) => { if (ended) return; out.push(ev); if (ev.type === 'done' || ev.type === 'error') { ended = true; if (flushT) clearTimeout(flushT); void post(); } else if (!flushT) flushT = setTimeout(() => { flushT = null; void post(); }, 80); };
@@ -91,7 +100,7 @@ function lifeTick(): void {
   if (process.env.PAT_NO_LIFE || lifeBusy) return;
   const now = new Date(); const due = personas.human.life.due(now); // (E2: a decision point is due — the event clock, or the old scene clock)
   if (!due.due) { // (no scene due: a moment between scenes — he thinks only if something is unresolved, and only when nobody's waiting)
-    if (!queue.length && !running) { try { personas.human.life.idle(now); } catch (e) { log('idle: ' + (e as Error).message); } try { personas.human.maintenance(now); } catch (e) { log('maintenance: ' + (e as Error).message); } }
+    if (!queue.length && !running && !personas.racer.racing()) { try { personas.human.life.idle(now); } catch (e) { log('idle: ' + (e as Error).message); } try { personas.human.maintenance(now); } catch (e) { log('maintenance: ' + (e as Error).message); } }
     return;
   }
   lifeBusy = true;
@@ -109,6 +118,33 @@ async function lifeLive(): Promise<void> {
     const r = await fetch(CFG.relay.replace(/\/+$/, '') + '/api/pat/agent/life', { method: 'POST', headers: { Authorization: 'Bearer ' + CFG.key, 'Content-Type': 'application/json' }, body: k, signal: AbortSignal.timeout(10000) });
     if (r.ok) lifeSent = k;
   } catch { /* the relay is restarting, or offline: the next point sends it */ }
+}
+
+/* ---------- (Circuit, beta 73) Léo races when the model is free ----------
+   About 20 times a second: the gate looks at what's waiting and running (a message to Pat or Félix, or a moment of Félix's
+   life, pauses the race exactly where it is; LIFE's views never count), Léo's simulator moves on by the time that passed,
+   and when the model is free and he has something to say, his thinking is queued (last in line, and aborted by anyone
+   else). Twice a second, while someone watches in the Circuit app, the frames go to the relay; otherwise only his status,
+   when it changes or every 5 s, which is also how this Mac learns whether anyone is watching. */
+let raceYield: AbortController | null = null; let raceLast = 0; let raceSent = ''; let raceStatusAt = 0; let racePosting = false;
+function raceTick(): void {
+  const R = personas.racer; const t = Date.now(); const ms = raceLast ? t - raceLast : 50; raceLast = t;
+  const g = raceGate([...queue.map((q) => q.job), ...(current ? [current] : [])], lifeBusy);
+  try { R.tick(g, ms); } catch (e) { log('racer: ' + (e as Error).message); }
+  if (!g.busy && !raceYield && R.wantsThink()) {
+    raceYield = new AbortController();
+    void enqueue({ race: { think: true }, local: true, yield: raceYield.signal }, () => {}).finally(() => { raceYield = null; });
+  }
+}
+async function racePost(): Promise<void> {
+  if (racePosting || !CFG.relay || !CFG.key) return; const R = personas.racer;
+  const frames = R.watched() ? R.takeFrames() : null; const st = R.status(); const k = JSON.stringify(st);
+  if (!frames && k === raceSent && Date.now() - raceStatusAt < 5000) return;
+  racePosting = true;
+  try {
+    const r = await fetch(CFG.relay.replace(/\/+$/, '') + '/api/pat/agent/race', { method: 'POST', headers: { Authorization: 'Bearer ' + CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ status: st, frames }), signal: AbortSignal.timeout(8000) });
+    if (r.ok) { raceSent = k; raceStatusAt = Date.now(); const j = await r.json() as { listeners?: number }; R.setWatched(j.listeners || 0); }
+  } catch { /* the relay is restarting, or offline: next time */ } finally { racePosting = false; }
 }
 
 /* ---------- (4.5) messages Félix sent first: handed to the PatOS server, which notifies the person ----------
@@ -136,6 +172,13 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && req.url && req.url.startsWith('/research')) { // (research: Félix's cognitive core, read-only — reading it changes nothing in him)
     const u = new URL(req.url, 'http://x'); const life = personas.human.life; const n = Math.min(200, Number(u.searchParams.get('n')) || 20);
     const data = { mode: life.core.mode, core: life.core.s, mind: { control: life.mind.s.control, motivation: life.mind.s.motivation, wm: life.mind.s.wm }, self: life.self.s, calibration: life.self.calibration(), transitions: life.db.transitions(n), predict: { models: life.predictor.s.models, open: life.predictor.s.open, recent: life.predictor.s.log.slice(-30) }, npcs: life.npcs.s, cycles: life.db.cycles(n) };
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify(data));
+  }
+  if (req.url && req.url.startsWith('/race')) { // (Circuit: Léo's state, GET; the controls, POST { action, track, auto })
+    let control: NonNullable<Job['race']>['control'] = {};
+    if (req.method === 'POST') { let b = ''; for await (const ch of req) b += ch; try { control = JSON.parse(b || '{}'); } catch { res.writeHead(400); return res.end(); } }
+    let data: unknown = null; const u = new URL(req.url, 'http://x');
+    await enqueue({ race: req.method === 'POST' ? { control } : { view: true, geo: u.searchParams.get('geo') === '1' }, local: true }, (ev) => { if (ev.type === 'race') data = ev.data; });
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify(data));
   }
   if (req.method === 'GET' && req.url && req.url.startsWith('/life')) { // (Project LIFE's state, as the LIFE app sees it)
@@ -179,8 +222,9 @@ if (import.meta.main) {
   if (!process.env.PAT_NO_RELAY) void agent();
   setTimeout(lifeTick, 15000); setInterval(lifeTick, 20000); // (Project LIFE)
   setInterval(() => { void flushOutbox(); }, 30000); // (messages he sent first)
+  if (!process.env.PAT_NO_RACE) { setInterval(raceTick, 50); setInterval(() => { void racePost(); }, 500); } // (Circuit: Léo)
   const rotate = (): void => { try { if (rotateIfLarge(path.join(HOME, 'logs', 'pat-intelligence.log'))) log('log rotated (over 5 MB)'); } catch (e) { log('log rotation: ' + (e as Error).message); } };
   rotate(); setInterval(rotate, 3600e3); // (Phase 0: the log never grows past ~5 MB + 3 old copies)
   if (CFG.keepLoaded || CFG.idleSeconds <= 0) rt.chat.ensure().catch((e: Error) => log('could not preload the model:', e.message)); // (kept loaded: ready before the first message)
-  const bye = (): void => { personas.human.flush(); rt.stop(); stopLinuxModel(); process.exit(0); }; process.on('SIGINT', bye); process.on('SIGTERM', bye);
+  const bye = (): void => { personas.human.flush(); personas.racer.flush(); rt.stop(); stopLinuxModel(); process.exit(0); }; process.on('SIGINT', bye); process.on('SIGTERM', bye);
 }

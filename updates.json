@@ -1,6 +1,36 @@
 [
   {
     "version": "4.6.0",
+    "beta": 73,
+    "date": "2026-12-07",
+    "title": {
+      "en": "PatOS 4.6: Circuit",
+      "fr": "PatOS 4.6 : Circuit"
+    },
+    "notes": {
+      "en": [
+        "New app: Circuit. Meet Léo Bouchard, Pat Intelligence's third persona: a 22-year-old rookie racing driver from Trois-Rivières who learns the world's Grand Prix circuits (Montréal, Monza, Spielberg, Silverstone, Interlagos, Spa, Suzuka and Monaco, drawn from their real layouts) on PatOS's Mac. Watch him live: the circuit with its kerbs, gravel, DRS zones, sectors and corner numbers, the whole field or a camera that follows him, his lap timer and sectors, speed, tyres, fuel and damage, rain on the screen when it rains, sparks when he hits the wall.",
+        "Léo really learns. He starts in driving school behind a coach (the racing line, late apexes, braking before the corner, written down in a driving corpus of about 40 lessons), then practises: each generation, 40 versions of his driving run the circuit at once and the best are kept and changed a little. Stuck at a corner, he studies his own onboard with the coach. He keeps a notebook of where it goes wrong, a hall of fame of his best laps, and what he learns on one circuit comes with him to the next.",
+        "A real car under him: grip that depends on the tyre compound, its temperature and wear (with a cliff when it's worn out), the fuel load and the rain; walls that end a run (a light touch bends the car, a big one ends it), gravel that slows it, track limits that delete a lap, DRS and slipstreams. The weather changes on its own: showers come and go, the track gets wet and dries.",
+        "Never alone on track: once he gets round, practice puts other cars on the circuit with him (two at first, up to five), and he has to learn to see the car ahead, follow it, pass it or crash into it. The other drivers race each other too, and touch, bend wings and retire. On race day the field is matched to him, so a rookie starts mid-pack and has to earn his way up; he doesn’t win every race, but he gets better.",
+        "Race weekends: once he masters a circuit he races it, qualifying then a Grand Prix against eleven rivals with five red lights, overtaking, contact, pit stops for the tyre that fits the weather, the points, and a championship across the circuits. Then on to the next one.",
+        "His mind is Pat Intelligence's model: on the team radio he talks about what just happened, writes in his journal, and decides how to push next (and, before a race, how many stops). He never swears, and he knows nothing about Pat or Félix.",
+        "He only drives when Pat Intelligence has nothing else to do: a message to Pat or Félix, or Félix living a moment of his life (about every 15 minutes), pauses the session right where it is, and it picks up exactly where it stopped, with nothing lost, even after a restart. Only the PatOS account can start, stop, change circuit or call a race weekend; anyone signed in can watch."
+      ],
+      "fr": [
+        "Nouvelle app : Circuit. Voici Léo Bouchard, le troisième personnage de Pat Intelligence : un pilote recrue de 22 ans de Trois-Rivières qui apprend les circuits de Grand Prix du monde (Montréal, Monza, Spielberg, Silverstone, Interlagos, Spa, Suzuka et Monaco, tracés d’après leurs vrais plans) sur le Mac de PatOS. Regarde-le en direct : le circuit avec ses vibreurs, son gravier, ses zones DRS, ses secteurs et ses numéros de virages, tout le peloton ou une caméra qui le suit, son chrono et ses secteurs, sa vitesse, ses pneus, son essence et ses dommages, la pluie à l’écran quand il pleut, des étincelles quand il frappe le mur.",
+        "Léo apprend pour vrai. Il commence à l’école de pilotage derrière un coach (la trajectoire, les cordes tardives, freiner avant le virage, écrits dans un corpus de pilotage d’une quarantaine de leçons), puis il pratique : à chaque génération, 40 versions de sa conduite roulent sur le circuit en même temps et les meilleures sont gardées et modifiées un peu. Bloqué dans un virage, il étudie sa caméra embarquée avec le coach. Il tient un carnet de ce qui accroche, un temple de la renommée de ses meilleurs tours, et ce qu’il apprend sur un circuit le suit au prochain.",
+        "Une vraie voiture : l’adhérence dépend du type de pneu, de sa température et de son usure (avec une chute brutale quand il est fini), de l’essence à bord et de la pluie; des murs qui terminent un essai (une touchette plie la voiture, un gros impact la termine), du gravier qui ralentit, des limites de piste qui annulent un tour, le DRS et l’aspiration. La météo change toute seule : les averses vont et viennent, la piste se mouille et sèche.",
+        "Jamais seul en piste : quand il fait le tour, la pratique met d’autres voitures sur le circuit avec lui (deux au début, jusqu’à cinq), et il doit apprendre à voir la voiture devant, la suivre, la dépasser ou rentrer dedans. Les autres pilotes se battent aussi entre eux, se touchent, plient des ailerons et abandonnent. Le jour de la course, le peloton est ajusté à lui : une recrue part au milieu et doit gagner ses places; il ne gagne pas toutes les courses, mais il s’améliore.",
+        "Les week-ends de course : quand il maîtrise un circuit, il le court, qualifications puis un Grand Prix contre onze adversaires avec cinq feux rouges, des dépassements, des contacts, des arrêts aux puits pour le pneu qui convient à la météo, les points et un championnat d’un circuit à l’autre. Puis il passe au suivant.",
+        "Sa tête, c’est le modèle de Pat Intelligence : à la radio d’équipe, il parle de ce qui vient d’arriver, écrit dans son journal et décide comment pousser ensuite (et, avant une course, combien d’arrêts faire). Il ne sacre jamais et ne sait rien de Pat ni de Félix.",
+        "Il ne roule que quand Pat Intelligence n’a rien d’autre à faire : un message à Pat ou à Félix, ou Félix qui vit un moment de sa vie (environ toutes les 15 minutes), met la session en pause exactement où elle est, et elle reprend au même endroit, sans rien perdre, même après un redémarrage. Seul le compte PatOS peut démarrer, arrêter, changer de circuit ou lancer un week-end de course; tout le monde connecté peut regarder."
+      ]
+    },
+    "shown": 40
+  },
+  {
+    "version": "4.6.0",
     "beta": 72,
     "date": "2026-12-05",
     "title": {

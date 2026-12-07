@@ -22,6 +22,9 @@ export interface Job {
   yield?: AbortSignal;
   /** (4.5) the conversation with Félix shared by Talk and Messages: read it (and mark it read up to a time) */
   felix?: { view?: boolean; read?: string | boolean; /** (research, beta 15) the person started typing to him (PatOS sends this; never the text) */ typing?: boolean; /** (Félix plan 10.6) 'stop': they stopped without sending */ state?: 'start' | 'stop' };
+  /** (Circuit, beta 73) Léo, the racer persona: his state for the Circuit app (view), the PatOS system account's controls
+   *  (start, stop, a circuit, Léo picks), or a moment for his mind (think: local only, never from the relay) */
+  race?: { view?: boolean; geo?: boolean; lang?: string; control?: { action?: string; track?: string; auto?: boolean; lang?: string }; think?: boolean };
   /** this Mac's own test API (not counted in the rate limit) */
   local?: boolean;
 }
@@ -34,6 +37,7 @@ export type PatEvent =
   | { type: 'card'; card: Record<string, unknown> }
   | { type: 'debug'; [k: string]: unknown }
   | { type: 'life'; data: Record<string, unknown> } // (4.5: Project LIFE, for the LIFE app)
+  | { type: 'race'; data: Record<string, unknown> } // (Circuit: Léo, for the Circuit app)
   | { type: 'felix'; data: Record<string, unknown> } // (4.5: the shared Félix conversation, for Messages and Talk)
   | { type: 'eval'; data: Record<string, unknown> } // (Félix plan 2.2: a reply's stages, on the language evaluation's copy only)
   | { type: 'done'; [k: string]: unknown }

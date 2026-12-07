@@ -1,0 +1,84 @@
+/* Circuit (PatOS 4.6.0 beta 73): other cars. What practice and races share about driving among other cars:
+     - racecraft (the corpus's rules for the programme's drivers): seeing the car ahead, following in its slipstream, pulling
+       out to pass on the side with room, lifting when there is none, going around a car that's crawling or stopped, giving
+       room to a car alongside;
+     - contact: cars that touch are pushed apart and damaged by how hard they hit (a nudge bends a wing, a big one ends the
+       race for one or both), and one touch is one touch (not thirty a second);
+     - traffic: the programme's drivers on the coach's line at a set pace (how much of the grip they dare use), for Léo to
+       find his way past in practice, and to race against;
+     - nearestAhead: the car in front, as a driver sees it (how far, which side, how fast he's closing).
+   Léo himself gets none of the racecraft: his network sees the car ahead (brain.ts) and has to learn what to do with it. */
+import { type Geo } from './track.ts';
+import { type Car, type Env, type Controls, DT, newCar, stepCar, tyreFor } from './physics.ts';
+import { drive } from './coach.ts';
+
+export interface Dice { next(): number }
+
+/** the car ahead on the track within `range` metres (by distance along the track, lapped cars included) */
+export function nearestAhead(g: Geo, cars: Car[], c: Car, range = 60): { car: Car; gap: number } | null {
+  let best: Car | null = null, gap = range;
+  for (const o of cars) { if (o === c || !o.alive || o.pit > 0) continue; const d = (((o.prog - c.prog) % g.L) + g.L) % g.L; if (d > 0 && d < gap && Math.abs(o.lat - c.lat) < 7) { gap = d; best = o; } }
+  return best ? { car: best, gap } : null;
+}
+
+/** racecraft on top of a driver's controls (sets the car's slipstream as it goes) */
+export function racecraft(g: Geo, cars: Car[], c: Car, aggression: number, base: Controls): Controls {
+  let { steer, pedal } = base;
+  c.tow = 0;
+  for (const o of cars) { if (o === c || !o.alive || o.pit > 0) continue; if (Math.abs(o.prog - c.prog) < 6 && Math.abs(o.lat - c.lat) < 3.2) steer += (c.lat >= o.lat ? 1 : -1) * 0.12; } // (a car alongside: give it room)
+  const ah = nearestAhead(g, cars, c, 45); if (!ah) return { steer, pedal };
+  const a = ah.car, gap = ah.gap; const dl = a.lat - c.lat; const closing = c.v - a.v;
+  if (Math.abs(dl) < 2.2) c.tow = Math.max(0, 1 - gap / 40);
+  const want = 12 + 18 * aggression; // (how close before trying something)
+  if (gap < want && closing > -1) {
+    const roomL = g.half - 1.5 - a.lat, roomR = a.lat + g.half - 1.5; const side = roomL > roomR ? 1 : -1; const room = Math.max(roomL, roomR);
+    const slow = a.v < 12; // (a car crawling or stopped: go around it, never wait behind it)
+    if (room > 3.2 || slow) { const target = a.lat + side * (slow ? 4 : 3.4); const cap = slow ? 0.5 : 0.25; steer += Math.max(-cap, Math.min(cap, (target - c.lat) * (slow ? 0.1 : 0.05))); }
+    if (!slow && Math.abs(dl) < 2.4 && gap < 9 + Math.max(0, closing) * 0.6 * (1.3 - aggression)) pedal = Math.min(pedal, gap < 6 ? -0.4 : 0.15);
+    else if (slow && Math.abs(dl) < 2.4 && gap < 25) pedal = Math.min(pedal, 0.3);
+  }
+  return { steer, pedal };
+}
+
+/** cars touching: separated, slowed, and damaged by how hard they hit (a big one ends the race) */
+export function contacts(cars: Car[], t: number, rng: Dice, touched: Record<string, number> = {}): Array<{ a: number; b: number; hard: boolean }> {
+  const out: Array<{ a: number; b: number; hard: boolean }> = [];
+  for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
+    const A = cars[i], B = cars[j]; if (!A.alive || !B.alive || A.pit > 0 || B.pit > 0) continue;
+    const dx = A.x - B.x, dy = A.y - B.y; const d2 = dx * dx + dy * dy; if (d2 > 3.6 * 3.6) continue;
+    const behind = A.prog < B.prog ? A : B, front = behind === A ? B : A; const hit = Math.max(0, behind.v - front.v) + Math.abs(Math.sin(A.h - B.h)) * Math.min(A.v, B.v) * 0.3; // (a side-swipe at speed hurts too)
+    const d = Math.sqrt(d2) || 0.1; const push = (3.6 - d) / 2 + 0.2;
+    A.x += dx / d * push; A.y += dy / d * push; B.x -= dx / d * push; B.y -= dy / d * push;
+    const key = i + '-' + j; if (touched[key] != null && t - touched[key] < 1.5) continue; touched[key] = t; // (still in the same touch)
+    const hard = hit > 20 || (hit > 13 && rng.next() < 0.35);
+    behind.damage = Math.min(1, behind.damage + (hard ? 1 : Math.max(0, hit - 2) / 60)); front.damage = Math.min(1, front.damage + (hard ? 0.5 + rng.next() * 0.5 : Math.max(0, hit - 2) / 90)); // (a nudge in the pack is a nudge)
+    behind.v = Math.min(behind.v, front.v * 0.97); front.v *= 0.99;
+    for (const x of [behind, front]) if (x.damage >= 1) { x.alive = false; x.end = 'crash'; x.endT = t; x.endV = x.v; x.endAt = x.idx; }
+    out.push({ a: cars.indexOf(behind), b: cars.indexOf(front), hard });
+  }
+  return out;
+}
+
+/* ---------- traffic ---------- */
+/** a programme driver's controls: the coach's line at their pace, with racecraft */
+export function trafficDrive(g: Geo, cars: Car[], c: Car, pace: number, env: Env, aggression = 0.5): Controls {
+  return racecraft(g, cars, c, aggression, drive(g, c, env, pace));
+}
+/** traffic cars spread around the lap ahead of the start, on alternating sides */
+export function trafficCars(g: Geo, n: number, wet: number): Car[] {
+  const out: Car[] = [];
+  for (let k = 0; k < n; k++) { const ahead = 140 + k * Math.min(320, (g.L * 0.8) / Math.max(1, n)); const idx = Math.round(ahead / g.step) % g.n; out.push(newCar(g, { idx, prog: ahead, lat: k % 2 ? 2 : -2, tyre: tyreFor(wet, 9), temp: 85, fuel: 20 })); }
+  return out;
+}
+/** the coach's flying lap at a given pace (share of the grip used), alone: null if it doesn't get round */
+export function coachLap(g: Geo, env: Env, margin: number): number | null {
+  const c = newCar(g, { tyre: tyreFor(env.wet, 5), fuel: 6, temp: 85 }); let t = 0; const limit = 2 * g.L / 8;
+  while (c.alive && t < limit) { t += DT; stepCar(g, c, drive(g, c, env, margin), env, t, true, 2, limit); }
+  return c.laps.length >= 2 ? c.laps[1] : null;
+}
+/** the pace (share of grip) at which the coach laps in `target` ms: by bisection */
+export function paceFor(g: Geo, env: Env, target: number): number {
+  let lo = 0.45, hi = 0.95;
+  for (let k = 0; k < 7; k++) { const m = (lo + hi) / 2; const t = coachLap(g, env, m); if (t != null && t < target) hi = m; else lo = m; }
+  return Math.round((lo + hi) / 2 * 1000) / 1000;
+}

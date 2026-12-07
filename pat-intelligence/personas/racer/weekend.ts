@@ -1,0 +1,144 @@
+/* Circuit (PatOS 4.6.0 beta 73): Grand Prix weekends. When Léo has learned a circuit (or the PatOS account calls one), he
+   races it for real: qualifying, then a race against eleven other drivers of the programme, then the points.
+     - The rivals are fictional drivers, each with a team, a number, a colour and a temperament. They are the programme's
+       seasoned drivers: they drive the coach's line at their own pace (skill: how close to the limit they dare), with a
+       touch of style from versions of what Léo learned here, and an aggression (how close they follow, how soon they try a
+       pass). Léo drives with his own network: he has to out-learn them. Every driver has reflexes: off the track, pointed
+       the wrong way or nearly stopped after a touch, they catch it and rejoin.
+     - Qualifying: an out-lap to warm the tyres, then two flying laps, alone on the track; the best one counts. A lap over
+       the track limits is deleted; no time means the back of the grid. The grid is set by the times, two by two.
+     - The race: five red lights, then go. The rivals drive with racecraft (traffic.ts, the corpus's rules); Léo sees the car
+       ahead with his own network and learned what to do with it in practice traffic. Racecraft: seeing the car ahead, following in its slipstream, pulling out to pass on the side with room, lifting when there is none. DRS
+       opens on the straights within about a second of the car ahead. Cars touch: a small one bends a wing (slower), a big one
+       ends the race for both. Tyres wear and the weather changes, so cars stop in the pits (about 20 seconds) for the
+       tyre that fits: the plan Léo chose before the race, or sooner if the rain comes.
+     - The points: 25, 18, 15, 12, 10, 8, 6, 4, 2, 1, and a championship across the circuits. */
+import { type Geo, inDrs } from './track.ts';
+import { type Car, type Compound, type Env, type Controls, DT, newCar, stepCar, tyreFor, bestValid } from './physics.ts';
+import { brainDrive, Rng } from './learningEngine.ts';
+import { drive } from './coach.ts';
+import { racecraft, contacts, paceFor } from './traffic.ts';
+const wrapA = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+
+export interface Entrant { name: string; number: number; team: string; color: string; skill: number; aggression: number; brain: number[]; leo?: boolean; /** how close to the limit a rival drives the line (set by matchField) */ pace?: number }
+export interface Plan { start: Compound; stops: number }
+export interface RaceState {
+  laps: number; entrants: Entrant[]; lights: number; leaderDone: boolean; fastest: { i: number; ms: number } | null;
+  quali: Array<{ i: number; ms: number | null }>; plan: Plan; pitWant: boolean[]; order: number[]; finishOrder: number[]; round: number;
+  /** when each pair of cars last touched (one touch is one touch, not thirty a second) */
+  touched: Record<string, number>; incidents: Array<{ t: number; a: number; b: number; hard: boolean; lap: number }>;
+}
+export const POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
+export const RIVALS: Array<Omit<Entrant, 'brain' | 'skill'> & { base: number }> = [
+  { name: 'Kenji Arata', number: 8, team: 'Halcyon', color: '#5ac8fa', aggression: 0.5, base: 1.0 },
+  { name: 'Sofia Lindqvist', number: 14, team: 'Nordlys', color: '#64d2ff', aggression: 0.45, base: 0.995 },
+  { name: 'Diego Ferraz', number: 30, team: 'Vektor', color: '#30d158', aggression: 0.8, base: 0.99 },
+  { name: 'Amara Okoye', number: 5, team: 'Meridian', color: '#ff9f0a', aggression: 0.6, base: 0.99 },
+  { name: 'Lukas Brenner', number: 19, team: 'Cobalt', color: '#0a84ff', aggression: 0.4, base: 0.985 },
+  { name: 'Chloé Marchand', number: 12, team: 'Aurora', color: '#ff375f', aggression: 0.55, base: 0.985 },
+  { name: 'Ravi Menon', number: 21, team: 'Pacific', color: '#bf5af2', aggression: 0.35, base: 0.98 },
+  { name: 'Tom Hadley', number: 3, team: 'Vektor', color: '#34c759', aggression: 0.7, base: 0.98 },
+  { name: 'Nina Kowalski', number: 44, team: 'Cobalt', color: '#409cff', aggression: 0.5, base: 0.975 },
+  { name: 'Emilio Varga', number: 11, team: 'Meridian', color: '#ffb340', aggression: 0.65, base: 0.97 },
+  { name: 'Jules Tremblay', number: 9, team: 'Halcyon', color: '#7fdcff', aggression: 0.75, base: 0.97 }
+];
+export const LEO = { name: 'Léo Bouchard', number: 27, team: 'PatOS Racing', color: '#ffd60a' };
+
+/** the field: Léo, then the rivals with brains from what was learned here (older, slower ones for some) */
+export function field(leoBrain: number[], pool: number[][], rng: Rng): Entrant[] {
+  const out: Entrant[] = [{ ...LEO, skill: 1, aggression: 0.55, brain: leoBrain.slice(), leo: true }];
+  RIVALS.forEach((r, k) => { const src = pool.length ? pool[k % pool.length] : leoBrain; const { base, ...rest } = r; out.push({ ...rest, skill: Math.round((base - rng.next() * 0.012) * 1000) / 1000, brain: src.map((v) => Math.round((v + rng.gauss() * 0.02) * 1e5) / 1e5) }); });
+  return out;
+}
+
+/** the field around Léo. Each rival's pace (how much of the grip they dare use) is part fixed (a seasoned field: the
+ *  programme's drivers are good, around 85% of the grip) and part matched to Léo's best lap here, plus their form on the
+ *  day. So a rookie Léo starts in the pack, never handed the win, and as he learns he moves up it: he has to out-learn them. */
+export function matchField(g: Geo, env: Env, entrants: Entrant[], leoLap: number | null, rng: Rng): number {
+  const leo = leoLap != null ? paceFor(g, env, leoLap) : 0.8;
+  const mid = 0.55 * 0.85 + 0.45 * leo;
+  entrants.forEach((e, i) => { if (e.leo) return; const r = RIVALS[(i - 1) % RIVALS.length]; e.pace = Math.round(Math.max(0.45, Math.min(0.95, mid + (r.base - 0.985) * 3 + (rng.next() - 0.5) * 0.03)) * 1000) / 1000; });
+  return Math.round(mid * 1000) / 1000;
+}
+
+/** a driver's controls. Léo: his own network, which sees the cars around him (no racecraft handed to him: passing without
+ *  hitting anyone is his to learn), with a driver's reflexes when it goes wrong (off the track, pointed the wrong way, nearly
+ *  stopped after a touch: catch it and rejoin). The rivals: the coach's line at their pace, a touch of their network's
+ *  style, and racecraft. */
+export function control(g: Geo, cars: Car[], i: number, e: Entrant, env: Env, racing: boolean): Controls {
+  const c = cars[i];
+  const trouble = c.off || Math.abs(c.lat) > g.half - 0.6 || Math.abs(wrapA(c.h - g.head[c.idx])) > 0.45 || (racing && c.v < 12 && c.prog > 0);
+  if (e.leo) { if (!trouble) { const b = brainDrive(g, c, env, e.brain, racing ? cars : undefined); return { steer: b.steer, pedal: b.pedal }; } return drive(g, c, env, 0.8); }
+  const k = drive(g, c, env, e.pace ?? 0.78 + (e.skill - 0.96) * 2.5); let steer = k.steer; const pedal = k.pedal;
+  if (!trouble) { const b = brainDrive(g, c, env, e.brain, racing ? cars : undefined); steer = steer * 0.85 + b.steer * 0.15; }
+  if (!racing) return { steer, pedal };
+  return racecraft(g, cars, c, e.aggression, { steer, pedal });
+}
+
+export { contacts };
+
+/* ---------- qualifying: an out-lap, then two flying laps, alone; a lap over the limits is deleted ---------- */
+export function qualify(g: Geo, entrants: Entrant[], env: Env): Array<{ i: number; ms: number | null }> {
+  const res = entrants.map((e, i) => {
+    const c = newCar(g, { tyre: tyreFor(env.wet, 1), fuel: 4, temp: 70 }); let t = 0; const limit = 3 * g.L / 10;
+    while (c.alive) { t += DT; stepCar(g, c, control(g, [c], 0, e, env, false), env, t, true, 3, limit); }
+    let ms: number | null = null; for (let k = 1; k < c.laps.length; k++) if (c.lapValid[k] && (ms == null || c.laps[k] < ms)) ms = c.laps[k];
+    return { i, ms };
+  });
+  return res.sort((a, b) => (a.ms ?? 1e9) - (b.ms ?? 1e9));
+}
+
+/* ---------- the race ---------- */
+export function startRace(g: Geo, entrants: Entrant[], env: Env, laps: number, plan: Plan, round: number): { cars: Car[]; race: RaceState } {
+  const quali = qualify(g, entrants, env); const cars: Car[] = new Array(entrants.length);
+  quali.forEach((q, slot) => {
+    const back = 10 + slot * 8; const idx = (g.n - Math.round(back / g.step)) % g.n; const e = entrants[q.i];
+    const tyre = e.leo ? plan.start : env.wet < 0.2 && laps > 4 && slot % 3 === 1 ? 'medium' : tyreFor(env.wet, laps); // (not every team starts on the same tyre)
+    cars[q.i] = newCar(g, { idx, lat: slot % 2 === 0 ? -2.6 : 2.6, prog: -back, tyre, fuel: 0.6 * laps * g.L / 1000 + 2, temp: 70 });
+  });
+  return { cars, race: { laps, entrants, lights: 5, leaderDone: false, fastest: null, quali, plan, pitWant: entrants.map(() => false), order: quali.map((q) => q.i), finishOrder: [], round, touched: {}, incidents: [] } };
+}
+/** one step of the race (every car); the clock starts after the lights */
+export function stepRace(g: Geo, cars: Car[], R: RaceState, env: Env, t: number, rng: Rng): boolean {
+  if (R.lights > 0) { R.lights = Math.max(0, Math.round((R.lights - DT) * 1e6) / 1e6); return false; }
+  const ctl = cars.map((c, i) => (c.alive && c.pit <= 0 ? control(g, cars, i, R.entrants[i], env, true) : null));
+  const leadLap = Math.max(...cars.map((c) => c.lap));
+  cars.forEach((c, i) => {
+    if (!c.alive) return;
+    if (c.pit > 0) { c.pit = Math.max(0, c.pit - DT); if (c.pit === 0) { c.v = 22; c.stallT = t; c.stallP = c.prog; } return; }
+    // DRS: on the straights, within about a second of the car ahead, from the second lap
+    let gapT = 9; for (const o of cars) { if (o === c || !o.alive) continue; const d = o.prog - c.prog; if (d > 0 && c.v > 1) gapT = Math.min(gapT, d / c.v); }
+    const drsOk = leadLap >= 1 && gapT < 1 && inDrs(g, c.idx);
+    const before = c.lap; const target = R.leaderDone ? c.lap + 1 : R.laps;
+    stepCar(g, c, ctl[i]!, env, t, drsOk, target, 1e9);
+    if (c.lap > before) { // (crossed the line)
+      const l = c.laps[c.laps.length - 1]; if (c.lapValid[c.lapValid.length - 1] && (!R.fastest || l < R.fastest.ms)) R.fastest = { i, ms: l };
+      if (c.end === 'finish') { R.finishOrder.push(i); if (!R.leaderDone) R.leaderDone = true; return; }
+      // the pits: worn out, the wrong tyre for the weather, or the planned stop
+      const left = R.laps - c.lap; const e = R.entrants[i]; const right = tyreFor(env.wet, left); const kind = (x: Compound): string => (x === 'inter' || x === 'wet' ? x : 'slick');
+      const planned = e.leo && c.stops < R.plan.stops && c.lap >= Math.round(R.laps / (R.plan.stops + 1)) * (c.stops + 1);
+      if (left >= 1 && (c.wear > 0.7 || kind(right) !== kind(c.tyre) || planned || c.damage > 0.45)) {
+        c.pit = 20 + rng.next() * 2.5 + (c.damage > 0.3 ? 6 : 0); c.stops++; c.tyre = kind(right) === 'slick' && e.leo && planned ? (left > 5 ? 'medium' : 'soft') : right;
+        c.wear = 0; c.temp = 65; c.damage = c.damage > 0.3 ? 0.05 : c.damage; c.lat = -(g.half - 2); c.drs = false; c.tow = 0;
+      }
+    }
+  });
+  for (const x of contacts(cars, t, rng, R.touched)) { R.incidents.push({ t: Math.round(t), a: x.a, b: x.b, hard: x.hard, lap: cars[x.a].lap + 1 }); if (R.incidents.length > 40) R.incidents.shift(); }
+  R.order = order(cars, R);
+  return cars.every((c) => !c.alive);
+}
+/** positions: finishers in the order they finished, then by laps and distance; retired cars last (the ones that went furthest first) */
+export function order(cars: Car[], R: RaceState): number[] {
+  const rest = cars.map((_, i) => i).filter((i) => !R.finishOrder.includes(i));
+  rest.sort((a, b) => { const A = cars[a], B = cars[b]; const ra = A.alive || A.end === 'finish' ? 0 : 1, rb = B.alive || B.end === 'finish' ? 0 : 1; if (ra !== rb) return ra - rb; return (B.prog - (B.pit > 0 ? B.pit * 70 : 0)) - (A.prog - (A.pit > 0 ? A.pit * 70 : 0)); });
+  return [...R.finishOrder, ...rest];
+}
+export interface Result { pos: number; name: string; number: number; team: string; color: string; leo: boolean; laps: number; status: string; time: number | null; best: number | null; points: number; stops: number }
+export function results(cars: Car[], R: RaceState): Result[] {
+  const ord = order(cars, R); const lead = cars[ord[0]];
+  return ord.map((i, k) => {
+    const c = cars[i], e = R.entrants[i]; const done = c.end === 'finish';
+    const pts = done || c.lap >= R.laps * 0.9 ? (POINTS[k] || 0) + (R.fastest && R.fastest.i === i && k < 10 ? 1 : 0) : 0;
+    return { pos: k + 1, name: e.name, number: e.number, team: e.team, color: e.color, leo: !!e.leo, laps: c.lap, status: done ? (c.lap < lead.lap ? '+' + (lead.lap - c.lap) + (lead.lap - c.lap > 1 ? ' laps' : ' lap') : 'finished') : c.end === 'damage' || c.end === 'crash' ? 'crash' : 'retired', time: done ? Math.round(c.endT * 1000) : null, best: bestValid(c), points: pts, stops: c.stops };
+  });
+}
