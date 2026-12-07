@@ -57,7 +57,7 @@ interface State {
 const MOODS = ['fired up', 'focused', 'calm', 'happy', 'frustrated', 'tired', 'proud', 'nervous'];
 const now = (): string => new Date().toISOString();
 const fmtLap = (ms: number | null): string => (ms == null ? '—' : Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0') + '.' + String(ms % 1000).padStart(3, '0'));
-const SPEED_WATCHED = 1, SPEED_ALONE = 60; // (real time while someone watches; fast-forward when nobody does)
+const SPEED_WATCHED = 1, SPEED_ALONE = 60, SPEED_TAIL = 180; // (real time while someone watches; fast-forward when nobody does, and once the car they follow is out: the rest of the generation is over in a couple of seconds, and the next try starts)
 const FRAME_STEPS = 3; // (one frame every 3 steps: every 0.1 s of race time)
 const blankChamp = (season: number): Champ => ({ season, round: 0, results: [], champions: [], standings: [{ ...LEO, points: 0, wins: 0, podiums: 0, leo: true }, ...RIVALS.map((r) => ({ name: r.name, number: r.number, team: r.team, color: r.color, points: 0, wins: 0, podiums: 0, leo: false }))] });
 
@@ -163,9 +163,10 @@ export class RacerPersona {
     if (this.s.status !== 'running') { if (this.phase !== 'stopped') { this.phase = 'stopped'; this.changed = true; } return; }
     if (gate.busy) { if (this.phase !== 'paused' || this.pausedFor !== gate.reason) { this.phase = 'paused'; this.pausedFor = gate.reason; this.changed = true; this.save(true); } return; } // (paused: every car stays exactly where it is)
     if (this.phase !== 'racing') { this.phase = 'racing'; this.pausedFor = null; this.changed = true; }
-    const watching = this.watched(); const speed = watching ? SPEED_WATCHED : SPEED_ALONE;
-    this.acc += Math.min(realMs, 250) / 1000 * speed; let steps = Math.floor(this.acc / DT); this.acc -= steps * DT; steps = Math.min(steps, 3000);
     if (!this.run) { if (this.s.pending === 'weekend') this.startWeekend(); else { const g = geo(this.s.track), e = this.rec(this.s.track).engine; this.run = S.newPractice(this.s.track, e.gen, this.s.weather, trafficFor(e, g, envOf(this.s.weather))); } this.frames = []; this.frameAcc = 0; }
+    const tail = this.run.mode === 'practice' && !this.run.cars[0].alive; // (the car the watchers follow is out: nothing left to see in this generation)
+    const watching = this.watched() && !tail; const speed = watching ? SPEED_WATCHED : tail && this.watched() ? SPEED_TAIL : SPEED_ALONE;
+    this.acc += Math.min(realMs, 250) / 1000 * speed; let steps = Math.floor(this.acc / DT); this.acc -= steps * DT; steps = Math.min(steps, 3000);
     while (steps > 0 && this.run) {
       const chunk = watching ? Math.min(steps, FRAME_STEPS - this.frameAcc) : steps;
       const brains = this.run.mode === 'practice' ? this.rec(this.run.track).engine.pop : [];

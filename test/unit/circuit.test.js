@@ -181,6 +181,10 @@ test('Léo pauses exactly where he is when the model is needed, carries on from 
   assert.equal(again.phase, 'paused', 'back after a restart: waits for the model to be free, then carries on'); assert.equal(JSON.stringify(again.run), saved, 'the same run, mid-lap');
   assert.deepEqual(again.control({ action: 'track', track: 'nowhere' }), { ok: false, error: 'track' });
   assert.deepEqual(again.control({ action: 'fly' }), { ok: false, error: 'action' });
+  // watched, the car they follow crashes: the rest of the generation is fast-forwarded and the next try starts in seconds
+  const gen0 = again.run.gen; const c0 = again.run.cars[0]; c0.alive = false; c0.end = 'crash'; c0.endT = again.run.t; again.setWatched(1);
+  let ticks = 0; for (; ticks < 200 && again.run && again.run.gen === gen0; ticks++) again.tick({ busy: false, reason: null }, 50);
+  assert.ok(ticks < 200, 'his car is out: the next try within 10 s (took ' + ticks + ' ticks)'); assert.ok(again.rec('montreal').engine.gen > gen0);
   again.control({ action: 'track', track: 'monaco' }); assert.equal(again.s.track, 'monaco'); assert.ok(again.s.unlocked.includes('monaco'));
   again.control({ action: 'stop' }); again.tick({ busy: false, reason: null }, 50); assert.equal(again.phase, 'stopped');
   const v = again.view({ geo: true, lang: 'fr' }); assert.equal(v.track.id, 'monaco'); assert.ok(v.track.pts.length > 100); assert.equal(v.tracks.length, 8);
