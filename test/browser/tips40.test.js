@@ -26,6 +26,8 @@ test('Tips: collections, every Try it works, search, seen is remembered', { skip
       // the Tips window stays reachable for the next one
       await ev(() => { const w = PatOS.wm.windowsOf('tips')[0]; if (w) PatOS.wm.focus ? PatOS.wm.focus(w) : null; });
     }
+    // (what this collection opened is checked below for the main apps; then put away, so ~150 tips don't pile up windows)
+    await ev(() => { const keep = ['tips', 'deskstudio', 'world', 'data', 'photos', 'notes', 'calendar', 'shortcuts', 'appstore', 'messages', 'spaces', 'passwords']; PatOS.wm.windows.slice().forEach((w) => { if (!keep.includes(w.app.id)) w.close(); }); });
   }
   // what the main ones open is really open
   for (const app of ['deskstudio', 'world', 'data', 'gallery', 'notes', 'calendar', 'shortcuts', 'appstore', 'messages', 'spaces', 'passwords']) assert.ok(await ev((a) => PatOS.wm.windowsOf(a === 'gallery' ? 'photos' : a).length > 0, app), app + ' opened from its tip'); // (Gallery is part of Photos since 5.0)
@@ -36,6 +38,22 @@ test('Tips: collections, every Try it works, search, seen is remembered', { skip
   const seen = await ev(() => PatOS.wm.windowsOf('tips')[0]._tips.seen().length); assert.ok(seen >= 10, 'seen: ' + seen);
   assert.ok(await ev(() => (PatOS.store.get('tipsSeen', []) || []).length >= 10));
   assert.deepEqual(errors, []); await page.close();
+});
+
+// (5.0) every app in PatOS has a tip (most used first: Messages, Games, wallpapers), and each collection has a place in the sidebar
+test('Tips covers every app in PatOS', { skip: skipNoBrowser }, async () => {
+  const page = await b.newPage({ viewport: { width: 1300, height: 860 } }); await boot(page, srv.base, { fresh: true });
+  const r = await page.evaluate(() => {
+    const icons = new Set(PatOS.tips.all().map((t) => t.icon));
+    const missing = Object.values(PatOS.apps).filter((a) => a && a.id && !a.hidden && !icons.has(a.icon) && !icons.has(a.id)).map((a) => a.id);
+    PatOS.launch('tips'); return { missing, cols: PatOS.tips.collections(), n: PatOS.tips.all().length };
+  });
+  assert.deepEqual(r.missing, []); assert.ok(r.n >= 140, 'tips: ' + r.n);
+  await page.waitForSelector('.tp-si');
+  const inSide = await page.evaluate(() => [...document.querySelectorAll('.tp-si')].map((b) => b.dataset.col));
+  assert.deepEqual(inSide.slice().sort(), r.cols.slice().sort(), 'every collection is in the sidebar');
+  for (const c of ['msg', 'games']) assert.ok((await page.evaluate((c) => PatOS.tips.all().filter((t) => t.col === c).length, c)) >= 12, c);
+  await page.close();
 });
 
 test('Tips in French, and the 5.0 welcome once after the update (See What’s New opens the tour)', { skip: skipNoBrowser }, async () => {

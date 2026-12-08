@@ -1,7 +1,7 @@
 [
   {
     "version": "5.0.0",
-    "beta": 103,
+    "beta": 104,
     "date": "2026-12-08",
     "title": {
       "en": "PatOS 5.0: Daylight",
@@ -35,7 +35,10 @@
         "Code with Pat in PatCode is far more careful. A change that would add errors is no longer saved, so a working file never gets broken by a fix. Pat sees every file with its line numbers, can replace exact lines, and is told where a syntax error really starts (often a missing } a few lines above). It only counts tries that make no progress, gets a fresh look before going in circles, and stops if it repeats the same step. A request that stopped can be picked up with Continue, even after closing PatCode, and a follow-up remembers what Pat just made.",
         "Pat designs like a pro: every new PitCode project, and every app Pat writes, starts with the PatOS look (a clear title, one main button, clean fields, lists and cards that follow Light, Dark and your accent color), and Pat knows the new design guide.",
         "Code with Pat can plan first: choose Plan first, and Pat looks at your project and shows a plan (the steps, the files, the design and any questions) without changing anything. Build it follows that plan step by step, or Change the plan to adjust it. Pat can also use PatOS like you do, if you allow it for that request: open an app, look at the screen, click and type, and install the app it made to try it as a real app. It never touches PatCode itself, and anything that deletes or signs out asks you first.",
-        "The Terminal has a pit command for PitCode: pit run, pit check, pit test (every *_test.pit file), pit fmt and pit -e. Pat uses it to test .pit programs and modules, which are now finished only after a clean run."
+        "The Terminal has a pit command for PitCode: pit run, pit check, pit test (every *_test.pit file), pit fmt and pit -e. Pat uses it to test .pit programs and modules, which are now finished only after a clean run.",
+        "Tips covers every part of PatOS now, with new collections for Messages, Games, every app and System & updates, from Orb Runner and Slither to leaderboards, notes and wallpapers.",
+        "A finished update installs by itself two days after it comes out, while PatOS isn’t in use; your windows come back. Software Update says when.",
+        "In Software Update’s history you can go back to any finished version still on the server, as far back as 1.7.0. PatOS stays on it until you choose to update."
       ],
       "fr": [
         "Le Liquid Glass est plus clair et ressemble plus à du vrai verre : il ne teinte plus et n’éclaircit plus ce qu’il y a derrière (un fond d’écran mauve reste mauve, pas magenta), la face de chaque panneau grossit très légèrement comme un morceau de verre épais, son bord arrondi courbe l’image et sépare un peu plus ses couleurs, seul ce bord est givré, et le verre projette une ombre plus pâle qu’un objet opaque, avec un mince trait de lumière qu’il concentre.",
@@ -64,10 +67,13 @@
         "Coder avec Pat dans PatCode est beaucoup plus minutieux. Un changement qui ajouterait des erreurs n’est plus enregistré, donc une correction ne brise jamais un fichier qui marche. Pat voit chaque fichier avec ses numéros de ligne, peut remplacer des lignes précises, et sait où une erreur de syntaxe commence vraiment (souvent un } qui manque quelques lignes plus haut). Il compte seulement les essais qui n’avancent pas, prend du recul avant de tourner en rond, et arrête s’il répète la même étape. Une demande qui s’est arrêtée peut reprendre avec Continuer, même après avoir fermé PatCode, et une suite se souvient de ce que Pat vient de faire.",
         "Pat fait du design comme un pro : chaque nouveau projet PitCode, et chaque app que Pat écrit, commence avec le look PatOS (un titre clair, un seul bouton principal, des champs, des listes et des cartes propres qui suivent le thème clair, sombre et ta couleur d’accent), et Pat connaît le nouveau guide de design.",
         "Coder avec Pat peut planifier d’abord : choisis Planifier, et Pat regarde ton projet et montre un plan (les étapes, les fichiers, le design et ses questions) sans rien changer. Construire suit ce plan étape par étape, ou Changer le plan pour l’ajuster. Pat peut aussi utiliser PatOS comme toi, si tu le permets pour cette demande : ouvrir une app, regarder l’écran, cliquer et taper, et installer l’app qu’il a faite pour l’essayer comme une vraie app. Il touche jamais à PatCode lui-même, et tout ce qui supprime ou déconnecte te demande d’abord.",
-        "Le Terminal a une commande pit pour PitCode : pit run, pit check, pit test (chaque fichier *_test.pit), pit fmt et pit -e. Pat s’en sert pour tester les programmes et les modules .pit, qui sont maintenant finis seulement après un lancement sans erreur."
+        "Le Terminal a une commande pit pour PitCode : pit run, pit check, pit test (chaque fichier *_test.pit), pit fmt et pit -e. Pat s’en sert pour tester les programmes et les modules .pit, qui sont maintenant finis seulement après un lancement sans erreur.",
+        "Astuces couvre maintenant tout PatOS, avec de nouvelles collections pour Messages, les Jeux, toutes les apps et Système, d’Orb Runner et Slither aux classements, aux notes et aux fonds d’écran.",
+        "Une mise à jour finale s’installe toute seule deux jours après sa sortie, pendant que tu n’utilises pas PatOS; tes fenêtres reviennent. Mise à jour logicielle te dit quand.",
+        "Dans l’historique de Mise à jour logicielle, tu peux revenir à n’importe quelle version finale encore sur le serveur, jusqu’à 1.7.0. PatOS y reste jusqu’à ce que tu choisisses de mettre à jour."
       ]
     },
-    "shown": 27
+    "shown": 28
   },
   {
     "version": "4.6.0",
