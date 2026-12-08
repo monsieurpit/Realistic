@@ -3,7 +3,6 @@
   'use strict';
   const { h, esc } = PatOS;
   // 4.3: Cloud Chrome was removed; forget its password and switches on this device (and so in Sync)
-  try { ['cloudKey', 'cloudOn', 'cloudSound'].forEach((k) => { if (PatOS.store.get(k, null) != null) PatOS.store.remove(k); }); } catch (e) {}
   const T = (s) => PatOS.t(s);
   const BLOCKED = ['youtube.com', 'mail.google.com', 'docs.google.com', 'drive.google.com', 'classroom.google.com', 'meet.google.com', 'calendar.google.com', 'accounts.google.com',
     'facebook.com', 'instagram.com', 'twitter.com', 'x.com', 'github.com', 'reddit.com', 'amazon.', 'netflix.com', 'tiktok.com', 'discord.com', 'chatgpt.com', 'openai.com', 'claude.ai',
@@ -102,8 +101,11 @@
   function host(url) { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return url; } }
   const favicon = (url) => { try { const u = new URL(url); return /^https?:/.test(u.protocol) ? 'https://www.google.com/s2/favicons?sz=32&domain=' + u.hostname : null; } catch (e) { return null; } };
   /* If a web page inside Patoogle ever tries to replace the whole PatOS page, the browser asks first. */
-  let webTabs = 0;
-  window.addEventListener('beforeunload', (e) => { if (webTabs > 0 && !PatOS._leaving) { e.preventDefault(); e.returnValue = ''; } });
+  let webTabs = 0, started = false;
+  function firstOpen() {
+    try { ['cloudKey', 'cloudOn', 'cloudSound'].forEach((k) => { if (PatOS.store.get(k, null) != null) PatOS.store.remove(k); }); } catch (e) {} // (keys an old version left)
+    window.addEventListener('beforeunload', (e) => { if (webTabs > 0 && !PatOS._leaving) { e.preventDefault(); e.returnValue = ''; } });
+  }
   PatOS.openExternal = (url) => {
     const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
     document.body.appendChild(a); a.click(); a.remove();
@@ -120,6 +122,7 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
     id: 'browser', name: 'Patoogle', icon: 'browser', single: true, width: 1100, height: 720, keywords: 'chrome safari web internet browser google',
     about: 'A web browser with tabs, bookmarks and history.',
     launch(win, args) {
+      if (!started) { started = true; firstOpen(); }
       win.el.classList.add('has-toolbar', 'browser-win', 'pb-win');
       const OF = PatOS.office;
       const tabs = []; let cur = null; const closed = [];

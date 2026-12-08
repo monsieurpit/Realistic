@@ -31,7 +31,7 @@
 
   /* where the emoji goes: the field and the place in it when the picker opened */
   let target = null, sel = null, el = null;
-  const editable = (x) => x && x.nodeType === 1 && (x.isContentEditable || (x.tagName === 'TEXTAREA' && !x.readOnly && !x.disabled) || (x.tagName === 'INPUT' && /^(text|search|email|url|tel|)$/i.test(x.type) && !x.readOnly && !x.disabled));
+  const editable = PatOS.emojiHook.editable;
   function insert(e) {
     remember(e);
     const t = target; if (!t || !t.isConnected) return false;
@@ -51,13 +51,11 @@
   function close() { if (!el) return; el.remove(); el = null; document.removeEventListener('pointerdown', outside, true); if (target && target.isConnected) target.focus({ preventScroll: true }); }
   const outside = (ev) => { if (el && !el.contains(ev.target)) close(); };
   // the last field you typed in (a menu click takes the focus away; Edit › Emoji & Symbols still knows where you were)
-  let lastField = null, lastSel = null;
-  document.addEventListener('focusin', (e) => { if (editable(e.target) && !(el && el.contains(e.target))) lastField = e.target; }, true);
-  document.addEventListener('selectionchange', () => { const a = document.activeElement; if (a && a === lastField) lastSel = a.isContentEditable ? (getSelection().rangeCount ? getSelection().getRangeAt(0).cloneRange() : null) : [a.selectionStart, a.selectionEnd]; });
+  const HK = PatOS.emojiHook; // (the last field you typed in is kept by js/shell.js, which stays loaded)
   function open(t) {
     if (el) return close();
     t = t || document.activeElement;
-    if (!editable(t) && lastField && lastField.isConnected) { t = lastField; target = t; sel = lastSel; } else target = editable(t) ? t : null;
+    if (!editable(t) && HK.lastField && HK.lastField.isConnected) { t = HK.lastField; target = t; sel = HK.lastSel; } else target = editable(t) ? t : null;
     if (target && target === document.activeElement) sel = target.isContentEditable ? (window.getSelection().rangeCount ? window.getSelection().getRangeAt(0).cloneRange() : null) : [target.selectionStart, target.selectionEnd];
     let cat = recent().length ? 'recent' : 'smileys', idx = 0, items = [];
     const q = h('input', { class: 'field ep-q', type: 'search', placeholder: T('Search'), 'aria-label': T('Search emoji'), autocomplete: 'off', spellcheck: 'false' });
@@ -93,12 +91,6 @@
     el.style.left = x + 'px'; el.style.top = y + 'px';
     setTimeout(() => { q.focus(); document.addEventListener('pointerdown', outside, true); }, 0);
   }
-
-  // Ctrl+Shift+Space, or Ctrl+Cmd+Space (before Spotlight, which takes Ctrl+Space)
-  document.addEventListener('keydown', (e) => {
-    if (e.code !== 'Space' || !e.ctrlKey || !(e.shiftKey || e.metaKey) || e.altKey) return;
-    e.preventDefault(); e.stopPropagation(); open();
-  }, true);
 
   PatOS.emoji = { open, close, search, insert, get isOpen() { return !!el; }, CATS, count: () => data().length };
 })();

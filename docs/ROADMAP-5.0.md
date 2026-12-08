@@ -161,13 +161,14 @@ These are the smallest or most dated apps (100 lines or fewer). Each gets a real
   - Gallery into Photos.
   - Code Studio into PatCode (both stay findable through their old names).
 
-## Phase E: Better UIs everywhere, and the final beta (beta 11+)
-- **Design pass:** shared components such as toolbars, sidebars, sheets, empty states and segmented controls get one 5.0 look; every app is checked in Light, Dark and on a phone.
-- **Phone layouts** for the apps that don't have one yet (from the MASTER-ROADMAP list).
-- **Faster start-up:** keep the start-up JS within its budget, load the new features lazily.
-- **Clean-up:** remove CSS that 5.0 replaces (glass.css has 139 `!important`); fold its layered 4.2–4.6 overrides into the 5.0 section.
-- **Tips app:** a "What's new in 5.0" tour; a 5.0 welcome screen after the update.
-- **Release:** remove `beta`, build, `node scripts/freeze-release.js 5.0.0`, commit `releases/5.0.0`, update the README.
+## Phase E: Better UIs everywhere, and the final beta (shipped: betas 20–24; release on hold)
+- **Design pass:** every app was opened in Light, Dark and on a phone (contact sheets of all 75 apps), and what looked broken or off was fixed. **Done** (betas 22–23).
+- **Phone layouts:** an automatic check found no app wider than the phone screen; the apps that still had a desktop two-pane layout got one for phones: Dictionary and the Developer Center (a list, then a page), Data, World and Games (sections in a row above the page), Sudoku (numbers under the board), plus Settings' search, Grapher, Music, Passwords, PatOS Studio and Freeform. **Done** (beta 22).
+- **LIFE, second pass:** plain card titles instead of small capitals, solid bars, nothing pulsing, a simpler portrait. **Done** (beta 23).
+- **Faster start-up:** Patoogle, the Developer Center and the Emoji & Symbols picker load when first used; start-up JavaScript went from 1,926 KB (648 KB gzipped) to 1,816 KB (610 KB). **Done** (beta 24).
+- **Clean-up:** 293 CSS declarations that could never apply removed (11.6 KB; glass.css from 140 to 127 `!important`), then rules for classes nothing uses. **Done** (betas 21–22). Folding glass.css's 4.2–4.6 layers into one 5.0 section is left for 5.1: each fold changes how many screens look, for a few KB.
+- **Tips app:** a New in 5.0 tour (14 tips that open each feature) and a 5.0 welcome after the update. **Done** (beta 21).
+- **Release:** remove `beta`, build, `node scripts/freeze-release.js 5.0.0`, commit `releases/5.0.0`, update the README. **On hold:** 5.0 stays in beta so it can be tested and its bugs found first.
 
 ## Not in 5.0
 - Félix and Circuit simulation work (AI and Mac only).

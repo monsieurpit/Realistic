@@ -3,6 +3,21 @@
   'use strict';
   const { h, $, $$, esc, clamp } = PatOS;
 
+  /* (5.0) Emoji & Symbols: the picker (js/emoji.js) loads the first time it opens. Until then this keeps its shortcut,
+     Ctrl+Shift+Space or Ctrl+Cmd+Space (before Spotlight, which takes Ctrl+Space), and the last field you typed in,
+     with its selection (a menu click takes the focus away; Edit › Emoji & Symbols still knows where you were). */
+  {
+    const HK = PatOS.emojiHook = { lastField: null, lastSel: null,
+      editable: (x) => x && x.nodeType === 1 && (x.isContentEditable || (x.tagName === 'TEXTAREA' && !x.readOnly && !x.disabled) || (x.tagName === 'INPUT' && /^(text|search|email|url|tel|)$/i.test(x.type) && !x.readOnly && !x.disabled)) };
+    document.addEventListener('focusin', (e) => { if (HK.editable(e.target) && !e.target.closest('#emoji-picker')) HK.lastField = e.target; }, true);
+    document.addEventListener('selectionchange', () => { const a = document.activeElement; if (a && a === HK.lastField) HK.lastSel = a.isContentEditable ? (getSelection().rangeCount ? getSelection().getRangeAt(0).cloneRange() : null) : [a.selectionStart, a.selectionEnd]; });
+    document.addEventListener('keydown', (e) => {
+      if (e.code !== 'Space' || !e.ctrlKey || !(e.shiftKey || e.metaKey) || e.altKey) return;
+      e.preventDefault(); e.stopPropagation(); PatOS.emoji.open();
+    }, true);
+    PatOS.lazyExports({ emoji: 'js/emoji.js' });
+  }
+
   /* =========================== DIALOGS (replace prompt/confirm, which artifacts & some kiosks block) =========================== */
   function dialog(opts) {
     return new Promise((resolve) => {

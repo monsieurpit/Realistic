@@ -23,7 +23,7 @@
     ['patos.actions.handle((id, params) => message)', 'Do one of your actions; return what to tell the person (or throw an error).', ''],
     ['patos.actions.run(id, params)', 'Ask PatOS to do one of the system actions apps may use (see below).', '']
   ];
-  const MANIFEST = [['minPatOS', '"3.2.0": PatOS refuses to install the app on an older PatOS.'], ['category', F() ? F().CATEGORIES.join(', ') : ''], ['screenshots', 'Up to 4 PNG, JPEG or WebP data: addresses, under 400 KB each. The App Store shows them.'],
+  const MANIFEST = () => [['minPatOS', '"3.2.0": PatOS refuses to install the app on an older PatOS.'], ['category', F() ? F().CATEGORIES.join(', ') : ''], ['screenshots', 'Up to 4 PNG, JPEG or WebP data: addresses, under 400 KB each. The App Store shows them.'],
     ['changelog', 'What changed in this version (shown on its App Store page).'], ['actions', 'The actions the app offers, so they work before it was ever opened.'], ['homepage', 'An https:// address.']];
 
   PatOS.registerApp({
@@ -84,7 +84,7 @@
             h('p', { class: 'st-desc' }, T('Permissions are shown before installing and asked the first time they’re used.')),
             h('h3', {}, T('System actions apps may run')), card(...sys.map((a) => row(code(a.id), h('span'), T(a.title) + (Object.keys(a.params).length ? ' (' + Object.keys(a.params).join(', ') + ')' : '')))),
             h('p', { class: 'st-desc' }, T('Apps can’t do other system actions. Each one is logged in Settings › Privacy (20 a minute at most).')),
-            h('h3', {}, T('Optional manifest fields')), card(...MANIFEST.map(([k, w]) => row(code(k), h('span'), T(w)))),
+            h('h3', {}, T('Optional manifest fields')), card(...MANIFEST().map(([k, w]) => row(code(k), h('span'), T(w)))),
             card(row(T('The full guide'), h('span'), 'docs/APP-SDK.md · docs/INTELLIGENCE.md')) ];
         },
         publish() {
