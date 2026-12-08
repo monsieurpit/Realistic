@@ -8,7 +8,7 @@
       win.el.classList.add('has-toolbar');
       const canvas = h('canvas', { class: 'g3d' });
       const panel = h('div', { class: 'g3d-panel' });
-      const stage = h('div', { class: 'g3d-stage' }, canvas, panel, h('div', { class: 'g3d-hint' }, 'Click a shape to select · drag empty space to orbit · scroll to zoom'));
+      const stage = h('div', { class: 'g3d-stage' }, canvas, panel, h('div', { class: 'g3d-hint' }, PatOS.t(PatOS.isMobile ? 'Tap a shape to select · drag to orbit · pinch to zoom' : 'Click a shape to select · drag empty space to orbit · scroll to zoom')));
       win.body.appendChild(stage);
       if (!PatOS.has3D) { stage.innerHTML = '<div class="app-error">3D Studio needs WebGL.</div>'; return; }
       const renderer = PatOS.makeRenderer(canvas); renderer.shadowMap.enabled = true; renderer.setClearColor(0x1b1d24, 1);

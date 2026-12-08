@@ -22,6 +22,7 @@
       const side = ui().sidebar([h('div', { class: 'dcx-search' }, search), favList, recList], { cls: 'dcx-nav', label: T('Words') });
       const main = h('div', { class: 'dcx-main', tabindex: '-1' });
       win.body.appendChild(h('div', { class: 'dcx' }, side, main));
+      const MB = PatOS.mobile; if (MB && MB.stack) { MB.stack(win, T('Dictionary')); side.classList.add('m-list'); main.classList.add('m-detail'); }
 
       const recent = () => store.get('dictRecent', []), favs = () => store.get('dictFavs', []);
       function drawSide() {
@@ -78,7 +79,7 @@
 
       async function look(word) {
         word = String(word || '').trim().toLowerCase(); if (!word) return;
-        q.value = word; current = word; drawSide();
+        q.value = word; current = word; drawSide(); if (MB && MB.detail) MB.detail(win, true, word);
         const id = ++reqId;
         const cache = store.get('dictCache', {});
         let j = cache[word] && cache[word].d;

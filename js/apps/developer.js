@@ -98,9 +98,9 @@
       };
       const NAV = [['start', 'Start', 'rocket|#ff6a3d'], ['check', 'Check a .patapp', 'check|#30d158'], ['installed', 'Installed apps', 'grid|#ff9f0a'], ['reference', 'Reference', 'list|#0a84ff'], ['publish', 'Publish', 'upload|#bf5af2']];
       let cur = 'start';
-      function go(k) { cur = k; side.innerHTML = ''; NAV.forEach(([key, l, ic]) => { const [n, c] = ic.split('|'); side.appendChild(h('button', { class: 'dv-si' + (key === cur ? ' on' : ''), 'aria-current': key === cur ? 'page' : null, onclick: () => go(key) }, h('span', { class: 'st-ic', style: { '--ic': c }, html: PatOS.sym(n) }), T(l))); });
-        main.innerHTML = ''; main.append(...S[k]()); win.setTitle(T(NAV.find((x) => x[0] === k)[1])); if (MB && MB.detail && k !== 'start') MB.detail(win, true, T(NAV.find((x) => x[0] === k)[1])); }
-      go('start');
+      function go(k, first) { cur = k; side.innerHTML = ''; NAV.forEach(([key, l, ic]) => { const [n, c] = ic.split('|'); side.appendChild(h('button', { class: 'dv-si' + (key === cur ? ' on' : ''), 'aria-current': key === cur ? 'page' : null, onclick: () => go(key) }, h('span', { class: 'st-ic', style: { '--ic': c }, html: PatOS.sym(n) }), T(l))); });
+        main.innerHTML = ''; main.append(...S[k]()); win.setTitle(T(NAV.find((x) => x[0] === k)[1])); if (MB && MB.detail && !first) MB.detail(win, true, T(NAV.find((x) => x[0] === k)[1])); }
+      go('start', true);
     }
   });
 })();

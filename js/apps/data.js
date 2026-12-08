@@ -35,7 +35,7 @@
       function home() {
         if (!D.prefs().on) { main.appendChild(PatOS.ui.empty({ icon: 'shield', title: 'PatOS Data is off', text: 'Nothing is read or connected.', action: ['Turn On', () => { D.setPrefs({ on: true }); draw(); }] })); return; }
         const n = D.size(), sug = D.suggestions();
-        main.append(h('h2', { class: 'dt-h' }, T('What connects')), h('p', { class: 'dt-sub' }, n + ' ' + T('things read')));
+        main.append(h('h2', { class: 'dt-h' }, T('What connects')), h('p', { class: 'dt-sub' }, n + ' ' + T(n === 1 ? 'thing read' : 'things read')));
         if (sug.length) main.append(PatOS.ui.section('Suggested collections'), h('div', { class: 'dt-sugs' }, ...sug.map((s) => h('button', { class: 'dt-sug', onclick: () => { const id = D.createCollection(s.word.charAt(0).toUpperCase() + s.word.slice(1), [s.word]); view = { kind: 'col', id, tab: 'items' }; draw(); } },
           h('b', {}, '“' + s.word + '”'), h('small', {}, s.count + ' ' + T('things') + ' · ' + s.kinds.map((k) => T((KIND[k] || KIND.file)[2])).join(', ')), h('span', { class: 'dt-sugp' }, '+ ' + T('Make a collection'))))));
         const cs = D.collections();

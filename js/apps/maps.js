@@ -270,7 +270,7 @@
         const parts = [];
         if (saved.length) parts.push(h('h3', { class: 'mpx-sh' }, T('Saved')), h('div', { class: 'mpx-list' }, ...saved.map((p) => row(p, 'star', p.address, () => choose(p, { noRemember: true })))));
         if (recent.length) parts.push(h('div', { class: 'mpx-shrow' }, h('h3', { class: 'mpx-sh' }, T('Recents')), h('button', { class: 'mpx-clear', onclick: () => { store.set('mapsRecent', []); drawBody(); } }, T('Clear'))), h('div', { class: 'mpx-list' }, ...recent.map((r) => r.q ? row(r, 'search', '', () => { q.value = r.q; search(r.q); }) : row(r, 'history', r.address, () => choose(r)))));
-        if (!parts.length) parts.push(h('div', { class: 'mpx-note' }, T('Search for a place or an address. Right-click on the map to drop a pin.')));
+        if (!parts.length) parts.push(h('div', { class: 'mpx-note' }, T(PatOS.isMobile ? 'Search for a place or an address. Touch and hold the map to drop a pin.' : 'Search for a place or an address. Right-click on the map to drop a pin.')));
         body.replaceChildren(...parts);
       }
       q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); search(q.value); } else if (e.key === 'Escape') { e.stopPropagation(); if (q.value) { q.value = ''; search(''); } else map.focus(); } else if (e.key === 'ArrowDown') { const f = body.querySelector('button'); if (f) { e.preventDefault(); f.focus(); } } });

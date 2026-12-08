@@ -148,8 +148,8 @@
       win.on('closed', () => { if (!PatOS.wm.windowsOf('passwords').some((x) => x !== win)) P.lock(); });
       const OF = PatOS.office;
       let filter = 'all', q = '', selId = null, leaks = {};
-      const search = h('input', { class: 'field', placeholder: T('Search'), style: { width: '200px' } });
-      const bAdd = h('button', { class: 'btn primary', html: OF.icon('plus', 15) + ' ' + T('Add') });
+      const search = h('input', { class: 'field', placeholder: T('Search'), style: { flex: '0 1 200px', minWidth: 0 } });
+      const bAdd = h('button', { class: 'btn primary', style: { flexShrink: 0, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: '4px' }, html: OF.icon('plus', 15) + ' ' + T('Add') });
       win.toolbar.append(h('div', { style: { flex: 1 } }), search, bAdd);
       const side = h('div', { class: 'pw-side' }), list = h('div', { class: 'pw-list' }), detail = h('div', { class: 'pw-detail' });
       win.body.appendChild(h('div', { class: 'pw-wrap' }, side, list, detail));

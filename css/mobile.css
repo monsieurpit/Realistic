@@ -377,6 +377,24 @@ html.mobile.m-kb { --app-bottom: 0px; }
   .mobile .ttx-board { max-width: calc(var(--vvh, 100vh) - 250px); }
 }
 /* (4.1) Grapher: the formulas and the examples keep their height, so the side panel scrolls (they were squeezed and spilled out) */
-.mobile .gr-side > * { flex-shrink: 0; }
+.mobile .gr-side { width: auto; } .mobile .gr-side > * { flex-shrink: 0; }
 /* (4.1) Scanner: the camera's messages and buttons stay reachable on a short screen */
 .mobile .sc-win .sc-stage { justify-content: safe center; overflow-y: auto; }
+/* 5.0: Data and World on a phone: the sidebar becomes a row of tabs above the content, Data's inspector a full screen */
+.mobile :is(.dt-wrap, .wd-wrap) { flex-direction: column; position: relative; }
+.mobile :is(.dt-side, .wd-side) { width: auto; flex: 0 0 auto; flex-direction: row; align-items: center; gap: 6px; overflow-x: auto; overflow-y: hidden; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+.mobile :is(.dt-side, .wd-side) > * { flex: none; width: auto; margin: 0; white-space: nowrap; }
+.mobile :is(.dt-side, .wd-side) :is(.dt-fine, .ui-sh) { display: none; }
+.mobile .dt-main { padding: 16px; }
+.mobile .dt-insp { position: absolute; inset: 0; width: auto; z-index: 5; border-left: 0; background: var(--win-solid); }
+/* 5.0: a name field or a picker in a phone toolbar keeps a readable width (the toolbar scrolls sideways instead) */
+.mobile .win-toolbar > :is(select.field, input.field:not([type="search"])) { flex: 0 0 auto; min-width: 110px; }
+/* 5.0: Games on a phone: Home, Achievements and Leaderboards become a row above the page */
+.mobile .gm-root { flex-direction: column; }
+.mobile .gm-sidewrap > .ui-side { display: flex; height: auto; width: auto; flex: 1; flex-direction: row; align-items: center; gap: 6px; overflow-x: auto; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+.mobile .gm-sidewrap > .ui-side > * { flex: none; width: auto; margin: 0; white-space: nowrap; }
+.mobile .gm-sidewrap { width: 100%; }
+.mobile .gm-main { flex: 1; min-height: 0; }
+/* 5.0: Sudoku's number pad goes under the board on a phone (PatOS Studio's .sd-side rules, same class name, had squeezed it into a column) */
+.mobile .window[data-app="sudoku"] .sd-wrap { flex-direction: column; flex-wrap: nowrap; align-items: center; justify-content: flex-start; height: auto; }
+.mobile .window[data-app="sudoku"] .sd-side { width: min(470px, 100%); flex: none; border-right: 0; padding: 0; overflow: visible; }

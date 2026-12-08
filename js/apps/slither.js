@@ -259,7 +259,7 @@
         const play = h('button', { class: 'btn primary sl-play' }, T('Play')); play.onclick = () => { prefs.name = name.value.trim() || 'Pat'; store.set('slitherName', prefs.name); start(); };
         name.addEventListener('keydown', (e) => { if (e.key === 'Enter') play.click(); });
         menu.appendChild(h('div', { class: 'sl-card' }, h('h1', {}, 'Slither'), name, h('div', { class: 'sl-skins' }, ...skinChips()), seg, play,
-          h('small', { class: 'sl-best' }, T('Best length') + ': ' + prefs.best), h('small', { class: 'sl-help' }, T('Move the mouse to steer. Hold click or Space to boost.'))));
+          h('small', { class: 'sl-best' }, T('Best length') + ': ' + prefs.best), h('small', { class: 'sl-help' }, T(PatOS.isMobile ? 'Drag your finger to steer. Hold Boost to go faster.' : 'Move the mouse to steer. Hold click or Space to boost.'))));
       }
       function start() {
         world = createWorld({ level: prefs.level }); world.spawnPlayer(prefs.name, prefs.skin); mode = 'play'; paused = false; menu.classList.add('hidden'); over.classList.add('hidden'); pointer = null; banner = null; stage.focus(); acc = 0; sync();

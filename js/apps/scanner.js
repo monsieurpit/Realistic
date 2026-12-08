@@ -132,7 +132,7 @@
       win.el.classList.add('has-toolbar', 'sc-win');
       let stream = null, pages = [], editing = null, mode = PatOS.store.get('scanFilter', 'document');
       const FILTERS = [['document', 'Document'], ['color', 'Color'], ['gray', 'Grayscale'], ['bw', 'Black & White'], ['original', 'Original']];
-      const bCam = h('select', { class: 'field sc-cam', 'aria-label': T('Camera') });
+      const bCam = h('select', { class: 'field sc-cam', 'aria-label': T('Camera'), style: { display: 'none' } });
       const bPick = h('button', { class: 'btn' }, T('Choose Photos…'));
       const count = h('span', { class: 'sc-count' });
       const bSave = h('button', { class: 'btn primary', disabled: true }, T('Save PDF'));

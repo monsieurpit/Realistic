@@ -125,14 +125,12 @@
 
 /* Screenshot */
 .ss { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 20px; overflow-y: auto; background: var(--win-solid); }
-.ss-row { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
 
  .ss-big:disabled { opacity: .45; }
 .ss-dot { width: 40px; height: 40px; border-radius: 50%; background: #ff453a; box-shadow: 0 0 0 5px color-mix(in srgb, #ff453a 25%, transparent); transition: border-radius .3s; }
 
 
 .ss-msg { color: var(--text2); font-size: 13px; text-align: center; min-height: 18px; }
- .ss-out img, .ss-out video { max-width: 100%; max-height: 220px; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
 .ss-btns { display: flex; gap: 8px; }
 .br-tic { width: 16px; height: 16px; border-radius: 4px; flex: 0 0 auto; background: center/contain no-repeat; } .br-tic.none { display: none; }
 .br-fav.img { background: none; object-fit: contain; }
@@ -278,7 +276,7 @@
 .mobile .cw-head, .mobile .cw-allday, .mobile .cw-body { grid-template-columns: 34px repeat(7, 1fr); } .mobile .cw-day b { font-size: 14px; width: 26px; height: 26px; }
 .st-search { width: 100%; margin: 0 0 8px; }
 .st-noresult { color: var(--text3); font-size: 12px; padding: 10px; text-align: center; }
-.mobile .st-search { display: none; }
+.mobile .st-sq .st-search { height: 36px; font-size: 15px; }
 
 /* Notes, pro */
 .nf-side { width: 170px; flex: 0 0 auto; padding: 8px; overflow-y: auto; background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 1px; }
@@ -661,7 +659,6 @@ html[data-theme="dark"] .ytx { --yb: #0f0f0f; --yb2: #272727; --yb3: #3f3f3f; --
 .ytx-spin { width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--yb3); border-top-color: var(--yred); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (max-width: 1100px) { .ytx-watch { flex-direction: column; } .ytx-side { width: auto; } }
-.is-mobile .ytx-head, .ytx-win.mobile-app .ytx-head { padding-left: 8px; gap: 4px; }
 @media (max-width: 700px) {
   .ytx-head { padding: 0 8px; gap: 4px; }
   .ytx-logo svg { width: 80px; }

@@ -32,7 +32,7 @@ test('every app opens on an iPhone, with a way home', { skip: skipNoBrowser }, a
   const ctx = await b.newContext(Object.assign({}, playwright().devices['iPhone 14 Pro Max'], { deviceScaleFactor: 1 })); const page = await ctx.newPage();
   const errors = await boot(page, srv.base);
   assert.ok(await page.evaluate(() => document.documentElement.classList.contains('real-phone')));
-  const ids = await page.evaluate(() => PatOS.appOrder.filter((id) => !PatOS.apps[id].action && id !== 'screenshot' && id !== 'extweb'));
+  const ids = await page.evaluate(() => PatOS.appOrder.filter((id) => !PatOS.apps[id].action && !PatOS.apps[id].mergedInto && id !== 'screenshot' && id !== 'extweb'));
   const noHome = [];
   for (const id of ids) {
     const ok = await page.evaluate((i) => { PatOS.wm.closeAll(); PatOS.launch(i); const w = document.querySelector('.window.m-front'); const l = w && w.querySelector('.mab-left'); if (!l) return false; const r = l.getBoundingClientRect(); return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight; }, id);
