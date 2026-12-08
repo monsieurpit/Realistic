@@ -29,9 +29,17 @@ export function slipstream(g: Geo, cars: Car[], c: Car): void {
 export function racecraft(g: Geo, cars: Car[], c: Car, aggression: number, base: Controls): Controls {
   let { steer, pedal } = base;
   for (const o of cars) { if (o === c || !o.alive || o.pit > 0) continue; if (Math.abs(o.prog - c.prog) < 6 && Math.abs(o.lat - c.lat) < 3.2) steer += (c.lat >= o.lat ? 1 : -1) * 0.12; } // (a car alongside: give it room)
+  // a car ahead in the lane, much slower (braking for a corner, or in trouble): brake as hard as it takes to match its speed
+  // before touching it. (Lifting a little, for the nearest car only, wasn't enough: at the first corner the pack ran into the
+  // back of whoever braked first.)
+  let need = 0;
+  for (const o of cars) { if (o === c || !o.alive || o.pit > 0) continue; const d = (((o.prog - c.prog) % g.L) + g.L) % g.L; const cl = c.v - o.v; if (d > 0 && d < 90 && cl > 0 && Math.abs(o.lat - c.lat) < 3.4) need = Math.max(need, cl * cl / (2 * Math.max(0.5, d - 5))); }
+  if (need > 3) pedal = Math.min(pedal, -Math.min(1, need / 25));
   const ah = nearestAhead(g, cars, c, 45); if (!ah) return { steer, pedal };
   const a = ah.car, gap = ah.gap; const dl = a.lat - c.lat; const closing = c.v - a.v;
   const want = 12 + 18 * aggression; // (how close before trying something)
+  // a car ahead in the way, much slower (braking for a corner, or in trouble): brake as hard as it takes to match its speed
+  // before touching it. (Lifting a little wasn't enough: at the first corner the pack ran into the back of whoever braked first.)
   if (gap < want && closing > -1) {
     const roomL = g.half - 1.5 - a.lat, roomR = a.lat + g.half - 1.5; const side = roomL > roomR ? 1 : -1; const room = Math.max(roomL, roomR);
     const slow = a.v < 12; // (a car crawling or stopped: go around it, never wait behind it)
@@ -48,13 +56,17 @@ export function contacts(cars: Car[], t: number, rng: Dice, touched: Record<stri
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
     const A = cars[i], B = cars[j]; if (!A.alive || !B.alive || A.pit > 0 || B.pit > 0) continue;
     const dx = A.x - B.x, dy = A.y - B.y; const d2 = dx * dx + dy * dy; if (d2 > 3.6 * 3.6) continue;
-    const behind = A.prog < B.prog ? A : B, front = behind === A ? B : A; const hit = Math.max(0, behind.v - front.v) + Math.abs(Math.sin(A.h - B.h)) * Math.min(A.v, B.v) * 0.3; // (a side-swipe at speed hurts too)
-    const d = Math.sqrt(d2) || 0.1; const push = (3.6 - d) / 2 + 0.2;
+    const behind = A.prog < B.prog ? A : B, front = behind === A ? B : A;
+    const d = Math.sqrt(d2) || 0.1;
+    // how hard: how fast the two cars move toward each other (their velocities along the line between them). A car brushing
+    // past one it's overtaking touches it gently, even 30 m/s faster; one running into the back of another hits at the difference.
+    const rvx = Math.cos(A.h) * A.v - Math.cos(B.h) * B.v, rvy = Math.sin(A.h) * A.v - Math.sin(B.h) * B.v;
+    const hit = Math.max(0, -(rvx * dx + rvy * dy) / d); const push = (3.6 - d) / 2 + 0.2;
     A.x += dx / d * push; A.y += dy / d * push; B.x -= dx / d * push; B.y -= dy / d * push;
     const key = i + '-' + j; if (touched[key] != null && t - touched[key] < 1.5) continue; touched[key] = t; // (still in the same touch)
     const hard = hit > 20 || (hit > 13 && rng.next() < 0.35);
     behind.damage = Math.min(1, behind.damage + (hard ? 1 : Math.max(0, hit - 2) / 60)); front.damage = Math.min(1, front.damage + (hard ? 0.5 + rng.next() * 0.5 : Math.max(0, hit - 2) / 90)); // (a nudge in the pack is a nudge)
-    behind.v = Math.min(behind.v, front.v * 0.97); front.v *= 0.99;
+    behind.v = Math.min(behind.v, Math.max(front.v * 0.97, behind.v - hit * 1.2)); front.v *= 0.99;
     for (const x of [behind, front]) if (x.damage >= 1) { x.alive = false; x.end = 'crash'; x.endT = t; x.endV = x.v; x.endAt = x.idx; }
     out.push({ a: cars.indexOf(behind), b: cars.indexOf(front), hard });
   }

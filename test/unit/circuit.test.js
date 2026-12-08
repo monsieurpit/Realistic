@@ -142,12 +142,20 @@ test('the slipstream is physics: Léo gets it too, right behind a car', async ()
 
 test('contact: a nudge bends a wing, a big hit ends the race, and one touch is one touch', async () => {
   const P = await load('physics'); const T = await load('track'); const K = await load('weekend'); const E = await load('learningEngine'); const g = T.geo('monza');
-  const pair = (vb, vf) => { const f = P.newCar(g, { idx: 100, prog: 500 }), b = P.newCar(g, { idx: 100, prog: 499 }); b.x = f.x + 0.5; b.y = f.y; b.v = vb; f.v = vf; return [b, f]; };
+  const pair = (vb, vf) => { const f = P.newCar(g, { idx: 100, prog: 500 }), b = P.newCar(g, { idx: 100, prog: 499 }); b.x = f.x - Math.cos(f.h) * 0.5; b.y = f.y - Math.sin(f.h) * 0.5; b.v = vb; f.v = vf; return [b, f]; }; // (right behind it, along the track)
   const [b1, f1] = pair(52, 48); const touched = {}; K.contacts([b1, f1], 10, new E.Rng(1), touched);
   assert.ok(b1.alive && f1.alive && b1.damage > 0 && b1.damage < 0.2, 'a nudge: ' + b1.damage.toFixed(3));
-  const d = b1.damage; b1.x = f1.x + 0.5; b1.y = f1.y; K.contacts([b1, f1], 10.5, new E.Rng(1), touched); assert.equal(b1.damage, d, 'still the same touch');
+  const d = b1.damage; b1.x = f1.x - Math.cos(f1.h) * 0.5; b1.y = f1.y - Math.sin(f1.h) * 0.5; K.contacts([b1, f1], 10.5, new E.Rng(1), touched); assert.equal(b1.damage, d, 'still the same touch');
   const [b2, f2] = pair(80, 40); K.contacts([b2, f2], 10, new E.Rng(1), {});
   assert.equal(b2.alive, false); assert.equal(b2.end, 'crash');
+  // brushing past a much slower car alongside (overtaking it) is a light touch, not a 30 m/s crash
+  const f3 = P.newCar(g, { idx: 100, prog: 500 }), b3 = P.newCar(g, { idx: 100, prog: 499, lat: 3.3 }); f3.v = 35; b3.v = 65;
+  K.contacts([b3, f3], 10, new E.Rng(1), {}); assert.ok(b3.alive && f3.alive && f3.damage < 0.2 && b3.damage < 0.2, 'overtaking touch: ' + f3.damage.toFixed(2) + ' / ' + b3.damage.toFixed(2));
+});
+test('traffic: a driver brakes for a much slower car ahead in the lane instead of running into it', async () => {
+  const P = await load('physics'); const T = await load('track'); const X = await load('traffic'); const g = T.geo('monza');
+  const me = P.newCar(g, { idx: 40, prog: 200 }); me.v = 70; const slow = P.newCar(g, { idx: 40 + Math.round(30 / g.step), prog: 230 }); slow.v = 35;
+  const c = X.racecraft(g, [me, slow], me, 0.6, { steer: 0, pedal: 1 }); assert.ok(c.pedal < -0.5, 'brakes: ' + c.pedal.toFixed(2));
 });
 
 test('traffic: he sees the car ahead, can hit it, and the other cars hit each other', async () => {
