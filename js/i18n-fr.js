@@ -3076,6 +3076,7 @@ window.PatOS.frStrings = {
     'Desktops and a new lock screen': 'Des bureaux et un nouvel écran verrouillé', 'Up to six desktops, hot corners, clock styles and widgets.': 'Jusqu’à six bureaux, des coins actifs, des styles d’horloge et des widgets.',
     'Apps redesigned': 'Des apps repensées', 'Maps, Shortcuts, Voice Memos, Piano, Stickies and more.': 'Plans, Raccourcis, Mémos vocaux, Piano, Post-it et plus.',
     // (5.0) shorter texts
+    'In line': 'En file', 'ahead': 'avant toi', 'Sending in': 'Envoi dans',
     'Connected.': 'Connecté.',
     'No earlier versions yet.': 'Pas encore de versions.',
     'This is the PatOS account.': 'C’est le compte PatOS.',

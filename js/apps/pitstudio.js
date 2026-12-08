@@ -932,7 +932,7 @@
         best = {}; fails = {}; stuck = null;
         Object.keys(proj.files).forEach((f) => { if (optsFor(f)) best[f] = { code: String(proj.files[f]), errs: errCount(f) }; }); // (what it was before Pat started counts too)
         step(opts.plan ? '›' : resume ? '↻' : '›', opts.plan ? T('Build it') + ': ' + goal : resume ? T('Continue') + ': ' + goal : planning ? T('Plan') + ': ' + goal : goal, 'me'); agentBusy(true); agentIn.value = '';
-        const ac = new AbortController(); agentAbort = ac; agentResume.hidden = true; let finished = null, why = 'stopped';
+        const ac = new AbortController(); agentAbort = ac; agentResume.hidden = true; let finished = null, why = 'stopped'; let lineStep = null;
         const keep = () => saveSession({ goal, msgs: PC().pack(msgs, 40), tasks: tasks.map((t) => ({ text: t.text, done: t.done })), done: !!finished, why });
         try {
           let round = 0;
@@ -942,6 +942,8 @@
             const bubble = step('', '', 'pat thinking'); bubble.lastChild.innerHTML = '<span class="ps-dots">' + PatOS.esc(T('Thinking')) + '<i>.</i><i>.</i><i>.</i></span>'; let text = '';
             const end = await PatOS.patAI.stream({ messages: recent(msgs), ctx: { lang: fr ? 'fr' : 'en', mode: 'studio', project: outline(), plan: planning } }, (ev) => {
               if (ev.type === 'status' && ev.text) step('📖', String(ev.text).slice(0, 160), 'act');
+              if (ev.type === 'queue') { const tx = ev.retry ? T('Sending in') + ' ' + ev.retry + ' s' : ev.ahead ? T('In line') + ' · ' + ev.ahead + ' ' + T('ahead') : T('In line'); if (!lineStep) lineStep = step('⋯', tx, 'act'); else lineStep.lastChild.textContent = tx; }
+              if (ev.type !== 'queue' && lineStep) { lineStep.remove(); lineStep = null; }
               if (ev.type === 'wait') { if (ev.offline) { if (!offStep) offStep = step('⏸', T('You’re offline. Pat keeps working on your app; it continues here when you’re back online.'), 'act'); } else if (offStep) { offStep.remove(); offStep = null; } }
               if (ev.type === 'delta' || ev.type === 'replace') { text = ev.type === 'delta' ? text + ev.text : ev.text; bubble.classList.remove('thinking'); bubble.lastChild.textContent = text.trim(); agentLog.scrollTop = agentLog.scrollHeight; }
             }, ac.signal);

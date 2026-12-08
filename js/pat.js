@@ -547,9 +547,15 @@
         const soon = () => { if (!raf) raf = requestAnimationFrame(paint); };
         const fallback = () => { finished = true; if (el) el.remove(); think.remove(); if (human) return away(); const out = PatOS.assistantReply ? PatOS.assistantReply(text) : reply(text); if (out === WAIT() || out === LOOK()) return; addPat(out, how, takeRich()); };
         lastHow = how;
-        let offNote = null; // (4.4) the connection dropped: Pat keeps answering on its computer, and the answer comes back here
+        let offNote = null, lineNote = null; // (4.4) the connection dropped: Pat keeps answering on its computer, and the answer comes back here
         const ui = {
-          status: (st) => {
+          status: (st, q) => {
+            if (st === 'queue') { // (5.0) waiting its turn: how many are ahead on Pat's computer, or the seconds until it can be sent
+              const txt = q && q.retry ? PatOS.t('Sending in') + ' ' + q.retry + ' s' : q && q.ahead ? PatOS.t('In line') + ' · ' + q.ahead + ' ' + PatOS.t('ahead') : PatOS.t('In line');
+              if (!lineNote) { lineNote = h('div', { class: 'pat3-offline pat3-line', role: 'status' }); (el || think).appendChild(lineNote); }
+              lineNote.textContent = txt; return;
+            }
+            if (lineNote) { lineNote.remove(); lineNote = null; }
             if (st === 'offline') { if (!offNote) offNote = h('div', { class: 'pat3-offline' }, PatOS.t('You’re offline. Pat keeps writing your answer, and it will show up here when you’re back online.')); (el || think).appendChild(offNote); }
             else if (offNote) { offNote.remove(); offNote = null; }
           },
@@ -572,7 +578,7 @@
           }
         };
         // (4.5) Félix: the conversation shared with the Messages app, kept on PatOS's Mac (js/felix.js); Pat: as before
-        const run = human && PatOS.felix ? PatOS.felix.send(text, (ev) => { if (ev.type === 'wait') ui.status(ev.offline ? 'offline' : 'online'); else if (ev.type === 'delta') ui.delta(ev.text); else if (ev.type === 'replace') ui.replace(ev.text); }, 'talk').then((end) => ui.done(end || {}))
+        const run = human && PatOS.felix ? PatOS.felix.send(text, (ev) => { if (ev.type === 'wait') ui.status(ev.offline ? 'offline' : 'online'); else if (ev.type === 'queue') ui.status('queue', ev); else if (ev.type === 'start') ui.status('online'); else if (ev.type === 'delta') ui.delta(ev.text); else if (ev.type === 'replace') ui.replace(ev.text); }, 'talk').then((end) => ui.done(end || {}))
           : PatOS.patAI.ask(text, hist, ui);
         run.catch(() => fallback()); // (Pat's computer off, not signed in, busy: Pat answers the classic way; Félix says he can't answer)
       }

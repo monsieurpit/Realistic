@@ -31,6 +31,8 @@ export interface Job {
 
 export type PatEvent =
   | { type: 'delta'; text: string }
+  | { type: 'queue'; ahead: number } // (5.0: a message waiting in line on the Mac: how many are ahead of it)
+  | { type: 'start' } // (5.0: its turn came)
   | { type: 'replace'; text: string }
   | { type: 'tools'; calls: Array<{ id: string; name: string; arguments: Record<string, unknown> }>; assistant: { role: 'assistant'; content: string; tool_calls: ToolCall[] } }
   | { type: 'status'; text: string; tool?: string }

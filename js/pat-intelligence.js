@@ -107,15 +107,32 @@
       await Promise.race([sleep(4000, signal), new Promise((res) => addEventListener('online', res, { once: true }))]);
     }
   }
+  /* (5.0) 12 messages a minute per account: one over it waits here (on() gets { type: 'queue', retry }) and goes by itself when a
+     slot frees. New messages are let in one at a time, in the order they were sent; the next round of an answer (after its
+     tools ran) carries the server's one-time "cont" token and isn't counted again. */
+  let admitting = Promise.resolve(), lastCont = null;
+  async function admit(body, token, on, signal) {
+    for (;;) {
+      const r = await fetch('/api/pat/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body), signal });
+      if (r.status !== 429) return r;
+      let j = {}; try { j = await r.clone().json(); } catch (e) {}
+      if (j.error !== 'rate') return r;
+      const secs = Math.max(1, Math.min(60, +j.retry || 5)); on({ type: 'queue', retry: secs });
+      await sleep(secs * 1000 + 150, signal);
+    }
+  }
   async function stream(body, on, signal) {
     let job = null, seen = 0, end = null, waiting = false;
+    const last = body && body.messages && body.messages[body.messages.length - 1];
+    if (last && last.role === 'tool' && lastCont) { body = Object.assign({}, body, { cont: lastCont }); lastCont = null; }
     const wait = async () => { if (!waiting) { waiting = true; on({ type: 'wait', offline: true }); } await backOnline(signal); };
     for (;;) {
       let r;
       try {
         const F = await PatOS.account.cloud(); const token = await F.currentToken();
         r = job ? await fetch('/api/pat/resume?job=' + encodeURIComponent(job) + '&from=' + seen, { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', signal })
-          : await fetch('/api/pat/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body), signal });
+          : body.cont ? await admit(body, token, on, signal)
+          : await (() => { const turn = admitting.then(() => admit(body, token, on, signal)); admitting = turn.catch(() => {}); return turn; })();
       } catch (e) { if (signal && signal.aborted) throw e; await wait(); continue; } // (offline before it got through: send or ask again once back)
       if (!r.ok) {
         let e = 'failed'; try { e = (await r.json()).error || e; } catch (x) {}
@@ -136,6 +153,7 @@
             if (ev.type === 'job') { job = ev.id; continue; }
             seen++;
             if (ev.type === 'error') throw Object.assign(new Error(ev.error), { code: ev.error, fromPat: true });
+            if (ev.type === 'tools' && ev.cont) lastCont = ev.cont;
             if (ev.type === 'done' || ev.type === 'tools') { end = ev.type === 'tools' ? ev : end || ev; finished = true; }
             on(ev);
           }
@@ -159,6 +177,8 @@
     for (let round = 0; round < 4; round++) {
       let tools = null; const done = await stream({ messages: msgs, ctx }, (ev) => {
         if (ev.type === 'wait') { if (ui.status) ui.status(ev.offline ? 'offline' : 'online'); return; }
+        if (ev.type === 'queue') { if (ui.status) ui.status('queue', ev); return; }
+        if (ev.type === 'start') { if (ui.status) ui.status('online'); return; }
         if (ev.type === 'delta') ui.delta(ev.text); else if (ev.type === 'replace') ui.replace(ev.text); else if (ev.type === 'tools') tools = ev; else if (ev.type === 'done') meta = ev;
       }, signal);
       if (!tools || human()) { if (done && done.type === 'done') meta = done; break; } // (Félix has no PatOS tools)

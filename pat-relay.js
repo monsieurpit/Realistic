@@ -3,7 +3,9 @@
    from a PatOS user to that Mac, and streams the answer back.
 
    Who may ask Pat: anyone signed in to a PatOS account (the Firebase sign-in is checked here, against Google's keys, never
-   trusted from the page). Limits per account: 12 messages a minute and 400 a day; per address: 30 a minute. A message is at
+   trusted from the page). The only limit (5.0): 12 messages a minute per account; a message over it gets { error: 'rate', retry }
+   and PatOS sends it again by itself when a slot frees (a tool round or a PatCode step carries the one-time "cont" token of the
+   answer before it, so it isn't counted again). Every message waits in line, however many there are. A message is at
    most 24 KB with its recent history. Nothing is stored or logged: a message lives in memory until the Mac has answered it, and its answer at most 10 minutes more (4.4: so it still reaches a page that went offline meanwhile).
    The Mac proves itself with PAT_AGENT_KEY (a secret of 24 characters or more, the same as "key" in its config.json).
    Without PAT_AGENT_KEY, or when the Mac hasn't checked in for 45 seconds, Pat Intelligence is "offline" and PatOS uses
@@ -118,6 +120,13 @@ async function vouch(ctx, uid, token, sysUid) {
 /* ---------- limits ---------- */
 const hits = new Map(); // key -> [times]
 function over(key, n, ms) { const now = Date.now(); const l = (hits.get(key) || []).filter((t) => now - t < ms); l.push(now); hits.set(key, l); if (hits.size > 20000) hits.clear(); return l.length > n; }
+/* (5.0) a message to Pat: n a window, counted only when it goes through. Returns 0, or the ms until a slot frees. */
+function slot(key, n, ms) { const now = Date.now(); const l = (hits.get(key) || []).filter((t) => now - t < ms); if (l.length >= n) { hits.set(key, l); return Math.max(250, ms - (now - l[0])); } l.push(now); hits.set(key, l); if (hits.size > 20000) hits.clear(); return 0; }
+/* (5.0) the next round of an answer (after its tools ran) isn't a new message: the "tools" event carries a one-time token */
+const conts = new Map(); // token -> { uid, exp }
+function contFor(uid) { const t = crypto.randomBytes(12).toString('hex'); if (conts.size > 5000) { const now = Date.now(); for (const [k, v] of conts) if (v.exp < now) conts.delete(k); if (conts.size > 5000) conts.clear(); } conts.set(t, { uid, exp: Date.now() + 10 * 60000 }); return t; }
+function useCont(t, uid) { const c = typeof t === 'string' && conts.get(t); if (!c) return false; conts.delete(t); return c.uid === uid && c.exp > Date.now(); }
+const PER_MINUTE = 12;
 
 /* ---------- what a message may contain ---------- */
 function clean(j) {
@@ -164,6 +173,7 @@ function give() {
   while (waiting.length && queue.length) {
     const w = waiting.shift(); clearTimeout(w.timer); if (w.res.writableEnded) continue;
     const job = queue.shift(); if (!jobs.has(job.id)) continue; jobs.get(job.id).taken = true;
+    if (job.uid) { clearTimeout(job.timer); job.timer = setTimeout(() => end(job, { type: 'error', error: 'timeout' }), 120000); job.timer.unref?.(); } // (5.0: the Mac says soon where it is in line)
     if (job.warm) { jobs.delete(job.id); clearTimeout(job.timer); send(w.res, 200, { id: job.id, warm: true, ctx: job.ctx }); continue; }
     if (job.forget) { jobs.delete(job.id); clearTimeout(job.timer); send(w.res, 200, { id: job.id, forget: job.forget, ctx: job.ctx }); continue; } // (4.5)
     if (job.life) { send(w.res, 200, { id: job.id, life: job.life, ctx: job.ctx }); continue; } // (4.5: Project LIFE: the answer comes back as events)
@@ -267,10 +277,14 @@ async function handle(req, res, url) {
         let j; try { j = JSON.parse(await body(req, 2000000)); } catch (e) { return send(res, 400, { error: 'Bad request' }); } /* (PatOS 4.6.0 beta 34: a LIFE view can be a few hundred KB) */
         const job = jobs.get(String(j.job || '')); send(res, 200, { ok: true });
         if (!job) return;
-        for (const ev of (Array.isArray(j.events) ? j.events : []).slice(0, 500)) {
+        for (let ev of (Array.isArray(j.events) ? j.events : []).slice(0, 500)) {
           if (!ev || typeof ev.type !== 'string') continue;
           if (ev.type === 'done' || ev.type === 'error') return end(job, ev);
           if (job.collect) { job.collect(ev); continue; } // (4.5: a LIFE request)
+          if (job.uid) { // (5.0) a message: in line on the Mac it may wait a long time; once it's being answered, 2 minutes without news ends it
+            clearTimeout(job.timer); job.timer = setTimeout(() => end(job, { type: 'error', error: 'timeout' }), ev.type === 'queue' ? 30 * 60000 : 120000); job.timer.unref?.();
+            if (ev.type === 'tools') ev = Object.assign({}, ev, { cont: contFor(job.uid) });
+          }
           emit(job, ev); // (written to the page if it's connected; kept either way)
         }
         return;
@@ -293,23 +307,22 @@ async function handle(req, res, url) {
 
     /* ---------- PatOS asking Pat ---------- */
     if (p === '/api/pat/chat' && req.method === 'POST') {
-      if (over('ip:' + ipOf(req), 30, 60000)) return send(res, 429, { error: 'busy' });
       if (!online()) return send(res, 503, { error: 'offline' });
       const token = bearer(req); if (!token) return send(res, 401, { error: 'signin' });
       let claims; try { claims = await admin.verifyIdToken(token); } catch (e) { return send(res, 401, { error: 'signin' }); }
       const uid = claims.sub;
-      if (over('m:' + uid, 12, 60000) || over('d:' + uid, 400, 86400000)) return send(res, 429, { error: 'busy' });
-      let j; try { const raw = await body(req, 64000); const parsed = JSON.parse(raw); if (raw.length > 24000 && !(parsed && parsed.ctx && parsed.ctx.mode === 'studio')) throw Object.assign(new Error('big'), { status: 413 }); j = clean(parsed); } /* (64 KB for PatCode's files, 24 KB otherwise) */ catch (e) { return send(res, e.status === 413 ? 413 : 400, { error: 'Bad request' }); }
+      let j, cont = null; try { const raw = await body(req, 64000); const parsed = JSON.parse(raw); if (raw.length > 24000 && !(parsed && parsed.ctx && parsed.ctx.mode === 'studio')) throw Object.assign(new Error('big'), { status: 413 }); cont = parsed && parsed.cont; j = clean(parsed); } /* (64 KB for PatCode's files, 24 KB otherwise) */ catch (e) { return send(res, e.status === 413 ? 413 : 400, { error: 'Bad request' }); }
       if (!j) return send(res, 400, { error: 'Bad request' });
-      if (queue.length >= 20) return send(res, 429, { error: 'busy' });
+      if (!useCont(cont, uid)) { const wait = slot('m:' + uid, PER_MINUTE, 60000); if (wait) return send(res, 429, { error: 'rate', retry: Math.ceil(wait / 1000) }); }
       await vouch(j.ctx, uid, token, module.exports._sysUid);
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', Connection: 'keep-alive' });
       res.write(': pat\n\n');
       const job = { id: crypto.randomBytes(12).toString('hex'), res, done: false, taken: false, messages: j.messages, ctx: j.ctx, uid, log: [], logBytes: 0 };
       res.write('data: ' + JSON.stringify({ type: 'job', id: job.id }) + '\n\n'); // (the page keeps this, to come back for the answer)
-      // the Mac must take it within 20 s, and the whole answer must come within 2 minutes
-      job.timer = setTimeout(() => end(job, { type: 'error', error: job.taken ? 'timeout' : 'offline' }), 120000); job.timer.unref?.();
-      setTimeout(() => { if (!job.taken && !job.done) end(job, { type: 'error', error: 'offline' }); }, 20000).unref?.();
+      // (5.0) it waits in line as long as the Mac is there; the Mac says where it is in line ({ type: 'queue' }), and once
+      // it's being answered, 2 minutes without news ends it (see /api/pat/agent/events)
+      job.timer = setTimeout(() => end(job, { type: 'error', error: 'timeout' }), 30 * 60000); job.timer.unref?.();
+      const watch = setInterval(() => { if (job.done || job.taken) return clearInterval(watch); if (!online()) { clearInterval(watch); end(job, { type: 'error', error: 'offline' }); } }, 5000); watch.unref?.();
       jobs.set(job.id, job); queue.push(job);
       // the page went away (offline, closed): the job goes on, and its answer is kept for /api/pat/resume
       req.on('close', () => { if (job.res === res) job.res = null; });
@@ -473,4 +486,4 @@ async function handle(req, res, url) {
   } catch (e) { if (!res.headersSent) send(res, e.status || 500, { error: 'Server error' }); }
 }
 
-module.exports = { handle, whoOf, _fx: () => fx(), _sysUid: null, _state: () => ({ queue: queue.length, waiting: waiting.length, jobs: jobs.size, online: online() }), _reset: () => { raceLast = null; for (const l of raceListeners) { try { l.end(); } catch (e) {} } raceListeners.clear(); lifeLast = null; for (const l of lifeListeners) { try { l.end(); } catch (e) {} } lifeListeners.clear(); felix = { who: {}, unread: {}, pushed: [] }; agentSeen = 0; queue.length = 0; waiting.length = 0; jobs.clear(); kept.clear(); hits.clear(); } };
+module.exports = { handle, whoOf, _fx: () => fx(), _sysUid: null, _state: () => ({ queue: queue.length, waiting: waiting.length, jobs: jobs.size, online: online() }), _reset: () => { raceLast = null; for (const l of raceListeners) { try { l.end(); } catch (e) {} } raceListeners.clear(); lifeLast = null; for (const l of lifeListeners) { try { l.end(); } catch (e) {} } lifeListeners.clear(); felix = { who: {}, unread: {}, pushed: [] }; agentSeen = 0; queue.length = 0; waiting.length = 0; jobs.clear(); kept.clear(); hits.clear(); conts.clear(); } };

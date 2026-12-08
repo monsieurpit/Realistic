@@ -762,7 +762,7 @@ PatOS.legalDocs = {
 ],
 [
 "What is sent",
-"A message Pat’s commands can’t answer, with the recent messages of that conversation (up to 12), your first name as set in PatOS, the time, your time zone, your language and whether you use a phone or a computer. It goes through the PatOS server (which checks your sign-in and limits each account to 12 messages a minute and 400 a day) to that computer. When you open Pat, PatOS asks it to get ready, without any message."
+"A message Pat’s commands can’t answer, with the recent messages of that conversation (up to 12), your first name as set in PatOS, the time, your time zone, your language and whether you use a phone or a computer. It goes through the PatOS server (which checks your sign-in and limits each account to 12 messages a minute; a message over that waits and is sent by itself) to that computer. When you open Pat, PatOS asks it to get ready, without any message."
 ],
 [
 "PatOS tools",
@@ -795,7 +795,7 @@ PatOS.legalDocs = {
 ],
 [
 "Ce qui est envoyé",
-"Un message auquel les commandes de Pat ne savent pas répondre, avec les messages récents de cette conversation (jusqu’à 12), votre prénom tel qu’il est réglé dans PatOS, l’heure, votre fuseau horaire, votre langue et si vous utilisez un téléphone ou un ordinateur. Il passe par le serveur de PatOS (qui vérifie votre connexion et limite chaque compte à 12 messages par minute et 400 par jour) jusqu’à cet ordinateur. Quand vous ouvrez Pat, PatOS lui demande de se préparer, sans aucun message."
+"Un message auquel les commandes de Pat ne savent pas répondre, avec les messages récents de cette conversation (jusqu’à 12), votre prénom tel qu’il est réglé dans PatOS, l’heure, votre fuseau horaire, votre langue et si vous utilisez un téléphone ou un ordinateur. Il passe par le serveur de PatOS (qui vérifie votre connexion et limite chaque compte à 12 messages par minute; un message de plus attend et est envoyé tout seul) jusqu’à cet ordinateur. Quand vous ouvrez Pat, PatOS lui demande de se préparer, sans aucun message."
 ],
 [
 "Les outils de PatOS",

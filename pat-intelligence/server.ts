@@ -41,8 +41,7 @@ export function enqueue(job: Job, emit: Emit): Promise<void> {
     if (job.race && !job.race.think) { void personas.answer(job, emit).catch((e) => { log('race view failed:', (e as Error).message); emit({ type: 'error', error: 'failed' }); }).finally(() => resolve()); return; } // (Circuit, beta 73: Léo's state and the PatOS account's controls only read or flip a switch: answered at once)
     if (job.life && !job.life.run) { void personas.answer(job, emit).catch((e) => { log('life view failed:', (e as Error).message); emit({ type: 'error', error: 'failed' }); }).finally(() => resolve()); return; } // (PatOS 4.6.0 beta 33: LIFE's views only read his state: answered at once, even while a scene with the model is running, so the app never shows "can't load" while he thinks or talks)
     if (job.forget || job.felix) { queue.unshift({ job, emit, resolve }); pump(); return; } // (forgetting is quick, never refused)
-    if (!job.warm && !job.local && recent.length >= CFG.maxPer10Min) { /* (the Mac's own test API, used by the benchmark, isn't counted) */ emit({ type: 'error', error: 'busy' }); return resolve(); }
-    if (queue.length >= 8) { emit({ type: 'error', error: 'busy' }); return resolve(); }
+    // (5.0) no cap here: every message waits its turn (the PatOS server allows 12 a minute per account) and is told its place
     // (already there; the human persona still reads its own instructions, so its first answer starts as fast as Pat's)
     if (job.warm && (rt.chat.starting || (rt.chat.loaded && personaOf(job.ctx) !== 'human'))) { emit({ type: 'done', warm: true }); return resolve(); }
     // a fine-tuning run is using this Mac's memory (train/TRAINING exists): the model isn't loaded, PatOS answers the classic way
@@ -55,12 +54,18 @@ export function enqueue(job: Job, emit: Emit): Promise<void> {
     if (isRace) queue.push({ job, emit, resolve });
     else if (!isLife && firstLife >= 0) queue.splice(firstLife, 0, { job, emit, resolve });
     else if (firstRace >= 0) queue.splice(firstRace, 0, { job, emit, resolve }); else queue.push({ job, emit, resolve });
-    pump();
+    pump(); places();
   });
 }
 let current: Job | null = null; // (what the model is doing now: the race's gate looks at it)
+/* (5.0) each message waiting in line hears how many are ahead of it (only when that changes) */
+const told = new WeakMap<Job, number>();
+function places(): void {
+  let ahead = running ? 1 : 0;
+  for (const q of queue) { const j = q.job; if (j.messages && !j.local) { if (told.get(j) !== ahead) { told.set(j, ahead); q.emit({ type: 'queue', ahead }); } } ahead++; }
+}
 async function pump(): Promise<void> {
-  if (running) return; const it = queue.shift(); if (!it) return; running = true; current = it.job; if (!it.job.warm && !it.job.local && !it.job.forget) recent.push(Date.now());
+  if (running) return; const it = queue.shift(); if (!it) return; running = true; if (told.has(it.job)) it.emit({ type: 'start' }); places(); current = it.job; if (!it.job.warm && !it.job.local && !it.job.forget) recent.push(Date.now());
   try { await personas.answer(it.job, it.emit); } catch (e) { log('answer failed:', (e as Error).message); it.emit({ type: 'error', error: 'failed' }); }
   finally { running = false; current = null; it.resolve(); void pump(); }
 }

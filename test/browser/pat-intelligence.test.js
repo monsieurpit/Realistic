@@ -57,6 +57,28 @@ test('Pat: commands stay instant; the rest goes to the model, whose math is done
   assert.deepEqual(errors, []); await page.close();
 });
 
+test('(5.0) over 12 a minute: the message waits ("Sending in"), goes by itself, shows its place in line, and the tool round carries the token', { skip: skipNoBrowser }, async () => {
+  const page = await b.newPage({ viewport: { width: 1280, height: 800 } }); const errors = await boot(page, srv.base, { fresh: true });
+  const sent = []; let refused = 0;
+  await page.route('**/api/pat/status', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"online":true}' }));
+  await page.route('**/api/pat/chat', async (r) => {
+    const body = JSON.parse(r.request().postData());
+    if (!refused) { refused++; return r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":"rate","retry":2}' }); }
+    sent.push(body); const last = body.messages[body.messages.length - 1];
+    const ev = last.role === 'tool' ? [{ type: 'delta', text: 'It is 4.' }, { type: 'done' }]
+      : [{ type: 'job', id: 'a'.repeat(24) }, { type: 'queue', ahead: 3 }, { type: 'start' }, { type: 'tools', cont: 'c'.repeat(24), calls: [{ id: 'c1', name: 'calculator', arguments: { expression: '2+2' } }], assistant: { role: 'assistant', content: '', tool_calls: [{ id: 'c1', type: 'function', function: { name: 'calculator', arguments: '{"expression":"2+2"}' } }] } }];
+    await r.fulfill({ status: 200, contentType: 'text/event-stream', body: ev.map((e) => 'data: ' + JSON.stringify(e) + '\n\n').join('') });
+  });
+  await page.evaluate(() => { PatOS.account.signedIn = () => true; PatOS.account.cloud = async () => ({ currentToken: async () => 'test-token' }); PatOS.pat.open(); });
+  await page.waitForFunction(() => PatOS.patAI && PatOS.patAI.online(), null, { timeout: 10000 });
+  await page.fill('.pat3-in', 'What is two plus two, if you think about it?'); await page.press('.pat3-in', 'Enter');
+  await page.waitForFunction(() => /Sending in 2 s/.test((document.querySelector('.pat3-line') || {}).textContent || ''), null, { timeout: 5000 });
+  await page.waitForFunction(() => /It is 4/.test((document.querySelector('.pat3-ai:last-of-type .pat3-text') || {}).textContent || ''), null, { timeout: 10000 });
+  assert.equal(sent.length, 2, 'sent again by itself, then the tool round'); assert.equal(sent[0].cont, undefined); assert.equal(sent[1].cont, 'c'.repeat(24), 'the tool round carries the token');
+  assert.equal(await page.$('.pat3-line'), null, 'the note goes once it is answered');
+  assert.deepEqual(errors.filter((e) => !/spaces\.js/.test(e)), []); await page.close(); // (the stand-in sign-in has no real account for Shared Spaces)
+});
+
 test('Pat Intelligence off, or its computer offline: Pat answers the classic way', { skip: skipNoBrowser }, async () => {
   const page = await b.newPage({ viewport: { width: 1280, height: 800 } }); const errors = await boot(page, srv.base, { fresh: true });
   let asked = 0; await page.route('**/api/pat/chat', (r) => { asked++; r.fulfill({ status: 503, body: '{"error":"offline"}' }); });
