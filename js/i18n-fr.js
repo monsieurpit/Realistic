@@ -3104,4 +3104,6 @@ window.PatOS.frStrings = {
     'Félix remembers what you tell him. He doesn’t do things in PatOS.': 'Félix se souvient de ce que tu lui dis. Il ne fait rien dans PatOS.',
     'Ask Pat anything, get help writing and coding, and let it do things in PatOS for you.': 'Demande n’importe quoi à Pat, fais-toi aider à écrire et à coder, et laisse-le faire des choses dans PatOS pour toi.',
     'Your first message is sent as a request.': 'Ton premier message est envoyé comme demande.',
+    // (5.0) Daylight wallpaper
+    'Daylight Blue Hour': 'Daylight Heure bleue', 'Daylight Dusk': 'Daylight Crépuscule', 'Daylight Night': 'Daylight Nuit', 'Blue Hour': 'Heure bleue', 'A bridge in the fog, in 3D': 'Un pont dans la brume, en 3D',
 };

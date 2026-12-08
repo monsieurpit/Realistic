@@ -75,7 +75,7 @@
   function homeApps() {
     const dock = PatOS.settings.mobileDock;
     const hidden = PatOS.settings.hiddenApps || [];
-    return PatOS.appOrder.filter((id) => !PatOS.apps[id].hidden && id !== 'launchpad' && !dock.includes(id) && !hidden.includes(id) && !PatOS.apps[id].desktopOnly);
+    return PatOS.appOrder.filter((id) => PatOS.inLaunchpad(id) && !dock.includes(id) && !hidden.includes(id) && !PatOS.apps[id].desktopOnly);
   }
   function appButton(id, withLabel) {
     const a = PatOS.apps[id];

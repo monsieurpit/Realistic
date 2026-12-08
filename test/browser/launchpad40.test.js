@@ -17,6 +17,6 @@ test('every app that isn’t hidden is in Launchpad, the 4.0 apps too', { skip: 
     return { missing: want.filter((n) => !shown.includes(n)), shown };
   });
   assert.deepEqual(r.missing, [], 'not in Launchpad: ' + r.missing.join(', '));
-  for (const n of ['PatOS World', 'PatOS Data', 'Gallery', 'PatOS Live', 'Shared Spaces', 'PatOS Studio']) assert.ok(r.shown.some((x) => x === n || x.includes(n.replace('PatOS ', ''))), n + ' is in Launchpad');
+  for (const n of ['PatOS World', 'PatOS Data', 'PatOS Live', 'Shared Spaces', 'PatOS Studio']) assert.ok(r.shown.some((x) => x === n || x.includes(n.replace('PatOS ', ''))), n + ' is in Launchpad');
   assert.deepEqual(errors, []); await page.close();
 });

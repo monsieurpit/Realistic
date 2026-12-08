@@ -11,7 +11,7 @@
   const FR = () => PatOS.lang === 'fr';
   const L = (en, fr) => (FR() ? fr : en);
   PatOS.registerApp({
-    id: 'life', name: 'LIFE', icon: 'pat', width: 920, height: 640, category: 'Utilities', hidden: true, keywords: 'felix life simulation pat intelligence persona timeline',
+    id: 'life', name: 'LIFE', icon: 'pat', width: 920, height: 640, category: 'Utilities', hidden: true, systemOnly: true, keywords: 'felix life simulation pat intelligence persona timeline',
     launch(win) {
       // (its styles come with it, the first time it opens: nothing in PatOS's stylesheets for an app most people never open)
       if (!document.getElementById('lf-style')) document.head.appendChild(h('style', { id: 'lf-style' }, `/* LIFE 5.0: a sidebar of his life, a live portrait of him, and cards that read like a magazine */

@@ -4,6 +4,11 @@
   const { $ } = PatOS;
 
   const PALETTES = {
+    // Daylight (5.0, the starting wallpaper): a bridge over a strait in fog, always dark; "Daylight" follows the time of day
+    daylight:      { name: 'Daylight', daylight: true, variant: 'auto', dark: true },
+    daylightDay:   { name: 'Daylight Blue Hour', daylight: true, variant: 'day', dark: true },
+    daylightDusk:  { name: 'Daylight Dusk', daylight: true, variant: 'dusk', dark: true },
+    daylightNight: { name: 'Daylight Night', daylight: true, variant: 'night', dark: true },
     // Lumen (the PatOS signature): liquid light, folded like satin, painted pixel by pixel. "Lumen" follows the time of day
     lumen:       { name: 'Lumen', lumen: true, variant: 'auto', dark: true },
     lumenDawn:   { name: 'Lumen Dawn', lumen: true, variant: 'dawn', dark: true },
@@ -161,7 +166,148 @@
     v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, L.dark ? 'rgba(0,0,0,.5)' : 'rgba(10,40,90,.18)'); ctx.fillStyle = v; ctx.fillRect(0, 0, w, hgt);
     ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = L.dark ? .22 : .16; ctx.fillStyle = grainPattern(ctx, rng(seed)); ctx.fillRect(0, 0, w, hgt); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
-  const vkey = (p) => (!p ? '' : p.fold ? '|' + foldVariant(p) : p.lumen ? '|' + lumenVariant(p) : '');
+  /* Daylight (5.0, the starting wallpaper): a suspension bridge across a strait, fog low on the water, headlands behind it.
+     Always dark, so it is easy on the eyes. The bridge is a small 3D model (stepped towers, portals, deck, main cables and
+     hangers) seen through a pinhole camera and lit by one light; the hills are height fields lit by the same light; the water
+     mirrors the towers. Its blue hour, dusk and night follow the time of day. Painted once per size; kept (see drawStatic). */
+  const DAYLIGHT = {
+    day:   { sky: ['#0a1428', '#16294a', '#2d4a70', '#5b7393'], sun: [.84, .2, '#d8e6ff', .16], haze: '#3a5274', water: ['#3c5576', '#182a46', '#08111f'],
+             hill: ['#0e1a2c', '#2b4060'], fog: [150, 172, 200], fogA: .55, bridge: '#a33a2a', L: [.3, .65, -.7], amb: .32, dif: .75, cloud: [140, 165, 200] },
+    dusk:  { sky: ['#0b0f24', '#251f45', '#6b3c55', '#c26a4e'], sun: [.86, .565, '#ffc98a', .5], haze: '#7a4a52', water: ['#9a5a4c', '#3a2a44', '#0b0d1e'],
+             hill: ['#120f22', '#46304a'], fog: [214, 160, 150], fogA: .6, bridge: '#a8332a', L: [.9, .2, .1], amb: .22, dif: .95, cloud: [220, 130, 120] },
+    night: { sky: ['#02040b', '#050b1c', '#0d1832', '#1b2748'], sun: [.16, .14, '#dfe7ff', .12], haze: '#141f3a', water: ['#1a2848', '#0a1328', '#03060f'],
+             hill: ['#04070f', '#121a32'], fog: [92, 106, 140], fogA: .5, bridge: '#8a2c24', L: [.2, -.3, -.93], amb: .24, dif: .75, cloud: [60, 75, 110], lamps: true }
+  };
+  function daylightVariant(p) {
+    if (p.variant !== 'auto') return p.variant;
+    const hr = new Date().getHours();
+    return hr >= 8 && hr < 17 ? 'day' : (hr >= 17 && hr < 21) || (hr >= 5 && hr < 8) ? 'dusk' : 'night';
+  }
+  function paintDaylight(ctx, p, w, hgt, seed) {
+    const V = DAYLIGHT[daylightVariant(p)], fbm = noise2(seed), r = rng(seed);
+    const tall = w < hgt, hz = hgt * .58, f = tall ? hgt * .95 : Math.max(w, hgt * 1.6) * .9, cx = tall ? w * .45 + .46 * f : w / 2, camH = 90; // (upright phones: the near tower, tall)
+    const rgb = (c) => (typeof c === 'string' ? hex3(c) : c), css = (c, a) => { c = rgb(c); return `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a == null ? 1 : a})`; };
+    const lerp3 = (a, b, t) => { a = rgb(a); b = rgb(b); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; };
+    const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const S = Math.min(w / 2560, hgt / 1600) || 1; // (sizes in pixels were chosen at 2560 wide)
+
+    // 1. the sky, the sun's glow and a few long, thin clouds
+    const sky = ctx.createLinearGradient(0, 0, 0, hz);
+    V.sky.forEach((c, i) => sky.addColorStop(i / (V.sky.length - 1), c)); ctx.fillStyle = sky; ctx.fillRect(0, 0, w, hz + 2);
+    const [sx, sy, sc, sa] = V.sun, gx = sx * w, gy = sy * hgt;
+    const glow = ctx.createRadialGradient(gx, gy, 0, gx, gy, Math.max(w, hgt) * .55);
+    glow.addColorStop(0, css(sc, sa)); glow.addColorStop(.25, css(sc, sa * .35)); glow.addColorStop(1, css(sc, 0));
+    ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = glow; ctx.fillRect(0, 0, w, hz + 2); ctx.globalCompositeOperation = 'source-over';
+    if (V.lamps) { for (let i = 0; i < 260; i++) { const x = r() * w, y = Math.pow(r(), 1.6) * hz * .8, a = (.25 + r() * .6) * (1 - y / hz); ctx.fillStyle = `rgba(230,236,255,${a.toFixed(2)})`; ctx.fillRect(x, y, S * (r() < .1 ? 2.2 : 1.3), S * (r() < .1 ? 2.2 : 1.3)); } }
+    const lw = Math.max(80, Math.round(w / 6)), lh = Math.max(50, Math.round(hz / 6)), cl = document.createElement('canvas'); cl.width = lw; cl.height = lh;
+    { const g = cl.getContext('2d'), im = g.createImageData(lw, lh), D = im.data, cc = V.cloud;
+      for (let j = 0; j < lh; j++) for (let i = 0; i < lw; i++) { const x = i / lw, y = j / lh; const n = fbm(x * 1.6 + 3, y * 14 + 1.7);
+        const a = sm(.6, .8, n) * sm(.15, .45, y) * (1 - sm(.6, .9, y)) * .22; const o = (j * lw + i) * 4; D[o] = cc[0]; D[o + 1] = cc[1]; D[o + 2] = cc[2]; D[o + 3] = a * 255; }
+      g.putImageData(im, 0, 0); }
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(cl, 0, 0, w, hz);
+
+    // 2. headlands: a long ridge behind the far tower on the right, a low one far away on the left. Their slopes are a height
+    //    field lit by the same light as the bridge, so they read as land, not cut paper.
+    const hillW = Math.max(160, Math.round(w / 3)), hillH = Math.max(60, Math.round(hgt * .3 / 3));
+    const hH = Math.min(hgt, w / 1.25), ridge = (X) => hz - hH * (sm(.5, 1.05, X) * .15 + sm(.62, .8, X) * .02 + (fbm(X * 6 + 11, 2) - .5) * .035 * sm(.48, .7, X) + sm(.0, .45, 1 - X) * .018 * (1 - sm(.4, .55, X)) + (fbm(X * 9, 7) - .5) * .008);
+    const top = hz - hgt * .3;
+    { const hc = document.createElement('canvas'); hc.width = hillW; hc.height = hillH; const g = hc.getContext('2d'), im = g.createImageData(hillW, hillH), D = im.data;
+      const H = (x, y) => fbm(x * 5, y * 4) + fbm(x * 16 + 4, y * 12) * .35; const L = V.L, a0 = rgb(V.hill[0]), a1 = rgb(V.hill[1]), hzc = rgb(V.haze);
+      for (let j = 0; j < hillH; j++) for (let i = 0; i < hillW; i++) {
+        const x = i / hillW, y = j / hillH, e = .004; const dx = (H(x + e, y) - H(x - e, y)) / (2 * e) * .09, dy = (H(x, y + e) - H(x, y - e)) / (2 * e) * .09;
+        const nl = 1 / Math.hypot(dx, dy, 1), d = Math.max(0, (-dx * L[0] + dy * Math.max(.2, L[1]) * -1 + Math.abs(L[2]) + .4) * nl * .55);
+        const c = lerp3(a0, a1, Math.min(1, d)), py = top + y * (hz - top), depth = sm(top, hz, py);
+        const fogd = .12 + .3 * depth; const o = (j * hillW + i) * 4;
+        D[o] = c[0] + (hzc[0] - c[0]) * fogd; D[o + 1] = c[1] + (hzc[1] - c[1]) * fogd; D[o + 2] = c[2] + (hzc[2] - c[2]) * fogd; D[o + 3] = 255; }
+      g.putImageData(im, 0, 0);
+      ctx.save(); ctx.beginPath(); ctx.moveTo(0, hz + 2); for (let x = 0; x <= w; x += Math.max(2, w / 600)) ctx.lineTo(x, ridge(x / w)); ctx.lineTo(w, hz + 2); ctx.closePath(); ctx.clip();
+      ctx.drawImage(hc, 0, top, w, hz - top + 2);
+      // a soft rim where the light grazes the ridge
+      ctx.strokeStyle = css(V.sun[2], .12); ctx.lineWidth = 3 * S; ctx.filter = `blur(${(2 * S).toFixed(1)}px)`; ctx.beginPath();
+      for (let x = 0; x <= w; x += Math.max(2, w / 600)) ctx.lineTo(x, ridge(x / w) + 2 * S); ctx.stroke(); ctx.filter = 'none'; ctx.restore(); }
+
+    // 3. the bridge, as a 3D model
+    const ux = .62 / .9964, uz = .78 / .9964, px = uz, pz = -ux, T0x = -300, T0z = 650, SPAN = 1280;
+    const W3 = (t, lat, y) => [T0x + ux * SPAN * t + px * lat, y, T0z + uz * SPAN * t + pz * lat];
+    const proj = (P, m) => [cx + f * P[0] / P[2], hz - f * ((m ? -P[1] : P[1]) - camH) / P[2]];
+    const Ln = Math.hypot(...V.L), L = V.L.map((v) => v / Ln), base = rgb(V.bridge), haze = rgb(V.haze);
+    const faces = [];
+    const shade = (n, z, tone) => { const d = Math.max(0, n[0] * L[0] + n[1] * L[1] + n[2] * L[2]); const k = (V.amb + V.dif * d) * (tone || 1);
+      const c = base.map((v) => Math.min(255, v * k + (d > .6 ? (d - .6) * 60 * V.dif : 0))); const a = 1 - Math.exp(-z / 5200); return lerp3(c, haze, a * .85); };
+    // a box: t (along the bridge), half-length along it, lateral center, half-width across it, from y0 to y1
+    const box = (t, ha, lat, hb, y0, y1, tone, col) => {
+      const dt = ha / SPAN, C = (sa, sb, y) => W3(t + sa * dt, lat + sb * hb, y);
+      const q = [[C(-1, -1, y0), C(-1, 1, y0), C(-1, 1, y1), C(-1, -1, y1), [-ux, 0, -uz]], [C(1, 1, y0), C(1, -1, y0), C(1, -1, y1), C(1, 1, y1), [ux, 0, uz]],
+        [C(-1, 1, y0), C(1, 1, y0), C(1, 1, y1), C(-1, 1, y1), [px, 0, pz]], [C(1, -1, y0), C(-1, -1, y0), C(-1, -1, y1), C(1, -1, y1), [-px, 0, -pz]],
+        [C(-1, -1, y1), C(-1, 1, y1), C(1, 1, y1), C(1, -1, y1), [0, 1, 0]], [C(-1, -1, y0), C(1, -1, y0), C(1, 1, y0), C(-1, 1, y0), [0, -1, 0]]];
+      q.forEach((fc) => { const n = fc[4], pts = fc.slice(0, 4), m = pts.reduce((s, P) => [s[0] + P[0] / 4, s[1] + P[1] / 4, s[2] + P[2] / 4], [0, 0, 0]);
+        if (n[0] * m[0] + n[1] * (m[1] - camH) + n[2] * m[2] >= 0) return; faces.push({ pts, n, z: Math.hypot(m[0], m[1] - camH, m[2]), tone, col }); });
+    };
+    // towers: two legs that step in as they rise (four stages), joined by portal beams
+    [0, 1].forEach((tt) => {
+      const st = [[0, 66, 9, 6.5], [66, 120, 8, 5.8], [120, 172, 7, 5.2], [172, 206, 6, 4.6], [206, 227, 5.2, 4]];
+      [-15, 15].forEach((lat) => st.forEach(([y0, y1, a, b2]) => { box(tt, a, lat, b2, y0, y1); box(tt, a + .9, lat, b2 + .9, y1 - 1.6, y1, .82); }));
+      [[56, 63, 1], [128, 136, .9], [170, 177, .9], [204, 211, .9], [219, 226, .95]].forEach(([y0, y1, tone]) => box(tt, 4, 0, 10.5, y0, y1, tone));
+    });
+    // the deck (road on top, a truss below), in short pieces so it sorts well against the towers
+    for (let t = -.45; t < 2.8; t += t > 1.6 ? .05 : .018) { const hs = (t > 1.6 ? .025 : .009); box(t + hs, hs * SPAN, 0, 14, 64, 70, 1); box(t + hs, hs * SPAN, 0, 13, 57, 64, .62); }
+    const deckTop = faces.filter((fc) => fc.n[1] === 1 && fc.pts[0][1] === 70); deckTop.forEach((fc) => { fc.col = lerp3('#3a3a40', haze, 1 - Math.exp(-fc.z / 5200)); });
+    const fillFace = (g, fc, m) => { const P = fc.pts.map((Q) => proj(Q, m)); if (fc.pts.some((Q) => Q[2] < 40)) return; g.beginPath(); P.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
+      const c = fc.col || shade(fc.n, fc.z, fc.tone); let fill = css(c);
+      if (!fc.col && fc.n[1] === 0) { const ys = P.map((q) => q[1]), y0 = Math.min(...ys), y1 = Math.max(...ys), hy = fc.pts.map((Q) => Q[1]), lo = Math.min(...hy), hi = Math.max(...hy);
+        if (y1 - y0 > 2) { const gr = g.createLinearGradient(0, y1, 0, y0), k = (yy) => .62 + .5 * Math.pow(yy / 227, 1.3); gr.addColorStop(0, css(c.map((v) => v * k(lo)))); gr.addColorStop(1, css(c.map((v) => Math.min(255, v * k(hi))))); fill = gr; } }
+      g.fillStyle = fill; g.fill(); g.strokeStyle = fill; g.lineWidth = .6; g.stroke(); };
+    faces.sort((a, b) => b.z - a.z);
+    // main cables: two, sagging between the towers and down to the anchorages beyond
+    const cableY = (t) => (t >= 0 && t <= 1 ? 74 + 153 * Math.pow(2 * t - 1, 2) : t < 0 ? 68 + 159 * Math.pow(Math.max(0, (t + .3) / .3), 1.7) : 68 + 159 * Math.pow(Math.max(0, (1.3 - t) / .3), 1.7));
+    const cables = (g, m, lat) => {
+      const col = shade([px * Math.sign(lat), .4, pz * Math.sign(lat)], 1500, .85);
+      for (let t = -.3; t < 1.3; t += .004) { const A = W3(t, lat, cableY(t)), B = W3(t + .004, lat, cableY(t + .004)); if (A[2] < 60) continue;
+        const a = proj(A, m), b = proj(B, m); g.strokeStyle = css(col); g.lineWidth = Math.max(.9 * S, f * 1.1 / A[2]); g.lineCap = 'round'; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
+      g.lineCap = 'butt';
+      for (let t = -.29; t < 1.29; t += .011) { const y = cableY(t); if (y < 72 || (Math.abs(t) < .006) || Math.abs(t - 1) < .006) continue; const A = W3(t, lat, y), B = W3(t, lat, 70); if (A[2] < 60) continue;
+        const a = proj(A, m), b = proj(B, m); g.strokeStyle = css(col, .7); g.lineWidth = Math.max(.5 * S, f * .35 / A[2]); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
+    };
+
+    // 4. the water, with the bridge mirrored in it and a path of light under the sun
+    const wat = ctx.createLinearGradient(0, hz, 0, hgt); V.water.forEach((c, i) => wat.addColorStop(i / (V.water.length - 1), c)); ctx.fillStyle = wat; ctx.fillRect(0, hz, w, hgt - hz);
+    { const rc = document.createElement('canvas'); rc.width = w; rc.height = hgt; const g = rc.getContext('2d');
+      faces.forEach((fc) => fillFace(g, fc, true)); cables(g, true, -14); cables(g, true, 14);
+      ctx.save(); ctx.beginPath(); ctx.rect(0, hz, w, hgt - hz); ctx.clip(); ctx.globalAlpha = .16; ctx.filter = `blur(${(2.5 * S).toFixed(1)}px)`;
+      const band = Math.max(2, Math.round(3 * S)); for (let y = Math.floor(hz); y < hgt; y += band) { const k = (y - hz) / (hgt - hz), off = Math.sin(y * .17 + k * 7) * (.6 + k * 5) * S; ctx.drawImage(rc, 0, y, w, band, off, y, w, band); }
+      ctx.restore(); }
+    { const sxp = V.lamps ? w * .5 : gx, cnt = Math.round(900 * (w / 2560)); ctx.save(); ctx.globalCompositeOperation = 'screen';
+      for (let i = 0; i < cnt; i++) { const k = Math.pow(r(), 1.4), y = hz + 2 + k * (hgt - hz), spread = (40 + k * 520) * S * (V.lamps ? .6 : 1), x = sxp + (r() + r() + r() - 1.5) * spread;
+        const a = (V.lamps ? .08 : .22) * (1 - k * .7) * V.sun[3] * 2.2; ctx.fillStyle = css(V.sun[2], Math.min(.6, a)); ctx.fillRect(x, y, (6 + r() * 26) * S * (.4 + k), Math.max(1, S * (.8 + k * 1.4))); }
+      ctx.restore();
+      ctx.fillStyle = 'rgba(255,255,255,.035)'; for (let i = 0; i < 260 * (w / 2560); i++) { const k = r(), y = hz + 2 + k * k * (hgt - hz); ctx.fillRect(r() * w, y, (20 + r() * 80) * S * (.3 + k), Math.max(1, S)); } }
+
+    // 5. far parts of the bridge, the fog bank, then the near parts and the cables
+    const low = (fc) => fc.pts.every((Q) => Q[1] <= 57) && !fc.col, far = faces.filter(low), near = faces.filter((fc) => !low(fc));
+    far.forEach((fc) => fillFace(ctx, fc));
+    const fogLayer = (y0, y1, amt, sx0) => { const fw = Math.max(120, Math.round(w / 5)), fh = Math.max(24, Math.round((y1 - y0) / 5)), fc = document.createElement('canvas'); fc.width = fw; fc.height = fh;
+      const g = fc.getContext('2d'), im = g.createImageData(fw, fh), D = im.data, col = V.fog, lit = rgb(V.sun[2]);
+      for (let j = 0; j < fh; j++) for (let i = 0; i < fw; i++) { const x = i / fw, y = j / fh, n = fbm(x * 2.4 + sx0, y * 1.4 + sx0 * .3);
+        const a = sm(.3, .62, n + y * .15) * sm(0, .45, y) * (1 - sm(.7, 1, y)) * amt * (.35 + .65 * sm(.15, .8, x)); const hl = (1 - y) * .35;
+        const o = (j * fw + i) * 4; D[o] = col[0] + (lit[0] - col[0]) * hl; D[o + 1] = col[1] + (lit[1] - col[1]) * hl; D[o + 2] = col[2] + (lit[2] - col[2]) * hl; D[o + 3] = a * 255; }
+      g.putImageData(im, 0, 0); ctx.save(); ctx.filter = `blur(${(3 * S).toFixed(1)}px)`; ctx.drawImage(fc, 0, y0, w, y1 - y0); ctx.restore(); };
+    fogLayer(hz - hgt * .02, hz + hgt * .09, V.fogA * 1.6, 2);
+    near.forEach((fc) => fillFace(ctx, fc));
+    cables(ctx, false, -14); cables(ctx, false, 14);
+
+    // night: lamps along the road and the red lights on top of the towers
+    if (V.lamps) { ctx.save(); ctx.globalCompositeOperation = 'screen';
+      const dot = (P, rad, c, a) => { if (P[2] < 60) return; const [x, y] = proj(P), rr = Math.max(.9 * S, f * rad / P[2]); const g = ctx.createRadialGradient(x, y, 0, x, y, rr * 4); g.addColorStop(0, css(c, a)); g.addColorStop(.25, css(c, a * .45)); g.addColorStop(1, css(c, 0)); ctx.fillStyle = g; ctx.fillRect(x - rr * 4, y - rr * 4, rr * 8, rr * 8); };
+      for (let t = -.4; t < 1.7; t += .022) [-13, 13].forEach((lat) => dot(W3(t, lat, 75), .55, '#ffcf8a', .75));
+      [0, 1].forEach((tt) => [-15, 15].forEach((lat) => dot(W3(tt, lat, 229), .9, '#ff4a3a', .9)));
+      ctx.restore(); }
+
+    // 6. a gentle vignette and grain, like the other PatOS wallpapers
+    const v = ctx.createRadialGradient(w * .5, hgt * .45, Math.min(w, hgt) * .3, w / 2, hgt / 2, Math.max(w, hgt) * .8);
+    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.5)'); ctx.fillStyle = v; ctx.fillRect(0, 0, w, hgt);
+    ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = .18; ctx.fillStyle = grainPattern(ctx, r); ctx.fillRect(0, 0, w, hgt); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  }
+  const vkey = (p) => (!p ? '' : p.fold ? '|' + foldVariant(p) : p.lumen ? '|' + lumenVariant(p) : p.daylight ? '|' + daylightVariant(p) : '');
   function foldVariant(p) { return p.variant === 'auto' ? (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark') : p.variant; }
   function paintFolds(ctx, p, w, hgt, r) {
     const f = FOLDS[foldVariant(p)];
@@ -197,6 +343,7 @@
   }
   function paint(canvas, id, w, hgt) {
     const p = PALETTES[id] || PALETTES.sonora;
+    if (p.daylight) { canvas.width = w; canvas.height = hgt; paintDaylight(canvas.getContext('2d'), p, w, hgt, hash('daylight')); return; }
     if (p.lumen) { canvas.width = w; canvas.height = hgt; paintLumen(canvas.getContext('2d'), p, w, hgt, hash('lumen' + (p.seed || ''))); return; }
     if (p.fold) { canvas.width = w; canvas.height = hgt; paintFolds(canvas.getContext('2d'), p, w, hgt, rng(hash(id))); return; }
     if (p.silk) { canvas.width = w; canvas.height = hgt; paintSilk(canvas.getContext('2d'), p, w, hgt, rng(hash(id))); return; }
@@ -480,7 +627,7 @@
      A device shows the picture instead of painting it (Silk took up to 1.8 s on a school Chromebook). Phones held upright,
      the single-file build and a missing picture still paint, exactly as before. Bump WPV when a painter changes. */
   const WPV = '1';
-  const preKey = (id) => { const p = PALETTES[id]; if (!p) return null; if (p.lumen) return 'lumen-' + lumenVariant(p); if (p.fold) return 'fold-' + foldVariant(p); if (p.silk) return id; return null; };
+  const preKey = (id) => { const p = PALETTES[id]; if (!p) return null; if (p.lumen) return 'lumen-' + lumenVariant(p); if (p.daylight) return 'daylight-' + daylightVariant(p); if (p.fold) return 'fold-' + foldVariant(p); if (p.silk) return id; return null; };
   const preURL = (key, small) => 'assets/wallpapers/' + (small ? 'thumbs/' : '') + key + '.webp?v=' + WPV;
   const prePossible = () => !PatOS.singleFile && /^https?:$/.test(location.protocol);
   const preFits = () => prePossible() && innerWidth / Math.max(1, innerHeight) >= 1.2;
@@ -497,7 +644,7 @@
       };
       img.src = PatOS.settings.customWallpaper; return;
     }
-    const src = LIVE[id] ? LIVE[id].fallback : id, full = PALETTES[src] && (PALETTES[src].silk || PALETTES[src].fold || PALETTES[src].lumen) ? Math.min(1, 2560 / innerWidth) / scale : 1;
+    const src = LIVE[id] ? LIVE[id].fallback : id, full = PALETTES[src] && (PALETTES[src].silk || PALETTES[src].fold || PALETTES[src].lumen || PALETTES[src].daylight) ? Math.min(1, 2560 / innerWidth) / scale : 1;
     const w = Math.max(320, Math.round(innerWidth * scale * full)), hh = Math.max(200, Math.round(innerHeight * scale * full));
     // the painting is the same every time for a given size, so the last one is kept and shown again
     const key = src + vkey(PALETTES[src]) + '|' + w + 'x' + hh, saved = PatOS.store.get('wpCache', null);
@@ -522,7 +669,7 @@
 
   function apply() {
     let id = PatOS.settings.wallpaper;
-    if (!PALETTES[id] && !LIVE[id] && id !== 'custom') id = 'sonora';
+    if (!PALETTES[id] && !LIVE[id] && id !== 'custom') id = 'daylight';
     drawStatic(id);
     if (LIVE[id] && PatOS.settings.live3d && !PatOS.safeBoot) { // (Safe Boot: no 3D, js/firmware.js)
       if (window.THREE) { if (!start3D(id)) stop3D(); }
@@ -556,13 +703,14 @@
     .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   // Lumen follows the time of day: dawn, day, dusk and night (checked every few minutes; repainted only when it changes)
-  let lumenNow = lumenVariant({ variant: 'auto' });
-  setInterval(() => { const v = lumenVariant({ variant: 'auto' }); if (v === lumenNow) return; lumenNow = v; const p = PALETTES[PatOS.settings.wallpaper]; if (p && p.lumen && p.variant === 'auto' && document.getElementById('wallpaper')) apply(); }, 5 * 60 * 1000);
+  let lumenNow = lumenVariant({ variant: 'auto' }) + daylightVariant({ variant: 'auto' });
+  setInterval(() => { const v = lumenVariant({ variant: 'auto' }) + daylightVariant({ variant: 'auto' }); if (v === lumenNow) return; lumenNow = v; const p = PALETTES[PatOS.settings.wallpaper]; if (p && (p.lumen || p.daylight) && p.variant === 'auto' && document.getElementById('wallpaper')) apply(); }, 5 * 60 * 1000);
   PatOS.wallpaper = {
     palettes: PALETTES, live: LIVE, apply, thumb, thumbLarge,
     _paint: paint, _preKey: preKey, // (for scripts/render-wallpapers.js)
     isDark(id) { id = id || PatOS.settings.wallpaper; return LIVE[id] ? true : PALETTES[id] ? (PALETTES[id].lumen ? LUMEN[lumenVariant(PALETTES[id])].dark : PALETTES[id].dark) : true; },
     lumenVariant: () => lumenVariant({ variant: 'auto' }),
+    daylightVariant: () => daylightVariant({ variant: 'auto' }),
     pause(on) { if (three) three.paused = on; },
     hold, held: () => performance.now() < holdUntil,
     stop: stop3D

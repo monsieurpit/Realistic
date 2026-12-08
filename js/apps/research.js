@@ -10,7 +10,7 @@
   const FR = () => PatOS.lang === 'fr';
   const L = (en, fr) => (FR() ? fr : en);
   PatOS.registerApp({
-    id: 'research', name: 'Félix Research', icon: 'pat', width: 980, height: 680, category: 'Utilities', hidden: true, keywords: 'felix research cognition consciousness workspace experiments pat intelligence',
+    id: 'research', name: 'Félix Research', icon: 'pat', launchpad: false, width: 980, height: 680, category: 'Utilities', hidden: true, keywords: 'felix research cognition consciousness workspace experiments pat intelligence',
     launch(win) {
       if (!document.getElementById('rs-style')) document.head.appendChild(h('style', { id: 'rs-style' }, `.rs { display: flex; flex-direction: column; height: 100%; color: var(--text); }
 .rs-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px 8px; border-bottom: 1px solid rgba(127,127,127,.2); flex-wrap: wrap; }

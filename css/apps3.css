@@ -36,9 +36,6 @@
 .su-flag { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; font-weight: 800; background: linear-gradient(135deg, #7d5cff, #ff4fa0); color: #fff; }
 .su-in { width: min(300px, 100%); height: 44px; font-size: 18px !important; text-align: center; margin-top: 16px; }
 .su-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 14px; }
-.su-wps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; }
-.su-wp { display: flex; flex-direction: column; gap: 5px; font-size: 12px; } .su-wp img { width: 100%; aspect-ratio: 16/10; object-fit: cover; border-radius: 12px; box-shadow: 0 0 0 1px rgba(255,255,255,.2); transition: transform .2s var(--spring); }
-.su-wp:hover img { transform: scale(1.04); } .su-wp.on img { box-shadow: 0 0 0 3px var(--accent); }
 .su-check { width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; font-size: 40px; color: #fff; background: linear-gradient(135deg, #34c759, #0a84ff); margin-top: 20px; animation: msgPop .6s var(--spring); }
 .su-tips { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; text-align: left; } .su-tips div { display: flex; gap: 12px; align-items: center; font-size: 14.5px; } .su-tips span { font-size: 20px; }
 

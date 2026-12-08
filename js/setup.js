@@ -1,18 +1,20 @@
 /* Setup: runs the first time PatOS starts.
    welcome → language → account (required: sign in or create one)
-     - sign in: the account's files, app data and General settings come down (name, language...) → look → wallpaper → done
-       (4.1: the look, wallpaper, Dock and desktop belong to each device, like a new phone, so they are chosen here)
-     - create: name → look → wallpaper → done
+     - sign in: the account's files, app data and General settings come down (name, language...) → look → done
+       (4.1: the look, Dock and desktop belong to each device, like a new phone, so they are chosen here; 5.0: the wallpaper starts
+       on Daylight and is changed only in Settings › Wallpaper)
+     - create: name → look → done
    Where accounts can't work (the single-file PatOS, a page opened from a file), the account step is skipped. */
 (function () {
   'use strict';
   const { h, $ } = PatOS;
-  const NEW = ['hello', 'lang', 'account', 'name', 'look', 'wallpaper', 'done']; // (the dots: someone who signs in skips name to wallpaper)
+  const NEW = ['hello', 'lang', 'account', 'name', 'look', 'done']; // (the dots: someone who signs in skips name)
   let step = 'hello', el = null, helloTimer = 0, welcomeStop = null;
   const A = () => PatOS.account;
   const accountsWork = () => !!(A() && A().available());
 
   function show(start) {
+    if (start === 'wallpaper') start = 'done'; // (a setup left on the old wallpaper step)
     step = NEW.includes(start) || start === 'restore' ? start : 'hello';
     if (step === 'account' && A() && A().signedIn()) step = 'name'; // (back after a reload, already signed in)
     if (step === 'restore' && !(A() && A().signedIn())) step = 'account';
@@ -66,17 +68,7 @@
       const modes = h('div', { class: 'su-opts' });
       [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']].forEach(([k, l]) => { const b = h('button', { class: 'su-opt' + (PatOS.settings.theme === k ? ' on' : '') }, h('div', { class: 'st-mode-pv ' + k }), T(l)); b.onclick = () => { PatOS.setSetting('theme', k); render(); }; modes.appendChild(b); });
       const glass = h('button', { class: 'switch' + (PatOS.settings.liquidGlass ? ' on' : ''), role: 'switch', 'aria-checked': String(!!PatOS.settings.liquidGlass), 'aria-label': 'Liquid Glass' }); glass.onclick = () => { PatOS.setSetting('liquidGlass', !PatOS.settings.liquidGlass); render(); };
-      c.append(h('h1', {}, T('Choose your look')), modes, h('label', { class: 'su-row' }, glass, h('span', {}, T('Liquid Glass'))), next(null, () => go('wallpaper')), dots);
-
-    } else if (step === 'wallpaper') {
-      const grid = h('div', { class: 'su-wps' });
-      ['lumen', 'fold', 'nebula', 'waves', 'silk', 'aurora'].forEach((id) => {
-        const src = PatOS.wallpaper.live[id] || PatOS.wallpaper.palettes[id];
-        const b = h('button', { class: 'su-wp' + (PatOS.settings.wallpaper === id ? ' on' : '') }, h('img', { src: PatOS.wallpaper.thumb(id), alt: '' }), h('span', {}, T(src.name)));
-        b.onclick = () => { PatOS.setSetting('wallpaper', id); if (src.live) PatOS.setSetting('live3d', true); render(); };
-        grid.appendChild(b);
-      });
-      c.append(h('h1', {}, T('Pick a wallpaper')), grid, next(null, () => go('done')), dots);
+      c.append(h('h1', {}, T('Choose your look')), modes, h('label', { class: 'su-row' }, glass, h('span', {}, T('Liquid Glass'))), next(null, () => go('done')), dots);
 
     } else {
       const back = PatOS.store.get('setupBack', false);
@@ -162,7 +154,7 @@
     try { await Promise.race([PatOS.sync.now(), new Promise((r) => setTimeout(r, 25000))]); } catch (e) { /* offline or slow: it goes on later */ }
     PatOS.store.set('setupBack', true);
     if (PatOS.settings.language !== lang0) { if (PatOS.setLanguage) PatOS.setLanguage(PatOS.settings.language); else return reloadAt('look'); } // (the account's language: at once, without restarting)
-    go('look'); // (the look and the wallpaper belong to each device: they are chosen here, then done)
+    go('look'); // (the look belongs to each device: it's chosen here, then done)
   }
 
   PatOS.setup = {
@@ -172,7 +164,7 @@
       // with a sync code, has been set up already: mark it done instead of asking to set it up again.
       if (!PatOS.store.get('setupStep', null) && (PatOS.store.get('accountInfo', null) || PatOS.store.get('syncKey', null))) { PatOS.store.set('setupDone', true); return false; }
       const s = PatOS.store.get('setupStep', 'hello');
-      show(typeof s === 'number' ? ['hello', 'lang', 'name', 'look', 'wallpaper', 'done'][s] || 'hello' : s); return true; // (a number: a setup started before 3.2)
+      show(typeof s === 'number' ? ['hello', 'lang', 'name', 'look', 'done', 'done'][s] || 'hello' : s); return true; // (a number: a setup started before 3.2)
     },
     show
   };

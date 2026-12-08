@@ -1,5 +1,5 @@
 /* (5.0) The welcome tour (js/tour.js): once after updating, and once for a new account (with their name); every step's
-   button opens the real thing and folds the tour into a bar you come back from; the wallpaper changes right there; the
+   button opens the real thing and folds the tour into a bar you come back from; the wallpaper is shown (changed only in Settings); the
    last step opens Tips; it never comes back by itself; Escape ends it; French. SHOTS=dir saves a picture of each step. */
 'use strict';
 const test = require('node:test');
@@ -26,11 +26,10 @@ test('After updating: the tour, each button opens its app, Continue Tour, wallpa
   await page.click('.tr-mini .btn.primary'); await page.waitForSelector('#tour50 .tr-card');
   assert.match(await page.textContent('#tour50 h2'), /Play, and beat your friends/); assert.match(await page.textContent('#tour50'), /Orb Runner[\s\S]*Slither[\s\S]*Leaderboards/); await shot(page, '3');
   await page.keyboard.press('ArrowRight'); assert.match(await page.textContent('#tour50 h2'), /Make it yours/);
-  // the wallpaper changes right away
-  const before = await ev(() => PatOS.settings.wallpaper);
-  const other = await page.$$eval('#tour50 .tr-wp', (l) => l.findIndex((x) => x.getAttribute('aria-pressed') !== 'true'));
-  await page.click('#tour50 .tr-wp >> nth=' + other); assert.notEqual(await ev(() => PatOS.settings.wallpaper), before, 'picked');
-  assert.equal(await page.$$eval('#tour50 .tr-wp[aria-pressed="true"]', (l) => l.length), 1); await shot(page, '4');
+  // the wallpaper is only changed in Settings: here, a picture of it and a button to Settings
+  assert.equal((await page.$$('#tour50 .tr-wp')).length, 0, 'nothing to pick in the tour');
+  assert.ok(await page.$('#tour50 img.tr-wpv'), 'a picture of the wallpaper');
+  assert.ok(await page.$('#tour50 .tr-go .btn:text("Wallpaper Settings")')); await shot(page, '4');
   await page.click('#tour50 .tr-foot .btn.primary'); assert.match(await page.textContent('#tour50 h2'), /Ask Pat anything/); await shot(page, '5');
   await page.click('#tour50 .btn:text("Back")'); assert.match(await page.textContent('#tour50 h2'), /Make it yours/, 'Back');
   await page.keyboard.press('ArrowRight'); await page.click('#tour50 .tr-foot .btn.primary');

@@ -20,10 +20,7 @@
 .tr-hero { display: flex; align-items: center; justify-content: center; gap: 14px; height: 148px; background: var(--card); border-bottom: .5px solid var(--border); }
 .tr-app { width: 64px; height: 64px; display: block; } .tr-app > * { width: 100% !important; height: 100% !important; }
 .tr-hero.many .tr-app { width: 52px; height: 52px; }
-.tr-hero.wps { gap: 10px; padding: 0 20px; }
-.tr-wp { flex: 1; max-width: 104px; padding: 0; border: 0; background: none; color: var(--text2); font: inherit; font-size: 12px; cursor: pointer; display: grid; gap: 6px; justify-items: center; }
-.tr-wp img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: var(--r-sm); box-shadow: inset 0 0 0 .5px var(--border2); outline: 2px solid transparent; outline-offset: 2px; transition: outline-color var(--dur-fast); }
-.tr-wp.on img { outline-color: var(--accent); } .tr-wp.on { color: var(--text); }
+.tr-wpv { height: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: var(--r-sm); box-shadow: inset 0 0 0 .5px var(--border2); }
 .tr-body { padding: 22px 26px 8px; }
 .tr-k { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--accent); }
 .tr-body h2 { margin: 0 0 8px; font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
@@ -52,7 +49,6 @@ html.mobile .tr-mini { bottom: 96px; }
   function steps() {
     const name = (PatOS.settings.userName || '').trim();
     const fresh = !!PatOS.store.get('tourFresh', false); // (set by the setup assistant: a new account; otherwise someone updating)
-    const WP = ['lumen', 'aurora', 'waves', 'nebula'].filter((id) => PatOS.wallpaper && (PatOS.wallpaper.live[id] || PatOS.wallpaper.palettes[id]));
     return [
       { k: fresh ? 'PatOS' : 'PatOS 5.0', t: fresh ? (name ? L('Welcome, ', 'Bienvenue, ') + name : L('Welcome to PatOS', 'Bienvenue dans PatOS')) : L('Welcome to PatOS 5.0', 'Bienvenue dans PatOS 5.0'),
         p: L('Here’s a quick look at what you’ll use most. It takes about a minute.', 'Voici un petit tour de ce que tu vas utiliser le plus. Ça prend environ une minute.'),
@@ -71,13 +67,10 @@ html.mobile .tr-mini { bottom: 96px; }
         hero: () => h('div', { class: 'tr-hero' }, icon('orbrunner'), icon('slither'), icon('games')),
         go: [L('Play Orb Runner', 'Jouer à Orb Runner'), () => PatOS.launch('orbrunner')], go2: [L('All Games', 'Tous les jeux'), () => PatOS.launch('games')] },
       { k: L('Wallpaper', 'Fond d’écran'), t: L('Make it yours', 'Fais-le à ton goût'),
-        p: L('Pick one now; it changes right away. Settings has many more, live 3D ones, and your own pictures.', 'Choisis-en un maintenant; il change tout de suite. Réglages en a plein d’autres, en 3D animée, et tes propres photos.'),
-        hero: () => { const row = h('div', { class: 'tr-hero wps', role: 'group', 'aria-label': L('Wallpapers', 'Fonds d’écran') });
-          const paint = () => row.replaceChildren(...WP.map((id) => { const src = PatOS.wallpaper.live[id] || PatOS.wallpaper.palettes[id]; const on = PatOS.settings.wallpaper === id;
-            return h('button', { class: 'tr-wp' + (on ? ' on' : ''), 'aria-pressed': String(on), onclick: () => { PatOS.setSetting('wallpaper', id); if (src.live) PatOS.setSetting('live3d', true); paint(); } }, h('img', { src: PatOS.wallpaper.thumb(id), alt: '' }), PatOS.t(src.name)); }));
-          paint(); return row; },
+        p: L('You start on Daylight, a bridge in the fog that changes with the time of day. Settings has many more, live 3D ones, and your own pictures.', 'Tu commences avec Daylight, un pont dans la brume qui change selon l’heure. Réglages en a plein d’autres, en 3D animée, et tes propres photos.'),
+        hero: () => h('div', { class: 'tr-hero' }, h('img', { class: 'tr-wpv', alt: '', src: PatOS.settings.wallpaper === 'custom' && PatOS.settings.customWallpaper ? PatOS.settings.customWallpaper : PatOS.wallpaper.thumb(PatOS.settings.wallpaper) })),
         pts: [['palette', L('Light, dark and your color', 'Clair, sombre et ta couleur'), L('In Settings › Appearance.', 'Dans Réglages › Apparence.')]],
-        go: [L('More Wallpapers', 'Plus de fonds d’écran'), () => PatOS.launch('settings', { pane: 'wallpaper' })] },
+        go: [L('Wallpaper Settings', 'Réglages du fond d’écran'), () => PatOS.launch('settings', { pane: 'wallpaper' })] },
       { k: 'Pat', t: L('Ask Pat anything', 'Demande n’importe quoi à Pat'),
         p: L('Pat answers questions, helps you write and study, and does things in PatOS for you: “timer 10 minutes”, “open Notes”, “explain photosynthesis”.', 'Pat répond à tes questions, t’aide à écrire et à étudier, et fait des choses dans PatOS pour toi : « minuteur 10 minutes », « ouvre Notes », « explique la photosynthèse ».'),
         pts: [['note', L('Notes', 'Notes'), L('Write, make checklists and keep them on all your devices.', 'Écris, fais des listes et garde-les sur tous tes appareils.')],

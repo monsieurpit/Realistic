@@ -1,7 +1,7 @@
 [
   {
     "version": "5.0.0",
-    "beta": 108,
+    "beta": 109,
     "date": "2026-12-08",
     "title": {
       "en": "PatOS 5.0: Daylight",
@@ -44,7 +44,10 @@
         "Less reading everywhere: explanations nobody needed are gone from Settings, Messages, PatCode, Activity Monitor, Shared Spaces, Timeline and other apps, and the rest are shorter.",
         "Pat Intelligence has no daily limit any more, and a whole class can use it at once: the only limit is 12 messages a minute per account. A message over it waits and goes by itself (Pat shows Sending in…), and when many people ask at once, each message waits its turn and shows its place in line instead of failing. A tool round or a Code with Pat step doesn’t count as a new message.",
         "A welcome tour when you create your account or update to 5.0: Messages, games, wallpapers you can pick right there, and Pat, then where to find everything in Tips. You can start it again from Tips.",
-        "A new starting Dock, with Settings next to Patoogle. If you never changed your Dock, it moves to the new one; a Dock you arranged stays as it is."
+        "A new starting Dock, with Settings next to Patoogle. If you never changed your Dock, it moves to the new one; a Dock you arranged stays as it is.",
+        "Daylight, the new starting wallpaper: a bridge across a strait at blue hour, dusk or night (it follows the time of day), drawn in 3D with fog on the water and the towers mirrored in it. It stays dark, so it’s easy on the eyes.",
+        "Setting up a new account no longer asks for a wallpaper: you start on Daylight and change it in Settings › Wallpaper.",
+        "Launchpad shows every app by itself, Circuit included. Apps hidden before come back once."
       ],
       "fr": [
         "Le Liquid Glass est plus clair et ressemble plus à du vrai verre : il ne teinte plus et n’éclaircit plus ce qu’il y a derrière (un fond d’écran mauve reste mauve, pas magenta), la face de chaque panneau grossit très légèrement comme un morceau de verre épais, son bord arrondi courbe l’image et sépare un peu plus ses couleurs, seul ce bord est givré, et le verre projette une ombre plus pâle qu’un objet opaque, avec un mince trait de lumière qu’il concentre.",
@@ -82,10 +85,13 @@
         "Moins de lecture partout : les explications dont personne n’avait besoin sont parties des Réglages, de Messages, de PatCode, du Moniteur d’activité, des Espaces partagés, du Fil du temps et d’autres apps, et les autres sont plus courtes.",
         "Pat Intelligence n’a plus de limite par jour, et toute une classe peut s’en servir en même temps : la seule limite est de 12 messages par minute par compte. Un message de trop attend et part tout seul (Pat affiche Envoi dans…), et quand plusieurs personnes demandent en même temps, chaque message attend son tour et montre sa place dans la file au lieu d’échouer. Une étape d’outil ou de Code avec Pat ne compte pas comme un nouveau message.",
         "Une visite de bienvenue quand tu crées ton compte ou que tu passes à 5.0 : Messages, les jeux, des fonds d’écran à choisir sur place et Pat, puis où tout trouver dans Astuces. Tu peux la refaire depuis Astuces.",
-        "Un nouveau Dock de départ, avec Réglages à côté de Patoogle. Si tu n’as jamais changé ton Dock, il passe au nouveau ; un Dock que tu as arrangé reste comme il est."
+        "Un nouveau Dock de départ, avec Réglages à côté de Patoogle. Si tu n’as jamais changé ton Dock, il passe au nouveau ; un Dock que tu as arrangé reste comme il est.",
+        "Daylight, le nouveau fond d’écran de départ : un pont au-dessus d’un détroit à l’heure bleue, au crépuscule ou la nuit (il suit l’heure), dessiné en 3D avec de la brume sur l’eau et les tours qui s’y reflètent. Il reste sombre, donc doux pour les yeux.",
+        "Créer un compte ne demande plus de fond d’écran : tu commences avec Daylight et tu le changes dans Réglages › Fond d’écran.",
+        "Le Launchpad montre toutes les apps tout seul, Circuit compris. Les apps cachées avant reviennent une fois."
       ]
     },
-    "shown": 32
+    "shown": 33
   },
   {
     "version": "4.6.0",

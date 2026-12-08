@@ -855,6 +855,23 @@
   PatOS.on('chat', (s) => { if (s && PatOS.dock) PatOS.dock.badge('messages', s.signedIn ? s.unread : 0); });
   PatOS.on('lang', () => { try { renderDock(); renderDesktop(); if (PatOS.widgets && PatOS.widgets.render) PatOS.widgets.render(); } catch (e) {} });
   let lpDirty = 0; ['settings', 'apps', 'lang', 'theme'].forEach((ev) => PatOS.on(ev, () => { lpDirty++; }));
+  /* (5.0) Launchpad shows every app by itself, with nothing to add by hand. Left out: apps that say launchpad: false (Félix
+     Research, the window web apps open in), old names merged into another app (mergedInto), web apps not added from Get Apps
+     (x-…, hidden until added), apps for the PatOS account only (systemOnly) for anyone else, and what you hid yourself. */
+  // (5.0, once) every built-in app comes back to Launchpad: apps hidden before (from the App Store or Settings › Apps) show
+  // again; web apps from Get Apps keep their choice
+  if (!PatOS.store.get('launchpad50', false)) {
+    PatOS.store.set('launchpad50', true);
+    const l = PatOS.settings.hiddenApps || [], keep = l.filter((id) => /^(x-|pa:)/.test(id));
+    if (keep.length !== l.length) PatOS.setSetting('hiddenApps', keep);
+  }
+  PatOS.inLaunchpad = (id) => {
+    const a = PatOS.apps[id];
+    if (!a || id === 'launchpad' || a.launchpad === false || a.mergedInto || (PatOS.settings.hiddenApps || []).includes(id)) return false;
+    if (/^x-/.test(id)) return !a.hidden;
+    if (a.systemOnly) return !!(PatOS.account && PatOS.account.isSystem());
+    return true;
+  };
   PatOS.launchpad = {
     show() {
       const lp = $('#launchpad'); const input = $('.lp-search', lp);
@@ -869,10 +886,10 @@
       q = q.trim().toLowerCase();
       // (the full grid is kept between openings and only made again when what it shows changed: building its ~70 icons each
       //  time was most of what opening Launchpad cost on a slow computer)
-      const sig = !q && [PatOS.appOrder.length, (PatOS.settings.hiddenApps || []).join(), PatOS.lang, lpDirty].join('|');
+      const sig = !q && [PatOS.appOrder.length, (PatOS.settings.hiddenApps || []).join(), PatOS.lang, lpDirty, !!(PatOS.account && PatOS.account.isSystem())].join('|');
       if (sig && grid.dataset.sig === sig && grid.children.length) return;
       grid.innerHTML = ''; grid.dataset.sig = sig || '';
-      const ids = PatOS.appOrder.filter((id) => !PatOS.apps[id].hidden && id !== 'launchpad' && !(PatOS.settings.hiddenApps || []).includes(id));
+      const ids = PatOS.appOrder.filter((id) => PatOS.inLaunchpad(id));
       let n = 0;
       CATS.forEach((cat) => {
         const list = ids.filter((id) => (CATS.includes(PatOS.apps[id].category) ? PatOS.apps[id].category : 'Apps') === cat && (!q || PatOS.apps[id].name.toLowerCase().includes(q) || PatOS.t(PatOS.apps[id].name).toLowerCase().includes(q) || (PatOS.apps[id].keywords || '').includes(q)));
@@ -881,7 +898,7 @@
         const sec = h('div', { class: 'lp-sec' });
         list.forEach((id) => {
           const a = PatOS.apps[id];
-          const it = h('button', { class: 'lp-item', style: { animationDelay: Math.min(n++ * 14, 500) + 'ms' } }, h('div', { class: 'lp-icon', html: PatOS.iconHTML(a.icon || id) }), h('span', {}, a.name));
+          const it = h('button', { class: 'lp-item', 'data-app': id, style: { animationDelay: Math.min(n++ * 14, 500) + 'ms' } }, h('div', { class: 'lp-icon', html: PatOS.iconHTML(a.icon || id) }), h('span', {}, a.name));
           it.addEventListener('click', () => { PatOS.setLaunchRect(it.querySelector('.lp-icon')); this.hide(); setTimeout(() => PatOS.launch(id), 60); });
           sec.appendChild(it);
         });

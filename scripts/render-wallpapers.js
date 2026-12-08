@@ -1,8 +1,8 @@
 /* Paints PatOS's heavy wallpapers once, on this Mac, so devices show a picture instead of painting it (4.4):
    assets/wallpapers/<look>.webp (2560×1600) and assets/wallpapers/thumbs/<look>.webp (384×240).
-   The looks: Lumen's four times of day, Fold's light, dark and dusk, and the five Silks. It uses PatOS's own painter
+   The looks: Daylight's three times of day, Lumen's four times of day, Fold's light, dark and dusk, and the five Silks. It uses PatOS's own painter
    (js/wallpaper.js, PatOS.wallpaper._paint) in a headless browser, so the pictures are exactly what a device would paint.
-   Run it after changing a painter, then bump WPV in js/wallpaper.js:   node scripts/render-wallpapers.js */
+   Run it after changing a painter, then bump WPV in js/wallpaper.js:   node scripts/render-wallpapers.js [look,look…] */
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -11,6 +11,7 @@ const { startServer, browser, boot } = require('../test/helpers.js');
 const OUT = path.join(__dirname, '..', 'assets', 'wallpapers');
 // look → [palette id, theme to paint it under (Fold follows light and dark mode)]
 const LOOKS = {
+  'daylight-day': ['daylightDay'], 'daylight-dusk': ['daylightDusk'], 'daylight-night': ['daylightNight'],
   'lumen-dawn': ['lumenDawn'], 'lumen-day': ['lumenDay'], 'lumen-dusk': ['lumenDusk'], 'lumen-night': ['lumenNight'],
   'fold-dark': ['fold', 'dark'], 'fold-light': ['fold', 'light'], 'fold-dusk': ['dusk'],
   silk: ['silk'], obsidian: ['obsidian'], embersilk: ['embersilk'], glacier: ['glacier'], dune: ['dune']
@@ -22,7 +23,9 @@ const LOOKS = {
   try {
     await boot(page, srv.base, { fresh: true });
     let total = 0;
+    const only = process.argv[2] ? process.argv[2].split(',') : null;
     for (const [look, [id, theme]] of Object.entries(LOOKS)) {
+      if (only && !only.includes(look)) continue;
       const out = await page.evaluate(({ id, theme, look }) => {
         const root = document.documentElement; const before = root.dataset.theme;
         if (theme) root.dataset.theme = theme;

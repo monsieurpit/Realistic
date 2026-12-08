@@ -167,7 +167,7 @@
 
   /* window used on computers for sites that can show inside PatOS (or when a popup was blocked) */
   PatOS.registerApp({
-    id: 'extweb', name: 'Web App', icon: 'browser', hidden: true, single: false, width: 1100, height: 720, category: 'Apps',
+    id: 'extweb', name: 'Web App', icon: 'browser', hidden: true, launchpad: false, single: false, width: 1100, height: 720, category: 'Apps',
     launch(win, args) {
       const c = byId[args && args.app]; if (!c) return win.close();
       win.setTitle(c.name);

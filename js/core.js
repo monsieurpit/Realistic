@@ -240,7 +240,7 @@
     password: '',
     theme: 'dark',           // dark | light | auto
     accent: '#0a84ff',
-    wallpaper: 'lumen',      // see wallpaper.js (a new install starts on Lumen, which follows the time of day; people keep the one they chose)
+    wallpaper: 'daylight',   // see wallpaper.js (5.0: a new install starts on Daylight, which follows the time of day; people keep the one they chose)
     customWallpaper: null,
     live3d: true,
     dockSize: 54,

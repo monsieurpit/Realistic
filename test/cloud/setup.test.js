@@ -23,7 +23,7 @@ async function freshSetup(page, at) {
   await page.waitForSelector('#setup .su-card', { timeout: 20000 }); // (no lock screen before setup)
 }
 
-test('signing in during setup brings the account’s language and name, then asks this device’s look and wallpaper', { skip: emu.skip }, async () => {
+test('signing in during setup brings the account’s language and name, then asks this device’s look (the wallpaper is only in Settings)', { skip: emu.skip }, async () => {
   const user = 'setup' + tag, pass = 'correct horse battery';
   const A = await device();
   await A.page.evaluate(async ([u, p]) => { await PatOS.account.signUp(u, p); PatOS.setSetting('userName', 'Camille'); PatOS.setSetting('theme', 'light'); PatOS.setSetting('language', 'fr'); await PatOS.sync.now(); await PatOS.sync.now(); }, [user, pass]);
@@ -38,15 +38,15 @@ test('signing in during setup brings the account’s language and name, then ask
   // the account's language is French (Settings › General follows the account); the look belongs to each device, so it is asked here
   await B.page.waitForFunction(() => window.PatOS && PatOS.settings && PatOS.settings.language === 'fr' && document.querySelector('#setup h1') && /style|apparence/i.test(document.querySelector('#setup h1').textContent), null, { timeout: 40000 });
   assert.notEqual(await B.page.evaluate(() => PatOS.settings.theme), 'light', 'the look did not come from the account');
-  await B.page.click('#setup .su-next'); await B.page.waitForTimeout(300); // look → wallpaper
   await B.page.click('#setup .su-next'); await B.page.waitForFunction(() => /Bon retour, Camille/.test(document.querySelector('#setup h1').textContent), null, { timeout: 5000 });
+  assert.equal(await B.page.locator('#setup .su-wps, #setup .su-wp').count(), 0, 'no wallpaper to pick in setup');
   await B.page.click('#setup .su-next');
   await B.page.waitForFunction(() => PatOS.store.get('setupDone', false) && !document.getElementById('setup'), null, { timeout: 5000 });
   assert.deepEqual(B.errors.filter((e) => !/Firebase|firestore|network/i.test(e)), []);
   await A.ctx.close(); await B.ctx.close();
 });
 
-test('creating an account during setup goes on with name, look and wallpaper', { skip: emu.skip }, async () => {
+test('creating an account during setup goes on with name and look', { skip: emu.skip }, async () => {
   const C = await device(); await freshSetup(C.page, 'account');
   await C.page.fill('#setup input[autocomplete="username"]', 'newbie' + tag);
   const pw = C.page.locator('#setup input[type="password"]'); await pw.nth(0).fill('a long password 1'); await pw.nth(1).fill('a different one 2');
