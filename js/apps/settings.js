@@ -240,7 +240,7 @@
                 h('button', { class: 'btn primary', onclick: () => { const nm = name.value.trim() || w.name; const next = Object.assign({}, w, { name: nm, words: [fold(nm)].concat((w.words || []).filter((x) => x !== fold(w.name))), steps: steps.value.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 12) }); const list = I.workspaces().map((x) => Object.assign({}, x)); if (i == null) list.push(next); else list[i] = next; I.setWorkspaces(list); close(); renderMain(); } }, T('Save'))].filter(Boolean) });
             setTimeout(() => name.focus(), 60);
           };
-          out.appendChild(group(...wss.map((w, i) => h('div', { class: 'st-row pin-ws' }, h('span', { class: 'st-link-l' }, T(w.name), h('small', {}, w.steps.length + ' ' + T(w.steps.length === 1 ? 'step' : 'steps') + ' · ' + T('Say') + ' “' + T('start my') + ' ' + fold(T(w.name)) + ' ' + T('workspace') + '”')),
+          out.appendChild(group(...wss.map((w, i) => h('div', { class: 'st-row pin-ws' }, h('span', { class: 'st-link-l' }, T(w.name), h('small', {}, w.steps.length + ' ' + T(w.steps.length === 1 ? 'step' : 'steps') + ' · ' + (PatOS.lang === 'fr' ? 'Dis « lance mon espace ' + T(w.name).toLowerCase() + ' »' : 'Say “start my ' + w.name.toLowerCase() + ' workspace”'))),
               h('button', { class: 'btn', onclick: () => { const r = I.runWorkspace(w.name); PatOS.alertBox(T(w.name), r.message, { icon: 'settings' }); } }, T('Start')), h('button', { class: 'btn', onclick: () => editWs(i) }, T('Edit')))),
             h('div', { class: 'st-row' }, h('span', { class: 'st-link-l' }), h('button', { class: 'btn', onclick: () => editWs(null) }, T('New Workspace…')))));
           // phrases you taught
@@ -253,8 +253,8 @@
           const q = h('input', { class: 'field st-search pin-q', type: 'search', placeholder: T('Search what Pat understands'), 'aria-label': T('Search what Pat understands') });
           const list = h('div', { class: 'st-group' }); let all = false;
           const more = h('button', { class: 'btn pin-more' });
-          const paint = () => { const f = fold(q.value.trim()); const hits = acts.filter((a) => !f || fold(T(a.title) + ' ' + a.examples.join(' ')).includes(f)); const shown = all || f ? hits.slice(0, 80) : hits.slice(0, 6); list.innerHTML = '';
-            shown.forEach((a) => list.appendChild(row(T(a.title), a.confirm ? h('small', { class: 'st-val' }, T('asks first')) : h('span'), a.examples.slice(0, 2).map((x) => '“' + x + '”').join('  ·  '))));
+          const paint = () => { const f = fold(q.value.trim()); const hits = acts.filter((a) => !f || fold(T(a.title) + ' ' + a.examples.join(' ') + ' ' + (a.examplesFr || []).join(' ')).includes(f)); const shown = all || f ? hits.slice(0, 80) : hits.slice(0, 6); list.innerHTML = '';
+            shown.forEach((a) => list.appendChild(row(T(a.title), a.confirm ? h('small', { class: 'st-val' }, T('asks first')) : h('span'), (PatOS.lang === 'fr' && a.examplesFr && a.examplesFr.length ? a.examplesFr.map((x) => '« ' + x + ' »') : a.examples.slice(0, 2).map((x) => '“' + x + '”')).join('  ·  '))));
             if (!hits.length) list.appendChild(h('div', { class: 'st-row' }, h('small', {}, T('Nothing matches.'))));
             more.hidden = !!f || hits.length <= 6; more.textContent = all ? T('Show fewer') : T('Show all') + ' (' + hits.length + ')'; };
           q.addEventListener('input', paint); more.onclick = () => { all = !all; paint(); }; paint();
@@ -1007,7 +1007,7 @@
       function render(keepSearch) {
         side.innerHTML = '';
         const acct = PatOS.account && PatOS.account.signedIn() ? PatOS.account.info() : null;
-        side.appendChild(h('button', { class: 'st-card', onclick: () => goPane('me') }, h('div', { class: 'lock-avatar st-card-av' }, S().userName.charAt(0).toUpperCase()), h('div', { class: 'st-card-t' }, h('b', {}, S().userName), h('small', {}, acct ? (PatOS.account.isSystem(acct.uid) ? h('span', { class: 'm2-name' }, 'PatOS', PatOS.systemBadge(13)) : '@' + acct.username) : PatOS.t('Sign in or create an account'))), h('span', { class: 'st-card-go' }, '›')));
+        side.appendChild(h('button', { class: 'st-card', onclick: () => goPane('me') }, h('div', { class: 'lock-avatar st-card-av' }, S().userName.charAt(0).toUpperCase()), h('div', { class: 'st-card-t' }, h('b', {}, S().userName), h('small', {}, acct ? (PatOS.account.isSystem(acct.uid) ? h('span', { class: 'm2-name' }, 'PatOS', PatOS.systemBadge(13)) : '@' + acct.username) : PatOS.t('Sign in'))), h('span', { class: 'st-card-go' }, '›')));
         side.appendChild(sqWrap); if (!keepSearch) { sq.value = filter; }
         drawSide();
         renderMain();

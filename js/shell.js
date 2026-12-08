@@ -853,7 +853,7 @@
   // (4.0) the language changed without a restart (setup): what is drawn from PatOS's words is drawn again
   // (4.1) unread messages on the Messages icon
   PatOS.on('chat', (s) => { if (s && PatOS.dock) PatOS.dock.badge('messages', s.signedIn ? s.unread : 0); });
-  PatOS.on('lang', () => { try { renderDock(); renderDesktop(); if (PatOS.widgets && PatOS.widgets.render) PatOS.widgets.render(); } catch (e) {} });
+  PatOS.on('lang', () => { try { renderDock(); renderDesktop(); if (PatOS.widgets && PatOS.widgets.renderDesk) PatOS.widgets.renderDesk(); } catch (e) {} });
   let lpDirty = 0; ['settings', 'apps', 'lang', 'theme'].forEach((ev) => PatOS.on(ev, () => { lpDirty++; }));
   /* (5.0) Launchpad shows every app by itself, with nothing to add by hand. Left out: apps that say launchpad: false (Félix
      Research, the window web apps open in), old names merged into another app (mergedInto), web apps not added from Get Apps

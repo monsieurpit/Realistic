@@ -100,7 +100,7 @@
   const load = () => { const l = PatOS.store.get(KEY, null); return Array.isArray(l) ? l.filter((i) => i && i.iid && i.type) : DEFAULT(); };
   const save = () => { PatOS.store.set(KEY, layout); PatOS.emit('widgets:layout'); };
   const host = () => { let w = document.getElementById('desk-widgets'); if (!w) { w = h('div', { id: 'desk-widgets' }); const d = document.getElementById('desktop'); d.insertBefore(w, document.getElementById('desktop-icons')); } return w; };
-  function procFor(def) { return PatOS.proc ? PatOS.proc.forApp({ id: 'widget:' + def.id, name: def.name + ' ' + T('widget') }, { keep: true }) : null; }
+  function procFor(def) { return PatOS.proc ? PatOS.proc.forApp({ id: 'widget:' + def.id, name: PatOS.lang === 'fr' ? 'Widget ' + T(def.name) : def.name + ' widget' }, { keep: true }) : null; }
   const inProc = (proc, fn) => (proc ? PatOS.proc.run(proc, fn) : fn());
 
   function unmount(iid) {

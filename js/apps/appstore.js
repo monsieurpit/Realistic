@@ -7,7 +7,7 @@
     orbrunner: 'Race a glowing orb down a neon highway. Dodge blocks, grab gems, beat your best.',
     studio: 'Drop shapes into a 3D scene, paint them, make them spin and snap a picture.',
     code: 'Write HTML, CSS and JavaScript and watch your page update as you type.',
-    messages: 'Ask Pat to open apps, do math and add reminders. Not an AI.',
+    messages: 'Chat with your friends: groups, reactions, voice messages, stickers and game challenges.',
     piano: 'Play two octaves with your keyboard or fingers, record a melody and play it back.',
     flashcards: 'Make decks for any class and study them with cards that flip in 3D.',
     music: 'Your songs, with playlists and a queue.',
@@ -78,7 +78,7 @@
           h('div', { class: 'as-detail' }, h('div', { class: 'as-dic', html: PatOS.iconHTML(a.icon || id) }),
             h('div', {}, h('h1', {}, a.name), h('p', { class: 'as-cat' }, a.category || 'Apps'),
               h('div', { class: 'as-btns' }, h('button', { class: 'btn primary', onclick: () => PatOS.launch(id) }, a.action ? 'Open in New Tab' : 'Open'), a.action ? null : dockBtn, hideBtn))),
-          h('p', { class: 'as-desc' }, BLURB[id] || a.about || 'Part of PatOS.'),
+          h('p', { class: 'as-desc' }, PatOS.t(BLURB[id] || a.about || 'Part of PatOS.')),
           a.keywords ? h('div', { class: 'as-tags' }, ...a.keywords.split(' ').slice(0, 6).map((k) => h('span', {}, k))) : null);
       }
       /* ---------- phone & web apps (Snapchat, Instagram, ...) ---------- */

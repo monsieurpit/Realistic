@@ -6,8 +6,8 @@
   const { h } = PatOS;
   const T = (s) => PatOS.t(s);
   const seed = () => [
-    { id: 'n1', title: 'Welcome to Notes', body: '<div><b>Welcome to Notes</b></div><div>Your notes save as you type.</div><div><br></div><div class="nt-chk done">Make a checklist with the ☑ button</div><div class="nt-chk">Put notes in folders with the sidebar</div><div class="nt-chk">Add #tags to find notes faster</div><div class="nt-chk">Paste a picture or make a drawing</div><div><br></div><div>#school</div>', mtime: Date.now() },
-    { id: 'n2', title: 'Shopping list', body: '<div>Shopping list</div><div class="nt-chk">Pencils</div><div class="nt-chk">Binder</div><div class="nt-chk">Snacks</div>', mtime: Date.now() - 86400000 }
+    { id: 'n1', title: T('Welcome to Notes'), body: '<div><b>' + T('Welcome to Notes') + '</b></div><div>' + T('Your notes save as you type.') + '</div><div><br></div><div class="nt-chk done">' + T('Make a checklist with the ☑ button') + '</div><div class="nt-chk">' + T('Put notes in folders with the sidebar') + '</div><div class="nt-chk">' + T('Add #tags to find notes faster') + '</div><div class="nt-chk">' + T('Paste a picture or make a drawing') + '</div><div><br></div><div>#' + T('school') + '</div>', mtime: Date.now() },
+    { id: 'n2', title: T('Shopping list'), body: '<div>' + T('Shopping list') + '</div><div class="nt-chk">' + T('Pencils') + '</div><div class="nt-chk">' + T('Binder') + '</div><div class="nt-chk">' + T('Snacks') + '</div>', mtime: Date.now() - 86400000 }
   ];
   const plain = (html) => { const t = document.createElement('textarea'); t.innerHTML = String(html).replace(/<img[^>]*>/gi, ' ').replace(/<(div|br|p|h\d|li|tr)[^>]*>/gi, '\n').replace(/<[^>]+>/g, ''); return t.value.replace(/^\n+/, ''); };
   const fold = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
