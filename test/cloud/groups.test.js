@@ -77,12 +77,29 @@ test('Groups: friends and PatOS in one chat, and the rules hold', { skip: emu.sk
   await A.ev(([id, b]) => PatOS.chat.addToGroup(id, [b]), [gid, { uid: B.uid, username: B.name }]); await until(B, (id) => !!PatOS.chat.find(id), gid);
   // PatOS (the system account) can add anyone
   await P.ev(([id, s]) => PatOS.chat.addToGroup(id, [s]), [gid, { uid: S.uid, username: S.name }]); await until(S, (id) => !!PatOS.chat.find(id), gid);
+  // (5.0) whoever made it still manages a group with someone PatOS added (not their friend): adds a friend back, removes them
+  const now = async () => { const x = await A.ev((id) => PatOS.chat.find(id), gid); return { m: x.members.map((p) => p.uid), u: Object.fromEntries(x.members.map((p) => [p.uid, p.username])) }; };
+  await until(A, ([id, u]) => PatOS.chat.find(id).members.some((m) => m.uid === u), [gid, S.uid]);
+  await A.ev(([id, c]) => PatOS.chat.addToGroup(id, [c]), [gid, { uid: C.uid, username: C.name }]); await until(C, (id) => !!PatOS.chat.find(id), gid);
+  let w = await now();
+  assert.notEqual(await tryIt(A, (F, a) => F.setGroupMembers(a.id, a.m, Object.assign({}, a.u, { [a.s]: 'renamed' })), { id: gid, m: w.m, u: w.u, s: S.uid }), 'ok', 'nobody renames a member');
+  assert.notEqual(await tryIt(B, (F, a) => F.setGroupMembers(a.id, a.m.filter((u) => u !== a.s), a.u), { id: gid, m: w.m, u: w.u, s: S.uid }), 'ok', 'only who made it removes people');
+  await A.ev(([id, u]) => PatOS.chat.removeFromGroup(id, u), [gid, S.uid]); await until(S, (id) => !PatOS.chat.find(id), gid);
+  // PatOS adds them back from the Add People sheet, by username
+  await P.ev((id) => { PatOS.wm.closeAll(); PatOS.launch('messages', { chat: id }); }, gid);
+  await until(P, ([id, u]) => !PatOS.chat.find(id).members.some((m) => m.uid === u), [gid, S.uid]);
+  await P.page.waitForSelector('.m2-htools button[aria-label="More"]'); await P.page.click('.m2-htools button[aria-label="More"]');
+  await P.page.click('text=Add People…'); await P.page.waitForSelector('.m2-sheet input[aria-label="Search by username"]');
+  await P.page.fill('.m2-sheet input[aria-label="Search by username"]', S.name.slice(0, 6));
+  await P.page.waitForSelector('.m2-sheet .m2-pick[data-uid="' + S.uid + '"]'); await P.page.click('.m2-sheet .m2-pick[data-uid="' + S.uid + '"]');
+  if (process.env.SHOTS) await P.page.screenshot({ path: process.env.SHOTS + '/group-add-anyone.png' });
+  await P.page.click('.m2-sh-foot .btn.primary'); await until(S, (id) => !!PatOS.chat.find(id), gid);
 
   // the app: the group in the list, who wrote what, "Seen by"
   await B.ev((id) => { PatOS.wm.closeAll(); PatOS.launch('messages', { chat: id }); }, gid);
   await B.page.waitForSelector('.m2-head .m2-name');
   assert.equal(await B.page.textContent('.m2-head .m2-name'), 'Saturday');
-  assert.match(await B.page.textContent('.m2-head small'), /4 people|4 personnes/);
+  assert.match(await B.page.textContent('.m2-head small'), /5 people|5 personnes/);
   await B.page.waitForSelector('.m2-from'); const froms = await B.page.$$eval('.m2-from', (l) => l.map((x) => x.textContent));
   assert.ok(froms.includes('@' + A.name) && froms.includes('PatOS') && froms.includes('@' + C.name), 'who wrote what, even someone who left: ' + froms.join(', '));
   assert.ok(await B.page.$('.m2-row .msg-av.grp'), 'a group picture in the list');

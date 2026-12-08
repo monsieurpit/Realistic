@@ -86,14 +86,17 @@ service cloud.firestore {
     function otherOf(d) { return d.members[0] == request.auth.uid ? d.members[1] : d.members[0]; }
     function isGroup(d) { return d.get('group', false) == true; }
     function pairId(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
-    // a member of a group being written: me, PatOS, or a friend of mine whose name is the one in their conversation with me
-    // (the system account may add anyone). One read per friend: a group has at most 8 besides me and PatOS.
-    function friendOk(d, i) {
+    // a member of a group being written: me, PatOS, someone already in it under the same name (o: the group before the
+    // write), or a friend of mine whose name is the one in their conversation with me (the system account may add anyone).
+    // One read per new friend: a group has at most 8 besides me and PatOS.
+    function friendOk(d, o, i) {
       return i >= d.members.size() || d.members[i] == request.auth.uid || d.members[i] == sysUid() || isSys()
+        || (d.members[i] in o.members && o.usernames.get(d.members[i], '') == d.usernames[d.members[i]])
         || (get(convPath(pairId(request.auth.uid, d.members[i]))).data.status == 'accepted'
             && get(convPath(pairId(request.auth.uid, d.members[i]))).data.usernames[d.members[i]] == d.usernames[d.members[i]]);
     }
-    function friendsOk(d) { return friendOk(d, 0) && friendOk(d, 1) && friendOk(d, 2) && friendOk(d, 3) && friendOk(d, 4) && friendOk(d, 5) && friendOk(d, 6) && friendOk(d, 7) && friendOk(d, 8) && friendOk(d, 9); }
+    function friendsOk(d, o) { return friendOk(d, o, 0) && friendOk(d, o, 1) && friendOk(d, o, 2) && friendOk(d, o, 3) && friendOk(d, o, 4) && friendOk(d, o, 5) && friendOk(d, o, 6) && friendOk(d, o, 7) && friendOk(d, o, 8) && friendOk(d, o, 9); }
+    function NEWGROUP() { return { 'members': [], 'usernames': {} }; }
     function goodGroupName(n) { return n is string && n.size() >= 1 && n.size() <= 60; }
     // who is in a group: 2 to 10 people, no one twice, PatOS always, a name for each
     function goodMembers(d) {
@@ -116,7 +119,7 @@ service cloud.firestore {
         && request.resource.data.usernames[request.auth.uid] == myName()
         && request.resource.data.createdAt == request.time && request.resource.data.lastMessageAt == request.time
         && request.resource.data.lastMessage is string && request.resource.data.lastMessage.size() <= 140
-        && friendsOk(request.resource.data);
+        && friendsOk(request.resource.data, NEWGROUP());
 
       // A first message makes a request: the other person has to accept it. The system account's first message is
       // accepted at once (status 'accepted').
@@ -168,10 +171,14 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
           && request.resource.data.members == resource.data.members.removeAll([request.auth.uid]))
         ||
-        // (4.6) a group: whoever made it (or PatOS) adds their friends or removes people; PatOS always stays in it
+        // (4.6) a group: whoever made it (or PatOS) adds their friends or removes people; PatOS always stays in it.
+        // (5.0) people already in it stay allowed even if they aren't the maker's friends (someone PatOS added), and
+        // nobody's name changes, except for someone coming back in (checked again as a friend)
         (isGroup(resource.data) && (request.auth.uid == resource.data.requester || isSys())
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'usernames'])
-          && goodMembers(request.resource.data) && friendsOk(request.resource.data))
+          && goodMembers(request.resource.data) && friendsOk(request.resource.data, resource.data)
+          && request.resource.data.members.toSet().difference(resource.data.members.toSet())
+               .hasAll(request.resource.data.usernames.diff(resource.data.usernames).changedKeys()))
       );
       allow delete: if false;
 

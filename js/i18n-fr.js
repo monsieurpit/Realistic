@@ -748,6 +748,7 @@ window.PatOS.frStrings = {
     'First message': 'Premier message',
     'Create Group': 'Créer le groupe',
     'Add friends': 'Ajouter des amis',
+    'Add people': 'Ajouter des gens', 'Search by username': 'Chercher par nom d’utilisateur', 'No one with that username.': 'Personne avec ce nom d’utilisateur.',
     'Pick friends': 'Choisir des amis',
     'All your friends are already in this group.': 'Tous tes amis sont déjà dans ce groupe.',
     'No friends yet. Once someone accepts your message request, you can add them to a group.': 'Pas encore d’amis. Quand quelqu’un accepte ta demande de message, tu peux l’ajouter à un groupe.',

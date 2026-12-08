@@ -533,22 +533,32 @@
           h('p', { class: 'm2-sh-note' }, T('Only you see it, on this device.'))));
       }
       function groupSheet(c) {
-        const friends = C.friends().filter((f) => !c || !c.members.some((p) => p.uid === f.uid));
+        let friends = C.friends().filter((f) => !c || !c.members.some((p) => p.uid === f.uid));
+        const anyone = !!c && C.isSystem(); // (5.0) the PatOS account adds anyone, found by username
         const room = C.MAX_GROUP - (c ? c.members.length : 2); const picked = new Set();
         const nameIn = c ? null : h('input', { class: 'field', placeholder: T('Group name'), maxlength: '60', 'aria-label': T('Group name') });
         const firstIn = c ? null : h('input', { class: 'field', placeholder: T('Hi everyone! 👋'), maxlength: '2000', 'aria-label': T('First message') });
         const count = h('small', { class: 'm2-sh-count' });
         const go = h('button', { class: 'btn primary' }, c ? T('Add') : T('Create Group'));
         const paint = () => { count.textContent = picked.size + ' / ' + room; go.disabled = !picked.size || (!c && !nameIn.value.trim()); list.querySelectorAll('.m2-pick').forEach((el) => { const on = picked.has(el.dataset.uid); el.classList.toggle('on', on); el.setAttribute('aria-checked', on ? 'true' : 'false'); el.classList.toggle('off', !on && picked.size >= room); }); };
-        const list = h('div', { class: 'm2-sh-list', role: 'group', 'aria-label': T('Friends') }, ...friends.map((f) => { const el = h('div', { class: 'm2-pick', role: 'checkbox', tabindex: '0', 'aria-checked': 'false', 'data-uid': f.uid, onclick: () => { if (picked.has(f.uid)) picked.delete(f.uid); else if (picked.size < room) picked.add(f.uid); paint(); } }, av(f.username, f.uid, 'sm'), nameEl(f.uid, f.username, 'span'), h('span', { class: 'm2-tick', html: sym('check') })); el.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); el.click(); } }); return el; }));
+        const known = new Map();
+        const item = (f) => { known.set(f.uid, f); const el = h('div', { class: 'm2-pick', role: 'checkbox', tabindex: '0', 'aria-checked': 'false', 'data-uid': f.uid, onclick: () => { if (picked.has(f.uid)) picked.delete(f.uid); else if (picked.size < room) picked.add(f.uid); paint(); } }, av(f.username, f.uid, 'sm'), nameEl(f.uid, f.username, 'span'), h('span', { class: 'm2-tick', html: sym('check') })); el.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); el.click(); } }); return el; };
+        const list = h('div', { class: 'm2-sh-list', role: 'group', 'aria-label': anyone ? T('People') : T('Friends') }, ...friends.map(item));
+        let seq = 0;
+        const find1 = anyone ? h('input', { class: 'field', type: 'search', placeholder: T('Search by username'), 'aria-label': T('Search by username'), oninput: PatOS.debounce((e) => {
+          const q = e.target.value.trim().replace(/^@/, ''); const n = ++seq;
+          const keep = (l) => l.filter((u) => !c.members.some((p) => p.uid === u.uid) && !isSys(u.uid));
+          (q.length < 2 ? Promise.resolve(C.friends()) : C.search(q)).then((r) => { if (n !== seq) return; friends = keep(r.map((u) => ({ uid: u.uid, username: u.username }))).concat([...picked].filter((u) => !r.some((x) => x.uid === u)).map((u) => known.get(u)));
+            list.replaceChildren(...friends.map(item)); if (!friends.length) list.appendChild(h('div', { class: 'm2-empty' }, T('No one with that username.'))); paint(); }).catch(fail);
+        }, 250) }) : null;
         if (nameIn) nameIn.addEventListener('input', paint);
         const body = h('div', { class: 'm2-sh-body' },
-          nameIn, h('div', { class: 'm2-h' }, c ? T('Add friends') : T('Pick friends'), count),
-          friends.length ? list : h('div', { class: 'm2-empty' }, c ? T('All your friends are already in this group.') : T('No friends yet. Once someone accepts your message request, you can add them to a group.')),
+          nameIn, h('div', { class: 'm2-h' }, anyone ? T('Add people') : c ? T('Add friends') : T('Pick friends'), count), find1,
+          friends.length || anyone ? list : h('div', { class: 'm2-empty' }, c ? T('All your friends are already in this group.') : T('No friends yet. Once someone accepts your message request, you can add them to a group.')),
           h('p', { class: 'm2-sh-note' }, h('span', { class: 'm2-sh-sys' }, 'P'), T('PatOS is in every group.')),
           firstIn);
         sheet(c ? T('Add People') : T('New Group'), body, (close) => h('div', { class: 'm2-sh-foot' }, h('button', { class: 'btn', onclick: close }, T('Cancel')), (go.onclick = async () => {
-          const people = friends.filter((f) => picked.has(f.uid)); go.disabled = true;
+          const people = [...picked].map((u) => known.get(u)).filter(Boolean); go.disabled = true;
           try {
             if (c) { await C.addToGroup(c.id, people); close(); }
             else { const id = await C.createGroup(nameIn.value, people, firstIn.value); close(); stick = true; openConv(id); }
