@@ -1206,12 +1206,13 @@
     on: false,
     toggle() { this.on ? this.exit() : this.enter(); },
     enter() {
-      const ws = PatOS.wm.windows.filter((w) => !w.minimized);
-      if (!ws.length) { PatOS.notify({ title: 'Mission Control', body: 'No open windows.', icon: 'launchpad' }); return; }
+      const D = PatOS.desktops; // (5.0) only this desktop's windows; the desktops along the top (js/desktops.js)
+      const ws = PatOS.wm.windows.filter((w) => !w.minimized && (!D || D.here(w)));
+      if (!ws.length && !(D && D.count > 1)) { PatOS.notify({ title: 'Mission Control', body: 'No open windows.', icon: 'launchpad' }); return; }
       this.on = true; closeMenus();
       const mc = $('#mission'); mc.classList.remove('hidden');
-      const n = ws.length, cols = Math.ceil(Math.sqrt(n * (innerWidth / innerHeight) / 1.4)), rows = Math.ceil(n / cols);
-      const pad = 40, top = 70, cw = (innerWidth - pad * 2) / cols, ch = (innerHeight - top - 110) / rows;
+      const n = Math.max(1, ws.length), cols = Math.ceil(Math.sqrt(n * (innerWidth / innerHeight) / 1.4)), rows = Math.ceil(n / cols);
+      const pad = 40, top = D ? 150 : 70, cw = (innerWidth - pad * 2) / cols, ch = (innerHeight - top - 110) / rows;
       ws.forEach((w, i) => {
         const r = w.rect(); const c = i % cols, ro = Math.floor(i / cols);
         const s = Math.min((cw - 30) / r.w, (ch - 40) / r.h, 1);
@@ -1219,10 +1220,25 @@
         w.el.classList.add('mc');
         w.el.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
         w.el.dataset.mcLabel = w.title;
-        w._mc = (e) => { e.stopPropagation(); e.preventDefault(); PatOS.mission.exit(); PatOS.wm.focus(w); };
+        // a click focuses it; dragged onto a desktop at the top, it moves there
+        w._mc = (e) => {
+          e.stopPropagation(); e.preventDefault();
+          const x0 = e.clientX, y0 = e.clientY; let moved = false;
+          const mv = (ev) => { const dx = ev.clientX - x0, dy = ev.clientY - y0; if (!moved && Math.hypot(dx, dy) < 6) return; moved = true; w.el.classList.add('mc-drag'); w.el.style.transform = `translate(${tx + dx}px, ${ty + dy}px) scale(${Math.min(s, 0.35)})`;
+            document.querySelectorAll('.mc-space').forEach((sp) => { const r2 = sp.getBoundingClientRect(); sp.classList.toggle('drop', ev.clientX >= r2.left && ev.clientX <= r2.right && ev.clientY >= r2.top && ev.clientY <= r2.bottom); }); };
+          const up = (ev) => {
+            removeEventListener('pointermove', mv, true); removeEventListener('pointerup', up, true); w.el.classList.remove('mc-drag');
+            if (!moved) { PatOS.mission.exit(); PatOS.wm.focus(w); return; }
+            const sp = document.querySelector('.mc-space.drop'); document.querySelectorAll('.mc-space.drop').forEach((x) => x.classList.remove('drop'));
+            if (sp && D && +sp.dataset.i !== D.current) { D.move(w, +sp.dataset.i); PatOS.mission.exit(); setTimeout(() => PatOS.mission.enter(), 30); return; }
+            w.el.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
+          };
+          addEventListener('pointermove', mv, true); addEventListener('pointerup', up, true);
+        };
         w.el.addEventListener('pointerdown', w._mc, true);
       });
       document.body.classList.add('mission-on');
+      PatOS.emit('mission:enter');
     },
     exit() {
       if (!this.on) return; this.on = false;

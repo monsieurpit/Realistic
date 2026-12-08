@@ -23,3 +23,9 @@ test('every string shown with T(...) has a French translation', () => {
   files.forEach((f) => { const s = fs.readFileSync(f, 'utf8'); for (const m of s.matchAll(/\b(?:PatOS\.t|T)\('((?:[^'\\]|\\.)+)'\)/g)) if (!have.has(m[1]) && /[a-z]/i.test(m[1])) missing.add(m[1]); });
   assert.equal(missing.size, 0, missing.size + ' strings have no French yet (add them to js/i18n-fr.js): ' + [...missing].join(' | '));
 });
+
+// (5.0) the file must still be valid JavaScript: one missing comma and PatOS silently stays in English for everyone in French
+test('the French dictionary parses', () => {
+  const vm = require('vm');
+  assert.doesNotThrow(() => new vm.Script(src, { filename: 'i18n-fr.js' }));
+});

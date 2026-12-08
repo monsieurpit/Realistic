@@ -771,6 +771,10 @@
             return [...sec('Dock (up to 4 apps)', 'mobileDock', 4), ...sec('Apps on the Home Screen', 'hiddenApps')];
           }
           return [h('h3', {}, 'Dock'), group(row('Size', range('dockSize', 36, 84, 1, (v) => v + 'px')), row('Grow icons under the pointer', toggle('magnify')), row('How much icons grow', range('magnifyScale', 1.2, 2.2, 0.1, (v) => Math.round(v * 100) + '%')), row('Automatically hide the Dock', toggle('dockAutohide')), row('Show desktop widgets', toggle('showWidgets'))),
+            // (5.0) desktops and hot corners (js/desktops.js)
+            PatOS.desktops ? h('h3', {}, T('Desktops')) : null, PatOS.desktops ? group(row(T('Desktops'), (() => { const D = PatOS.desktops; const v = h('span', { class: 'st-val' }, String(D.count)); return h('div', { class: 'st-inline' }, h('button', { class: 'btn', disabled: D.count < 2, 'aria-label': T('Remove Desktop'), onclick: () => { D.remove(D.count - 1); renderMain(); } }, '−'), v, h('button', { class: 'btn', disabled: D.count >= D.MAX, 'aria-label': T('Add Desktop'), onclick: () => { D.add(); renderMain(); } }, '+')); })(), T('Ctrl+← and Ctrl+→ move between them; add Shift to take the window along. Mission Control shows them at the top.'))) : null,
+            PatOS.hotCorners ? h('h3', {}, T('Hot Corners')) : null, PatOS.hotCorners ? (() => { const HC = PatOS.hotCorners, c = HC.get(); const sel = (k, label) => { const x = h('select', { class: 'field', 'aria-label': T(label), 'data-corner': k }, ...HC.ACTIONS.map(([v, l]) => h('option', { value: v, selected: c[k] === v }, T(l)))); x.onchange = () => HC.set(k, x.value); return x; };
+              return h('div', { class: 'st-group st-corners' }, sel('tl', 'Top left'), h('div', { class: 'st-cscreen', 'aria-hidden': 'true' }), sel('tr', 'Top right'), sel('bl', 'Bottom left'), sel('br', 'Bottom right')); })() : null,
             h('h3', {}, 'Windows'), group(row('Magnetic edges', toggle('windowMagnets'), 'Windows snap to edges and each other. Hold Shift to move freely.')),
             // (4.0) widgets: turn types on and off, what installed widgets may read, remove them
             h('h3', {}, 'Widgets'), (() => {
