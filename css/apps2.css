@@ -783,3 +783,4 @@
 .m2-ment button.on, .m2-ment button:hover { background: var(--hover); } .m2-ment b { font-weight: 600; }
 .m2-older { align-self: center; margin: 6px 0 10px; padding: 5px 14px; border: 0; border-radius: 999px; background: var(--hover); color: var(--text2); font: 600 12px/1.2 inherit; cursor: pointer; } .m2-older:hover { color: var(--text); }
 .m2-side mark { background: none; color: var(--accent); font-weight: 600; } /* (5.0) words found in a chat, in the list */
+.ps-agent-resume { padding: 10px 12px; border-bottom: 1px solid var(--border, rgba(127,127,127,.2)); display: flex; flex-direction: column; gap: 8px; font-size: 13px; } .ps-agent-resume[hidden] { display: none; } .ps-agent-resume b { display: block; } .ps-agent-resume span { color: var(--text2); }

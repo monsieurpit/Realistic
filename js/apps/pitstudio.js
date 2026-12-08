@@ -140,17 +140,21 @@
   const EXT_OK = /\.(pitx|pit|pitoss|html|css|js|json|txt|md)$/i;
 
   /* ---------- starting points ---------- */
+  /* (5.0) the PatOS look: every PitCode template starts with it, and Pat builds on it (docs/PITCODE-UI-DESIGN.md).
+     It follows PatOS's theme (light or dark, and the accent color): a column, a clear title, quiet secondary text,
+     one primary button, fields, lists, cards, a segmented control. */
+  const LOOK = "// The PatOS look: it follows PatOS's theme (light or dark, and its accent color)\npit space = 8\npit line = #7f7f7f40\npit tint = #7f7f7f17\n\nstyle * {\n  box-sizing: border-box\n}\nstyle body {\n  margin: 0\n  background: var(--patos-bg)\n  text-color: var(--patos-text)\n  font-family: system-ui, -apple-system, \"Segoe UI\", sans-serif\n  font-size: 15\n  line-height: 1.45\n}\nstyle main {\n  max-width: 560\n  margin: 0 auto\n  padding: space * 3 space * 2\n  display: flex\n  flow: column\n  gap: space * 2\n}\nstyle h1 {\n  font-size: 26\n  weight: 700\n  margin: 0\n}\nstyle h2 {\n  font-size: 17\n  weight: 600\n  margin: 0\n}\nstyle p {\n  margin: 0\n}\nstyle .muted {\n  opacity: 0.65\n  font-size: 13\n}\nstyle .card {\n  padding: space * 2\n  corners: 12\n  background: tint\n  border: 1 solid line\n  display: flex\n  flow: column\n  gap: space * 1.5\n}\nstyle .row {\n  display: flex\n  align: center\n  gap: space\n}\nstyle .grow {\n  flex: 1\n  min-width: 0\n}\nstyle button {\n  font: inherit\n  height: 36\n  padding: 0 space * 2\n  corners: 8\n  border: 1 solid line\n  background: transparent\n  text-color: inherit\n  cursor: hand\n  when hover {\n    background: tint\n  }\n  when disabled {\n    opacity: 0.4\n    cursor: default\n  }\n}\nstyle button.primary {\n  background: var(--patos-accent)\n  border-color: transparent\n  text-color: white\n  weight: 600\n  when hover {\n    filter: brightness(1.08)\n  }\n}\nstyle input, textarea, select {\n  font: inherit\n  min-height: 36\n  padding: 6 space * 1.5\n  corners: 8\n  border: 1 solid line\n  background: transparent\n  text-color: inherit\n  when focus {\n    outline: 2 solid var(--patos-accent)\n    outline-offset: 1\n  }\n}\nstyle input[type=checkbox] {\n  width: 18\n  height: 18\n  min-height: 0\n  padding: 0\n  margin: 0\n  accent-color: var(--patos-accent)\n  when focus {\n    outline: none\n  }\n}\nstyle .list {\n  list-style: none\n  margin: 0\n  padding: 0\n  corners: 12\n  border: 1 solid line\n  overflow: hidden\n  style li {\n    display: flex\n    align: center\n    gap: space * 1.5\n    padding: space * 1.5 space * 2\n    border-bottom: 1 solid line\n    style &:last-child {\n      border-bottom: none\n    }\n  }\n}\nstyle .empty {\n  text-align: center\n  padding: space * 4 space * 2\n  opacity: 0.6\n}\nstyle .big {\n  font-size: 56\n  weight: 700\n  font-variant-numeric: tabular-nums\n  text-align: center\n}\nstyle .seg {\n  display: flex\n  padding: 2\n  gap: 2\n  corners: 10\n  background: tint\n  style button {\n    flex: 1\n    height: 30\n    border: none\n    corners: 8\n  }\n  style button.on {\n    background: var(--patos-bg)\n    shadow: 0 1 3 #00000026\n    weight: 600\n  }\n}\nstyle label {\n  display: flex\n  flow: column\n  gap: 4\n  font-size: 13\n  weight: 600\n}\nstyle .between {\n  display: flex\n  align: center\n  arrange: space-between\n  gap: space\n}\nstyle .danger {\n  text-color: #e5484d\n}\n";
   const TEMPLATES = {
     pitcode: [
       { id: 'blank', name: 'Blank', note: 'A page that says hello.', files: {
-        'main.pitx': '// Your app starts here. Press Run to see it.\nApp() => <main>\n  <h1>Hello from {js.patos.app.name}!</h1>\n  <p>Change this text, then press Run again.</p>\n</main>\n\ndraw(App)\n',
-        'styles.pitoss': 'style body {\n  margin: 0\n  padding: 20\n  font-family: system-ui, sans-serif\n}\n\nstyle h1 {\n  text-color: #0e4d5c\n}\n' } },
+        'main.pitx': "// Your app starts here. Press Run to see it.\nApp() => <main>\n  <header>\n    <h1>Hello from {js.patos.app.name}!</h1>\n    <p class=\"muted\">Change this text, then press Run again.</p>\n  </header>\n</main>\n\ndraw(App)\n",
+        'styles.pitoss': LOOK } },
       { id: 'counter', name: 'Counter', note: 'Buttons, state, and saving between runs.', files: {
-        'main.pitx': '// A counter that remembers its number.\npit state = store({count: 0})\n\nstart() => {\n  pit saved = wait js.patos.storage.get("count")\n  when saved != nil {\n    state.count = saved\n  }\n}\n\nchange(by) => {\n  state.count = state.count + by\n  js.patos.storage.set("count", state.count)\n}\n\nApp() => <main>\n  <h1>{state.count}</h1>\n  <div class="row">\n    <button onClick={() => change(-1)}>-1</button>\n    <button onClick={() => change(1)}>+1</button>\n  </div>\n</main>\n\nstart()\ndraw(App)\n',
-        'styles.pitoss': 'style body {\n  margin: 0\n  padding: 20\n  font-family: system-ui, sans-serif\n  text-align: center\n}\n\nstyle h1 {\n  font-size: 64\n  margin: 10 0\n}\n\nstyle .row {\n  display: flex\n  gap: 10\n  arrange: center\n}\n\nstyle button {\n  font: inherit\n  padding: 8 18\n  border: 0\n  corners: 8\n  text-color: white\n  background: var(--patos-accent)\n}\n' } },
+        'main.pitx': "// A counter that remembers its number.\npit state = store({count: 0})\n\nstart() => {\n  pit saved = wait js.patos.storage.get(\"count\")\n  when saved != nil {\n    state.count = saved\n  }\n}\n\nchange(by) => {\n  state.count = state.count + by\n  js.patos.storage.set(\"count\", state.count)\n}\n\nApp() => <main>\n  <p class=\"big\">{state.count}</p>\n  <div class=\"row\">\n    <button class=\"grow\" onClick={() => change(-1)}>-1</button>\n    <button class=\"grow primary\" onClick={() => change(1)}>+1</button>\n  </div>\n</main>\n\nstart()\ndraw(App)\n",
+        'styles.pitoss': LOOK } },
       { id: 'notes', name: 'Notes', note: 'A text box that saves as you type.', files: {
-        'main.pitx': '// A tiny notepad.\npit state = store({text: ""})\n\nstart() => {\n  pit saved = wait js.patos.storage.get("text")\n  when saved != nil {\n    state.text = saved\n  }\n}\n\nsave(event) => {\n  state.text = event.target.value\n  js.patos.storage.set("text", state.text)\n}\n\nApp() => <main>\n  <textarea value={state.text} onInput={save} placeholder="Write something..."></textarea>\n  <small>{state.text.size} characters</small>\n</main>\n\nstart()\ndraw(App)\n',
-        'styles.pitoss': 'style body {\n  margin: 0\n  padding: 12\n  font-family: system-ui, sans-serif\n}\n\nstyle textarea {\n  width: 100%\n  height: 220\n  box-sizing: border-box\n  font: inherit\n  padding: 10\n  corners: 8\n  border: 1px solid #8884\n  background: transparent\n  text-color: inherit\n}\n' } }
+        'main.pitx': "// A tiny notepad.\npit state = store({text: \"\"})\n\nstart() => {\n  pit saved = wait js.patos.storage.get(\"text\")\n  when saved != nil {\n    state.text = saved\n  }\n}\n\nsave(event) => {\n  state.text = event.target.value\n  js.patos.storage.set(\"text\", state.text)\n}\n\nApp() => <main>\n  <textarea value={state.text} onInput={save} placeholder=\"Write something...\"></textarea>\n  <p class=\"muted\">{state.text.size} characters \u00b7 saved as you type</p>\n</main>\n\nstart()\ndraw(App)\n",
+        'styles.pitoss': LOOK + "\nstyle textarea {\n  width: 100%\n  min-height: 260\n  line-height: 1.5\n  resize: vertical\n}\n" } }
     ],
     web: [
       { id: 'blank', name: 'Blank', note: 'A page that says hello.', files: {
@@ -558,16 +562,37 @@
       main.appendChild(agentBox);
       const bPat = h('button', { class: 'btn ps-patbtn', title: T('Code with Pat') }, '✦ ' + T('Pat'));
       psBar.insertBefore(bPat, bRun);
-      bPat.onclick = () => { win.el.classList.toggle('ps-show-agent'); if (win.el.classList.contains('ps-show-agent')) agentIn.focus(); };
+      bPat.onclick = () => { win.el.classList.toggle('ps-show-agent'); if (win.el.classList.contains('ps-show-agent')) { if (!agentAbort) drawResume(); agentIn.focus(); } };
       let agentAbort = null;
       const step = (icon, text, kind) => { const l = h('div', { class: 'ps-step' + (kind ? ' ' + kind : '') }, h('span', { class: 'ps-step-ic' }, icon), h('span', {}, text)); agentLog.appendChild(l); agentLog.scrollTop = agentLog.scrollHeight; return l; };
       // (4.4) each problem comes with its lines (the line and two around it, numbered), so Pat can fix it without the whole file
-      const around = (name, line) => { const L = String(proj.files[name] || '').split('\n'); const a = Math.max(1, line - 2), b = Math.min(L.length, line + 2); const out = []; for (let i = a; i <= b; i++) out.push(i + ': ' + L[i - 1]); return out.join('\n'); };
-      const problemsOf = (name) => { const o = optsFor(name); if (!o || !window.PitCode || proj.files[name] == null) return []; try { return window.PitCode.check(proj.files[name], o).slice(0, 12).map((p, i) => Object.assign({ severity: p.severity, line: p.line, col: p.col, message: p.message }, i < 4 && p.severity === 'error' ? { lines: around(name, p.line) } : {})); } catch (e) { return [{ severity: 'error', line: 1, col: 1, message: String(e.message || e) }]; } };
+      // (5.0) the checker's raw problems for some code; what Pat is shown is focus(): the first error with its lines and its real cause
+      const PC = () => PatOS.patCoder;
+      const rawProblems = (name, code) => { const o = optsFor(name); if (!o || !window.PitCode || code == null) return []; try { return window.PitCode.check(String(code), o); } catch (e) { return [{ severity: 'error', kind: 'SyntaxError', line: 1, col: 1, message: String(e.message || e) }]; } };
+      const problemsOf = (name) => proj.files[name] == null ? [] : PC().focus(String(proj.files[name]), rawProblems(name, proj.files[name]), 8);
+      /* (5.0) the guard: an edit that would break the file (a new syntax error) or add errors while fixing is not saved. The
+         file stays as it was, and Pat sees why, what the file looks like there now, and what to do instead. */
+      const refused = (n, before, after, tool, line) => {
+        if (!optsFor(n)) return null;
+        const pb = rawProblems(n, before), pa = rawProblems(n, after); const g = PC().guard(pb, pa); if (!g) return null;
+        const firstNew = (PC().errors(pa)[0] || {}).line || 1; const near = line || firstNew; const fixing = PC().errors(pb).length > 0;
+        step('↩', T('Not saved') + ': ' + T('Pat’s change to') + ' ' + n + ' ' + T('would have added errors, so the file stays as it was'), 'act warn');
+        return { notSaved: true, error: 'NOT SAVED: ' + n + ' is unchanged, because ' + g.why + '.',
+          your_change_would_cause: PC().focus(after, pa, 3),
+          file_there_now: PC().numbered(before, Math.min(near, firstNew) - 4, Math.max(near, firstNew) + 6),
+          problems_now: fixing ? PC().focus(before, pb, 4) : 'none: the file was clean before this change',
+          what_to_do: fixing ? 'Fix only the FIRST problem in problems_now: read its lines and its cause, then change exactly those lines with replace_lines (the numbers are in file_there_now). Keep every ( [ { and " closed.' : 'Make the change again, smaller, keeping every ( [ { and " closed. replace_lines with the numbers in file_there_now is the safest way.' };
+      };
       const outline = () => ({ name: proj.name, language: proj.meta.language, entry: proj.meta.entry, files: Object.keys(proj.files).map((f) => ({ name: f, size: String(proj.files[f] || '').length })), permissions: proj.meta.permissions.slice() });
       const AGENT_TOOLS = {
         list_files: () => outline(),
-        read_file: (a) => { if (proj.files[a.name] == null) return { error: 'No file named ' + a.name + '.' }; step('👁', T('Read') + ' ' + a.name, 'act'); return { name: a.name, content: String(proj.files[a.name]).slice(0, 11000) }; },
+        // (5.0) with line numbers (for replace_lines, and for reading errors); from/to read a part of a long file
+        read_file: (a) => {
+          if (proj.files[a.name] == null) return { error: 'No file named ' + a.name + '.' }; step('👁', T('Read') + ' ' + a.name, 'act');
+          const src = String(proj.files[a.name]), n = src.split('\n').length; let from = Math.max(1, +a.from || 1), to = Math.min(n, +a.to || n);
+          let text = PC().numbered(src, from, to); while (text.length > 9000 && to > from + 20) { to = from + Math.floor((to - from) * 0.7); text = PC().numbered(src, from, to); }
+          return Object.assign({ name: a.name, lines: n, content: text }, to < n ? { more: 'Lines ' + (to + 1) + ' to ' + n + ' are not shown: read_file with from: ' + (to + 1) + '.' } : {}, { note: 'Each line starts with its number (not part of the code).' });
+        },
         write_file: (a) => {
           const n = String(a.name || ''); if (!/^[\w.-]{1,60}$/.test(n) || !EXT_OK.test(n) || n === META) return { error: 'That file name is not allowed: use letters, numbers, dots and dashes, ending with .pitx, .pit, .pitoss, .html, .css, .js, .json, .txt or .md.' };
           const isNew = proj.files[n] == null;
@@ -575,8 +600,10 @@
           if (String(a.content || '').length >= 11900) return { error: 'Too long for one write_file (12,000 characters at most): the end was cut off. Split the app into smaller files (main.pitx and parts it uses), or write a shorter file and add the rest with edit_file.' };
           // (4.4) never wipe out most of a file to "fix" it: that's what a fixing loop does when it has lost track of the file
           if (!isNew) { const oldN = String(proj.files[n]).split('\n').length, newN = String(a.content || '').split('\n').length; if (oldN >= 20 && newN < oldN * 0.5) return { error: 'Refused: that would replace ' + oldN + ' lines of ' + n + ' with ' + newN + ', losing most of the file. Fix the errors with edit_file (one block at a time; each problem shows its lines), or read_file first.' }; }
-          const fixed = []; const code = repair(n, String(a.content || ''), fixed);
-          const before = isNew ? null : String(proj.files[n]); proj.files[n] = code; fsx().write(pdir(proj.name) + '/' + n, code); cur = n; view = 'code'; drawAll();
+          const fixed = []; const code = repair(n, PC().stripNumbers(String(a.content || '')), fixed);
+          const before = isNew ? null : String(proj.files[n]);
+          if (!isNew) { const no = refused(n, before, code, 'write_file'); if (no) return no; }
+          proj.files[n] = code; fsx().write(pdir(proj.name) + '/' + n, code); cur = n; view = 'code'; drawAll();
           (isNew ? changes.created : changes.changed).add(n); changes.deleted.delete(n); tested = { run: false, build: false, ui: false };
           const problems = problemsOf(n); const errs = problems.filter((p) => p.severity === 'error').length;
           stepTools(step(isNew ? '＋' : '✎', (isNew ? T('Created') : T('Rewrote')) + ' ' + n + ' · ' + code.split('\n').length + ' ' + T('lines') + (errs ? ' · ' + errs + ' ' + T('errors') : ''), errs ? 'act warn' : 'act'), n, before, code);
@@ -584,18 +611,31 @@
         },
         edit_file: (a) => {
           const n = String(a.name || ''); if (proj.files[n] == null) return { error: 'No file named ' + n + '. Use write_file for a new file.' };
-          const src = String(proj.files[n]), old = String(a.old_text || ''); if (!old.trim()) return { error: 'old_text is empty: copy the block to replace from the file.' };
+          const src = String(proj.files[n]), old = PC().stripNumbers(String(a.old_text || '')); if (!old.trim()) return { error: 'old_text is empty: copy the block to replace from the file.' };
           // the block, exactly; or else ignoring spaces and indentation (the model often gets the spaces wrong)
-          const f = findBlock(src, old);
-          if (f.error === 'more than once') return { error: 'old_text appears more than once in ' + n + ': include a line before or after it so it is unique.' };
-          if (f.error) return { error: 'old_text is not in ' + n + '. Copy it from these lines (without the numbers), or use write_file to rewrite the file:', closest: f.closest || [] };
-          let nt = String(a.new_text || ''); if (f.indent != null) nt = reindent(nt, f.indent); else if (f.trimmed) nt = nt.trim();
+          const f = PC().findBlock(src, old);
+          if (f.error === 'more than once') return { error: 'old_text appears more than once in ' + n + ': include a line before or after it so it is unique, or use replace_lines with the line numbers.' };
+          if (f.error) return { error: 'old_text is not in ' + n + '. These are the closest lines, numbered: use replace_lines with their numbers (easiest), or copy them exactly without the numbers.', closest: f.closest || '' };
+          let nt = PC().stripNumbers(String(a.new_text || '')); if (f.indent != null) nt = PC().reindent(nt, f.indent); else if (f.trimmed) nt = nt.trim();
           const fixed = []; const code = repair(n, src.slice(0, f.at) + nt + src.slice(f.at + f.len), fixed); const before = src; const at = f.at;
+          { const no = refused(n, before, code, 'edit_file', src.slice(0, at).split('\n').length); if (no) return no; }
           proj.files[n] = code; fsx().write(pdir(proj.name) + '/' + n, code); cur = n; view = 'code'; drawAll();
           if (!changes.created.has(n)) changes.changed.add(n); tested = { run: false, build: false, ui: false };
           const line = src.slice(0, at).split('\n').length; const problems = problemsOf(n); const errs = problems.filter((p) => p.severity === 'error').length;
           stepTools(step('✎', T('Edited') + ' ' + n + ' · ' + T('line') + ' ' + line + ' (−' + old.split('\n').length + ' +' + String(a.new_text || '').split('\n').length + ')' + (errs ? ' · ' + errs + ' ' + T('errors') : ''), errs ? 'act warn' : 'act'), n, before, code);
           return { edited: n, line, matched: f.how, fixedByPitCode: fixed, problems, note: problems.length ? 'Fix every error.' : 'No problems.' };
+        },
+        // (5.0) lines from..to (numbers from read_file or from a problem) replaced by text; to = from - 1 inserts before from
+        replace_lines: (a) => {
+          const n = String(a.name || ''); if (proj.files[n] == null) return { error: 'No file named ' + n + '. Use write_file for a new file.' };
+          const src = String(proj.files[n]); const r = PC().replaceLines(src, a.from, a.to, a.text); if (r.error) return { error: r.error, file: PC().numbered(src, (+a.from || 1) - 3, (+a.from || 1) + 6) };
+          const fixed = []; const code = repair(n, r.code, fixed); const before = src; const from = Math.floor(+a.from);
+          { const no = refused(n, before, code, 'replace_lines', from); if (no) return no; }
+          proj.files[n] = code; fsx().write(pdir(proj.name) + '/' + n, code); cur = n; view = 'code'; drawAll();
+          if (!changes.created.has(n)) changes.changed.add(n); tested = { run: false, build: false, ui: false };
+          const problems = problemsOf(n); const errs = PC().errors(problems).length;
+          stepTools(step('✎', T('Edited') + ' ' + n + ' · ' + T('line') + ' ' + from + ' (−' + r.removed + ' +' + r.added + ')' + (errs ? ' · ' + errs + ' ' + T('errors') : ''), errs ? 'act warn' : 'act'), n, before, code);
+          return { edited: n, lines_now: PC().numbered(code, from - 2, from + r.added + 2), fixedByPitCode: fixed, problems, note: problems.length && errs ? 'Fix the first error (its lines and cause are shown).' : 'No errors.' };
         },
         delete_file: (a) => {
           const n = String(a.name || ''); if (proj.files[n] == null) return { error: 'No file named ' + n + '.' }; if (n === proj.meta.entry) return { error: n + ' is the start file: it cannot be deleted.' };
@@ -709,21 +749,6 @@
         Object.entries(checkpoint.files).forEach(([f, c]) => { proj.files[f] = c; fsx().write(pdir(proj.name) + '/' + f, c); });
         proj.meta = JSON.parse(checkpoint.meta); saveMeta(); cur = proj.meta.entry; drawAll(); step('↺', T('Reverted every change Pat made for this request.'), 'act'); agentRevert.hidden = true;
       }
-      const findBlock = (src, old) => {
-        const at = src.indexOf(old); if (old && at >= 0) return src.indexOf(old, at + 1) >= 0 ? { error: 'more than once' } : { at, len: old.length, how: 'exact' };
-        const tr = String(old || '').trim(); if (tr && tr !== old) { const a2 = src.indexOf(tr); if (a2 >= 0) return src.indexOf(tr, a2 + 1) >= 0 ? { error: 'more than once' } : { at: a2, len: tr.length, how: 'without the spaces around it', trimmed: true }; }
-        const norm = (l) => l.trim().replace(/\s+/g, ' '); const S = src.split('\n'); let O = String(old || '').split('\n').map(norm);
-        while (O.length && !O[0]) O.shift(); while (O.length && !O[O.length - 1]) O.pop(); if (!O.length) return { error: 'empty' };
-        const hits = []; for (let i = 0; i + O.length <= S.length; i++) { let ok = true; for (let k = 0; k < O.length && ok; k++) ok = norm(S[i + k]) === O[k]; if (ok) hits.push(i); }
-        if (hits.length === 1) { const i = hits[0]; const start = S.slice(0, i).join('\n').length + (i ? 1 : 0); return { at: start, len: S.slice(i, i + O.length).join('\n').length, how: 'ignoring spaces', indent: (S[i].match(/^\s*/) || [''])[0] }; }
-        if (hits.length > 1) return { error: 'more than once' };
-        // the closest lines, numbered, so the next try can copy them exactly
-        const want = new Set((O[0].match(/[A-Za-z_]\w*|\S/g) || [])); let best = -1, score = 0;
-        S.forEach((l, i) => { const got = (l.match(/[A-Za-z_]\w*|\S/g) || []); const sc = got.filter((t) => want.has(t)).length / Math.max(1, want.size); if (sc > score) { score = sc; best = i; } });
-        return { error: 'not found', closest: best < 0 ? [] : S.slice(Math.max(0, best - 1), best + O.length + 1).map((l, k) => (Math.max(0, best - 1) + k + 1) + ': ' + l) };
-      };
-      const reindent = (text, indent) => { const L = String(text).split('\n'); const ind = L.filter((l) => l.trim()).map((l) => (l.match(/^\s*/) || [''])[0].length); const m = ind.length ? Math.min(...ind) : 0; return L.map((l) => l.trim() ? indent + l.slice(m) : l).join('\n'); };
-      const jsToPit = (c) => String(c || '').split(/("(?:[^"\\\n]|\\.)*")/).map((part, i) => i % 2 ? part : part.replace(/\|\|/g, 'or').replace(/&&/g, 'and').replace(/!==/g, '!=').replace(/===/g, '==').replace(/\b(?:null|undefined)\b/g, 'nil').replace(/!(?=[A-Za-z_(])/g, 'not ')).join('');
       // PitCode repairs what it is sure about, and two things it can't (a function or a variable declared the JavaScript way)
       function repair(name, code, fixed) {
         const o = optsFor(name); if (!o) return code;
@@ -733,7 +758,7 @@
         if (!o.css) code = code.replace(/^(\s*)(?:let|const|var|list|array|int|integer|string|str|num|number|dict|map|set|float|double|bool|boolean|auto)\s+([A-Za-z_]\w*)\s*=(?!=)/gm, (m, sp, nm) => { fixed.push('pit ' + nm + ' ='); return sp + 'pit ' + nm + ' ='; })
           .replace(/^(\s*)pit\s+([A-Za-z_]\w*)\s*\(([^)\n]*)\)\s*=>/gm, (m, sp, nm, args) => { fixed.push(nm + '(...) =>'); return sp + nm + '(' + args + ') =>'; })
           .replace(/([=+\-*\/(,]\s*|\bsay\s+|\bback\s+)pit\s+(?=[A-Za-z_])/g, '$1');
-        if (!o.css) { const before = code; code = jsToPit(code); if (code !== before) fixed.push('JavaScript operators written in PitCode (and, or, not, ==, nil)'); }
+        if (!o.css) { const before = code; code = PC().jsToPit(code); if (code !== before) fixed.push('JavaScript operators written in PitCode (and, or, not, ==, nil)'); }
         if (o.jsx) { const before = code; code = code.replace(/(\(\s*[\w,\s]*\)\s*=>\s*)(?!\{)([A-Za-z_][\w.\[\]\"']*\s*(?:[+\-*\/]?=)(?!=)[^{}\n]*?)\}/g, '$1{ $2 }}'); if (code !== before) fixed.push('an assignment inside the markup needs { }'); }
         if (!o.css) { const undo = (c) => { const seen = new Set(); return c.split('\n').map((l) => { const m = /^(\s*)pit\s+([A-Za-z_]\w*)\s*=(?!=)/.exec(l); if (!m) return l; if (seen.has(m[2])) return l.replace(/^(\s*)pit\s+/, '$1'); seen.add(m[2]); return l; }).join('\n'); }; const before = code; code = undo(code); if (code !== before) fixed.push('a name declared twice is just changed'); }
         return code;
@@ -745,21 +770,27 @@
         agentTasks.append(h('b', {}, T('Tasks') + ' · ' + tasks.filter((t) => t.done).length + '/' + tasks.length), ...tasks.map((t, i) => h('div', { class: 'ps-task' + (t.done ? ' done' : i === cur ? ' now' : '') }, h('span', { class: 'ps-task-ic' }, t.done ? '✓' : i === cur ? '◐' : '○'), h('span', {}, t.text))));
       }
       // what's sent: the request itself, always, then the latest steps (starting on a whole tool call), within the relay's 40
-      const recent = (m) => { if (m.length <= 36) return m; let i = m.length - 34; while (i < m.length && m[i].role !== 'assistant') i++; return [m[0]].concat(m.slice(i)); };
+      const recent = (m) => { if (m.length <= 36) return m; let u = -1; m.forEach((x, k) => { if (x.role === 'user') u = k; }); let i = m.length - 34; while (i < m.length && m[i].role !== 'assistant') i++; return u >= 0 && u < i ? [m[u]].concat(m.slice(i)) : m.slice(Math.min(i, u >= 0 ? u : i)); };
       let usedLinux = false, offStep = null;
-      /* (4.4) the fixing loop, watched: each file's best version (fewest errors) is kept; the same error three times in a row
-         makes Pat stop and look; six failed fixes on one file stop Code with Pat (and the file goes back to its best version) */
-      let best = {}, fails = {}, lastErr = {}, same = {}, stuck = null;
-      const errCount = (n) => problemsOf(n).filter((p) => p.severity === 'error').length;
-      function watchFix(n, out) {
+      /* (4.4, 5.0) the fixing loop, watched: each file's best version (fewest errors) is kept. Only attempts that make no
+         progress count (an edit that was not saved, or one that leaves as many errors): any progress starts the count again.
+         At 3 and 6 such attempts in a row Pat gets a fresh look (the whole place, numbered, with the error's real cause);
+         at 9 Code with Pat stops on that file, which goes back to its best version. */
+      let best = {}, fails = {}, stuck = null;
+      const STUCK_AT = 9;
+      const errCount = (n) => PC().errors(rawProblems(n, proj.files[n])).length;
+      function watchFix(n, out, notSaved) {
         if (proj.files[n] == null) return out;
-        const errs = errCount(n), code = String(proj.files[n]);
+        const errs = errCount(n), code = String(proj.files[n]); const prev = best[n] ? best[n].errs : Infinity;
         if (!best[n] || errs < best[n].errs || (errs === best[n].errs && code.length >= best[n].code.length)) best[n] = { code, errs };
-        if (!errs) { fails[n] = 0; same[n] = 0; lastErr[n] = ''; return out; }
-        fails[n] = (fails[n] || 0) + 1; const sig = (problemsOf(n).find((p) => p.severity === 'error') || {}).message || '';
-        same[n] = sig && sig === lastErr[n] ? (same[n] || 1) + 1 : 1; lastErr[n] = sig;
-        if (fails[n] >= 6) { stuck = n; return Object.assign({}, out, { error: 'Stopped: ' + n + ' still has errors after 6 fixes. Do not change it again: say to the person, in one or two sentences, what blocks it.' }); }
-        if (same[n] >= 3) return Object.assign({}, out, { note: 'This same error came back ' + same[n] + ' times: stop rewriting. Look at the lines shown with it, search_docs for its message, then make ONE precise edit_file.' });
+        if (!notSaved && (!errs || errs < prev)) { fails[n] = 0; return out; }
+        if (!notSaved && !errs) return out;
+        fails[n] = (fails[n] || 0) + 1;
+        if (fails[n] >= STUCK_AT) { stuck = n; return Object.assign({}, out, { error: 'Stopped: ' + n + ' still has errors after ' + STUCK_AT + ' tries without progress. Do not change it again: say to the person, in one or two sentences, what blocks it.' }); }
+        if (fails[n] === 3 || fails[n] === 6) {
+          const raw = rawProblems(n, code), first = PC().errors(raw)[0] || {}; const why = PC().cause(code, first); const at = Math.min(first.line || 1, why ? why.line : first.line || 1);
+          return Object.assign({}, out, { fresh_look: { why_you_see_this: fails[n] + ' tries on ' + n + ' without progress. Stop and read before the next change.', error: first.message, error_line: first.line, real_cause: why ? why.text : 'the error is on line ' + first.line + ' itself', the_place: PC().numbered(code, at - 8, (first.line || at) + 8), how: 'Change only the line(s) of the real cause, with replace_lines. If you are not sure what a word or function does, search_docs it first. Do not rewrite anything else.' } });
+        }
         return out;
       }
       function putBackBest() {
@@ -767,20 +798,42 @@
         Object.keys(best).forEach((n) => { if (proj.files[n] == null) return; const now = errCount(n); if (now > best[n].errs) { proj.files[n] = best[n].code; fsx().write(pdir(proj.name) + '/' + n, best[n].code); back.push(n + ' (' + best[n].errs + ' ' + T('errors') + ')'); } });
         if (back.length) { drawAll(); step('↩', T('Put back the best version of') + ' ' + back.join(', '), 'act'); }
       }
-      async function codeWithPat(goal) {
+      /* (5.0) continuing where Pat left off: each project keeps its conversation with Pat (made small), its plan and how it
+         ended. A request that stopped (Stop, a problem, offline, too many steps, a closed window) shows Continue; a new
+         request carries on the same conversation, so "make that button bigger" knows which button. */
+      const SKEY = () => 'patcodePat:' + proj.name;
+      const loadSession = () => { try { return proj ? PatOS.store.get(SKEY(), null) : null; } catch (e) { return null; } };
+      const saveSession = (x) => { try { if (proj) PatOS.store.set(SKEY(), Object.assign(x, { at: Date.now() })); } catch (e) {} };
+      const agentResume = h('div', { class: 'ps-agent-resume', hidden: true }); agentLog.parentNode.insertBefore(agentResume, agentLog);
+      function drawResume() {
+        const x = loadSession(); agentResume.innerHTML = ''; agentResume.hidden = !(x && !x.done && x.goal) || !!agentAbort; if (agentResume.hidden) return;
+        const t = x.tasks || [], left = t.filter((k) => !k.done).length;
+        if (!tasks.length && t.length) { tasks = t; drawTasks(); }
+        agentResume.append(h('div', {}, h('b', {}, T('Pat stopped before finishing')), h('span', {}, '“' + String(x.goal).slice(0, 120) + '”' + (t.length ? ' · ' + (t.length - left) + '/' + t.length + ' ' + T('tasks done') : ''))),
+          h('div', { class: 'ps-row' }, h('button', { class: 'btn primary', onclick: () => codeWithPat(null, true) }, T('Continue')), h('button', { class: 'btn', onclick: () => { saveSession(Object.assign(x, { done: true })); drawResume(); } }, T('Dismiss'))));
+      }
+      async function codeWithPat(goal, resume) {
         if (!PatOS.patAI && PatOS.loadPatAI) { try { await PatOS.loadPatAI(); } catch (e) {} } // (Pat Intelligence's code, loaded the first time)
         if (!PatOS.patAI || !PatOS.patAI.usable()) { step('ℹ', T('Turn on Pat Intelligence first: Settings › Pat Intelligence.'), 'warn'); PatOS.launch('settings', { pane: 'patai' }); return; }
         if (!PatOS.account.signedIn()) { step('ℹ', T('Sign in to your PatOS account to use Pat Intelligence.'), 'warn'); return; }
         if (window.PitCode == null && PatOS.loadPitCode) { try { await PatOS.loadPitCode(); } catch (e) {} }
-        const fr = (PatOS.settings.language || '').startsWith('fr'); const msgs = [{ role: 'user', content: goal }];
+        const fr = (PatOS.settings.language || '').startsWith('fr'); const prev = loadSession(); let msgs;
+        if (resume && prev && prev.goal) {
+          goal = prev.goal; tasks = (prev.tasks || []).map((t) => ({ text: t.text, done: !!t.done }));
+          const left = tasks.map((t, i) => t.done ? null : (i + 1) + '. ' + t.text).filter(Boolean);
+          msgs = PC().pack(prev.msgs || [], 30).concat([{ role: 'user', content: (fr ? 'Continue cette demande là où tu t’es arrêté : ' : 'Continue this request where you stopped: ') + goal + (left.length ? (fr ? '\nTâches qui restent : ' : '\nTasks left: ') + left.join('; ') : '') + (fr ? '\nLes fichiers ont peut-être changé depuis : regarde-les (list_files, read_file) avant de changer quoi que ce soit.' : '\nThe files may have changed since: look at them (list_files, read_file) before changing anything.') }]);
+        } else { const recentPrev = prev && prev.msgs && Date.now() - (prev.at || 0) < 864e5; msgs = PC().pack(recentPrev ? prev.msgs : [], 20).concat([{ role: 'user', content: goal }]); tasks = []; } // (the same conversation for a day: a follow-up knows what was just made)
         checkpoint = { files: Object.assign({}, proj.files), meta: JSON.stringify(proj.meta) }; agentRevert.hidden = false;
-        tasks = []; drawTasks(); changes = { created: new Set(), changed: new Set(), deleted: new Set(), perms: false }; tested = { run: false, build: false, ui: false };
-        best = {}; fails = {}; lastErr = {}; same = {}; stuck = null;
+        drawTasks(); changes = { created: new Set(), changed: new Set(), deleted: new Set(), perms: false }; tested = { run: false, build: false, ui: false };
+        best = {}; fails = {}; stuck = null;
         Object.keys(proj.files).forEach((f) => { if (optsFor(f)) best[f] = { code: String(proj.files[f]), errs: errCount(f) }; }); // (what it was before Pat started counts too)
-        step('›', goal, 'me'); agentGo.disabled = true; agentStop.disabled = false; agentIn.value = '';
-        const ac = new AbortController(); agentAbort = ac; let finished = null;
+        step(resume ? '↻' : '›', resume ? T('Continue') + ': ' + goal : goal, 'me'); agentGo.disabled = true; agentStop.disabled = false; agentIn.value = '';
+        const ac = new AbortController(); agentAbort = ac; agentResume.hidden = true; let finished = null, why = 'stopped';
+        const keep = () => saveSession({ goal, msgs: PC().pack(msgs, 40), tasks: tasks.map((t) => ({ text: t.text, done: t.done })), done: !!finished, why });
         try {
-          for (let round = 0; round < 40 && !finished && !stuck; round++) {
+          let round = 0;
+          let lastSig = '', same = 0, looped = null;
+          for (; round < 40 && !finished && !stuck && !looped; round++) {
             // "Thinking…" until the first words; then the bubble is Pat saying what it's doing
             const bubble = step('', '', 'pat thinking'); bubble.lastChild.innerHTML = '<span class="ps-dots">' + PatOS.esc(T('Thinking')) + '<i>.</i><i>.</i><i>.</i></span>'; let text = '';
             const end = await PatOS.patAI.stream({ messages: recent(msgs), ctx: { lang: fr ? 'fr' : 'en', mode: 'studio', project: outline() } }, (ev) => {
@@ -794,23 +847,35 @@
               for (const c of end.calls) {
                 const fn = AGENT_TOOLS[c.name]; let out;
                 try { out = fn ? await fn(c.arguments || {}) : { error: 'Unknown tool.' }; } catch (e) { out = { error: String(e.message || e) }; }
-                if (/^(write_file|edit_file)$/.test(c.name) && out && !out.error) out = watchFix(String((c.arguments || {}).name || ''), out);
+                if (/^(write_file|edit_file|replace_lines)$/.test(c.name) && out && (!out.error || out.notSaved)) out = watchFix(String((c.arguments || {}).name || ''), out, !!out.notSaved);
                 if (c.name === 'finish' && out.done) finished = out.summary || T('Done.');
+                // (5.0) the same call refused the same way again and again: Pat is told plainly at 3, and stops at 5
+                if (out && out.error) { const sg = c.name + JSON.stringify(c.arguments || {}).slice(0, 4000) + String(out.error).slice(0, 200); same = sg === lastSig ? same + 1 : 1; lastSig = sg; } else { same = 0; lastSig = ''; }
+                if (same === 3) out = Object.assign({}, out, { repeated: 'You made this exact call 3 times and got the same answer. Calling it again will not work: read the error and do what it asks (for example run_app, test_app and build_app before finish; read_file before edit_file).' });
+                if (same >= 5) looped = c.name;
                 // the plan stays in view: after real work, which task is in progress and what's left (so tasks get checked off)
-                if (tasks.length && /^(write_file|edit_file|delete_file|run_app|test_app|build_app)$/.test(c.name) && out && !out.error) { const left = tasks.map((t, i) => t.done ? null : (i + 1) + '. ' + t.text).filter(Boolean); if (left.length) { out.tasks_left = left; out.reminder = 'Task ' + left[0] + ' is in progress: call complete_task as soon as it is done, then go to the next one.'; } }
+                if (tasks.length && /^(write_file|edit_file|replace_lines|delete_file|run_app|test_app|build_app)$/.test(c.name) && out && !out.error) { const left = tasks.map((t, i) => t.done ? null : (i + 1) + '. ' + t.text).filter(Boolean); if (left.length) { out.tasks_left = left; out.reminder = 'Task ' + left[0] + ' is in progress: call complete_task as soon as it is done, then go to the next one.'; } }
                 msgs.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(out).slice(0, 11500) });
               }
-            } else break;
+              keep(); // (after every step: closing the window, a crash or going offline loses nothing)
+            } else { if (text.trim()) msgs.push({ role: 'assistant', content: text.trim() }); why = 'answered'; break; }
           }
           if (finished) {
+            why = 'finished';
             // the summary: Pat's words, then exactly what changed (from PatCode's own record, never from memory)
             const list = (label, set) => set.size ? label + ': ' + [...set].join(', ') : null;
             const lines = [list(T('Created'), changes.created), list(T('Changed'), changes.changed), list(T('Deleted'), changes.deleted), changes.perms ? T('Permissions') + ': ' + (proj.meta.permissions.join(', ') || T('none')) : null].filter(Boolean);
             const done = step('✓', finished, 'ok'); if (lines.length) done.lastChild.appendChild(h('div', { class: 'ps-changes' }, ...lines.map((l) => h('div', {}, l))));
-          } else if (stuck) step('!', T('Pat couldn’t fix') + ' ' + stuck + ' ' + T('after 6 tries, so it stopped instead of going in circles. Its best version is kept. Tell Pat more about what you want, or fix the error shown in the editor.'), 'warn');
-          else if (!agentLog.querySelector('.ps-step.ok')) step('ℹ', T('Pat stopped before finishing. Ask again to keep going.'));
-        } catch (e) { agentLog.querySelectorAll('.ps-step.thinking').forEach((x) => x.remove()); step('!', e.name === 'AbortError' ? T('Stopped.') : (e.code === 'offline' ? T('Pat Intelligence is offline right now.') : T('That didn’t work') + ': ' + (e.message || e)), 'warn'); }
-        finally { try { putBackBest(); } catch (e) {} agentAbort = null; agentGo.disabled = false; agentStop.disabled = true; saveFile(); saveMeta(); checkNow(); }
+          } else if (stuck) { why = 'stuck'; step('!', T('Pat couldn’t fix') + ' ' + stuck + ' ' + T('after 9 tries without progress, so it stopped instead of going in circles. Its best version is kept. Tell Pat more about what you want, or fix the error shown in the editor.'), 'warn'); }
+          else if (looped) { why = 'loop'; step('!', T('Pat kept repeating the same step that didn’t work, so it stopped. Tell Pat more about what you want, then Continue.'), 'warn'); }
+          else if (round >= 40) why = 'limit';
+        } catch (e) { why = e.name === 'AbortError' ? 'stopped' : 'error'; agentLog.querySelectorAll('.ps-step.thinking').forEach((x) => x.remove()); step('!', e.name === 'AbortError' ? T('Stopped.') : (e.code === 'offline' ? T('Pat Intelligence is offline right now.') : T('That didn’t work') + ': ' + (e.message || e)), 'warn'); }
+        finally {
+          // a question answered without changing anything counts as done; anything else that didn't finish can be continued
+          if (why === 'answered' && !(changes.created.size + changes.changed.size + changes.deleted.size)) finished = finished || true;
+          try { putBackBest(); } catch (e) {} try { keep(); } catch (e) {}
+          agentAbort = null; agentGo.disabled = false; agentStop.disabled = true; saveFile(); saveMeta(); checkNow(); drawResume();
+        }
       }
       agentGo.onclick = () => { const g = agentIn.value.trim(); if (g && proj) codeWithPat(g); };
       agentIn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); agentGo.click(); } });
@@ -910,5 +975,5 @@
     onArgs(win, a) { if (a.importPath && win._importPath) win._importPath(a.importPath); else if (a.project && win._open) win._open(a.project); else if (a.playground && win._playground) win._playground(a.playground); }
   });
   PatOS.iconDefs.pitstudio = { bg: 'linear-gradient(160deg,#0e6a7e,#0b2e38)', svg: () => '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><path d="M22 20 12 32l10 12M42 20l10 12-10 12" stroke="#7ff0e0" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M36 16 28 48" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>' };
-  PatOS.studio = { TEMPLATES, buildHtml, loadProject, newProject, listProjects, toApp, exportProject, parseProject, placeProject };
+  PatOS.studio = { TEMPLATES, LOOK, buildHtml, loadProject, newProject, listProjects, toApp, exportProject, parseProject, placeProject };
 })();

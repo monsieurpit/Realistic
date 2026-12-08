@@ -72,10 +72,10 @@ test('Code with Pat: tasks, one file then one block at a time, checks, asks befo
   assert.deepEqual(errors.filter((e) => !/spaces\.js/.test(e)), []); await page.close(); // (Spaces reacts to the stand-in sign-in, which has no real account)
 });
 
-// (4.4) the fixing loop: Pat "fixes" a working file into errors again and again. PatCode refuses a rewrite that would wipe out
-// most of the file, tells Pat to stop and look when the same error keeps coming back, stops after six failed fixes, and puts
-// back the best version (here: the working one Pat wrote first)
-test('Code with Pat never loops forever or wipes a file: it stops after 6 failed fixes and keeps the best version', { skip: skipNoBrowser }, async () => {
+// (4.4, 5.0) the fixing loop: Pat "fixes" a working file into errors again and again. PatCode refuses a rewrite that would
+// wipe out most of the file and refuses each change that would add a syntax error (NOT SAVED: the file stays as it was),
+// gives Pat a fresh look (the place, numbered, with the real cause) at 3 and 6 tries without progress, and stops at 9
+test('Code with Pat never breaks a working file or loops forever: bad changes are not saved, and it stops after 9 tries without progress', { skip: skipNoBrowser }, async () => {
   const page = await b.newPage({ viewport: { width: 1280, height: 800 } }); await boot(page, srv.base, { fresh: true });
   const sent = [];
   const call = (name, args) => [{ type: 'tools', calls: [{ id: 'c' + sent.length, name, arguments: args }], assistant: { role: 'assistant', content: '', tool_calls: [{ id: 'c' + sent.length, type: 'function', function: { name, arguments: JSON.stringify(args) } }] } }];
@@ -84,7 +84,9 @@ test('Code with Pat never loops forever or wipes a file: it stops after 6 failed
   const STEPS = [
     () => call('write_file', { name: 'main.pitx', content: GOOD }),
     () => call('write_file', { name: 'main.pitx', content: 'App() => <main>oops' }), // (a "fix" that would wipe the file: refused)
-    ...Array.from({ length: 8 }, (_, i) => () => call('edit_file', i === 0 ? { name: 'main.pitx', old_text: '<h1>{state.count}</h1>', new_text: '<h1>{state.count</h1>' } : { name: 'main.pitx', old_text: '// note ' + i, new_text: '// note ' + i + ' {{' })),
+    ...Array.from({ length: 10 }, (_, i) => () => (i % 2
+      ? call('replace_lines', { name: 'main.pitx', from: 6, to: 6, text: '  <h1>{state.count</h1>' })
+      : call('edit_file', { name: 'main.pitx', old_text: '<h1>{state.count}</h1>', new_text: '<h1>{state.count</h1>' }))),
     () => call('finish', { summary: 'never reached' })
   ];
   await page.route('**/api/pat/status', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"online":true}' }));
@@ -99,9 +101,48 @@ test('Code with Pat never loops forever or wipes a file: it stops after 6 failed
   await page.waitForFunction(() => /couldn’t fix|couldn't fix/.test(document.querySelector('.ps-agent-log').textContent), null, { timeout: 30000 });
   const tool = (i) => JSON.parse(sent[i].messages.filter((m) => m.role === 'tool').pop().content);
   assert.match(tool(2).error, /losing most of the file/, 'the wiping rewrite was refused');
-  assert.ok(sent.length <= 9, 'it stopped instead of looping: ' + sent.length + ' rounds');
-  assert.ok(sent.some((s, i) => i >= 2 && /same error came back/.test(JSON.stringify(s.messages.filter((m) => m.role === 'tool').pop() || {}))), 'Pat was told to stop and look');
-  await page.waitForFunction(() => /Put back the best version/.test(document.querySelector('.ps-agent-log').textContent), null, { timeout: 5000 });
-  assert.equal(await page.evaluate(() => PatOS.studio.loadProject('Loop').files['main.pitx']), GOOD, 'the working version is back');
+  assert.equal(tool(3).notSaved, true, 'the change that breaks the file was not saved: ' + JSON.stringify(tool(3)));
+  assert.ok(tool(3).your_change_would_cause && tool(3).file_there_now, 'Pat is shown what its change would cause and the file as it is');
+  assert.ok(sent.length <= 13, 'it stopped instead of looping: ' + sent.length + ' rounds');
+  assert.ok(sent.some((s) => /fresh_look/.test(JSON.stringify(s.messages.filter((m) => m.role === 'tool').pop() || {}))), 'Pat was told to stop and look');
+  assert.equal(await page.evaluate(() => PatOS.studio.loadProject('Loop').files['main.pitx']), GOOD, 'the working file was never broken');
+  await page.close();
+});
+
+// (5.0) continuing where Pat left off: Pat repeats a refused finish, so Code with Pat stops it at 5 identical tries (not
+// after 40 rounds). The project remembers the request: after closing and opening PatCode again, Continue picks it up
+// with the same conversation, the tasks left and the goal
+test('Code with Pat stops a repeated refused step and can Continue where it left off, even after PatCode is closed', { skip: skipNoBrowser }, async () => {
+  const page = await b.newPage({ viewport: { width: 1280, height: 800 } }); await boot(page, srv.base, { fresh: true });
+  const sent = [];
+  const call = (name, args) => [{ type: 'tools', calls: [{ id: 'c' + sent.length, name, arguments: args }], assistant: { role: 'assistant', content: '', tool_calls: [{ id: 'c' + sent.length, type: 'function', function: { name, arguments: JSON.stringify(args) } }] } }];
+  const CODE = 'pit state = store({count: 0})\nApp() => <main>\n  <h1>{state.count}</h1>\n</main>\ndraw(App)';
+  let script = [() => call('set_tasks', { tasks: ['Make the counter', 'Add a reset'] }), () => call('write_file', { name: 'main.pitx', content: CODE }), () => call('finish', { summary: 'done?' })];
+  await page.route('**/api/pat/status', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"online":true}' }));
+  await page.route('**/api/pat/chat', async (r) => { sent.push(JSON.parse(r.request().postData())); const ev = script[Math.min(sent.length, script.length) - 1](); await r.fulfill({ status: 200, contentType: 'text/event-stream', body: ev.map((e) => 'data: ' + JSON.stringify(e) + '\n\n').join('') }); });
+  await page.evaluate(async () => {
+    PatOS.setSetting('patAIApproved', true); PatOS.setSetting('patIntelligence', true);
+    PatOS.account.signedIn = () => true; PatOS.account.cloud = async () => ({ currentToken: async () => 'test-token' });
+    await PatOS.loadPitCode(); PatOS.studio.newProject({ name: 'Resume', language: 'pitcode', template: 'blank' }); PatOS.launch('pitstudio', { project: 'Resume' });
+  });
+  await page.waitForSelector('.ps-patbtn'); await page.click('.ps-patbtn');
+  await page.fill('.ps-agent-in', 'Make a counter with a reset'); await page.click('.ps-agent-foot .btn.primary');
+  await page.waitForFunction(() => /kept repeating/.test(document.querySelector('.ps-agent-log').textContent), null, { timeout: 25000 });
+  assert.ok(sent.length <= 8, 'it stopped after a few identical refusals, not 40 rounds: ' + sent.length);
+  assert.ok(sent.some((s) => /You made this exact call 3 times/.test((s.messages.filter((m) => m.role === 'tool').pop() || {}).content || '')), 'Pat was told it was repeating itself');
+  await page.waitForSelector('.ps-agent-resume:not([hidden])');
+  assert.match(await page.textContent('.ps-agent-resume'), /Make a counter with a reset[\s\S]*0\/2/);
+  // closed and opened again: the request is still there to continue
+  await page.evaluate(() => PatOS.wm.closeAll()); await page.waitForFunction(() => !document.querySelector('.ps-patbtn'), null, { timeout: 5000 });
+  await page.evaluate(() => PatOS.launch('pitstudio', { project: 'Resume' }));
+  await page.waitForSelector('.ps-patbtn'); await page.click('.ps-patbtn');
+  await page.waitForSelector('.ps-agent-resume:not([hidden]) .btn.primary');
+  script = [() => call('complete_task', { task: 1 }), () => [{ type: 'delta', text: 'Paused here.' }, { type: 'done' }]];
+  sent.length = 0; await page.click('.ps-agent-resume:not([hidden]) .btn.primary');
+  await page.waitForFunction(() => /Paused here/.test(document.querySelector('.ps-agent-log').textContent), null, { timeout: 15000 });
+  const first = sent[0].messages; const last = first[first.length - 1];
+  assert.match(last.content, /Continue this request where you stopped: Make a counter with a reset/);
+  assert.match(last.content, /Tasks left: 1\. Make the counter; 2\. Add a reset/);
+  assert.ok(first.some((m) => m.role === 'tool' && /saved/.test(m.content)), 'the earlier conversation came along');
   await page.close();
 });
