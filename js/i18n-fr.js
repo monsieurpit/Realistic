@@ -3042,4 +3042,6 @@ window.PatOS.frStrings = {
     'Pat Intelligence isn’t reachable right now. Félix’s messages will show up when it’s back.': 'Pat Intelligence est injoignable pour l’instant. Les messages de Félix vont apparaître quand il sera de retour.', 'Couldn’t load the conversation.': 'Impossible de charger la conversation.'
     // (5.0) Notification Center and Spotlight
     '1 more notification': '1 autre notification', 'more notifications': 'autres notifications', 'Reply to': 'Répondre à', '1 notification waited': '1 notification en attente', 'notifications waited': 'notifications en attente', 'Notifications are quiet': 'Les notifications sont en sourdine', 'Nothing in': 'Rien dans', 'Press Tab for the next filter.': 'Appuie sur Tab pour le filtre suivant.',
+    // (5.0) lock screen
+    'Clock style': 'Style de l’horloge', 'Under the clock': 'Sous l’horloge', 'Show previews': 'Afficher les aperçus', 'Count only': 'Le nombre seulement', 'Don’t show': 'Ne pas afficher', 'What a notification shows on the lock screen. Click one to open it once you’re in.': 'Ce qu’une notification montre sur l’écran verrouillé. Clique sur une notification pour l’ouvrir une fois connecté.', 'All done': 'Tout est fait', '1 notification': '1 notification', 'notifications': 'notifications', 'Classic': 'Classique', 'Rounded': 'Arrondi', 'Stacked': 'Empilé', 'Thin': 'Fin',
   };

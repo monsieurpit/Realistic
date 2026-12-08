@@ -824,7 +824,15 @@
         },
         lock() {
           const pw = h('input', { class: 'field', type: 'password', placeholder: S().password ? '••••••' : 'No password', style: { width: '160px' } });
-          return [h('h3', {}, 'Lock Screen'), group(row('Login password', h('div', { class: 'st-inline' }, pw, h('button', { class: 'btn', onclick: () => { PatOS.setSetting('password', pw.value); pw.value = ''; pw.placeholder = S().password ? '••••••' : 'No password'; PatOS.notify({ title: S().password ? 'Password set' : 'Password removed', body: 'Used on the PatOS lock screen.', icon: 'settings' }); } }, 'Set')), 'Leave empty for no password. This only protects PatOS, not your computer.'), row('Lock now', h('button', { class: 'btn', onclick: () => PatOS.power.lock() }, 'Lock Screen')))];
+          // (5.0) how the lock screen looks: the clock, the widgets under it, the notifications
+          const L = PatOS.lockScreen; const cur = () => (L.STYLES.some((x) => x[0] === S().lockStyle) ? S().lockStyle : 'classic');
+          const styles = h('div', { class: 'st-lsstyles', role: 'radiogroup', 'aria-label': T('Clock style') }, ...L.STYLES.map(([id, name]) => { const b = h('button', { class: 'st-ls ls-' + id + (cur() === id ? ' on' : ''), role: 'radio', 'aria-checked': String(cur() === id), 'data-style': id, onclick: () => { PatOS.setSetting('lockStyle', id); styles.querySelectorAll('.st-ls').forEach((x) => { const y = x.dataset.style === id; x.classList.toggle('on', y); x.setAttribute('aria-checked', String(y)); }); } }, h('span', { class: 'st-ls-t' }, h('span', {}, '9'), h('i', {}, ':'), h('span', {}, '41')), h('small', {}, T(name))); return b; }));
+          const wl = () => (Array.isArray(S().lockWidgets) ? S().lockWidgets : ['next', 'weather']);
+          const wsw = (id) => { const t = h('button', { class: 'switch' + (wl().includes(id) ? ' on' : ''), role: 'switch', 'aria-checked': String(wl().includes(id)), 'data-lw': id }); t.onclick = () => { const l = wl().includes(id) ? wl().filter((x) => x !== id) : L.WIDGETS.map((x) => x[0]).filter((x) => x === id || wl().includes(x)); PatOS.setSetting('lockWidgets', l); t.classList.toggle('on', l.includes(id)); t.setAttribute('aria-checked', String(l.includes(id))); }; return t; };
+          return [h('h3', {}, T('Clock style')), styles,
+            h('h3', {}, T('Under the clock')), group(...L.WIDGETS.map(([id, name]) => row(T(name), wsw(id)))),
+            group(row(T('Notifications'), select('lockNotifs', [['show', T('Show previews')], ['count', T('Count only')], ['off', T('Don’t show')]]), T('What a notification shows on the lock screen. Click one to open it once you’re in.'))),
+            group(row('Login password', h('div', { class: 'st-inline' }, pw, h('button', { class: 'btn', onclick: () => { PatOS.setSetting('password', pw.value); pw.value = ''; pw.placeholder = S().password ? '••••••' : 'No password'; PatOS.notify({ title: S().password ? 'Password set' : 'Password removed', body: 'Used on the PatOS lock screen.', icon: 'settings' }); } }, 'Set')), 'Leave empty for no password. This only protects PatOS, not your computer.'), row('Lock now', h('button', { class: 'btn', onclick: () => PatOS.power.lock() }, 'Lock Screen')))];
         },
         network() {
           const box = h('div'); const out = [box];

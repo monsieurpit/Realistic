@@ -7,9 +7,8 @@
 
   function lockClock() {
     const d = new Date();
-    $('.lock-date').textContent = d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-    const parts = new Intl.DateTimeFormat(PatOS.locale, { hour: 'numeric', minute: '2-digit', hour12: !PatOS.settings.clock24 }).formatToParts(d);
-    $('.lock-time').textContent = parts.filter((p) => p.type !== 'dayPeriod').map((p) => p.value).join('').trim();
+    $('.lock-date').textContent = d.toLocaleDateString(PatOS.locale, { weekday: 'long', month: 'long', day: 'numeric' });
+    // (the time itself: js/lockscreen.js, in the style picked)
   }
 
   // PatOS started fine: tell the update safety check (js/preload.js)
@@ -34,6 +33,7 @@
     $('.lock-hint').textContent = PatOS.isMobile ? (s.password ? 'Swipe up, then enter your password' : 'Swipe up to open') : '';
     lock.classList.remove('need-pass');
     lockClock(); clearInterval(lockTimer); lockTimer = setInterval(lockClock, 1000);
+    PatOS.emit('lock:show');
     // (a first start goes straight to setup: no lock screen before it, nor between its steps when it reloads for a language)
     if (!PatOS.store.get('setupDone', false) && !s.password) { setTimeout(() => login(), 60); return; }
     if (soft && soft.wasIn && !s.password && !(PatOS.setup && document.getElementById('setup'))) { const was = soft; soft = Object.assign({}, was, { wasIn: false }); setTimeout(() => login(), 60); }
@@ -58,6 +58,7 @@
     if (!shellReady) { PatOS.shell.init(); PatOS.mobile && PatOS.mobile.init(); shellReady = true; if (!(PatOS.setup && PatOS.setup.maybeShow())) firstRun(); else setTimeout(() => PatOS.emit('wm:ready'), 1200); }
     setTimeout(() => lock.classList.add('hidden'), 500);
     PatOS.loggedIn = true;
+    PatOS.emit('lock:hide');
     if (!soft) PatOS.sound.startup();
     if (PatOS.isMobile && PatOS.isIOS && !PatOS.hw.standalone() && !PatOS.store.get('iosHint', false)) { // (never in the PatOS app: it is already one)
       PatOS.store.set('iosHint', true);
