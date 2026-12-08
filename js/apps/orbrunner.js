@@ -136,6 +136,16 @@
     else { x.fillStyle = '#ffd34d'; x.font = '900 64px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('×2', 64, 68); }
     return c;
   }
+  /* (5.0) missions: three at a time, each for one run; done ones pay gems and come back harder */
+  const MISSIONS = [
+    { id: 'gems', text: 'Collect {n} gems in one run', ns: [30, 60, 120, 200] },
+    { id: 'score', text: 'Score {n} in one run', ns: [1500, 3000, 6000, 10000] },
+    { id: 'world', text: 'Reach world {n}', ns: [2, 3, 5, 8] },
+    { id: 'near', text: 'Get {n} close calls in one run', ns: [3, 6, 10, 15] },
+    { id: 'slides', text: 'Slide under {n} bars in one run', ns: [3, 8, 15, 25] },
+    { id: 'powers', text: 'Pick up {n} power-ups in one run', ns: [2, 4, 6, 9] }
+  ];
+  const REWARDS = [60, 120, 200, 300], REVIVE = 150;
   const POWERS = { magnet: { name: 'Magnet', color: 0xff3d5a, time: 8 }, shield: { name: 'Shield', color: 0x4fd0ff, time: 0 }, double: { name: 'Double', color: 0xffd34d, time: 10 } };
 
   PatOS.registerApp({
@@ -216,6 +226,7 @@
         pillar: new THREE.CylinderGeometry(0.85, 0.95, 1.7, 8),
         asteroid: new THREE.IcosahedronGeometry(0.98, 0)
       };
+      const gateBarGeo = new THREE.BoxGeometry(2.3, 0.34, 0.4), gatePostGeo = new THREE.CylinderGeometry(0.07, 0.07, 1.95, 6); // (5.0) a bar high up: slide under it
       const beamGeo = new THREE.BoxGeometry(2.3, 0.45, 0.5), gemGeo = new THREE.OctahedronGeometry(0.42), moverGeo = new THREE.IcosahedronGeometry(0.85, 1);
       const boxMats = W0.boxes.map((c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.45, metalness: 0.5, roughness: 0.3, flatShading: true }));
       const beamM = new THREE.MeshStandardMaterial({ color: W0.edge, emissive: W0.edge, emissiveIntensity: 0.7, metalness: 0.3, roughness: 0.4 });
@@ -264,7 +275,7 @@
       let objs = [], parts = [];
       const objectPools = new Map(), partPool = [];
       const STREAK_WINDOW = 2200;
-      const S = { state: 'menu', lane: 1, x: 0, y: 0.7, vy: 0, speed: 18, dist: 0, pts: 0, score: 0, gems: 0, gemChain: 0, lastGemAt: 0, spawnZ: -40, best: +store.get('orbBest', 0) || 0, shake: 0, world: 0, power: {}, shield: false, safe: 0, newBest: false };
+      const S = { state: 'menu', lane: 1, x: 0, y: 0.7, vy: 0, speed: 18, dist: 0, pts: 0, score: 0, gems: 0, gemChain: 0, lastGemAt: 0, spawnZ: -40, best: +store.get('orbBest', 0) || 0, shake: 0, world: 0, power: {}, shield: false, safe: 0, newBest: false, slide: 0, fromLane: 1, laneAt: -9, near: 0, slides: 0, powers: 0, revived: false, done: [], mids: [] };
 
       /* ---------- worlds: changing smoothly from one to the next ---------- */
       const colorsOf = (w) => ({ bg: new THREE.Color(w.bg), road: new THREE.Color(w.road), grid: new THREE.Color(w.grid), edge: new THREE.Color(w.edge), mtn: new THREE.Color(w.mtn), h0: new THREE.Color(w.hemi[0]), h1: new THREE.Color(w.hemi[1]), b: w.boxes.map((c) => new THREE.Color(c)) });
@@ -290,7 +301,8 @@
       function reset() {
         while (objs.length) releaseObject(objs[objs.length - 1], objs.length - 1);
         while (parts.length) releasePart(parts[parts.length - 1], parts.length - 1);
-        Object.assign(S, { lane: 1, x: 0, y: 0.7, vy: 0, speed: 18, dist: 0, pts: 0, score: 0, gems: 0, gemChain: 0, lastGemAt: 0, spawnZ: -30, power: {}, shield: false, safe: 0, newBest: false });
+        Object.assign(S, { lane: 1, x: 0, y: 0.7, vy: 0, speed: 18, dist: 0, pts: 0, score: 0, gems: 0, gemChain: 0, lastGemAt: 0, spawnZ: -30, power: {}, shield: false, safe: 0, newBest: false, slide: 0, fromLane: 1, laneAt: -9, near: 0, slides: 0, powers: 0, revived: false, done: [] });
+        holder.scale.set(1, 1, 1); S.mids = missionState().active.slice();
         shieldMesh.visible = false; holder.visible = true; goWorld(0, true); S.world = 0;
       }
       const W = () => worldOf(S.world);
@@ -307,6 +319,13 @@
         if (!group.parent) scene.add(group);
         return group;
       }
+      function pooledGate() {
+        const pool = objectPools.get('gate');
+        const g = pool && pool.pop() || (() => { const g = new THREE.Group(); const bar = new THREE.Mesh(gateBarGeo, beamM); bar.position.y = 1.78; g.add(bar); [-1.12, 1.12].forEach((x) => { const p = new THREE.Mesh(gatePostGeo, beamM); p.position.set(x, 0.98, 0); g.add(p); }); return g; })();
+        g.visible = true; g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.scale.set(1, 1, 1);
+        if (!g.parent) scene.add(g);
+        return g;
+      }
       function add(m, o, key) { objs.push(Object.assign({ m, poolKey: key }, o)); }
       function releaseObject(o, i) {
         o.m.visible = false; objs.splice(i, 1);
@@ -318,7 +337,7 @@
         const now = Number.isFinite(at) ? at : performance.now();
         S.gemChain = S.lastGemAt && now - S.lastGemAt <= STREAK_WINDOW ? S.gemChain + 1 : 1;
         S.lastGemAt = now; S.gems++; addGems(1);
-        const multiplier = Math.min(4, 1 + Math.floor((S.gemChain - 1) / 3));
+        const multiplier = Math.min(4, 1 + Math.floor(S.gemChain / 3)); // (the third gem in a row makes it ×2)
         const points = 50 * multiplier * (S.power.double ? 2 : 1);
         S.pts += points;
         PatOS.sound.tone(1200, 0.12, { vol: 0.08 }); PatOS.sound.tone(1800, 0.12, { vol: 0.06, delay: 0.06 });
@@ -326,6 +345,7 @@
       }
       function spawnRow(z) {
         const w = W(); const r = Math.random();
+        if (S.world > 0 && S.score % WORLD_EVERY < 220) { const lane = Math.floor(Math.random() * 3); for (let k = -2; k <= 2; k++) gem(LANES[lane], 1, z + k * 1.6); return; } // (a breather as each new world begins)
         if (w.moving && S.dist > 200 && r < 0.14) { // a ball that rolls across the lanes
           const m = pooledMesh('mover', moverGeo, moverM); m.position.set(0, 0.85, z); add(m, { type: 'box', mover: true, phase: Math.random() * 6.28 }, 'mover'); return;
         }
@@ -343,6 +363,7 @@
           }
           if (pattern < 0.35 && Math.random() < 0.5) return;
           const low = Math.random() < 0.25 && S.dist > 300;
+          if (!low && S.dist > 450 && Math.random() < 0.22) { const g = pooledGate(); g.position.set(x, 0, z); add(g, { type: 'box', high: true }, 'gate'); return; }
           const key = low ? 'beam' : 'obstacle:' + w.shape + ':' + i;
           const b = low ? pooledMesh(key, beamGeo, beamM) : pooledMesh(key, SHAPES[w.shape] || SHAPES.box, boxMats[i]);
           if (low) b.position.set(x, 0.25, z); else { b.position.set(x, 0.85, z); b.rotation.y = w.shape === 'box' ? 0 : Math.random() * 6.28; }
@@ -361,9 +382,38 @@
       function boom() {
         S.state = 'over'; S.shake = 1; holder.visible = false; PatOS.sound.tone(90, 0.7, { vol: 0.3, type: 'sawtooth', slide: 30 });
         partMats[0].color.setHex(ballDef.glow); burst(holder.position, 110, partMats);
+        checkMissions();
         if (S.score > S.best) { S.best = S.score; S.newBest = true; store.set('orbBest', S.best); }
         PatOS.gc && PatOS.gc.report('orbrunner', { score: S.score, world: S.world + 1, gems: S.gems });
         setTimeout(() => { if (S.state === 'over') showOverlay('over'); }, 700);
+      }
+      function nearMiss() {
+        S.near++; const pts = 100 * (S.power.double ? 2 : 1); S.pts += pts; note(T('Close call') + ' +' + pts);
+        PatOS.sound.tone(1200, 0.07, { vol: 0.05 }); PatOS.sound.tone(1500, 0.09, { vol: 0.04, delay: 0.05 });
+      }
+      /* one more go after a crash, for gems, once a run: the road just ahead is cleared */
+      function revive() {
+        if (S.state !== 'over' || S.revived || wallet() < REVIVE) return false;
+        store.set('orbWallet', wallet() - REVIVE); S.revived = true;
+        for (let i = objs.length - 1; i >= 0; i--) if (objs[i].m.position.z > -45) releaseObject(objs[i], i);
+        overlay.classList.add('hidden'); holder.visible = true; S.safe = 2; S.vy = 0; S.y = 0.7; S.slide = 0; S.state = 'play'; stage.focus();
+        PatOS.sound.tone(520, 0.12, { vol: 0.08 }); PatOS.sound.tone(780, 0.18, { vol: 0.07, delay: 0.1 });
+        return true;
+      }
+      const missionState = () => { const m = store.get('orbMissions', null); if (m && Array.isArray(m.active) && m.active.length === 3) return m; return { level: {}, active: ['gems', 'score', 'near'] }; };
+      const missionOf = (id, st) => { const d = MISSIONS.find((x) => x.id === id); const lv = Math.min(d.ns.length - 1, (st.level[id] || 0)); return { id, n: d.ns[lv], reward: REWARDS[lv], text: T(d.text).replace('{n}', d.ns[lv].toLocaleString(PatOS.locale)) }; };
+      const runStat = (id) => id === 'world' ? S.world + 1 : id === 'score' ? S.score : S[id];
+      function checkMissions() {
+        const st = missionState(); let changed = false;
+        st.active.slice().forEach((id, slot) => {
+          if (!S.mids.includes(id)) return; // (one that comes in during a run starts with the next run)
+          const m = missionOf(id, st); if (runStat(id) < m.n) return; S.mids = S.mids.filter((x) => x !== id);
+          addGems(m.reward); S.done.push(m); st.level[id] = (st.level[id] || 0) + 1; changed = true;
+          const next = MISSIONS.map((x) => x.id).filter((x) => !st.active.includes(x));
+          st.active[slot] = next.length ? next[(st.level[id] + slot) % next.length] : id;
+          note(T('Mission done') + ' +' + m.reward); PatOS.sound.tone(880, 0.1, { vol: 0.07 }); PatOS.sound.tone(1320, 0.2, { vol: 0.06, delay: 0.09 });
+        });
+        if (changed) store.set('orbMissions', st);
       }
       function hit(o, i) {
         if (S.safe > 0) return;
@@ -371,6 +421,7 @@
         boom();
       }
       function takePower(k) {
+        if (S.state === 'play') S.powers++;
         if (k === 'shield') { S.shield = true; shieldMesh.visible = true; } else S.power[k] = POWERS[k].time;
         PatOS.sound.tone(660, 0.1, { vol: 0.08 }); PatOS.sound.tone(990, 0.16, { vol: 0.07, delay: 0.08 });
       }
@@ -382,23 +433,32 @@
         try { PatOS.chat.send(chal.chat, S.score > chal.beat ? T('I beat your score!') : T('So close…'), null, { game: { id: 'orbrunner', label: 'Orb Runner', score: S.score } }); btn.disabled = true; btn.textContent = T('Sent'); }
         catch (e) { btn.textContent = T('Couldn’t send'); }
       }
+      const touch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+      const keysHint = () => touch ? T('Swipe to switch lanes, jump or slide') : T('← → to switch lanes · Space to jump · ↓ to slide');
+      function missionList(st) {
+        return h('div', { class: 'or-missions', role: 'list', 'aria-label': T('Missions') }, h('small', {}, T('Missions')),
+          ...st.active.map((id) => { const m = missionOf(id, st); return h('div', { class: 'or-mission', role: 'listitem' }, h('span', {}, m.text), h('b', {}, '+' + m.reward, gemSym())); }));
+      }
       function showOverlay(kind) {
         overlay.classList.remove('hidden', 'shop', 'admin'); overlay.classList.toggle('menu', kind === 'menu'); overlay.innerHTML = '';
         if (kind === 'menu') {
           const actions = [h('button', { class: 'or-btn', translate: 'no', onclick: start }, G('Play', 'Jouer')), h('button', { class: 'or-btn ghost', onclick: shop }, T('Balls'))];
-          overlay.append(h('h1', {}, 'ORB RUNNER'), chal ? h('div', { class: 'or-chalcard' }, h('small', {}, T('Challenge') + (chal.from ? ' · ' + chal.from : '')), h('b', {}, chal.beat.toLocaleString(PatOS.locale)), h('span', {}, T('Beat this score'))) : null,
+          overlay.append(...[h('h1', {}, 'ORB RUNNER'), chal ? h('div', { class: 'or-chalcard' }, h('small', {}, T('Challenge') + (chal.from ? ' · ' + chal.from : '')), h('b', {}, chal.beat.toLocaleString(PatOS.locale)), h('span', {}, T('Beat this score'))) : null,
             h('div', { class: 'or-chips' }, chip(T('Best') + ' ', h('b', {}, String(S.best))), chip(gemSym(), h('b', {}, String(wallet()))), chip(T('World') + ' ', h('b', {}, String(+store.get('orbWorldMax', 1) || 1)))),
-            h('div', { class: 'or-btns' }, ...actions),
-            h('small', { class: 'or-keys' }, T('← → to switch lanes · Space to jump')));
+            h('div', { class: 'or-btns' }, ...actions), missionList(missionState()),
+            h('small', { class: 'or-keys' }, keysHint())].filter(Boolean)); // (Element.append would write null as text)
         } else if (kind === 'admin') {
           adminPanel();
         } else {
-          const w = worldOf(S.world);
-          overlay.append(h('h1', { class: 'sm' }, S.newBest ? T('New Best') : T('Game Over')),
+          const w = worldOf(S.world); const canRevive = !S.revived && wallet() >= REVIVE;
+          overlay.append(...[h('h1', { class: 'sm' }, S.newBest ? T('New Best') : T('Game Over')),
             h('div', { class: 'or-stats' }, h('div', {}, h('b', {}, String(S.score)), h('small', { translate: 'no' }, G('Score', 'Score'))), h('div', {}, h('b', {}, '+' + S.gems), h('small', {}, T('Gems'))), h('div', {}, h('b', {}, String(S.world + 1)), h('small', {}, T(w.name)))),
             chal ? h('p', { class: 'or-chalres' + (S.score > chal.beat ? ' won' : '') }, S.score > chal.beat ? T('You beat') + ' ' + (chal.from || T('the challenge')) + ' ' + T('by') + ' ' + (S.score - chal.beat).toLocaleString(PatOS.locale) : (chal.beat - S.score + 1).toLocaleString(PatOS.locale) + ' ' + T('short of') + ' ' + (chal.from || T('the challenge'))) : null,
-            h('div', { class: 'or-btns' }, h('button', { class: 'or-btn', onclick: start }, T('Play Again')), chal && chal.chat && PatOS.chat && PatOS.chat.send ? h('button', { class: 'or-btn ghost', onclick: (e) => sendResult(e.currentTarget) }, T('Send Result')) : h('button', { class: 'or-btn ghost', onclick: shop }, T('Balls'))),
-            h('small', { class: 'or-keys' }, S.newBest ? '' : T('Best') + ' ' + S.best));
+            S.done.length ? h('div', { class: 'or-missions done' }, h('small', {}, T('Missions done')), ...S.done.map((m) => h('div', { class: 'or-mission' }, h('span', {}, m.text), h('b', {}, '+' + m.reward, gemSym())))) : null,
+            h('div', { class: 'or-btns' }, canRevive ? h('button', { class: 'or-btn', onclick: revive }, T('Continue') + ' · ' + REVIVE, gemSym()) : null,
+              h('button', { class: 'or-btn' + (canRevive ? ' ghost' : ''), onclick: start }, T('Play Again')),
+              chal && chal.chat && PatOS.chat && PatOS.chat.send ? h('button', { class: 'or-btn ghost', onclick: (e) => sendResult(e.currentTarget) }, T('Send Result')) : canRevive ? null : h('button', { class: 'or-btn ghost', onclick: shop }, T('Balls'))),
+            h('small', { class: 'or-keys' }, [S.newBest ? '' : T('Best') + ' ' + S.best, S.near ? S.near + ' ' + T(S.near === 1 ? 'close call' : 'close calls') : ''].filter(Boolean).join(' · '))].filter(Boolean));
         }
         setTimeout(() => { const b = overlay.querySelector(kind === 'admin' ? '.or-admin-input' : '.or-btn'); if (b) b.focus(); }, 30);
       }
@@ -492,8 +552,9 @@
       }
       function start() { overlay.classList.add('hidden'); reset(); S.state = 'play'; stage.focus(); }
       function pause() { if (S.state !== 'play') return; S.state = 'pause'; overlay.classList.remove('hidden', 'shop', 'menu'); overlay.innerHTML = ''; overlay.append(h('h1', { class: 'sm' }, T('Paused')), h('div', { class: 'or-btns' }, h('button', { class: 'or-btn', onclick: () => { overlay.classList.add('hidden'); S.state = 'play'; stage.focus(); } }, T('Resume')))); }
-      const moveLane = (d) => { if (S.state !== 'play') return; const n = Math.max(0, Math.min(2, S.lane + d)); if (n !== S.lane) { S.lane = n; PatOS.sound.tone(500 + n * 120, 0.06, { vol: 0.06 }); } };
-      const jump = () => { if (S.state === 'play' && S.y <= 0.71) { S.vy = 11; PatOS.sound.tone(400, 0.15, { vol: 0.08, slide: 900 }); } };
+      const moveLane = (d) => { if (S.state !== 'play') return; const n = Math.max(0, Math.min(2, S.lane + d)); if (n !== S.lane) { S.fromLane = S.lane; S.laneAt = t; S.lane = n; PatOS.sound.tone(500 + n * 120, 0.06, { vol: 0.06 }); } };
+      const slide = () => { if (S.state !== 'play') return; if (S.y > 0.75) S.vy = Math.min(S.vy, -16); S.slide = 0.75; PatOS.sound.tone(260, 0.12, { vol: 0.06, slide: 140 }); };
+      const jump = () => { if (S.state === 'play' && S.y <= 0.71) { S.slide = 0; S.vy = 11; PatOS.sound.tone(400, 0.15, { vol: 0.08, slide: 900 }); } };
       stage.tabIndex = 0;
       stage.addEventListener('keydown', (e) => {
         const k = e.key.toLowerCase();
@@ -501,16 +562,19 @@
         if (k === 'arrowleft' || k === 'a') { e.preventDefault(); moveLane(-1); }
         else if (k === 'arrowright' || k === 'd') { e.preventDefault(); moveLane(1); }
         else if (k === ' ' || k === 'arrowup' || k === 'w') { if (e.target.closest('button') && S.state !== 'play') return; e.preventDefault(); if (S.state === 'play') jump(); else if (S.state !== 'pause') start(); }
+        else if (k === 'arrowdown' || k === 's') { e.preventDefault(); slide(); }
         else if (k === 'p' || k === 'escape') pause();
       });
       let tx0 = null; // touch and swipe
       stage.addEventListener('pointerdown', (e) => { if (e.target.closest('button, input, select, textarea')) return; tx0 = { x: e.clientX, y: e.clientY }; stage.focus(); });
-      stage.addEventListener('pointerup', (e) => { if (!tx0 || S.state !== 'play') { tx0 = null; return; } const dx = e.clientX - tx0.x, dy = e.clientY - tx0.y; if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) moveLane(dx > 0 ? 1 : -1); else if (dy < -30) jump(); else { const r = stage.getBoundingClientRect(); moveLane(e.clientX < r.left + r.width / 2 ? -1 : 1); } tx0 = null; });
+      stage.addEventListener('pointerup', (e) => { if (!tx0 || S.state !== 'play') { tx0 = null; return; } const dx = e.clientX - tx0.x, dy = e.clientY - tx0.y; if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) moveLane(dx > 0 ? 1 : -1); else if (dy < -30) jump(); else if (dy > 30) slide(); else { const r = stage.getBoundingClientRect(); moveLane(e.clientX < r.left + r.width / 2 ? -1 : 1); } tx0 = null; });
       win.on('blur', pause);
 
       /* ---------- the HUD (written only when something changes) ---------- */
-      const hScore = h('b', { class: 'or-score' }), hWorld = h('span', { class: 'or-wname' }), hBar = h('i'), hGems = h('b'), hPow = h('div', { class: 'or-pows' }), hStreak = h('div', { class: 'or-streak', 'aria-live': 'polite' }), hChal = h('div', { class: 'or-chal' });
-      hud.append(h('div', { class: 'or-left' }, hScore, chal ? hChal : null, h('div', { class: 'or-prog' }, hWorld, h('span', { class: 'or-bar' }, hBar)), hPow, hStreak), h('div', { class: 'or-right' }, h('span', { class: 'or-chip' }, gemSym(), hGems)));
+      const hScore = h('b', { class: 'or-score' }), hWorld = h('span', { class: 'or-wname' }), hBar = h('i'), hGems = h('b'), hPow = h('div', { class: 'or-pows' }), hStreak = h('div', { class: 'or-streak', 'aria-live': 'polite' }), hChal = h('div', { class: 'or-chal' }), hNote = h('div', { class: 'or-note', 'aria-live': 'polite' });
+      const hPause = h('button', { class: 'or-pbtn', 'aria-label': T('Pause'), title: T('Pause'), html: PatOS.sym('pause'), onclick: (e) => { e.stopPropagation(); pause(); } });
+      let noteT = 0; function note(s) { hNote.textContent = s; hNote.classList.remove('show'); void hNote.offsetWidth; hNote.classList.add('show'); clearTimeout(noteT); noteT = setTimeout(() => hNote.classList.remove('show'), 1600); }
+      hud.append(h('div', { class: 'or-left' }, hScore, chal ? hChal : null, h('div', { class: 'or-prog' }, hWorld, h('span', { class: 'or-bar' }, hBar)), hPow, hStreak), h('div', { class: 'or-right' }, h('span', { class: 'or-chip' }, gemSym(), hGems), hPause), hNote);
       let last = {};
       function drawHud() {
         const on = S.state === 'play' || S.state === 'pause'; hud.classList.toggle('hidden', !on); if (!on) { last = {}; return; }
@@ -519,7 +583,7 @@
         if (last.gems !== S.gems) { hGems.textContent = String(S.gems); last.gems = S.gems; }
         if (last.world !== S.world) { hWorld.textContent = T('World') + ' ' + (S.world + 1); last.world = S.world; }
         const prog = Math.round(((S.score % WORLD_EVERY) / WORLD_EVERY) * 100); if (last.prog !== prog) { hBar.style.width = prog + '%'; last.prog = prog; }
-        const streak = S.gemChain >= 3 && performance.now() - S.lastGemAt < STREAK_WINDOW ? Math.min(4, 1 + Math.floor((S.gemChain - 1) / 3)) : 0;
+        const streak = S.gemChain >= 3 && performance.now() - S.lastGemAt < STREAK_WINDOW ? Math.min(4, 1 + Math.floor(S.gemChain / 3)) : 0;
         if (last.streak !== streak) { hStreak.textContent = streak ? T('Gem streak') + ' ×' + streak : ''; hStreak.classList.toggle('on', !!streak); last.streak = streak; }
         const pk = Object.keys(S.power).map((k) => k + Math.ceil(S.power[k] * 4)).join() + (S.shield ? 's' : '');
         if (last.pk !== pk) {
@@ -549,7 +613,9 @@
           S.score = Math.floor(S.pts); if (worldAt(S.score) > S.world) goWorld(worldAt(S.score));
           S.x += (LANES[S.lane] - S.x) * Math.min(1, dt * 14);
           S.vy -= 32 * dt; S.y = Math.max(0.7, S.y + S.vy * dt); if (S.y === 0.7) S.vy = 0;
-          holder.position.set(S.x, S.y, 0); if (orb) orb.rotation.x -= v * dt / 0.7;
+          if (S.slide > 0) S.slide -= dt;
+          const sq = S.slide > 0 ? 0.55 : 1; holder.scale.y += (sq - holder.scale.y) * Math.min(1, dt * 18); holder.scale.x = holder.scale.z = 1 + (1 - holder.scale.y) * 0.35;
+          holder.position.set(S.x, S.y - (1 - holder.scale.y) * 0.62, 0); if (frame % 12 === 0) checkMissions(); if (orb) orb.rotation.x -= v * dt / 0.7;
           Object.keys(S.power).forEach((k) => { S.power[k] -= dt; if (S.power[k] <= 0) delete S.power[k]; }); if (S.safe > 0) S.safe -= dt;
           S.spawnZ += v * dt;
           while (S.spawnZ > -110) { spawnRow(S.spawnZ - 100); S.spawnZ -= Math.max(9, 18 - S.dist / 400); }
@@ -560,14 +626,18 @@
         holder.visible = S.state !== 'over' || false; if (S.safe > 0) holder.visible = Math.floor(t * 20) % 2 === 0;
         const magnet = playing && S.power.magnet;
         for (let i = objs.length - 1; i >= 0; i--) {
-          const o = objs[i]; o.m.position.z += v * dt;
+          const o = objs[i]; const z0 = o.m.position.z; o.m.position.z += v * dt;
+          // (5.0) a close call: you left this obstacle's lane just before it reached you
+          if (playing && o.type === 'box' && !o.low && !o.high && !o.mover && z0 < 0 && o.m.position.z >= 0 && Math.abs(o.m.position.x - LANES[S.fromLane]) < 0.5 && t - S.laneAt < 0.4 && Math.abs(o.m.position.x - S.x) >= 1.3) nearMiss();
           if (o.type === 'gem' || o.type === 'power') { o.m.rotation.y += dt * 4; if (!magnet || o.type !== 'gem') o.m.position.y = o.baseY + Math.sin(t * 5 + i) * 0.15; }
           if (o.mover) o.m.position.x = Math.sin(t * 1.7 + o.phase) * LANE, o.m.rotation.z -= dt * 4;
           if (magnet && o.type === 'gem' && o.m.position.z > -26 && o.m.position.z < 2) { const k = Math.min(1, dt * 7); o.m.position.x += (S.x - o.m.position.x) * k; o.m.position.y += (S.y - o.m.position.y) * k; o.m.position.z += (0 - o.m.position.z) * k * 0.6; }
           if (playing && Math.abs(o.m.position.z) < 0.9 && Math.abs(o.m.position.x - S.x) < 1.3) {
             if (o.type === 'gem') { if (Math.abs(o.m.position.y - S.y) < 1.3) { collectGem(); releaseObject(o, i); } continue; }
             if (o.type === 'power') { takePower(o.kind); releaseObject(o, i); continue; }
-            if (!(o.low && S.y > 1.3)) { hit(o, i); if (S.state !== 'play') break; continue; }
+            const clear = o.low ? S.y > 1.3 : o.high ? S.slide > 0 && S.y < 1 : false;
+            if (!clear) { hit(o, i); if (S.state !== 'play') break; continue; }
+            if (o.high && !o.counted) { o.counted = true; S.slides++; }
           }
           if (o.m.position.z > 12) releaseObject(o, i);
         }
@@ -611,7 +681,7 @@
       PatOS.on('account', onAccount);
       win.on('closed', () => { PatOS.off('account', onAccount); cancelAnimationFrame(raf); disposeOrb(); renderer.dispose(); });
       // (for tests)
-      win._orb = { S, objs: () => objs, worlds: WORLDS, balls: BALLS, start, shop, buy, equip, wallet, owned, pause, reset, gem, world: () => S.world, ball: () => ballDef.id, setScore: (n) => { S.pts = n; S.dist = Math.max(S.dist, n / 4); }, power: takePower, collectGem, poolCounts: () => ({ objects: [...objectPools.values()].reduce((n, pool) => n + pool.length, 0), particles: partPool.length }), drawBall };
+      win._orb = { S, objs: () => objs, worlds: WORLDS, balls: BALLS, start, shop, buy, equip, wallet, owned, pause, reset, gem, world: () => S.world, ball: () => ballDef.id, setScore: (n) => { S.pts = n; S.dist = Math.max(S.dist, n / 4); }, power: takePower, collectGem, place: (kind, lane, z) => { if (kind === 'gate') { const g = pooledGate(); g.position.set(LANES[lane], 0, z); add(g, { type: 'box', high: true }, 'gate'); } else { const b = pooledMesh('obstacle:box:' + lane, SHAPES.box, boxMats[lane]); b.position.set(LANES[lane], 0.85, z); add(b, { type: 'box' }, 'obstacle:box:' + lane); } }, slide, revive, nearMiss, missions: () => missionState().active.map((id) => missionOf(id, missionState())), checkMissions, poolCounts: () => ({ objects: [...objectPools.values()].reduce((n, pool) => n + pool.length, 0), particles: partPool.length }), drawBall };
     }
   });
 })();
