@@ -437,7 +437,7 @@
         readPending(paths, refreshSoon);
       }
       const refreshSoon = PatOS.debounce(() => { if (!vizOn) { const st = main.scrollTop; renderMain(); main.scrollTop = st; } sync(); }, 400);
-      function emptyLib() { return h('div', { class: 'mu-empty' }, h('div', { class: 'mu-bigic', html: PatOS.iconHTML('music') }), h('h2', {}, T('Add your music')), h('p', {}, T('Add MP3, M4A, WAV or OGG files, or drop them here. They go in the Music folder.')), h('div', { class: 'gm-row' }, h('button', { class: 'btn primary', onclick: () => bAdd.click() }, T('Add Music…')), h('button', { class: 'btn', onclick: () => { view = 'originals'; renderSide(); renderMain(); } }, T('Listen to PatOS Originals')))); }
+      function emptyLib() { return h('div', { class: 'mu-empty' }, h('div', { class: 'mu-bigic', html: PatOS.iconHTML('music') }), h('h2', {}, T('Add your music')), h('p', {}, T('Add MP3, M4A, WAV or OGG files, or drop them here.')), h('div', { class: 'gm-row' }, h('button', { class: 'btn primary', onclick: () => bAdd.click() }, T('Add Music…')), h('button', { class: 'btn', onclick: () => { view = 'originals'; renderSide(); renderMain(); } }, T('Listen to PatOS Originals')))); }
 
       /* ----- adding music ----- */
       bAdd.onclick = async () => { const saved = await PatOS.importFiles('/Music', 'audio/*'); if (saved && saved.length) { PatOS.notify({ title: T('Music added'), body: saved.length + ' ' + T(saved.length === 1 ? 'song' : 'songs'), icon: 'music' }); view = 'recent'; renderSide(); renderMain(); } };

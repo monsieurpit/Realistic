@@ -2,7 +2,7 @@
    (copied word for word from their files in vendor/). Generated: edit the sources, not this file. Loaded only when the
    page opens (PatOS.lazyExports in js/legal.js). */
 PatOS.legalDocs = {
-"updated": "2026-11-22",
+"updated": "2026-12-08",
 "docs": {
 "notices": {
 "en": {
@@ -114,7 +114,7 @@ PatOS.legalDocs = {
 ],
 [
 "7. Updates and betas",
-"We may release new versions of PatOS. A finished version is only installed when you choose Update. If you turn on Beta updates, you will receive versions that are still being made: they may contain errors, lose data or change without notice, so keep backups. If a new version fails to start, PatOS may go back to the previous one by itself."
+"We may release new versions of PatOS. A finished version is installed when you choose Update, or by itself two days after it comes out, while PatOS isn’t in use. In Software Update you can go back to an earlier finished version still offered (1.7.0 or later). If you turn on Beta updates, you will receive versions that are still being made: they may contain errors, lose data or change without notice, so keep backups. If a new version fails to start, PatOS may go back to the previous one by itself."
 ],
 [
 "8. Data",
@@ -175,7 +175,7 @@ PatOS.legalDocs = {
 ],
 [
 "7. Mises à jour et bêtas",
-"Nous pouvons publier de nouvelles versions de PatOS. Une version finale n’est installée que lorsque vous choisissez Mettre à jour. Si vous activez les mises à jour bêta, vous recevrez des versions encore en préparation : elles peuvent contenir des erreurs, perdre des données ou changer sans préavis, alors gardez des sauvegardes. Si une nouvelle version ne démarre pas, PatOS peut revenir de lui-même à la version précédente."
+"Nous pouvons publier de nouvelles versions de PatOS. Une version finale est installée quand vous choisissez Mettre à jour, ou d’elle-même deux jours après sa sortie, pendant que vous n’utilisez pas PatOS. Dans Mise à jour logicielle, vous pouvez revenir à une version finale antérieure encore offerte (1.7.0 ou plus récente). Si vous activez les mises à jour bêta, vous recevrez des versions encore en préparation : elles peuvent contenir des erreurs, perdre des données ou changer sans préavis, alors gardez des sauvegardes. Si une nouvelle version ne démarre pas, PatOS peut revenir de lui-même à la version précédente."
 ],
 [
 "8. Les données",
@@ -750,15 +750,15 @@ PatOS.legalDocs = {
 },
 "svc-patai": {
 "en": {
-"title": "Pat Intelligence (beta)",
+"title": "Pat Intelligence",
 "body": [
 [
 "What it is",
-"Pat Intelligence is Pat’s language model, in beta: it answers what Pat’s written commands can’t (questions, explanations, writing, code, conversation), in English and Québécois French. It runs on a computer run by the PatOS project, not at an AI company. It is made from Ministral 3 8B Instruct by Mistral AI (Apache License 2.0), not retrained, and named pat-intelligence-v1. It reads and makes no images."
+"Pat Intelligence is Pat’s language model: it answers what Pat’s written commands can’t (questions, explanations, writing, code, conversation), in English and Québécois French. It runs on a computer run by the PatOS project, not at an AI company. It is made from Ministral 3 8B Instruct by Mistral AI (Apache License 2.0), not retrained, and named pat-intelligence-v1. It reads and makes no images."
 ],
 [
-"Off unless you ask for it",
-"Settings › Pat Intelligence: you request it (it is approved by itself a few seconds later), and you can turn it off there at any time. It needs a PatOS account and the internet. Clear commands (open an app, a timer) are still done by PatOS on your device, without it."
+"On unless you turn it off",
+"Pat Intelligence is on by default when you are signed in to a PatOS account and online. You can turn it off at any time in Settings › Pat Intelligence; Pat then only answers with its written commands, on your device. Clear commands (open an app, a timer) are still done by PatOS on your device, without it."
 ],
 [
 "What is sent",
@@ -773,7 +773,7 @@ PatOS.legalDocs = {
 "Nothing: a message stays in memory until its answer is written and is not written to logs. Only if you turn on Share Pat Conversations (Settings › Privacy & Security) are your conversations with Pat sent in a separate report, to help train and improve Pat Intelligence’s model; see Analytics."
 ],
 [
-"Félix, the human persona (4.5, beta)",
+"Félix, the human persona",
 "In Settings › Pat Intelligence › Persona you can talk with Félix instead of Pat: a persona with an invented life, memories and feelings, played by the same model on the same computer. He does nothing in PatOS, and he swears now and then, like the young man he plays. Unlike Pat, he keeps what he takes from your conversations (what you told him, what he said about his own life, how he felt) on that computer, under an identifier made from your account (never your account, name or email itself), so he can remember it later. Starting a new conversation does not erase what he remembers, except what was said with the PatOS account’s “Speak as PatOS”, which stays in that conversation and is forgotten when it is deleted. To have what he remembers about you erased, contact the PatOS project. For prices, news, scores and the weather he uses web services (search engines, ESPN, Open-Meteo) with words from your message, never your name."
 ],
 [
@@ -783,15 +783,15 @@ PatOS.legalDocs = {
 ]
 },
 "fr": {
-"title": "Pat Intelligence (bêta)",
+"title": "Pat Intelligence",
 "body": [
 [
 "Ce que c’est",
-"Pat Intelligence est le modèle de langage de Pat, en bêta : il répond à ce que les commandes écrites de Pat ne savent pas traiter (questions, explications, textes, code, conversation), en anglais et en français québécois. Il roule sur un ordinateur géré par le projet PatOS, pas chez une entreprise d’intelligence artificielle. Il est fait à partir de Ministral 3 8B Instruct de Mistral AI (licence Apache 2.0), sans nouvel entraînement, et s’appelle pat-intelligence-v1. Il ne lit ni ne crée d’images."
+"Pat Intelligence est le modèle de langage de Pat : il répond à ce que les commandes écrites de Pat ne savent pas traiter (questions, explications, textes, code, conversation), en anglais et en français québécois. Il roule sur un ordinateur géré par le projet PatOS, pas chez une entreprise d’intelligence artificielle. Il est fait à partir de Ministral 3 8B Instruct de Mistral AI (licence Apache 2.0), sans nouvel entraînement, et s’appelle pat-intelligence-v1. Il ne lit ni ne crée d’images."
 ],
 [
-"Désactivé tant que vous ne le demandez pas",
-"Réglages › Pat Intelligence : vous le demandez (c’est approuvé tout seul quelques secondes plus tard), et vous pouvez le désactiver là en tout temps. Il faut un compte PatOS et Internet. Les commandes claires (ouvrir une app, un minuteur) sont encore faites par PatOS sur votre appareil, sans lui."
+"Activé sauf si vous le désactivez",
+"Pat Intelligence est activé par défaut quand vous êtes connecté à un compte PatOS et en ligne. Vous pouvez le désactiver en tout temps dans Réglages › Pat Intelligence; Pat répond alors seulement avec ses commandes écrites, sur votre appareil. Les commandes claires (ouvrir une app, un minuteur) sont encore faites par PatOS sur votre appareil, sans lui."
 ],
 [
 "Ce qui est envoyé",
@@ -806,7 +806,7 @@ PatOS.legalDocs = {
 "Rien : un message reste en mémoire jusqu’à ce que sa réponse soit écrite et n’est pas inscrit dans des journaux. Seulement si vous activez Partager les conversations avec Pat (Réglages › Confidentialité et sécurité), vos conversations avec Pat sont envoyées dans un rapport à part, pour aider à entraîner et à améliorer le modèle de Pat Intelligence; voir Statistiques."
 ],
 [
-"Félix, le personnage humain (4.5, bêta)",
+"Félix, le personnage humain",
 "Dans Réglages › Pat Intelligence › Personnage, vous pouvez parler avec Félix au lieu de Pat : un personnage avec une vie, des souvenirs et des émotions inventés, joué par le même modèle sur le même ordinateur. Il ne fait rien dans PatOS, et il sacre de temps en temps, comme le jeune homme qu’il joue. Contrairement à Pat, il garde ce qu’il retient de vos conversations (ce que vous lui avez dit, ce qu’il a raconté de sa vie, ce qu’il a ressenti) sur cet ordinateur, sous un identifiant tiré de votre compte (jamais votre compte, votre nom ni votre courriel eux-mêmes), pour s’en souvenir plus tard. Commencer une nouvelle conversation n’efface pas ce dont il se souvient, sauf ce qui a été dit avec « Parler en tant que PatOS » du compte PatOS, qui reste dans cette conversation et est oublié quand elle est supprimée. Pour faire effacer ce dont il se souvient à votre sujet, communiquez avec le projet PatOS. Pour les prix, les nouvelles, les scores et la météo, il utilise des services Web (moteurs de recherche, ESPN, Open-Meteo) avec des mots de votre message, jamais votre nom."
 ],
 [

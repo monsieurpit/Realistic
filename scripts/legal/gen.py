@@ -26,6 +26,6 @@ docs = {k: {'en': {'title': EN[k][0], 'body': EN[k][1]}, 'fr': {'title': FR[k][0
 js = ('/* The long legal texts of Settings › Legal & Regulatory, in English and French, and the licenses of the open-source parts\n'
       '   (copied word for word from their files in vendor/). Generated: edit the sources, not this file. Loaded only when the\n'
       '   page opens (PatOS.lazyExports in js/legal.js). */\n'
-      'PatOS.legalDocs = ' + json.dumps({'updated': '2026-11-22', 'docs': docs, 'oss': oss}, ensure_ascii=False, indent=0) + ';\n')
+      'PatOS.legalDocs = ' + json.dumps({'updated': '2026-12-08', 'docs': docs, 'oss': oss}, ensure_ascii=False, indent=0) + ';\n')
 open(R + 'js/apps/legal-docs.js', 'w').write(js)
 print(len(js))

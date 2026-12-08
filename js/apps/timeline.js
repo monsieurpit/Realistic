@@ -202,7 +202,6 @@
           fl.appendChild(h('button', { class: 'fd-si tl-f' + (filter === k ? ' on' : ''), onclick: () => { filter = k; render(); } }, h('span', { html: PatOS.sym(sym) }), h('span', { class: 'tl-fl' }, T(label)), h('small', {}, n || '')));
         });
         rail.appendChild(fl);
-        rail.appendChild(h('div', { class: 'tl-private' }, h('span', { html: PatOS.sym('lock') }), T('Only on this device. Never synced, no screenshots, nothing from Passwords.')));
       }
 
       /* ---------- the day ---------- */

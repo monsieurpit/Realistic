@@ -10,20 +10,16 @@ let srv, b;
 test.before(async () => { if (skipNoBrowser) return; srv = await startServer(); b = await browser(); });
 test.after(async () => { if (b) await b.close(); if (srv) srv.stop(); });
 
-test('Settings › Pat Intelligence: a Beta tag, a request, approved after 5 seconds, then on', { skip: skipNoBrowser }, async () => {
+test('Settings › Pat Intelligence: on by default, no Beta tag, no request; Turn Off turns it off', { skip: skipNoBrowser }, async () => {
   const page = await b.newPage({ viewport: { width: 1280, height: 800 } }); const errors = await boot(page, srv.base, { fresh: true });
-  await page.evaluate(() => PatOS.launch('settings', { pane: 'patai' })); await page.waitForSelector('.pai-req');
-  assert.match(await page.textContent('.st-main h1'), /Pat Intelligence\s*Beta/i, 'the Beta tag is next to the title');
-  assert.equal(await page.evaluate(() => !!PatOS.settings.patAIApproved), false);
-  await page.click('.pai-req'); await page.waitForFunction(() => /Approving/.test(document.querySelector('.st-main').textContent));
-  assert.match(await page.textContent('.pai-card'), /pat-intelligence-v1/); assert.match(await page.textContent('.pai-badge'), /Beta/i);
-  await page.waitForFunction(() => PatOS.settings.patAIApproved === true && PatOS.settings.patIntelligence === true, null, { timeout: 9000 });
-  await page.waitForSelector('.st-main .switch[data-key="patIntelligence"].on');
+  assert.equal(await page.evaluate(() => PatOS.settings.patIntelligence), true, 'on for someone new');
+  await page.evaluate(() => PatOS.launch('settings', { pane: 'patai' })); await page.waitForSelector('.st-main .switch[data-key="patIntelligence"].on');
+  assert.doesNotMatch(await page.textContent('.st-main h1'), /Beta/i, 'no Beta tag');
+  assert.equal(await page.$('.pai-badge'), null); assert.doesNotMatch(await page.textContent('.st-main'), /Request Pat Intelligence/);
   assert.match(await page.textContent('.st-main'), /Responses[\s\S]*Keep Conversations[\s\S]*Share Pat Conversations[\s\S]*Turn Off Pat Intelligence/, 'laid out like an assistant’s settings page');
   await page.click('.pai-off'); assert.equal(await page.evaluate(() => PatOS.settings.patIntelligence), false, 'Turn Off really turns it off'); await page.waitForSelector('.pai-req');
-  // the sidebar's category list shows it too, with its tag
   await page.evaluate(() => { PatOS.wm.closeAll(); }); await page.waitForTimeout(300); await page.evaluate(() => PatOS.launch('settings', { cat: 'intel' })); await page.waitForTimeout(600);
-  assert.match(await page.evaluate(() => [...document.querySelectorAll('.st-main .st-link')].map((x) => x.textContent).join('|')), /Pat Intelligence\s*Beta/i);
+  assert.doesNotMatch(await page.evaluate(() => [...document.querySelectorAll('.st-main .st-link')].map((x) => x.textContent).join('|')), /Beta/i);
   assert.deepEqual(errors, []); await page.close();
 });
 

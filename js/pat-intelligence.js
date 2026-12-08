@@ -21,7 +21,7 @@
   const L = (en, fr) => (FR() ? fr : en);
   let status = { online: false, at: 0 }, checking = null;
 
-  const usable = () => PatOS.settings.patAIApproved === true && PatOS.settings.patIntelligence === true && !PatOS.singleFile // (asked for and approved in Settings › Pat Intelligence)
+  const usable = () => PatOS.settings.patIntelligence !== false && !PatOS.singleFile // (5.0: on unless turned off in Settings › Pat Intelligence)
      && /^https?:$/.test(location.protocol) && navigator.onLine !== false && !!(PatOS.account && PatOS.account.signedIn && PatOS.account.signedIn());
   async function check(force) {
     if (!usable()) { status = { online: false, at: Date.now() }; return status; }

@@ -279,6 +279,7 @@
     pillNotifs: true, pillHover: true, pillHistory: true, pillBubble: true, pillBars: true, pillFlash: 'normal', pillFs: 'important', pillAutoCollapse: true, pillWeather: true, audioOutput: 'default',     // windows click to edges and to each other (js/wm-pro.js)
     cmdHidden: [],           // Command Center sections you hid
     soundTheme: 'glass', uiVolume: 0.8, // (3.3) the interface sounds: js/sounds.js
+    patIntelligence: true,   // (5.0) Pat Intelligence, the AI, on unless turned off in Settings › Pat Intelligence
     intelPerms: {},          // Settings › Pat & Intelligence: kinds of action turned off (js/intelligence.js)
     hiddenApps: [],
     mobileDock: ['browser', 'messages', 'music', 'photos']

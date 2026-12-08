@@ -76,11 +76,10 @@
         } else {
           foot.append(h('div', { class: 'am2-stats' }, stat('Energy impact', all.reduce((a, p) => a + p.energy, 0)), stat('Animations', all.reduce((a, p) => a + p.frames, 0)), stat('Mic / Camera', all.reduce((a, p) => a + p.streams, 0) || '—'), stat('Playing sound', all.filter((p) => p.sound).map((p) => p.name).join(', ') || '—')));
         }
-        foot.appendChild(h('p', { class: 'am2-fine' }, T('CPU is measured: the time each app’s own code runs. Memory is an estimate from what its windows hold.')));
       }
       function askKill() {
         const p = PatOS.proc.get(sel); if (!p || p.system) return;
-        PatOS.ui.sheet(win, { title: T('Force quit') + ' “' + p.name + '”?', body: h('p', { class: 'am2-p' }, T('Everything it started stops now: its windows, timers, animations, workers, network requests, microphone, camera and sound. What it hasn’t saved is lost. Copies and backups keep going.')),
+        PatOS.ui.sheet(win, { title: T('Force quit') + ' “' + p.name + '”?', body: h('p', { class: 'am2-p' }, T('What it hasn’t saved is lost.')),
           actions: (close) => [h('button', { class: 'btn', onclick: () => { close(); PatOS.proc.quit(p.pid); setTimeout(draw, 300); } }, T('Quit')), h('button', { class: 'btn danger', onclick: () => { close(); PatOS.proc.kill(p.pid); sel = 0; setTimeout(draw, 100); } }, T('Force Quit'))] });
       }
       function inspect() {

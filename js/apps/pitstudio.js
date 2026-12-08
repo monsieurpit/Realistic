@@ -494,7 +494,7 @@
         settings.append(
           h('h2', {}, T('Project Settings')),
           h('div', { class: 'ps-grid' }, field(T('App name'), nameIn), field(T('Identifier'), idIn, m.published ? T('Locked: this app is in the store.') : T('Like com.maya.timer. Keep it the same for updates.')), field(T('Version'), verIn, T('Like 1.0.0. Raise it when you update.')), field(T('Your name'), txt('author', 40)), field(T('What it does'), txt('description', 300))),
-          h('div', { class: 'ps-grid' }, field(T('Icon'), h('div', { class: 'ps-row' }, pi, icon, color), T('An emoji or a letter, and a color.')), field(T('Language'), lang, T('PitCode is the language from github.com/monsieurpit/PitCode.')), field(T('Start file'), entry), field(T('Window size'), h('div', { class: 'ps-row' }, num('width', 240, 1600), '×', num('height', 200, 1200)))),
+          h('div', { class: 'ps-grid' }, field(T('Icon'), h('div', { class: 'ps-row' }, pi, icon, color), T('An emoji or a letter, and a color.')), field(T('Language'), lang), field(T('Start file'), entry), field(T('Window size'), h('div', { class: 'ps-row' }, num('width', 240, 1600), '×', num('height', 200, 1200)))),
           h('h3', {}, T('Permissions')), h('p', { class: 'ps-note' }, T('Only tick what the app needs. People are asked the first time it’s used.')), h('div', { class: 'ps-perms' }, ...permRows),
           h('h3', {}, T('Danger zone')), del);
       }
@@ -553,7 +553,7 @@
          (adding one always asks the person), and PatOS's own commands for tests (with their usual permission checks). */
       const agentTasks = h('div', { class: 'ps-agent-tasks', hidden: true });
       const agentRevert = h('button', { class: 'ps-link ps-revert', hidden: true, title: T('Put every file back as it was before this request'), onclick: () => revertAll() }, '↺ ' + T('Revert all'));
-      const agentLog = h('div', { class: 'ps-agent-log', role: 'log', 'aria-live': 'polite', 'data-empty': T('Tell Pat what to build or change. Pat writes PitCode, checks it, runs the app and fixes what fails. New permissions always ask you first.') });
+      const agentLog = h('div', { class: 'ps-agent-log', role: 'log', 'aria-live': 'polite', 'data-empty': T('Tell Pat what to build or change.') });
       const agentIn = h('textarea', { class: 'field ps-agent-in', rows: '3', placeholder: T('What should Pat build or change? (e.g. a to-do list that remembers its items)') });
       const agentGo = h('button', { class: 'btn primary' }, T('Start')), agentStop = h('button', { class: 'btn', disabled: true }, T('Stop'));
       // (5.0) plan mode: Pat reads the project and proposes a plan first (nothing is changed); Build it then does it
@@ -913,7 +913,7 @@
       async function codeWithPat(goal, resume, opts) {
         opts = opts || {};
         if (!PatOS.patAI && PatOS.loadPatAI) { try { await PatOS.loadPatAI(); } catch (e) {} } // (Pat Intelligence's code, loaded the first time)
-        if (!PatOS.patAI || !PatOS.patAI.usable()) { step('ℹ', T('Turn on Pat Intelligence first: Settings › Pat Intelligence.'), 'warn'); PatOS.launch('settings', { pane: 'patai' }); return; }
+        if (!PatOS.patAI || !PatOS.patAI.usable()) { const off = PatOS.settings.patIntelligence === false; step('ℹ', off ? T('Turn on Pat Intelligence first: Settings › Pat Intelligence.') : navigator.onLine === false ? T('You’re offline.') : T('Sign in to your PatOS account first.'), 'warn'); if (off) PatOS.launch('settings', { pane: 'patai' }); return; }
         if (!PatOS.account.signedIn()) { step('ℹ', T('Sign in to your PatOS account to use Pat Intelligence.'), 'warn'); return; }
         if (window.PitCode == null && PatOS.loadPitCode) { try { await PatOS.loadPitCode(); } catch (e) {} }
         const fr = (PatOS.settings.language || '').startsWith('fr'); const prev = loadSession(); let msgs;
@@ -1068,7 +1068,7 @@
             h('p', { class: 'ps-note' }, '')),
           h('div', { class: 'ps-wcol' }, h('h2', {}, T('Your projects')), mine,
             h('h2', { class: 'ps-pgh' }, T('Playground')),
-            h('button', { class: 'ps-pgcard', onclick: () => playground() }, h('span', { class: 'ps-pgi', html: PatOS.sym('code') }), h('span', {}, h('b', {}, T('Try code without a project')), h('small', {}, T('HTML, CSS, JavaScript and Python, with a live preview. Python runs right in PatOS.')))))));
+            h('button', { class: 'ps-pgcard', onclick: () => playground() }, h('span', { class: 'ps-pgi', html: PatOS.sym('code') }), h('span', {}, h('b', {}, T('Try code without a project')), h('small', {}, T('HTML, CSS, JavaScript and Python, with a live preview.')))))));
       }
 
       win.on('closed', () => {

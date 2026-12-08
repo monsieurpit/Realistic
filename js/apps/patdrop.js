@@ -30,7 +30,7 @@
         code.addEventListener('keydown', (e) => { if (e.key === 'Enter') join.click(); });
         root.appendChild(h('div', { class: 'pd-empty' },
           h('div', { class: 'pd-logo', html: PatOS.iconHTML('patdrop') }), h('h2', {}, 'PatDrop'),
-          h('p', {}, T('Chat and send files, links and apps to a friend’s PatOS. Encrypted, and works offline.')),
+          h('p', {}, T('Chat and send files, links and apps to a friend’s PatOS.')),
           h('div', { class: 'pd-card' }, h('b', {}, T('Start')), h('p', {}, T('Make a code, then give it to your friend. They type it in PatDrop on their PatOS.')), label, make),
           h('div', { class: 'pd-card' }, h('b', {}, T('Have a code?')), h('p', {}, T('Type the code your friend gave you.')), code, join),
           note));

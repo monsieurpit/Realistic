@@ -1,7 +1,7 @@
 [
   {
     "version": "5.0.0",
-    "beta": 105,
+    "beta": 106,
     "date": "2026-12-08",
     "title": {
       "en": "PatOS 5.0: Daylight",
@@ -39,7 +39,9 @@
         "Tips covers every part of PatOS now, with new collections for Messages, Games, every app and System & updates, from Orb Runner and Slither to leaderboards, notes and wallpapers.",
         "A finished update installs by itself two days after it comes out, while PatOS isn’t in use; your windows come back. Software Update says when.",
         "In Software Update’s history you can go back to any finished version still on the server, as far back as 1.7.0. PatOS stays on it until you choose to update.",
-        "In a group chat, whoever made the group and the PatOS account add and remove people, even when the group has someone who isn’t the maker’s friend. The PatOS account can add anyone by searching their username. (Needs the new Firestore rules.)"
+        "In a group chat, whoever made the group and the PatOS account add and remove people, even when the group has someone who isn’t the maker’s friend. The PatOS account can add anyone by searching their username. (Needs the new Firestore rules.)",
+        "Pat Intelligence is out of beta and on by default: sign in and Pat answers anything, with no request to make. You can still turn it off in Settings › Pat Intelligence. The Terms and Privacy Policy say so, and that finished updates now install by themselves.",
+        "Less reading everywhere: explanations nobody needed are gone from Settings, Messages, PatCode, Activity Monitor, Shared Spaces, Timeline and other apps, and the rest are shorter."
       ],
       "fr": [
         "Le Liquid Glass est plus clair et ressemble plus à du vrai verre : il ne teinte plus et n’éclaircit plus ce qu’il y a derrière (un fond d’écran mauve reste mauve, pas magenta), la face de chaque panneau grossit très légèrement comme un morceau de verre épais, son bord arrondi courbe l’image et sépare un peu plus ses couleurs, seul ce bord est givré, et le verre projette une ombre plus pâle qu’un objet opaque, avec un mince trait de lumière qu’il concentre.",
@@ -72,10 +74,12 @@
         "Astuces couvre maintenant tout PatOS, avec de nouvelles collections pour Messages, les Jeux, toutes les apps et Système, d’Orb Runner et Slither aux classements, aux notes et aux fonds d’écran.",
         "Une mise à jour finale s’installe toute seule deux jours après sa sortie, pendant que tu n’utilises pas PatOS; tes fenêtres reviennent. Mise à jour logicielle te dit quand.",
         "Dans l’historique de Mise à jour logicielle, tu peux revenir à n’importe quelle version finale encore sur le serveur, jusqu’à 1.7.0. PatOS y reste jusqu’à ce que tu choisisses de mettre à jour.",
-        "Dans un groupe, la personne qui l’a créé et le compte PatOS ajoutent et retirent des gens, même quand le groupe contient quelqu’un qui n’est pas ami avec la personne qui l’a créé. Le compte PatOS peut ajouter n’importe qui en cherchant son nom d’utilisateur. (Demande les nouvelles règles Firestore.)"
+        "Dans un groupe, la personne qui l’a créé et le compte PatOS ajoutent et retirent des gens, même quand le groupe contient quelqu’un qui n’est pas ami avec la personne qui l’a créé. Le compte PatOS peut ajouter n’importe qui en cherchant son nom d’utilisateur. (Demande les nouvelles règles Firestore.)",
+        "Pat Intelligence n’est plus en bêta et est activé par défaut : connecte-toi et Pat répond à tout, sans demande à faire. Tu peux encore le désactiver dans Réglages › Pat Intelligence. Les Conditions et la Politique de confidentialité le disent, ainsi que le fait que les mises à jour finales s’installent maintenant toutes seules.",
+        "Moins de lecture partout : les explications dont personne n’avait besoin sont parties des Réglages, de Messages, de PatCode, du Moniteur d’activité, des Espaces partagés, du Fil du temps et d’autres apps, et les autres sont plus courtes."
       ]
     },
-    "shown": 29
+    "shown": 30
   },
   {
     "version": "4.6.0",

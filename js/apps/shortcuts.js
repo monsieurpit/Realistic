@@ -82,7 +82,7 @@
         } else if (view === 'auto') {
           const list = S().list().filter(auto);
           main.replaceChildren(head('Automations', h('button', { class: 'btn primary scx-new', onclick: () => newShortcut({ type: 'time', at: '08:00', days: [0, 1, 2, 3, 4, 5, 6] }) }, h('span', { html: sym('plus') }), T('New Automation'))),
-            h('p', { class: 'scx-lead' }, T('These start by themselves: at a time, when you unlock PatOS, when a Focus turns on or off, when an app opens, or when you say “Hey Pat”.')),
+            h('p', { class: 'scx-lead' }, T('These start by themselves.')),
             list.length ? h('div', { class: 'scx-rows' }, ...list.map((sc) => {
               const sw = h('button', { class: 'switch' + (sc.on !== false ? ' on' : ''), role: 'switch', 'aria-checked': String(sc.on !== false), 'aria-label': T('Turned on') + ': ' + sc.name, onclick: (e) => { e.stopPropagation(); sc.on = sc.on === false; S().save(sc); draw(); } });
               return h('div', { class: 'scx-row' + (sc.on === false ? ' off' : ''), 'data-id': sc.id, role: 'button', tabindex: '0', onclick: () => edit(sc.id), onkeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) edit(sc.id); } },

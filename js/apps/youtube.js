@@ -515,7 +515,7 @@
         const srvIn = h('input', { class: 'field', placeholder: 'https://your-patos.onrender.com', value: PatOS.store.get('patosServer', ''), spellcheck: 'false' });
         const keyIn = h('input', { class: 'field', placeholder: PatOS.t('Optional'), value: PatOS.store.get('ytKey', ''), spellcheck: 'false' });
         const status = h('p', { class: 'ytx-dim' }, PatOS.t('Checking…'));
-        server().then((b) => { status.textContent = b ? PatOS.t('Connected. Search, Shorts, comments and channels work with no key.') + ' (' + b.replace(/^https?:\/\//, '') + ')' : PatOS.t('Not connected to a PatOS website.'); });
+        server().then((b) => { status.textContent = b ? PatOS.t('Connected.') + ' (' + b.replace(/^https?:\/\//, '') + ')' : PatOS.t('Not connected to a PatOS website.'); });
         main.appendChild(h('div', { class: 'ytx-settings' },
           h('h1', {}, PatOS.t('Settings')),
           h('h3', {}, PatOS.t('Connection')), status,

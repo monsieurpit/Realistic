@@ -136,7 +136,7 @@
   /* text from Pat Intelligence (the model `pat`) */
   async function patChat(messages, onDelta, signal) {
     if (!PatOS.patAI) { try { PatOS.loadLazy && PatOS.loadLazy('js/pat-intelligence.js'); } catch (e) {} }
-    if (!PatOS.patAI || !PatOS.patAI.usable()) throw new Err(403, 'Pat Intelligence is off: turn it on in Settings › Pat Intelligence (it needs your PatOS account)');
+    if (!PatOS.patAI || !PatOS.patAI.usable()) throw new Err(403, PatOS.settings.patIntelligence === false ? 'Pat Intelligence is off: turn it on in Settings › Pat Intelligence' : 'Pat Intelligence needs you signed in to your PatOS account and online');
     const last = messages.filter((x) => x.role === 'user').pop(); const hist = messages.slice(0, messages.lastIndexOf(last)).filter((x) => x.role === 'user' || x.role === 'assistant');
     let text = '';
     await PatOS.patAI.ask(last ? String(last.content) : '', hist, { delta: (t) => { text += t; onDelta(t); }, replace: (t) => { onDelta(t.slice(text.length)); text = t; }, tool: () => {}, done: () => {} }, signal);

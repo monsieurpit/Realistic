@@ -136,7 +136,7 @@
           x.fillStyle = '#fff'; x.font = '600 22px system-ui'; x.textAlign = 'center';
           temps.forEach((v, i) => { if (i % 3) return; x.fillText(deg(v), px(i), py(v) - 14); x.fillStyle = 'rgba(255,255,255,.7)'; x.font = '20px system-ui'; x.fillText(i === 0 ? T('Now') : fmtT(d.hourly.time[nowIdx + i], false), px(i), H - 6); if (rain[i] >= 20) { x.fillStyle = '#9fd3ff'; x.fillText(rain[i] + '%', px(i), H - 36 - rain[i] / 100 * 60); } x.fillStyle = '#fff'; x.font = '600 22px system-ui'; });
         });
-        return h('div', { class: 'wx-card' }, h('div', { class: 'wx-ch' }, T('Next 24 hours') + ' · ' + T('temperature and chance of rain')), cv);
+        return h('div', { class: 'wx-card' }, h('div', { class: 'wx-ch' }, T('Next 24 hours')), cv);
       }
 
       const tile = (ic, k, v, sub) => h('div', { class: 'wx-card wx-tile' }, h('div', { class: 'wx-ch' }, icon(ic), ' ', T(k)), h('div', { class: 'wx-tv' }, v), sub ? h('div', { class: 'wx-ts' }, sub) : null);

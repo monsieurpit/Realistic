@@ -141,7 +141,7 @@
         };
         const draw = () => {
           wrap.innerHTML = '';
-          if (!list.length) wrap.appendChild(h('div', { class: 'clk-sub', style: { padding: '30px', textAlign: 'center' } }, T('No alarms yet. Alarms ring while PatOS is open, even in the background.')));
+          if (!list.length) wrap.appendChild(h('div', { class: 'clk-sub', style: { padding: '30px', textAlign: 'center' } }, T('No alarms yet.')));
           list.sort((a, b) => a.time.localeCompare(b.time)).forEach((a) => {
             const sw = h('button', { class: 'switch' + (a.on ? ' on' : ''), role: 'switch', 'aria-checked': String(!!a.on), 'aria-label': T('Alarm') + ' ' + a.time }); sw.onclick = (e) => { e.stopPropagation(); a.on = !a.on; save(); draw(); };
             const [hh, mm] = a.time.split(':').map(Number); const d = new Date(); d.setHours(hh, mm, 0, 0);

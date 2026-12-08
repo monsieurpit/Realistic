@@ -91,7 +91,7 @@
     const body = h('div', {});
     const draw = () => {
       body.innerHTML = ''; const l = PatOS.versions ? PatOS.versions.list(path) : [];
-      if (!l.length) { body.appendChild(h('p', { class: 'fp-muted' }, T('No earlier versions yet. A version is kept when you save over this file (at most one every 2 minutes, the last 10).'))); return; }
+      if (!l.length) { body.appendChild(h('p', { class: 'fp-muted' }, T('No earlier versions yet.'))); return; }
       const pv = h('pre', { class: 'fp-preview' });
       l.forEach((v) => body.appendChild(h('div', { class: 'fp-row' }, h('span', { class: 'fp-path' }, new Date(v.t).toLocaleString(PatOS.locale)), h('small', {}, PatOS.fmtBytes(v.size)),
         h('button', { class: 'btn', onclick: () => { pv.textContent = PatOS.versions.read(path, v.i).slice(0, 4000); } }, T('Look')),

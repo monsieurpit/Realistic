@@ -220,7 +220,7 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
         const secure = cur.url.startsWith('https'), internal = cur.url.startsWith('patos');
         lockIc.innerHTML = internal ? '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>' : PatOS.sym(secure ? 'lock' : 'warn');
         lockIc.classList.toggle('warn', !secure && !internal);
-        lockIc.classList.toggle('via', !!cur.proxied); bOut.style.display = cur.proxied ? '' : 'none'; bRead.style.display = cur.proxied ? '' : 'none'; lockIc.title = cur.proxied ? T('This site blocks being shown in apps, so PatOS shows it here. Logins may not work.') : '';
+        lockIc.classList.toggle('via', !!cur.proxied); bOut.style.display = cur.proxied ? '' : 'none'; bRead.style.display = cur.proxied ? '' : 'none'; lockIc.title = cur.proxied ? T('Logins may not work on this site.') : '';
         bBack.disabled = cur.idx <= 0; bFwd.disabled = cur.idx >= cur.hist.length - 1;
         const starred = bookmarks.some((b) => b.u === cur.url); bStar.classList.toggle('on', starred); bStar.style.display = internal ? 'none' : '';
         const site = siteOf(cur); const n = site && !PatOS.passwords.locked ? PatOS.passwords.forSite(site).length : 0;
@@ -287,7 +287,7 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
             frame.addEventListener('load', () => { t.loading = false; bar.classList.add('done'); setTimeout(() => bar.remove(), 400); try { const d = frame.contentDocument; if (d && d.title) t.title = d.title; } catch (e) {} if (t === cur) syncUI(); });
             t.pane.innerHTML = ''; t.pane.append(bar, frame);
             applyZoom(t);
-            if (isGoogleFrame(url)) t.pane.insertBefore(h('div', { class: 'pg-banner g' }, h('span', {}, T('If a page refused to connect, that site can’t be shown inside apps.')), h('button', { class: 'pg-link', onclick: () => PatOS.openExternal(url.replace('igu=1&', '').replace('?igu=1', '?')) }, T('Open this search in a new tab')), h('button', { class: 'pg-link', onclick: () => navigate('patos://google-setup' + (gq ? '?q=' + encodeURIComponent(gq) : '')) }, T('Search settings'))), bar);
+            if (isGoogleFrame(url)) t.pane.insertBefore(h('div', { class: 'pg-banner g' }, h('button', { class: 'pg-link', onclick: () => PatOS.openExternal(url.replace('igu=1&', '').replace('?igu=1', '?')) }, T('Open this search in a new tab')), h('button', { class: 'pg-link', onclick: () => navigate('patos://google-setup' + (gq ? '?q=' + encodeURIComponent(gq) : '')) }, T('Search settings'))), bar);
             setTimeout(() => { if (t.loading && t.gen === mine) { t.loading = false; bar.remove(); if (t === cur) syncUI(); } }, 12000);
           };
           if (isGoogleFrame(url)) build();
@@ -341,7 +341,7 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
         const answers = h('div', { class: 'pr-answers' }), results = h('div', { class: 'pr-results' }), panel = h('div', { class: 'pr-panel' });
         const page = h('div', { class: 'pg-page' }, h('div', { class: 'pg-head' }, h('div', { class: 'pg-logo' }, 'Patoogle'), h('div', { class: 'pg-qwrap', html: PatOS.sym('search') }, box)),
           h('div', { class: 'pr-wrap' }, h('div', { class: 'pr-col' }, answers, results,
-            h('div', { class: 'pr-more' }, h('b', {}, PatOS.t('Want full web results?')), h('p', {}, PatOS.t('These results come from Wikipedia. Search Google for everything else.')),
+            h('div', { class: 'pr-more' }, h('b', {}, PatOS.t('Want full web results?')),
               h('div', { class: 'pr-btns' }, h('button', { class: 'btn primary', onclick: () => navigate(googleURL(q)) }, 'Search Google'), h('button', { class: 'btn', onclick: () => navigate(bingURL(q)) }, 'Try Bing')),
               h('small', {}, PatOS.t('If you see “blocked by your administrator”, your school blocks Bing.')))), panel));
         setTimeout(() => { if (!q) box.focus(); }, 50);
@@ -407,7 +407,7 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
         q.addEventListener('keydown', (e) => { if (e.key === 'Enter' && q.value.trim()) navigate(q.value); });
         q.addEventListener('input', () => { omni.value = q.value; showSugg(q); });
         const ENG = { google: 'Google', cse: 'Google', patoogle: 'Patoogle', bing: 'Bing' };
-        const engineRow = h('div', { class: 'nt-engine' }, h('span', {}, useProxy() ? T('Searches open right here, with results from Bing') : T('Searching with') + ' ' + ENG[engine()]), h('button', { class: 'pg-link', onclick: () => navigate('patos://google-setup') }, T('Change')));
+        const engineRow = h('div', { class: 'nt-engine' }, h('span', {}, T('Searching with') + ' ' + (useProxy() ? 'Bing' : ENG[engine()])), h('button', { class: 'pg-link', onclick: () => navigate('patos://google-setup') }, T('Change')));
         const grid = h('div', { class: 'nt-grid' });
         const list = shortcuts();
         list.forEach((s, i) => {

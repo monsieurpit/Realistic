@@ -8,7 +8,7 @@
   'use strict';
   const FR = () => PatOS.lang === 'fr';
   let status = { unread: 0, last: '', at: null }, timer = 0;
-  const usable = () => PatOS.settings.patAIApproved === true && PatOS.settings.patIntelligence === true && !PatOS.singleFile
+  const usable = () => PatOS.settings.patIntelligence !== false && !PatOS.singleFile
     && /^https?:$/.test(location.protocol) && !!(PatOS.account && PatOS.account.signedIn && PatOS.account.signedIn());
   async function token() { const F = await PatOS.account.cloud(); return F.currentToken(); }
   const opened = () => !!(PatOS.wm && PatOS.wm.windowsOf && PatOS.wm.windowsOf('messages').some((w) => w.el && w.el._felixOpen)); // (his chat is on screen: no banner)

@@ -165,7 +165,7 @@
           h('div', { class: 'vmx-date' }, new Date(it.n.mtime).toLocaleString(PatOS.locale, { dateStyle: 'medium', timeStyle: 'short' }) + (m.trim ? ' · ' + T('Trimmed') : '')),
           waveBox, h('div', { class: 'vmx-times' }, time, left),
           h('div', { class: 'vmx-transport' }, sp, back, play, fwd, h('div', { class: 'vmx-trims' }, ...trimBtns.filter(Boolean))),
-          trimEdit ? h('p', { class: 'vmx-hint' }, T('Drag the handles to keep only the part you want. The whole recording stays, so you can reset it later.')) : null,
+          trimEdit ? h('p', { class: 'vmx-hint' }, T('Drag the handles to keep only the part you want.')) : null,
           words));
         Object.assign(els, { wave, hl, hr, time, left, play });
         paintTransport();

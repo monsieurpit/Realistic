@@ -107,7 +107,7 @@ test('tidying a folder asks first, moves nothing on a no, and can be undone', { 
 test('summaries pick sentences from your text, and never claim more', { skip: skipNoBrowser }, async () => {
   const text = 'PatOS runs in the browser. It has many apps. The Dock keeps your favorite apps close. Sync keeps two devices together without the server reading anything. Handoff lets you continue on the other device. People use it at home.';
   const out = await page.evaluate((t) => PatOS.assistantReply('summarize: ' + t), text);
-  assert.match(out, /^The key sentences \(I pick them from the text; I don’t write new ones\):/);
+  assert.match(out, /^The key sentences:/);
   const picked = out.split('\n').slice(1).map((l) => l.replace(/^• /, ''));
   assert.ok(picked.length >= 1 && picked.length <= 3);
   picked.forEach((s) => assert.ok(text.includes(s), 'a sentence from the text: ' + s));

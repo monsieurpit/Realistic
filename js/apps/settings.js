@@ -30,7 +30,7 @@
       const toggle = (key, after) => { const t = h('button', { class: 'switch' + (S()[key] ? ' on' : ''), 'data-key': key, role: 'switch', 'aria-checked': String(!!S()[key]) }); t.onclick = () => { PatOS.setSetting(key, !S()[key]); t.classList.toggle('on', S()[key]); t.setAttribute('aria-checked', String(!!S()[key])); after && after(); }; return t; };
       const range = (key, min, max, step, fmt) => { const v = h('span', { class: 'st-val' }); const r = h('input', { type: 'range', min, max, step: step || 1, value: S()[key], 'data-key': key }); const upd = () => (v.textContent = fmt ? fmt(+r.value) : r.value); r.oninput = () => { PatOS.setSetting(key, +r.value); upd(); }; upd(); return h('div', { class: 'st-range' }, r, v); };
       const betaTag = () => h('span', { class: 'su-beta' }, T('Beta')); // (4.2: pages in beta, like Pat Intelligence)
-      const BETA = new Set(['patai']);
+      const BETA = new Set();
       const select = (key, opts) => { const s = h('select', { class: 'field', 'data-key': key }, ...opts.map(([v, l]) => h('option', { value: v, selected: S()[key] === v }, l))); s.onchange = () => PatOS.setSetting(key, s.value); return s; };
 
       const fold = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -75,7 +75,7 @@
             detail.scrollIntoView({ block: 'nearest' });
           }
           q.addEventListener('input', draw); draw();
-          out.append(h('p', { class: 'st-desc' }, T('Every app on this device: version, permissions, data and notifications.')), q, listEl, detail,
+          out.append(q, listEl, detail,
             group(row(T('Get more apps'), h('button', { class: 'btn', onclick: () => PatOS.launch('appstore') }, T('App Store'))), row(T('Make your own'), h('button', { class: 'btn', onclick: () => PatOS.launch('developer') }, T('Developer Center')))));
           return [out];
         },
@@ -86,7 +86,7 @@
           const fic = (m) => h('span', { class: 'st-fic', style: { '--fc': m.color }, html: PatOS.sym(m.icon) });
           const hm = (t) => new Date(t).toLocaleTimeString(PatOS.locale, { hour: 'numeric', minute: '2-digit' });
           if (!ed) {
-            out.append(h('p', { class: 'st-desc' }, T('A Focus keeps notifications quiet, except from the apps you choose. Urgent ones always come through.')),
+            out.append(h('p', { class: 'st-desc' }, T('Only the apps you choose can notify you.')),
               group(...F.modes().map((m) => { const on = cur && cur.id === m.id; const sc = m.schedule && m.schedule.on ? m.schedule.from + '–' + m.schedule.to : '';
                 return h('button', { class: 'st-row st-link st-frow', 'data-focus': m.id, onclick: () => { win._focusEdit = m.id; renderMain(); } }, fic(m),
                   h('span', { class: 'st-rl' }, h('span', {}, T(m.name)), h('small', {}, [on ? (cur.until ? T('On until') + ' ' + hm(cur.until) : T('On')) : '', sc ? T('On a schedule') + ' ' + sc : '', (m.allow || []).length ? (m.allow.length + ' ' + T(m.allow.length === 1 ? 'app allowed' : 'apps allowed')) : T('No apps allowed')].filter(Boolean).join(' · '))),
@@ -150,9 +150,9 @@
             h('h3', {}, T('History')), hist, group(row(T('Clear the history'), h('button', { class: 'btn', onclick: () => { PatOS.notifications && PatOS.notifications.clear(); drawHist(); } }, T('Clear')))));
           return [out];
         },
-        /* ---------- Pat Intelligence (4.2, beta): Pat's language model. Asked for here; approved by itself after 5 seconds ---------- */
+        /* ---------- Pat Intelligence: Pat's language model, on by default (5.0) ---------- */
         patai() {
-          /* (4.2, beta) laid out like an operating system's assistant page: a card that says what it is, short groups of rows
+          /* (4.2) laid out like an operating system's assistant page: a card that says what it is, short groups of rows
              with their value on the right and a note under each group, and "Turn Off" at the bottom. Only real controls. */
           const out = h('div', { class: 'pai' }); const AI = () => PatOS.patAI;
           const learn = () => { goPane('legal'); setTimeout(() => win._legal && win._legal.show('svc-patai'), 300); };
@@ -160,60 +160,39 @@
           const note = (...kids) => h('p', { class: 'pai-note' }, ...kids);
           const vrow = (label, value, fn) => h(fn ? 'button' : 'div', { class: 'st-row pai-row' + (fn ? ' pai-go' : ''), onclick: fn || null }, h('span', { class: 'pai-l' }, label), h('span', { class: 'pai-v' }, value), fn ? h('span', { class: 'pai-chev', 'aria-hidden': 'true' }, '›') : null);
           const pick = (key, opts, def) => { const sel = h('select', { class: 'pai-sel', 'aria-label': key }, ...opts.map(([v, l]) => h('option', { value: v, selected: (S()[key] || def) === v }, l))); sel.onchange = () => PatOS.setSetting(key, sel.value); return sel; };
-          const card = (approved) => h('div', { class: 'pai-card' },
-            h('div', { class: 'pai-icon' }, h('div', { class: 'pai-ic', html: PatOS.sym ? PatOS.sym('sparkle') : '' }), h('span', { class: 'pai-badge' }, T('Beta'))),
+          const card = () => h('div', { class: 'pai-card' },
+            h('div', { class: 'pai-icon' }, h('div', { class: 'pai-ic', html: PatOS.sym ? PatOS.sym('sparkle') : '' })),
             h('div', { class: 'pai-ct' }, h('b', {}, 'Pat Intelligence'),
-              h('p', {}, T('Powered by pat-intelligence-v1, PatOS’s own AI. Ask Pat anything, get help writing and coding, and let it do things in PatOS for you, in English and Québécois French.'), ' ', link(T('Learn more…'), learn))));
+              h('p', {}, T('Ask Pat anything, get help writing and coding, and let it do things in PatOS for you.'), ' ', link(T('Learn more…'), learn))));
           const paint = async () => {
             out.innerHTML = '';
-            const req = S().patAIRequest || 0, approved = !!S().patAIApproved;
-            if (req && !approved && Date.now() - req >= 5000) { PatOS.setSetting('patAIApproved', true); PatOS.setSetting('patIntelligence', true); return paint(); }
-            out.appendChild(card(approved));
-            if (!approved) {
-              out.appendChild(h('div', { class: 'st-group' }, vrow(T('Clear commands'), T('Still instant, on this device')), vrow(T('Math, weather, actions'), T('Done by PatOS’s own apps')), vrow(T('Needs'), T('A PatOS account and the internet'))));
-              out.appendChild(note(T('Your recent messages to Pat, your first name, the time and the language are sent to PatOS’s computer to answer, never your files, notes or passwords. Pat keeps nothing; Félix, the persona you can choose, remembers your conversations, on that computer.'), ' ', link(T('About Pat Intelligence & Privacy…'), learn)));
-              if (req) {
-                const left = Math.max(1, Math.ceil((5000 - (Date.now() - req)) / 1000));
-                out.appendChild(h('div', { class: 'st-group' }, h('div', { class: 'st-row pai-row', role: 'status' }, h('span', { class: 'pai-spin', 'aria-hidden': 'true' }), h('span', { class: 'pai-l' }, T('Request sent. Approving…')), h('span', { class: 'pai-v' }, left + ' s'))));
-                setTimeout(() => { if (out.isConnected) paint(); }, 1000);
-              } else {
-                out.appendChild(h('div', { class: 'st-group' }, h('button', { class: 'st-row pai-row pai-action pai-req', onclick: () => { PatOS.setSetting('patAIRequest', Date.now()); paint(); } }, T('Request Pat Intelligence'))));
-                out.appendChild(note(T('Pat Intelligence is in beta. Answers can be wrong: check what matters.')));
-              }
-              return;
-            }
-            const on = !!S().patIntelligence;
+            out.appendChild(card());
+            const on = S().patIntelligence !== false;
             // requests and answers
             const st = h('span', { class: 'pai-v' }, T('Checking…'));
             out.appendChild(h('div', { class: 'st-group' },
               h('div', { class: 'st-row pai-row' }, h('span', { class: 'pai-l' }, T('Use Pat Intelligence')), toggle('patIntelligence', () => paint())),
-              vrow(T('Language'), T('English and Québécois French')),
               h('div', { class: 'st-row pai-row' }, h('span', { class: 'pai-l' }, T('Responses')), pick('patAILength', [['short', T('Short')], ['detailed', T('Detailed')]], 'short')),
               h('div', { class: 'st-row pai-row' }, h('span', { class: 'pai-l' }, T('Pat’s computer')), st)));
-            out.appendChild(note(T('Questions are answered on PatOS’s own computer, not at an AI company. Clear commands still run instantly on this device.'), ' ', link(T('About Pat Intelligence & Privacy…'), learn)));
+            out.appendChild(note(link(T('About Pat Intelligence & Privacy…'), learn)));
             // (4.5, beta) who you talk with: Pat, or Félix, the human persona
             out.appendChild(h('h3', { class: 'pai-h' }, T('Persona')));
             const sys = !!(PatOS.account && PatOS.account.isSystem && PatOS.account.isSystem());
             out.appendChild(h('div', { class: 'st-group' },
               h('div', { class: 'st-row pai-row' }, h('span', { class: 'pai-l' }, T('Talk With')), (() => { const sel = pick('patPersona', [['assistant', T('Pat, the assistant')], ['human', T('Félix, a person')]], 'assistant'); const ch = sel.onchange; sel.onchange = () => { ch(); paint(); }; return sel; })()),
               sys && S().patPersona === 'human' ? h('div', { class: 'st-row pai-row' }, h('span', { class: 'pai-l' }, T('Speak as PatOS')), toggle('patAsPatOS', () => paint())) : null));
-            out.appendChild(note(S().patPersona === 'human'
-              ? T('Félix is 19, from Verdun in Montréal, with his own life, memories and feelings. He doesn’t do things in PatOS. He remembers what you tell him, on PatOS’s computer, like a friend would; your conversation with him is kept apart from Pat’s.')
-              : T('Pat is PatOS’s assistant: it answers questions and does things in PatOS for you.')));
-            if (sys && S().patPersona === 'human') out.appendChild(note(T('Only the PatOS account. While it’s on, what you tell Félix is true for him, checked by the PatOS server. It stays in that conversation: he forgets it when you start a new one.')));
-            if (sys && S().patPersona === 'human') { out.appendChild(h('div', { class: 'st-group' }, vrow(T('Félix’s Life'), T('Open LIFE'), () => PatOS.launch('life')))); out.appendChild(note(T('Watch Félix live between conversations: his day, needs, computed emotions, decisions and memories, simulated on PatOS’s computer.'))); }
-            if (sys && S().patPersona === 'human') { out.appendChild(h('div', { class: 'st-group' }, vrow(T('Félix Research'), T('Open'), () => PatOS.launch('research')))); out.appendChild(note(T('The research platform around Félix: his cognitive architecture as it runs, and the experiment results. It only observes.'))); }
+            if (S().patPersona === 'human') out.appendChild(note(T('Félix remembers what you tell him. He doesn’t do things in PatOS.')));
+            if (sys && S().patPersona === 'human') { out.appendChild(h('div', { class: 'st-group' }, vrow(T('Félix’s Life'), T('Open LIFE'), () => PatOS.launch('life')))); }
+            if (sys && S().patPersona === 'human') { out.appendChild(h('div', { class: 'st-group' }, vrow(T('Félix Research'), T('Open'), () => PatOS.launch('research')))); }
             // the Pat app
             out.appendChild(h('h3', { class: 'pai-h' }, T('Pat App')));
             out.appendChild(h('div', { class: 'st-group' },
               h('div', { class: 'st-row pai-row' }, h('span', { class: 'pai-l' }, T('Keep Conversations')), pick('patKeep', [['forever', T('Forever')], ['week', T('A week')], ['day', T('A day')]], 'forever')),
               vrow(T('Open Pat'), T('Ask Pat'), () => { PatOS.pat && PatOS.pat.open && PatOS.pat.open(); })));
-            out.appendChild(note(T('Opening Pat gets Pat Intelligence ready, so its first answer comes sooner.')));
             // helping improve it
             const An = PatOS.analytics; const shares = !!(An && An.patOn && An.patOn());
             out.appendChild(h('h3', { class: 'pai-h' }, T('Improve Pat Intelligence')));
             out.appendChild(h('div', { class: 'st-group' }, vrow(T('Share Pat Conversations'), shares ? T('On') : T('Off'), () => goPane('privacy'))));
-            out.appendChild(note(T('Sends your conversations with Pat, without emails, links or long numbers, to help train and improve Pat Intelligence’s model. Off unless you turn it on.')));
             // on or off
             out.appendChild(h('div', { class: 'st-group pai-last' }, h('button', { class: 'st-row pai-row pai-action ' + (on ? 'pai-off' : 'pai-req'), onclick: () => { PatOS.setSetting('patIntelligence', !on); paint(); } }, on ? T('Turn Off Pat Intelligence') : T('Turn On Pat Intelligence'))));
             const show = (s) => { st.textContent = !(PatOS.account && PatOS.account.signedIn()) ? T('Sign in first') : navigator.onLine === false ? T('Offline') : !on ? T('Off') : s && s.online ? T('Ready') : T('Off right now'); st.classList.toggle('ok', !!(s && s.online && on)); };
@@ -232,19 +211,18 @@
           const perms = I.perms(), allowed = perms.filter((p) => p.on).length, acts = I.list().filter((a) => a.examples.length), wss = I.workspaces();
           const chip = (n, label) => h('span', { class: 'pin-chip' }, h('b', {}, String(n)), ' ', label);
           out.appendChild(h('div', { class: 'st-hero pin-hero' }, h('div', { class: 'st-hero-ic pin-ic', html: PatOS.sym('sparkle') }),
-            h('div', {}, h('p', { class: 'su-status' }, T('Does what you ask in Pat, Spotlight and Shortcuts: instantly, on this device, even offline.')),
+            h('div', {},
               h('div', { class: 'pin-chips' }, chip(acts.length, T('things it understands')), chip(allowed + '/' + perms.length, T('kinds allowed')), chip(wss.length, T('workspaces'))))));
           // Pat Intelligence, the model (beta), on its own page
-          const ai = S().patAIApproved && S().patIntelligence;
+          const ai = S().patIntelligence !== false;
           out.appendChild(h('button', { class: 'pin-ai', onclick: () => goPane('patai') }, h('span', { class: 'pin-ai-ic', html: PatOS.sym('sparkle') }),
-            h('span', { class: 'pin-ai-t' }, h('b', {}, 'Pat Intelligence ', betaTag()), h('small', {}, ai ? T('On: Pat also answers questions, writes and helps with code.') : T('Let Pat answer anything: questions, explanations, writing, code.'))),
+            h('span', { class: 'pin-ai-t' }, h('b', {}, 'Pat Intelligence'), h('small', {}, ai ? T('On: Pat also answers questions, writes and helps with code.') : T('Let Pat answer anything: questions, explanations, writing, code.'))),
             h('span', { class: 'st-card-go', 'aria-hidden': 'true' }, '›')));
           // what it may do
           const PIC = { apps: 'apps|#ff9f0a', files: 'folder|#0a84ff', 'files.write': 'doc|#5e5ce6', settings: 'gear|#8e8e93', calendar: 'calendar|#ff3b30', reminders: 'list|#ff9500', notes: 'note|#ffcc00', shortcuts: 'bolt|#bf5af2', system: 'lock|#30d158' };
           out.appendChild(h('h3', {}, T('What it may do')));
           out.appendChild(group(...perms.map((p) => { const t = h('button', { class: 'switch' + (p.on ? ' on' : ''), role: 'switch', 'aria-checked': String(p.on), 'aria-label': p.label }); t.onclick = () => { I.setPerm(p.key, !t.classList.contains('on')); t.classList.toggle('on'); t.setAttribute('aria-checked', String(t.classList.contains('on'))); };
             return h('div', { class: 'st-row pin-perm' }, stIc(PIC[p.key] || 'check|#8e8e93'), h('span', { class: 'st-link-l' }, p.label), t); })));
-          out.appendChild(h('p', { class: 'st-note' }, T('Off: Pat, Spotlight and Shortcuts say it’s turned off instead of doing it. Big changes always ask first.')));
           // code suggestions
           { const t = h('button', { class: 'switch' + (S().codeSuggestions !== false ? ' on' : ''), role: 'switch', 'data-key': 'codeSuggestions', 'aria-checked': String(S().codeSuggestions !== false), 'aria-label': T('Code suggestions') });
             t.onclick = () => { PatOS.setSetting('codeSuggestions', S().codeSuggestions === false); t.classList.toggle('on', S().codeSuggestions !== false); t.setAttribute('aria-checked', String(S().codeSuggestions !== false)); };
@@ -264,7 +242,7 @@
           };
           out.appendChild(group(...wss.map((w, i) => h('div', { class: 'st-row pin-ws' }, h('span', { class: 'st-link-l' }, T(w.name), h('small', {}, w.steps.length + ' ' + T(w.steps.length === 1 ? 'step' : 'steps') + ' · ' + T('Say') + ' “' + T('start my') + ' ' + fold(T(w.name)) + ' ' + T('workspace') + '”')),
               h('button', { class: 'btn', onclick: () => { const r = I.runWorkspace(w.name); PatOS.alertBox(T(w.name), r.message, { icon: 'settings' }); } }, T('Start')), h('button', { class: 'btn', onclick: () => editWs(i) }, T('Edit')))),
-            h('div', { class: 'st-row' }, h('span', { class: 'st-link-l' }, h('small', {}, T('Several actions at once, with one sentence.'))), h('button', { class: 'btn', onclick: () => editWs(null) }, T('New Workspace…')))));
+            h('div', { class: 'st-row' }, h('span', { class: 'st-link-l' }), h('button', { class: 'btn', onclick: () => editWs(null) }, T('New Workspace…')))));
           // phrases you taught
           const ph = S().intelPhrases || [];
           out.appendChild(h('h3', {}, T('Phrases you taught')));
@@ -290,7 +268,7 @@
               h('div', { class: 'st-row' }, h('small', { class: 'st-link-l' }, T('Kept on this device only.')), histAll.length > 5 ? h('button', { class: 'btn', onclick: () => { histMore = !histMore; drawHist(); } }, histMore ? T('Show fewer') : T('Show all') + ' (' + histAll.length + ')') : null,
                 histAll.length ? h('button', { class: 'btn', onclick: () => { I.clearHistory(); renderMain(); } }, T('Clear')) : null))); };
           drawHist(); out.appendChild(histBox);
-          out.appendChild(group(row(T('Shortcuts'), h('button', { class: 'btn', onclick: () => PatOS.launch('shortcuts') }, T('Open Shortcuts')), T('A shortcut step can be any command (“Do a command”).'))));
+          out.appendChild(group(row(T('Shortcuts'), h('button', { class: 'btn', onclick: () => PatOS.launch('shortcuts') }, T('Open Shortcuts')))));
           return [out];
         },
         /* ---------- Diagnostics: measured facts only, and safe checks ---------- */
@@ -308,17 +286,17 @@
             [T('Internet'), navigator.onLine === false ? badge('off', T('Offline')) : badge('ok', T('Online')), T('As the browser reports it')],
             [T('Problems written down'), errs.length ? badge(sev('critical') ? 'bad' : sev('error') ? 'warn' : 'ok', String(errs.length)) : badge('ok', '0'), sev('critical') + ' ' + T('critical') + ' · ' + sev('error') + ' ' + T('errors') + ' · ' + sev('warning') + ' ' + T('warnings')]
           ];
-          out.append(h('p', { class: 'st-desc' }, T('What the browser lets PatOS measure. Estimates are marked.')),
+          out.append(
             h('h3', {}, T('System health')), group(...health.map(([l, b, s2]) => row(l, b, s2))));
           // resources: measured or estimated, and labeled
-          const mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB ' + T('(measured: this page’s JavaScript)') : T('Not available in this browser');
+          const mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB' : T('Not available in this browser');
           const nav = performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
-          const st = h('span', { class: 'st-val' }, '…'); if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then((e) => { st.textContent = fmtBytes(e.usage || 0) + ' / ' + fmtBytes(e.quota || 0) + ' ' + T('(estimated by the browser)'); }, () => { st.textContent = T('Not available'); }); else st.textContent = T('Not available');
+          const st = h('span', { class: 'st-val' }, '…'); if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then((e) => { st.textContent = fmtBytes(e.usage || 0) + ' / ' + fmtBytes(e.quota || 0) ; }, () => { st.textContent = T('Not available'); }); else st.textContent = T('Not available');
           out.append(h('h3', {}, T('Resources')), group(row(T('Memory used by PatOS'), h('span', { class: 'st-val' }, mem)), row(T('Storage used'), st), row(T('Start-up'), h('span', { class: 'st-val' }, nav ? Math.round(nav.domContentLoadedEventEnd) + ' ms ' + T('(measured)') : T('Not available'))), row(T('Processor cores'), h('span', { class: 'st-val' }, navigator.hardwareConcurrency ? String(navigator.hardwareConcurrency) + ' ' + T('(reported by the browser)') : T('Not available')))));
           // checks
           const btn = (label, fn) => h('button', { class: 'btn', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; res.innerHTML = ''; try { await fn(); } catch (x) { res.appendChild(group(row(T('That didn’t work'), h('span'), String(x.message || x)))); } b.disabled = false; } }, label);
           out.append(h('h3', {}, T('Checks')), group(
-            row(T('Check your files'), btn(T('Check'), async () => { const c = await PatOS.fs.integrity.check(); res.appendChild(group(row(c.ok ? '✓ ' + T('No problems found') : '✗ ' + c.problems.length + ' ' + T('problems found'), h('span', { class: 'st-val' }, c.ms + ' ms'), c.files + ' ' + T('files') + ', ' + c.dirs + ' ' + T('folders') + ', ' + c.bigFiles + ' ' + T('big files')), ...c.problems.slice(0, 10).map((p) => row(p.path, h('span'), T(p.what))))); }), T('Reads everything and changes nothing.')),
+            row(T('Check your files'), btn(T('Check'), async () => { const c = await PatOS.fs.integrity.check(); res.appendChild(group(row(c.ok ? '✓ ' + T('No problems found') : '✗ ' + c.problems.length + ' ' + T('problems found'), h('span', { class: 'st-val' }, c.ms + ' ms'), c.files + ' ' + T('files') + ', ' + c.dirs + ' ' + T('folders') + ', ' + c.bigFiles + ' ' + T('big files')), ...c.problems.slice(0, 10).map((p) => row(p.path, h('span'), T(p.what))))); })),
             row(T('Verify snapshots'), btn(T('Verify'), async () => { const v = await PatOS.backup.verifyAll(); res.appendChild(group(...(v.length ? v.map((x) => row(x.label || T('Snapshot'), badge(x.state === 'ok' ? 'ok' : x.state === 'unverified' ? 'warn' : 'bad', T(x.state === 'ok' ? 'Whole' : x.state === 'unverified' ? 'Unverified (older)' : 'Damaged')), when(x.t))) : [row(T('No snapshots yet.'), h('span'))]))); })),
             row(T('Check Sync'), btn(T('Check'), async () => { if (!PatOS.sync || !PatOS.sync.status().on) { res.appendChild(group(row(T('Sync is off.'), h('span')))); return; } await PatOS.sync.now(); const s2 = PatOS.sync.status(); res.appendChild(group(row(s2.error ? '✗ ' + s2.error : '✓ ' + T('Sync is working'), h('span', { class: 'st-val' }, (s2.items || 0) + ' ' + T('items'))))); })),
             row(T('Recent problems'), btn(T('Show'), async () => { const l = PatOS.errors.list().slice(-15).reverse(); res.appendChild(group(...(l.length ? l.map((e) => row(e.msg, h('small', { class: 'st-val' }, (e.sev || 'error') + ' · ' + when(e.t)), (e.cat || '') + (e.where ? ' · ' + e.where : '') + (e.recovered === true ? ' · ' + T('recovered') : ''))) : [row(T('No problems written down.'), h('span'))]))); }))),
@@ -377,7 +355,7 @@
               out.appendChild(h('h3', {}, T('Update history')));
               // (5.0) any finished version still on the server can be gone back to (1.7.0 and later)
               const goBack = async (r) => {
-                if (!(await PatOS.confirmBox(T('Go back to') + ' ' + label(r) + '?', T('PatOS restarts on that version and stays on it until you update. Beta updates turn off. Things that came after it may not show while you use it; they come back when you update.'), { ok: T('Go Back'), icon: 'about' }))) return;
+                if (!(await PatOS.confirmBox(T('Go back to') + ' ' + label(r) + '?', T('PatOS restarts on that version and stays on it until you update.'), { ok: T('Go Back'), icon: 'about' }))) return;
                 U.goBackTo(r);
               };
               out.appendChild(h('div', { class: 'su-history' }, ...list.map((r) => h('details', { class: 'su-old' }, h('summary', {}, h('b', {}, label(r)), h('span', {}, rt(r, 'title')), h('small', {}, fmtDate(r.date))),
@@ -489,15 +467,14 @@
             if (!A || !A.available()) { out.appendChild(h('div', { class: 'bk-empty' }, T('Accounts need PatOS opened from its https address in a recent browser.'))); return; }
             if (!A.signedIn()) {
               out.appendChild(group(row(T('Create an account'), h('button', { class: 'btn primary', onclick: () => PatOS.accountUI.open('signup') }, T('Create Account…')), ''), row(T('Already have one?'), h('button', { class: 'btn', onclick: () => PatOS.accountUI.open('signin') }, T('Sign In…')), '')));
-              out.appendChild(h('div', { class: 'bk-empty' }, T('There’s no password reset. Nobody can open your things without it.'))); return;
+              out.appendChild(h('div', { class: 'bk-empty' }, T('There’s no password reset.'))); return;
             }
             const st = PatOS.sync.status(); const i = A.info();
             const label = A.status().state === 'reauth' ? T('Your sign-in expired. Sign in again to keep saving.') : st.state === 'syncing' ? T('Saving…') : st.state === 'offline' || st.offline ? T('Offline. Your changes are safe and will be saved when you’re back online.') : st.error ? T('Saving had a problem. PatOS will try again.') : st.last ? T('Everything is saved') + ' · ' + (PatOS.backup ? PatOS.backup.when(st.last) : '') : T('Not saved yet');
             const now = h('button', { class: 'btn' }, T('Save Now')); now.onclick = async () => { now.disabled = true; try { await PatOS.sync.now(); } finally { now.disabled = false; } };
             out.appendChild(group(row(T('Signed in as'), h('span', { class: 'st-val' }, A.display(i.uid, i.username), A.isSystem() ? PatOS.systemBadge(14) : null)), row(T('Status'), now, label), row(T('Saved in your account'), h('span', { class: 'st-val' }, st.items + ' ' + T('items')), st.stay ? st.stay + ' ' + T('big files (videos and recordings) stay on this device only.') : '')));
-            out.appendChild(h('div', { class: 'bk-empty' }, T('Your files, what you make in your apps and the General settings follow you to your other devices. The Dock, the desktop, the wallpaper, the look and the other settings stay on each device.')));
             // the PatOS account: the system account once its id is in config/system (Firebase console). Until then, how.
-            if (A.isSystem()) out.appendChild(h('div', { class: 'su-card su-release' }, h('div', { class: 'su-chead' }, h('b', {}, T('PatOS system account')), PatOS.systemBadge(16)), h('p', { class: 'su-small' }, T('This is the PatOS account. It can message everyone, ban accounts and release versions.'))));
+            if (A.isSystem()) out.appendChild(h('div', { class: 'su-card su-release' }, h('div', { class: 'su-chead' }, h('b', {}, T('PatOS system account')), PatOS.systemBadge(16)), h('p', { class: 'su-small' }, T('This is the PatOS account.'))));
             else if (i.username === 'patos') {
               const copy = h('button', { class: 'btn', onclick: () => { try { navigator.clipboard.writeText(i.uid); copy.textContent = T('Copied'); } catch (e) {} } }, T('Copy'));
               out.appendChild(h('div', { class: 'su-card su-release' }, h('div', { class: 'su-chead' }, h('b', {}, T('Make this the PatOS system account')), PatOS.systemBadge(16)),
@@ -527,7 +504,6 @@
             const sp = h('button', { class: 'switch' + (V.speaks() ? ' on' : ''), role: 'switch', 'aria-checked': String(V.speaks()), 'aria-label': T('Pat answers out loud') }); sp.onclick = () => { PatOS.store.set('voiceSpeak', !V.speaks()); paint(); };
             out.appendChild(group(row(T('Hey Pat'), on, V.on() ? (V.state().listening ? T('Listening for “Hey Pat” while PatOS is open.') : T('Starting…')) : T('Off. Nothing is listening.')), row(T('Pat answers out loud'), sp, T('Pat also speaks the answer.'))));
             out.appendChild(group(row(T('Try it'), h('button', { class: 'btn', onclick: () => V.speak(T('Hi, I am Pat. Say Hey Pat, and then what you need.')) }, T('Hear Pat')))));
-            out.appendChild(h('div', { class: 'bk-empty' }, T('Chrome turns your voice into text using Google.')));
           };
           const offs = [PatOS.on('voice:state', () => { if (pane === 'voice' && out.isConnected) paint(); })]; win.on('closed', () => offs.forEach((f) => f()));
           paint(); return [out];
@@ -552,8 +528,8 @@
               const sent = An.sentCount();
               out.appendChild(h('h3', {}, T('Analytics')));
               out.appendChild(group(
-                row(T('Share Analytics with PatOS'), sw, T('Sends a report every 5 minutes while you use PatOS: errors, freezes and how fast apps open, with your PatOS and browser versions. Designed so it isn’t linked to you or your account.')),
-                row(T('Share Pat Conversations'), sw2, T('Also sends what you say to Pat, Pat’s answers (Pat Intelligence’s too) and the data they came from, to help train and improve Pat Intelligence’s model and make Pat more accurate. Your words are sent as written, except emails, links and long numbers.')),
+                row(T('Share Analytics with PatOS'), sw, T('Errors, freezes and app speed. Not linked to you.')),
+                row(T('Share Pat Conversations'), sw2, T('What you say to Pat and its answers, to improve Pat. Emails, links and long numbers are removed.')),
                 row(T('See What’s Shared'), h('button', { class: 'btn', onclick: () => {
                   const pre = (o) => h('pre', { class: 'st-lr-pre', translate: 'no', style: { maxHeight: '32vh' } }, JSON.stringify(o, null, 2));
                   const pat = An.previewPat();
@@ -573,11 +549,11 @@
               row(T('Clipboard History'), tg('timelineClips', T('Clipboard History')), T('Keeps what you copy. Alt+V opens it anywhere and pastes.')),
               row(T('Keep for'), days),
               row(T('Handoff'), tg('handoff', T('Handoff')), T('Continue on another device what you’re doing here. Needs Sync.')),
-              row(T('Open Timeline'), h('button', { class: 'btn', onclick: () => PatOS.launch('timeline') }, T('Open')), T('Pause it, forget the last hour, a day or everything from the Timeline app.')));
+              row(T('Open Timeline'), h('button', { class: 'btn', onclick: () => PatOS.launch('timeline') }, T('Open'))));
             tlg.classList.add('pv-tl'); out.appendChild(tlg);
             out.appendChild(h('h3', {}, T('Community apps')));
             const apps = A ? A.list() : [];
-            if (!apps.length) out.appendChild(h('div', { class: 'bk-empty' }, T('No community apps are installed. PatOS’s own apps are not listed here.')));
+            if (!apps.length) out.appendChild(h('div', { class: 'bk-empty' }, T('No community apps installed.')));
             apps.forEach((r) => {
               const g = A.grants(r.id); const rows = [];
               if (!r.app.permissions.length) rows.push(row(T('Asks for'), h('span', { class: 'st-val' }, T('nothing special'))));
@@ -720,7 +696,7 @@
           });
           const acc = h('div', { class: 'st-acc' });
           ACCENTS.forEach((c) => { const b = h('button', { class: 'st-dot' + (S().accent === c ? ' on' : ''), style: { background: c } }); b.onclick = () => { PatOS.setSetting('accent', c); render(); }; acc.appendChild(b); });
-          return [h('h3', {}, T('Light or dark')), modes, group(row('Highlight color', acc), row(T('Motion'), select('motion', [['calm', T('Calm')], ['natural', T('Natural')], ['playful', T('Playful')]]), T('How windows, menus and panels move')), row(T('App icons'), select('iconStyle', [['auto', T('Automatic')], ['light', T('Light')], ['dark', T('Dark')]]), T('Automatic follows light and dark mode.')), row('Fewer animations', toggle('reduceMotion'))),
+          return [h('h3', {}, T('Light or dark')), modes, group(row('Highlight color', acc), row(T('Motion'), select('motion', [['calm', T('Calm')], ['natural', T('Natural')], ['playful', T('Playful')]]), T('How windows, menus and panels move')), row(T('App icons'), select('iconStyle', [['auto', T('Automatic')], ['light', T('Light')], ['dark', T('Dark')]])), row('Fewer animations', toggle('reduceMotion'))),
             h('h3', {}, 'Liquid Glass'),
             group(row('Liquid Glass', toggle('liquidGlass', render), ''),
               S().liquidGlass ? row(T('Glass style'), select('glassStyle', [['clear', T('Transparent')], ['tinted', T('Tinted (more contrast)')]]), '') : null,
@@ -742,7 +718,7 @@
           const heroImg = cur === 'custom' && S().customWallpaper ? S().customWallpaper : W.thumbLarge(all[cur] ? cur : 'lumen');
           return [h('div', { class: 'st-wp-hero' }, h('div', { class: 'st-wp-screen', style: { backgroundImage: 'url(' + heroImg + ')' } }, h('span', { class: 'st-wp-bar' }), h('span', { class: 'st-wp-dock' })),
               h('div', { class: 'st-wp-meta' }, h('small', {}, T('Current wallpaper')), h('h2', {}, cur === 'custom' ? T('Your picture') : T((curP || { name: 'Lumen' }).name)), h('p', {}, desc), upload)),
-            h('h3', {}, T('PatOS Signature')), h('p', { class: 'st-note' }, T('Painted on your device. The first one changes with the time of day.')), grid(sig, true),
+            h('h3', {}, T('PatOS Signature')), grid(sig, true),
             h('h3', {}, T('Live 3D Wallpapers')), grid(Object.keys(W.live)),
             group(row(T('Animate 3D wallpaper'), toggle('live3d'), PatOS.webgl ? '' : T('WebGL is not available on this device'))),
             h('h3', {}, T('Pictures')), grid(pics)];
@@ -763,11 +739,11 @@
               { divider: true },
               { label: T('Delete…'), disabled: p.active || list.length < 2, action: async () => { if (await PatOS.confirmBox(T('Delete the profile') + ' “' + p.name + '”?', T('Your files and apps stay.'), { ok: T('Delete'), icon: 'settings' })) { P.remove(p.id); renderMain(); } } }
             ], r.left, r.bottom + 4); } }, '•••'));
-          return [h('h3', {}, 'Profiles'), h('p', { class: 'st-note' }, T('Each profile has its own look, Dock, widgets and windows. Files are shared.')),
+          return [h('h3', {}, 'Profiles'),
             h('div', { class: 'st-profs' }, ...list.map(card)),
             group(row(T('New profile'), h('button', { class: 'btn', onclick: async () => { const n = await PatOS.ask(T('New profile'), T('School'), { icon: 'settings', ok: T('Create'), text: T('It starts as a copy of the profile you’re in.') }); if (!n) return; try { P.create({ name: n }); renderMain(); } catch (e) { PatOS.alertBox(T('That didn’t work'), e.message, { icon: 'settings' }); } } }, T('Create…'))),
               row(T('Import a profile'), h('button', { class: 'btn', onclick: () => { const inp = h('input', { type: 'file', accept: '.patprofile,.json' }); inp.onchange = async () => { try { P.importProfile(await inp.files[0].text()); renderMain(); } catch (e) { PatOS.alertBox(T('That didn’t work'), e.message, { icon: 'settings' }); } }; inp.click(); } }, T('Import…')))),
-            h('p', { class: 'st-note' }, T('Anyone using this PatOS can switch profiles.'))];
+          ];
         },
         dock() {
           if (PatOS.isMobile) {
@@ -840,8 +816,8 @@
           const wsw = (id) => { const t = h('button', { class: 'switch' + (wl().includes(id) ? ' on' : ''), role: 'switch', 'aria-checked': String(wl().includes(id)), 'data-lw': id }); t.onclick = () => { const l = wl().includes(id) ? wl().filter((x) => x !== id) : L.WIDGETS.map((x) => x[0]).filter((x) => x === id || wl().includes(x)); PatOS.setSetting('lockWidgets', l); t.classList.toggle('on', l.includes(id)); t.setAttribute('aria-checked', String(l.includes(id))); }; return t; };
           return [h('h3', {}, T('Clock style')), styles,
             h('h3', {}, T('Under the clock')), group(...L.WIDGETS.map(([id, name]) => row(T(name), wsw(id)))),
-            group(row(T('Notifications'), select('lockNotifs', [['show', T('Show previews')], ['count', T('Count only')], ['off', T('Don’t show')]]), T('What a notification shows on the lock screen. Click one to open it once you’re in.'))),
-            group(row('Login password', h('div', { class: 'st-inline' }, pw, h('button', { class: 'btn', onclick: () => { PatOS.setSetting('password', pw.value); pw.value = ''; pw.placeholder = S().password ? '••••••' : 'No password'; PatOS.notify({ title: S().password ? 'Password set' : 'Password removed', body: 'Used on the PatOS lock screen.', icon: 'settings' }); } }, 'Set')), 'Leave empty for no password. This only protects PatOS, not your computer.'), row('Lock now', h('button', { class: 'btn', onclick: () => PatOS.power.lock() }, 'Lock Screen')))];
+            group(row(T('Notifications'), select('lockNotifs', [['show', T('Show previews')], ['count', T('Count only')], ['off', T('Don’t show')]]), T('What a notification shows on the lock screen.'))),
+            group(row('Login password', h('div', { class: 'st-inline' }, pw, h('button', { class: 'btn', onclick: () => { PatOS.setSetting('password', pw.value); pw.value = ''; pw.placeholder = S().password ? '••••••' : 'No password'; PatOS.notify({ title: S().password ? 'Password set' : 'Password removed', body: 'Used on the PatOS lock screen.', icon: 'settings' }); } }, 'Set')), 'Leave empty for no password.'), row('Lock now', h('button', { class: 'btn', onclick: () => PatOS.power.lock() }, 'Lock Screen')))];
         },
         network() {
           const box = h('div'); const out = [box];
@@ -941,7 +917,7 @@
             if (installed) action = h('span', { class: 'st-badge ok' }, T('Installed'));
             else if (I && I.canPrompt()) action = h('button', { class: 'btn primary', onclick: async () => { await I.prompt(); paint(); } }, T('Install PatOS'));
             else action = null;
-            const status = installed ? T('You are using the PatOS app. It has its own window and its own icon in the shelf.')
+            const status = installed ? T('You are using the PatOS app.')
               : !canInstall ? T('Installing needs PatOS opened from its website.')
               : PatOS.store.get('appInstalled', false) ? T('PatOS is installed. Open it from the Launcher or the shelf.')
               : I && I.canPrompt() ? ''

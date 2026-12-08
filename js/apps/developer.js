@@ -39,7 +39,7 @@
       const code = (t) => h('code', { class: 'dv-code' }, t);
       const S = {
         start() {
-          return [h('h1', {}, T('Developer Center')), h('p', { class: 'st-desc' }, T('A PatOS app is one .patapp file: a web page with a name, an icon and permissions. It runs in a locked box.')),
+          return [h('h1', {}, T('Developer Center')),
             card(row(T('Write an app'), h('button', { class: 'btn primary', onclick: () => PatOS.launch('pitstudio') }, T('Open PatCode')), T('Templates, a live preview, and export as .patapp.')),
               row(T('Try the example'), h('button', { class: 'btn', onclick: async () => { const src = PatOS.patapps.make({ id: 'local.example.' + Date.now().toString(36).slice(-4), name: 'Example', html: PatOS.patapps.example }); try { await PatOS.patapps.install(src, { source: 'file' }); } catch (e) { PatOS.alertBox(T('That didn’t work'), e.message); } } }, T('Install Example')), T('A small app that remembers how often it was opened.')),
               row(T('Check a .patapp file'), h('button', { class: 'btn', onclick: () => go('check') }, T('Check…'))),

@@ -32,7 +32,7 @@
       function drawMain() {
         main.innerHTML = '';
         const sp = S.get(sel);
-        if (!sp) { main.appendChild(h('div', { class: 'sp-empty' }, h('span', { class: 'sp-ic', html: PatOS.iconHTML('spaces') }), h('h2', {}, T('Shared Spaces')), h('p', {}, T('Work on files with other people: each person has a role, and every change is kept.')), h('p', { class: 'sp-fine' }, T('Spaces are stored in PatOS’s cloud so their members can read them. Unlike your own files, they aren’t end-to-end encrypted.')))); return; }
+        if (!sp) { main.appendChild(h('div', { class: 'sp-empty' }, h('span', { class: 'sp-ic', html: PatOS.iconHTML('spaces') }), h('h2', {}, T('Shared Spaces')), h('p', {}, T('Work on files with other people.')))); return; }
         const role = S.roleOf(sp);
         if (addPath) { const p = addPath; addPath = null; if (S.can(sp, 'edit')) guard(async () => { await S.addFromPiles(sp, p); PatOS.notify({ title: T('Added to') + ' ' + sp.name, body: PatOS.fs.basename(p), icon: 'spaces', priority: 'low' }); }); }
         const tabs = h('div', { class: 'sp-tabs', role: 'tablist' }, ...[['files', 'Files'], ['activity', 'Activity'], ['members', 'Members']].map(([k, l]) => h('button', { class: 'sp-tab' + (tab === k ? ' on' : ''), role: 'tab', 'aria-selected': String(tab === k), onclick: () => { tab = k; drawMain(); } }, T(l))));
