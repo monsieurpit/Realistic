@@ -522,6 +522,7 @@ html.lg-on :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) { --g-t
 html[data-wp-tone="light"].lg-on :is(.widget, .seg, .mw, .dock-label, .lg) { --g-t: rgba(255,255,255,.06) !important; }
 html.lg-on.lg-refract :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear, .widget, .cc-tile, .toast:not(.static), .seg, .mw, .dock-label, #m-switcher .msw, .lg) { --g-b: 0px !important; }
 html.lg-on.lg-refract :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) { --g-b: 9px !important; }
+html.lg-on.lg-refract #control-center .cc-tile { --g-b: 1.5px !important; } /* (5.0: just enough to soften what is behind the text; still within "clear", see liquid.test) */
 /* without the lens (other browsers, Speed mode): a real frost stands in for the lens's frosted edge */
 html.lg-on:not(.lg-refract) :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear) { --g-b: 5px !important; --g-t: rgba(255,255,255,.06) !important; }
 html.lg-on:not(.lg-refract) :is(.widget, .cc-tile, .toast:not(.static), .seg, .mw, .dock-label, #m-switcher .msw, .lg) { --g-b: 9px !important; --g-t: rgba(18,18,24,.1) !important; }

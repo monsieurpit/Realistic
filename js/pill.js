@@ -346,7 +346,9 @@
     if (st && st.on && st.state === 'error') out.push({ id: 'sys:sync', pri: 44, app: 'settings', lead: glyph('cloud', TONE.warning), title: T('Sync stopped'), sub: T({ key: 'The sync code isn’t accepted', full: 'The sync server is full', busy: 'The sync server is busy', server: 'The sync server had a problem' }[st.error] || 'It will try again'), tone: TONE.warning, state: T('Stopped'), actions: [{ icon: 'gear', label: T('Settings'), run: () => PatOS.launch('settings', { pane: 'sync' }) }], open: () => PatOS.launch('settings', { pane: 'sync' }) });
     else if (st && st.on && st.state === 'syncing') out.push({ id: 'sys:syncing', pri: 20, app: 'settings', lead: glyph('cloud'), title: T('Syncing'), sub: '', state: T('Working…'), trail: spin });
     if (navigator.onLine === false) out.push({ id: 'sys:offline', pri: 22, app: 'settings', lead: glyph('wifi', TONE.critical), title: T('Offline'), sub: T('PatOS keeps working; it catches up when you’re back'), state: T('Offline') });
-    if (PatOS.focusMode) { if (!dndSince) dndSince = Date.now(); out.push({ id: 'sys:dnd', pri: 21, app: 'settings', lead: glyph('moon', '#bf5af2'), title: T('Do Not Disturb'), sub: T('for') + ' ' + ago(dndSince).replace(T('now'), '1 min'), state: T('On'), actions: [{ icon: 'close', label: T('Turn off'), run: () => { PatOS.focusMode = false; PatOS.emit('focus', false); } }] }); } else dndSince = 0;
+    const fm = PatOS.focus && PatOS.focus.current(); // (5.0: the Focus that's on, its symbol and color, and until when)
+    if (fm) { if (!dndSince) dndSince = fm.since || Date.now(); const till = fm.until ? T('until') + ' ' + new Date(fm.until).toLocaleTimeString(PatOS.locale, { hour: 'numeric', minute: '2-digit' }) : T('for') + ' ' + ago(dndSince).replace(T('now'), '1 min');
+      out.push({ id: 'sys:dnd', pri: 21, app: 'settings', lead: glyph(fm.icon, fm.color), title: T(fm.name), sub: till, state: T('On'), actions: [{ icon: 'close', label: T('Turn off'), run: () => PatOS.focus.set(null) }] }); } else dndSince = 0;
     return out;
   }
 

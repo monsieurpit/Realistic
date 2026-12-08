@@ -13,7 +13,7 @@ test('groups in the sidebar open lists of settings, and each setting opens with 
   await page.evaluate(() => PatOS.launch('settings', { cat: 'general' })); await page.waitForSelector('.st-side .st-card');
   const side = await page.$$eval('.st-side .st-si', (els) => els.map((e) => e.textContent.trim()));
   // 3.2: the categories of an operating system's settings
-  assert.equal(side.length, 15, side.join('|'));
+  assert.equal(side.length, 16, side.join('|')); // (5.0: Focus)
   ['General', 'Appearance', 'Desktop & Multitasking', 'Applications', 'Notifications', 'Sound', 'Display', 'Privacy & Security', 'Internet & Connectivity', 'Account & Continuity', 'Storage', 'Backup & Restore', 'Pat & Intelligence', 'Accessibility', 'System'].forEach((c) => assert.ok(side.includes(c), c + ' in ' + side.join('|')));
   const rows = await page.$$eval('.st-main .st-link', (els) => els.map((e) => e.textContent));
   assert.ok(rows.some((x) => /Software Update/.test(x)) && rows.some((x) => /Keyboard/.test(x)), rows.join('|'));

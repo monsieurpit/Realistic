@@ -79,6 +79,48 @@
             group(row(T('Get more apps'), h('button', { class: 'btn', onclick: () => PatOS.launch('appstore') }, T('App Store'))), row(T('Make your own'), h('button', { class: 'btn', onclick: () => PatOS.launch('developer') }, T('Developer Center')))));
           return [out];
         },
+        /* ---------- Focus (5.0) ---------- */
+        focus() {
+          const F = PatOS.focus; if (!F) return [h('p', { class: 'st-desc' }, T('Focus isn’t available.'))];
+          const out = h('div'); const cur = F.current(); const ed = win._focusEdit && F.find(win._focusEdit);
+          const fic = (m) => h('span', { class: 'st-fic', style: { '--fc': m.color }, html: PatOS.sym(m.icon) });
+          const hm = (t) => new Date(t).toLocaleTimeString(PatOS.locale, { hour: 'numeric', minute: '2-digit' });
+          if (!ed) {
+            out.append(h('p', { class: 'st-desc' }, T('A Focus keeps notifications quiet, except from the apps you choose. Urgent ones always come through.')),
+              group(...F.modes().map((m) => { const on = cur && cur.id === m.id; const sc = m.schedule && m.schedule.on ? m.schedule.from + '–' + m.schedule.to : '';
+                return h('button', { class: 'st-row st-link st-frow', 'data-focus': m.id, onclick: () => { win._focusEdit = m.id; renderMain(); } }, fic(m),
+                  h('span', { class: 'st-rl' }, h('span', {}, T(m.name)), h('small', {}, [on ? (cur.until ? T('On until') + ' ' + hm(cur.until) : T('On')) : '', sc ? T('On a schedule') + ' ' + sc : '', (m.allow || []).length ? (m.allow.length + ' ' + T(m.allow.length === 1 ? 'app allowed' : 'apps allowed')) : T('No apps allowed')].filter(Boolean).join(' · '))),
+                  h('span', { class: 'st-chev', html: PatOS.sym('chevR') })); })),
+              group(row(T('New Focus'), h('button', { class: 'btn', onclick: () => { win._focusEdit = F.create(T('New Focus'), 'star', '#ff9f0a'); renderMain(); } }, T('Create'))))); 
+            return [out];
+          }
+          // one mode: on/off, allowed apps, schedule, and for your own modes the name, symbol and color
+          const m = ed, on = cur && cur.id === m.id;
+          const back = h('button', { class: 'btn sm st-fbackb', onclick: () => { win._focusEdit = null; renderMain(); } }, '‹ ' + T('Focus'));
+          const onBtn = h('button', { class: 'switch' + (on ? ' on' : ''), role: 'switch', 'aria-checked': String(!!on), 'aria-label': T(m.name) }); onBtn.onclick = () => { F.set(on ? null : m.id); renderMain(); };
+          const apps = PatOS.appOrder.filter((k) => PatOS.apps[k] && !PatOS.apps[k].hidden && k !== 'settings');
+          const allowed = (m.allow || []).filter((k) => PatOS.apps[k]);
+          const chips = h('div', { class: 'st-fchips' }, ...allowed.map((k) => h('span', { class: 'st-fchip' }, h('span', { class: 'st-fapp', html: PatOS.iconHTML(PatOS.apps[k].icon || k) }), PatOS.t(PatOS.apps[k].name), h('button', { 'aria-label': T('Remove') + ' ' + PatOS.t(PatOS.apps[k].name), html: PatOS.sym('close'), onclick: () => { F.save(m.id, { allow: allowed.filter((x) => x !== k) }); renderMain(); } }))));
+          const add = h('select', { class: 'field st-fadd', 'aria-label': T('Allow an app') }, h('option', { value: '' }, T('Allow an app…')), ...apps.filter((k) => !allowed.includes(k)).map((k) => h('option', { value: k }, PatOS.t(PatOS.apps[k].name))));
+          add.onchange = () => { if (add.value) { F.save(m.id, { allow: allowed.concat([add.value]) }); renderMain(); } };
+          const sc = Object.assign({ on: false, from: '22:00', to: '07:00', days: [0, 1, 2, 3, 4, 5, 6] }, m.schedule || {});
+          const scSw = h('button', { class: 'switch' + (sc.on ? ' on' : ''), role: 'switch', 'aria-checked': String(sc.on), 'aria-label': T('Schedule') }); scSw.onclick = () => { F.save(m.id, { schedule: Object.assign(sc, { on: !sc.on }) }); renderMain(); };
+          const tIn = (k) => { const i = h('input', { class: 'field', type: 'time', value: sc[k], style: { width: '110px' }, 'aria-label': T(k === 'from' ? 'From' : 'To') }); i.onchange = () => F.save(m.id, { schedule: Object.assign(sc, { [k]: i.value || sc[k] }) }); return i; };
+          const dayNames = [0, 1, 2, 3, 4, 5, 6].map((d) => new Date(2024, 0, 7 + d).toLocaleDateString(PatOS.locale, { weekday: 'narrow' }));
+          const days = h('div', { class: 'st-fdays', role: 'group', 'aria-label': T('Days') }, ...dayNames.map((n, d) => h('button', { class: sc.days.includes(d) ? 'on' : '', 'aria-pressed': String(sc.days.includes(d)), 'aria-label': new Date(2024, 0, 7 + d).toLocaleDateString(PatOS.locale, { weekday: 'long' }), onclick: () => { const ds = sc.days.includes(d) ? sc.days.filter((x) => x !== d) : sc.days.concat([d]).sort(); F.save(m.id, { schedule: Object.assign(sc, { days: ds }) }); renderMain(); } }, n)));
+          out.append(back, h('div', { class: 'st-fhero' }, fic(m), h('h2', {}, T(m.name))),
+            group(row(T('Turn on'), onBtn, on ? (cur.until ? T('Until') + ' ' + hm(cur.until) : T('Until you turn it off')) : '')),
+            h('h3', {}, T('Allowed notifications')), group(h('div', { class: 'st-row st-fapps' }, allowed.length ? chips : h('small', { class: 'st-v' }, T('None: every app waits until the Focus ends.')), add)),
+            h('h3', {}, T('Schedule')), group(row(T('Turn on automatically'), scSw, T('Comes on at the start time and goes off at the end.')), sc.on ? row(T('From'), tIn('from')) : null, sc.on ? row(T('To'), tIn('to')) : null, sc.on ? row(T('Days'), days) : null));
+          if (!m.builtIn) {
+            const name = h('input', { class: 'field', value: m.name, maxlength: '30', 'aria-label': T('Name'), style: { width: '180px' } }); name.onchange = () => { F.save(m.id, { name: name.value.trim() || m.name }); renderMain(); };
+            const icons = h('div', { class: 'st-fpick' }, ...F.ICONS.map((ic) => h('button', { class: ic === m.icon ? 'on' : '', 'aria-label': ic, 'aria-pressed': String(ic === m.icon), html: PatOS.sym(ic), onclick: () => { F.save(m.id, { icon: ic }); renderMain(); } })));
+            const colors = h('div', { class: 'st-fpick colors' }, ...F.COLORS.map((c) => h('button', { class: c === m.color ? 'on' : '', 'aria-label': c, 'aria-pressed': String(c === m.color), style: { '--fc': c }, onclick: () => { F.save(m.id, { color: c }); renderMain(); } })));
+            out.append(h('h3', {}, T('Look')), group(row(T('Name'), name), row(T('Symbol'), icons), row(T('Color'), colors)),
+              group(row(T('Delete this Focus'), h('button', { class: 'btn danger', onclick: () => { F.remove(m.id); win._focusEdit = null; renderMain(); } }, T('Delete')))));
+          } else out.append(group(row(T('Back to how it came'), h('button', { class: 'btn', onclick: () => { F.reset(m.id); renderMain(); } }, T('Reset')))));
+          return [out];
+        },
         /* ---------- Notifications ---------- */
         notifications() {
           const out = h('div'); const hist = h('div', { class: 'st-group' });
@@ -761,8 +803,17 @@
             group(row('Desktop icons', h('button', { class: 'btn', onclick: () => PatOS.setSetting('desktopPositions', {}) }, 'Clean Up')))];
         },
         display() {
+          const N = PatOS.nightShift, ns = N ? N.get() : null; // (5.0) Night Shift
+          const nsGroup = N ? (() => {
+            const sel = h('select', { class: 'field', 'aria-label': T('Schedule') }, ...[['sunset', T('Sunset to sunrise')], ['custom', T('Custom schedule')], ['off', T('Off (only by hand)')]].map(([v, l]) => h('option', { value: v, selected: ns.schedule === v ? true : null }, l)));
+            sel.onchange = () => { N.set({ schedule: sel.value }); renderMain(); };
+            const tIn = (k) => { const i = h('input', { class: 'field', type: 'time', value: ns[k], style: { width: '110px' }, 'aria-label': T(k === 'from' ? 'From' : 'To') }); i.onchange = () => N.set({ [k]: i.value || ns[k] }); return i; };
+            const warm = h('input', { type: 'range', min: '0.1', max: '1', step: '0.05', value: String(ns.warmth), 'aria-label': T('Warmth') }); warm.oninput = () => N.set({ warmth: +warm.value });
+            const now = h('button', { class: 'switch' + (N.active() ? ' on' : ''), role: 'switch', 'aria-checked': String(N.active()), 'aria-label': T('Night Shift') }); now.onclick = () => { N.toggle(); renderMain(); };
+            return [h('h3', {}, T('Night Shift')), group(row(T('Night Shift'), now, T('Warmer colors, easier on your eyes at night.')), row(T('Schedule'), sel), ns.schedule === 'custom' ? row(T('From'), tIn('from')) : null, ns.schedule === 'custom' ? row(T('To'), tIn('to')) : null, row(T('Warmth'), warm))];
+          })() : [];
           return [h('h3', {}, 'Display'), group(row('Brightness', range('brightness', 0.2, 1, 0.01, (v) => Math.round(v * 100) + '%')), PatOS.canFullscreen && PatOS.canFullscreen() ? row('Full screen', h('button', { class: 'btn', onclick: PatOS.toggleFullscreen }, document.fullscreenElement ? 'Exit Full Screen' : 'Enter Full Screen')) : null),
-            h('h3', {}, T('Speed')), group(row(T('Speed mode'), select('perfMode', [['auto', T('Automatic')], ['light', T('Lighter (faster on slow computers)')], ['full', T('Full looks')]]), '')), h('h3', {}, '3D Graphics'), group(row('3D quality', select('quality3d', [['low', T('Low (best for older Chromebooks)')], ['auto', 'Balanced'], ['high', 'High (sharpest)']])))];
+            ...nsGroup, h('h3', {}, T('Speed')), group(row(T('Speed mode'), select('perfMode', [['auto', T('Automatic')], ['light', T('Lighter (faster on slow computers)')], ['full', T('Full looks')]]), '')), h('h3', {}, '3D Graphics'), group(row('3D quality', select('quality3d', [['low', T('Low (best for older Chromebooks)')], ['auto', 'Balanced'], ['high', 'High (sharpest)']])))];
         },
         sound() {
           // (3.3) the sound family: a theme, a volume of its own, and each sound to try

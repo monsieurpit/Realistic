@@ -174,7 +174,7 @@
       else { rec = { id: n.id || uid(), key, app, appName: (PatOS.apps[app] && PatOS.apps[app].name) || 'PatOS', title: String(n.title || ''), body: String(n.body || ''), priority: pr, category: n.category || '', time: Date.now(), read: false, count: 1, open: n.open || null }; hist.unshift(rec); }
       if ((n.actions && n.actions.length) || n.onClick) runtime.set(rec.id, { actions: (n.actions || []).filter((a) => a && a.label && typeof a.run === 'function').slice(0, 3), onClick: n.onClick });
       prune(); saveHist(); PatOS.emit('notif', rec);
-      const quiet = (PatOS.focusMode || quietNow()) && pr !== 'urgent';
+      const quiet = ((PatOS.focus ? !PatOS.focus.allows(app, pr) : PatOS.focusMode) || quietNow()) && pr !== 'urgent'; // (5.0: a Focus lets its chosen apps through)
       return { id: rec.id, rec, banner: r.banner && !quiet && pr !== 'low', sound: r.sound && !quiet && pr !== 'low', counted: !!same };
     }
   };

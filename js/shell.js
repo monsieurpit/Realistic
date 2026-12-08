@@ -386,7 +386,7 @@
   function togglePanel(sel) {
     const p = $(sel); const other = sel === '#control-center' ? '#notif-center' : '#control-center';
     $(other).classList.add('hidden');
-    if (p.classList.contains('hidden')) { (sel === '#control-center' ? renderCC : renderNC)(); p.classList.remove('hidden'); }
+    if (p.classList.contains('hidden')) { if (sel === '#control-center') { ccView = null; ccPick = null; } (sel === '#control-center' ? renderCC : renderNC)(); p.classList.remove('hidden'); }
     else p.classList.add('hidden');
   }
   document.addEventListener('pointerdown', (e) => {
@@ -420,7 +420,7 @@
     });
   });
   PatOS.panels = { toggle: (sel) => togglePanel(sel), closeAll: () => { $('#control-center').classList.add('hidden'); $('#notif-center').classList.add('hidden'); } };
-  PatOS.focusMode = false;
+  // (5.0: PatOS.focusMode comes from js/focus.js and keeps the mode across restarts)
   let wakeLock = null, muted = false, preMute = 0.7;
   async function toggleWake() {
     try {
@@ -430,8 +430,29 @@
     } catch (e) { PatOS.notify({ title: 'Couldn’t keep the screen on', body: e.message, icon: 'settings' }); }
     renderCC();
   }
+  /* (5.0) Control Center's Focus page: the modes, and for how long */
+  let ccView = null, ccPick = null;
+  PatOS.on('cc:view', (v) => { ccView = v; ccPick = null; if (!$('#control-center').classList.contains('hidden')) renderCC(); });
+  PatOS.on('focus', () => { if ($('#control-center') && !$('#control-center').classList.contains('hidden')) renderCC(); });
+  function focusPage(cc) {
+    const F = PatOS.focus, cur = F.current(), T = PatOS.t;
+    const hm = (t) => new Date(t).toLocaleTimeString(PatOS.locale, { hour: 'numeric', minute: '2-digit' });
+    const rows = F.modes().map((m) => {
+      const on = cur && cur.id === m.id;
+      const row = h('button', { class: 'cc-frow' + (on ? ' on' : ''), 'aria-pressed': String(!!on), onclick: () => { if (on) F.set(null); else ccPick = ccPick === m.id ? null : m.id; renderCC(); } },
+        h('span', { class: 'cc-fic', style: { '--fc': m.color }, html: PatOS.sym(m.icon) }), h('span', { class: 'cc-ftl' }, h('b', {}, T(m.name)), on ? h('small', {}, cur.until ? T('Until') + ' ' + hm(cur.until) : T('On')) : null));
+      if (ccPick !== m.id || on) return row;
+      const opt = (label, kind) => h('button', { class: 'cc-fopt', onclick: () => { F.set(m.id, { until: F.untilOf(kind) }); ccPick = null; renderCC(); } }, T(label));
+      return h('div', { class: 'cc-fgroup' }, row, h('div', { class: 'cc-fopts' }, opt('For 1 hour', 'hour'), opt('Until this evening', 'evening'), opt('Until tomorrow morning', 'morning'), opt('Until I turn it off', '')));
+    });
+    cc.append(h('div', { class: 'cc-tile cc-fview' },
+      h('div', { class: 'cc-fhead' }, h('button', { class: 'cc-fback', 'aria-label': T('Back'), onclick: () => { ccView = null; renderCC(); }, html: PatOS.sym('chevL') }), h('b', {}, T('Focus'))),
+      ...rows,
+      h('button', { class: 'cc-fset', onclick: () => { togglePanel('#control-center'); PatOS.launch('settings', { pane: 'focus' }); } }, T('Focus Settings…'))));
+  }
   function renderCC() {
     const s = PatOS.settings; const cc = $('#control-center'); cc.innerHTML = '';
+    if (ccView === 'focus' && PatOS.focus) { focusPage(cc); return; }
     const tog = (label, sub, on, icon, fn) => {
       const b = h('button', { class: 'cc-toggle' + (on ? ' on' : '') }, h('span', { class: 'cc-dot', html: PatOS.symPaths[icon] ? PatOS.sym(icon) : icon }), h('span', { class: 'cc-tl' }, h('b', {}, label), h('small', {}, sub)));
       b.addEventListener('click', () => { fn(); renderCC(); }); return b;
@@ -441,7 +462,15 @@
       tog('Keep Screen On', wakeLock ? 'On' : 'Off', !!wakeLock, 'sun', toggleWake),
       tog('Mute', muted ? 'Sound off' : 'Sound on', muted, 'mute', () => { if (muted) { PatOS.setSetting('volume', preMute || 0.7); muted = false; } else { preMute = s.volume; PatOS.setSetting('volume', 0); muted = true; } }));
     const side = h('div', { class: 'cc-side' },
-      h('div', { class: 'cc-tile' }, tog('Focus', PatOS.focusMode ? 'Do Not Disturb' : 'Off', PatOS.focusMode, 'moon', () => { PatOS.focusMode = !PatOS.focusMode; PatOS.emit('focus', PatOS.focusMode); })),
+      (() => { // (5.0) the symbol turns the last Focus on or off; the rest opens the list
+        const F = PatOS.focus, cur = F && F.current();
+        if (!F) return h('div', { class: 'cc-tile' }, tog('Focus', PatOS.focusMode ? 'Do Not Disturb' : 'Off', PatOS.focusMode, 'moon', () => { PatOS.focusMode = !PatOS.focusMode; }));
+        const last = F.find(PatOS.store.get('focusLast', 'dnd')) || F.find('dnd');
+        const dot = h('span', { class: 'cc-dot', role: 'button', tabindex: '0', 'aria-label': cur ? PatOS.t('Turn off') + ' ' + PatOS.t(cur.name) : PatOS.t('Turn on') + ' ' + PatOS.t(last.name), html: PatOS.sym((cur || last).icon), style: cur ? { background: cur.color, color: '#fff' } : null });
+        dot.addEventListener('click', (e) => { e.stopPropagation(); F.set(cur ? null : last.id); renderCC(); });
+        const b = h('button', { class: 'cc-toggle cc-focus' + (cur ? ' on' : ''), onclick: () => { ccView = 'focus'; ccPick = null; renderCC(); } }, dot, h('span', { class: 'cc-tl' }, h('b', {}, PatOS.t('Focus')), h('small', {}, cur ? PatOS.t(cur.name) : PatOS.t('Off'))));
+        return h('div', { class: 'cc-tile' }, b);
+      })(),
       PatOS.profiles ? h('div', { class: 'cc-tile' }, tog('Profile', (PatOS.profiles.current() || {}).name || '', true, (PatOS.profiles.current() || {}).icon || 'person', () => setTimeout(() => PatOS.profiles.menu(innerWidth - 330, 120), 0))) : null, // (4.0: switch profiles)
       h('div', { class: 'cc-tile cc-row2' },
         tog(s.theme === 'dark' ? 'Dark' : 'Light', 'Appearance', s.theme === 'dark', 'contrast', () => PatOS.setSetting('theme', s.theme === 'dark' ? 'light' : 'dark')),
@@ -454,7 +483,9 @@
     const live = PatOS.wallpaper.live[s.wallpaper];
     cc.append(...[
       h('div', { class: 'cc-grid' }, conn, side),
-      slider('Display', s.brightness, 'sun', (v) => PatOS.setSetting('brightness', v), 20),
+      (() => { const t = slider('Display', s.brightness, 'sun', (v) => PatOS.setSetting('brightness', v), 20); // (5.0) with Night Shift beside it
+        if (PatOS.nightShift) { const on = PatOS.nightShift.active(); t.classList.add('cc-hasns'); t.appendChild(h('button', { class: 'cc-ns' + (on ? ' on' : ''), 'aria-pressed': String(on), 'aria-label': PatOS.t('Night Shift'), title: PatOS.t('Night Shift'), html: PatOS.sym('sunset'), onclick: () => { PatOS.nightShift.toggle(); renderCC(); } })); }
+        return t; })(),
       slider('Sound', s.volume, 'speaker', (v) => PatOS.setSetting('volume', v)),
       h('div', { class: 'cc-tile cc-row2' },
         tog('3D Wallpaper', live ? (s.live3d ? 'Animating' : 'Paused') : 'Pick in Settings', live && s.live3d, 'sparkle', () => { if (live) PatOS.setSetting('live3d', !s.live3d); else PatOS.launch('settings', { pane: 'wallpaper' }); }),

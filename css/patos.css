@@ -486,3 +486,21 @@ body.patos-fs #desktop-widgets, body.patos-fs .desk-widgets { transition: opacit
 .st-lr-pre { margin: 4px 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--card); box-shadow: inset 0 0 0 .5px var(--border2); white-space: pre-wrap; word-break: break-word; font: 11.5px/1.5 ui-monospace, Menlo, monospace; color: var(--text2); max-height: 420px; overflow: auto; }
 .lg-doc .lg-part, .lg-text .lg-part { margin: 30px 0 4px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 12px; font-weight: 800; letter-spacing: .8px; color: var(--accent); }
 .lg-doc .lg-ul, .lg-text .lg-ul { margin: 4px 0 10px; padding-left: 20px; } .lg-doc .lg-ul li, .lg-text .lg-ul li { margin: 3px 0; line-height: 1.5; }
+/* (5.0) Focus: the menu bar symbol, Control Center's Focus page, Night Shift */
+#nightshift { position: fixed; inset: 0; background: #ff8a2a; mix-blend-mode: multiply; opacity: 0; pointer-events: none; z-index: 99998; transition: opacity 1.2s ease; }
+.mb-focus .sym { width: 15px; height: 15px; }
+.cc-focus .cc-dot .sym, .cc-ns .sym, .cc-fic .sym { width: 16px; height: 16px; }
+.cc-tile.cc-slider.cc-hasns, html.lg-on .cc-tile.cc-slider.cc-hasns { position: relative; padding-right: 56px; }
+.cc-ns { position: absolute; right: 12px; top: 50%; margin-top: -16px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--hover2); color: var(--text); }
+.cc-ns.on { background: #ff9f0a; color: #fff; }
+.cc-fview { display: flex; flex-direction: column; gap: 2px; padding: 8px; }
+.cc-fhead { display: flex; align-items: center; gap: 6px; padding: 2px 4px 8px; } .cc-fhead b { font-size: 15px; }
+.cc-fback { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; } .cc-fback:hover { background: var(--hover); } .cc-fback .sym { width: 16px; height: 16px; }
+.cc-frow { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border-radius: 10px; text-align: left; } .cc-frow:hover { background: var(--hover); }
+.cc-fic { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--text); background: var(--hover2); }
+.cc-frow.on .cc-fic { color: #fff; background: var(--fc); }
+.cc-ftl { display: flex; flex-direction: column; min-width: 0; } .cc-ftl b { font-size: 13px; font-weight: 600; } .cc-ftl small { font-size: 11px; color: var(--text2); }
+.cc-fopts { display: flex; flex-direction: column; margin: 0 0 4px 48px; }
+.cc-fopt { text-align: left; padding: 7px 10px; border-radius: 8px; font-size: 13px; } .cc-fopt:hover { background: var(--hover); }
+.cc-fopt + .cc-fopt { box-shadow: 0 -1px 0 var(--border); }
+.cc-fset { margin-top: 6px; padding: 9px 8px; border-radius: 10px; text-align: left; font-size: 13px; color: var(--text2); box-shadow: 0 -1px 0 var(--border); } .cc-fset:hover { background: var(--hover); }

@@ -510,3 +510,18 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .or-seg { display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: rgba(255,255,255,.08); align-self: flex-start; }
 .or-seg button { padding: 5px 14px; border-radius: 8px; font: 600 13px var(--font); color: rgba(255,255,255,.7); cursor: pointer; } .or-seg button[aria-selected="true"] { color: #10052c; background: #fff; }
 .or-board .or-mission b { color: #fff; } .or-board .or-mission.me span, .or-board .or-mission.me b { color: #ffd34d; } .or-mission.muted { color: rgba(255,255,255,.6); }
+/* (5.0) Settings › Focus */
+.st-fic { width: 28px; height: 28px; flex: none; border-radius: 8px; display: grid; place-items: center; color: #fff; background: var(--fc); } .st-fic .sym { width: 16px; height: 16px; }
+.st-frow { justify-content: flex-start; } .st-frow .st-rl { flex: 1; } .st-chev { color: var(--text3, var(--text2)); } .st-chev .sym { width: 14px; height: 14px; }
+.st-fbackb { margin-bottom: 12px; }
+.st-fhero { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; } .st-fhero .st-fic { width: 44px; height: 44px; border-radius: 12px; } .st-fhero .st-fic .sym { width: 24px; height: 24px; } .st-fhero h2 { margin: 0; font-size: 22px; }
+.st-fapps { flex-direction: column; align-items: stretch; gap: 10px; padding-top: 12px; padding-bottom: 12px; }
+.st-fchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.st-fchip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 4px; border-radius: 999px; background: var(--hover); font-size: 13px; }
+.st-fchip button { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; color: var(--text2); } .st-fchip button:hover { background: var(--hover2); } .st-fchip button .sym { width: 12px; height: 12px; }
+.st-fapp { width: 20px; height: 20px; display: inline-grid; } .st-fapp > * { width: 20px !important; height: 20px !important; border-radius: 5px; }
+.st-fadd { align-self: flex-start; max-width: 240px; }
+.st-fdays { display: flex; gap: 4px; } .st-fdays button { width: 28px; height: 28px; border-radius: 50%; font-size: 12px; font-weight: 600; background: var(--hover); } .st-fdays button.on { background: var(--accent); color: #fff; }
+.st-fpick { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; max-width: 300px; }
+.st-fpick button { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; } .st-fpick button:hover { background: var(--hover); } .st-fpick button.on { background: var(--hover2); box-shadow: inset 0 0 0 1.5px var(--accent); } .st-fpick button .sym { width: 16px; height: 16px; }
+.st-fpick.colors button { border-radius: 50%; } .st-fpick.colors button::after { content: ""; width: 18px; height: 18px; border-radius: 50%; background: var(--fc); } .st-fpick.colors button.on { box-shadow: inset 0 0 0 2px var(--fc); background: none; }
