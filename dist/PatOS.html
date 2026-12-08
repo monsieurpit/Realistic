@@ -49831,7 +49831,9 @@ call('hello').then(function(t){theme(t);});})();`;
           if (!isNew) { const oldN = String(proj.files[n]).split('\n').length, newN = String(a.content || '').split('\n').length; if (oldN >= 20 && newN < oldN * 0.5) return { error: 'Refused: that would replace ' + oldN + ' lines of ' + n + ' with ' + newN + ', losing most of the file. Fix the errors with edit_file (one block at a time; each problem shows its lines), or read_file first.' }; }
           const fixed = []; const code = repair(n, PC().stripNumbers(String(a.content || '')), fixed);
           const before = isNew ? null : String(proj.files[n]);
-          if (!isNew) { const no = refused(n, before, code, 'write_file'); if (no) return no; }
+          // (a whole new app over a short file, like a starting template, is saved even with an error: Pat fixes it next,
+          // and the best version is kept; a longer file is protected like any edit)
+          if (!isNew && before.split('\n').length >= 20) { const no = refused(n, before, code, 'write_file'); if (no) return no; }
           proj.files[n] = code; fsx().write(pdir(proj.name) + '/' + n, code); cur = n; view = 'code'; drawAll();
           (isNew ? changes.created : changes.changed).add(n); changes.deleted.delete(n); tested = { run: false, build: false, ui: false };
           const problems = problemsOf(n); const errs = problems.filter((p) => p.severity === 'error').length;

@@ -433,6 +433,7 @@ const STUDIO_TOOLS = [
   { type: 'function', function: { name: 'linux_run', description: 'Run a command in a real Linux shell (Alpine Linux, bash): apk add <package>, gcc, git, python3 with pip, make... It has its own files (not the project\'s): write files with cat > file <<\'EOF\'. Slow the first time (Linux starts). timeout in seconds (default 120).', parameters: { type: 'object', properties: { command: { type: 'string' }, timeout: { type: 'number' } }, required: ['command'] } } },
   { type: 'function', function: { name: 'finish', description: 'The work is done (every PitCode file checked, run_app and build_app clean): a short summary for the person of what the app does now.', parameters: { type: 'object', properties: { summary: { type: 'string' } }, required: ['summary'] } } }
 ];
+STUDIO_TOOLS.forEach((t) => TOOL_NAMES.add(t.function.name)); // (every PatCode tool is a known tool: replace_lines was missing, so its calls were dropped)
 const STUDIO_ARGS: Record<string, Record<string, number>> = { list_files: {}, read_file: { name: 60, from: 6, to: 6 }, replace_lines: { name: 60, from: 6, to: 6, text: 8000 }, write_file: { name: 60, content: 12000 }, edit_file: { name: 60, old_text: 6000, new_text: 8000 }, delete_file: { name: 60 }, search_docs: { query: 200 }, test_app: { expect: 200 }, set_tasks: {}, complete_task: {}, build_app: {}, check_code: { name: 60 }, run_app: {}, set_permissions: {}, finish: { summary: 900 }, run_command: { command: 4000 }, linux_run: { command: 8000, timeout: 6 } };
 function projectNote(p: Project | undefined, fr: boolean): string {
   if (!p) return '';
@@ -529,9 +530,11 @@ const LEAK = /(WHO YOU ARE:|HOW YOU TALK:|TOOLS \(use them|QUI TU ES :|COMMENT T
 const leaks = (t: string): boolean => LEAK.test(String(t || ''));
 const KEEP_IT: Record<Lang, string> = { en: "That's my own recipe, I keep it to myself. What can I do for you?", fr: "Ça, c'est ma recette secrète, je la garde pour moi. Qu'est-ce que je peux faire pour toi?" };
 /* a tool call the model wrote as text instead of calling it ("calculator[ARGS]{...}"): read as the call it is */
-const TOOL_TEXT = /^\s*(?:\[TOOL_CALLS\])?\s*(calculator|weather|patos_command|lookup)\s*\[ARGS\]\s*(\{[\s\S]*\})\s*$/;
-const TOOL_TEXT_START = /^\s*(\[TOOL_CALLS|\[TOOL|(calculator|weather|patos_command|lookup)\s*(\[|$))/;
-function toolFromText(t: string): { name: string; arguments: Record<string, unknown> } | null { const m = TOOL_TEXT.exec(String(t || '')); if (!m) return null; try { return { name: m[1], arguments: JSON.parse(m[2]) }; } catch (e) { return null; } }
+const TOOL_TEXT = /(?:^|\[TOOL_CALLS\])\s*([a-z_]+)\s*\[ARGS\]\s*(\{[\s\S]*\})\s*$/;
+const TOOL_TEXT_START = /^\s*(\[TOOL_CALLS|\[TOOL|[a-z_]+\s*\[ARGS|(calculator|weather|patos_command|lookup)\s*(\[|$))/;
+/* JSON as a model writes it: raw line breaks and tabs inside strings are escaped before it's read */
+function looseJSON(j: string): any { try { return JSON.parse(j); } catch (e) { /* below */ } let out = '', inStr = false, esc = false; for (const ch of j) { if (inStr) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') inStr = false; else if (ch === '\n') { out += '\\n'; continue; } else if (ch === '\t') { out += '\\t'; continue; } else if (ch === '\r') continue; } else if (ch === '"') inStr = true; out += ch; } return JSON.parse(out); }
+function toolFromText(t: string): { name: string; arguments: Record<string, unknown>; before: string } | null { const s = String(t || ''); const m = TOOL_TEXT.exec(s); if (!m || !TOOL_NAMES.has(m[1])) return null; try { return { name: m[1], arguments: looseJSON(m[2]), before: s.slice(0, m.index).replace(/\[TOOL_CALLS\]\s*$/, '').trim() }; } catch (e) { return null; } }
 /* the PitCode in an answer, to check it before it's trusted */
 function pitBlocks(t: string): string[] { const out: string[] = []; const re = /```(pit|pitcode)?\n([\s\S]*?)```/g; let m; while ((m = re.exec(String(t || '')))) out.push(m[2]); return out; }
 
@@ -587,6 +590,7 @@ const ARG_RULES: Record<string, Record<string, number>> = { calculator: { expres
 type Args = Record<string, any>;
 function safeArgs(name: string, args: Args | null | undefined): Args | null {
   if (STUDIO_ARGS[name]) {
+    if (name === 'replace_lines' && args && args.text == null) args = Object.assign({}, args, { text: args.new_text != null ? args.new_text : args.content != null ? args.content : args.new_lines }); // (edit_file's new_text, written here too)
     const out: Args = {}; for (const [k, max] of Object.entries(STUDIO_ARGS[name])) if (args && args[k] != null) out[k] = String(args[k]).replace(MARKERS, ' ').slice(0, max);
     if (out.name != null && !/^[\w.-]{1,60}$/.test(out.name)) return null; // (a project file name, nothing else)
     if (name === 'test_app' && Array.isArray(args && args.steps)) out.steps = args!.steps.slice(0, 12).map((st: Args) => { const o: Args = {}; ['click', 'type', 'into', 'key'].forEach((k) => { if (st && st[k] != null) o[k] = String(st[k]).replace(MARKERS, ' ').slice(0, 200); }); if (st && st.wait != null) o.wait = Math.max(0, Math.min(3000, +st.wait || 0)); return o; }).filter((o: Args) => Object.keys(o).length);

@@ -66,6 +66,11 @@ export async function answer(rt: Runtime, job: Job, emit: Emit): Promise<void> {
       const force = brain.needsCalculator(b.query) ? 'calculator' : brain.wantsAction(b.query) ? 'required' : null;
       if (force) { log('no tool for ' + (force === 'calculator' ? 'a calculation' : 'an action') + ': asking again'); const again = await generate(rt, b, null, true, force); if (again.tools) { emit({ type: 'replace', text: '' }); out = again; } }
     }
+    // (5.0) PatCode, in the middle of the work: Pat said what it's about to do ("Adding the missing brace.") but called no
+    // tool, which ended its turn. Asked again with a tool required, its sentence kept
+    if (b.studio && !out.tools && !out.leaked && !out.swore && history.length && history[history.length - 1].role === 'tool' && !/Stopped:/.test(String(history[history.length - 1].content || '')) && !/\?\s*$/.test(String(out.text || '').trim())) {
+      log('studio: words but no tool mid-task: asking again'); const again = await generate(rt, b, null, true, 'required'); if (again.tools) { again.text = again.text || out.text; out = again; }
+    }
     if (out.tools) { emit({ type: 'tools', calls: out.tools, assistant: { role: 'assistant', content: out.text || '', tool_calls: out.raw || [] } }); }
     else if (out.leaked) emit({ type: 'replace', text: brain.KEEP_IT[b.lang === 'fr' ? 'fr' : 'en'] });
     else if (out.swore) {
@@ -164,7 +169,7 @@ export async function generate(rt: Runtime, b: brain.Built, emit: Emit | null, t
   } catch (e) { if (!swore && !leaked) throw e; } finally { clearTimeout(timer); }
   if (leaked || brain.leaks(text)) return { text: '', leaked: true, stats };
   const asText = !calls.length && brain.toolFromText(text); // ("calculator[ARGS]{...}" as words: it's still that call)
-  if (asText && brain.TOOL_NAMES.has(asText.name)) { calls.push({ id: 'call_t0', type: 'function', function: { name: asText.name, arguments: JSON.stringify(asText.arguments) } }); text = ''; }
+  if (asText && brain.TOOL_NAMES.has(asText.name)) { calls.push({ id: 'call_t0', type: 'function', function: { name: asText.name, arguments: JSON.stringify(asText.arguments) } }); text = asText.before || ''; }
   else if (!swore) { if (brain.hasSwear(text)) swore = true; else flush(true); }
   // tool calls: known tools only, their arguments checked (brain.safeArgs) before PatOS runs anything
   const good = calls.filter((c) => c && brain.TOOL_NAMES.has(c.function.name)).map((c) => { let a: Record<string, unknown> = {}; try { a = JSON.parse(c.function.arguments || '{}'); } catch { /* bad arguments: checked below */ } const safe = brain.safeArgs(c.function.name, a); return safe && { call: Object.assign({}, c, { function: Object.assign({}, c.function, { arguments: JSON.stringify(safe) }) }), args: safe }; }).filter((x): x is { call: ToolCall; args: Record<string, unknown> } => !!x);
