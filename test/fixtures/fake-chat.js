@@ -23,7 +23,7 @@ window.__fakeChat = function () {
       mk('l7', 'me', 'I’ll grab Samuel on the way https://patos.app/maps/verdun', now - 11 * M, { edited: true }), mk('l8', 'lea', 'haha ok see you at 8 then', now - 4 * M, { reply: { id: 'l7', text: 'I’ll grab Samuel on the way', from: 'me' } })],
     g_week: [mk('g1', 'me', 'Who is in for Saturday?', now - 26 * Hr), mk('g2', 'lea', 'me!', now - 25 * Hr), mk('g3', 'sys', 'Have fun everyone 🎉', now - 24 * Hr), mk('g4', 'sam', 'I can bring the speaker', now - 38 * M, { reactions: { lea: '🔥', me: '👍' } })],
     c_sam: [mk('s1', 'sam', 'bet you can’t beat my score', now - 4 * Hr), mk('s2', 'me', '', now - 3 * Hr, { game: { id: 'orbrunner', label: 'Orb Runner', score: 18420 } }), mk('s3', 'sam', '', now - 2.5 * Hr, { game: { id: 'orbrunner', label: 'Orb Runner', score: 21050 } })],
-    c_noa: [mk('n1', 'noa', '', now - 26 * Hr, { voice: 'data:audio/webm;base64,AAAA', dur: 14 })],
+    c_noa: [mk('n1', 'noa', '', now - 26 * Hr, { voice: 'data:audio/webm;base64,AAAA', dur: 14, wave: '24689975324678986532135799864321' }), mk('n2', 'me', '[Sticker: Pizza]', now - 25 * Hr, { sticker: 'pizza' })],
     c_sys: [mk('y1', 'sys', 'Welcome to PatOS 5.0 beta!', now - 3 * 864e5)],
     c_req: [mk('r1', 'mia', 'hey! are you the one who made the 3D game?', now - 50 * M)]
   };

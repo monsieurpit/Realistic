@@ -52,7 +52,7 @@ select.field { padding-right: var(--sp-6); }
   font-size: 14px; font-weight: 500; text-align: left; transition: background .15s, color .15s;
 }
 :is(.fd-si, .st-si, .dv-si, .mu-si, .pw-si, .nw-si):hover { background: var(--hover); }
-:is(.fd-si, .st-si, .dv-si, .pw-si, .nw-si):is(.on, .sel, .active) { background: var(--accent); color: #fff; }
+:is(.fd-si, .st-si, .dv-si, .pw-si, .nw-si):is(.on, .sel, .active) { color: #fff; }
 :is(.fd-si, .dv-si, .mu-si, .pw-si) .sym { width: 18px; height: 18px; }
 /* (wider where names are long at the bigger size) */
 .st-side { width: 236px; }
@@ -321,7 +321,7 @@ html:not(.reduce-motion) .dlg { animation: dlgIn var(--spring-dur-short) var(--s
 
 /* ===================== the PatOS Pill (js/pill.js) ===================== */
 #pill-wrap { position: fixed; top: 2px; left: 50%; transform: translateX(-50%); z-index: 10040; display: flex; align-items: flex-start; gap: 6px; pointer-events: none; }
-#pill { position: relative; pointer-events: auto; height: 24px; width: 24px; border-radius: 13px; color: #fff; cursor: pointer; overflow: hidden; isolation: isolate; -webkit-backdrop-filter: blur(22px) saturate(1.8);
+#pill { position: relative; pointer-events: auto; height: 24px; width: 24px; border-radius: 13px; color: #fff; cursor: pointer; overflow: hidden; isolation: isolate;
   opacity: 0; transform: translateY(-14px) scale(.6); transform-origin: 50% 0; }
 #pill-wrap.show #pill { opacity: 1; transform: none; }
 #pill.expanded { border-radius: 26px; cursor: default; }
@@ -381,7 +381,7 @@ html:not(.reduce-motion) .dlg { animation: dlgIn var(--spring-dur-short) var(--s
 
  .pl-mini .pl-t { flex: 1; }
 /* the second thing, as a bubble beside it */
-#pill-side { pointer-events: auto; width: 24px; height: 24px; padding: 3px; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: #fff; -webkit-backdrop-filter: blur(22px); box-shadow: 0 6px 16px -4px rgba(0,0,0,.5), inset 0 0 0 .5px rgba(255,255,255,.16);
+#pill-side { pointer-events: auto; width: 24px; height: 24px; padding: 3px; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: #fff; box-shadow: 0 6px 16px -4px rgba(0,0,0,.5), inset 0 0 0 .5px rgba(255,255,255,.16);
   opacity: 0; transform: translateX(-30px) scale(.4); transition: opacity .3s, transform .55s var(--spring, ease); margin-left: -30px; }
 #pill-wrap.two #pill-side { opacity: 1; transform: none; margin-left: 0; }
 #pill-wrap:not(.two) #pill-side { pointer-events: none; }

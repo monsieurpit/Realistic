@@ -21,6 +21,29 @@
   }
   const REACT = ['❤️', '👍', '😂', '😮', '😢', '🔥'];
   const MORE_EMO = ['🙂', '😉', '😅', '🥲', '😇', '🤩', '😘', '😋', '😜', '🤗', '🤭', '🫡', '🤫', '😐', '🙄', '😬', '😮‍💨', '🥺', '😤', '🤝', '💪', '🙌', '👋', '✌️', '🤞', '💜', '💙', '💚', '💛', '🧡', '💔', '⭐', '🌙', '☀️', '🌈', '🍕', '☕', '🎮', '🏆', '⚽', '🎵', '📸', '🚗', '✈️', '🏠', '💡', '📌', '⏰'];
+  /* (5.0) PatOS's own stickers: flat drawings with a white die-cut edge and a small hard shadow (no gradients, no glow) */
+  const STK = [
+    ['pizza', 'Pizza', '<path d="M18 26Q50 12 82 26L77 35Q50 23 23 35Z" fill="#d9893b"/><path d="M23 35Q50 23 77 35L50 90Z" fill="#f7c843"/><circle cx="42" cy="45" r="6" fill="#d6453d"/><circle cx="58" cy="52" r="6" fill="#d6453d"/><circle cx="50" cy="68" r="5" fill="#d6453d"/>'],
+    ['heart', 'Heart', '<path d="M50 84C20 64 12 48 12 36 12 24 22 16 32 16c8 0 14 4 18 11 4-7 10-11 18-11 10 0 20 8 20 20 0 12-8 28-38 48Z" fill="#ff4f6d"/><ellipse cx="29" cy="31" rx="7" ry="4" transform="rotate(-35 29 31)" fill="#fff" opacity=".55"/>'],
+    ['star', 'Star', '<path d="M50 12l11 24 26 3-19 18 5 26-23-13-23 13 5-26-19-18 26-3Z" fill="#ffc93c" stroke="#ffc93c" stroke-width="4" stroke-linejoin="round"/>'],
+    ['ok', 'OK', '<circle cx="50" cy="50" r="36" fill="#34c759"/><path d="M33 51l11 11 23-24" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>'],
+    ['coffee', 'Coffee', '<path d="M38 30q-5-6 0-12M52 30q-5-6 0-12" fill="none" stroke="#8e98a4" stroke-width="4" stroke-linecap="round"/><path d="M68 46h5a9 9 0 0 1 0 18h-5" fill="none" stroke="#2f7fe0" stroke-width="7"/><path d="M22 38h48v24a18 18 0 0 1-18 18H40a18 18 0 0 1-18-18Z" fill="#2f7fe0"/><ellipse cx="46" cy="40" rx="22" ry="4" fill="#6b3f22"/>'],
+    ['cat', 'Cat', '<path d="M20 42 24 14l16 14q10-3 20 0l16-14 4 28q4 36-30 38-34-2-30-38Z" fill="#f2a34b"/><ellipse cx="38" cy="49" rx="4" ry="6" fill="#2b2b2b"/><ellipse cx="62" cy="49" rx="4" ry="6" fill="#2b2b2b"/><path d="M46 58h8l-4 4Z" fill="#e2607a"/><path d="M43 65q4 4 7 0 3 4 7 0" fill="none" stroke="#2b2b2b" stroke-width="2.5" stroke-linecap="round"/>'],
+    ['sun', 'Sun', '<g stroke="#ffb627" stroke-width="7" stroke-linecap="round"><path d="M50 10v10M50 80v10M10 50h10M80 50h10M22 22l7 7M71 71l7 7M22 78l7-7M71 29l7-7"/></g><circle cx="50" cy="50" r="20" fill="#ffb627"/>'],
+    ['moon', 'Moon', '<path d="M60 14A36 36 0 1 0 86 62 29 29 0 1 1 60 14Z" fill="#ffd76a"/><circle cx="74" cy="26" r="3" fill="#ffd76a"/>'],
+    ['orb', 'Orb', '<circle cx="50" cy="50" r="34" fill="#5e5ce6"/><circle cx="50" cy="50" r="22" fill="none" stroke="#7d7bf0" stroke-width="5"/><circle cx="38" cy="37" r="8" fill="#fff" opacity=".45"/>'],
+    ['gg', 'GG', '<path d="M18 22h64a8 8 0 0 1 8 8v32a8 8 0 0 1-8 8H44l-14 12v-12H18a8 8 0 0 1-8-8V30a8 8 0 0 1 8-8Z" fill="#0a84ff"/><text x="50" y="58" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-weight="900" font-size="30" fill="#fff">GG</text>'],
+    ['lol', 'LOL', '<path d="M18 22h64a8 8 0 0 1 8 8v32a8 8 0 0 1-8 8H70v12L56 70H18a8 8 0 0 1-8-8V30a8 8 0 0 1 8-8Z" fill="#ff9f0a"/><text x="50" y="58" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-weight="900" font-size="28" fill="#fff">LOL</text>'],
+    ['bridge', 'Bridge', '<rect x="12" y="74" width="76" height="8" rx="4" fill="#4a90e2"/><path d="M10 62Q32 34 33 20M33 20Q50 58 67 20M67 20Q68 34 90 62" fill="none" stroke="#c4472f" stroke-width="3"/><g fill="#c4472f"><rect x="27" y="18" width="5" height="58" rx="1"/><rect x="35" y="18" width="5" height="58" rx="1"/><rect x="60" y="18" width="5" height="58" rx="1"/><rect x="68" y="18" width="5" height="58" rx="1"/><rect x="27" y="28" width="13" height="4"/><rect x="60" y="28" width="13" height="4"/><rect x="27" y="44" width="13" height="4"/><rect x="60" y="44" width="13" height="4"/><rect x="8" y="60" width="84" height="6" rx="2"/></g>'],
+    ['fire', 'Fire', '<path d="M50 88c-22 0-30-16-28-28 2-14 14-20 16-36 10 8 14 16 14 24 4-4 6-10 6-16 12 10 22 22 20 34-2 14-12 22-28 22Z" fill="#ff6a3d"/><path d="M50 88c-10 0-14-8-12-16 2-8 10-12 12-20 6 8 14 14 12 24-2 8-6 12-12 12Z" fill="#ffc93c"/>'],
+    ['ghost', 'Ghost', '<path d="M24 84V44a26 26 0 0 1 52 0v40l-9-8-8.5 8-8.5-8-8.5 8-8.5-8Z" fill="#dfe3ea"/><ellipse cx="41" cy="44" rx="4.5" ry="6.5" fill="#2b2b2b"/><ellipse cx="59" cy="44" rx="4.5" ry="6.5" fill="#2b2b2b"/><ellipse cx="50" cy="60" rx="5" ry="6" fill="#2b2b2b"/>'],
+    ['crown', 'Crown', '<path d="M18 72 14 32l20 16 16-26 16 26 20-16-4 40Z" fill="#ffc93c" stroke="#ffc93c" stroke-width="3" stroke-linejoin="round"/><rect x="17" y="70" width="66" height="11" rx="3" fill="#f5a623"/><circle cx="50" cy="58" r="5" fill="#ff4f6d"/><circle cx="32" cy="61" r="4" fill="#0a84ff"/><circle cx="68" cy="61" r="4" fill="#0a84ff"/>'],
+    ['music', 'Music', '<path d="M42 26 80 18v46" fill="none" stroke="#ff375f" stroke-width="7" stroke-linejoin="round"/><path d="M42 26v48" stroke="#ff375f" stroke-width="7"/><circle cx="32" cy="74" r="11" fill="#ff375f"/><circle cx="70" cy="66" r="11" fill="#ff375f"/>'],
+  ];
+  const STK_FR = { Pizza: 'Pizza', Heart: 'Cœur', Star: 'Étoile', OK: 'OK', Coffee: 'Café', Cat: 'Chat', Sun: 'Soleil', Moon: 'Lune', Orb: 'Orbe', GG: 'GG', LOL: 'LOL', Bridge: 'Pont', Fire: 'Feu', Ghost: 'Fantôme', Crown: 'Couronne', Music: 'Musique' };
+  const stkName = (n) => (PatOS.lang === 'fr' && STK_FR[n]) || n;
+  const STK_CUT = '<filter id="c" x="-25%" y="-25%" width="150%" height="150%"><feMorphology in="SourceAlpha" operator="dilate" radius="4.5" result="d"/><feFlood flood-color="#fff"/><feComposite in2="d" operator="in" result="w"/><feOffset in="d" dy="2" result="o"/><feFlood flood-color="#000" flood-opacity=".2"/><feComposite in2="o" operator="in" result="s"/><feMerge><feMergeNode in="s"/><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
+  const stkURL = {}; const sticker = (id) => { const k = STK.find((x) => x[0] === id); if (!k) return null; return stkURL[id] = stkURL[id] || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' + STK_CUT + '<g filter="url(#c)">' + k[2] + '</g></svg>'); };
   const EMO = ['😀', '😂', '🥹', '😍', '😎', '🤔', '😭', '😡', '👍', '👎', '👏', '🙏', '❤️', '🔥', '🎉', '✨', '💀', '😴', '🤯', '🥳', '👀', '💯', '✅', '❌'];
 
   PatOS.registerApp({
@@ -99,7 +122,8 @@
       const wallOf = (cid) => (PatOS.store.get('msgWalls', {}) || {})[cid] || null;
       function setWall(cid, w) { const all = Object.assign({}, PatOS.store.get('msgWalls', {}) || {}); if (w) all[cid] = w; else delete all[cid]; PatOS.store.set('msgWalls', all); redraw(); }
       const who1 = (uid, username) => (isSys(uid) ? 'PatOS' : '@' + (username || '?'));
-      const preview = (c) => c.group ? (c.lastFromMe ? T('You') : who1(c.lastFrom, c.lastFromName)) + ': ' + c.last : c.status === 'pending' ? (c.mine ? T('Waiting for them to accept') : T('Wants to message you')) : (c.lastFromMe ? T('You') + ': ' : '') + c.last;
+      const lastOf = (c) => (/^(\[Sticker: [A-Za-z ]+\]|Sticker)$/.test(c.last || '') ? T('Sticker') : c.last); // (5.0) a sticker, in your language
+      const preview = (c) => c.group ? (c.lastFromMe ? T('You') : who1(c.lastFrom, c.lastFromName)) + ': ' + lastOf(c) : c.status === 'pending' ? (c.mine ? T('Waiting for them to accept') : T('Wants to message you')) : (c.lastFromMe ? T('You') + ': ' : '') + lastOf(c);
       function convRow(c) { const dr = cur !== c.id && drafts()[c.id]; return row(c.other, dr ? h('span', {}, h('em', { class: 'm2-draft' }, T('Draft')), ' ' + dr) : preview(c), { group: !!c.group, on: cur === c.id, unread: c.unread, time: when(c.lastAt), muted: C.muted().includes(c.id), onClick: () => openConv(c.id), menu: c.status === 'accepted' ? chatMenu(c) : null }); }
       let showArch = false;
       function drawList() {
@@ -162,14 +186,18 @@
       let playing = null; // (5.0) one voice message at a time: starting one stops the other
       function voicePlayer(m) {
         const audio = new Audio(); audio.preload = 'none'; audio.src = m.voice;
-        const bars = h('div', { class: 'm2-wave', 'aria-hidden': 'true' }); let s = 0; for (const ch of m.id) s = (s * 31 + ch.charCodeAt(0)) >>> 0;
-        for (let i = 0; i < 28; i++) { s = (s * 1103515245 + 12345) >>> 0; bars.appendChild(h('i', { style: { height: (20 + (s % 80)) + '%' } })); }
+        const bars = h('div', { class: 'm2-wave', 'aria-hidden': 'true' });
+        if (m.wave) { for (const d of m.wave) bars.appendChild(h('i', { style: { height: (12 + +d * 9.7) + '%' } })); } // (5.0) its real shape, measured while it was recorded
+        else { let s = 0; for (const ch of m.id) s = (s * 31 + ch.charCodeAt(0)) >>> 0; for (let i = 0; i < 28; i++) { s = (s * 1103515245 + 12345) >>> 0; bars.appendChild(h('i', { style: { height: (20 + (s % 80)) + '%' } })); } }
+        // (5.0) faster: 1×, 1.5×, 2× (kept for the next ones)
+        const rate = h('button', { class: 'm2-vrate', 'aria-label': T('Playback Speed'), title: T('Playback Speed') }); const showRate = () => { const v = +PatOS.store.get('msgVoiceRate', 1) || 1; rate.textContent = (v === 1.5 ? '1.5' : String(v)) + '×'; audio.defaultPlaybackRate = v; audio.playbackRate = v; rate.classList.toggle('on', v !== 1); };
+        rate.onclick = (e) => { e.stopPropagation(); const v = +PatOS.store.get('msgVoiceRate', 1) || 1; PatOS.store.set('msgVoiceRate', v === 1 ? 1.5 : v === 1.5 ? 2 : 1); showRate(); }; showRate(); audio.addEventListener('play', showRate);
         const time = h('small', {}, dur(m.dur)); const play = h('button', { class: 'm2-vplay', 'aria-label': T('Play'), html: sym('play') });
         const paint = () => { const p = audio.duration && isFinite(audio.duration) ? audio.currentTime / audio.duration : audio.currentTime / (m.dur || 1); [...bars.children].forEach((b, i) => b.classList.toggle('on', i / bars.children.length < p)); time.textContent = dur(audio.paused && !audio.currentTime ? m.dur : audio.currentTime); };
         audio.ontimeupdate = paint; audio.onended = () => { play.innerHTML = sym('play'); audio.currentTime = 0; paint(); if (playing === audio) playing = null; }; audio.addEventListener('stopped', () => { play.innerHTML = sym('play'); });
         play.onclick = (e) => { e.stopPropagation(); if (audio.paused) { if (playing && playing !== audio) { playing.pause(); playing.dispatchEvent(new Event('stopped')); } playing = audio; audio.play().catch(() => {}); play.innerHTML = sym('pause'); } else { audio.pause(); play.innerHTML = sym('play'); } };
         bars.addEventListener('click', (e) => { e.stopPropagation(); const r = bars.getBoundingClientRect(); const d = audio.duration && isFinite(audio.duration) ? audio.duration : m.dur; audio.currentTime = Math.max(0, Math.min(d, ((e.clientX - r.left) / r.width) * d)); paint(); });
-        return h('div', { class: 'm2-voice' }, play, bars, time);
+        return h('div', { class: 'm2-voice' }, play, bars, time, rate);
       }
       function gameCard(m, c) {
         const g = m.game; const app = g.id.startsWith('2048') ? 'games' : g.id;
@@ -244,14 +272,16 @@
         if (m.unsent) return h('div', { class: 'm2-mw ' + (mine ? 'me' : 'them') + ' ' + pos, 'data-mid': m.id }, h('div', { class: 'msg-b unsent' }, mine ? T('You unsent a message') : (c.group ? memberName(c, m.from) : '@' + c.other.username) + ' ' + T('unsent a message')));
         const parts = [];
         if (m.reply) parts.push(h('button', { class: 'm2-quote', onclick: (e) => { e.stopPropagation(); jumpTo(m.reply.id); } }, h('b', {}, nameOf(c, m.reply.from)), h('span', {}, m.reply.text || T('Photo'))));
+        const stk = m.sticker && sticker(m.sticker); const sName = stk ? stkName(STK.find((x) => x[0] === m.sticker)[1]) : '';
+        if (stk) parts.push(h('img', { class: 'm2-sticker', src: stk, alt: T('Sticker') + ': ' + sName, title: sName, draggable: 'false' }));
         if (m.img) parts.push(h('img', { class: 'm2-img', src: m.img, alt: T('Photo'), loading: 'lazy', onclick: (e) => { e.stopPropagation(); viewPhoto(m.img); } }));
         if (m.voice) parts.push(voicePlayer(m));
         if (m.game) parts.push(gameCard(m, c));
-        if (m.text) parts.push(h('span', { class: 'm2-txt', translate: 'no' }, find && find.q ? highlight(m.text, find.q) : c.group ? mentions(linkify(m.text)) : linkify(m.text)));
-        const link = !m.unsent && m.text && !find && (String(m.text).match(URL_RE) || [])[0]; if (link) parts.push(previewCard(link));
+        if (m.text && !stk) parts.push(h('span', { class: 'm2-txt', translate: 'no' }, find && find.q ? highlight(m.text, find.q) : c.group ? mentions(linkify(m.text)) : linkify(m.text)));
+        const link = !m.unsent && m.text && !stk && !find && (String(m.text).match(URL_RE) || [])[0]; if (link) parts.push(previewCard(link));
         if (m.edited) parts.push(h('small', { class: 'm2-edited' }, T('Edited')));
-        const only = (m.img || m.game) && !m.text && !m.reply;
-        const b = h('div', { class: 'msg-b ' + (mine ? 'me' : 'them') + (m.sending ? ' sending' : '') + (m.img ? ' has-img' : '') + (m.voice ? ' has-voice' : '') + (m.game ? ' has-game' : '') + (only ? ' only-media' : ''), title: new Date(m.t).toLocaleString(PatOS.locale) }, ...parts);
+        const only = ((m.img || m.game) && !m.text && !m.reply) || !!stk;
+        const b = h('div', { class: 'msg-b ' + (mine ? 'me' : 'them') + (m.sending ? ' sending' : '') + (m.img ? ' has-img' : '') + (m.voice ? ' has-voice' : '') + (m.game ? ' has-game' : '') + (stk ? ' has-sticker' : '') + (only ? ' only-media' : ''), title: new Date(m.t).toLocaleString(PatOS.locale) }, ...parts);
         const wrap = h('div', { class: 'm2-mw ' + (mine ? 'me' : 'them') + ' ' + pos + (c.group && !mine ? ' gav' : ''), 'data-mid': m.id }, c.group && !mine && (pos === 'first' || pos === 'solo') ? h('small', { class: 'm2-from', translate: 'no' }, memberName(c, m.from)) : null, b,
           c.group && !mine && (pos === 'last' || pos === 'solo') ? av((c.names || {})[m.from] || '?', m.from, 'xs m2-fav') : null);
         const rs = Object.values(m.reactions || {});
@@ -299,8 +329,37 @@
           throw new Error(T('That picture is too big.'));
         } finally { URL.revokeObjectURL(url); }
       }
+      /* (5.0) a selfie: the front camera, mirrored like a mirror, then Retake or Send */
+      async function selfie(done) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { fail(T('This browser can’t use a camera.')); return; }
+        let stream; try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }); } catch (e) { fail(T('PatOS can’t use the camera. Allow it in your browser, then try again.')); return; }
+        const video = h('video', { class: 'm2-cam-v', autoplay: '', muted: '', playsinline: '' }); video.muted = true; video.srcObject = stream;
+        const shot = h('img', { class: 'm2-cam-v', alt: '', hidden: '' }); let blob = null;
+        const stop = () => stream.getTracks().forEach((t) => t.stop());
+        const shutter = h('button', { class: 'm2-cam-shutter', 'aria-label': T('Take Photo'), title: T('Take Photo') });
+        const retake = h('button', { class: 'btn', hidden: '' }, T('Retake')); const send = h('button', { class: 'btn primary', hidden: '' }, T('Send'));
+        const body = h('div', { class: 'm2-cam' }, h('div', { class: 'm2-cam-frame' }, video, shot), h('div', { class: 'm2-cam-bar' }, retake, shutter, send));
+        const closeIt = sheet(T('Take a Selfie'), body);
+        const layer = body.closest('.m2-sheet'); new MutationObserver((_, o) => { if (!layer.isConnected) { stop(); o.disconnect(); if (shot.src) URL.revokeObjectURL(shot.src); } }).observe(root, { childList: true });
+        shutter.onclick = () => {
+          const w = video.videoWidth, hh = video.videoHeight; if (!w) return; const cv = document.createElement('canvas'); cv.width = w; cv.height = hh;
+          const g = cv.getContext('2d'); g.translate(w, 0); g.scale(-1, 1); g.drawImage(video, 0, 0, w, hh);
+          cv.toBlob((b) => { if (!b) return; blob = b; if (shot.src) URL.revokeObjectURL(shot.src); shot.src = URL.createObjectURL(b); shot.hidden = false; video.hidden = true; shutter.hidden = true; retake.hidden = false; send.hidden = false; send.focus(); }, 'image/jpeg', 0.9);
+        };
+        retake.onclick = () => { blob = null; shot.hidden = true; video.hidden = false; shutter.hidden = false; retake.hidden = true; send.hidden = true; };
+        send.onclick = () => { if (!blob) return; const b = blob; closeIt(); done(b); };
+      }
+      /* (5.0) a picture from the Photos app (every picture in your files, newest first) */
+      function fromPhotos(done) {
+        const pics = []; PatOS.fs.walk('/', (p, n) => { if (p.startsWith('/.Trash') || PatOS.fileKind(p, n) !== 'image') return; if (n.blob || String(n.content || '').startsWith('data:image')) pics.push({ path: p, mtime: n.mtime || 0 }); });
+        pics.sort((a, b) => b.mtime - a.mtime);
+        let closeIt = null;
+        const grid = pics.length ? h('div', { class: 'm2-mgrid m2-pgrid' }, ...pics.slice(0, 300).map((x) => { const im = h('img', { alt: '', loading: 'lazy' }); PatOS.fs.blobURL(x.path).then((u) => { if (u) im.src = u; }); return h('button', { class: 'm2-mcell', 'aria-label': PatOS.fs.basename(x.path), title: PatOS.fs.basename(x.path), onclick: async () => { const b = await PatOS.fs.getBlob(x.path); if (!b) { fail(T('That isn’t a picture PatOS can read.')); return; } closeIt(); done(b); } }, im); }))
+          : h('div', { class: 'm2-empty' }, T('No photos yet. Pictures you save in PatOS show up here.'));
+        closeIt = sheet(T('PatOS Photos'), h('div', { class: 'm2-sh-body' }, grid));
+      }
       function openConv(id) { if (cur !== id) { replyTo = null; editing = null; find = null; nearBottom = true; } cur = id; target = null; win.el._felixOpen = id === 'felix'; if (id !== 'felix') C.open(id); drawSide(); drawMain(); win.el.classList.add('m2-chat'); }
-      function startReply(c, m) { editing = null; replyTo = { id: m.id, text: (m.text || (m.img ? T('Photo') : m.voice ? T('Voice message') : m.game ? m.game.label : '')).slice(0, 140), from: m.from || (m.mine ? (A.info() || {}).uid : c.other.uid || '') }; redraw(); focusInput(); }
+      function startReply(c, m) { editing = null; replyTo = { id: m.id, text: (m.sticker ? T('Sticker') : m.text || (m.img ? T('Photo') : m.voice ? T('Voice message') : m.game ? m.game.label : '')).slice(0, 140), from: m.from || (m.mine ? (A.info() || {}).uid : c.other.uid || '') }; redraw(); focusInput(); }
       function startEdit(c, m) { replyTo = null; editing = { id: m.id, text: m.text }; redraw(); const i = main.querySelector('.msg-in'); if (i) { i.value = m.text; autosize(i); i.focus(); } }
       const focusInput = () => { const f = () => { const i = main.querySelector('.msg-in'); if (i && document.activeElement !== i) i.focus(); }; f(); setTimeout(f, 0); };
       const autosize = (i) => { i.style.height = 'auto'; i.style.height = Math.min(140, i.scrollHeight) + 'px'; };
@@ -494,10 +553,10 @@
           x.group ? gav('sm') : av(x.other.username, x.other.uid, 'sm'), h('span', { class: 'm2-name', translate: 'no' }, x.group ? x.other.username : who1(x.other.uid, x.other.username)), h('span', { class: 'm2-tick', html: sym('check') }))));
           if (!list.childElementCount) list.appendChild(h('div', { class: 'm2-empty' }, T('No chat with that name.'))); };
         const find1 = h('input', { class: 'field', type: 'search', placeholder: T('Search'), 'aria-label': T('Search'), oninput: (e) => { q = e.target.value.trim().replace(/^@/, '').toLowerCase(); paint(); } });
-        const what = m.text || (m.img ? T('Photo') : m.voice ? T('Voice message') : m.game ? T('Game challenge') : '');
+        const what = (m.sticker && T('Sticker')) || m.text || (m.img ? T('Photo') : m.voice ? T('Voice message') : m.game ? T('Game challenge') : '');
         paint();
         sheet(T('Forward'), h('div', { class: 'm2-sh-body' }, h('div', { class: 'm2-fwd' }, h('span', { html: sym('reply') }), h('span', { translate: 'no' }, what)), find1, list), (close) => {
-          go.onclick = () => { let n = 0; picked.forEach((id) => { try { C.send(id, m.text || '', m.img || null, Object.assign({}, m.voice ? { voice: m.voice, dur: m.dur } : {}, m.game ? { game: m.game } : {})); n++; } catch (e) { fail(e); } }); close(); if (n && PatOS.pill) PatOS.pill.flash({ kind: 'fwd', lead: '<span class="pl-glyph" style="color:#34c759">' + sym('check') + '</span>', title: T('Forwarded'), sub: n > 1 ? n + ' ' + T('chats') : '', tone: '#34c759', status: 'done' }); };
+          go.onclick = () => { let n = 0; picked.forEach((id) => { try { C.send(id, m.text || '', m.img || null, Object.assign({}, m.voice ? Object.assign({ voice: m.voice, dur: m.dur }, m.wave ? { wave: m.wave } : {}) : {}, m.sticker ? { sticker: m.sticker } : {}, m.game ? { game: m.game } : {})); n++; } catch (e) { fail(e); } }); close(); if (n && PatOS.pill) PatOS.pill.flash({ kind: 'fwd', lead: '<span class="pl-glyph" style="color:#34c759">' + sym('check') + '</span>', title: T('Forwarded'), sub: n > 1 ? n + ' ' + T('chats') : '', tone: '#34c759', status: 'done' }); };
           return h('div', { class: 'm2-sh-foot' }, h('button', { class: 'btn', onclick: close }, T('Cancel')), go);
         });
       }
@@ -611,14 +670,29 @@
           : editing ? h('div', { class: 'm2-ctx' }, h('span', { class: 'm2-ctx-ic', html: sym('pencil') }), h('div', {}, h('b', {}, T('Editing')), h('span', {}, editing.text)), h('button', { class: 'm2-ibtn', 'aria-label': T('Cancel'), onclick: () => { editing = null; redraw(); } }, '×')) : null;
         // + : a photo, a voice message, a game challenge
         const pick = h('input', { type: 'file', accept: 'image/*', style: { display: 'none' } });
-        pick.onchange = async () => { const f = pick.files && pick.files[0]; pick.value = ''; if (!f) return; try { const d = await shrink(f); C.send(c.id, input.value.trim(), d, replyTo ? { reply: replyTo } : undefined); input.value = ''; dropDraft(c.id); replyTo = null; redraw(); } catch (e) { fail(e); } };
+        const sendPic = async (f) => { try { const d = await shrink(f); C.send(c.id, input.value.trim(), d, replyTo ? { reply: replyTo } : undefined); input.value = ''; dropDraft(c.id); replyTo = null; stick = true; redraw(); } catch (e) { fail(e); } };
+        pick.onchange = () => { const f = pick.files && pick.files[0]; pick.value = ''; if (f) sendPic(f); };
+        // (5.0) Photo: a selfie, a picture from the Photos app, or one from this device
+        const photoMenu = (menu) => { menu.replaceChildren(
+          h('button', { role: 'menuitem', class: 'm2-plus-back', onclick: (e) => { e.stopPropagation(); menu.remove(); plus.click(); } }, h('span', { html: sym('chevL') }), T('Photo')),
+          h('button', { role: 'menuitem', onclick: () => { menu.remove(); selfie(sendPic); } }, h('span', { html: sym('camera') }), T('Take a Selfie')),
+          h('button', { role: 'menuitem', onclick: () => { menu.remove(); fromPhotos(sendPic); } }, h('span', { html: sym('image') }), T('PatOS Photos')),
+          h('button', { role: 'menuitem', onclick: () => { menu.remove(); pick.click(); } }, h('span', { html: sym('upload') }), T('From This Device'))); const f = menu.querySelector('button + button'); if (f) f.focus(); };
         const plus = open && !editing ? h('button', { class: 'm2-ibtn m2-plusbtn', 'aria-label': T('Add'), title: T('Add'), html: sym('plus'), onclick: (e) => { e.stopPropagation(); const o = main.querySelector('.m2-plus'); main.querySelectorAll('.m2-emo, .m2-plus').forEach((x) => x.remove()); if (o) return;
           main.appendChild(h('div', { class: 'm2-plus', role: 'menu' },
-            h('button', { role: 'menuitem', onclick: () => { main.querySelector('.m2-plus').remove(); pick.click(); } }, h('span', { html: sym('image') }), T('Photo')),
+            h('button', { role: 'menuitem', 'aria-haspopup': 'menu', onclick: (e) => { e.stopPropagation(); photoMenu(main.querySelector('.m2-plus')); } }, h('span', { html: sym('image') }), T('Photo'), h('span', { class: 'm2-plus-more', html: sym('chevR') })),
             h('button', { role: 'menuitem', onclick: () => { main.querySelector('.m2-plus').remove(); startVoice(c); } }, h('span', { html: sym('mic') }), T('Voice Message')),
             h('button', { role: 'menuitem', onclick: () => { main.querySelector('.m2-plus').remove(); challenge(c); } }, h('span', { html: sym('game') }), T('Game Challenge')))); } }) : null;
         const emoBtn = h('button', { class: 'm2-ibtn m2-emobtn', 'aria-label': T('Emoji'), title: T('Emoji'), html: sym('smile'), onclick: (e) => { e.stopPropagation(); const o = main.querySelector('.m2-emo'); main.querySelectorAll('.m2-emo, .m2-plus').forEach((x) => x.remove()); if (o) return;
-          main.appendChild(h('div', { class: 'm2-emo', role: 'listbox' }, ...EMO.map((x) => h('button', { onclick: () => { const p = input.selectionStart == null ? input.value.length : input.selectionStart; input.value = input.value.slice(0, p) + x + input.value.slice(p); input.focus(); input.setSelectionRange(p + x.length, p + x.length); input.dispatchEvent(new Event('input')); } }, x)))); } });
+          const panel = h('div', { class: 'm2-emo', onclick: (ev) => ev.stopPropagation() }); let tab = PatOS.store.get('msgPickTab', 'emoji');
+          const fill = () => {
+            const tabs = open ? h('div', { class: 'seg m2-emo-tabs', role: 'tablist' }, ...[['emoji', T('Emoji')], ['stickers', T('Stickers')]].map(([k, l]) => h('button', { class: 'tab' + (tab === k ? ' on' : ''), role: 'tab', 'aria-selected': String(tab === k), onclick: () => { tab = k; PatOS.store.set('msgPickTab', k); fill(); } }, l))) : null;
+            const t = open ? tab : 'emoji';
+            const grid = t === 'emoji' ? h('div', { class: 'm2-emo-grid', role: 'listbox' }, ...EMO.map((x) => h('button', { onclick: () => { const p = input.selectionStart == null ? input.value.length : input.selectionStart; input.value = input.value.slice(0, p) + x + input.value.slice(p); input.focus(); input.setSelectionRange(p + x.length, p + x.length); input.dispatchEvent(new Event('input')); } }, x)))
+              : h('div', { class: 'm2-stk-grid', role: 'listbox' }, ...STK.map(([id, name]) => h('button', { 'aria-label': stkName(name), title: stkName(name), onclick: () => { panel.remove(); const r = replyTo; replyTo = null; stick = true; try { C.send(c.id, '[Sticker: ' + name + ']', null, Object.assign({ sticker: id }, r ? { reply: r } : {})); } catch (e) { fail(e); } redraw(); } }, h('img', { src: sticker(id), alt: '' }))));
+            panel.replaceChildren(...[tabs, grid].filter(Boolean)); panel.classList.toggle('stk', t === 'stickers');
+          };
+          fill(); main.appendChild(panel); } });
         const sendBtn = h('button', { class: 'msg-send', 'aria-label': editing ? T('Save') : T('Send'), html: editing ? sym('check') : sym('send') });
         const micBtn = h('button', { class: 'msg-send mic', 'aria-label': T('Voice Message'), title: T('Voice Message'), html: sym('mic'), onclick: () => startVoice(c) });
         micBtn.hidden = !open || !!editing; sendBtn.hidden = !micBtn.hidden;
@@ -643,17 +717,23 @@
         const mr = new MediaRecorder(stream, Object.assign({ audioBitsPerSecond: 24000 }, type ? { mimeType: type } : {})); const chunks = []; const t0 = Date.now();
         rec = { mr, stream, t0, cancel: false };
         mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+        // (5.0) the waveform: how loud it is, about 20 times a second, kept as 32 heights 0-9 with the message
+        const levels = []; let actx = null, an = null, buf = null, lvl = 0;
+        try { actx = new (window.AudioContext || window.webkitAudioContext)(); an = actx.createAnalyser(); an.fftSize = 1024; actx.createMediaStreamSource(stream).connect(an); buf = new Float32Array(an.fftSize); } catch (e) { an = null; }
+        const sample = () => { if (!an) return; an.getFloatTimeDomainData(buf); let q = 0; for (let k = 0; k < buf.length; k++) q += buf[k] * buf[k]; levels.push(Math.sqrt(q / buf.length)); };
+        lvl = setInterval(sample, 50);
+        const shape = () => { if (levels.length < 4) return ''; const n = 32, out = []; const top = Math.max(0.02, ...levels); for (let k = 0; k < n; k++) { const a = Math.floor(k * levels.length / n), z = Math.max(a + 1, Math.floor((k + 1) * levels.length / n)); let mx = 0; for (let j = a; j < z; j++) mx = Math.max(mx, levels[j]); out.push(Math.min(9, Math.round(Math.sqrt(mx / top) * 9))); } return out.join(''); };
         const bar = main.querySelector('.msg-bar'); const time = h('b', {}, '0:00');
         const ui = h('div', { class: 'msg-bar rec' }, h('button', { class: 'm2-ibtn', 'aria-label': T('Delete'), title: T('Delete'), html: sym('trash'), onclick: () => { rec.cancel = true; mr.stop(); } }), h('span', { class: 'm2-recdot' }), time, h('span', { class: 'm2-rechint' }, T('Recording…')), h('button', { class: 'msg-send ready', 'aria-label': T('Send'), html: sym('send'), onclick: () => mr.stop() }));
         if (bar) bar.replaceWith(ui);
         const tick = setInterval(() => { const s = (Date.now() - t0) / 1000; time.textContent = dur(s); if (s >= 60) mr.stop(); }, 250);
         mr.onstop = async () => {
-          clearInterval(tick); stream.getTracks().forEach((x) => x.stop()); const cancel = rec.cancel; const secs = Math.min(60, (Date.now() - t0) / 1000); rec = null;
+          clearInterval(tick); clearInterval(lvl); stream.getTracks().forEach((x) => x.stop()); if (actx) actx.close().catch(() => {}); const cancel = rec.cancel; const secs = Math.min(60, (Date.now() - t0) / 1000); rec = null;
           if (cancel || secs < 0.6 || !chunks.length) { redraw(); return; }
           const blob = new Blob(chunks, { type: mr.mimeType || type || 'audio/webm' });
           const url = await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(blob); });
           if (url.length > 395000) { fail(T('That voice message is too long.')); redraw(); return; }
-          const r = replyTo; replyTo = null; stick = true; C.send(c.id, '', null, Object.assign({ voice: url, dur: Math.round(secs * 10) / 10 }, r ? { reply: r } : {})); redraw();
+          const r = replyTo; replyTo = null; stick = true; const wave = shape(); C.send(c.id, '', null, Object.assign({ voice: url, dur: Math.round(secs * 10) / 10 }, wave ? { wave } : {}, r ? { reply: r } : {})); redraw();
         };
         mr.start(250);
       }

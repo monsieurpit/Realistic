@@ -113,3 +113,43 @@ test('Messages 5.0: link previews, earlier messages, search in every chat, @ment
   await page.waitForSelector('.or-chalcard'); assert.match(await page.textContent('.or-chalcard'), /samuel[\s\S]*21,?050/);
   assert.deepEqual(errors, []); await page.close();
 });
+
+test('Messages 5.0: Photo offers a selfie, PatOS Photos or a file from this device; stickers; a voice message\'s shape and speed', { skip: skipNoBrowser }, async () => {
+  const page = await b.newPage({ viewport: { width: 1300, height: 860 } }); const errors = await boot(page, srv.base, { fresh: true });
+  await page.addScriptTag({ content: FAKE }); await page.evaluate(() => window.__fakeChat());
+  // a picture in the files, as the Photos app sees it
+  await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 40; c.height = 30; const g = c.getContext('2d'); g.fillStyle = '#3a7'; g.fillRect(0, 0, 40, 30); PatOS.fs.write('/Pictures/Beach.png', c.toDataURL('image/png')); });
+  await open(page, 'c_sam'); await page.waitForSelector('.m2-plusbtn');
+  await page.click('.m2-plusbtn'); await page.click('.m2-plus button:has-text("Photo")');
+  const items = await page.$$eval('.m2-plus button', (l) => l.map((x) => x.textContent.trim()));
+  assert.deepEqual(items, ['Photo', 'Take a Selfie', 'PatOS Photos', 'From This Device'], 'a back row and the three choices');
+  await page.click('.m2-plus .m2-plus-back'); assert.match(await page.textContent('.m2-plus'), /Voice Message/, 'back to the first menu');
+  await page.click('.m2-plus button:has-text("Photo")'); await page.click('.m2-plus button:has-text("PatOS Photos")');
+  await page.waitForSelector('.m2-pgrid .m2-mcell[aria-label="Beach.png"] img[src^="data:image"]');
+  await page.click('.m2-pgrid .m2-mcell[aria-label="Beach.png"]'); await page.waitForTimeout(500);
+  assert.equal(await page.$('.m2-sheet'), null, 'the picker closes');
+  assert.ok(await page.$('.m2-msgs .m2-img[src^="data:image/jpeg"]'), 'the picture is sent');
+  // From This Device opens the file chooser
+  await page.click('.m2-plusbtn'); await page.click('.m2-plus button:has-text("Photo")');
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('.m2-plus button:has-text("From This Device")')]);
+  assert.ok(chooser, 'the file chooser');
+  await page.keyboard.press('Escape');
+
+  // a voice message's real shape (32 heights) and a faster speed, remembered
+  await open(page, 'c_noa'); await page.waitForSelector('.m2-voice');
+  assert.equal(await page.$$eval('.m2-mw[data-mid="n1"] .m2-wave i', (l) => l.length), 32, 'the shape it was recorded with');
+  assert.equal(await page.textContent('.m2-vrate'), '1×');
+  await page.click('.m2-vrate'); assert.equal(await page.textContent('.m2-vrate'), '1.5×');
+  await page.click('.m2-vrate'); assert.equal(await page.textContent('.m2-vrate'), '2×');
+  assert.equal(await page.evaluate(() => PatOS.store.get('msgVoiceRate')), 2, 'kept for the next ones');
+  // a sticker: drawn, no bubble, its "[Sticker: …]" words hidden; the list says Sticker
+  assert.ok(await page.$('.m2-mw[data-mid="n2"] .msg-b.has-sticker img.m2-sticker[src^="data:image/svg+xml"]'), 'the sticker');
+  assert.doesNotMatch(await page.textContent('.m2-msgs'), /\[Sticker/, 'the fallback words are hidden');
+  await page.click('.m2-emobtn'); await page.click('.m2-emo-tabs .tab:has-text("Stickers")');
+  assert.equal(await page.$$eval('.m2-stk-grid button', (l) => l.length), 16, 'sixteen stickers');
+  await page.click('.m2-stk-grid button[aria-label="Crown"]'); await page.waitForTimeout(300);
+  assert.equal(await page.locator('.m2-msgs .m2-sticker').last().getAttribute('title'), 'Crown', 'sent');
+  assert.equal(await page.evaluate(() => PatOS.chat.messages().slice(-1)[0].sticker), 'crown');
+  assert.match(await page.textContent('.m2-row.on'), /You: Sticker/, 'the list says Sticker');
+  assert.deepEqual(errors, []); await page.close();
+});

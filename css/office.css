@@ -41,7 +41,7 @@
 .of-toast { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); padding: 9px 16px; border-radius: 99px; background: rgba(30,30,34,.92); color: #fff; font-size: 13px; z-index: 50; animation: ofPop .2s; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
 .of-toast.out { opacity: 0; }
 /* start screen */
-.of-start { position: absolute; inset: 0; overflow: auto; background: var(--win-solid); z-index: 5; animation: fadeIn .25s; }
+.of-start { position: absolute; inset: 0; overflow: auto; z-index: 5; animation: fadeIn .25s; }
 /* PatOS's start screen for Write, Tables, Stage and Surveys: a soft glow of the app's own color (--app, set by js/apps/office.js),
    a big "Create", glass template cards that lift on hover, and recent files in their own rounded card */
 .of-start { background: radial-gradient(90% 55% at 8% -12%, color-mix(in srgb, var(--app, var(--accent)) 26%, transparent), transparent 62%), radial-gradient(70% 45% at 100% 0%, color-mix(in srgb, var(--app, var(--accent)) 14%, transparent), transparent 60%), var(--win-solid); }

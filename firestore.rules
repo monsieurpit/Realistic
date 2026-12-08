@@ -193,6 +193,9 @@ service cloud.firestore {
             && (!('voice' in m()) || (m().voice is string && m().voice.matches('^data:audio/[a-z0-9.+-]+(;[a-z0-9=.+-]+)*;base64,.*') && m().voice.size() <= 400000
                 && m().dur is number && m().dur > 0 && m().dur <= 120))
             && (!('dur' in m()) || 'voice' in m())
+            // (5.0) the shape of a voice message: 16 to 64 heights from 0 to 9; a sticker: the name of one of PatOS's own
+            && (!('wave' in m()) || ('voice' in m() && m().wave is string && m().wave.matches('^[0-9]{16,64}$')))
+            && (!('sticker' in m()) || (m().sticker is string && m().sticker.matches('^[a-z0-9-]{1,32}$')))
             && (!('reply' in m()) || (m().reply is map && m().reply.keys().hasOnly(['id', 'text', 'from']) && m().reply.id is string && m().reply.id.size() <= 64
                 && m().reply.text is string && m().reply.text.size() <= 140 && m().reply.from is string && m().reply.from.size() <= 128))
             && (!('game' in m()) || (m().game is map && m().game.keys().hasOnly(['id', 'score', 'label', 'day']) && m().game.id is string && m().game.id.matches('^[a-z0-9-]{1,40}$')
@@ -200,12 +203,12 @@ service cloud.firestore {
                 && (!('day' in m().game) || (m().game.day is string && m().game.day.matches('^[0-9]{8}$')))));
         }
         allow create: if signedIn() && !banned() && request.auth.uid in conv().members
-          && request.resource.data.keys().hasOnly(['from', 'text', 't', 'at', 'img', 'voice', 'dur', 'reply', 'game'])
+          && request.resource.data.keys().hasOnly(['from', 'text', 't', 'at', 'img', 'voice', 'dur', 'reply', 'game', 'wave', 'sticker'])
           && request.resource.data.from == request.auth.uid
           && request.resource.data.text is string && request.resource.data.text.size() <= 2000
           // a photo or a voice message is saved in the message itself (under 400 KB); a message is never empty
           && goodExtras()
-          && (request.resource.data.text.size() > 0 || 'img' in request.resource.data || 'voice' in request.resource.data || 'game' in request.resource.data)
+          && (request.resource.data.text.size() > 0 || 'img' in request.resource.data || 'voice' in request.resource.data || 'game' in request.resource.data || 'sticker' in request.resource.data)
           && request.resource.data.t is number && request.resource.data.at == request.time
           && (conv().status == 'accepted' || (conv().status == 'pending' && conv().requester == request.auth.uid && mid == 'request'));
         // (4.1) your own message, in its first 15 minutes: fix its words (it says "Edited"), or unsend it for both of you
@@ -214,9 +217,10 @@ service cloud.firestore {
           && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'edited'])
                && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
                && request.resource.data.edited == request.time)
-            || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unsent', 'text', 'img', 'voice', 'dur', 'game', 'reply'])
+            || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unsent', 'text', 'img', 'voice', 'dur', 'game', 'reply', 'wave', 'sticker'])
                && request.resource.data.unsent == true && request.resource.data.text == ''
-               && !('img' in request.resource.data) && !('voice' in request.resource.data) && !('game' in request.resource.data) && !('reply' in request.resource.data)));
+               && !('img' in request.resource.data) && !('voice' in request.resource.data) && !('game' in request.resource.data) && !('reply' in request.resource.data)
+               && !('wave' in request.resource.data) && !('sticker' in request.resource.data)));
         // reactions: each person sets or removes only their own, once the chat is accepted; nothing else changes
         allow update: if signedIn() && !banned() && request.auth.uid in get(convPath(cid)).data.members && get(convPath(cid)).data.status == 'accepted'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])

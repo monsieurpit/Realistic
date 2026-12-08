@@ -141,9 +141,7 @@ html.lg-on:not(.mobile) .window:not(.tb-hidden) {
 /* the window's own surface: a faint glow of the highlight color in its top left corner (seen wherever an app leaves its
    background to the window), over the opaque window color */
 html.lg-on:not(.mobile) .window:not(.tb-hidden) > .win-body { background: radial-gradient(70% 38% at 0% 0%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%), linear-gradient(var(--win), var(--win)), var(--win-solid); }
-html.lg-on:not(.mobile) .window:not(.tb-hidden) > .titlebar {
-  background: linear-gradient(180deg, rgba(255,255,255,.06), transparent), color-mix(in srgb, var(--toolbar) var(--g-titlebar), transparent);
-  -webkit-backdrop-filter: blur(20px) saturate(1.2); /* (window titles sit on it: always well frosted) */
+html.lg-on:not(.mobile) .window:not(.tb-hidden) > .titlebar { /* (window titles sit on it: always well frosted) */
   box-shadow: inset 0 1px 0 var(--g-rim-soft);
 }
 /* windows without a titlebar draw their own top: they stay one solid piece (no blur behind something that is opaque) */

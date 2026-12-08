@@ -91,7 +91,8 @@
       for (const it of outbox()) {
         try {
           if (it.kind === 'request') { await withTimeout(F.requestChat(me, it.other, it.text, it.id, PatOS.account.isSystem())); }
-          else { await withTimeout(F.sendMessage(it.cid, me, it.text, it.id, it.img, it.extra)); if (PatOS.sound && PatOS.sound.play) PatOS.sound.play('sent'); push.message(it.cid); }
+          else { try { await withTimeout(F.sendMessage(it.cid, me, it.text, it.id, it.img, it.extra)); } catch (e) { // (5.0) rules from before stickers and waveforms: send it without them
+              if (!(e && e.code === 'rules' && it.extra && (it.extra.wave || it.extra.sticker))) throw e; const x = Object.assign({}, it.extra); delete x.wave; delete x.sticker; await withTimeout(F.sendMessage(it.cid, me, it.text, it.id, it.img, x)); } if (PatOS.sound && PatOS.sound.play) PatOS.sound.play('sent'); push.message(it.cid); }
         } catch (e) {
           if (e && e.code === 'offline') break; // try again later
           let there = false; if (it.kind !== 'request') { try { there = await F.messageExists(it.cid, it.id); } catch (x) {} } // it may have gone through already
@@ -148,8 +149,8 @@
     declined: () => convs.filter((c) => c.status === 'declined' && !c.mine),
     unread: () => convs.filter(isUnread).length + convs.filter((c) => c.status === 'pending' && !c.mine).length,
     find: (id) => convs.find((c) => c.id === id) || null,
-    messages: () => msgs.map((m) => ({ id: m.id, mine: m.from === (me && me.uid), from: m.from, text: m.text, img: typeof m.img === 'string' && m.img.startsWith('data:image/') ? m.img : '', voice: typeof m.voice === 'string' && m.voice.startsWith('data:audio/') ? m.voice : '', dur: +m.dur || 0, reply: m.reply && typeof m.reply === 'object' ? m.reply : null, game: m.game && typeof m.game === 'object' ? m.game : null, edited: !!m.edited, unsent: !!m.unsent, reactions: m.reactions || {}, t: m.t || ms(m.at), at: ms(m.at) || m.t, sending: false }))
-      .concat(outbox().filter((o) => o.cid === current || (o.kind === 'request' && current === F.convId(me.uid, o.other.uid))).filter((o) => !msgs.some((m) => m.id === o.id)).map((o) => ({ id: o.id, mine: true, from: me && me.uid, text: o.text, img: o.img || '', voice: (o.extra && o.extra.voice) || '', dur: (o.extra && o.extra.dur) || 0, reply: (o.extra && o.extra.reply) || null, game: (o.extra && o.extra.game) || null, edited: false, unsent: false, reactions: {}, t: o.t, sending: true }))).sort((a, b) => a.t - b.t),
+    messages: () => msgs.map((m) => ({ id: m.id, mine: m.from === (me && me.uid), from: m.from, text: m.text, img: typeof m.img === 'string' && m.img.startsWith('data:image/') ? m.img : '', voice: typeof m.voice === 'string' && m.voice.startsWith('data:audio/') ? m.voice : '', dur: +m.dur || 0, wave: typeof m.wave === 'string' && /^[0-9]{16,64}$/.test(m.wave) ? m.wave : '', sticker: typeof m.sticker === 'string' ? m.sticker : '', reply: m.reply && typeof m.reply === 'object' ? m.reply : null, game: m.game && typeof m.game === 'object' ? m.game : null, edited: !!m.edited, unsent: !!m.unsent, reactions: m.reactions || {}, t: m.t || ms(m.at), at: ms(m.at) || m.t, sending: false }))
+      .concat(outbox().filter((o) => o.cid === current || (o.kind === 'request' && current === F.convId(me.uid, o.other.uid))).filter((o) => !msgs.some((m) => m.id === o.id)).map((o) => ({ id: o.id, mine: true, from: me && me.uid, text: o.text, img: o.img || '', voice: (o.extra && o.extra.voice) || '', dur: (o.extra && o.extra.dur) || 0, wave: (o.extra && o.extra.wave) || '', sticker: (o.extra && o.extra.sticker) || '', reply: (o.extra && o.extra.reply) || null, game: (o.extra && o.extra.game) || null, edited: false, unsent: false, reactions: {}, t: o.t, sending: true }))).sort((a, b) => a.t - b.t),
     outbox: () => outbox().length,
     status: () => ({ signedIn: !!(PatOS.account && PatOS.account.signedIn()), ready: !!me, unread: convs.filter(isUnread).length + convs.filter((c) => c.status === 'pending' && !c.mine).length, outbox: outbox().length }),
     error: () => lastError,
@@ -223,14 +224,14 @@
       setOutbox(outbox().concat([{ kind: 'request', id: 'request', key: newId(), cid, other: { uid: other.uid, username: other.username }, text: text.slice(0, 2000), t: Date.now() }])); emit('chat:messages'); flush(); return cid;
     },
     send(cid, text, img, extra) {
-      text = String(text || '').trim(); extra = extra && Object.keys(extra).length ? extra : undefined; if (!text && !img && !(extra && (extra.voice || extra.game))) return; const c = convs.find((x) => x.id === cid);
+      text = String(text || '').trim(); extra = extra && Object.keys(extra).length ? extra : undefined; if (!text && !img && !(extra && (extra.voice || extra.game || extra.sticker))) return; const c = convs.find((x) => x.id === cid);
       if (!c || c.status !== 'accepted') throw new Error(c && c.status === 'pending' ? T('Your message request is waiting for an answer.') : T('You can’t message this person right now.'));
       setOutbox(outbox().concat([{ kind: 'msg', id: newId(), cid, text: text.slice(0, 2000), img: img || undefined, extra, t: Date.now() }])); emit('chat:messages'); flush();
     },
     /* (4.1) your own message, in its first 15 minutes */
     canChange: (m) => !!(m && m.mine && !m.sending && !m.unsent && Date.now() - (m.at || m.t) < 15 * 60000),
     async edit(cid, mid, text) { text = String(text || '').trim(); if (!F || !text) return; const m = msgs.find((x) => x.id === mid); if (m) { m.text = text; m.edited = Date.now(); emit('chat:messages'); } await F.editMessage(cid, mid, text); },
-    async unsend(cid, mid) { if (!F) return; const m = msgs.find((x) => x.id === mid); if (m) { Object.assign(m, { unsent: true, text: '' }); delete m.img; delete m.voice; delete m.game; delete m.reply; emit('chat:messages'); } await F.unsendMessage(cid, mid); },
+    async unsend(cid, mid) { if (!F) return; const m = msgs.find((x) => x.id === mid); if (m) { Object.assign(m, { unsent: true, text: '' }); delete m.img; delete m.voice; delete m.game; delete m.reply; delete m.wave; delete m.sticker; emit('chat:messages'); } await F.unsendMessage(cid, mid); },
     /* (4.1) on this device: chats kept at the top, and chats that stay quiet (no banner, no sound, no push) */
     pinned: () => PatOS.store.get('msgPinned', []) || [],
     muted: () => PatOS.store.get('msgMuted', []) || [],

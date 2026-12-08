@@ -61,6 +61,18 @@ test('Messages: replies, voice, game challenges, edit and unsend (only your own)
   assert.match(await raw(A, (F, a) => F.sendMessage(a.cid, a.me, '', 'mx' + Date.now(), null, { voice: 'data:text/html;base64,PHNjcmlwdD4=', dur: 1 }), { cid, me }), /rules|permission/i, 'a voice message is sound');
   assert.match(await raw(A, (F, a) => F.sendMessage(a.cid, a.me, '', 'my' + Date.now(), null, { game: { id: 'Bad Game!', label: 'x', score: 5 } }), { cid, me }), /rules|permission/i, 'a game card is checked');
   assert.match(await raw(A, (F, a) => F.sendMessage(a.cid, a.me, '', 'mz' + Date.now(), null, {}), { cid, me }), /rules|permission/i, 'never an empty message');
+  // (5.0) a voice message's shape and a sticker (its words say "[Sticker: …]" for older PatOS)
+  const WAVE = '01234567899876543210123456789987';
+  await A.ev(([id, v, w]) => PatOS.chat.send(id, '', null, { voice: v, dur: 1.5, wave: w }), [cid, VOICE, WAVE]);
+  await A.ev((id) => PatOS.chat.send(id, '[Sticker: Pizza]', null, { sticker: 'pizza' }), cid);
+  await until(B, () => (PatOS.chat.messages().slice(-1)[0] || {}).sticker === 'pizza');
+  const two = (await msgs(B)).slice(-2);
+  assert.equal(two[0].wave, WAVE, 'the shape arrives'); assert.equal(two[1].text, '[Sticker: Pizza]');
+  assert.equal(await B.ev((id) => PatOS.chat.find(id).last, cid), 'Sticker', 'the chat list says Sticker');
+  await A.ev(([id, m]) => PatOS.chat.unsend(id, m), [cid, two[0].id]);
+  await until(B, (mid) => { const m = PatOS.chat.messages().find((x) => x.id === mid); return m && m.unsent && !m.wave && !m.voice; }, two[0].id);
+  assert.match(await raw(A, (F, a) => F.sendMessage(a.cid, a.me, 'hi', 'mw' + Date.now(), null, { wave: '01234567890123456789' }), { cid, me }), /ok/, 'a shape without a voice message is dropped by the app');
+  assert.match(await raw(A, (F, a) => F.sendMessage(a.cid, a.me, '', 'mv' + Date.now(), null, { sticker: '<b>Bad</b>' }), { cid, me }), /rules|permission/i, 'nothing that isn’t a sticker name: then it is empty');
 
   // the app
   await A.ev((id) => PatOS.launch('messages', { chat: id }), cid); await A.page.waitForSelector('.m2-mw');
