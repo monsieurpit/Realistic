@@ -65,6 +65,28 @@ export function field(leoBrain: number[], pool: number[][], rng: Rng): Entrant[]
   return out;
 }
 
+/** (5.0) which of his drivers races: the hall of fame and the best of the field, each tested first on race conditions (a
+ *  qualifying run on softs with little fuel, and a full stint on the race tyre with fuel, cold tyres, from a standstill); the
+ *  fastest that gets through every lap, cleanly, races. His hall-of-fame number one used to race, picked on one lap alone:
+ *  at Spa that driver did one fast lap and then went into the wall at La Source, every time (no qualifying time: last on
+ *  the grid, then out). Returns the driver and what it lapped. */
+export function raceDriver(g: Geo, candidates: number[][], env: Env, raceLaps: number): { brain: number[]; lap: number | null; tested: number } {
+  const seen = new Set<string>(); const list = candidates.filter((b) => { const k = b.slice(0, 12).join(','); if (seen.has(k)) return false; seen.add(k); return true; });
+  let best: { brain: number[]; lap: number | null; score: number } | null = null;
+  for (const brain of list) {
+    const ent = { leo: true, brain } as unknown as Entrant; let score = 0; let lap: number | null = null;
+    for (const [tyre, fuel, temp, laps] of [[tyreFor(env.wet, 1), 4, 70, 3], [tyreFor(env.wet, raceLaps), Math.min(40, 0.6 * raceLaps * g.L / 1000 + 2), 70, Math.max(3, Math.min(9, Math.ceil(raceLaps * 0.6)))]] as Array<[Compound, number, number, number]>) {
+      const c = newCar(g, { tyre, fuel, temp }); let t = 0; const limit = laps * g.L / 10; // (the stint: as many laps as a stint really is, on tyres that wear)
+      while (c.alive) { t += DT; stepCar(g, c, control(g, [c], 0, ent, env, false), env, t, true, laps, limit); }
+      if (c.end !== 'finish') { score += 1e7 - c.prog; continue; } // (didn't get through: only better than one that got less far)
+      for (let k = 1; k < c.laps.length; k++) { score += c.laps[k] + (c.lapValid[k] ? 0 : 4000); if (c.lapValid[k] && (lap == null || c.laps[k] < lap)) lap = c.laps[k]; }
+      score += c.touches * 3000;
+    }
+    if (!best || score < best.score) best = { brain, lap, score };
+  }
+  return best ? { brain: best.brain, lap: best.lap, tested: list.length } : { brain: candidates[0], lap: null, tested: 0 };
+}
+
 /** the field around Léo. Each rival's pace (how much of the grip they dare use) is part fixed (a seasoned field: the
  *  programme's drivers are good, around 85% of the grip) and part matched to Léo's best lap here, plus their form on the
  *  day. So a rookie Léo starts in the pack, never handed the win, and as he learns he moves up it: he has to out-learn them. */
@@ -82,7 +104,7 @@ export function matchField(g: Geo, env: Env, entrants: Entrant[], leoLap: number
 export function control(g: Geo, cars: Car[], i: number, e: Entrant, env: Env, racing: boolean): Controls {
   const c = cars[i];
   const trouble = c.off || Math.abs(c.lat) > g.half - 0.6 || Math.abs(wrapA(c.h - g.head[c.idx])) > 0.45 || (racing && c.v < 12 && c.prog > 0);
-  if (e.leo) { if (!trouble) { const b = brainDrive(g, c, env, e.brain, racing ? cars : undefined); return { steer: b.steer, pedal: b.pedal }; } return drive(g, c, env, 0.8); }
+  if (e.leo) { const k = !trouble ? brainDrive(g, c, env, e.brain, racing ? cars : undefined) : drive(g, c, env, 0.8); return racing ? { steer: k.steer, pedal: reflex(g, cars, c, k.pedal) } : { steer: k.steer, pedal: k.pedal }; }
   const k = drive(g, c, env, e.pace ?? 0.78 + (e.skill - 0.96) * 2.5); let steer = k.steer; const pedal = k.pedal;
   if (!trouble) { const b = brainDrive(g, c, env, e.brain, racing ? cars : undefined); steer = steer * 0.85 + b.steer * 0.15; }
   if (!racing) return { steer, pedal };
@@ -90,6 +112,14 @@ export function control(g: Geo, cars: Car[], i: number, e: Entrant, env: Env, ra
 }
 
 export { contacts };
+/** (5.0) Léo's reflex in a race: about to run into the back of a car in his lane (it would take more than half his braking to
+ *  stop in time), he brakes. Only that: passing, defending and where to put the car stay his own driving. In races he kept
+ *  braking later than the cars ahead and wrecking himself on them. */
+export function reflex(g: Geo, cars: Car[], c: Car, pedal: number): number {
+  let need = 0;
+  for (const o of cars) { if (o === c || !o.alive || o.pit > 0) continue; const d = (((o.prog - c.prog) % g.L) + g.L) % g.L; const cl = c.v - o.v; if (d > 0 && d < 70 && cl > 0 && Math.abs(o.lat - c.lat) < 2.4) need = Math.max(need, cl * cl / (2 * Math.max(0.5, d - 5.5))); }
+  return need > 6 ? Math.min(pedal, -Math.min(1, need / 22)) : pedal;
+}
 
 /* ---------- qualifying: an out-lap, then two flying laps, alone; a lap over the limits is deleted ---------- */
 export function qualify(g: Geo, entrants: Entrant[], env: Env): Array<{ i: number; ms: number | null }> {

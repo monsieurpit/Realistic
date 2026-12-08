@@ -143,7 +143,9 @@ test('the slipstream is physics: Léo gets it too, right behind a car', async ()
 test('contact: a nudge bends a wing, a big hit ends the race, and one touch is one touch', async () => {
   const P = await load('physics'); const T = await load('track'); const K = await load('weekend'); const E = await load('learningEngine'); const g = T.geo('monza');
   const pair = (vb, vf) => { const f = P.newCar(g, { idx: 100, prog: 500 }), b = P.newCar(g, { idx: 100, prog: 499 }); b.x = f.x - Math.cos(f.h) * 0.5; b.y = f.y - Math.sin(f.h) * 0.5; b.v = vb; f.v = vf; return [b, f]; }; // (right behind it, along the track)
-  const [b1, f1] = pair(52, 48); const touched = {}; K.contacts([b1, f1], 10, new E.Rng(1), touched);
+  const [b0, f0] = pair(50, 48); K.contacts([b0, f0], 10, new E.Rng(1), {}); assert.equal(b0.damage + f0.damage, 0, '(5.0) wheels rubbing at 2 m/s costs nothing');
+  const side = P.newCar(g, { idx: 100, prog: 500, lat: 3.3 }), me = P.newCar(g, { idx: 100, prog: 500, lat: 0 }); side.v = me.v = 60; assert.equal(K.contacts([side, me], 10, new E.Rng(1), {}).length, 0, '(5.0) side by side, a metre and a half apart: no contact');
+  const [b1, f1] = pair(54, 48); const touched = {}; K.contacts([b1, f1], 10, new E.Rng(1), touched);
   assert.ok(b1.alive && f1.alive && b1.damage > 0 && b1.damage < 0.2, 'a nudge: ' + b1.damage.toFixed(3));
   const d = b1.damage; b1.x = f1.x - Math.cos(f1.h) * 0.5; b1.y = f1.y - Math.sin(f1.h) * 0.5; K.contacts([b1, f1], 10.5, new E.Rng(1), touched); assert.equal(b1.damage, d, 'still the same touch');
   const [b2, f2] = pair(80, 40); K.contacts([b2, f2], 10, new E.Rng(1), {});
@@ -174,7 +176,8 @@ test('traffic: he sees the car ahead, can hit it, and the other cars hit each ot
   for (let t = 0; t < 900; t++) { const ctl = pack.map((c, k) => (c.alive ? X.trafficDrive(g, pack, c, 0.7 + k * 0.04, DRY, 0.9) : null)); pack.forEach((c, k) => { if (ctl[k]) P.stepCar(g, c, ctl[k], DRY, t * P.DT, true, 99, 1e9); }); touches += X.contacts(pack, t * P.DT, new E.Rng(t), touched).length; }
   assert.ok(touches > 0, 'cars racing close together touch (' + touches + ')');
   const e = E.newEngine('monza', flat, new E.Rng(3), T.ids()); assert.deepEqual(E.trafficFor(e, g, DRY), { n: 0, pace: 0 }, 'no traffic before his first lap');
-  e.trafficFrom = 0; e.hall = [{ brain: flat, lap: 95000, gen: 0 }]; e.gen = 90; const tr = E.trafficFor(e, g, DRY); assert.equal(tr.n, 4, 'more traffic as he goes'); assert.ok(tr.pace > 0.45 && tr.pace < 0.95);
+  e.trafficFrom = 0; e.hall = [{ brain: flat, lap: 95000, gen: 0 }]; e.gen = 92; const tr = E.trafficFor(e, g, DRY); assert.equal(tr.n, 4, 'more traffic as he goes'); assert.ok(tr.pace > 0.45 && tr.pace < 0.95);
+  e.gen = 90; assert.equal(E.trafficFor(e, g, DRY).n, 0, '(5.0) two generations in three are in clean air, where his pace shows');
 });
 
 test('the gate: anyone else who needs the model pauses the race, for the right reason; his own thinking and LIFE\'s views never do', async () => {
@@ -292,4 +295,42 @@ test('his skill goes with him: a new circuit starts from it (never back to schoo
   assert.ok(E.fitness(g, c, { focus: 'pace', risk: 'steady', work: 4 }) < E.fitness(g, c, { focus: 'pace', risk: 'steady' }) - 300, 'working on turn 4: his mistakes there count more');
   const v = leo.view({ lang: 'en' }); assert.equal(v.learning.skill.track, 'monza', 'the app says where his driving comes from'); assert.ok(v.learning.lapLength > 4000);
   leo.flush(); fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('(5.0) plateaus: a lucky peak no longer freezes him, his fastest driving stays in the field, a long plateau starts again from his hall of fame; corner drills and race starts', async () => {
+  const T = await load('track'); const E = await load('learningEngine'); const P = await load('physics'); const B = await load('brain');
+  const g = T.geo('monza'); const rng = new E.Rng(9); const s = { focus: 'pace', risk: 'steady' };
+  const brain = E.school(['monza'], rng).brain; const e = E.newEngine('monza', brain, rng, T.ids());
+  const run = (n) => { const cars = []; for (let i = 0; i < E.POP; i++) { const c = P.newCar(g, {}); c.alive = false; c.end = 'time'; c.prog = n; c.endT = 100; cars.push(c); } return cars; };
+  // a lucky generation long ago: the record it set is far out of reach, but "better" is measured against the last 30 generations
+  e.best = 1e9; e.stuck = 0; e.recent = [];
+  const r1 = E.evolve(e, run(1000), g, s, rng, DRY); assert.ok(r1.improved, 'the first generation after it counts');
+  for (let k = 0; k < 31; k++) E.evolve(e, run(1000), g, s, rng, DRY);
+  const r2 = E.evolve(e, run(1300), g, s, rng, DRY); assert.ok(r2.improved, 'better than the last 30 generations is better, whatever the old peak');
+  // his fastest driving is always in the field
+  const champ = B.WEIGHTS && e.pop[0].map((v) => v + 0.123); e.hall = [{ brain: champ, lap: 90000, gen: 1 }];
+  E.evolve(e, run(1000), g, s, rng, DRY); assert.ok(e.pop.some((b) => b.every((v, i) => v === champ[i])), 'the hall of fame champion is in the next field');
+  assert.ok(e.origin.includes('hall'));
+  // a long plateau: a fresh start from the hall of fame, changes big again (not a field flooded with wild newcomers)
+  e.stuck = 59; e.recent = [1e9]; e.sigma = 0.03; const r3 = E.evolve(e, run(1000), g, s, rng, DRY);
+  assert.ok(r3.restarted); assert.equal(e.sigma, 0.15); assert.equal(e.stuck, 0); assert.equal(e.restarts, 1); assert.equal(e.pop.length, E.POP);
+  assert.ok(e.origin.every((o) => o === 'hall' || o === 'mutation' || o === 'blend' || o === 'self' || o === 'study' || o === 'sim' || o === 'skill' || o === 'school'), e.origin.join(','));
+  assert.ok(e.origin.filter((o) => o === 'newcomer').length === 0);
+  // the corner drill: the field drives one corner; better drivers score higher
+  const d = E.drill(g, [brain, new Array(B.WEIGHTS).fill(0)], 1, DRY); assert.equal(d.runs, 4); assert.ok(d.score[0] > d.score[1], 'a driver beats a car that does nothing (' + d.score.map(Math.round) + ')');
+  const cars = run(1000); cars[0].end = 'crash'; cars[0].endAt = g.corners[2].from; cars[1].end = 'crash'; cars[1].endAt = g.corners[2].from;
+  assert.deepEqual(E.drillSpot(e, cars, g, s), { corner: 3, why: 'crashes' }, 'the corner where this generation crashed');
+  assert.deepEqual(E.drillSpot(e, cars, g, { ...s, work: 5 }), { corner: 5, why: 'call' }, 'his own call comes first');
+  // race starts (a new skill): third of five from a standstill; and a start lesson with the coach changes his driving
+  const st = E.startPractice(g, [brain, brain], DRY, 0.7, new E.Rng(4)); assert.equal(st.runs, 2); assert.equal(st.score.length, 2); assert.ok(st.score.every(Number.isFinite));
+  const sl = E.startLesson(g, brain, DRY, 0.7, new E.Rng(5), 2); assert.ok(sl.samples > 100); assert.ok(sl.brain.some((v, i) => v !== brain[i]));
+});
+
+test('(5.0) races: the driver who races is the one that gets through race conditions; his reflex brakes for a car he would hit', async () => {
+  const T = await load('track'); const E = await load('learningEngine'); const K = await load('weekend'); const P = await load('physics'); const B = await load('brain');
+  const g = T.geo('monza'); const good = E.school(['monza'], new E.Rng(4)).brain; const still = new Array(B.WEIGHTS).fill(0);
+  const pick = K.raceDriver(g, [still, good], DRY, 6); assert.ok(pick.brain === good, 'the one that gets furthest'); assert.equal(pick.tested, 2);
+  const me = P.newCar(g, { idx: 100, prog: 500 }); me.v = 70; const ahead = P.newCar(g, { idx: 104, prog: 520 }); ahead.v = 40;
+  assert.ok(K.reflex(g, [me, ahead], me, 1) < -0.5, 'closing at 30 m/s, 20 m behind: he brakes');
+  ahead.lat = 5; assert.equal(K.reflex(g, [me, ahead], me, 1), 1, 'not in his lane: his own call');
 });

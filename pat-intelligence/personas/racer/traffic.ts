@@ -45,6 +45,9 @@ export function racecraft(g: Geo, cars: Car[], c: Car, aggression: number, base:
     const slow = a.v < 12; // (a car crawling or stopped: go around it, never wait behind it)
     if (room > 3.2 || slow) { const target = a.lat + side * (slow ? 4 : 3.4); const cap = slow ? 0.5 : 0.25; steer += Math.max(-cap, Math.min(cap, (target - c.lat) * (slow ? 0.1 : 0.05))); }
     if (!slow && Math.abs(dl) < 2.4 && gap < 9 + Math.max(0, closing) * 0.6 * (1.3 - aggression)) pedal = Math.min(pedal, gap < 6 ? -0.4 : 0.15);
+    // (5.0) right behind, still in its lane (pulling out or not): keep a car's length or so (a quarter of a second) and match its
+    // speed. Tailgating at 3 m, the follower ran into the back of whoever braked a touch earlier than its own line.
+    if (!slow && Math.abs(dl) < 2.2 && gap < Math.max(7, c.v * 0.25)) pedal = Math.min(pedal, closing > 0 ? -Math.min(1, 0.3 + closing * 0.12) : 0.1);
     else if (slow && Math.abs(dl) < 2.4 && gap < 25) pedal = Math.min(pedal, 0.3);
   }
   return { steer, pedal };
@@ -55,17 +58,22 @@ export function contacts(cars: Car[], t: number, rng: Dice, touched: Record<stri
   const out: Array<{ a: number; b: number; hard: boolean }> = [];
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
     const A = cars[i], B = cars[j]; if (!A.alive || !B.alive || A.pit > 0 || B.pit > 0) continue;
-    const dx = A.x - B.x, dy = A.y - B.y; const d2 = dx * dx + dy * dy; if (d2 > 3.6 * 3.6) continue;
+    const dx = A.x - B.x, dy = A.y - B.y; const d2 = dx * dx + dy * dy; if (d2 > 30) continue;
+    // (5.0) the cars' real shape: about 5 m long and 2 m wide (an ellipse along A's heading). It was a 3.6 m circle, so two
+    // cars side by side with a metre and a half of air between them "touched", over and over, on every overtake: a few
+    // percent of damage each time, until the car had to pit or retire.
+    const ca = Math.cos(A.h), sa = Math.sin(A.h); const along = dx * ca + dy * sa, across = -dx * sa + dy * ca;
+    const q = (along / 5) ** 2 + (across / 2.05) ** 2; if (q >= 1) continue;
     const behind = A.prog < B.prog ? A : B, front = behind === A ? B : A;
     const d = Math.sqrt(d2) || 0.1;
     // how hard: how fast the two cars move toward each other (their velocities along the line between them). A car brushing
     // past one it's overtaking touches it gently, even 30 m/s faster; one running into the back of another hits at the difference.
     const rvx = Math.cos(A.h) * A.v - Math.cos(B.h) * B.v, rvy = Math.sin(A.h) * A.v - Math.sin(B.h) * B.v;
-    const hit = Math.max(0, -(rvx * dx + rvy * dy) / d); const push = (3.6 - d) / 2 + 0.2;
+    const hit = Math.max(0, -(rvx * dx + rvy * dy) / d); const push = (1 - Math.sqrt(q)) * d / 2 + 0.15;
     A.x += dx / d * push; A.y += dy / d * push; B.x -= dx / d * push; B.y -= dy / d * push;
     const key = i + '-' + j; if (touched[key] != null && t - touched[key] < 1.5) continue; touched[key] = t; // (still in the same touch)
     const hard = hit > 20 || (hit > 13 && rng.next() < 0.35);
-    behind.damage = Math.min(1, behind.damage + (hard ? 1 : Math.max(0, hit - 2) / 60)); front.damage = Math.min(1, front.damage + (hard ? 0.5 + rng.next() * 0.5 : Math.max(0, hit - 2) / 90)); // (a nudge in the pack is a nudge)
+    behind.damage = Math.min(1, behind.damage + (hard ? 1 : Math.max(0, hit - 4) / 60)); front.damage = Math.min(1, front.damage + (hard ? 0.5 + rng.next() * 0.5 : Math.max(0, hit - 4) / 90)); // (5.0: wheels rubbing, under 4 m/s, costs nothing; it used to chip a few percent off each time until the car was wrecked) // (a nudge in the pack is a nudge)
     behind.v = Math.min(behind.v, Math.max(front.v * 0.97, behind.v - hit * 1.2)); front.v *= 0.99;
     for (const x of [behind, front]) if (x.damage >= 1) { x.alive = false; x.end = 'crash'; x.endT = t; x.endV = x.v; x.endAt = x.idx; }
     out.push({ a: cars.indexOf(behind), b: cars.indexOf(front), hard });

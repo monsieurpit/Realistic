@@ -29,7 +29,7 @@ import { DT, tyreFor, type Compound } from './physics.ts';
 import { WEIGHTS } from './brain.ts';
 import { type EngineState, type Strategy, POP, PRACTICE_LAPS, MINI, Rng, newEngine, evolve, trafficFor, bringIn, addLesson, raceLesson } from './learningEngine.ts';
 import { type Weather, newWeather, envOf, describe } from './weather.ts';
-import { type Result, type Report, LEO, RIVALS, POINTS, field, matchField, startRace, results, report, raceTape } from './weekend.ts';
+import { type Result, type Report, LEO, RIVALS, POINTS, field, matchField, startRace, results, report, raceTape, raceDriver } from './weekend.ts';
 import { lessonsFor, circuitNotes, type Situation } from './corpus.ts';
 import * as S from './sim.ts';
 
@@ -94,7 +94,7 @@ Tu parles à ton ingénieur de course à la radio : court, honnête, précis (vi
 
 export class RacerPersona {
   rt: Runtime; dir: string; s: State; recs = new Map<string, TrackRec>(); run: S.RunState | null = null; rng: Rng;
-  phase: Phase = 'stopped'; pausedFor: PauseReason = null; watchedUntil = 0; private acc = 0; private savedAt = 0; private saveT: NodeJS.Timeout | null = null;
+  phase: Phase = 'stopped'; pausedFor: PauseReason = null; watchedUntil = 0; private drillSaid = -99; private acc = 0; private savedAt = 0; private saveT: NodeJS.Timeout | null = null;
   /** frames waiting to be sent to the watchers: one every 0.1 s of race time, every car */
   frames: number[][] = []; private frameAcc = 0; private framesFrom = 0; changed = true;
   constructor(rt: Runtime, dir?: string) {
@@ -242,6 +242,8 @@ export class RacerPersona {
     const sit = (reason: string): Situation => ({ reason, wet, track: run.track, crashCorner: trouble.corner, offs: leo.offs, worn: leo.wear > 0.6, stuck: e.stuck > 30 });
     if (firstLap) { this.event((fr ? 'Premier tour complet à ' : 'First full lap at ') + g.def.name + ' : ' + fmtLap(genBest)); this.wantThink('first-lap', 'You just completed your very first full clean lap of ' + g.def.name + ' in ' + fmtLap(genBest) + ' (generation ' + gen + ').', sit('first-lap')); }
     else if (genBest != null && prevBest != null && prevBest - genBest >= 500) { this.event((fr ? 'Meilleur tour : ' : 'Best lap: ') + fmtLap(genBest) + ' (−' + ((prevBest - genBest) / 1000).toFixed(2) + ' s)'); this.wantThink('best', 'New personal best at ' + g.def.name + ': ' + fmtLap(genBest) + ', ' + ((prevBest - genBest) / 1000).toFixed(2) + ' s faster than your previous best ' + fmtLap(prevBest) + '. Top speed ' + Math.round(top * 3.6) + ' km/h.' + (res.from ? ' It came from ' + (ORIGIN_EN[res.from] || res.from) + '.' : '') + this.idealText(e), sit('best')); }
+    else if (res.restarted) { this.event(fr ? 'Nouveau départ : il repart de ses meilleures versions (temple de la renommée)' : 'Fresh start: he picks up again from his best versions (hall of fame)'); }
+    else if (e.drill && e.drill.since === gen && e.drill.why !== 'call' && gen - (this.drillSaid || -99) >= 15) { this.drillSaid = gen; this.event(fr ? 'Exercice au virage ' + e.drill.corner + (e.drill.why === 'crashes' ? ' (là où il se plante le plus)' : ' (là où il perd le plus de temps)') : 'Drill at turn ' + e.drill.corner + (e.drill.why === 'crashes' ? ' (where he crashes most)' : ' (where he loses the most time)')); }
     else if (res.studied) { this.event(fr ? 'Séance d\'étude avec le coach (caméra embarquée)' : 'Study session with the coach (onboard footage)'); this.wantThink('study', 'You were stuck, so you sat down with the coach and studied your own onboard footage: at every moment he told you what he would have done. ' + trouble.text, sit('stuck')); }
     else if (e.stuck === 40) this.wantThink('stuck', 'For 40 generations you have not improved at ' + g.def.name + '. ' + trouble.text + (r.bestLap != null ? ' Your best lap is ' + fmtLap(r.bestLap) + '.' : ''), sit('stuck'));
     else if (gen > 0 && gen % 25 === 0) this.wantThink('debrief', 'Debrief after generation ' + gen + ' at ' + g.def.name + ': best lap ' + fmtLap(r.bestLap) + '; this generation ' + finished + ' cars finished their ' + PRACTICE_LAPS + ' laps, ' + crashed + ' crashed, ' + out + ' stopped or went too slow. Top speed ' + Math.round(top * 3.6) + ' km/h. Weather: ' + describe(this.s.weather, 'en') + '. ' + trouble.text + this.idealText(e) + this.creditText(e), sit('debrief'));
@@ -272,9 +274,9 @@ export class RacerPersona {
   /* ---------- race weekends ---------- */
   private startWeekend(): void {
     const id = this.s.track; const g = geo(id); const r = this.rec(id); const e = r.engine; const env = envOf(this.s.weather);
-    const leoBrain = e.hall.length ? e.hall[0].brain : e.pop[0];
-    const pool = [...e.hall.map((h) => h.brain), ...e.pop.slice(0, 8)];
-    const entrants = field(leoBrain, pool, this.rng); const laps = g.meta.raceLaps; matchField(g, env, entrants, e.hall.length ? e.hall[0].lap : r.bestLap, this.rng);
+    const pool = [...e.hall.map((h) => h.brain), ...e.pop.slice(0, 8)]; const laps = g.meta.raceLaps;
+    const pick = raceDriver(g, pool.length ? pool : [e.pop[0]], env, laps); // (5.0: the driver that gets through race conditions, fastest)
+    const entrants = field(pick.brain, pool, this.rng); matchField(g, env, entrants, pick.lap ?? (e.hall.length ? e.hall[0].lap : r.bestLap), this.rng);
     const start: Compound = tyreFor(env.wet, laps); const stops = this.s.stops != null ? this.s.stops : env.wet > 0.22 ? 0 : laps >= 10 ? 1 : 0;
     const st = startRace(g, entrants, env, laps, { start: stops === 0 && env.wet <= 0.22 ? (laps > 9 ? 'hard' : 'medium') : start, stops }, this.s.champ.round + 1);
     this.run = { mode: 'race', track: id, gen: e.gen, t: 0, cars: st.cars, race: st.race }; this.s.pending = null; this.s.stops = null;
@@ -390,7 +392,7 @@ export class RacerPersona {
       weather: { rain: Math.round(w.rain * 100), wet: Math.round(w.wet * 100), track: Math.round(w.track), air: Math.round(w.air), text: describe(w, lang) },
       gen: e.gen, bestLap: r.bestLap, bestLapGen: r.bestLapGen, firstLapGen: r.firstLapGen, stuck: e.stuck, mastered: r.mastered,
       traffic: this.run && this.run.traffic ? this.run.traffic[0].length : 0, learning: { work: this.s.strategy.work || null, skill: this.s.skill ? { track: this.s.skill.track, name: geo(this.s.skill.track).def.name, lap: this.s.skill.lap, gen: this.s.skill.gen } : null, lapLength: Math.round(geo(id).L), sigma: Math.round(e.sigma * 1000) / 1000, studies: e.studies, school: e.school, hall: e.hall.slice(0, 5).map((h) => ({ lap: h.lap, gen: h.gen })), bestSectors: e.notebook.bestSectors, notebook: corners, trouble: trouble.n || null,
-        ideal: e.ideal ?? null, where: e.where || [], credit: e.credit || {}, lastWin: e.lastWin || null, self: e.self || 0, simulator: e.simulator || 0, origins: countOrigins(e.origin) },
+        ideal: e.ideal ?? null, where: e.where || [], drill: e.drill || null, starts: e.starts || null, restarts: e.restarts || 0, credit: e.credit || {}, lastWin: e.lastWin || null, self: e.self || 0, simulator: e.simulator || 0, origins: countOrigins(e.origin) },
       lastRace: this.s.lastRace || null,
       lessons: lessonsFor(this.s.think ? this.s.think.situation : { reason: run && run.mode === 'race' ? 'prerace' : 'debrief', wet: w.wet, track: id, crashCorner: trouble.corner, worn: !!leo && leo.wear > 0.6 }, lang, 3),
       history: r.history.slice(-300), weekends: r.weekends.slice(-6).reverse(), last: this.s.last, career: this.s.career, tracks,
@@ -430,7 +432,7 @@ export function gate(jobs: Job[], lifeBusy: boolean): Gate {
 }
 
 /** (beta 76) where a member of the field came from, in words for his mind */
-const ORIGIN_EN: Record<string, string> = { school: 'driving school', sim: 'the simulator', skill: 'the driving you brought from other circuits', mutation: 'a small change to your best driving', cross: 'mixing two of your best versions', blend: 'the blend of your ten best versions', self: 'learning from your own best moments', study: 'a study session with the coach', race: 'what your last race taught you', newcomer: 'a wild new idea' };
+const ORIGIN_EN: Record<string, string> = { school: 'driving school', sim: 'the simulator', skill: 'the driving you brought from other circuits', hall: 'your fastest driving ever, kept in the field', mutation: 'a small change to your best driving', cross: 'mixing two of your best versions', blend: 'the blend of your ten best versions', self: 'learning from your own best moments', study: 'a study session with the coach', race: 'what your last race taught you', newcomer: 'a wild new idea' };
 function countOrigins(o: string[] | undefined): Record<string, number> { const out: Record<string, number> = {}; for (const k of o || []) out[k] = (out[k] || 0) + 1; return out; }
 /** the race debrief in words, for his mind after the race */
 function debriefText(r: Report): string {

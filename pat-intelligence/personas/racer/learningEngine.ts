@@ -31,12 +31,27 @@
       gives. Afterwards he studies it (the coach says what he would have done in each of those moments, and his own best
       race passes are put together like in practice); that "race lesson" joins the field of the next circuit he drives,
       where practice decides whether it's any good.
+   10. (5.0) Corner drills. The same mistakes kept coming back (Monaco: turn 1 and the Rascasse, thousands of times) because a
+      mistake late in the lap is a small part of a long run. Now, every generation, the whole field also drives the one
+      corner where it goes wrong most (this generation's crashes and wall touches; or, when he's clean, where his best lap
+      loses the most time; or the corner he chose to work on), from 220 m before it at the speed the coach would carry,
+      twice (from each side of the track). Getting through it fast and clean counts in what is kept.
+   11. (5.0) Race starts, a new skill. Once he can get round, every generation the field also practises a standing start:
+      third on a grid of five, from a standstill, to 700 m in, among the programme's drivers. Places gained count, contact
+      and crashes cost: what he needs on Sunday, when twelve cars arrive at the first corner together. Every ten
+      generations, a start lesson: his own starts, with the coach saying what he'd have done (racecraft included).
+   (5.0) Plateaus. "Better" used to mean better than the luckiest generation ever; one lucky run (an easy traffic draw)
+   and nothing was ever better again, the changes shrank to nothing and, stuck "forever", the field was flooded with wild
+   newcomers and study copies of the coach until it forgot how to drive (Monaco: 4,300 generations, the field 5 s slower
+   than his own best). Now better means better than the last 30 generations, his fastest driving ever is always in the
+   field, a long plateau is a fresh start from his hall of fame (not chaos), and study sessions come less often while they
+   don't help.
    And every member of the field remembers where it came from (driving school, simulator, mutation, crossover, the
    blend, his best moments, a study session, a race lesson, a newcomer), so when he improves he knows what got him there.
    And he keeps a notebook: where he crashes, where he goes off, his best sectors, so he (and his mind, index.ts) knows
    where the time is. Everything here can be saved and picked up again exactly (EngineState is plain JSON). */
 import { type Geo, geo } from './track.ts';
-import { type Car, type Env, DT, newCar, stepCar, bestValid } from './physics.ts';
+import { type Car, type Env, DT, newCar, stepCar, bestValid, tyreFor } from './physics.ts';
 import { WEIGHTS, INPUTS, senses, think, train, type Example } from './brain.ts';
 import { drive } from './coach.ts';
 import { trafficCars, trafficDrive, racecraft, contacts, paceFor, slipstream } from './traffic.ts';
@@ -59,8 +74,15 @@ export interface EngineState {
   /** (beta 76) his best pass through each mini-sector ever (ms), the ideal lap they add up to, where his best lap loses
    *  the most against them, and how many moments of his own he has learned from */
   minis?: Array<number | null>; ideal?: number | null; where?: Array<{ seg: number; corner: number; ms: number }>; self?: number;
+  /** (5.0) the best of each of the last 30 generations (what "better" is measured against: a lucky old peak no longer
+   *  freezes him), fresh starts from his hall of fame, study sessions that taught nothing since the last one that did */
+  recent?: number[]; restarts?: number; studyMiss?: number;
+  /** (5.0) the corner drill (10) and the race starts (11) of the last generation */
+  drill?: Drill | null; starts?: Starts | null;
 }
-export const ORIGINS = ['school', 'sim', 'skill', 'mutation', 'cross', 'blend', 'self', 'study', 'race', 'newcomer'] as const;
+export interface Drill { corner: number; why: 'crashes' | 'time' | 'call'; since: number; runs: number; clean: number; best: number | null }
+export interface Starts { runs: number; clean: number; gained: number; best: number; since: number; lesson?: number; lessons?: number }
+export const ORIGINS = ['school', 'sim', 'skill', 'hall', 'start', 'mutation', 'cross', 'blend', 'self', 'study', 'race', 'newcomer'] as const;
 export const POP = 40, ELITE = 4, PRACTICE_LAPS = 2;
 
 /* ---------- random numbers that can be saved (mulberry32) ---------- */
@@ -153,12 +175,21 @@ export function addLesson(e: EngineState, brain: number[], rng: Rng): void {
 const originsOf = (e: EngineState): string[] => { if (!Array.isArray(e.origin) || e.origin.length !== e.pop.length) e.origin = e.pop.map(() => 'mutation'); return e.origin; };
 
 /** after a generation: what it learned, then the next generation's field. Returns what happened (for his radio). */
-export function evolve(e: EngineState, cars: Car[], g: Geo, s: Strategy, rng: Rng, env: Env, tapes?: Tape[] | null): { improved: boolean; bestLap: number | null; studied: boolean; from: string | null; self: boolean } {
-  const fit = cars.map((c) => fitness(g, c, s)); const mx = Math.max(...fit); const improved = mx > e.best + 1;
+export function evolve(e: EngineState, cars: Car[], g: Geo, s: Strategy, rng: Rng, env: Env, tapes?: Tape[] | null): { improved: boolean; bestLap: number | null; studied: boolean; from: string | null; self: boolean; restarted: boolean } {
+  const fit = cars.map((c) => fitness(g, c, s));
+  // (5.0) the exercises: the corner drill and the race starts count in what is kept
+  const ex = exercises(e, cars, g, s, rng, env); for (let i = 0; i < fit.length; i++) fit[i] += ex[i];
+  const mx = Math.max(...fit);
+  let finLap: number | null = null; for (const c of cars) { const l = c.end === 'finish' ? bestValid(c) : null; if (l != null && (finLap == null || l < finLap)) finLap = l; }
+  const lapRecord = finLap != null && (!e.hall.length || finLap < e.hall[0].lap);
+  const recent = Array.isArray(e.recent) ? e.recent : (e.recent = []); const busy = trafficFor(e, g, env).n > 0;
+  const improved = lapRecord || (!busy && mx > (recent.length ? Math.max(...recent) : -1e9) + 1); // (better than the last 30 clean-air generations)
+  if (!busy) { recent.push(mx); if (recent.length > 30) recent.shift(); }
   const origin = originsOf(e); const top = fit.indexOf(mx); const from = origin[top] || null;
-  if (improved && from) { e.credit = e.credit || {}; e.credit[from] = (e.credit[from] || 0) + 1; e.lastWin = from; }
-  if (improved) { e.best = mx; e.stuck = 0; } else e.stuck++;
-  e.wins.push(improved ? 1 : 0); if (e.wins.length > 10) e.wins.shift();
+  if (lapRecord && from) { e.credit = e.credit || {}; e.credit[from] = (e.credit[from] || 0) + 1; e.lastWin = from; if (from === 'study') e.studyMiss = 0; }
+  if (mx > e.best) e.best = mx;
+  if (improved) e.stuck = 0; else if (!busy) e.stuck++; // (a generation in traffic says nothing about his pace)
+  if (improved || !busy) { e.wins.push(improved ? 1 : 0); if (e.wins.length > 10) e.wins.shift(); }
   // the notebook
   for (const c of cars) {
     const corner = g.cornerAt[c.endAt]; if ((c.end === 'crash' || c.end === 'damage') && corner) { const k = String(corner); const n = e.notebook.corners[k] || (e.notebook.corners[k] = { crashes: 0, offs: 0, touches: 0 }); n.crashes++; }
@@ -167,15 +198,28 @@ export function evolve(e: EngineState, cars: Car[], g: Geo, s: Strategy, rng: Rn
   }
   let bestLap: number | null = null; let bestCar = -1; cars.forEach((c, i) => { const l = bestValid(c); if (l != null && (bestLap == null || l < bestLap)) { bestLap = l; bestCar = i; } });
   if (bestLap != null && e.trafficFrom == null) e.trafficFrom = e.gen + 1; // (he got round: traffic from the next generation)
-  if (bestLap != null && (!e.hall.length || bestLap < e.hall[0].lap)) { e.hall.unshift({ brain: e.pop[bestCar].slice(), lap: bestLap, gen: e.gen }); if (e.hall.length > 12) e.hall.length = 12; }
+  // the hall of fame: (5.0) only a driver who got through the whole run (one fast lap and then the wall is not a driver to keep)
+  let hallLap: number | null = null, hallCar = -1; cars.forEach((c, i) => { const l = c.end === 'finish' ? bestValid(c) : null; if (l != null && (hallLap == null || l < hallLap)) { hallLap = l; hallCar = i; } });
+  if (hallLap != null && (!e.hall.length || hallLap < e.hall[0].lap)) { e.hall.unshift({ brain: e.pop[hallCar].slice(), lap: hallLap, gen: e.gen }); if (e.hall.length > 12) e.hall.length = 12; }
   // how big the changes are: the one-in-five rule, then his risk, then how long he's been stuck
   const rate = e.wins.reduce((a, b) => a + b, 0) / Math.max(1, e.wins.length);
   e.sigma = Math.max(0.03, Math.min(0.6, e.sigma * (rate > 0.2 ? 1.15 : 0.93)));
-  const sigma = e.sigma * (s.risk === 'bold' ? 1.8 : s.risk === 'careful' ? 0.55 : 1) * (e.stuck > 40 ? 2 : 1);
+  const sigma = e.sigma * (s.risk === 'bold' ? 1.8 : s.risk === 'careful' ? 0.55 : 1);
   const p = s.risk === 'bold' ? 0.1 : s.risk === 'careful' ? 0.04 : 0.06;
   const order = fit.map((f, i) => [f, i] as [number, number]).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
   const pick = (): number[] => { let b = order[Math.floor(rng.next() * order.length / 2)]; for (let k = 0; k < 2; k++) { const o = order[Math.floor(rng.next() * order.length / 2)]; if (fit[o] > fit[b]) b = o; } return e.pop[b]; };
   const next: number[][] = order.slice(0, ELITE).map((i) => e.pop[i].slice()); const tags: string[] = order.slice(0, ELITE).map((i) => origin[i] || 'mutation');
+  // (5.0) his fastest driving ever is always in the field (so the field can't drift away from it)
+  if (e.hall.length && !next.some((b) => same(b, e.hall[0].brain))) { next.push(e.hall[0].brain.slice()); tags.push('hall'); }
+  // (5.0) a long plateau: a fresh start from his hall of fame (his best versions, and variations of them), changes big again
+  if (e.stuck >= 60 && e.hall.length) {
+    e.restarts = (e.restarts || 0) + 1; const wide = e.restarts % 2 ? 0.05 : 0.12;
+    const hall = e.hall.slice(0, 6).map((x) => x.brain);
+    for (const b of hall) if (next.length < 12 && !next.some((x) => same(x, b))) { next.push(b.slice()); tags.push('hall'); }
+    while (next.length < POP) { const b = rng.next() < 0.7 ? hall[Math.floor(rng.next() * hall.length)] : next[Math.floor(rng.next() * Math.min(next.length, ELITE))]; next.push(b.map((v) => r5(v + (rng.next() < 0.25 ? rng.gauss() * wide : 0)))); tags.push('hall'); }
+    e.sigma = 0.15; e.stuck = 0; e.recent = []; e.wins = []; e.pop = next; e.origin = tags; e.gen++;
+    return { improved, bestLap, studied: false, from: improved ? from : null, self: false, restarted: true };
+  }
   // his own best moments: the fastest clean pass through each mini-sector, whoever drove it, and his best driving learns them
   let selfed = false;
   if (tapes && tapes.length === cars.length) {
@@ -190,20 +234,25 @@ export function evolve(e: EngineState, cars: Car[], g: Geo, s: Strategy, rng: Rn
     const blend = ctr.map((v) => r5(v / ws)); next.push(blend, blend.map((v) => r5(v + rng.gauss() * e.sigma * 0.3))); tags.push('blend', 'blend'); }
   // a study session when stuck a long while
   let studied = false;
-  if (e.gen > 0 && e.stuck >= 8 && e.gen - e.lastStudyGen >= 12) { // (a few generations without progress: he sits down with the coach)
-    const st = study(g, e.pop[order[0]], rng, env, trafficFor(e, g, env).n); e.studies++; e.lastStudyGen = e.gen; studied = true;
+  if (e.gen > 0 && e.stuck >= 8 && e.gen - e.lastStudyGen >= 12 * (1 + Math.min(10, e.studyMiss || 0))) { // (a few generations without progress: he sits down with the coach; less often while it doesn't help)
+    const st = study(g, e.pop[order[0]], rng, env, trafficFor(e, g, env).n); e.studies++; e.lastStudyGen = e.gen; studied = true; e.studyMiss = (e.studyMiss || 0) + 1;
     next.push(st, st.map((v) => r5(v + rng.gauss() * 0.04))); tags.push('study', 'study');
   }
-  const fresh = e.stuck > 30 ? Math.round(POP * 0.15) : 0;
+  // (5.0) a start lesson every ten generations, once he practises starts
+  if (e.starts && e.gen - (e.starts.lesson || -99) >= 10) {
+    const sl = startLesson(g, e.pop[order[0]], env, Math.max(0.5, (e.tpace || 0.75) * 1.03), rng); e.starts.lesson = e.gen; e.starts.lessons = (e.starts.lessons || 0) + 1;
+    next.push(sl.brain, sl.brain.map((v) => r5(v + rng.gauss() * 0.03))); tags.push('start', 'start');
+  }
+  const fresh = 2; // (always a couple of new ideas: variations of his hall of fame, or, before he has one, random)
   while (next.length < POP - fresh) {
     let child = pick().slice(); let tag = 'mutation';
     if (rng.next() < 0.3) { const b = pick(); child = child.map((v, i) => (rng.next() < 0.5 ? v : b[i])); tag = 'cross'; }
     for (let i = 0; i < child.length; i++) { if (rng.next() < p) child[i] += rng.gauss() * sigma; if (rng.next() < 0.01) child[i] = rng.gauss() * 0.6; }
     next.push(child.map(r5)); tags.push(tag);
   }
-  while (next.length < POP) { const h = e.hall.length && rng.next() < 0.5 ? e.hall[Math.floor(rng.next() * e.hall.length)].brain : e.pop[order[0]]; next.push(rng.next() < 0.7 ? h.map((v) => r5(v + rng.gauss() * 0.5)) : randomBrain(rng)); tags.push('newcomer'); }
+  while (next.length < POP) { if (!e.hall.length) next.push(randomBrain(rng)); else { const h = e.hall[Math.floor(rng.next() * e.hall.length)].brain; next.push(h.map((v) => r5(v + rng.gauss() * 0.2))); } tags.push('newcomer'); }
   e.pop = next; e.origin = tags; e.gen++;
-  return { improved, bestLap, studied, from: improved ? from : null, self: selfed };
+  return { improved, bestLap, studied, from: improved ? from : null, self: selfed, restarted: false };
 }
 
 /* ---------- 3. a study session: his own onboard, with the coach saying what he'd have done ---------- */
@@ -220,9 +269,11 @@ const act = new Float64Array(2);
 export function brainDrive(g: Geo, c: Car, env: Env, w: ArrayLike<number>, others?: Car[]): { steer: number; pedal: number } { senses(g, c, env, sense, others); think(w, sense, act); return { steer: act[0], pedal: act[1] }; }
 
 /** how much traffic his practice has now: none before he can get round, then two cars, one more every 40 generations (five
- *  at most), at a pace a little slower than his best lap (so he catches them and has to pass) */
+ *  at most), at a pace a little slower than his best lap (so he catches them and has to pass). (5.0) One generation in
+ *  three: with traffic every time, his lap times were the traffic's (at Monaco, five cars he can hardly pass: no lap could
+ *  ever be faster, whatever he learned), so clean-air generations are where his pace shows */
 export function trafficFor(e: EngineState, g: Geo, env: Env): { n: number; pace: number } {
-  if (e.trafficFrom == null || e.gen < e.trafficFrom || !e.hall.length) return { n: 0, pace: 0 };
+  if (e.trafficFrom == null || e.gen < e.trafficFrom || !e.hall.length || (e.gen - e.trafficFrom) % 3 !== 2) return { n: 0, pace: 0 }; // (5.0: one generation in three; the others are in clean air)
   if (e.tpace == null || e.gen - (e.tpaceGen || 0) >= 25) { e.tpace = Math.max(0.5, paceFor(g, env, e.hall[0].lap * 1.05)); e.tpaceGen = e.gen; }
   return { n: Math.min(5, 2 + Math.floor((e.gen - e.trafficFrom) / 40)), pace: e.tpace };
 }
@@ -294,3 +345,100 @@ export function raceLesson(brain: number[], tape: Tape, rng: Rng): { brain: numb
   const w = brain.slice(); if (data.length) train(w, data, { epochs: 4, rate: 0.006, rng: () => rng.next() });
   return { brain: w.map(r5), samples: data.length, own };
 }
+
+const same = (a: number[], b: number[]): boolean => a.length === b.length && a.every((v, i) => v === b[i]);
+
+/* ---------- 10. corner drills and 11. race starts ---------- */
+/** the coach's speed at every point of the lap (his second, flying lap), per circuit and how wet: where a drill starts */
+const PROFILE = new Map<string, Float32Array>();
+export function coachSpeeds(g: Geo, env: Env): Float32Array {
+  const key = g.def.id + ':' + Math.round(env.wet * 5); const have = PROFILE.get(key); if (have) return have;
+  const v = new Float32Array(g.n); const c = newCar(g, { temp: 85 }); let t = 0; const limit = 3 * g.L / 8;
+  while (c.alive && t < limit) { t += DT; stepCar(g, c, drive(g, c, env, 0.85), env, t, true, 3, limit); if (c.lap >= 1) v[c.idx] = Math.max(v[c.idx], c.v); }
+  for (let i = 0; i < g.n; i++) if (!v[i]) v[i] = v[(i - 1 + g.n) % g.n] || 30; // (anything it didn't pass exactly)
+  PROFILE.set(key, v); return v;
+}
+/** which corner to drill: where this generation crashed and touched the walls most; when it was clean, where his best lap
+ *  loses the most time; his own call (the corner he chose to work on) comes first */
+export function drillSpot(e: EngineState, cars: Car[], g: Geo, s: Strategy): { corner: number; why: Drill['why'] } | null {
+  if (s.work && g.corners.some((c) => c.n === s.work)) return { corner: s.work, why: 'call' };
+  const n: Record<number, number> = {};
+  for (const c of cars) { const k = g.cornerAt[c.endAt]; if ((c.end === 'crash' || c.end === 'damage') && k) n[k] = (n[k] || 0) + 3; for (const m of c.marks) if (m) n[Math.abs(m)] = (n[Math.abs(m)] || 0) + 1; }
+  let best = 0, sc = 0; for (const k in n) if (n[k] > sc) { sc = n[k]; best = +k; }
+  if (best && sc >= 4) return { corner: best, why: 'crashes' };
+  const w = (e.where || []).find((x) => x.corner); if (w) return { corner: w.corner, why: 'time' };
+  return best ? { corner: best, why: 'crashes' } : null;
+}
+/** every member of the field through one corner, twice (from each side): what it scores (higher is better), how many runs
+ *  got through cleanly, and the fastest clean one (ms) */
+export function drill(g: Geo, brains: number[][], corner: number, env: Env): { score: number[]; runs: number; clean: number; best: number | null } {
+  const k = g.corners.find((c) => c.n === corner) || g.corners[0]; const back = Math.round(220 / g.step), past = Math.round(100 / g.step);
+  const i0 = (k.from - back + g.n) % g.n; const v0 = coachSpeeds(g, env)[i0] * 0.92; const dist = (back + ((k.to - k.from + g.n) % g.n) + past) * g.step;
+  const score: number[] = []; let runs = 0, clean = 0, best: number | null = null;
+  for (const w of brains) {
+    let s = 0;
+    for (const lat of [-1.6, 1.6]) {
+      const c = newCar(g, { idx: i0, lat, prog: i0 * g.step, temp: 88 }); c.v = v0; c.stallT = 0; let t = 0; runs++;
+      while (c.alive && c.prog - i0 * g.step < dist && t < 30) { t += DT; stepCar(g, c, brainDrive(g, c, env, w), env, t, true, 99, 1e9); }
+      const done = c.alive && c.prog - i0 * g.step >= dist;
+      if (done) { const ok = !c.offs && !c.touches; if (ok) { clean++; const ms = Math.round(t * 1000); if (best == null || ms < best) best = ms; } s += -t * 100 - c.offs * 70 - c.touches * 110 - c.damage * 300; }
+      else s += -3000 - c.v * 10 + Math.max(0, c.prog - i0 * g.step) * 2; // (into the wall: the slower, the less it costs)
+    }
+    score.push(s / 2);
+  }
+  return { score, runs, clean, best };
+}
+/** every member of the field from a standing start, third on a grid of five among the programme's drivers, to 700 m in:
+ *  places gained, clean or not */
+export function startPractice(g: Geo, brains: number[][], env: Env, pace: number, rng: Rng): { score: number[]; runs: number; clean: number; gained: number; best: number } {
+  const score: number[] = []; let clean = 0, gainedSum = 0, best = -9; const GRID = 5, ME = 2, END = 700;
+  for (const w of brains) {
+    const cars: Car[] = []; for (let slot = 0; slot < GRID; slot++) { const back = 10 + slot * 8; const idx = (g.n - Math.round(back / g.step)) % g.n; cars.push(newCar(g, { idx, lat: slot % 2 === 0 ? -2.6 : 2.6, prog: -back, tyre: tyreFor(env.wet, 9), temp: 70, fuel: 20 })); }
+    const me = cars[ME]; const touched: Record<string, number> = {}; let t = 0;
+    while (me.alive && me.prog < END && t < 45) {
+      t += DT; for (const o of cars) if (o.alive) slipstream(g, cars, o);
+      const ctl = cars.map((o) => (!o.alive ? null : o === me ? brainDrive(g, o, env, w, cars) : trafficDrive(g, cars, o, pace, env, 0.55)));
+      cars.forEach((o, k) => { if (ctl[k]) stepCar(g, o, ctl[k]!, env, t, false, 99, 1e9); }); contacts(cars, t, rng, touched);
+    }
+    const place = 1 + cars.filter((o) => o !== me && o.alive && o.prog > me.prog).length; const gained = me.alive ? ME + 1 - place : -GRID;
+    const ok = me.alive && me.prog >= END && me.damage < 0.15; // (a nudge in the pack is racing; a bent car is not)
+    if (ok) clean++; if (me.alive) gainedSum += gained; if (ok && gained > best) best = gained;
+    score.push(me.alive && me.prog >= END ? gained * 160 - t * 25 - me.damage * 500 - me.offs * 60 : -2500 + Math.max(0, me.prog) * 1.5);
+  }
+  return { score, runs: brains.length, clean, gained: Math.round(gainedSum / brains.length * 100) / 100, best };
+}
+/** a start lesson: his own starts (him at the wheel half the time, the coach the rest), with the coach saying at every moment
+ *  what he would have done (his line, at a racing pace, with racecraft: DAgger, like a study session), learned gently */
+export function startLesson(g: Geo, brain: number[], env: Env, pace: number, rng: Rng, runs = 8): { brain: number[]; samples: number } {
+  const data: Example[] = []; const x = new Float64Array(INPUTS); const a = new Float64Array(2);
+  for (let k = 0; k < runs; k++) {
+    const cars: Car[] = []; for (let slot = 0; slot < 5; slot++) { const back = 10 + slot * 8; const idx = (g.n - Math.round(back / g.step)) % g.n; cars.push(newCar(g, { idx, lat: slot % 2 === 0 ? -2.6 : 2.6, prog: -back, tyre: tyreFor(env.wet, 9), temp: 70, fuel: 20 })); }
+    const me = cars[2]; const touched: Record<string, number> = {}; let t = 0; const share = 0.35 + 0.3 * rng.next();
+    while (me.alive && me.prog < 700 && t < 45) {
+      t += DT; for (const o of cars) if (o.alive) slipstream(g, cars, o);
+      const label = racecraft(g, cars, me, 0.55, drive(g, me, env, 0.9)); senses(g, me, env, x, cars);
+      if (rng.next() < 0.7) data.push({ x: Float64Array.from(x), y: [label.steer, label.pedal] });
+      let mine = label; if (rng.next() < share) { think(brain, x, a); mine = { steer: a[0], pedal: a[1] }; }
+      const ctl = cars.map((o) => (!o.alive ? null : o === me ? mine : trafficDrive(g, cars, o, pace, env, 0.55)));
+      cars.forEach((o, j) => { if (ctl[j]) stepCar(g, o, ctl[j]!, env, t, false, 99, 1e9); }); contacts(cars, t, rng, touched);
+    }
+  }
+  const w = brain.slice(); if (data.length) train(w, data, { epochs: 5, rate: 0.006, rng: () => rng.next() });
+  return { brain: w.map(r5), samples: data.length };
+}
+/** the exercises of a generation (what each member of the field adds to its score), and what they showed */
+export function exercises(e: EngineState, cars: Car[], g: Geo, s: Strategy, rng: Rng, env: Env): number[] {
+  const add = cars.map(() => 0); if (e.pop.length !== cars.length) return add;
+  const spot = e.hall.length || e.trafficFrom != null ? drillSpot(e, cars, g, s) : null; // (once he can get round)
+  if (spot) {
+    const d = drill(g, e.pop, spot.corner, env); d.score.forEach((v, i) => (add[i] += v * DW));
+    const since = e.drill && e.drill.corner === spot.corner ? e.drill.since : e.gen;
+    e.drill = { corner: spot.corner, why: spot.why, since, runs: d.runs, clean: d.clean, best: d.best };
+  } else e.drill = null;
+  if (e.trafficFrom != null && e.gen >= e.trafficFrom && e.hall.length) {
+    const st = startPractice(g, e.pop, env, Math.max(0.5, (e.tpace || 0.75) * 1.03), rng); st.score.forEach((v, i) => (add[i] += v * SW));
+    e.starts = { runs: st.runs, clean: st.clean, gained: st.gained, best: st.best, since: e.starts ? e.starts.since : e.gen, lesson: e.starts ? e.starts.lesson : undefined, lessons: e.starts ? e.starts.lessons : 0 };
+  }
+  return add;
+}
+const DW = 0.15, SW = 0.12; // (how much the drill and the starts count: enough to steer, not so much that pace stops mattering)
