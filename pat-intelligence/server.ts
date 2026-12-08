@@ -25,7 +25,7 @@ import { createPersonas, personaOf, PERSONAS } from './personas/index.ts';
 import { gate as raceGate } from './personas/racer/index.ts';
 import { HumanPersona } from './personas/human/index.ts';
 import type { Emit, Job } from './personas/types.ts';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 
 export const VERSION = '1.1.0'; // (1.1: two personas, TypeScript)
 let CFG: Config = config();
@@ -220,6 +220,20 @@ if (import.meta.main) {
   server.listen(CFG.port, '127.0.0.1', () => log('Pat Intelligence ' + VERSION + ' · personas: ' + PERSONAS.join(', ') + ' · test API on http://127.0.0.1:' + CFG.port + ' · PatOS server: ' + (CFG.relay || '(not set)') + ' · ' + (CFG.keepLoaded || CFG.idleSeconds <= 0 ? 'kept loaded' : 'unloads after ' + CFG.idleSeconds + 's idle')));
   startOllamaCompat(rt, CFG.port + 5); // (the human persona's Nexus engine talks to the model through this: inference/ollama-compat.ts)
   if (!process.env.PAT_NO_RELAY) void agent();
+  /* (5.0) PatCode's nightly loop: once a night (3 a.m. by default, config.json "patcodeNightlyHour"), Pat works on PitCode
+     requests and the results become training data (eval/patcode-nightly.ts; it never trains). config "patcodeNightly":
+     false turns it off. One copy at a time (its own lock), at low priority, its output in logs/patcode-nightly.log */
+  const nightly = (): void => {
+    const c = CFG as Config & { patcodeNightly?: boolean; patcodeNightlyHour?: number }; if (c.patcodeNightly === false || process.env.PAT_NO_NIGHTLY === '1') return;
+    const now = new Date(); if (now.getHours() !== (c.patcodeNightlyHour ?? 3)) return;
+    const today = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+    const mark = path.join(HOME, 'train', 'patcode', 'last-start'); try { if (fs.readFileSync(mark, 'utf8').trim() === today) return; } catch { /* first night */ }
+    try { fs.mkdirSync(path.dirname(mark), { recursive: true }); fs.writeFileSync(mark, today); } catch (e) { log('nightly: ' + (e as Error).message); return; }
+    const out = fs.openSync(path.join(HOME, 'logs', 'patcode-nightly.log'), 'a');
+    const child = spawn('/usr/bin/nice', ['-n', '10', process.execPath, path.join(import.meta.dirname, 'eval', 'patcode-nightly.ts'), '--port', String(CFG.port)], { env: { ...process.env, PAT_HOME: HOME }, stdio: ['ignore', out, out], detached: true });
+    child.unref(); try { fs.closeSync(out); } catch { /* the child has its own copy */ } log('PatCode nightly loop started (pid ' + child.pid + ')');
+  };
+  setInterval(nightly, 10 * 60000).unref();
   setTimeout(lifeTick, 15000); setInterval(lifeTick, 20000); // (Project LIFE)
   setInterval(() => { void flushOutbox(); }, 30000); // (messages he sent first)
   if (!process.env.PAT_NO_RACE) { setInterval(raceTick, 50); setInterval(() => { void racePost(); }, 500); } // (Circuit: Léo)

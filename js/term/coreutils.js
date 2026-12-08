@@ -675,6 +675,78 @@
   });
   alias('bash', 'sh'); alias('zsh', 'sh'); alias('patsh', 'sh');
 
+  /* (5.0) PitCode in the Terminal: pit run / check / test / fmt. A program runs in a locked-down Worker (like node and
+     python), so a loop that never ends can't freeze PatOS and a program can't reach PatOS's storage. The files next to
+     it (.pit, .pitx, .pitoss, .json) can be used with `use`. ask() reads what was piped in (echo Ann | pit run hi.pit);
+     typed answers aren't possible in a Worker, so without input ask() gives nil. Checking and formatting only read the
+     code (PitCode's checker), so they run here. */
+  const PIT_EXT = /\.(pit|pitx|pitoss|json)$/;
+  const pitFiles = (ctx, dir) => {
+    const out = {}; let n = 0, size = 0;
+    const walk = (d, rel, depth) => {
+      let list = []; try { list = ctx.fs.list(d) || []; } catch (e) { return; }
+      for (const x of list) {
+        if (n >= 300 || size > 3e6) return; const name = x.name || x; const full = d.replace(/\/$/, '') + '/' + name;
+        if (x.type === 'dir') { if (depth < 4 && !/^(node_modules|\.git)$/.test(name)) walk(full, rel + name + '/', depth + 1); continue; }
+        if (!PIT_EXT.test(name)) continue; const t = ctx.fs.read(full); if (typeof t !== 'string') continue; out[rel + name] = t; n++; size += t.length;
+      }
+    };
+    walk(dir, '', 0); return out;
+  };
+  const pitWorker = async (ctx, job) => {
+    const p = P(); if (!p || !p.pitcodeSource || !p.workerLockdown) { ctx.error('PitCode is not available here'); return { failed: true }; }
+    let src; try { src = await p.pitcodeSource(); } catch (e) { ctx.error(e.message); return { failed: true }; }
+    const body = p.workerLockdown + ';' + src + `;self.onmessage = async (e) => {
+      const d = e.data, q = (d.input || []).slice(); let failed = false;
+      const out = (t) => postMessage({ t: 'out', m: String(t) }), err = (t) => { failed = true; postMessage({ t: 'err', m: String(t) }); };
+      try { const r = await PitCode.run(d.code, { file: d.file, files: d.files, write: out, writeError: err, readLine: () => q.length ? q.shift() : null }); if (r) failed = true; }
+      catch (x) { err(String(x && x.message || x) + '\\n'); }
+      postMessage({ t: 'done', failed });
+    };`;
+    return await new Promise((res) => {
+      let failed = false, text = ''; const w = new Worker(URL.createObjectURL(new Blob([body], { type: 'text/javascript' })));
+      const end = (f) => { clearTimeout(to); w.terminate(); res({ failed: failed || !!f, text }); };
+      const to = setTimeout(() => { ctx.err('pit: stopped after 60 seconds\n'); end(true); }, 60000);
+      if (ctx.signal) ctx.signal.addEventListener('abort', () => end(true), { once: true });
+      w.onmessage = (e) => { const d = e.data; if (d.t === 'done') { failed = failed || d.failed; end(); } else if (d.t === 'err') { ctx.err(d.m); text += d.m; } else { ctx.out(d.m); text += d.m; } };
+      w.onerror = (e) => { ctx.err('pit: ' + e.message + '\n'); end(true); };
+      w.postMessage(job);
+    });
+  };
+  const pitOpts = (name) => /\.pitx$/.test(name) ? { jsx: true } : /\.pitoss$/.test(name) ? { css: true } : {};
+  def('pit', 'pit [run] file.pit [-e code] | pit check file… | pit test [folder] | pit fmt [-w] file', 'run, check, test and format PitCode (.pit, .pitx, .pitoss)', 'dev', async (ctx) => {
+    const p = P(); const a = ctx.args.slice(); let sub = a[0];
+    if (!sub || sub === 'help' || sub === '--help' || sub === '-h') { ctx.print('pit run file.pit      run a PitCode program (pit file.pit works too; input can be piped in)\npit -e \'say 1 + 1\'    run a line of PitCode\npit check file…       find mistakes in .pit, .pitx and .pitoss files\npit test [folder]     run the *_test.pit files (test(…) and expect(…))\npit fmt [-w] file     format a file (-w writes it back)'); return sub ? 0 : 2; }
+    if (sub === '--version' || sub === '-v') { const pc = p && p.loadPitCode ? await p.loadPitCode() : null; ctx.print('PitCode ' + (pc ? pc.version : '') + ' (in your browser)'); return 0; }
+    const input = async () => (ctx.stdin.isTTY ? [] : String(await ctx.stdin.readAll()).replace(/\n$/, '').split('\n'));
+    if (sub === '-e') { const code = a.slice(1).join(' '); if (!code) { ctx.err('usage: pit -e \'say 1 + 1\'\n'); return 2; } const r = await pitWorker(ctx, { code, file: 'main.pit', files: {}, input: await input() }); return r.failed ? 1 : 0; }
+    if (sub === 'check' || sub === 'fmt') {
+      const w = a.includes('-w'); const names = a.slice(1).filter((x) => x !== '-w'); if (!names.length) { ctx.err('usage: pit ' + sub + (sub === 'fmt' ? ' [-w]' : '') + ' file…\n'); return 2; }
+      const pc = await p.loadPitCode(); let bad = 0;
+      for (const f of names) {
+        const path = ctx.resolve(f), t = ctx.fs.read(path); if (t == null) { ctx.err('pit: ' + f + ': No such file\n'); bad++; continue; }
+        if (sub === 'fmt') { let out; try { out = pc.format(String(t), '  ', pitOpts(f)); } catch (e) { ctx.err('pit: ' + f + ': ' + e.message + '\n'); bad++; continue; } if (w) { if (out !== t) ctx.fs.write(path, out); ctx.print((out !== t ? 'formatted ' : 'unchanged ') + f); } else ctx.out(out.endsWith('\n') ? out : out + '\n'); continue; }
+        const probs = pc.check(String(t), pitOpts(f)) || []; probs.forEach((x) => ctx.print(f + ':' + x.line + ':' + x.col + ': ' + x.severity + ': ' + x.message));
+        if (probs.some((x) => x.severity === 'error')) bad++; else if (!probs.length) ctx.print(f + ': no problems');
+      }
+      return bad ? 1 : 0;
+    }
+    if (sub === 'test') {
+      const dir = ctx.resolve(a[1] || '.'); const files = pitFiles(ctx, dir); const tests = Object.keys(files).filter((n) => /_test\.pit$/.test(n)).sort();
+      if (!tests.length) { ctx.print('No *_test.pit files in ' + (a[1] || 'this folder') + '.'); return 1; }
+      let pass = 0, fail = 0, broken = 0;
+      for (const t of tests) { ctx.print('— ' + t); const r = await pitWorker(ctx, { code: files[t], file: t, files, input: [] }); pass += (r.text.match(/^✓/gm) || []).length; const f = (r.text.match(/^✗/gm) || []).length; fail += f; if (r.failed && !f) broken++; }
+      ctx.print((fail || broken ? '✗ ' : '✓ ') + pass + ' passed, ' + fail + ' failed' + (broken ? ', ' + broken + ' file' + (broken > 1 ? 's' : '') + ' with errors' : ''));
+      return fail || broken ? 1 : 0;
+    }
+    if (sub === 'run') a.shift();
+    const f = a.find((x) => !x.startsWith('-')); if (!f) { ctx.err('usage: pit run file.pit\n'); return 2; }
+    const path = ctx.resolve(f), code = ctx.fs.read(path); if (code == null) { ctx.err('pit: ' + f + ': No such file\n'); return 1; }
+    const dir = path.replace(/\/[^/]*$/, '') || '/', name = path.slice(dir.length + 1);
+    const r = await pitWorker(ctx, { code: String(code), file: name, files: pitFiles(ctx, dir), input: await input() }); return r.failed ? 1 : 0;
+  }, 'Runs PitCode in your browser (PitCode ' + 'is PatOS\'s own language). pit run file.pit runs a program; the .pit, .pitx, .pitoss and .json files next to it can be used with use. pit check finds mistakes, pit test runs *_test.pit files, pit fmt formats. A program runs in a Worker, so Ctrl+C stops it and it can\'t reach PatOS\'s storage; a loop that runs more than 5 seconds is stopped, and so is a program after 60 seconds.');
+  alias('pitcode', 'pit');
+
   /* ================= Linux (js/term/linux.js) ================= */
   // full-screen programs (js/term/editors.js, loaded the first time one runs)
   const ED = () => P().patshEditors;

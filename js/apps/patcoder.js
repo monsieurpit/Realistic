@@ -70,12 +70,23 @@
   C.sig = sig;
   // the checker's "Did you mean 'same'?" for a name that has nothing to do with it led Pat to rename things wrongly
   const tidyMsg = (m) => String(m || '').replace(/ Did you mean '([^']+)'\?/, (all, w) => w.length >= 3 ? all : '');
+  /* ---------- a known mistake, said plainly with its fix ----------
+     The checker's message is right but sometimes far from what to do (Pat repeated "start = {" six times). */
+  const HINTS = [
+    [(p) => /Unexpected '=' inside \{\}/.test(p.message), 'In markup, an event calls ONE function, never "=" or ";". Put the changes in a function, one per line (clearDone() => {\n  state.items = state.items.keep((it) => not it.done)\n  save()\n}), then write onClick={() => clearDone()}.'],
+    [(p, L) => /^\s*[A-Za-z_]\w*\s*=\s*\{\s*$/.test(L(p.line - 1)) || /^\s*[A-Za-z_]\w*\s*=\s*\{\s*$/.test(L(p.line)), 'A function is written name() => { ... } (with () and =>), never name = { ... }. Example: start() => {\n  loadQuotes()\n}'],
+    [(p) => /starts a statement, but this '\{' is a map/.test(p.message), 'A block of statements belongs to a function: name() => { ... }. A "{" after "=" is a map ({key: value}), not a block.'],
+    [(p) => /Lists don't have '([^']+)'/.test(p.message), (p) => { const m = /Did you mean '([^']+)'/.exec(p.message); return 'Use the PitCode list word' + (m ? ' ' + m[1] : '') + '. Lists have: size, add, remove, has, keep, map, any, all, find, sum, sort, join, part, isEmpty, random.'; }],
+    [(p) => /'(if|else|let|const|var|return|null|undefined|class|this|console)'/.test(p.message) && /JavaScript|PitCode/.test(p.message), 'Write it in PitCode: when / orwhen / other, pit, back, nil, kind, me, say.']
+  ];
+  C.hint = (src, p) => { if (!p) return null; const lines = String(src).split('\n'); const L = (n) => lines[n - 1] || ''; for (const [test, text] of HINTS) { try { if (test(p, L)) return typeof text === 'function' ? text(p) : text; } catch (e) { /* next */ } } return null; };
   C.focus = (src, problems, limit) => {
     const errs = C.errors(problems), warns = (problems || []).filter((p) => !isErr(p));
     if (!errs.length) return warns.slice(0, limit || 6).map((p) => ({ severity: p.severity, line: p.line, message: tidyMsg(p.message) }));
     const first = errs[0]; const why = C.cause(src, first); const at = why ? Math.min(why.line, first.line) : first.line, to = Math.max(first.line, why ? why.line : first.line);
     const head = { severity: 'error', kind: first.kind, line: first.line, col: first.col, message: tidyMsg(first.message), lines: C.numbered(src, at - 2, to + 2) };
     if (why) { head.real_cause_line = why.line; head.cause = why.text; }
+    const tip = C.hint(src, first); if (tip) head.how_to_fix = tip;
     return [head].concat(errs.slice(1, limit || 6).map((p) => ({ severity: 'error', kind: p.kind, line: p.line, message: tidyMsg(p.message) })), warns.slice(0, 3).map((p) => ({ severity: p.severity, line: p.line, message: tidyMsg(p.message) })));
   };
 
@@ -83,7 +94,7 @@
      before/after: the checker's problems for the file before and after the edit. Refused (the file stays as it was):
        - a new syntax error (the file stops being readable at all);
        - while fixing (the file had errors): more errors than before, unless a syntax error was fixed (fixing one often
-         shows the errors it was hiding, which is progress), or the same syntax error still there (no progress). */
+         shows the errors it was hiding, which is progress), or the same syntax error still exactly there (no progress). */
   C.guard = (before, after) => {
     const B = C.errors(before), A = C.errors(after); const bSyn = C.hasSyntax(before), aSyn = C.hasSyntax(after);
     if (aSyn && !bSyn) return { refuse: true, why: 'it would add a syntax error, so the file could not be read at all' };
@@ -91,11 +102,32 @@
     if (bSyn && aSyn) {
       const b0 = B.find((p) => p.kind === 'SyntaxError'), a0 = A.find((p) => p.kind === 'SyntaxError');
       if (sig(a0) === sig(b0) && a0.line === b0.line) return { refuse: true, why: 'the syntax error is still exactly there: the edit did not touch its real cause' };
-      if (a0.line < b0.line) return { refuse: true, why: 'it would put a syntax error earlier in the file (line ' + a0.line + ' instead of ' + b0.line + ')' };
-      return null; // (the first syntax error moved further down: progress)
+      return null; // (the syntax error changed or moved: saved, so Pat sees where it is now; no progress is counted by the
+                   // fixing watch, and the best version is kept. Refusing "it moved up" blocked the brace a block needed)
     }
-    if (B.length && A.length > B.length) { const old = new Set(B.map(sig)); const fresh = A.filter((p) => !old.has(sig(p))); return { refuse: true, why: 'it would add ' + (A.length - B.length) + ' error' + (A.length - B.length > 1 ? 's' : '') + ' while fixing (' + fresh.slice(0, 2).map((p) => 'line ' + p.line + ': ' + tidyMsg(p.message)).join('; ') + ')', fresh }; }
+    if (B.length && A.length > B.length) { const left = B.map(sig); const fresh = A.filter((p) => { const i = left.indexOf(sig(p)); if (i < 0) return true; left.splice(i, 1); return false; }); /* (each old error matched once: the rest are new) */ return { refuse: true, why: 'it would add ' + (A.length - B.length) + ' error' + (A.length - B.length > 1 ? 's' : '') + ' while fixing (' + fresh.slice(0, 2).map((p) => 'line ' + p.line + ': ' + tidyMsg(p.message)).join('; ') + ')', fresh }; }
     return null;
+  };
+
+  /* ---------- what the app uses, and when a pit command is the right test ----------
+     usedByApp: every .pit file the app reaches from its .pitx files through use "./x" (and the files those use).
+     onlyPitWork: the changed files are all .pit files the app doesn't use (a program, a module and its tests), so a
+     clean `pit run`, `pit test` or `pit check` is the test, not running and clicking the app. */
+  const usesOf = (src) => { const out = []; const re = /\buse\b[^"\n]*"\.\/([\w./-]+)"/g; let m; while ((m = re.exec(String(src || '')))) out.push(/\.\w+$/.test(m[1]) ? m[1] : m[1] + '.pit'); return out; };
+  C.usedByApp = (files) => { const seen = new Set(); const q = Object.keys(files || {}).filter((n) => /\.pitx$/.test(n)); while (q.length) { const n = q.shift(); usesOf(files[n]).forEach((u) => { if (!seen.has(u) && files[u] != null) { seen.add(u); q.push(u); } }); } return seen; };
+  C.onlyPitWork = (touched, files) => { const t = (touched || []).filter(Boolean); if (!t.length || !t.every((f) => /\.pit$/.test(f))) return false; const used = C.usedByApp(files); return !t.some((f) => used.has(f)); };
+
+  /* ---------- did a test pass? (test_app: what the screen shows after the steps) ----------
+     expect should be exact text from the screen; a description ("the item should appear...") is checked by the words it
+     quotes, and a long description with nothing quoted can't be checked (vague). Placeholders, field values and button
+     words count as on the screen too. passed: true, false, or undefined (nothing to check). */
+  C.expectCheck = (expect, screen) => {
+    const want = expect ? String(expect) : ''; const sc = screen || { text: '', controls: [] };
+    const quoted = (want.match(/["“'‘]([^"”'’]{1,60})["”'’]/g) || []).map((q) => q.slice(1, -1));
+    const vague = !quoted.length && (want.length > 40 || want.split(/\s+/).length > 6);
+    const scr = (String(sc.text || '') + '\n' + (sc.controls || []).join('\n')).toLowerCase();
+    const passed = !want || vague ? undefined : quoted.length ? quoted.every((q) => scr.includes(q.toLowerCase())) : scr.includes(want.toLowerCase());
+    return { want, quoted, vague, passed };
   };
 
   /* ---------- finding the block an edit replaces ---------- */

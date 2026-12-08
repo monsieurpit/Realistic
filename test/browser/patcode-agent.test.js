@@ -146,3 +146,65 @@ test('Code with Pat stops a repeated refused step and can Continue where it left
   assert.ok(first.some((m) => m.role === 'tool' && /saved/.test(m.content)), 'the earlier conversation came along');
   await page.close();
 });
+
+// (5.0) plan mode, PatOS itself, and .pit work: with "Plan first" Pat only reads, then proposes a plan (a change is refused,
+// nothing is saved); Build it makes the plan's steps the tasks. Pat may use PatOS like a person (asked once): it opens
+// Calculator, clicks 7 + 2 = and reads 9, and closes only what it opened. A .pit module the app doesn't use is finished
+// only after a clean pit run in the Terminal, not run_app/test_app/build_app.
+test('Code with Pat: plan mode proposes before changing anything, Build it follows the plan, Pat clicks in PatOS, and .pit work is tested with pit run', { skip: skipNoBrowser }, async () => {
+  const page = await b.newPage({ viewport: { width: 1280, height: 800 } }); const errors = await boot(page, srv.base, { fresh: true });
+  const sent = [];
+  const call = (say, name, args) => [...(say ? [{ type: 'delta', text: say }] : []), { type: 'tools', calls: [{ id: 'c' + sent.length, name, arguments: args }], assistant: { role: 'assistant', content: say || '', tool_calls: [{ id: 'c' + sent.length, type: 'function', function: { name, arguments: JSON.stringify(args) } }] } }];
+  const PLAN = { summary: 'A small math module with its own test run.', steps: ['Write math.pit', 'Try it in PatOS', 'Run it'], files: [{ name: 'math.pit', why: 'the add function' }], design: 'No screen: a module.', questions: [] };
+  let script = [
+    () => call('Looking at the project.', 'list_files', {}),
+    () => call('', 'write_file', { name: 'math.pit', content: 'say 1\n' }), // (plan mode: refused)
+    () => call('Here is the plan.', 'propose_plan', PLAN)
+  ];
+  await page.route('**/api/pat/status', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"online":true}' }));
+  await page.route('**/api/pat/chat', async (r) => { sent.push(JSON.parse(r.request().postData())); const ev = script[Math.min(sent.length, script.length) - 1](); await r.fulfill({ status: 200, contentType: 'text/event-stream', body: ev.map((e) => 'data: ' + JSON.stringify(e) + '\n\n').join('') }); });
+  await page.evaluate(async () => {
+    window.__asked = []; PatOS.confirmBox = async (title) => { window.__asked.push(title); return true; };
+    PatOS.setSetting('patAIApproved', true); PatOS.setSetting('patIntelligence', true);
+    PatOS.account.signedIn = () => true; PatOS.account.cloud = async () => ({ currentToken: async () => 'test-token' });
+    await PatOS.loadPitCode(); PatOS.studio.newProject({ name: 'Planned', language: 'pitcode', template: 'blank' }); PatOS.launch('pitstudio', { project: 'Planned' });
+  });
+  await page.waitForSelector('.ps-patbtn'); await page.click('.ps-patbtn');
+  await page.click('.ps-agent-foot .ui-seg button:has-text("Plan first")');
+  assert.equal((await page.textContent('.ps-agent-foot .btn.primary')).trim(), 'Plan');
+  await page.fill('.ps-agent-in', 'Add a math module'); await page.click('.ps-agent-foot .btn.primary');
+  await page.waitForSelector('.ps-plan', { timeout: 20000 });
+  const tool = (i) => JSON.parse(sent[i].messages.filter((m) => m.role === 'tool').pop().content);
+  assert.equal(sent[0].ctx.plan, true, 'the server is told it is plan mode');
+  assert.match(tool(2).error, /^Plan mode/); assert.equal(await page.evaluate(() => PatOS.studio.loadProject('Planned').files['math.pit']), undefined, 'nothing was written');
+  assert.equal(sent.length, 3, 'Pat stopped at the plan');
+  assert.match(await page.textContent('.ps-plan'), /A small math module[\s\S]*Write math\.pit[\s\S]*Try it in PatOS[\s\S]*Run it[\s\S]*math\.pit \(the add function\)/);
+  // Build it: the plan's steps are the tasks; Pat opens Calculator, clicks, reads the answer, closes it; then the .pit work
+  const MOD = 'share add(a, b) => a + b\nsay add(2, 3)\n';
+  script = [
+    () => call('', 'write_file', { name: 'math.pit', content: MOD }),
+    () => call('', 'complete_task', { task: 1 }),
+    () => call('Opening Calculator.', 'patos_ui', { action: 'open', app: 'calculator' }),
+    () => call('', 'patos_ui', { action: 'click', target: '7' }),
+    () => call('', 'patos_ui', { action: 'click', target: '+' }),
+    () => call('', 'patos_ui', { action: 'click', target: '2' }),
+    () => call('', 'patos_ui', { action: 'click', target: '=' }),
+    () => call('', 'patos_ui', { action: 'close' }),
+    () => call('', 'complete_task', { task: 2 }),
+    () => call('', 'finish', { summary: 'too early' }), // (no pit run yet: refused)
+    () => call('Running it.', 'run_command', { command: 'pit run math.pit' }),
+    () => call('', 'complete_task', { task: 3 }),
+    () => call('', 'finish', { summary: 'math.pit adds two numbers.' })
+  ];
+  sent.length = 0; await page.click('.ps-plan .btn.primary');
+  await page.waitForSelector('.ps-step.ok', { timeout: 30000 });
+  assert.equal(sent[0].ctx.plan, false); assert.match(sent[0].messages[sent[0].messages.length - 1].content, /Build the approved plan[\s\S]*1\. Write math\.pit; 2\. Try it in PatOS; 3\. Run it/);
+  assert.match(await page.textContent('.ps-agent-tasks'), /3\/3/);
+  const asked = await page.evaluate(() => window.__asked); assert.equal(asked.filter((t) => /Let Pat use PatOS/.test(t)).length, 1, 'asked once: ' + JSON.stringify(asked));
+  assert.equal(tool(3).opened, 'calculator'); assert.ok(tool(3).controls.some((c) => /"7"/.test(c)), JSON.stringify(tool(3).controls));
+  assert.match(tool(7).did, /clicked "="/); assert.match(tool(7).text, /(^|\D)9(\D|$)/, tool(7).text);
+  assert.ok(tool(8).closed, JSON.stringify(tool(8))); assert.equal(await page.evaluate(() => PatOS.wm.windows.some((w) => w.app.id === 'calculator')), false);
+  assert.match(tool(10).error, /pit run/); assert.equal(tool(11).exitCode, 0, JSON.stringify(tool(11))); assert.match(tool(11).output, /5/);
+  assert.match(await page.textContent('.ps-step.ok'), /math\.pit adds two numbers\.[\s\S]*Created: math\.pit/);
+  assert.deepEqual(errors.filter((e) => !/spaces\.js/.test(e)), []); await page.close();
+});

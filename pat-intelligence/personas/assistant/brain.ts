@@ -28,7 +28,7 @@ export interface Hit { score: number; entry: KnowledgeEntry; kind: HitKind }
 export interface Extra { specialist?: string; facts?: Hit[]; badShortcuts?: string[]; pitError?: string | null; retry?: boolean }
 export interface Spec { temperature: number; maxTokens: number; retrieve: boolean }
 /** One request for the model, built from the conversation. */
-export interface Built { messages: Msg[]; specialist: string; spec: Spec; lang: 'en' | 'fr'; retrieve: boolean; query: string; studio?: boolean; facts?: Hit[] }
+export interface Built { messages: Msg[]; specialist: string; spec: Spec; lang: 'en' | 'fr'; retrieve: boolean; query: string; studio?: boolean; plan?: boolean; facts?: Hit[] }
 export type Lang = 'en' | 'fr';
 interface KnowledgeBase { entries: KnowledgeEntry[]; vec: Int8Array; scale: Float32Array; dim: number; words: Map<string, number[]>; kind: Uint8Array; newest: { v: number[]; t: string } | null }
 interface QcEntry { w: string; fr: string; en: string; g: string; ex?: string }
@@ -279,7 +279,9 @@ DESIGN (you are a professional UI designer; the app must look made by Apple, not
 - Not sure of a PitCode word, function or pattern (a timer, a list, a text box, storage)? search_docs first, never guess a name.
 - Before finishing, test everything like a person would: check_code on every PitCode file; run_app (read its errors AND warnings); test_app with real clicks or typing and, in expect, what the screen should then show; build_app. Fix and test again until all are clean.
 - Then finish, with a short summary of what the app does now. Never say it works unless the checks, the run and the build were clean.
-- To try logic or a script outside the app: run_command (node, python/python3, sh, in the project folder) or linux_run (a real Linux: apk add, gcc, git). Read the output. Never use them instead of run_app and test_app.
+- To try logic or a script outside the app: run_command (pit run file.pit, pit test, pit check, node, python3, sh, in the project folder) or linux_run (a real Linux: apk add, gcc, git). Read the output. Never use them instead of run_app and test_app.
+- A .pit program or module the app doesn't use is tested with run_command: pit run file.pit (its output), or a file_test.pit next to it (test "name" { expect add(2, 3) == 5 }) and pit test. Then finish.
+- To try something in PatOS itself (another app, a setting, what the person sees): patos_ui (look first, then click or type by a control's number or label). open_in_patos installs and opens the app you made, as a real PatOS app.
 - Permissions: only what the app needs, with set_permissions. Adding one asks the person first.
 - Small and clean: a small app is one main.pitx, its styles in styles.pitoss. Keep what the person already made unless they ask to change it.
 - In .pit and .pitx files, PitCode only, never JavaScript words: when (not if), orwhen (not else if), other (not else), pit (not let/const/var), lock (constants), say (not console.log), back (not return), kind (not class), me (not this), setup (not constructor), nil (not null/undefined), attempt/rescue (not try/catch), wait (not await).
@@ -307,7 +309,9 @@ DESIGN (t'es un designer d'interface professionnel; l'app doit avoir l'air faite
 - Pas sûr d'un mot, d'une fonction ou d'une façon de faire en PitCode (un minuteur, une liste, une zone de texte, la mémoire)? search_docs d'abord, devine jamais un nom.
 - Avant de finir, teste tout comme une personne le ferait : check_code sur chaque fichier PitCode; run_app (lis ses erreurs ET ses avertissements); test_app avec de vrais clics ou du texte tapé et, dans expect, ce que l'écran devrait montrer ensuite; build_app. Corrige et reteste jusqu'à ce que tout soit propre.
 - Ensuite finish, avec un court résumé de ce que l'app fait maintenant. Dis jamais que ça marche si les vérifications, le lancement et la construction étaient pas propres.
-- Pour essayer de la logique ou un script hors de l'app : run_command (node, python/python3, sh, dans le dossier du projet) ou linux_run (un vrai Linux : apk add, gcc, git). Lis la sortie. Jamais à la place de run_app et test_app.
+- Pour essayer de la logique ou un script hors de l'app : run_command (pit run fichier.pit, pit test, pit check, node, python3, sh, dans le dossier du projet) ou linux_run (un vrai Linux : apk add, gcc, git). Lis la sortie. Jamais à la place de run_app et test_app.
+- Un programme ou un module .pit que l'app utilise pas se teste avec run_command : pit run fichier.pit (sa sortie), ou un fichier_test.pit à côté (test "nom" { expect add(2, 3) == 5 }) et pit test. Ensuite finish.
+- Pour essayer quelque chose dans PatOS lui-même (une autre app, un réglage, ce que la personne voit) : patos_ui (look d'abord, puis click ou type avec le numéro ou le nom d'un contrôle). open_in_patos installe et ouvre l'app que t'as faite, comme une vraie app PatOS.
 - Permissions : seulement ce que l'app a besoin, avec set_permissions. En ajouter une demande d'abord à la personne.
 - Petit et propre : une petite app, c'est un main.pitx, son style dans styles.pitoss. Garde ce que la personne a déjà fait, sauf si elle demande de le changer.
 - Dans les fichiers .pit et .pitx, seulement du PitCode, jamais de mots JavaScript : when (pas if), orwhen (pas else if), other (pas else), pit (pas let/const/var), lock (constantes), say (pas console.log), back (pas return), kind (pas class), me (pas this), setup (pas constructor), nil (pas null/undefined), attempt/rescue (pas try/catch), wait (pas await).
@@ -315,9 +319,9 @@ DESIGN (t'es un designer d'interface professionnel; l'app doit avoir l'air faite
 const STUDIO_REF = `PITCODE REFERENCE (from the PitCode guide and the PatOS App SDK):
 pit x = 1 · lock MAX = 10 · x = x + 1 (only after pit) · say "Hi {name}" ({…} puts a value in a text) · nil · true/false · == is strict · only false and nil are false (0, "" and [] are true)
 when a > 1 { } orwhen a > 0 { } other { } · match v { 0 => "zero"  1..10 => "small"  other => "big" }
-loop i in 0..3 { } = 0,1,2 (.. leaves out the end) · loop i in 1..=5 { } = 1..5 (..= includes it) · loop i in 10..=0 by -2 { } · loop item in list { } · loop item, i in list { } · loop key, value in map { } · loop 3 times { } · loop n < 3 { } · stop · skip
+loop i in 0..3 { } = 0,1,2 (.. leaves out the end) · loop i in 1..=5 { } = 1..5 (..= includes it) · a range whose start is bigger counts DOWN (2..=1 = 2,1: guard loop i in 2..=n with when n >= 2) · loop i in 10..=0 by -2 { } · loop item in list { } · loop item, i in list { } · loop key, value in map { } · loop 3 times { } · loop n < 3 { } · stop · skip
 add(a, b) => a + b · greet(name, hi = "Hello") => { back "{hi}, {name}!" } · (x) => x * 2 · async: pit data = wait fetch(url)
-kind Pet { setup(name) { me.name = name }  hello() => "Hi {me.name}" } · Pet("Rex").hello()
+kind Pet { setup(name) => { me.name = name }  hello() => "Hi {me.name}" } (every method has =>, setup too) · Pet("Rex").hello() · share kind Pet / share add(a, b) => a + b in a .pit module, then use { Pet, add } from "./pets.pit"
 Lists: pit l = [1, 2] · l[0] · l.size · l.add(x) · l.keep((x) => x > 1) · l.map((x) => x * 2) · l.sum() · l.part(0, 2) · l.isEmpty · l.sort() · l.join(", ")
 Text: t.size · t.upper() · t.lower() · t.trim() · t.split(",") · t.has("a") · "a" + "b" · Maps: pit m = {name: "Ann"} · m.name · m["name"]
 attempt { } rescue e { say e.message }
@@ -429,12 +433,16 @@ const STUDIO_TOOLS = [
   { type: 'function', function: { name: 'run_app', description: 'Run the app in PatCode\'s preview for a few seconds and return its console (what it said, and every error).', parameters: { type: 'object', properties: {} } } },
   { type: 'function', function: { name: 'set_permissions', description: 'Change the app\'s permissions (notifications, files, clipboard, camera, microphone, location, internet). Adding one asks the person.', parameters: { type: 'object', properties: { add: { type: 'array', items: { type: 'string' } }, remove: { type: 'array', items: { type: 'string' } } } } } },
   { type: 'function', function: { name: 'patos_command', description: 'Do something in PatOS to test the app (open an app, a setting, a timer...): a short plain-English command.', parameters: { type: 'object', properties: { command: { type: 'string' } }, required: ['command'] } } },
-  { type: 'function', function: { name: 'run_command', description: 'Run a PatOS Terminal command in the project\'s folder and get its output: node file.js or node -e "..." (JavaScript in the browser, no require or npm), python file.py / python3 -c "..." (Pyodide), sh, ls, cat, grep, echo... To try a piece of logic or a script, never instead of run_app/test_app for the app itself.', parameters: { type: 'object', properties: { command: { type: 'string' } }, required: ['command'] } } },
+  { type: 'function', function: { name: 'run_command', description: 'Run a PatOS Terminal command in the project\'s folder and get its output: pit run file.pit, pit test (every *_test.pit), pit check file.pit, pit fmt -w file.pit (PitCode); node file.js or node -e "..." (JavaScript in the browser, no require or npm), python file.py / python3 -c "..." (Pyodide), sh, ls, cat, grep, echo... To try a piece of logic or a script, never instead of run_app/test_app for the app itself.', parameters: { type: 'object', properties: { command: { type: 'string' } }, required: ['command'] } } },
   { type: 'function', function: { name: 'linux_run', description: 'Run a command in a real Linux shell (Alpine Linux, bash): apk add <package>, gcc, git, python3 with pip, make... It has its own files (not the project\'s): write files with cat > file <<\'EOF\'. Slow the first time (Linux starts). timeout in seconds (default 120).', parameters: { type: 'object', properties: { command: { type: 'string' }, timeout: { type: 'number' } }, required: ['command'] } } },
+  { type: 'function', function: { name: 'patos_ui', description: 'Use PatOS itself like the person would (they allow it once per request; never PatCode itself). action look: the open windows, or one window\'s text and its numbered controls. open: open an app (app = its id or name). click: a control (target = its number from look, or its label). type: text into a field (into = its number or label). key: a key (Enter, Escape, Tab, ArrowDown...). close: a window you opened. Look before you click.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['look', 'open', 'click', 'type', 'key', 'close'] }, app: { type: 'string' }, window: { type: 'string' }, target: { type: 'string' }, text: { type: 'string' }, into: { type: 'string' }, key: { type: 'string' } }, required: ['action'] } } },
+  { type: 'function', function: { name: 'open_in_patos', description: 'Install the app you made in PatOS and open it as a real app (asks the person first). Then patos_ui can look at it and click in it.', parameters: { type: 'object', properties: {} } } },
+  { type: 'function', function: { name: 'propose_plan', description: 'Plan mode only: show the person your plan before anything is changed. They build it or ask for changes.', parameters: { type: 'object', properties: { summary: { type: 'string', description: 'what will be made, in one or two sentences' }, steps: { type: 'array', items: { type: 'string' }, description: 'the tasks, short and in order (they become the checklist)' }, files: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, why: { type: 'string' } } }, description: 'the files to create or change, and why' }, design: { type: 'string', description: 'the screen: layout, the primary button, the empty state' }, questions: { type: 'array', items: { type: 'string' }, description: 'only what you truly need to know' } }, required: ['summary', 'steps'] } } },
   { type: 'function', function: { name: 'finish', description: 'The work is done (every PitCode file checked, run_app and build_app clean): a short summary for the person of what the app does now.', parameters: { type: 'object', properties: { summary: { type: 'string' } }, required: ['summary'] } } }
 ];
 STUDIO_TOOLS.forEach((t) => TOOL_NAMES.add(t.function.name)); // (every PatCode tool is a known tool: replace_lines was missing, so its calls were dropped)
-const STUDIO_ARGS: Record<string, Record<string, number>> = { list_files: {}, read_file: { name: 60, from: 6, to: 6 }, replace_lines: { name: 60, from: 6, to: 6, text: 8000 }, write_file: { name: 60, content: 12000 }, edit_file: { name: 60, old_text: 6000, new_text: 8000 }, delete_file: { name: 60 }, search_docs: { query: 200 }, test_app: { expect: 200 }, set_tasks: {}, complete_task: {}, build_app: {}, check_code: { name: 60 }, run_app: {}, set_permissions: {}, finish: { summary: 900 }, run_command: { command: 4000 }, linux_run: { command: 8000, timeout: 6 } };
+const STUDIO_ARGS: Record<string, Record<string, number>> = { list_files: {}, read_file: { name: 60, from: 6, to: 6 }, replace_lines: { name: 60, from: 6, to: 6, text: 8000 }, write_file: { name: 60, content: 12000 }, edit_file: { name: 60, old_text: 6000, new_text: 8000 }, delete_file: { name: 60 }, search_docs: { query: 200 }, test_app: { expect: 200 }, set_tasks: {}, complete_task: {}, build_app: {}, check_code: { name: 60 }, run_app: {}, set_permissions: {}, finish: { summary: 900 }, run_command: { command: 4000 }, linux_run: { command: 8000, timeout: 6 }, patos_ui: { action: 10, app: 60, window: 20, target: 120, text: 2000, into: 120, key: 30 }, open_in_patos: {}, propose_plan: { summary: 600, design: 600 } };
+const PLAN_TOOLS = new Set(['list_files', 'read_file', 'check_code', 'search_docs', 'propose_plan']); // (plan mode reads, then proposes; nothing is changed)
 function projectNote(p: Project | undefined, fr: boolean): string {
   if (!p) return '';
   const files = (p.files || []).map((f) => f.name + ' (' + f.size + ')').join(', ');
@@ -503,6 +511,7 @@ function build(history: Msg[], ctx?: Ctx, extra?: Extra): Built {
     // the errors in the latest results, with how to fix each one (PitCode's errors guide)
     const recentTools = history.slice(-4).filter((m) => m.role === 'tool').map((m) => String(m.content || ''));
     const msgs: string[] = []; recentTools.forEach((c) => { for (const m of c.matchAll(/"message"\s*:\s*"((?:[^"\\]|\\.){4,200})"/g)) msgs.push(m[1]); for (const m of c.matchAll(/ERROR: ([^"\\]{4,200})/g)) msgs.push(m[1]); for (const m of c.matchAll(/error [A-Za-z]+Error: ([^"\\]{4,200})/g)) msgs.push(m[1]); });
+    if (ctx.plan === true) notes.push(fr ? 'MODE PLAN : change rien et lance rien. Regarde ce qu’il faut (list_files, read_file, check_code, search_docs), puis appelle propose_plan : un résumé, les étapes (courtes, en ordre), les fichiers et pourquoi, le design de l’écran, et des questions seulement si c’est vraiment nécessaire. La personne construit le plan après.' : 'PLAN MODE: change nothing and run nothing. Look at what you need (list_files, read_file, check_code, search_docs), then call propose_plan: a summary, the steps (short, in order), the files and why, the screen\'s design, and questions only if truly needed. The person builds the plan after.');
     const fixes = errorFixes(msgs); if (fixes.length) notes.push((fr ? 'COMMENT CORRIGER CES ERREURS (guide des erreurs de PitCode) :\n' : 'HOW TO FIX THESE ERRORS (PitCode\'s errors guide):\n') + fixes.map((f) => '- ' + f).join('\n'));
   }
   // the notes go in the last user turn (the system prompt stays byte-identical, so the model reuses its cache)
@@ -521,7 +530,7 @@ function build(history: Msg[], ctx?: Ctx, extra?: Extra): Built {
   });
   // detailed answers (Settings › Pat Intelligence › Responses): more room, the same specialist
   const sp = ctx.length === 'detailed' ? Object.assign({}, spec, { maxTokens: Math.round(spec.maxTokens * 2.5) }) : spec;
-  if (studio) return { messages: msgs, specialist: 'studio', spec: { temperature: 0.2, maxTokens: 2000, retrieve: false }, lang, retrieve: false, query: text, studio: true };
+  if (studio) return { messages: msgs, specialist: 'studio', spec: { temperature: 0.2, maxTokens: 2000, retrieve: false }, lang, retrieve: false, query: text, studio: true, plan: ctx.plan === true };
   return { messages: msgs, specialist: specId, spec: sp, lang, retrieve: spec.retrieve, query: text };
 }
 
@@ -590,12 +599,18 @@ const ARG_RULES: Record<string, Record<string, number>> = { calculator: { expres
 type Args = Record<string, any>;
 function safeArgs(name: string, args: Args | null | undefined): Args | null {
   if (STUDIO_ARGS[name]) {
-    if (name === 'replace_lines' && args && args.text == null) args = Object.assign({}, args, { text: args.new_text != null ? args.new_text : args.content != null ? args.content : args.new_lines }); // (edit_file's new_text, written here too)
+    if (name === 'replace_lines' && args && args.text == null) { const a0: Args = args; args = Object.assign({}, a0, { text: a0.new_text != null ? a0.new_text : a0.content != null ? a0.content : a0.new_lines }); } // (edit_file's new_text, written here too)
     const out: Args = {}; for (const [k, max] of Object.entries(STUDIO_ARGS[name])) if (args && args[k] != null) out[k] = String(args[k]).replace(MARKERS, ' ').slice(0, max);
     if (out.name != null && !/^[\w.-]{1,60}$/.test(out.name)) return null; // (a project file name, nothing else)
     if (name === 'test_app' && Array.isArray(args && args.steps)) out.steps = args!.steps.slice(0, 12).map((st: Args) => { const o: Args = {}; ['click', 'type', 'into', 'key'].forEach((k) => { if (st && st[k] != null) o[k] = String(st[k]).replace(MARKERS, ' ').slice(0, 200); }); if (st && st.wait != null) o.wait = Math.max(0, Math.min(3000, +st.wait || 0)); return o; }).filter((o: Args) => Object.keys(o).length);
     if (name === 'set_tasks' && Array.isArray(args && args.tasks)) out.tasks = args!.tasks.slice(0, 12).map((t: unknown) => String(t).replace(MARKERS, ' ').slice(0, 140)).filter(Boolean);
-    if ((name === 'read_file' || name === 'replace_lines') && args) ['from', 'to'].forEach((k) => { if (args[k] != null && isFinite(+args[k])) out[k] = Math.max(0, Math.min(99999, Math.round(+args[k]))); else delete out[k]; });
+    if ((name === 'read_file' || name === 'replace_lines') && args) { const a1: Args = args; ['from', 'to'].forEach((k) => { if (a1[k] != null && isFinite(+a1[k])) out[k] = Math.max(0, Math.min(99999, Math.round(+a1[k]))); else delete out[k]; }); }
+    if (name === 'patos_ui' && !/^(look|open|click|type|key|close)$/.test(out.action || '')) out.action = 'look';
+    if (name === 'propose_plan' && args) {
+      const list = (v: unknown, n: number, max: number) => (Array.isArray(v) ? v : []).slice(0, n).map((x) => String(x).replace(MARKERS, ' ').slice(0, max).trim()).filter(Boolean);
+      out.steps = list(args.steps, 12, 200); out.questions = list(args.questions, 5, 200);
+      out.files = (Array.isArray(args.files) ? args.files : []).slice(0, 12).map((f: Args) => ({ name: String((f && f.name) || f || '').replace(MARKERS, ' ').slice(0, 60), why: String((f && f.why) || '').replace(MARKERS, ' ').slice(0, 160) })).filter((f: Args) => f.name);
+    }
     if (name === 'complete_task') out.task = Math.max(1, Math.min(12, Math.round(+(args && args.task) || 1)));
     if (name === 'set_permissions') ['add', 'remove'].forEach((k) => { if (Array.isArray(args && args[k])) out[k] = args![k].slice(0, 8).map((x: unknown) => String(x).toLowerCase().replace(/[^a-z]/g, '').slice(0, 20)).filter(Boolean); });
     return out;
@@ -680,4 +695,4 @@ const findBlock = (src: string, old: string): Found => {
         };
 const reindent = (text: string, indent: string): string => { const L = String(text).split('\n'); const ind = L.filter((l) => l.trim()).map((l) => (l.match(/^\s*/) || [''])[0].length); const m = ind.length ? Math.min(...ind) : 0; return L.map((l) => l.trim() ? indent + l.slice(m) : l).join('\n'); };
 
-export { jsToPit, findBlock, reindent, wrapMarkupAssign, loadErrorsGuide, errorFixes, undoRedeclare, wantsAction, needsCalculator, fenceCode, rangeTrap, STUDIO_TOOLS, safeArgs, clean, compact, personalAnswer, quebecize, unknownShortcuts, dropSentences, shorten, isQuestionOnly, leaks, KEEP_IT, toolFromText, TOOL_TEXT_START, pitBlocks, versionOf, stripEmoji, aboutPatOS, IDENTITY_EN, IDENTITY_FR, SPECIALISTS, route, detectLang, hasSwear, cleanSwears, TOOLS, TOOL_NAMES, build, search, loadKnowledge, unloadKnowledge, quebecoisHints, tokens };
+export { PLAN_TOOLS, jsToPit, findBlock, reindent, wrapMarkupAssign, loadErrorsGuide, errorFixes, undoRedeclare, wantsAction, needsCalculator, fenceCode, rangeTrap, STUDIO_TOOLS, safeArgs, clean, compact, personalAnswer, quebecize, unknownShortcuts, dropSentences, shorten, isQuestionOnly, leaks, KEEP_IT, toolFromText, TOOL_TEXT_START, pitBlocks, versionOf, stripEmoji, aboutPatOS, IDENTITY_EN, IDENTITY_FR, SPECIALISTS, route, detectLang, hasSwear, cleanSwears, TOOLS, TOOL_NAMES, build, search, loadKnowledge, unloadKnowledge, quebecoisHints, tokens };

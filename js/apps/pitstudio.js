@@ -556,9 +556,13 @@
       const agentLog = h('div', { class: 'ps-agent-log', role: 'log', 'aria-live': 'polite', 'data-empty': T('Tell Pat what to build or change. Pat writes PitCode, checks it, runs the app and fixes what fails. New permissions always ask you first.') });
       const agentIn = h('textarea', { class: 'field ps-agent-in', rows: '3', placeholder: T('What should Pat build or change? (e.g. a to-do list that remembers its items)') });
       const agentGo = h('button', { class: 'btn primary' }, T('Start')), agentStop = h('button', { class: 'btn', disabled: true }, T('Stop'));
+      // (5.0) plan mode: Pat reads the project and proposes a plan first (nothing is changed); Build it then does it
+      let planMode = PatOS.store.get('patcodePlanMode', false) === true;
+      const planSeg = PatOS.ui.segmented([['build', T('Build')], ['plan', T('Plan first')]], planMode ? 'plan' : 'build', (v) => { planMode = v === 'plan'; PatOS.store.set('patcodePlanMode', planMode); agentGo.textContent = planMode ? T('Plan') : T('Start'); });
+      if (planMode) agentGo.textContent = T('Plan');
       const agentBox = h('div', { class: 'ps-agent' },
         h('div', { class: 'ps-agent-head' }, h('b', {}, '✦ ' + T('Code with Pat')), h('span', { class: 'ps-agent-beta' }, T('Beta')), agentRevert, h('button', { class: 'tbtn', title: T('Close'), 'aria-label': T('Close'), onclick: () => win.el.classList.remove('ps-show-agent') }, '×')),
-        agentTasks, agentLog, h('div', { class: 'ps-agent-foot' }, agentIn, h('div', { class: 'ps-row' }, agentGo, agentStop)));
+        agentTasks, agentLog, h('div', { class: 'ps-agent-foot' }, agentIn, h('div', { class: 'ps-row ps-agent-btns' }, planSeg, h('span', { class: 'ps-grow' }), agentGo, agentStop)));
       main.appendChild(agentBox);
       const bPat = h('button', { class: 'btn ps-patbtn', title: T('Code with Pat') }, '✦ ' + T('Pat'));
       psBar.insertBefore(bPat, bRun);
@@ -584,6 +588,39 @@
           what_to_do: fixing ? 'Fix only the FIRST problem in problems_now: read its lines and its cause, then change exactly those lines with replace_lines (the numbers are in file_there_now). Keep every ( [ { and " closed.' : 'Make the change again, smaller, keeping every ( [ { and " closed. replace_lines with the numbers in file_there_now is the safest way.' };
       };
       const outline = () => ({ name: proj.name, language: proj.meta.language, entry: proj.meta.entry, files: Object.keys(proj.files).map((f) => ({ name: f, size: String(proj.files[f] || '').length })), permissions: proj.meta.permissions.slice() });
+      /* (5.0) patos_ui's eyes and hands: a window's visible text and the controls in it, numbered */
+      let uiAllowed = null; const uiOpened = new Set(); let planning = false, plan = null;
+      const UI_SEL = 'button, a[href], input, textarea, select, [role="button"], [role="tab"], [role="menuitem"], [role="checkbox"], [role="switch"], [role="option"], [contenteditable="true"]';
+      const UI_DANGER = /\b(delete|erase|remove|trash|reset|wipe|format|empty|sign out|log out|uninstall|supprimer|effacer|retirer|corbeille|vider|réinitialiser|déconnecter|désinstaller)\b/i;
+      const uiLabel = (el) => String(el.getAttribute('aria-label') || el.innerText || el.value || el.placeholder || el.title || el.name || el.tagName).replace(/\s+/g, ' ').trim().slice(0, 60);
+      const uiShown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[hidden]');
+      const uiWindows = () => PatOS.wm.windows.filter((w) => w.app.id !== 'pitstudio').map((w) => ({ window: w.id, app: w.app.id, title: w.title, front: w === PatOS.wm.active, minimized: !!w.minimized }));
+      const uiWin = (a) => { const all = PatOS.wm.windows.filter((w) => w.app.id !== 'pitstudio'); if (a.window != null && a.window !== '') return all.find((w) => String(w.id) === String(a.window)) || null; if (a.app) return all.find((w) => w.app.id === a.app) || null; const act = PatOS.wm.active; return act && act.app.id !== 'pitstudio' ? act : all[all.length - 1] || null; };
+      const uiControls = (w) => [...w.el.querySelectorAll(UI_SEL)].filter((el) => uiShown(el) && !el.closest('.traffic, .wm-traffic')).slice(0, 80);
+      function uiLook(w) {
+        if (!w) return { windows: uiWindows() }; const ctl = uiControls(w); w.__patCtl = ctl;
+        return { window: w.id, app: w.app.id, title: w.title, text: String(w.body.innerText || '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 2500),
+          controls: ctl.map((x, i) => i + ': ' + x.tagName.toLowerCase() + (x.type && x.tagName === 'INPUT' ? '[' + x.type + ']' : '') + ' "' + uiLabel(x) + '"' + (/INPUT|TEXTAREA|SELECT/.test(x.tagName) ? ' value="' + String(x.value || '').slice(0, 40) + '"' : '') + (x.disabled ? ' (disabled)' : '')) };
+      }
+      function uiFind(w, t, fields) {
+        const ctl = w.__patCtl && w.__patCtl.every((x) => x.isConnected) ? w.__patCtl : uiControls(w); w.__patCtl = ctl;
+        const pool = fields ? ctl.filter((x) => /INPUT|TEXTAREA|SELECT/.test(x.tagName) || x.isContentEditable) : ctl;
+        if (t !== '' && t != null && isFinite(+t) && String(t).trim() !== '') return ctl[+t] || null;
+        const lt = String(t || '').toLowerCase().trim(); if (!lt) return pool[0] || null;
+        return pool.find((x) => uiLabel(x).toLowerCase() === lt) || pool.find((x) => uiLabel(x).toLowerCase().includes(lt)) || null;
+      }
+      const uiTouch = (el) => { try { el.scrollIntoView({ block: 'nearest' }); el.classList.add('pat-touch'); setTimeout(() => el.classList.remove('pat-touch'), 700); } catch (e) {} };
+      /* plan mode: the plan as a card, with Build it and Change the plan */
+      function drawPlan(pl) {
+        const card = h('div', { class: 'ps-step ps-plan' },
+          h('b', {}, T('Plan')), pl.summary ? h('p', {}, pl.summary) : null, h('ol', {}, ...pl.steps.map((x) => h('li', {}, x))),
+          pl.files.length ? h('p', { class: 'ps-plan-meta' }, T('Files') + ': ' + pl.files.map((f) => f.name + (f.why ? ' (' + f.why + ')' : '')).join(', ')) : null,
+          pl.design ? h('p', { class: 'ps-plan-meta' }, T('Design') + ': ' + pl.design) : null,
+          pl.questions.length ? h('div', { class: 'ps-plan-meta' }, h('b', {}, T('Questions')), h('ul', {}, ...pl.questions.map((q) => h('li', {}, q)))) : null,
+          h('div', { class: 'ps-row' }, h('button', { class: 'btn primary', onclick: (e) => { if (agentAbort || !proj) return; e.currentTarget.disabled = true; codeWithPat(null, false, { plan: pl }); } }, T('Build it')),
+            h('button', { class: 'btn', onclick: () => { agentIn.placeholder = T('What should change in the plan?'); agentIn.focus(); } }, T('Change the plan'))));
+        agentLog.appendChild(card); agentLog.scrollTop = agentLog.scrollHeight;
+      }
       const AGENT_TOOLS = {
         list_files: () => outline(),
         // (5.0) with line numbers (for replace_lines, and for reading errors); from/to read a part of a long file
@@ -606,7 +643,7 @@
           // and the best version is kept; a longer file is protected like any edit)
           if (!isNew && before.split('\n').length >= 20) { const no = refused(n, before, code, 'write_file'); if (no) return no; }
           proj.files[n] = code; fsx().write(pdir(proj.name) + '/' + n, code); cur = n; view = 'code'; drawAll();
-          (isNew ? changes.created : changes.changed).add(n); changes.deleted.delete(n); tested = { run: false, build: false, ui: false };
+          (isNew ? changes.created : changes.changed).add(n); changes.deleted.delete(n); tested = { run: false, build: false, ui: false, cmd: false };
           const problems = problemsOf(n); const errs = problems.filter((p) => p.severity === 'error').length;
           stepTools(step(isNew ? '＋' : '✎', (isNew ? T('Created') : T('Rewrote')) + ' ' + n + ' · ' + code.split('\n').length + ' ' + T('lines') + (errs ? ' · ' + errs + ' ' + T('errors') : ''), errs ? 'act warn' : 'act'), n, before, code);
           return { saved: n, fixedByPitCode: fixed, problems, note: problems.length ? 'Fix every error (edit_file, one block at a time).' : 'No problems.' };
@@ -622,7 +659,7 @@
           const fixed = []; const code = repair(n, src.slice(0, f.at) + nt + src.slice(f.at + f.len), fixed); const before = src; const at = f.at;
           { const no = refused(n, before, code, 'edit_file', src.slice(0, at).split('\n').length); if (no) return no; }
           proj.files[n] = code; fsx().write(pdir(proj.name) + '/' + n, code); cur = n; view = 'code'; drawAll();
-          if (!changes.created.has(n)) changes.changed.add(n); tested = { run: false, build: false, ui: false };
+          if (!changes.created.has(n)) changes.changed.add(n); tested = { run: false, build: false, ui: false, cmd: false };
           const line = src.slice(0, at).split('\n').length; const problems = problemsOf(n); const errs = problems.filter((p) => p.severity === 'error').length;
           stepTools(step('✎', T('Edited') + ' ' + n + ' · ' + T('line') + ' ' + line + ' (−' + old.split('\n').length + ' +' + String(a.new_text || '').split('\n').length + ')' + (errs ? ' · ' + errs + ' ' + T('errors') : ''), errs ? 'act warn' : 'act'), n, before, code);
           return { edited: n, line, matched: f.how, fixedByPitCode: fixed, problems, note: problems.length ? 'Fix every error.' : 'No problems.' };
@@ -634,7 +671,7 @@
           const fixed = []; const code = repair(n, r.code, fixed); const before = src; const from = Math.floor(+a.from);
           { const no = refused(n, before, code, 'replace_lines', from); if (no) return no; }
           proj.files[n] = code; fsx().write(pdir(proj.name) + '/' + n, code); cur = n; view = 'code'; drawAll();
-          if (!changes.created.has(n)) changes.changed.add(n); tested = { run: false, build: false, ui: false };
+          if (!changes.created.has(n)) changes.changed.add(n); tested = { run: false, build: false, ui: false, cmd: false };
           const problems = problemsOf(n); const errs = PC().errors(problems).length;
           stepTools(step('✎', T('Edited') + ' ' + n + ' · ' + T('line') + ' ' + from + ' (−' + r.removed + ' +' + r.added + ')' + (errs ? ' · ' + errs + ' ' + T('errors') : ''), errs ? 'act warn' : 'act'), n, before, code);
           return { edited: n, lines_now: PC().numbered(code, from - 2, from + r.added + 2), fixedByPitCode: fixed, problems, note: problems.length && errs ? 'Fix the first error (its lines and cause are shown).' : 'No errors.' };
@@ -642,7 +679,7 @@
         delete_file: (a) => {
           const n = String(a.name || ''); if (proj.files[n] == null) return { error: 'No file named ' + n + '.' }; if (n === proj.meta.entry) return { error: n + ' is the start file: it cannot be deleted.' };
           const before = String(proj.files[n]); fsx().remove(pdir(proj.name) + '/' + n); delete proj.files[n]; if (cur === n) cur = proj.meta.entry; drawAll();
-          if (changes.created.has(n)) changes.created.delete(n); else changes.deleted.add(n); changes.changed.delete(n); tested = { run: false, build: false, ui: false };
+          if (changes.created.has(n)) changes.created.delete(n); else changes.deleted.add(n); changes.changed.delete(n); tested = { run: false, build: false, ui: false, cmd: false };
           stepTools(step('🗑', T('Deleted') + ' ' + n + ' (' + T('in the Trash') + ')', 'act'), n, before, null); return { deleted: n };
         },
         set_tasks: (a) => { tasks = (a.tasks || []).slice(0, 12).map((t) => ({ text: String(t), done: false })); drawTasks(); return { tasks: tasks.map((t, i) => (i + 1) + '. ' + t.text) }; },
@@ -661,12 +698,7 @@
           if (!run || !run.test) return { error: 'The app is not running: run_app first and fix its errors.' };
           const before = cons.childElementCount; const r = await run.test(a.steps || []); await new Promise((x) => setTimeout(x, 300));
           const lines = consoleSince(before); const errors = lines.filter((l) => l.startsWith('ERROR')).length, warnings = lines.filter((l) => l.startsWith('WARNING')).length;
-          const screen = (r && r.screen) || { text: '', controls: [] }; const want = a.expect ? String(a.expect) : '';
-          // expect should be exact text from the screen; a description ("the item should appear...") is checked by the words it quotes
-          const quoted = (want.match(/["“'‘]([^"”'’]{1,60})["”'’]/g) || []).map((q) => q.slice(1, -1));
-          const vague = !quoted.length && (want.length > 40 || want.split(/\s+/).length > 6);
-          const scr = (screen.text + '\n' + (screen.controls || []).join('\n')).toLowerCase(); // (placeholders, field values and button words count too)
-          const passed = !want || vague ? undefined : quoted.length ? quoted.every((q) => scr.includes(q.toLowerCase())) : scr.includes(want.toLowerCase());
+          const screen = (r && r.screen) || { text: '', controls: [] }; const { want, quoted, vague, passed } = PC().expectCheck(a.expect, screen); // (the same rule as the benchmark)
           if (!r.error && passed !== false && !errors) tested.ui = true;
           step('🧪', T('Tested') + ': ' + ((r.steps || []).join(', ') || T('looked at the screen')) + (want ? (passed ? ' · ✓ “' + want + '”' : ' · ✗ “' + want + '” ' + T('not on screen')) : '') + (errors ? ' · ' + errors + ' ' + T('errors') : ''), r.error || passed === false || errors ? 'act warn' : 'act ok2');
           return { error: r.error, steps: r.steps, screen, expect: want || undefined, passed, console: lines, errors, warnings, note: r.error ? r.error : vague ? 'expect must be a short exact text from the screen (like "milk"), not a description: read screen.text above, then test again with one.' : passed === false ? 'The screen does not show ' + (quoted.length ? quoted.join(', ') : want) + '. Read screen.text: if the app is right, your test was wrong; otherwise fix the app.' : errors ? 'Errors appeared while testing: fix them.' : 'The test passed.' };
@@ -697,6 +729,7 @@
           const stop = setTimeout(() => S.interrupt && S.interrupt(), 60000); const ab = () => S.interrupt && S.interrupt(); if (agentAbort) agentAbort.signal.addEventListener('abort', ab, { once: true });
           let code; try { code = await S.run(cmd); } finally { clearTimeout(stop); }
           const text = out.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').trim();
+          if (!code && /^\s*pit(code)?\s+(run\s+|test\b|check\s+|(?!-)\S+\.pit\b)/.test(cmd)) tested.cmd = true; // (a clean pit run, test or check: the test of .pit work)
           step(code ? '!' : '✓', (code ? T('Exit code') + ' ' + code : T('Done')) + (text ? ' · ' + text.split('\n').slice(-1)[0].slice(0, 90) : ''), code ? 'act warn' : 'act');
           // (files a command made in the project's folder show up in the project)
           try { const fresh = loadProject(proj.name); if (fresh) { Object.keys(fresh.files).forEach((f) => { if (proj.files[f] == null) { proj.files[f] = fresh.files[f]; changes.created.add(f); } }); drawSide(); } } catch (e) {}
@@ -712,10 +745,69 @@
             return { exitCode: r.code, output: r.output.slice(-11000), note: 'Linux has its own files (not the project\'s): write files there with shell commands (cat > file <<\'EOF\'). apk add installs software when signed in.' };
           } catch (e) { return { error: String(e.message || e) }; }
         },
+        /* (5.0) PatOS itself, like a person uses it: look at the screen, open an app, click, type, press a key. Asked once per
+           request; never PatCode's own window; anything that sounds like deleting or signing out asks again; Pat closes only
+           the windows it opened. */
+        patos_ui: async (a) => {
+          const act = String(a.action || 'look'); if (!/^(look|open|click|type|key|close)$/.test(act)) return { error: 'action is one of: look, open, click, type, key, close.' };
+          if (uiAllowed === null) uiAllowed = !!(await PatOS.confirmBox(T('Let Pat use PatOS?'), T('For this request, Pat can open apps, look at the screen, and click and type in PatOS windows, like you would. It never touches PatCode itself, and anything that deletes or signs out asks you first.'), { ok: T('Allow'), icon: 'pitstudio' }));
+          if (!uiAllowed) return { error: 'The person said no: do not use patos_ui for this request.' };
+          if (act === 'open') {
+            const id = String(a.app || '').trim(); const app = PatOS.apps[id] || Object.values(PatOS.apps).find((x) => x && String(x.name || '').toLowerCase() === id.toLowerCase());
+            if (!app || app.id === 'pitstudio') return { error: 'No app "' + id + '". Apps: ' + Object.values(PatOS.apps).filter((x) => x && x.name && !x.hidden && x.id !== 'pitstudio').slice(0, 60).map((x) => x.id).join(', ') };
+            const w = PatOS.launch(app.id); step('🪟', T('Opened') + ' ' + (app.name || app.id), 'act');
+            await new Promise((r) => setTimeout(r, 900)); if (w && w.id != null) uiOpened.add(w.id);
+            return Object.assign({ opened: app.id }, uiLook(w || uiWin({ app: app.id })));
+          }
+          const w = uiWin(a); if (!w) return Object.assign({ error: 'No PatOS window to work in: open an app first (action "open").' }, { windows: uiWindows() });
+          if (act === 'look') { step('👁', T('Looked at') + ' ' + w.title, 'act'); return uiLook(w); }
+          if (act === 'close') { if (!uiOpened.has(w.id)) return { error: 'Pat closes only the windows it opened in this request.' }; w.close(); uiOpened.delete(w.id); return { closed: w.title, windows: uiWindows() }; }
+          w.focus(); let did;
+          if (act === 'click') {
+            const el = uiFind(w, a.target, false); if (!el) return Object.assign({ error: 'Nothing called "' + a.target + '" in ' + w.title + '.' }, uiLook(w));
+            const name = uiLabel(el);
+            if (UI_DANGER.test(name) && !(await PatOS.confirmBox(T('Pat wants to click') + ' “' + name + '”', T('In') + ' ' + w.title + '. ' + T('This may delete something or sign you out. Allow it?'), { ok: T('Allow'), danger: true, icon: 'pitstudio' }))) return { error: 'The person said no to clicking "' + name + '".' };
+            uiTouch(el); el.click(); did = 'clicked "' + name + '"';
+          } else if (act === 'type') {
+            const el = a.into != null ? uiFind(w, a.into, true) : (w.el.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName) ? document.activeElement : uiFind(w, '', true));
+            if (!el) return Object.assign({ error: 'No text field' + (a.into ? ' called "' + a.into + '"' : '') + ' in ' + w.title + '.' }, uiLook(w));
+            uiTouch(el); el.focus(); const v = String(a.text == null ? '' : a.text);
+            if (el.isContentEditable) el.textContent = v; else { const d = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value'); if (d && d.set) d.set.call(el, v); else el.value = v; }
+            el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); did = 'typed "' + v.slice(0, 40) + '" into "' + uiLabel(el) + '"';
+          } else {
+            const key = String(a.key || ''); if (!/^(Enter|Escape|Tab|Backspace|Delete|Space|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Home|End|PageUp|PageDown|[a-zA-Z0-9])$/.test(key)) return { error: 'key is one key: Enter, Escape, Tab, Backspace, an arrow, or a letter.' };
+            const t = w.el.contains(document.activeElement) ? document.activeElement : w.body; ['keydown', 'keyup'].forEach((n) => t.dispatchEvent(new KeyboardEvent(n, { key: key === 'Space' ? ' ' : key, bubbles: true, cancelable: true })));
+            if (key === 'Enter' && t.form && t.form.requestSubmit) t.form.requestSubmit(); did = 'pressed ' + key;
+          }
+          step('🖱', did.charAt(0).toUpperCase() + did.slice(1) + ' · ' + w.title, 'act');
+          await new Promise((r) => setTimeout(r, 500));
+          const now = PatOS.wm.windows.includes(w) ? uiLook(w) : { note: 'That window closed.' }; return Object.assign({ did }, now, { windows: uiWindows() });
+        },
+        /* (5.0) the app as the person will have it: installed on their PatOS (they confirm, as with any app) and opened in its own window */
+        open_in_patos: async () => {
+          let app; try { app = toApp(proj); } catch (e) { return { error: 'It does not build: ' + String(e.message || e) + '. Fix that first (build_app).' }; }
+          const errs = Object.keys(proj.files).flatMap((f) => problemsOf(f).filter((p) => p.severity === 'error')); if (errs.length) return { error: 'Fix the errors first (check_code): it would not run.' };
+          let ok = false; try { ok = await P.install(app, { source: 'file' }); } catch (e) { return { error: String(e.message || e) }; }
+          if (!ok) return { error: 'The person did not install it: test it in PatCode instead (run_app, test_app).' };
+          const w = P.open(app.id); step('🪟', T('Opened') + ' ' + app.name + ' ' + T('in PatOS'), 'act'); await new Promise((r) => setTimeout(r, 1500));
+          if (w && w.id != null) uiOpened.add(w.id); if (uiAllowed === null) uiAllowed = true; // (installing it was the person's yes)
+          return Object.assign({ installed: app.id, version: app.version, note: 'Its own window, like the person will use it: patos_ui look, click and type in it (window ' + (w ? w.id : '?') + ').' }, w ? uiLook(w) : {});
+        },
+        /* (5.0) plan mode: the plan, shown to the person; nothing changes until they press Build it */
+        propose_plan: (a) => {
+          if (!planning) return { error: 'This is not plan mode: do the work (set_tasks, then the changes).' };
+          const steps = (Array.isArray(a.steps) ? a.steps : []).map((x) => String(x).trim()).filter(Boolean).slice(0, 12); if (!steps.length) return { error: 'steps is empty: list the steps of the plan, in order.' };
+          plan = { summary: String(a.summary || '').trim(), steps, files: (Array.isArray(a.files) ? a.files : []).slice(0, 12).map((f) => ({ name: String((f && f.name) || f || ''), why: String((f && f.why) || '') })).filter((f) => f.name), design: String(a.design || '').trim(), questions: (Array.isArray(a.questions) ? a.questions : []).map(String).filter(Boolean).slice(0, 4) };
+          drawPlan(plan); return { shown: true, note: 'The plan is shown to the person. Stop here: they will build it or ask for changes.' };
+        },
         patos_command: async (a) => { step('⌘', String(a.command || ''), 'act'); const t = PatOS.patAI.tools.patos_command; return t ? (await t(a)).result : { error: 'Not available.' }; },
         finish: (a) => {
           const touched = changes.created.size + changes.changed.size + changes.deleted.size;
-          if (touched && !(tested.run && tested.build && tested.ui)) return { error: 'Not finished yet: since your last change, ' + [!tested.run ? 'run_app' : '', !tested.ui ? 'test_app (a real click or typing, with what the screen should show in expect)' : '', !tested.build ? 'build_app' : ''].filter(Boolean).join(', ') + ' must come back clean. Test, fix, then finish.' };
+          // (5.0) only .pit files the app doesn't use changed (a program, a module and its tests): a clean pit run, pit test or
+          // pit check is their test; anything else is tested by running, clicking and building the app
+          const pitOnly = PC().onlyPitWork([...changes.created, ...changes.changed, ...changes.deleted], proj.files);
+          if (touched && pitOnly && !tested.cmd) return { error: 'Not finished yet: since your last change, run what you wrote with run_command (pit run file.pit, or pit test for *_test.pit files) and make it come back clean.' };
+          if (touched && !pitOnly && !(tested.run && tested.build && tested.ui)) return { error: 'Not finished yet: since your last change, ' + [!tested.run ? 'run_app' : '', !tested.ui ? 'test_app (a real click or typing, with what the screen should show in expect)' : '', !tested.build ? 'build_app' : ''].filter(Boolean).join(', ') + ' must come back clean. Test, fix, then finish.' };
           return { done: true, summary: String(a.summary || '') };
         }
       };
@@ -765,7 +857,7 @@
         if (!o.css) { const undo = (c) => { const seen = new Set(); return c.split('\n').map((l) => { const m = /^(\s*)pit\s+([A-Za-z_]\w*)\s*=(?!=)/.exec(l); if (!m) return l; if (seen.has(m[2])) return l.replace(/^(\s*)pit\s+/, '$1'); seen.add(m[2]); return l; }).join('\n'); }; const before = code; code = undo(code); if (code !== before) fixed.push('a name declared twice is just changed'); }
         return code;
       }
-      let tasks = [], changes = null, tested = { run: false, build: false, ui: false };
+      let tasks = [], changes = null, tested = { run: false, build: false, ui: false, cmd: false };
       function drawTasks() {
         agentTasks.innerHTML = ''; agentTasks.hidden = !tasks.length; if (!tasks.length) return;
         const cur = tasks.findIndex((t) => !t.done);
@@ -814,31 +906,38 @@
         agentResume.append(h('div', {}, h('b', {}, T('Pat stopped before finishing')), h('span', {}, '“' + String(x.goal).slice(0, 120) + '”' + (t.length ? ' · ' + (t.length - left) + '/' + t.length + ' ' + T('tasks done') : ''))),
           h('div', { class: 'ps-row' }, h('button', { class: 'btn primary', onclick: () => codeWithPat(null, true) }, T('Continue')), h('button', { class: 'btn', onclick: () => { saveSession(Object.assign(x, { done: true })); drawResume(); } }, T('Dismiss'))));
       }
-      async function codeWithPat(goal, resume) {
+      const PLAN_TOOLS = /^(list_files|read_file|check_code|search_docs|propose_plan)$/;
+      async function codeWithPat(goal, resume, opts) {
+        opts = opts || {};
         if (!PatOS.patAI && PatOS.loadPatAI) { try { await PatOS.loadPatAI(); } catch (e) {} } // (Pat Intelligence's code, loaded the first time)
         if (!PatOS.patAI || !PatOS.patAI.usable()) { step('ℹ', T('Turn on Pat Intelligence first: Settings › Pat Intelligence.'), 'warn'); PatOS.launch('settings', { pane: 'patai' }); return; }
         if (!PatOS.account.signedIn()) { step('ℹ', T('Sign in to your PatOS account to use Pat Intelligence.'), 'warn'); return; }
         if (window.PitCode == null && PatOS.loadPitCode) { try { await PatOS.loadPitCode(); } catch (e) {} }
         const fr = (PatOS.settings.language || '').startsWith('fr'); const prev = loadSession(); let msgs;
-        if (resume && prev && prev.goal) {
+        uiAllowed = null; uiOpened.clear(); planning = planMode && !opts.plan && !resume; plan = null; agentIn.placeholder = T('What should Pat build or change? (e.g. a to-do list that remembers its items)');
+        if (opts.plan) {
+          // the approved plan: its steps are the tasks, and the conversation that made it goes on
+          goal = (prev && prev.goal) || opts.plan.summary || T('Plan'); tasks = opts.plan.steps.map((t) => ({ text: t, done: false }));
+          msgs = PC().pack((prev && prev.msgs) || [], 30).concat([{ role: 'user', content: (fr ? 'Construis le plan approuvé. Les tâches sont déjà en place (n’appelle pas set_tasks) : ' : 'Build the approved plan. The tasks are already set (do not call set_tasks): ') + tasks.map((t, i) => (i + 1) + '. ' + t.text).join('; ') + (fr ? '\nAppelle complete_task après chacune, puis teste et finish.' : '\nCall complete_task after each one, then test and finish.') }]);
+        } else if (resume && prev && prev.goal) {
           goal = prev.goal; tasks = (prev.tasks || []).map((t) => ({ text: t.text, done: !!t.done }));
           const left = tasks.map((t, i) => t.done ? null : (i + 1) + '. ' + t.text).filter(Boolean);
           msgs = PC().pack(prev.msgs || [], 30).concat([{ role: 'user', content: (fr ? 'Continue cette demande là où tu t’es arrêté : ' : 'Continue this request where you stopped: ') + goal + (left.length ? (fr ? '\nTâches qui restent : ' : '\nTasks left: ') + left.join('; ') : '') + (fr ? '\nLes fichiers ont peut-être changé depuis : regarde-les (list_files, read_file) avant de changer quoi que ce soit.' : '\nThe files may have changed since: look at them (list_files, read_file) before changing anything.') }]);
         } else { const recentPrev = prev && prev.msgs && Date.now() - (prev.at || 0) < 864e5; msgs = PC().pack(recentPrev ? prev.msgs : [], 20).concat([{ role: 'user', content: goal }]); tasks = []; } // (the same conversation for a day: a follow-up knows what was just made)
         checkpoint = { files: Object.assign({}, proj.files), meta: JSON.stringify(proj.meta) }; agentRevert.hidden = false;
-        drawTasks(); changes = { created: new Set(), changed: new Set(), deleted: new Set(), perms: false }; tested = { run: false, build: false, ui: false };
+        drawTasks(); changes = { created: new Set(), changed: new Set(), deleted: new Set(), perms: false }; tested = { run: false, build: false, ui: false, cmd: false };
         best = {}; fails = {}; stuck = null;
         Object.keys(proj.files).forEach((f) => { if (optsFor(f)) best[f] = { code: String(proj.files[f]), errs: errCount(f) }; }); // (what it was before Pat started counts too)
-        step(resume ? '↻' : '›', resume ? T('Continue') + ': ' + goal : goal, 'me'); agentGo.disabled = true; agentStop.disabled = false; agentIn.value = '';
+        step(opts.plan ? '›' : resume ? '↻' : '›', opts.plan ? T('Build it') + ': ' + goal : resume ? T('Continue') + ': ' + goal : planning ? T('Plan') + ': ' + goal : goal, 'me'); agentGo.disabled = true; agentStop.disabled = false; agentIn.value = '';
         const ac = new AbortController(); agentAbort = ac; agentResume.hidden = true; let finished = null, why = 'stopped';
         const keep = () => saveSession({ goal, msgs: PC().pack(msgs, 40), tasks: tasks.map((t) => ({ text: t.text, done: t.done })), done: !!finished, why });
         try {
           let round = 0;
-          let lastSig = '', same = 0, looped = null;
-          for (; round < 40 && !finished && !stuck && !looped; round++) {
+          let lastSig = '', same = 0, looped = null, planned = false;
+          for (; round < 40 && !finished && !stuck && !looped && !planned; round++) {
             // "Thinking…" until the first words; then the bubble is Pat saying what it's doing
             const bubble = step('', '', 'pat thinking'); bubble.lastChild.innerHTML = '<span class="ps-dots">' + PatOS.esc(T('Thinking')) + '<i>.</i><i>.</i><i>.</i></span>'; let text = '';
-            const end = await PatOS.patAI.stream({ messages: recent(msgs), ctx: { lang: fr ? 'fr' : 'en', mode: 'studio', project: outline() } }, (ev) => {
+            const end = await PatOS.patAI.stream({ messages: recent(msgs), ctx: { lang: fr ? 'fr' : 'en', mode: 'studio', project: outline(), plan: planning } }, (ev) => {
               if (ev.type === 'status' && ev.text) step('📖', String(ev.text).slice(0, 160), 'act');
               if (ev.type === 'wait') { if (ev.offline) { if (!offStep) offStep = step('⏸', T('You’re offline. Pat keeps working on your app; it continues here when you’re back online.'), 'act'); } else if (offStep) { offStep.remove(); offStep = null; } }
               if (ev.type === 'delta' || ev.type === 'replace') { text = ev.type === 'delta' ? text + ev.text : ev.text; bubble.classList.remove('thinking'); bubble.lastChild.textContent = text.trim(); agentLog.scrollTop = agentLog.scrollHeight; }
@@ -848,13 +947,15 @@
               msgs.push(end.assistant);
               for (const c of end.calls) {
                 const fn = AGENT_TOOLS[c.name]; let out;
-                try { out = fn ? await fn(c.arguments || {}) : { error: 'Unknown tool.' }; } catch (e) { out = { error: String(e.message || e) }; }
+                if (planning && !PLAN_TOOLS.test(c.name)) out = { error: 'Plan mode: nothing is changed or run yet. Read what you need (list_files, read_file, check_code, search_docs), then call propose_plan; the person builds it after.' };
+                else try { out = fn ? await fn(c.arguments || {}) : { error: 'Unknown tool.' }; } catch (e) { out = { error: String(e.message || e) }; }
                 if (/^(write_file|edit_file|replace_lines)$/.test(c.name) && out && (!out.error || out.notSaved)) out = watchFix(String((c.arguments || {}).name || ''), out, !!out.notSaved);
                 if (c.name === 'finish' && out.done) finished = out.summary || T('Done.');
                 // (5.0) the same call refused the same way again and again: Pat is told plainly at 3, and stops at 5
                 if (out && out.error) { const sg = c.name + JSON.stringify(c.arguments || {}).slice(0, 4000) + String(out.error).slice(0, 200); same = sg === lastSig ? same + 1 : 1; lastSig = sg; } else { same = 0; lastSig = ''; }
                 if (same === 3) out = Object.assign({}, out, { repeated: 'You made this exact call 3 times and got the same answer. Calling it again will not work: read the error and do what it asks (for example run_app, test_app and build_app before finish; read_file before edit_file).' });
                 if (same >= 5) looped = c.name;
+                if (c.name === 'propose_plan' && out && out.shown) planned = true;
                 // the plan stays in view: after real work, which task is in progress and what's left (so tasks get checked off)
                 if (tasks.length && /^(write_file|edit_file|replace_lines|delete_file|run_app|test_app|build_app)$/.test(c.name) && out && !out.error) { const left = tasks.map((t, i) => t.done ? null : (i + 1) + '. ' + t.text).filter(Boolean); if (left.length) { out.tasks_left = left; out.reminder = 'Task ' + left[0] + ' is in progress: call complete_task as soon as it is done, then go to the next one.'; } }
                 msgs.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(out).slice(0, 11500) });
@@ -862,7 +963,8 @@
               keep(); // (after every step: closing the window, a crash or going offline loses nothing)
             } else { if (text.trim()) msgs.push({ role: 'assistant', content: text.trim() }); why = 'answered'; break; }
           }
-          if (finished) {
+          if (planned) why = 'planned';
+          else if (finished) {
             why = 'finished';
             // the summary: Pat's words, then exactly what changed (from PatCode's own record, never from memory)
             const list = (label, set) => set.size ? label + ': ' + [...set].join(', ') : null;
@@ -874,9 +976,10 @@
         } catch (e) { why = e.name === 'AbortError' ? 'stopped' : 'error'; agentLog.querySelectorAll('.ps-step.thinking').forEach((x) => x.remove()); step('!', e.name === 'AbortError' ? T('Stopped.') : (e.code === 'offline' ? T('Pat Intelligence is offline right now.') : T('That didn’t work') + ': ' + (e.message || e)), 'warn'); }
         finally {
           // a question answered without changing anything counts as done; anything else that didn't finish can be continued
+          if (why === 'planned') finished = finished || true;
           if (why === 'answered' && !(changes.created.size + changes.changed.size + changes.deleted.size)) finished = finished || true;
           try { putBackBest(); } catch (e) {} try { keep(); } catch (e) {}
-          agentAbort = null; agentGo.disabled = false; agentStop.disabled = true; saveFile(); saveMeta(); checkNow(); drawResume();
+          planning = false; agentAbort = null; agentGo.disabled = false; agentStop.disabled = true; saveFile(); saveMeta(); checkNow(); drawResume();
         }
       }
       agentGo.onclick = () => { const g = agentIn.value.trim(); if (g && proj) codeWithPat(g); };

@@ -1,7 +1,7 @@
 [
   {
     "version": "5.0.0",
-    "beta": 101,
+    "beta": 102,
     "date": "2026-12-08",
     "title": {
       "en": "PatOS 5.0: Daylight",
@@ -33,7 +33,9 @@
         "LIFE is calmer: card titles are plain words instead of small capitals (Emotions, Plans, Dreams, without the notes in brackets), the bars are one solid color, nothing pulses any more, and the portrait of Félix keeps to what he is doing and his three rings.",
         "PatOS starts faster: Patoogle, the Developer Center and the Emoji & Symbols picker now load the first time you use them, so there is about 110 KB less to read when PatOS starts. Ctrl+Shift+Space and Edit › Emoji & Symbols work as before.",
         "Code with Pat in PatCode is far more careful. A change that would add errors is no longer saved, so a working file never gets broken by a fix. Pat sees every file with its line numbers, can replace exact lines, and is told where a syntax error really starts (often a missing } a few lines above). It only counts tries that make no progress, gets a fresh look before going in circles, and stops if it repeats the same step. A request that stopped can be picked up with Continue, even after closing PatCode, and a follow-up remembers what Pat just made.",
-        "Pat designs like a pro: every new PitCode project, and every app Pat writes, starts with the PatOS look (a clear title, one main button, clean fields, lists and cards that follow Light, Dark and your accent color), and Pat knows the new design guide."
+        "Pat designs like a pro: every new PitCode project, and every app Pat writes, starts with the PatOS look (a clear title, one main button, clean fields, lists and cards that follow Light, Dark and your accent color), and Pat knows the new design guide.",
+        "Code with Pat can plan first: choose Plan first, and Pat looks at your project and shows a plan (the steps, the files, the design and any questions) without changing anything. Build it follows that plan step by step, or Change the plan to adjust it. Pat can also use PatOS like you do, if you allow it for that request: open an app, look at the screen, click and type, and install the app it made to try it as a real app. It never touches PatCode itself, and anything that deletes or signs out asks you first.",
+        "The Terminal has a pit command for PitCode: pit run, pit check, pit test (every *_test.pit file), pit fmt and pit -e. Pat uses it to test .pit programs and modules, which are now finished only after a clean run."
       ],
       "fr": [
         "Le Liquid Glass est plus clair et ressemble plus à du vrai verre : il ne teinte plus et n’éclaircit plus ce qu’il y a derrière (un fond d’écran mauve reste mauve, pas magenta), la face de chaque panneau grossit très légèrement comme un morceau de verre épais, son bord arrondi courbe l’image et sépare un peu plus ses couleurs, seul ce bord est givré, et le verre projette une ombre plus pâle qu’un objet opaque, avec un mince trait de lumière qu’il concentre.",
@@ -60,10 +62,12 @@
         "LIFE est plus calme : les titres des cartes sont en mots simples plutôt qu’en petites majuscules (Émotions, Plans, Rêves, sans les notes entre parenthèses), les barres sont d’une seule couleur, plus rien ne clignote, et le portrait de Félix s’en tient à ce qu’il fait et à ses trois anneaux.",
         "PatOS démarre plus vite : Patoogle, le Centre des développeurs et le sélecteur Émojis et symboles se chargent maintenant la première fois que tu t’en sers, donc il y a environ 110 Ko de moins à lire au démarrage. Ctrl+Maj+Espace et Édition › Émojis et symboles marchent comme avant.",
         "Coder avec Pat dans PatCode est beaucoup plus minutieux. Un changement qui ajouterait des erreurs n’est plus enregistré, donc une correction ne brise jamais un fichier qui marche. Pat voit chaque fichier avec ses numéros de ligne, peut remplacer des lignes précises, et sait où une erreur de syntaxe commence vraiment (souvent un } qui manque quelques lignes plus haut). Il compte seulement les essais qui n’avancent pas, prend du recul avant de tourner en rond, et arrête s’il répète la même étape. Une demande qui s’est arrêtée peut reprendre avec Continuer, même après avoir fermé PatCode, et une suite se souvient de ce que Pat vient de faire.",
-        "Pat fait du design comme un pro : chaque nouveau projet PitCode, et chaque app que Pat écrit, commence avec le look PatOS (un titre clair, un seul bouton principal, des champs, des listes et des cartes propres qui suivent le thème clair, sombre et ta couleur d’accent), et Pat connaît le nouveau guide de design."
+        "Pat fait du design comme un pro : chaque nouveau projet PitCode, et chaque app que Pat écrit, commence avec le look PatOS (un titre clair, un seul bouton principal, des champs, des listes et des cartes propres qui suivent le thème clair, sombre et ta couleur d’accent), et Pat connaît le nouveau guide de design.",
+        "Coder avec Pat peut planifier d’abord : choisis Planifier d’abord, et Pat regarde ton projet et montre un plan (les étapes, les fichiers, le design et ses questions) sans rien changer. Construire suit ce plan étape par étape, ou Changer le plan pour l’ajuster. Pat peut aussi utiliser PatOS comme toi, si tu le permets pour cette demande : ouvrir une app, regarder l’écran, cliquer et taper, et installer l’app qu’il a faite pour l’essayer comme une vraie app. Il touche jamais à PatCode lui-même, et tout ce qui supprime ou déconnecte te demande d’abord.",
+        "Le Terminal a une commande pit pour PitCode : pit run, pit check, pit test (chaque fichier *_test.pit), pit fmt et pit -e. Pat s’en sert pour tester les programmes et les modules .pit, qui sont maintenant finis seulement après un lancement sans erreur."
       ]
     },
-    "shown": 25
+    "shown": 26
   },
   {
     "version": "4.6.0",

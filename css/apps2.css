@@ -704,6 +704,12 @@
 @media (prefers-reduced-motion: reduce) { .ps-step.busy .ps-step-ic { animation: none; } }
 .ps-agent-foot { padding: 10px 12px; border-top: 1px solid var(--border, rgba(127,127,127,.2)); display: flex; flex-direction: column; gap: 8px; }
 .ps-agent-in { resize: vertical; min-height: 60px; font: inherit; }
+.ps-agent-btns .ui-seg { flex: 0 1 auto; } .ps-grow { flex: 1; }
+/* (5.0) plan mode's plan; .pat-touch: a control Pat touches in PatOS */
+.ps-step.ps-plan { display: block; border: 1px solid var(--border, rgba(127,127,127,.25)); border-radius: 12px; padding: 12px; font-size: 13px; }
+.ps-plan ol, .ps-plan ul { margin: 6px 0; padding-left: 20px; } .ps-plan li { margin: 2px 0; } .ps-plan p { margin: 4px 0; }
+.ps-plan-meta { font-size: 12px; opacity: .8; } .ps-plan .ps-row { margin-top: 10px; }
+.pat-touch { outline: 2px solid var(--accent, #0a84ff) !important; outline-offset: 2px; }
 .mobile .ps-agent { position: absolute; inset: 0; width: auto; z-index: 5; }
 /* Code with Pat, second version: Pat narrates, actions are quiet rows, a task checklist, "Thinking…" */
 .ps-step.pat { background: rgba(139,92,246,.10); border-radius: 12px; padding: 8px 10px; }
