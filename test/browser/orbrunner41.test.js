@@ -18,7 +18,7 @@ test('Orb Runner: the shop, worlds, power-ups, and it all stays', { skip: skipNo
   await page.locator('.or-over.menu').click({ button: 'right', position: { x: 120, y: 120 } });
   assert.equal(await adminMenuItem().count(), 0, 'regular accounts cannot open the admin menu');
   if (!(await ev(() => PatOS.has3D))) { await page.close(); return; } // (no WebGL here)
-  assert.match(await page.innerText('.or-over'), /ORB RUNNER[\s\S]*Best\s*0[\s\S]*0[\s\S]*World\s*1[\s\S]*Play[\s\S]*Balls/);
+  assert.match(await page.innerText('.or-over'), /ORB RUNNER[\s\S]*Best\s*0[\s\S]*0[\s\S]*World\s*1[\s\S]*Play[\s\S]*Shop/);
 
   // the shop: 11 balls, the first one is yours
   await page.click('.or-btn.ghost'); await page.waitForSelector('.or-ball');
@@ -84,7 +84,7 @@ test('Orb Runner: the shop, worlds, power-ups, and it all stays', { skip: skipNo
   await ev(() => { PatOS.setLanguage('fr'); O().shop(); }); await page.waitForTimeout(300);
   assert.match(await page.innerText('.or-ball[data-ball="royal"]'), /Or royal/);
   await page.keyboard.press('Escape'); await page.waitForSelector('.or-over.menu');
-  assert.match(await page.innerText('.or-over'), /Jouer[\s\S]*Boules/);
+  assert.match(await page.innerText('.or-over'), /Jouer[\s\S]*Boutique/);
 
   await ev(() => PatOS.setLanguage('en'));
   await ev(() => {

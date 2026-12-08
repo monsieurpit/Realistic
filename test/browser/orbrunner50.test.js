@@ -64,3 +64,51 @@ test('Orb Runner 5.0: slide, close calls, revive, missions, pause', { skip: skip
   assert.equal(await ev(() => O().wallet()), w1 + 120, 'only gems and score (60 each) pay in this run');
   assert.deepEqual(errors, []); await page.close();
 });
+
+test('Orb Runner 5.0: the daily run, trails, music, new achievements', { skip: skipNoBrowser }, async () => {
+  const page = await b.newPage({ viewport: { width: 1280, height: 800 } }); const errors = await boot(page, srv.base, { fresh: true });
+  const ev = (f, a) => page.evaluate(f, a);
+  await ev(() => { window.O = () => PatOS.wm.windowsOf('orbrunner')[0]._orb; PatOS.store.set('orbWallet', 1000); PatOS.store.set('gcDailyBest', { [PatOS.gc.dayId()]: 7777 }); });
+  await ev(() => PatOS.launch('orbrunner')); await page.waitForSelector('.or-over.menu h1', { timeout: 20000 });
+  if (!(await ev(() => PatOS.has3D))) { await page.close(); return; }
+
+  // today's run: on the menu, its own best (not the 2048 daily's)
+  assert.match(await page.innerText('.or-daily'), /Daily Run[\s\S]*the same for everyone/);
+  // the same road for everyone: two daily runs spawn the same rows
+  const road = () => ev(() => { const o = O(); o.start(true); o.S.safe = 999; return new Promise((r) => setTimeout(() => r(o.objs().map((x) => (x.poolKey || '') + '@' + x.m.position.x.toFixed(1))), 400)); });
+  const r1 = await road(); const r2 = await road();
+  assert.ok(r1.length > 5); assert.deepEqual(r1.slice(0, 6), r2.slice(0, 6), 'the same road');
+  assert.ok(await ev(() => !!O().daily()), 'a daily run');
+  // its end: no Continue (the same chances for everyone), today's board, and its best kept apart from 2048's
+  await ev(() => { const o = O(); o.S.safe = 0; o.S.spawnZ = -1e9; o.S.score = 1234; o.place('box', o.S.lane, -4); });
+  await page.waitForFunction(() => O().S.state === 'over', null, { timeout: 4000 }); await page.waitForSelector('.or-over:not(.hidden) .or-btn');
+  const over = await page.innerText('.or-over');
+  assert.match(over, /Daily Run/); assert.match(over, /Today’s leaderboard[\s\S]*Sign in/); assert.doesNotMatch(over, /Continue/);
+  const best = await ev(() => PatOS.store.get('gcDailyBest', {}));
+  assert.equal(best[await ev(() => PatOS.gc.dayId())], 7777, '2048’s daily best is untouched');
+  assert.ok(best['orbrunner:' + (await ev(() => PatOS.gc.dayId()))] > 0, 'Orb Runner’s own');
+  assert.ok((await ev(() => PatOS.store.get('gcAch', {})))['orb-daily'], 'Daily Runner');
+
+  // trails: buy, use, kept
+  assert.equal(await ev(() => O().buyTrail('rainbow')), true); assert.equal(await ev(() => O().trail()), 'rainbow');
+  assert.equal(await ev(() => O().wallet()), 200); assert.equal(await ev(() => O().buyTrail('gold')), true); assert.equal(await ev(() => O().buyTrail('ember')), false, 'can’t pay');
+  assert.ok((await ev(() => PatOS.store.get('gcAch', {})))['orb-trail'], 'Trailblazer');
+  await ev(() => { PatOS.wm.closeAll(); }); await page.waitForTimeout(500);
+  await ev(() => PatOS.launch('orbrunner')); await page.waitForSelector('.or-over.menu h1');
+  assert.deepEqual(await ev(() => [O().trail(), O().ownedTrails()]), ['gold', ['glow', 'rainbow', 'gold']]);
+  // the shop's Trails tab
+  await page.click('.or-btn.ghost'); await page.click('.or-seg [data-tab="trails"]'); await page.waitForSelector('.or-ball[data-trail]');
+  assert.equal(await page.$$eval('.or-ball[data-trail]', (l) => l.length), 6);
+  assert.match(await page.innerText('.or-ball[data-trail="gold"]'), /In use/);
+  await page.click('.or-ball[data-trail="rainbow"]'); assert.equal(await ev(() => O().trail()), 'rainbow');
+  await page.keyboard.press('Escape'); await page.waitForSelector('.or-over.menu');
+
+  // music: plays during a run, the switch turns it off and is remembered
+  await ev(() => O().start()); await page.waitForTimeout(200);
+  const audio = await ev(() => !!(PatOS.audio && PatOS.audio()));
+  if (audio) assert.equal(await ev(() => O().music()), true, 'music during a run');
+  await ev(() => O().setMusic(false)); assert.equal(await ev(() => O().music()), false);
+  assert.equal(await ev(() => PatOS.store.get('orbMusic')), false);
+  await ev(() => O().pause()); await ev(() => { PatOS.wm.closeAll(); }); await page.waitForTimeout(400);
+  assert.deepEqual(errors, []); await page.close();
+});

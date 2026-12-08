@@ -40,6 +40,11 @@
     ['orb-10k', 'orbrunner', 'Ten Thousand', 'Score 10,000.', (s) => s.best >= 10000],
     ['orb-buy', 'orbrunner', 'New Ball', 'Buy a ball.', (s) => (s.ev.buy || 0) >= 1],
     ['orb-gems', 'orbrunner', 'Gem Hoarder', 'Collect 1,000 gems.', (s) => (s.sum.gems || 0) >= 1000],
+    ['orb-near', 'orbrunner', 'Close Shave', 'Get 10 close calls in one run.', (s) => (s.max.near || 0) >= 10],
+    ['orb-slide', 'orbrunner', 'Limbo', 'Slide under 25 bars in one run.', (s) => (s.max.slides || 0) >= 25],
+    ['orb-mission', 'orbrunner', 'On a Mission', 'Finish 10 missions.', (s) => (s.ev.mission || 0) >= 10],
+    ['orb-daily', 'orbrunner', 'Daily Runner', 'Play an Orb Runner daily run.', (s) => (s.ev.daily || 0) >= 1],
+    ['orb-trail', 'orbrunner', 'Trailblazer', 'Buy a trail.', (s) => (s.ev.trail || 0) >= 1],
     ['slither-150', 'slither', 'Big Snake', 'Reach length 150.', (s) => s.best >= 150],
     ['chess-win', 'chess', 'Checkmate', 'Beat the computer.', (s) => s.wins >= 1],
     ['sudoku-win', 'sudoku', 'Solved', 'Solve a puzzle.', (s) => s.wins >= 1],
@@ -64,6 +69,7 @@
   /* ---------- the daily challenge ---------- */
   const dayId = (d) => { d = d || new Date(); return '' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0'); };
   function seeded(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  const dailyKey = (game, id) => game === '2048' ? id : game + ':' + id; // (each game keeps its own best of the day; 2048 as before)
   const seedOf = (id) => [...('patos-daily-' + id)].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
 
   /* ---------- leaderboards ---------- */
@@ -86,7 +92,7 @@
       const a = all(); const s = Object.assign({ plays: 0, best: 0, wins: 0, max: {}, sum: {}, ev: {} }, a[game]); s.max = Object.assign({}, s.max); s.sum = Object.assign({}, s.sum); s.ev = Object.assign({}, s.ev);
       const score = Math.max(0, Math.floor(+r.score || 0)); const before = s.best;
       s.plays++; s.last = Date.now(); if (score > s.best) s.best = score; if (r.win) s.wins++;
-      ['tile', 'world'].forEach((k) => { if (r[k] > (s.max[k] || 0)) s.max[k] = r[k]; });
+      ['tile', 'world', 'near', 'slides'].forEach((k) => { if (r[k] > (s.max[k] || 0)) s.max[k] = r[k]; });
       ['gems'].forEach((k) => { if (r[k]) s.sum[k] = (s.sum[k] || 0) + r[k]; });
       if (r.win && r.level === 'hard') s.ev.hard = (s.ev.hard || 0) + 1;
       if (r.win && r.level === 6) s.ev.big = (s.ev.big || 0) + 1;
@@ -94,7 +100,8 @@
       if (GAMES[game].board && score > 0 && score > before) post(game, score);
       if (r.daily) {
         const days = store.get('gcDailyDays', []) || []; if (!days.includes(r.daily)) store.set('gcDailyDays', days.concat([r.daily]).slice(-400));
-        const db = store.get('gcDailyBest', {}) || {}; if (score > (db[r.daily] || 0)) { db[r.daily] = score; store.set('gcDailyBest', db); post(game + '-d' + r.daily, score); }
+        const key = dailyKey(game, r.daily); if (game !== '2048') s.ev.daily = (s.ev.daily || 0) + 1, a[game] = s, store.set('gcStats', a);
+        const db = store.get('gcDailyBest', {}) || {}; if (score > (db[key] || 0)) { db[key] = score; store.set('gcDailyBest', db); post(game + '-d' + r.daily, score); }
       }
       checkAch(game); PatOS.emit && PatOS.emit('gc', { game, score, best: s.best, newBest: score > before && before > 0 });
       return { best: s.best, newBest: score > before && before > 0 };
@@ -102,6 +109,8 @@
     /* another moment worth counting (a ball bought) */
     event(game, name) { const a = all(); const s = Object.assign({ plays: 0, best: 0, wins: 0, max: {}, sum: {}, ev: {} }, a[game]); s.ev = Object.assign({}, s.ev); s.ev[name] = (s.ev[name] || 0) + 1; a[game] = s; store.set('gcStats', a); checkAch(game); },
     daily: () => { const id = dayId(); return { id, game: '2048', rand: seeded(seedOf(id)), best: (store.get('gcDailyBest', {}) || {})[id] || 0, played: (store.get('gcDailyDays', []) || []).includes(id) }; },
+    /* (5.0) today's run of another game: its own seed, best and board */
+    dailyFor(game) { const id = dayId(); const seed = seedOf(game + '-' + id); return { id, seed, rand: seeded(seed), best: (store.get('gcDailyBest', {}) || {})[dailyKey(game, id)] || 0, board: game + '-d' + id }; },
     dayId, seeded,
     /* the boards: everyone's top scores, or you and your friends */
     signedIn: () => !!me(),

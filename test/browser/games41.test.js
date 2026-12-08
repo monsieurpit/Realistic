@@ -27,7 +27,7 @@ test('Games: home, achievements, the daily challenge, leaderboards signed out, F
   const n1 = await ev(() => window.__n.filter((n) => n.icon === 'games').map((n) => [n.title, n.body]));
   assert.deepEqual(n1, [['Achievements unlocked', 'First Game · Checkmate']]);
   assert.match(await ev(() => [...document.querySelectorAll('.gm-card')].find((c) => /Chess/.test(c.textContent)).textContent), /1 win/);
-  assert.match(await page.innerText('.gm-player'), /2 \/ 25/);
+  assert.match(await page.innerText('.gm-player'), /2 \/ 30/);
 
   // the daily challenge: the same tiles every time today
   const deal = async () => { await ev(() => G().start('2048', { daily: PatOS.gc.daily().id })); await page.waitForSelector('.g2-tile'); return ev(() => [...document.querySelectorAll('.g2-tile')].map((t) => t.style.getPropertyValue('--r') + t.style.getPropertyValue('--c') + ':' + t.textContent).sort().join()); };
@@ -51,9 +51,9 @@ test('Games: home, achievements, the daily challenge, leaderboards signed out, F
 
   // achievements page
   await ev(() => G().go('achievements'));
-  assert.match(await page.innerText('.gm-main'), /Achievements\s*4 \/ 25|Achievements[\s\S]*\/ 25/);
+  assert.match(await page.innerText('.gm-main'), /Achievements\s*4 \/ 30|Achievements[\s\S]*\/ 30/);
   assert.equal(await ev(() => document.querySelectorAll('.gm-ach.got').length), await ev(() => Object.keys(PatOS.gc.unlocked()).length));
-  assert.equal(await ev(() => document.querySelectorAll('.gm-ach').length), 25);
+  assert.equal(await ev(() => document.querySelectorAll('.gm-ach').length), 30); // (5.0: five more for Orb Runner)
   // leaderboards, signed out
   await ev(() => G().go('boards'));
   assert.match(await page.innerText('.gm-main'), /Sign in to see leaderboards/);
