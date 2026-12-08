@@ -8909,6 +8909,7 @@ PatOS.build = {"channel":"beta","version":"5.0.0","beta":103,"shown":27};
   const shownBeta = (r) => (r && (r.shown || r.beta)) || 0;
   const relText = (r, k) => (r && r[k] ? (typeof r[k] === 'string' ? r[k] : r[k][PatOS.lang === 'fr' ? 'fr' : 'en'] || r[k].en) : '');
   const betaOn = () => !!(PatOS.settings && PatOS.settings.betaUpdates);
+  const STABLE = /^\d+\.\d+\.\d+$/;
   const idOf = (r) => (r ? r.version + (r.beta ? 'b' + r.beta : '') : '');
   const label = (r) => (r ? 'PatOS ' + r.version + (r.beta ? ' ' + T('beta') + ' ' + shownBeta(r) : '') : 'PatOS');
   /* bigger means newer; a beta is older than the finished version it leads to (2.0.0 beta 11 < 2.0.0) */
@@ -8970,7 +8971,20 @@ PatOS.build = {"channel":"beta","version":"5.0.0","beta":103,"shown":27};
       },
       check: (force) => check(force !== false),
       /* Beta updates on or off: a beta is downloaded quietly from now on, or never */
-      setBeta(on) { PatOS.setSetting('betaUpdates', !!on); U.state = 'idle'; ask({ patosHello: { betaOn: !!on } }).then(() => check(true)); },
+      setBeta(on) { PatOS.setSetting('betaUpdates', !!on); U.state = 'idle'; ask({ patosHello: { betaOn: !!on, chosen: true } }).then(() => check(true)); },
+      /* (5.0) go back to any finished version still on the server (frozen: 1.7.0 and later). Beta updates turn off, and the
+         device stays on that version (no automatic update) until its person updates again. */
+      canGoBackTo: (r) => !!(r && r.available && !r.beta && STABLE.test(String(r.version)) && isNewer(U.current, r) && !isNewer({ version: '1.7.0' }, r)),
+      async goBackTo(r) {
+        if (!U.canGoBackTo(r)) return false;
+        if (noWorker()) { PatOS.setSetting('betaUpdates', false); chooseOnServer(r); return PatOS.restartPatOS ? PatOS.restartPatOS({ update: true }) : location.reload(); }
+        PatOS.setSetting('betaUpdates', false); set('downloading');
+        const res = await ask({ patosInstall: { id: r.version } }, 180000);
+        if (!res || !res.ok) { set('idle'); PatOS.alertBox(T('That didn’t work'), (res && res.error) || T('You’re offline. PatOS checks again when the internet is back.'), { icon: 'about' }); return false; }
+        remember(res); pageLog('went back', { to: r.version });
+        try { localStorage.setItem('patos-boot', JSON.stringify({ pending: false, fails: 0 })); } catch (e) {}
+        return PatOS.restartPatOS ? PatOS.restartPatOS({ update: true }) : location.reload();
+      },
       /* downloads the version offered (if there is one), switches to it, and restarts PatOS on its own boot screen */
       async restart(o) {
         o = o || {};
@@ -9040,11 +9054,12 @@ PatOS.build = {"channel":"beta","version":"5.0.0","beta":103,"shown":27};
     let lastInput = Date.now(), hiddenSince = document.hidden ? Date.now() : 0, autoTried = false;
     ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((ev) => window.addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true, capture: true }));
     document.addEventListener('visibilitychange', () => { hiddenSince = document.hidden ? Date.now() : 0; });
-    setInterval(() => {
+    setInterval(async () => {
       if (autoTried || U.state !== 'ready' || !U.newer || !U.autoAt() || Date.now() < U.autoAt()) return;
       const idle = Date.now() - lastInput;
       if (!((hiddenSince && Date.now() - hiddenSince > 10 * 60000) || (!PatOS.loggedIn && idle > 3 * 60000) || idle > 30 * 60000)) return;
-      autoTried = true; pageLog('auto update', { want: idOf(U.target), hidden: !!hiddenSince, idle: Math.round(idle / 1000) }); U.restart();
+      autoTried = true; const st = await ask({ patosVersion: true }, 5000); if (st && st.pinned) return;
+      pageLog('auto update', { want: idOf(U.target), hidden: !!hiddenSince, idle: Math.round(idle / 1000) }); U.restart();
     }, 60000);
     // a gentle reminder every 20 minutes until it is installed
     setInterval(() => { if (U.state === 'ready' && !document.hidden && PatOS.loggedIn && Date.now() - told > 20 * 60000) tellReady(); }, 30000);
@@ -13187,7 +13202,7 @@ window.PatOS.frStrings = {
     'Light or dark': 'Clair ou sombre',
     'Diff': 'Différences', 'Undone': 'Annulé', 'Revert all': 'Tout annuler', 'Tested': 'Testé', 'not on screen': 'pas à l’écran', 'looked at the screen': 'regardé l’écran', 'Too big to show.': 'Trop gros pour être affiché.', 'Reverted every change Pat made for this request.': 'Chaque changement fait par Pat pour cette demande a été annulé.', 'Put every file back as it was before this request': 'Remettre chaque fichier comme avant cette demande',
     'Done.': 'Terminé.', 'Rewrote': 'Réécrit', 'lines': 'lignes', 'line': 'ligne', 'in the Trash': 'dans la Corbeille', 'Thinking': 'Réflexion', 'Built': 'Construit', 'Build failed': 'La construction a échoué', 'Build has errors': 'La construction a des erreurs', 'The app runs with no errors': 'L’app roule sans erreur', 'Pat stopped before finishing. Ask again to keep going.': 'Pat a arrêté avant de finir. Redemande pour continuer.',
-    'Code with Pat': 'Coder avec Pat', 'It installs by itself the next time PatOS isn’t in use.': 'Elle s’installe toute seule la prochaine fois que PatOS n’est pas utilisé.', 'If you don’t, it installs by itself on': 'Sinon, elle s’installe toute seule le', 'while PatOS isn’t in use.': 'pendant que PatOS n’est pas utilisé.', 'Your work and windows come back.': 'Ton travail et tes fenêtres reviennent.', 'Plan first': 'Planifier', 'Plan': 'Plan', 'Design': 'Design', 'Build it': 'Construire', 'What should change in the plan?': 'Qu’est-ce qui doit changer dans le plan?', 'Change the plan': 'Changer le plan', 'Let Pat use PatOS?': 'Laisser Pat utiliser PatOS?', 'For this request, Pat can open apps, look at the screen, and click and type in PatOS windows, like you would. It never touches PatCode itself, and anything that deletes or signs out asks you first.': 'Pour cette demande, Pat peut ouvrir des apps, regarder l’écran, et cliquer et taper dans les fenêtres de PatOS, comme toi. Il touche jamais à PatCode lui-même, et tout ce qui supprime ou déconnecte te demande d’abord.', 'Looked at': 'Regardé', 'Pat wants to click': 'Pat veut cliquer sur', 'This may delete something or sign you out. Allow it?': 'Ça pourrait supprimer quelque chose ou te déconnecter. Le permettre?', 'in PatOS': 'dans PatOS', 'Stopped.': 'Arrêté.', 'Changed': 'Modifié', 'Created': 'Créé',
+    'Code with Pat': 'Coder avec Pat', 'Go back to': 'Revenir à', 'PatOS restarts on that version and stays on it until you update. Beta updates turn off. Things that came after it may not show while you use it; they come back when you update.': 'PatOS redémarre sur cette version et y reste jusqu’à ce que tu mettes à jour. Les mises à jour bêta s’éteignent. Ce qui est venu après pourrait ne pas s’afficher pendant que tu l’utilises; ça revient quand tu mets à jour.', 'Go Back to This Version': 'Revenir à cette version', 'It installs by itself the next time PatOS isn’t in use.': 'Elle s’installe toute seule la prochaine fois que PatOS n’est pas utilisé.', 'If you don’t, it installs by itself on': 'Sinon, elle s’installe toute seule le', 'while PatOS isn’t in use.': 'pendant que PatOS n’est pas utilisé.', 'Your work and windows come back.': 'Ton travail et tes fenêtres reviennent.', 'Plan first': 'Planifier', 'Plan': 'Plan', 'Design': 'Design', 'Build it': 'Construire', 'What should change in the plan?': 'Qu’est-ce qui doit changer dans le plan?', 'Change the plan': 'Changer le plan', 'Let Pat use PatOS?': 'Laisser Pat utiliser PatOS?', 'For this request, Pat can open apps, look at the screen, and click and type in PatOS windows, like you would. It never touches PatCode itself, and anything that deletes or signs out asks you first.': 'Pour cette demande, Pat peut ouvrir des apps, regarder l’écran, et cliquer et taper dans les fenêtres de PatOS, comme toi. Il touche jamais à PatCode lui-même, et tout ce qui supprime ou déconnecte te demande d’abord.', 'Looked at': 'Regardé', 'Pat wants to click': 'Pat veut cliquer sur', 'This may delete something or sign you out. Allow it?': 'Ça pourrait supprimer quelque chose ou te déconnecter. Le permettre?', 'in PatOS': 'dans PatOS', 'Stopped.': 'Arrêté.', 'Changed': 'Modifié', 'Created': 'Créé',
     'What should Pat build or change? (e.g. a to-do list that remembers its items)': 'Qu’est-ce que Pat devrait créer ou changer? (p. ex. une liste de tâches qui se souvient de ses éléments)',
     'Tell Pat what to build or change. Pat writes PitCode, checks it, runs the app and fixes what fails. New permissions always ask you first.': 'Dis à Pat quoi créer ou changer. Pat écrit du PitCode, le vérifie, lance l’app et corrige ce qui marche pas. Une nouvelle permission te demande toujours d’abord.',
     'Checked': 'Vérifié', 'no problems': 'aucun problème', 'A PatOS account and the internet': 'Un compte PatOS et Internet', 'Running the app': 'L’app roule', 'errors in the console': 'erreurs dans la console',
@@ -37402,7 +37417,13 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
             if (list.some((r) => r.more && !r.notes) && !PatOS.releaseNotes && !win._notesAsked) { win._notesAsked = true; const sc = document.createElement('script'); sc.src = 'js/release-notes.js'; sc.onload = () => { if (pane === 'update') renderMain(); }; document.head.appendChild(sc); }
             if (list.length) {
               out.appendChild(h('h3', {}, T('Update history')));
-              out.appendChild(h('div', { class: 'su-history' }, ...list.map((r) => h('details', { class: 'su-old' }, h('summary', {}, h('b', {}, label(r)), h('span', {}, rt(r, 'title')), h('small', {}, fmtDate(r.date))), notesOf(r)))));
+              // (5.0) any finished version still on the server can be gone back to (1.7.0 and later)
+              const goBack = async (r) => {
+                if (!(await PatOS.confirmBox(T('Go back to') + ' ' + label(r) + '?', T('PatOS restarts on that version and stays on it until you update. Beta updates turn off. Things that came after it may not show while you use it; they come back when you update.'), { ok: T('Go Back'), icon: 'about' }))) return;
+                U.goBackTo(r);
+              };
+              out.appendChild(h('div', { class: 'su-history' }, ...list.map((r) => h('details', { class: 'su-old' }, h('summary', {}, h('b', {}, label(r)), h('span', {}, rt(r, 'title')), h('small', {}, fmtDate(r.date))),
+                U && U.canGoBackTo && U.canGoBackTo(r) ? h('div', { class: 'su-btns su-back' }, h('button', { class: 'btn', onclick: () => goBack(r) }, T('Go Back to This Version'))) : null, notesOf(r)))));
             }
             out.appendChild(group(row(T('Something wrong after an update?'), h('button', { class: 'btn', onclick: () => { pane = 'system'; renderMain(); drawSide(); } }, T('Go Back to the Previous Version…')))));
           };

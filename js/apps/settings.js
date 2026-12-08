@@ -375,7 +375,13 @@
             if (list.some((r) => r.more && !r.notes) && !PatOS.releaseNotes && !win._notesAsked) { win._notesAsked = true; const sc = document.createElement('script'); sc.src = 'js/release-notes.js'; sc.onload = () => { if (pane === 'update') renderMain(); }; document.head.appendChild(sc); }
             if (list.length) {
               out.appendChild(h('h3', {}, T('Update history')));
-              out.appendChild(h('div', { class: 'su-history' }, ...list.map((r) => h('details', { class: 'su-old' }, h('summary', {}, h('b', {}, label(r)), h('span', {}, rt(r, 'title')), h('small', {}, fmtDate(r.date))), notesOf(r)))));
+              // (5.0) any finished version still on the server can be gone back to (1.7.0 and later)
+              const goBack = async (r) => {
+                if (!(await PatOS.confirmBox(T('Go back to') + ' ' + label(r) + '?', T('PatOS restarts on that version and stays on it until you update. Beta updates turn off. Things that came after it may not show while you use it; they come back when you update.'), { ok: T('Go Back'), icon: 'about' }))) return;
+                U.goBackTo(r);
+              };
+              out.appendChild(h('div', { class: 'su-history' }, ...list.map((r) => h('details', { class: 'su-old' }, h('summary', {}, h('b', {}, label(r)), h('span', {}, rt(r, 'title')), h('small', {}, fmtDate(r.date))),
+                U && U.canGoBackTo && U.canGoBackTo(r) ? h('div', { class: 'su-btns su-back' }, h('button', { class: 'btn', onclick: () => goBack(r) }, T('Go Back to This Version'))) : null, notesOf(r)))));
             }
             out.appendChild(group(row(T('Something wrong after an update?'), h('button', { class: 'btn', onclick: () => { pane = 'system'; renderMain(); drawSide(); } }, T('Go Back to the Previous Version…')))));
           };

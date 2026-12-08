@@ -17,6 +17,7 @@
   const shownBeta = (r) => (r && (r.shown || r.beta)) || 0;
   const relText = (r, k) => (r && r[k] ? (typeof r[k] === 'string' ? r[k] : r[k][PatOS.lang === 'fr' ? 'fr' : 'en'] || r[k].en) : '');
   const betaOn = () => !!(PatOS.settings && PatOS.settings.betaUpdates);
+  const STABLE = /^\d+\.\d+\.\d+$/;
   const idOf = (r) => (r ? r.version + (r.beta ? 'b' + r.beta : '') : '');
   const label = (r) => (r ? 'PatOS ' + r.version + (r.beta ? ' ' + T('beta') + ' ' + shownBeta(r) : '') : 'PatOS');
   /* bigger means newer; a beta is older than the finished version it leads to (2.0.0 beta 11 < 2.0.0) */
@@ -78,7 +79,20 @@
       },
       check: (force) => check(force !== false),
       /* Beta updates on or off: a beta is downloaded quietly from now on, or never */
-      setBeta(on) { PatOS.setSetting('betaUpdates', !!on); U.state = 'idle'; ask({ patosHello: { betaOn: !!on } }).then(() => check(true)); },
+      setBeta(on) { PatOS.setSetting('betaUpdates', !!on); U.state = 'idle'; ask({ patosHello: { betaOn: !!on, chosen: true } }).then(() => check(true)); },
+      /* (5.0) go back to any finished version still on the server (frozen: 1.7.0 and later). Beta updates turn off, and the
+         device stays on that version (no automatic update) until its person updates again. */
+      canGoBackTo: (r) => !!(r && r.available && !r.beta && STABLE.test(String(r.version)) && isNewer(U.current, r) && !isNewer({ version: '1.7.0' }, r)),
+      async goBackTo(r) {
+        if (!U.canGoBackTo(r)) return false;
+        if (noWorker()) { PatOS.setSetting('betaUpdates', false); chooseOnServer(r); return PatOS.restartPatOS ? PatOS.restartPatOS({ update: true }) : location.reload(); }
+        PatOS.setSetting('betaUpdates', false); set('downloading');
+        const res = await ask({ patosInstall: { id: r.version } }, 180000);
+        if (!res || !res.ok) { set('idle'); PatOS.alertBox(T('That didn’t work'), (res && res.error) || T('You’re offline. PatOS checks again when the internet is back.'), { icon: 'about' }); return false; }
+        remember(res); pageLog('went back', { to: r.version });
+        try { localStorage.setItem('patos-boot', JSON.stringify({ pending: false, fails: 0 })); } catch (e) {}
+        return PatOS.restartPatOS ? PatOS.restartPatOS({ update: true }) : location.reload();
+      },
       /* downloads the version offered (if there is one), switches to it, and restarts PatOS on its own boot screen */
       async restart(o) {
         o = o || {};
@@ -148,11 +162,12 @@
     let lastInput = Date.now(), hiddenSince = document.hidden ? Date.now() : 0, autoTried = false;
     ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((ev) => window.addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true, capture: true }));
     document.addEventListener('visibilitychange', () => { hiddenSince = document.hidden ? Date.now() : 0; });
-    setInterval(() => {
+    setInterval(async () => {
       if (autoTried || U.state !== 'ready' || !U.newer || !U.autoAt() || Date.now() < U.autoAt()) return;
       const idle = Date.now() - lastInput;
       if (!((hiddenSince && Date.now() - hiddenSince > 10 * 60000) || (!PatOS.loggedIn && idle > 3 * 60000) || idle > 30 * 60000)) return;
-      autoTried = true; pageLog('auto update', { want: idOf(U.target), hidden: !!hiddenSince, idle: Math.round(idle / 1000) }); U.restart();
+      autoTried = true; const st = await ask({ patosVersion: true }, 5000); if (st && st.pinned) return;
+      pageLog('auto update', { want: idOf(U.target), hidden: !!hiddenSince, idle: Math.round(idle / 1000) }); U.restart();
     }, 60000);
     // a gentle reminder every 20 minutes until it is installed
     setInterval(() => { if (U.state === 'ready' && !document.hidden && PatOS.loggedIn && Date.now() - told > 20 * 60000) tellReady(); }, 30000);

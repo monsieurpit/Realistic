@@ -173,7 +173,7 @@ async function checkBeta() {
    older PatOS get it too. */
 const AUTO_AFTER = 2 * 864e5; let lastStableCheck = 0;
 async function checkStable(force) {
-  await stateReady; if (!state || state.channel !== 'stable' || state.useOld) return;
+  await stateReady; if (!state || state.channel !== 'stable' || state.useOld || state.pinned) return;
   if (!force && Date.now() - lastStableCheck < 10 * 60000) return; lastStableCheck = Date.now();
   const cur = state.ver || (STABLE_ID.test(String(state.installed)) ? { version: state.installed, beta: 0 } : null); if (!cur) return;
   let list; try { list = await (await fetch('/api/updates', { cache: 'no-store' })).json(); } catch (e) { return; }
@@ -191,7 +191,7 @@ async function setChannel(ch) {
   await cleanup();
 }
 const runningId = () => (state.useOld && state.previous ? state.previous : state.installed);
-const status = () => ({ ok: true, running: cacheName(runningId()), newest: cacheName(state.installed), current: cacheName(state.installed), previous: state.previous ? cacheName(state.previous) : null, useOld: !!state.useOld, since: state.since, channel: state.channel, installed: state.installed, pending: state.pending || null, ver: state.ver || null, legacy: !!state.legacy });
+const status = () => ({ ok: true, running: cacheName(runningId()), newest: cacheName(state.installed), current: cacheName(state.installed), previous: state.previous ? cacheName(state.previous) : null, useOld: !!state.useOld, since: state.since, channel: state.channel, installed: state.installed, pending: state.pending || null, ver: state.ver || null, legacy: !!state.legacy, pinned: !!state.pinned });
 
 // (a download that hangs must never keep the worker from starting: it waits at most 60 s, the rest goes on afterwards)
 const atMost = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
@@ -242,14 +242,17 @@ self.addEventListener('message', (e) => {
     try {
       await stateReady; if (!(await hasVersion(state))) await prepare().catch(() => {});
       if (!state) return reply({ ok: false, reason: 'none' });
-      if (d.patosHello) { log('hello', { betaOn: !!d.patosHello.betaOn }); await setChannel(d.patosHello.betaOn ? 'beta' : 'stable'); await checkBeta().catch(() => {}); }
+      if (d.patosHello) { log('hello', { betaOn: !!d.patosHello.betaOn }); if (d.patosHello.chosen && d.patosHello.betaOn && state.pinned) await update((s) => Object.assign({}, s, { pinned: false })); await setChannel(d.patosHello.betaOn && !state.pinned ? 'beta' : 'stable'); await checkBeta().catch(() => {}); }
       if (d.patosCheck) { await checkBeta().catch(() => {}); await checkStable(true).catch(() => {}); if (state.legacy && !state.pending) await prepare().catch(() => {}); }
       if (d.patosInstall) {
         log('install asked', { want: d.patosInstall });
         const want = d.patosInstall.beta ? 'beta' : String(d.patosInstall.id || '');
         if (want !== 'beta' && !STABLE_ID.test(want)) return reply({ ok: false, error: 'That is not a version.' });
         let m; try { m = await fetchManifest(want); await download(m); } catch (er) { return reply({ ok: false, error: String((er && er.message) || er) }); }
+        // (5.0) going back to an older finished version on purpose: the device stays on it (no automatic update, no beta) until its person updates
+        const older = !!(m.channel !== 'beta' && state.ver && newerVer(state.ver, verOf(m)));
         await promote(m);
+        await update((s) => Object.assign({}, s, { pinned: older }, older ? { channel: 'stable', pending: null, pendingVer: null, pendingAuto: false } : {}));
       }
       if (d.patosRollback) {
         if (!state.previous || !(await caches.has(cacheName(state.previous)))) return reply({ ok: false, reason: 'none' });

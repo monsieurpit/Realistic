@@ -201,3 +201,24 @@ test('a finished version out for less than two days waits for the person', { ski
     await ctx.close();
   } finally { srv.stop(); c.remove(); }
 });
+
+// (5.0) going back to any finished version still on the server (1.7.0 and later): the device switches, Beta updates turn off,
+// and it stays there (the two-day automatic update does not pull it forward) until its person updates.
+test('going back to an older finished version keeps the device there until its person updates', { skip: skipNoBrowser }, async () => {
+  const c = copyProject(); asBeta(c.dir); const srv = await startServer({ cwd: c.dir, root: 'beta' });
+  try {
+    const { ctx, page } = await visit(srv);
+    await page.evaluate(() => PatOS.update.setBeta(true)); await page.evaluate(() => PatOS.update.check(true));
+    const r = await page.evaluate(() => { const l = PatOS.update.releases; const v = l.find((x) => x.version === '1.7.0'); return { found: !!v, can: PatOS.update.canGoBackTo(v), available: v && v.available, tooOld: PatOS.update.canGoBackTo({ version: '1.6.0', available: true }) }; });
+    assert.deepEqual(r, { found: true, can: true, available: true, tooOld: false });
+    await page.evaluate(() => { PatOS.update.goBackTo(PatOS.update.releases.find((x) => x.version === '1.7.0')); });
+    await until(page, () => window.PatOS && PatOS.build && PatOS.build.version === '1.7.0', 60000); await ready(page);
+    let st = await status(page); assert.equal(st.installed, '1.7.0'); assert.equal(st.pinned, true); assert.equal(st.channel, 'stable');
+    assert.equal(await page.evaluate(() => !!PatOS.settings.betaUpdates), false, 'Beta updates turned off');
+    // a newer finished version, out long enough to install by itself: a device that went back on purpose stays
+    addRelease(c.dir, '1.9.0', new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 10));
+    await page.evaluate(() => PatOS.updateManager.ask({ patosCheck: true }, 120000)); st = await status(page); assert.equal(st.pending, null);
+    await reload(page); assert.equal(await page.evaluate(() => PatOS.build.version), '1.7.0');
+    await ctx.close();
+  } finally { srv.stop(); c.remove(); }
+});

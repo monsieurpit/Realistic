@@ -75,7 +75,7 @@ const server = http.createServer((req, res) => {
   }
   if (p === '/api/updates' || p === '/api/updates/beta') {
     let all = []; try { all = JSON.parse(fs.readFileSync(path.join(ROOT, 'updates.json'), 'utf8')); } catch (e) {}
-    return sendJSON(req, res, 200, p === '/api/updates' ? all.filter((r) => !r.beta) : all.find((r) => r.beta) || null); // releases, or the beta being built
+    return sendJSON(req, res, 200, p === '/api/updates' ? all.filter((r) => !r.beta).map((r) => (/^\d+\.\d+\.\d+$/.test(String(r.version)) && fs.existsSync(path.join(ROOT, 'releases', r.version, 'index.html')) ? Object.assign({}, r, { available: true }) : r)) : all.find((r) => r.beta) || null); // (available: a frozen copy exists, so a device can go back to it) // releases, or the beta being built
   }
   // the files of one version of PatOS: /_v/<version>/<file> (see update-manager.js and sw.js)
   if (p.startsWith('/_v/')) {
