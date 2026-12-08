@@ -30,4 +30,6 @@ test('fix hints for the nightly loop’s new mistakes: test syntax, and ";" in m
   assert.match(C.hint('test "average" {\n}', { line: 1, message: 'Unexpected text.' }), /test\("its name", \(\) => \{[\s\S]*expect\(add\(2, 3\), 5\)/);
   assert.match(C.hint('x', { line: 1, message: "Unexpected ';' inside {}" }), /calls ONE function/);
   assert.match(C.hint('x', { line: 1, message: "Unexpected '=' inside {}" }), /calls ONE function/);
+  assert.match(C.hint('share average, largest', { line: 1, message: "Expected pit, lock, kind, a function or { names } after 'share'" }), /share average\(list\) => \{/);
+  assert.match(C.hint('from "./stats" import { average }', { line: 1, message: 'Unexpected text.' }), /use \{ average, largest \} from "\.\/stats\.pit"/);
 });

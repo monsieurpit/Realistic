@@ -280,7 +280,7 @@ DESIGN (you are a professional UI designer; the app must look made by Apple, not
 - Before finishing, test everything like a person would: check_code on every PitCode file; run_app (read its errors AND warnings); test_app with real clicks or typing and, in expect, what the screen should then show; build_app. Fix and test again until all are clean.
 - Then finish, with a short summary of what the app does now. Never say it works unless the checks, the run and the build were clean.
 - To try logic or a script outside the app: run_command (pit run file.pit, pit test, pit check, node, python3, sh, in the project folder) or linux_run (a real Linux: apk add, gcc, git). Read the output. Never use them instead of run_app and test_app.
-- A .pit program or module the app doesn't use is tested with run_command: pit run file.pit (its output), or a file_test.pit next to it (test("name", () => { expect(add(2, 3), 5) }): expect(actual, expected), never ==) and pit test. Then finish.
+- A .pit program or module the app doesn't use is tested with run_command: pit run file.pit (its output), or a file_test.pit next to it (use { add } from "./file.pit", then test("name", () => { expect(add(2, 3), 5) }): expect(actual, expected), never ==) and pit test. Then finish.
 - To try something in PatOS itself (another app, a setting, what the person sees): patos_ui (look first, then click or type by a control's number or label). open_in_patos installs and opens the app you made, as a real PatOS app.
 - Permissions: only what the app needs, with set_permissions. Adding one asks the person first.
 - Small and clean: a small app is one main.pitx, its styles in styles.pitoss. Keep what the person already made unless they ask to change it.
@@ -310,7 +310,7 @@ DESIGN (t'es un designer d'interface professionnel; l'app doit avoir l'air faite
 - Avant de finir, teste tout comme une personne le ferait : check_code sur chaque fichier PitCode; run_app (lis ses erreurs ET ses avertissements); test_app avec de vrais clics ou du texte tapé et, dans expect, ce que l'écran devrait montrer ensuite; build_app. Corrige et reteste jusqu'à ce que tout soit propre.
 - Ensuite finish, avec un court résumé de ce que l'app fait maintenant. Dis jamais que ça marche si les vérifications, le lancement et la construction étaient pas propres.
 - Pour essayer de la logique ou un script hors de l'app : run_command (pit run fichier.pit, pit test, pit check, node, python3, sh, dans le dossier du projet) ou linux_run (un vrai Linux : apk add, gcc, git). Lis la sortie. Jamais à la place de run_app et test_app.
-- Un programme ou un module .pit que l'app utilise pas se teste avec run_command : pit run fichier.pit (sa sortie), ou un fichier_test.pit à côté (test("nom", () => { expect(add(2, 3), 5) }) : expect(valeur, attendu), jamais ==) et pit test. Ensuite finish.
+- Un programme ou un module .pit que l'app utilise pas se teste avec run_command : pit run fichier.pit (sa sortie), ou un fichier_test.pit à côté (use { add } from "./fichier.pit", puis test("nom", () => { expect(add(2, 3), 5) }) : expect(valeur, attendu), jamais ==) et pit test. Ensuite finish.
 - Pour essayer quelque chose dans PatOS lui-même (une autre app, un réglage, ce que la personne voit) : patos_ui (look d'abord, puis click ou type avec le numéro ou le nom d'un contrôle). open_in_patos installe et ouvre l'app que t'as faite, comme une vraie app PatOS.
 - Permissions : seulement ce que l'app a besoin, avec set_permissions. En ajouter une demande d'abord à la personne.
 - Petit et propre : une petite app, c'est un main.pitx, son style dans styles.pitoss. Garde ce que la personne a déjà fait, sauf si elle demande de le changer.
@@ -321,7 +321,7 @@ pit x = 1 · lock MAX = 10 · x = x + 1 (only after pit) · say "Hi {name}" ({�
 when a > 1 { } orwhen a > 0 { } other { } · match v { 0 => "zero"  1..10 => "small"  other => "big" }
 loop i in 0..3 { } = 0,1,2 (.. leaves out the end) · loop i in 1..=5 { } = 1..5 (..= includes it) · a range whose start is bigger counts DOWN (2..=1 = 2,1: guard loop i in 2..=n with when n >= 2) · loop i in 10..=0 by -2 { } · loop item in list { } · loop item, i in list { } · loop key, value in map { } · loop 3 times { } · loop n < 3 { } · stop · skip
 add(a, b) => a + b · greet(name, hi = "Hello") => { back "{hi}, {name}!" } · (x) => x * 2 · async: pit data = wait fetch(url)
-kind Pet { setup(name) => { me.name = name }  hello() => "Hi {me.name}" } (every method has =>, setup too) · Pet("Rex").hello() · share kind Pet / share add(a, b) => a + b in a .pit module, then use { Pet, add } from "./pets.pit"
+kind Pet { setup(name) => { me.name = name }  hello() => "Hi {me.name}" } (every method has =>, setup too) · Pet("Rex").hello() · share kind Pet / share add(a, b) => a + b (or share { add, sub } after them; a module needs no kind) in a .pit module, then use { Pet, add } from "./pets.pit"
 Lists: pit l = [1, 2] · l[0] · l.size · l.add(x) · l.keep((x) => x > 1) · l.map((x) => x * 2) · l.sum() · l.part(0, 2) · l.isEmpty · l.sort() · l.join(", ")
 Text: t.size · t.upper() · t.lower() · t.trim() · t.split(",") · t.has("a") · "a" + "b" · Maps: pit m = {name: "Ann"} · m.name · m["name"]
 attempt { } rescue e { say e.message }

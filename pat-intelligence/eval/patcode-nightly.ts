@@ -62,14 +62,14 @@ function mistakesOf(result: any) {
     let order = ONLY ? all.filter((t) => ONLY.includes(t.id)) : all.slice(state.next % all.length).concat(all.slice(0, state.next % all.length));
     order = order.slice(0, MAX);
     const runDir = path.join(DIR, 'runs', day); fs.mkdirSync(runDir, { recursive: true });
-    const patos = await startPatOS(); let done = 0;
+    const patos = await startPatOS(); let done = 0; const before = fs.readdirSync(runDir).filter((f) => /^\d+-/.test(f)).length; // (a second run the same day adds to the night's files)
     try {
       for (const task of order) {
         if (Date.now() - t0 > MINUTES * 60000) break;
         let r: any;
         try { r = await runTask(task, patos, PORT); } catch (e) { r = { id: task.id, kind: task.kind, goal: task.goal, pass: false, crashed: String((e as Error).stack || e).slice(0, 2000) }; }
         done++; results.push(r);
-        writeJSON(path.join(runDir, String(done).padStart(2, '0') + '-' + task.id + '.json'), r);
+        writeJSON(path.join(runDir, String(before + done).padStart(2, '0') + '-' + task.id + '.json'), r);
         console.log((r.pass ? '✓ ' : '✗ ') + task.id + ' · ' + (r.rounds || 0) + ' rounds, ' + (r.seconds || 0) + ' s' + (r.pass ? '' : ' · ' + (r.crashed ? 'crashed' : !r.finished ? 'not finished' : (r.acceptance && r.acceptance.why) || (r.errors || [])[0] || (r.runErrors || [])[0] || '')));
         // the data, written as it comes (a crash or the Mac sleeping keeps what's done)
         if (r.pass && (r.notSaved || 0) <= 3 && (r.kind === 'pit' || !r.design || r.design.score >= 3) && !r.stuck && !r.looped)
