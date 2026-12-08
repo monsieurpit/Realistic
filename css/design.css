@@ -578,3 +578,20 @@ body.patos-fs #pill-wrap.idle { opacity: 0; pointer-events: none; }
 .pl-act.pl-send { min-width: 36px; height: 36px; border-radius: 18px; padding: 0; background: var(--accent); color: #fff; } .pl-act.pl-send .sym { width: 17px; height: 17px; } .pl-act.pl-send:hover { background: color-mix(in srgb, var(--accent) 85%, #fff); }
 @media (prefers-reduced-motion: reduce) { #pill-wrap.two #pill-side, .pl-c.fresh .pl-list > *, .pl-c.fresh .pl-sec > .pl-arow, .pl-c.fresh .pl-card .pl-acts > * { animation: none !important; } }
 html.reduce-motion :is(#pill-wrap.two #pill-side, .pl-c.fresh .pl-list > *, .pl-c.fresh .pl-sec > .pl-arow, .pl-c.fresh .pl-card .pl-acts > *) { animation: none !important; }
+/* (5.0) Notification Center: an app's notifications stacked, opened with a click; replies; the Focus that's on */
+.nc-group { position: relative; margin-bottom: 8px; }
+.nc-group:not(.open) .nc-item.stacked { margin-bottom: 10px; cursor: pointer; }
+.nc-group:not(.open) .nc-item.stacked::before, .nc-group:not(.open) .nc-item.stacked::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -5px; height: 10px; border-radius: 0 0 12px 12px; background: var(--card); box-shadow: inset 0 0 0 .5px var(--border2); z-index: -1; opacity: .9; }
+.nc-group:not(.open) .nc-item.stacked::after { left: 20px; right: 20px; bottom: -10px; opacity: .6; }
+.nc-more { display: block; margin-top: 3px; font-size: 11px; color: var(--text3); }
+.nc-gbtns { display: flex; gap: 10px; }
+.nc-reply { display: flex; gap: 6px; margin-top: 8px; } .nc-reply .field { flex: 1; height: 30px; font-size: 13px; border-radius: 15px; padding: 0 12px; }
+.nc-send { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; } .nc-send .sym { width: 15px; height: 15px; }
+.nc-focus { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 8px; padding: 8px 10px; border-radius: 12px; background: var(--hover); text-align: left; }
+.nc-focus:hover { background: var(--hover2); } .nc-focus > span:last-child { display: flex; flex-direction: column; } .nc-focus b { font-size: 13px; } .nc-focus small { font-size: 11px; color: var(--text2); }
+.nc-fic { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; color: #fff; } .nc-fic .sym { width: 14px; height: 14px; }
+/* (5.0) Spotlight filters */
+.sp-filters { grid-column: 1 / -1; display: flex; gap: 4px; padding: 0 14px 8px; overflow-x: auto; scrollbar-width: none; }
+.sp-filters button { flex: none; padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--text2); background: var(--hover); }
+.sp-filters button:hover { background: var(--hover2); } .sp-filters button.on { color: #fff; background: var(--accent); }
+.sp-none { padding: 18px 16px; font-size: 13px; color: var(--text2); }

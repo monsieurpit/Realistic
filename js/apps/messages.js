@@ -683,13 +683,13 @@
         PatOS.on('account', () => { if (root.isConnected) fullPaint(); }),
         PatOS.on('felix', () => { if (!root.isConnected) return; drawSide(); if (cur === 'felix' && !fxBusy && PatOS.felix.unread() > 0) felixMain(); })];
       win.on('closed', () => { offs.forEach((f) => f()); C.close(); if (rec) { rec.cancel = true; try { rec.mr.stop(); } catch (e) {} } });
-      win._open = (id) => { if (signedIn()) openConv(id); };
+      win._open = (id, mid) => { if (signedIn()) { openConv(id); if (mid) setTimeout(() => jumpTo(mid), 400); } }; // (5.0: Spotlight opens a chat on the message found)
       win._m = { reply: (mid) => { const c = C.find(cur); const m = C.messages().find((x) => x.id === mid); if (c && m) startReply(c, m); }, edit: (mid) => { const c = C.find(cur); const m = C.messages().find((x) => x.id === mid); if (c && m) startEdit(c, m); }, find: (q) => { find = { q, i: 0 }; redraw(); } };
       fullPaint();
       if (signedIn() && C.available() && !C.ready()) { try { PatOS.chat.search(''); } catch (e) {} }
-      if (args && args.chat) win._open(args.chat);
+      if (args && args.chat) win._open(args.chat, args.mid);
     },
-    onArgs(win, a) { if (a.chat && win._open) win._open(a.chat); },
+    onArgs(win, a) { if (a.chat && win._open) win._open(a.chat, a.mid); },
     menus(win) {
       return { file: [
         { label: PatOS.t('Close Window'), shortcut: 'Alt+W', action: () => win.close() }

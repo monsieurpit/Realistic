@@ -171,10 +171,11 @@
       const same = hist.find((x) => x.key === key && Date.now() - x.time < (n.key ? Infinity : 60000));
       let rec;
       if (same) { same.count = (same.count || 1) + (n.key ? 0 : 1); same.time = Date.now(); same.read = false; same.title = n.title; same.body = n.body || ''; hist = [same, ...hist.filter((x) => x !== same)]; rec = same; }
-      else { rec = { id: n.id || uid(), key, app, appName: (PatOS.apps[app] && PatOS.apps[app].name) || 'PatOS', title: String(n.title || ''), body: String(n.body || ''), priority: pr, category: n.category || '', time: Date.now(), read: false, count: 1, open: n.open || null }; hist.unshift(rec); }
+      else { rec = { id: n.id || uid(), key, app, appName: (PatOS.apps[app] && PatOS.apps[app].name) || 'PatOS', title: String(n.title || ''), body: String(n.body || ''), priority: pr, category: n.category || '', time: Date.now(), read: false, count: 1, open: n.open || null, chat: n.chat ? String(n.chat).slice(0, 80) : '' }; hist.unshift(rec); }
       if ((n.actions && n.actions.length) || n.onClick) runtime.set(rec.id, { actions: (n.actions || []).filter((a) => a && a.label && typeof a.run === 'function').slice(0, 3), onClick: n.onClick });
       prune(); saveHist(); PatOS.emit('notif', rec);
       const quiet = ((PatOS.focus ? !PatOS.focus.allows(app, pr) : PatOS.focusMode) || quietNow()) && pr !== 'urgent'; // (5.0: a Focus lets its chosen apps through)
+      if (!!rec.quiet !== !!quiet) { rec.quiet = !!quiet; saveHist(); } // (Notification Center says how many waited)
       return { id: rec.id, rec, banner: r.banner && !quiet && pr !== 'low', sound: r.sound && !quiet && pr !== 'low', counted: !!same };
     }
   };

@@ -543,6 +543,7 @@
   const ago = (t) => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? PatOS.t('now') : s < 3600 ? Math.floor(s / 60) + ' min' : s < 86400 ? Math.floor(s / 3600) + ' h' : new Date(t).toLocaleDateString(PatOS.locale, { month: 'short', day: 'numeric' }); };
   // a notification that arrives while Notification Center is open shows up in it
   PatOS.on('notif', PatOS.debounce(() => { const p = document.getElementById('notif-center'); if (p && !p.classList.contains('hidden') && !(document.activeElement && document.activeElement.classList.contains('nc-search'))) renderNC(); }, 120));
+  const ncOpen = new Set(); // (5.0) the app groups opened out of their stack
   function renderNC() {
     const nc = $('#notif-center'); const keep = nc.querySelector('.nc-search'); const hadFocus = keep && document.activeElement === keep; nc.innerHTML = '';
     const { cal, clock, up, remW } = buildWidgets();
@@ -550,17 +551,36 @@
     const q = h('input', { class: 'field nc-search', type: 'search', placeholder: T('Search notifications'), 'aria-label': T('Search notifications'), value: ncQuery });
     q.addEventListener('input', () => { ncQuery = q.value; renderNC(); });
     const groups = PatOS.nc.groups().map((g) => ({ app: g.app, name: g.name, items: g.items.filter((n) => !ncQuery || (n.title + ' ' + n.body).toLowerCase().includes(ncQuery.toLowerCase())) })).filter((g) => g.items.length);
-    const item = (n) => h('div', { class: 'toast in static nc-item' + (n.priority === 'urgent' || n.priority === 'high' ? ' hi' : ''), onclick: () => { PatOS.nc.open(n.id); renderNC(); } },
-      h('div', { class: 'toast-icon', html: PatOS.iconHTML(n.app) }),
-      h('div', { class: 'toast-text' }, h('div', { class: 'toast-app' }, n.appName, h('span', {}, (n.count > 1 ? '×' + n.count + ' · ' : '') + ago(n.time))), h('b', {}, n.title), n.body ? h('div', {}, n.body) : null,
-        n.actions.length ? h('div', { class: 'toast-acts' }, ...n.actions.map((a, i) => h('button', { class: 'toast-act', onclick: (e) => { e.stopPropagation(); PatOS.nc.act(n.id, i); renderNC(); } }, a.label))) : null),
-      h('button', { class: 'nc-x', title: T('Dismiss'), 'aria-label': T('Dismiss'), onclick: (e) => { e.stopPropagation(); PatOS.nc.dismiss(n.id); renderNC(); } }, '×'));
+    const item = (n, stackN) => {
+      const card = h('div', { class: 'toast in static nc-item' + (n.priority === 'urgent' || n.priority === 'high' ? ' hi' : '') + (stackN ? ' stacked' : ''), 'data-nid': n.id, onclick: () => { if (stackN) { ncOpen.add(n.app); renderNC(); return; } PatOS.nc.open(n.id); renderNC(); } },
+        h('div', { class: 'toast-icon', html: PatOS.iconHTML(n.app) }),
+        h('div', { class: 'toast-text' }, h('div', { class: 'toast-app' }, n.appName, h('span', {}, (n.count > 1 ? '×' + n.count + ' · ' : '') + ago(n.time))), h('b', {}, n.title), n.body ? h('div', {}, n.body) : null,
+          stackN ? h('small', { class: 'nc-more' }, stackN === 1 ? T('1 more notification') : stackN + ' ' + T('more notifications')) : null,
+          !stackN && n.actions.length ? h('div', { class: 'toast-acts' }, ...n.actions.map((a, i) => h('button', { class: 'toast-act', onclick: (e) => { e.stopPropagation(); PatOS.nc.act(n.id, i); renderNC(); } }, a.label))) : null,
+          !stackN && n.app === 'messages' && n.chat && PatOS.chat && PatOS.chat.send ? replyBox(n) : null),
+        h('button', { class: 'nc-x', title: T('Dismiss'), 'aria-label': T('Dismiss'), onclick: (e) => { e.stopPropagation(); if (stackN) PatOS.nc.clearApp(n.app); else PatOS.nc.dismiss(n.id); renderNC(); } }, '×'));
+      return card;
+    };
+    // (5.0) answer a message right here
+    function replyBox(n) {
+      const f = h('form', { class: 'nc-reply', onclick: (e) => e.stopPropagation() });
+      const inp = h('input', { class: 'field', placeholder: T('Reply…'), 'aria-label': T('Reply to') + ' ' + n.title, maxlength: '2000' });
+      const send = h('button', { class: 'nc-send', type: 'submit', 'aria-label': T('Send'), html: PatOS.sym('send') });
+      f.append(inp, send);
+      f.addEventListener('submit', (e) => { e.preventDefault(); const t = inp.value.trim(); if (!t) return; try { PatOS.chat.send(n.chat, t); PatOS.nc.dismiss(n.id); renderNC(); } catch (er) { inp.value = t; } });
+      return f;
+    }
+    const fm = PatOS.focus && PatOS.focus.current(); const waited = fm ? PatOS.nc.list().filter((n) => n.quiet && n.time >= (fm.since || 0)).length : 0; // (held back since this Focus began)
     const list = h('div', { class: 'nc-list' },
-      h('div', { class: 'nc-head' }, h('b', {}, T('Notifications')), groups.length ? h('button', { onclick: () => { PatOS.nc.clear(); renderNC(); } }, T('Clear all')) : null),
+      h('div', { class: 'nc-head' }, h('b', {}, T('Notifications')), groups.length ? h('button', { onclick: () => { PatOS.nc.clear(); ncOpen.clear(); renderNC(); } }, T('Clear all')) : null),
+      fm ? h('button', { class: 'nc-focus', onclick: () => { togglePanel('#notif-center'); togglePanel('#control-center'); PatOS.emit('cc:view', 'focus'); } }, h('span', { class: 'nc-fic', style: { background: fm.color }, html: PatOS.sym(fm.icon) }), h('span', {}, h('b', {}, T(fm.name)), h('small', {}, waited ? (waited === 1 ? T('1 notification waited') : waited + ' ' + T('notifications waited')) : T('Notifications are quiet')))) : null,
       PatOS.nc.list().length > 3 || ncQuery ? q : null,
-      groups.length ? groups.map((g) => h('div', { class: 'nc-group' },
-        g.items.length > 1 ? h('div', { class: 'nc-ghead' }, h('span', {}, g.name + ' · ' + g.items.length), h('button', { onclick: () => { PatOS.nc.clearApp(g.app); renderNC(); } }, T('Clear'))) : null,
-        g.items.slice(0, 4).map(item))) : h('div', { class: 'w-muted pad' }, ncQuery ? T('Nothing matches.') : T('No new notifications')));
+      groups.length ? groups.map((g) => {
+        const open = ncOpen.has(g.app) || !!ncQuery || g.items.length === 1;
+        return h('div', { class: 'nc-group' + (open ? ' open' : '') },
+          g.items.length > 1 && open ? h('div', { class: 'nc-ghead' }, h('span', {}, g.name), h('span', { class: 'nc-gbtns' }, !ncQuery ? h('button', { onclick: () => { ncOpen.delete(g.app); renderNC(); } }, T('Show less')) : null, h('button', { onclick: () => { PatOS.nc.clearApp(g.app); ncOpen.delete(g.app); renderNC(); } }, T('Clear')))) : null,
+          open ? g.items.slice(0, 12).map((n) => item(n)) : item(g.items[0], g.items.length - 1));
+      }) : h('div', { class: 'w-muted pad' }, ncQuery ? T('Nothing matches.') : T('No new notifications')));
     nc.append(list, h('div', { class: 'nc-widgets' }, cal, clock, up, remW));
     if (hadFocus) { const nq = nc.querySelector('.nc-search'); if (nq) { nq.focus(); nq.setSelectionRange(nq.value.length, nq.value.length); } }
     PatOS.nc.markRead();
@@ -857,10 +877,20 @@
 
   /* =========================== SPOTLIGHT =========================== */
   let spSel = 0, spResults = [];
+  /* (5.0) filters under the search field: Tab moves to the next one */
+  let spFilter = 'all';
+  const SP_FILTERS = { all: null, apps: ['Applications', 'Settings', 'Shortcuts', 'Actions'], files: ['Files', 'Folders', 'Notes', 'Captures'], messages: ['Messages', 'Contacts'], calendar: ['Calendar', 'Reminders'], web: ['Websites', 'Web'] };
+  const SP_NAMES = { all: 'All', apps: 'Apps', files: 'Files', messages: 'Messages', calendar: 'Calendar', web: 'Web' };
+  function drawFilters(show) {
+    let bar = $('#spotlight .sp-filters');
+    if (!bar) { bar = h('div', { class: 'sp-filters', role: 'tablist', 'aria-label': PatOS.t('Show') }); $('#spotlight .sp-row').after(bar); }
+    bar.hidden = !show; if (!show) return;
+    bar.replaceChildren(...Object.keys(SP_FILTERS).map((k) => h('button', { role: 'tab', 'data-f': k, 'aria-selected': String(k === spFilter), class: k === spFilter ? 'on' : '', onmousedown: (e) => e.preventDefault(), onclick: () => { spFilter = k; render($('.sp-input').value); } }, PatOS.t(SP_NAMES[k]))));
+  }
   PatOS.spotlight = {
     show() {
       const sp = $('#spotlight'); sp.classList.remove('hidden');
-      const input = $('.sp-input'); input.value = ''; render('');
+      const input = $('.sp-input'); input.value = ''; spFilter = 'all'; render('');
       setTimeout(() => input.focus(), 10);
     },
     hide() { $('#spotlight').classList.add('hidden'); },
@@ -1050,6 +1080,11 @@
       const name = ((ct.first || '') + ' ' + (ct.last || '')).trim() || ct.company || ct.email || '';
       add('Contacts', 'ct:' + ct.id, Math.max(score(name, q), score(ct.email || '', q) * 0.8, score(ct.company || '', q) * 0.7), { label: name, sub: ct.email || ct.phone || '', icon: 'contacts', run: () => PatOS.launch('contacts', { id: ct.id }) });
     });
+    // (5.0) the words of your messages (the chats opened on this device)
+    if (q.length >= 2 && PatOS.chat && PatOS.chat.searchAll) PatOS.chat.searchAll(raw.trim()).slice(0, 8).forEach((m) => {
+      const c = PatOS.chat.find(m.cid); if (!c) return; const at = m.text.toLowerCase().indexOf(raw.trim().toLowerCase());
+      add('Messages', 'msg:' + m.cid + ':' + m.id, 37, { label: c.group ? c.name : '@' + c.other.username, sub: new Date(m.t).toLocaleDateString(PatOS.locale, { month: 'short', day: 'numeric' }), passage: at < 0 ? null : { before: (at > 40 ? '…' + m.text.slice(at - 30, at) : m.text.slice(0, at)), match: m.text.substr(at, raw.trim().length), after: m.text.slice(at + raw.trim().length, at + raw.trim().length + 90) }, icon: 'messages', run: () => PatOS.launch('messages', { chat: m.cid, mid: m.id }) });
+    });
     // passwords: the site and the user name only, never the password
     if (PatOS.passwords && !PatOS.passwords.locked) PatOS.passwords.all().forEach((pw) => add('Passwords', 'pw:' + pw.id, Math.max(score(pw.site, q), score(pw.username, q) * 0.8) * 0.9, { label: pw.site, sub: pw.username, icon: 'passwords', run: () => PatOS.launch('passwords', { site: pw.site }) }));
     // Patoogle bookmarks and history
@@ -1061,7 +1096,7 @@
     });
     // groups in order of their best match; instant answers first; a "top hit" when one result clearly wins
     const groups = {}; out.forEach((r) => (groups[r.group] = groups[r.group] || []).push(r));
-    const LIMIT = { 'PatOS Intelligence': 1, Captures: 3, Clipboard: 3, Applications: 6, Settings: 5, Shortcuts: 3, Calendar: 3, Actions: 3, Files: 8, Folders: 4, Notes: 4, Reminders: 3, Contacts: 3, Passwords: 3, Websites: 4 };
+    const LIMIT = { 'PatOS Intelligence': 1, Captures: 3, Clipboard: 3, Applications: 6, Settings: 5, Shortcuts: 3, Calendar: 3, Actions: 3, Files: 8, Folders: 4, Notes: 4, Reminders: 3, Contacts: 3, Passwords: 3, Websites: 4, Messages: 5 };
     const ordered = Object.entries(groups).map(([g, list]) => { list.sort((a, b) => b.score - a.score); return [g, list.slice(0, LIMIT[g] || 4)]; }).sort((a, b) => b[1][0].score - a[1][0].score);
     let res = [].concat(...ordered.map(([, l]) => l));
     // leave out weak guesses when there are good matches
@@ -1093,7 +1128,9 @@
         else { const p = k.slice(5); const n = PatOS.fs.get(p); if (n) spResults.push({ group: 'Recent', key: k, filePath: p, label: PatOS.fs.basename(p), sub: PatOS.fs.dirname(p), iconHTML: PatOS.fileIconHTML(p, n), run: () => PatOS.openFile(p) }); }
       });
       if (!spResults.length) { sb.classList.remove('has'); const pv0 = $('.sp-preview'); if (pv0) pv0.remove(); return; }
-    } else spResults = search(q);
+    } else { spResults = search(q); if (spFilter !== 'all') { const keep = SP_FILTERS[spFilter]; spResults = spResults.filter((r) => keep.includes(r.group)); } }
+    drawFilters(!!q);
+    if (q && !spResults.length) { box.appendChild(h('div', { class: 'sp-none' }, PatOS.t('Nothing in') + ' ' + PatOS.t(SP_NAMES[spFilter]) + '. ' + PatOS.t('Press Tab for the next filter.'))); sb.classList.add('has'); const pv1 = $('.sp-preview'); if (pv1) pv1.remove(); return; }
     const fq = fold(q);
     let lastG = '';
     spResults.forEach((r, i) => {
@@ -1158,6 +1195,7 @@
       if (e.key === 'ArrowDown') { e.preventDefault(); setSel(spSel + 1); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); setSel(spSel - 1); }
       else if (e.key === 'Enter') { e.preventDefault(); if (timer) { clearTimeout(timer); timer = null; if (input.value !== lastQ) render(input.value); } const r = spResults[spSel]; if (r) go(r, e.altKey); }
+      else if (e.key === 'Tab' && input.value.trim()) { e.preventDefault(); const ks = Object.keys(SP_FILTERS); spFilter = ks[(ks.indexOf(spFilter) + (e.shiftKey ? -1 : 1) + ks.length) % ks.length]; render(input.value); }
       else if (e.key === 'Escape') PatOS.spotlight.hide();
     });
     $('#spotlight').addEventListener('pointerdown', (e) => { if (e.target.id === 'spotlight') PatOS.spotlight.hide(); });

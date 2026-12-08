@@ -3040,4 +3040,6 @@ window.PatOS.frStrings = {
     // (4.5) Félix in Messages
     'Say hi to Félix.': 'Dis allo à Félix.', 'Félix can’t answer right now': 'Félix peut pas répondre pour l’instant', 'Pat Intelligence isn’t reachable. Try again in a bit.': 'Pat Intelligence est injoignable. Réessaie tantôt.',
     'Pat Intelligence isn’t reachable right now. Félix’s messages will show up when it’s back.': 'Pat Intelligence est injoignable pour l’instant. Les messages de Félix vont apparaître quand il sera de retour.', 'Couldn’t load the conversation.': 'Impossible de charger la conversation.'
+    // (5.0) Notification Center and Spotlight
+    '1 more notification': '1 autre notification', 'more notifications': 'autres notifications', 'Reply to': 'Répondre à', '1 notification waited': '1 notification en attente', 'notifications waited': 'notifications en attente', 'Notifications are quiet': 'Les notifications sont en sourdine', 'Nothing in': 'Rien dans', 'Press Tab for the next filter.': 'Appuie sur Tab pour le filtre suivant.',
   };
