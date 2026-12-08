@@ -34,7 +34,7 @@
 .tl-day.today { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .tl-day.sel { background: var(--accent); color: #fff; box-shadow: 0 4px 12px -3px color-mix(in srgb, var(--accent) 70%, transparent); }
 .tl-filters { display: flex; flex-direction: column; gap: 2px; }
-.tl-f .tl-fl { flex: 1; text-align: left; } .tl-f small { font-size: 12px; color: var(--text3); font-variant-numeric: tabular-nums; } .tl-f.on small { color: rgba(255,255,255,.8); }
+.tl-f .tl-fl { flex: 1; text-align: left; } .tl-f small { font-size: 12px; color: var(--text3); font-variant-numeric: tabular-nums; }
 .tl-f > span:first-child { display: grid; place-items: center; } .tl-f .sym { width: 17px; height: 17px; }
 .tl-private { margin-top: auto; display: flex; gap: 8px; align-items: flex-start; font-size: 11.5px; line-height: 1.4; color: var(--text3); padding: 0 6px; }
 .tl-private .sym { width: 14px; height: 14px; flex: 0 0 auto; margin-top: 1px; }

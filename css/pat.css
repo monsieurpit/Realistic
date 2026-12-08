@@ -19,7 +19,7 @@
 .pat3-text { font-size: 14.5px; line-height: 1.5; } .pat3-text p { margin: 0 0 4px; } .pat3-text p:last-child { margin-bottom: 0; }
 .pat3-ul { list-style: none; margin: 2px 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .pat3-ul li { display: flex; gap: 8px; padding: 6px 10px; border-radius: 12px; background: rgba(127,127,127,.1); }
-.pat3-ul li.ok .pat3-mark { color: var(--ok, #30d158); font-weight: 700; } .pat3-ul li.bad .pat3-mark { color: var(--bad, #ff453a); font-weight: 700; } .pat3-ul li.wait .pat3-mark { opacity: .6; }
+.pat3-ul li.ok .pat3-mark { font-weight: 700; } .pat3-ul li.bad .pat3-mark { font-weight: 700; } .pat3-ul li.wait .pat3-mark { opacity: .6; }
 .pat3-in-anim, .pat3-me.in, .pat3-pat.in { animation: pat3Msg var(--dur-med, .28s) var(--ease-out, cubic-bezier(.2,.9,.3,1)); }
 @keyframes pat3Msg { from { opacity: 0; transform: translateY(6px); } }
 /* answer cards */
@@ -28,7 +28,7 @@
 .pat3-ans-t { display: block; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; opacity: .65; }
 .pat3-ans-v { font-size: 26px; font-weight: 750; letter-spacing: -.4px; line-height: 1.2; margin: 2px 0; word-break: break-word; }
 .pat3-ans p { margin: 4px 0 0; font-size: 13.5px; line-height: 1.45; opacity: .9; } .pat3-ans-s { display: block; opacity: .7; margin-top: 2px; }
-.pat3-src { display: inline-block; margin-top: 6px; font-size: 12px; opacity: .75; color: inherit; } a.pat3-src:hover { opacity: 1; text-decoration: underline; }
+.pat3-src { margin-top: 6px; font-size: 12px; opacity: .75; color: inherit; } a.pat3-src:hover { opacity: 1; text-decoration: underline; }
 .pat3-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .pat3-act { min-height: 30px; padding: 0 13px; border-radius: 999px; font-size: 13px; font-weight: 600; background: rgba(10,132,255,.16); color: var(--accent, #0a84ff); }
 .pat3-act:hover { background: rgba(10,132,255,.26); }
@@ -38,8 +38,8 @@
 .pat3-welcome { margin: auto 0; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 10px 4px; }
 .pat3-welcome h2 { margin: 0; font-size: 22px; font-weight: 750; letter-spacing: -.3px; } .pat3-welcome p { margin: 0 0 8px; font-size: 13.5px; opacity: .75; max-width: 320px; line-height: 1.45; }
 .pat3-try { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
-.pat3-card-try { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 11px 12px; border-radius: 16px; text-align: left; background: rgba(127,127,127,.12); transition: background var(--dur-fast, .15s), transform var(--dur-fast, .15s); }
-.pat3-card-try:hover { background: rgba(127,127,127,.2); transform: translateY(-1px); } .pat3-ti { font-size: 18px; } .pat3-card-try b { font-size: 13.5px; } .pat3-card-try small { font-size: 11.5px; opacity: .7; line-height: 1.3; }
+.pat3-card-try { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; border-radius: 16px; text-align: left; background: rgba(127,127,127,.12); transition: background var(--dur-fast, .15s), transform var(--dur-fast, .15s); }
+.pat3-card-try:hover { background: rgba(127,127,127,.2); transform: translateY(-1px); } .pat3-card-try b { font-size: 13.5px; } .pat3-card-try small { font-size: 11.5px; opacity: .7; line-height: 1.3; }
 /* suggestions and the composer */
 .pat3-chips { display: flex; gap: 6px; overflow-x: auto; padding: 0 14px 8px; scrollbar-width: none; } .pat3-chips::-webkit-scrollbar { display: none; }
 .pat3-chip { flex: none; min-height: 30px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: rgba(127,127,127,.15); white-space: nowrap; }

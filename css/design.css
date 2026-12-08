@@ -29,7 +29,6 @@
 
 /* ---------- the toolbar: one 52px band, traffic lights and controls centered in it ---------- */
 html:not(.mobile) .window:not(.tb-hidden) > .titlebar { height: var(--h-toolbar); padding: 0 var(--sp-3) 0 var(--sp-4); gap: var(--sp-3); }
-html:not(.mobile) .traffic { gap: 8px; }
 html:not(.mobile) .tl { width: 13px; height: 13px; }
 
 /* ---------- controls: one height, one shape ---------- */
@@ -322,23 +321,20 @@ html:not(.reduce-motion) .dlg { animation: dlgIn var(--spring-dur-short) var(--s
 
 /* ===================== the PatOS Pill (js/pill.js) ===================== */
 #pill-wrap { position: fixed; top: 2px; left: 50%; transform: translateX(-50%); z-index: 10040; display: flex; align-items: flex-start; gap: 6px; pointer-events: none; }
-#pill { position: relative; pointer-events: auto; height: 24px; width: 24px; border-radius: 13px; color: #fff; cursor: pointer; overflow: hidden; isolation: isolate;
-  background: linear-gradient(180deg, rgba(34,34,40,.86), rgba(10,10,14,.9)); -webkit-backdrop-filter: blur(22px) saturate(1.8); backdrop-filter: blur(22px) saturate(1.8);
-  box-shadow: 0 10px 30px -6px rgba(0,0,0,.5), 0 2px 6px rgba(0,0,0,.25), inset 0 0 0 .5px rgba(255,255,255,.16), inset 0 1px 0 rgba(255,255,255,.14);
-  opacity: 0; transform: translateY(-14px) scale(.6); transform-origin: 50% 0;
-  transition: width .55s var(--spring, cubic-bezier(.2,.9,.3,1.1)), height .55s var(--spring, cubic-bezier(.2,.9,.3,1.1)), border-radius .55s var(--spring, ease), opacity .3s, transform .5s var(--spring, ease), box-shadow .4s; }
+#pill { position: relative; pointer-events: auto; height: 24px; width: 24px; border-radius: 13px; color: #fff; cursor: pointer; overflow: hidden; isolation: isolate; -webkit-backdrop-filter: blur(22px) saturate(1.8);
+  opacity: 0; transform: translateY(-14px) scale(.6); transform-origin: 50% 0; }
 #pill-wrap.show #pill { opacity: 1; transform: none; }
-#pill.expanded { border-radius: 26px; cursor: default; box-shadow: 0 24px 60px -10px rgba(0,0,0,.6), 0 4px 14px rgba(0,0,0,.3), inset 0 0 0 .5px rgba(255,255,255,.18), inset 0 1px 0 rgba(255,255,255,.16); }
+#pill.expanded { border-radius: 26px; cursor: default; }
 /* the color of what it shows: a soft glow around it, and the rim catches it */
 #pill.toned { box-shadow: 0 0 22px -4px color-mix(in srgb, var(--pl-tone) 55%, transparent), 0 10px 30px -6px rgba(0,0,0,.5), inset 0 0 0 .5px color-mix(in srgb, var(--pl-tone) 45%, rgba(255,255,255,.16)), inset 0 1px 0 rgba(255,255,255,.14); }
 /* a job's progress, as light along its bottom edge */
-#pill::after { content: ''; position: absolute; left: 10px; bottom: 0; height: 1.5px; width: calc((100% - 20px) * var(--pl-p, 0)); border-radius: 2px; background: var(--pl-tone, var(--accent)); box-shadow: 0 0 6px var(--pl-tone, var(--accent)); opacity: 0; transition: width .6s ease, opacity .3s; }
+#pill::after { content: ''; position: absolute; left: 10px; bottom: 0; height: 1.5px; width: calc((100% - 20px) * var(--pl-p, 0)); border-radius: 2px; opacity: 0; transition: width .6s ease, opacity .3s; }
 #pill.has-p::after { opacity: .9; }
 #pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #pill { --pl-accent: var(--accent); }
-.pl-c { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; transition: opacity .2s ease, filter .2s ease, transform .3s var(--spring, ease); }
+.pl-c { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 #pill.expanded .pl-c { align-items: stretch; justify-content: flex-start; }
-.pl-c.in { opacity: 0; filter: blur(5px); transform: scale(.94); } .pl-c.out { opacity: 0; filter: blur(5px); transform: scale(1.04); pointer-events: none; }
+.pl-c.in { opacity: 0; filter: blur(5px); } .pl-c.out { opacity: 0; filter: blur(5px); pointer-events: none; }
 #pill-measure { position: absolute; left: -9999px; top: 0; visibility: hidden; width: max-content; pointer-events: none; color: #fff; }
 #pill-measure.big { width: 372px; }
 .pl-row { display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 9px 0 4px; white-space: nowrap; font-size: 12.5px; }
@@ -352,7 +348,7 @@ html:not(.reduce-motion) .dlg { animation: dlgIn var(--spring-dur-short) var(--s
 .pl-t small { color: rgba(255,255,255,.6); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pl-trail { display: flex; align-items: center; gap: 6px; margin-left: 2px; }
 .pl-num { font-weight: 600; font-variant-numeric: tabular-nums; font-size: 12.5px; letter-spacing: .2px; } .pl-orange { color: #ff9f0a; }
-.pl-ring { width: 16px; height: 16px; color: var(--pl-tone, #fff); } .pl-spin { animation: plSpin 1s linear infinite; } @keyframes plSpin { to { transform: rotate(360deg); } }
+.pl-ring { width: 16px; height: 16px; } .pl-spin { animation: plSpin 1s linear infinite; } @keyframes plSpin { to { transform: rotate(360deg); } }
 .pl-level { width: 84px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.2); overflow: hidden; margin-left: 4px; }
 .pl-level i { display: block; height: 100%; border-radius: 3px; background: #fff; transition: width .18s ease-out; }
 /* rolling digits */
@@ -375,19 +371,17 @@ html:not(.reduce-motion) .dlg { animation: dlgIn var(--spring-dur-short) var(--s
 .pl-open .sym { width: 15px; height: 15px; } .pl-open:hover { background: rgba(255,255,255,.22); }
 .pl-big { display: flex; flex-direction: column; gap: 6px; }
 .pl-bar { height: 5px; border-radius: 3px; background: rgba(255,255,255,.16); overflow: hidden; }
-.pl-bar i { display: block; height: 100%; border-radius: 3px; background: var(--pl-tone, var(--accent)); transition: width .5s ease; }
-.pl-bar.orange i { background: #ff9f0a; } .pl-bar.busy i { width: 35% !important; animation: plBusy 1.2s ease-in-out infinite; } @keyframes plBusy { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+.pl-bar i { display: block; height: 100%; border-radius: 3px; transition: width .5s ease; } .pl-bar.busy i { width: 35% !important; animation: plBusy 1.2s ease-in-out infinite; } @keyframes plBusy { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 .pl-meta { display: flex; justify-content: space-between; font-size: 11.5px; color: rgba(255,255,255,.6); font-variant-numeric: tabular-nums; }
 .pl-count { align-items: center; } .pl-huge { font-size: 40px; font-weight: 300; letter-spacing: -1px; font-variant-numeric: tabular-nums; color: #ff9f0a; line-height: 1.05; } .pl-count .pl-bar { width: 100%; }
 .pl-acts { display: flex; justify-content: center; gap: 12px; }
-.pl-act { min-width: 40px; height: 40px; padding: 0 12px; border-radius: 20px; border: 0; background: rgba(255,255,255,.13); color: #fff; display: grid; place-items: center; cursor: pointer; font: 600 13px/1 inherit; transition: background .15s, transform .15s; }
-.pl-act .sym { width: 18px; height: 18px; stroke-width: 2.2; } .pl-act:hover { background: rgba(255,255,255,.22); } .pl-act:active { transform: scale(.92); }
+.pl-act { min-width: 40px; height: 40px; padding: 0 12px; border-radius: 20px; border: 0; background: rgba(255,255,255,.13); color: #fff; display: grid; place-items: center; cursor: pointer; font: 600 13px/1 inherit; }
+.pl-act .sym { width: 18px; height: 18px; stroke-width: 2.2; } .pl-act:hover { background: rgba(255,255,255,.22); }
 .pl-act.main { background: #fff; color: #000; min-width: 48px; height: 48px; border-radius: 24px; } .pl-act.main .sym { width: 22px; height: 22px; } .pl-act.main:hover { background: rgba(255,255,255,.88); }
 
  .pl-mini .pl-t { flex: 1; }
 /* the second thing, as a bubble beside it */
-#pill-side { pointer-events: auto; width: 24px; height: 24px; padding: 3px; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: #fff;
-  background: linear-gradient(180deg, rgba(34,34,40,.86), rgba(10,10,14,.9)); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); box-shadow: 0 6px 16px -4px rgba(0,0,0,.5), inset 0 0 0 .5px rgba(255,255,255,.16);
+#pill-side { pointer-events: auto; width: 24px; height: 24px; padding: 3px; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: #fff; -webkit-backdrop-filter: blur(22px); box-shadow: 0 6px 16px -4px rgba(0,0,0,.5), inset 0 0 0 .5px rgba(255,255,255,.16);
   opacity: 0; transform: translateX(-30px) scale(.4); transition: opacity .3s, transform .55s var(--spring, ease); margin-left: -30px; }
 #pill-wrap.two #pill-side { opacity: 1; transform: none; margin-left: 0; }
 #pill-wrap:not(.two) #pill-side { pointer-events: none; }
@@ -418,7 +412,7 @@ html.reduce-motion #pill, html.reduce-motion .pl-c { transition-duration: .01s !
 .pl-qa .sym { width: 13px; height: 13px; filter: none !important; } .pl-qa:hover { background: rgba(255,255,255,.22); }
 .pl-qa:is([data-i=play], [data-i=pause], [data-i=prev], [data-i=next], [data-i=stop]) .sym { fill: currentColor; } .pl-qa:is([data-i=play], [data-i=pause], [data-i=prev], [data-i=next], [data-i=stop]) .sym * { fill-opacity: 1 !important; }
 .pl-none { padding: 14px 6px 4px; text-align: center; color: rgba(255,255,255,.6); font-size: 13px; }
-.pl-next { display: flex; gap: 8px; align-items: baseline; margin-top: 2px; font-size: 12px; color: rgba(255,255,255,.75); min-width: 0; } .pl-next small { color: rgba(255,255,255,.45); font-weight: 600; text-transform: uppercase; font-size: 10.5px; } .pl-next span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-next { display: flex; margin-top: 2px; font-size: 12px; color: rgba(255,255,255,.75); min-width: 0; } .pl-next small { color: rgba(255,255,255,.45); font-weight: 600; text-transform: uppercase; font-size: 10.5px; } .pl-next span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pl-lead { position: relative; } .pl-badge { position: absolute; right: -4px; bottom: -4px; width: 11px; height: 11px; border-radius: 50%; background: #fff; color: #000; display: grid; place-items: center; } .pl-badge .sym { width: 8px; height: 8px; stroke-width: 3; filter: none !important; }
 .pl-lead.big .pl-badge { width: 18px; height: 18px; right: -3px; bottom: -3px; } .pl-lead.big .pl-badge .sym { width: 12px; height: 12px; }
 /* something ringing: it breathes */
@@ -445,7 +439,6 @@ body.patos-fs #pill-wrap.fs-always #pill, body.patos-fs #pill-wrap.fs-important.
 .pl-idle { width: 118px; height: 24px; }
 .mobile .pl-idle { width: 110px; height: 26px; }
 #pill-wrap.idle #pill { cursor: pointer; }
-#pill-wrap.idle #pill:hover { transform: scale(1.04); }
 body.patos-fs #pill-wrap.idle { opacity: 0; pointer-events: none; }
 
 /* ===================== PatOS Widgets 4.0 (js/widgets.js) ===================== */
@@ -457,8 +450,7 @@ body.patos-fs #pill-wrap.idle { opacity: 0; pointer-events: none; }
 #desk-widgets.editing .wg:nth-child(2n) { animation-delay: -.14s; }
 @keyframes wgJiggle { from { rotate: -.6deg; } to { rotate: .6deg; } }
 @media (prefers-reduced-motion: reduce) { #desk-widgets.editing .wg { animation: none; outline: 2px dashed rgba(255,255,255,.45); outline-offset: 3px; } }
-.wg-x, .wg-rz { position: absolute; top: 6px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: rgba(40,40,46,.92); color: #fff; font-size: 16px; line-height: 1; display: grid; place-items: center; cursor: pointer; z-index: 3; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
-.wg-x { left: 6px; } .wg-rz { right: 6px; font-size: 13px; }
+.wg-x, .wg-rz { position: absolute; width: 24px; height: 24px; border-radius: 50%; border: 0; background: rgba(40,40,46,.92); color: #fff; font-size: 16px; line-height: 1; display: grid; place-items: center; cursor: pointer; z-index: 3; box-shadow: 0 2px 6px rgba(0,0,0,.4); } .wg-rz { font-size: 13px; }
 .wg-editbar { position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%); display: flex; gap: 10px; padding: 10px; border-radius: 22px; pointer-events: auto; z-index: 20; }
 .wg-missing { margin: auto; text-align: center; display: flex; flex-direction: column; gap: 4px; } .wg-missing small { color: var(--text3); }
 .wg-dots { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 4px; } .wg-dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .3; } .wg-dots i.on { opacity: .9; }

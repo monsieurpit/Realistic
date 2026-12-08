@@ -33,7 +33,7 @@ html.mobile, html.mobile body { overscroll-behavior: none; touch-action: manipul
 #m-island.big .mi-text { font-size: 15px; }
 
 /* ---------- home screen ---------- */
-.mobile #m-home { display: flex; flex-direction: column; position: absolute; inset: 0; z-index: 3; padding-top: calc(var(--mtop) + 34px); padding-bottom: calc(var(--sab) + 8px); transition: transform .45s cubic-bezier(.2,.9,.3,1), filter .45s, opacity .45s; }
+.mobile #m-home { display: flex; flex-direction: column; position: absolute; inset: 0; z-index: 3; padding-top: calc(var(--mtop) + 34px); transition: transform .45s cubic-bezier(.2,.9,.3,1), filter .45s, opacity .45s; }
 .mobile.m-in-app #m-home { transform: scale(.88); filter: blur(8px); opacity: .6; pointer-events: none; }
 /* (3.2: once an app has opened over it, the home screen is hidden: it was still drawn and blurred behind the app, again each
    time anything on it changed, like the clock widget every second. It shows again as soon as a swipe home starts.) */
@@ -60,7 +60,7 @@ html.mobile, html.mobile body { overscroll-behavior: none; touch-action: manipul
 .mh-dots { display: flex; justify-content: center; gap: 8px; padding: 8px 0 12px; }
 .mh-dots span { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.4); transition: background .2s, transform .2s; }
 .mh-dots span.on { background: #fff; transform: scale(1.1); }
-.mh-dock { display: flex; justify-content: space-around; align-items: center; margin: 0 max(12px, calc(var(--sal) + 10px)); padding: 14px 10px; border-radius: 32px; background: rgba(255,255,255,.2); backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.25); max-width: 520px; width: calc(100% - 24px); align-self: center; }
+.mh-dock { display: flex; justify-content: space-around; align-items: center; margin: 0 max(12px, calc(var(--sal) + 10px)); -webkit-backdrop-filter: blur(30px) saturate(1.6); max-width: 520px; width: calc(100% - 24px); align-self: center; }
 :root[data-theme="dark"] .mh-dock { background: rgba(40,40,50,.38); }
 
 /* ---------- home indicator ---------- */
@@ -70,25 +70,22 @@ html.mobile, html.mobile body { overscroll-behavior: none; touch-action: manipul
 
 /* ---------- windows become full-screen apps ---------- */
 .mobile #windows { z-index: 10; }
-.mobile .window { position: fixed; left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; border-radius: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--win-solid); contain: strict; }
+.mobile .window { position: fixed; left: 0 !important; width: 100% !important; border-radius: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--win-solid); contain: strict; }
 .mobile .window .rz, .mobile .window .traffic { display: none; }
-.mobile .titlebar { height: auto; min-height: calc(var(--mtop) + 64px); padding: calc(var(--mtop) + 26px) max(12px, calc(var(--sar) + 10px)) 8px max(12px, calc(var(--sal) + 10px)); align-items: flex-end; gap: 6px; background: var(--toolbar); }
-.mobile .titlebar { flex-wrap: wrap; row-gap: 4px; }
+.mobile .titlebar { background: var(--toolbar); }
+.mobile .titlebar { row-gap: 4px; }
 .mobile .win-title { position: static; order: 2; flex: 0 0 100%; padding: 0 2px; text-align: left; font-size: 28px; font-weight: 800; letter-spacing: -.4px; opacity: 1; max-width: none; }
 .mobile .has-toolbar .win-title { display: block; }
-.mobile .win-toolbar { order: 1; padding-left: 0 !important; justify-content: flex-end !important; overflow-x: auto; scrollbar-width: none; flex: 1 1 100%; min-width: 0; }
+.mobile .win-toolbar { padding-left: 0 !important; scrollbar-width: none; min-width: 0; }
 .mobile .win-toolbar:empty { display: none; }
 .mobile .win-toolbar::-webkit-scrollbar { display: none; }
 .mobile .win-toolbar.tb-more-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); }
 .mobile .win-toolbar.tb-more-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 44px); mask-image: linear-gradient(90deg, transparent, #000 44px); }
 .mobile .win-toolbar.tb-more-l.tb-more-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 44px, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, transparent, #000 44px, #000 calc(100% - 44px), transparent); }
-.mobile .win-toolbar .tbtn { min-width: 34px; height: 34px; font-size: 16px; }
-.mobile .win-body { padding-bottom: calc(var(--sab) + 18px); }
-.mobile .tb-hidden .titlebar { display: none; }
-.mobile .tb-hidden .win-body { padding-top: calc(var(--mtop) + 26px); }
+.mobile .win-toolbar .tbtn { font-size: 16px; }
 .mobile .window.m-card { border-radius: 32px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.5); pointer-events: auto; }
 .mobile .window.m-card * { pointer-events: none !important; }
-.mobile .window.m-card::after { content: attr(data-mc-label); position: absolute; top: -40px; left: 20px; color: #fff; font-size: 26px; font-weight: 700; }
+.mobile .window.m-card::after { position: absolute; top: -40px; left: 20px; color: #fff; font-size: 26px; font-weight: 700; }
 .mobile #m-switcher { position: absolute; inset: 0; z-index: 9; background: rgba(0,0,0,.25); }
 .mobile #m-switcher.hidden { display: none !important; }
 .mobile #m-switcher:not(.hidden) { display: block; }
@@ -114,7 +111,7 @@ html.lg-on.mobile #spotlight .sp-box:not(#_) { --g-b: 26px !important; --g-t: rg
 .mobile .toast.in { transform: none; } .mobile .toast.static { transform: none; }
 .mobile .sp-box { top: calc(var(--mtop) + 40px); border-radius: 18px; }
 .mobile .sp-input { font-size: 18px !important; }
-.mobile .menu { min-width: 230px; border-radius: 14px; padding: 6px; }
+.mobile .menu { border-radius: 14px; padding: 6px; }
 .mobile .menu-item { height: 40px; font-size: 15px; }
 .mobile #lock .lock-actions { display: none; }
 .mobile #lock .lock-form { display: none; }
@@ -245,8 +242,6 @@ html.mobile.m-kb { --app-bottom: 0px; }
 .mobile .win-toolbar .tbtn { min-width: 38px; height: 38px; flex: none; }
 .mobile .win-toolbar .btn { flex: none; white-space: nowrap; }
 .mobile .win-body { padding-bottom: var(--app-bottom) !important; }
-.mobile .tb-hidden .titlebar { display: none !important; }
-.mobile .tb-hidden .win-body { padding-top: var(--app-top) !important; }
 
 /* list → detail screens */
 .mobile .m-stack:not(.m-show-detail) .m-detail { display: none !important; }
@@ -341,7 +336,7 @@ html.mobile.m-kb { --app-bottom: 0px; }
 .mobile .ps-file { min-height: 50px; padding: 10px 14px; border-radius: 14px; font-size: 16px; background: var(--card, #8881); } .mobile .ps-file.on { background: var(--accent, #0a84ff); }
 /* code: the colors and the text box must use the same size, or they drift apart (and 16px stops iOS zooming into the box) */
 .mobile .ps-fname { padding: 8px 14px; font-size: 13px; }
-.mobile .ps-ed, .mobile .ps-hl, .mobile .ps-ta, .mobile .ps-gut { font-size: 15px !important; line-height: 23px !important; }
+.mobile .ps-ed, .mobile .ps-hl, .mobile .ps-ta, .mobile .ps-gut { line-height: 23px !important; }
 .mobile .ps-ta { font-size: 16px !important; line-height: 23px !important; }
 .mobile .ps-hl, .mobile .ps-ed, .mobile .ps-gut { font-size: 16px !important; }
 .mobile .ps-gut { min-width: 30px; padding: 10px 6px 10px 8px; }

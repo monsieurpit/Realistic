@@ -50,9 +50,9 @@ html[data-wp-tone="light"].lg-on[data-wp-busy].lg-tinted, :root[data-theme="ligh
 /* ---------- the three tiers: blur, body and how wide the bevel is ----------
    Saturation stays close to 1 everywhere: glass shows the color of what is behind it, it does not invent a brighter one
    (an earlier version saturated 1.6–3.2×, which turned a purple wallpaper into pink glass). */
-html.lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear) { --g-b: var(--g-blur-clear); --g-t: var(--g-tint-clear); --g-s: 1; --g-l: 1.01; --g-rim-w: 18px; }
-html.lg-on :is(.widget, .cc-tile, .toast:not(.static), .seg, .mw, .dock-label, #m-switcher .msw, .lg) { --g-b: var(--g-blur); --g-t: var(--g-tint); --g-s: 1.02; --g-l: 1.01; --g-rim-w: 16px; }
-html.lg-on :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) { --g-b: var(--g-blur-elev); --g-t: var(--g-tint-elev); --g-s: 1.06; --g-l: 1.02; --g-rim-w: 10px; }
+html.lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear) { --g-rim-w: 18px; }
+html.lg-on :is(.widget, .cc-tile, .toast:not(.static), .seg, .mw, .dock-label, #m-switcher .msw, .lg) { --g-rim-w: 16px; }
+html.lg-on :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) { --g-rim-w: 10px; }
 /* What sits on the wallpaper (the Dock, widgets, the menu bar) takes its words from the wallpaper (tokens above). What floats
    over windows (menus, Spotlight, dialogs, notifications, Control Center, Pat) usually has a window of the current theme
    behind it, so it follows light or dark mode; in light mode it has more body, so dark words stay readable even where it
@@ -80,11 +80,8 @@ html.lg-on :is(.widget, .mw, .dock-label) { --text: var(--g-text); --text2: colo
                a second highlight lower right, dim between), like light catching the edge of a clear pane. No wide bands
    4. shadow   a contact shadow right under the slab (it is lifted) and a soft one further out. No outline anywhere. */
 html.lg-on :where(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear, .widget, .cc-tile, .toast:not(.static), .seg, .mw, .dock-label, #m-switcher .msw, .lg, .menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) {
-  background: radial-gradient(circle at var(--g-tx, 50%) var(--g-ty, 50%), rgba(255,255,255,calc(.34 * var(--g-touch))), rgba(255,255,255,calc(.1 * var(--g-touch))) 40%, transparent 75%),
-    linear-gradient(180deg, rgba(255,255,255,calc(.045 * var(--g-glint))), rgba(255,255,255,0) 40%), var(--g-t) !important;
   -webkit-backdrop-filter: var(--lg-lens,) blur(var(--g-b)) saturate(var(--g-s)) brightness(var(--g-l)) !important;
   backdrop-filter: var(--lg-lens,) blur(var(--g-b)) saturate(var(--g-s)) brightness(var(--g-l)) !important;
-  box-shadow: inset 0 0 8px rgba(255,255,255,calc(.035 * var(--g-glint))), inset 0 -1px 1px rgba(0,0,0,.1), 0 1px 2px rgba(0,0,0,.12), 0 10px 30px -10px rgba(0,0,0,.24) !important; /* (the inset dark line: the thickness of the pane's lower edge) */
   isolation: isolate;
 }
 /* (only surfaces that aren't already placed: menus, Spotlight and Pat are absolute/fixed, and must stay so, or a menu
@@ -95,12 +92,6 @@ html.lg-on :is(#dock, .mh-dock, .asw-row, .dlg, .toast, .nc-list, .widget, .mw, 
    a hairline that follows the top curve, a small hot spot on the upper-left corner, and a faint line along the bottom curve. */
 html.lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear, .widget, .cc-tile, .toast:not(.static), .mw, .lg, .menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated)::before {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
-  padding: 1.25px;
-  /* around the shape from the top (0deg), clockwise: the light comes from the upper left, so the rim is brightest there
-     (315deg), catches a second highlight on the opposite, lower-right curve (135deg), and is dim on the sides between */
-  background: conic-gradient(from 0deg,
-    rgba(255,255,255,.5) 0deg, rgba(255,255,255,.2) 50deg, rgba(255,255,255,.1) 95deg, rgba(255,255,255,.42) 140deg,
-    rgba(255,255,255,.16) 190deg, rgba(255,255,255,.08) 235deg, rgba(255,255,255,.3) 280deg, rgba(255,255,255,.9) 318deg, rgba(255,255,255,.5) 360deg);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
@@ -115,7 +106,7 @@ html.lg-on :is(.menu, .toast, .sp-box, .dlg, .nc-list, .widget, .mw, .cc-tile, .
 html.lg-on #control-center { background: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; padding: 2px; overflow: visible; }
 
 /* ---------- shapes ---------- */
-html.lg-on #dock { border-radius: 999px; padding: 8px 14px; }
+html.lg-on #dock { border-radius: 999px; }
 html.lg-on .menu { border-radius: 22px; padding: 8px; }
 html.lg-on .menu-item { border-radius: 14px; } /* (concentric: the menu's 22px corner minus its 8px padding) */
 html.lg-on .sp-box { border-radius: 32px; }
@@ -131,7 +122,6 @@ html.lg-on .seg .tab { border-radius: 999px; }
 html.lg-on .seg .tab.on { background: var(--g-pill-on); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 2px 8px rgba(0,0,0,.15); color: var(--text); }
 html.lg-on .lp-search { border-radius: 999px; height: 36px; }
 html.lg-on .dock-label { border-radius: 999px; }
-html.lg-on .dock-label::after { display: none; }
 
 /* ---------- menu bar: clear, and its text follows the wallpaper under it (not the theme), so it is always readable ---------- */
 html.lg-on #menubar { background: linear-gradient(180deg, rgba(0,0,0,.26), rgba(0,0,0,.06)); -webkit-backdrop-filter: blur(8px) saturate(1.4); backdrop-filter: blur(8px) saturate(1.4); color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
@@ -153,7 +143,7 @@ html.lg-on:not(.mobile) .window:not(.tb-hidden) {
 html.lg-on:not(.mobile) .window:not(.tb-hidden) > .win-body { background: radial-gradient(70% 38% at 0% 0%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%), linear-gradient(var(--win), var(--win)), var(--win-solid); }
 html.lg-on:not(.mobile) .window:not(.tb-hidden) > .titlebar {
   background: linear-gradient(180deg, rgba(255,255,255,.06), transparent), color-mix(in srgb, var(--toolbar) var(--g-titlebar), transparent);
-  -webkit-backdrop-filter: blur(20px) saturate(1.2); backdrop-filter: blur(20px) saturate(1.2); /* (window titles sit on it: always well frosted) */
+  -webkit-backdrop-filter: blur(20px) saturate(1.2); /* (window titles sit on it: always well frosted) */
   box-shadow: inset 0 1px 0 var(--g-rim-soft);
 }
 /* windows without a titlebar draw their own top: they stay one solid piece (no blur behind something that is opaque) */
@@ -174,30 +164,22 @@ html.lg-on:not(.mobile) :is(.fd-side, .st-side, .notes-side, .msg-side, .dv-side
    the light at the bottom right, and a little shade sits inside their top edge. */
 html.lg-on {
   --gc-base: var(--win-solid); /* (the rim is painted under the whole control: an opaque base keeps it to the 1px border) */
-  --gc-tint: rgba(255,255,255,.07); --gc-tint-on: rgba(255,255,255,.14); --gc-hi: rgba(255,255,255,.1); --gc-field: rgba(0,0,0,.18);
-  --gc-rim: conic-gradient(from 0deg, rgba(255,255,255,.42), rgba(255,255,255,.16) 50deg, rgba(255,255,255,.08) 95deg, rgba(255,255,255,.3) 140deg, rgba(255,255,255,.12) 190deg, rgba(255,255,255,.06) 235deg, rgba(255,255,255,.22) 280deg, rgba(255,255,255,.7) 318deg, rgba(255,255,255,.42));
-  --gc-rim-in: conic-gradient(from 180deg, rgba(255,255,255,.3), rgba(255,255,255,.1) 50deg, rgba(255,255,255,.05) 95deg, rgba(255,255,255,.18) 140deg, rgba(255,255,255,.08) 190deg, rgba(255,255,255,.04) 235deg, rgba(255,255,255,.14) 280deg, rgba(255,255,255,.45) 318deg, rgba(255,255,255,.3));
+  --gc-tint: rgba(255,255,255,.07); --gc-tint-on: rgba(255,255,255,.14); --gc-field: rgba(0,0,0,.18);
   --gc-shadow: 0 1px 2px rgba(0,0,0,.2), 0 3px 10px -3px rgba(0,0,0,.28);
 }
 :root[data-theme="light"].lg-on {
-  --gc-tint: rgba(255,255,255,.62); --gc-tint-on: rgba(255,255,255,.9); --gc-hi: rgba(255,255,255,.65); --gc-field: rgba(0,0,0,.035);
-  --gc-rim: conic-gradient(from 0deg, rgba(255,255,255,1), rgba(0,0,0,.08) 60deg, rgba(0,0,0,.13) 110deg, rgba(0,0,0,.19) 180deg, rgba(0,0,0,.13) 250deg, rgba(255,255,255,.9) 318deg, rgba(255,255,255,1));
-  --gc-rim-in: conic-gradient(from 180deg, rgba(255,255,255,1), rgba(0,0,0,.06) 60deg, rgba(0,0,0,.12) 110deg, rgba(0,0,0,.18) 180deg, rgba(0,0,0,.12) 250deg, rgba(255,255,255,.9) 318deg, rgba(255,255,255,1));
+  --gc-tint: rgba(255,255,255,.62); --gc-tint-on: rgba(255,255,255,.9); --gc-field: rgba(0,0,0,.035);
   --gc-shadow: 0 1px 2px rgba(0,0,0,.1), 0 3px 10px -3px rgba(0,0,0,.16);
 }
 /* apps that are always dark (Music, Camera, the games...) use the dark glass for their controls in every theme */
 html.lg-on .force-dark {
-  --gc-base: #16171c; --gc-tint: rgba(255,255,255,.07); --gc-tint-on: rgba(255,255,255,.14); --gc-hi: rgba(255,255,255,.1); --gc-field: rgba(0,0,0,.18);
-  --gc-rim: conic-gradient(from 0deg, rgba(255,255,255,.42), rgba(255,255,255,.16) 50deg, rgba(255,255,255,.08) 95deg, rgba(255,255,255,.3) 140deg, rgba(255,255,255,.12) 190deg, rgba(255,255,255,.06) 235deg, rgba(255,255,255,.22) 280deg, rgba(255,255,255,.7) 318deg, rgba(255,255,255,.42));
-  --gc-rim-in: conic-gradient(from 180deg, rgba(255,255,255,.3), rgba(255,255,255,.1) 50deg, rgba(255,255,255,.05) 95deg, rgba(255,255,255,.18) 140deg, rgba(255,255,255,.08) 190deg, rgba(255,255,255,.04) 235deg, rgba(255,255,255,.14) 280deg, rgba(255,255,255,.45) 318deg, rgba(255,255,255,.3));
+  --gc-base: #16171c; --gc-tint: rgba(255,255,255,.07); --gc-tint-on: rgba(255,255,255,.14); --gc-field: rgba(0,0,0,.18);
   --gc-shadow: 0 1px 2px rgba(0,0,0,.2), 0 3px 10px -3px rgba(0,0,0,.28);
 }
 /* controls over a picture use the dark glass in every theme (their words are white), blur what is behind them, and have no
    opaque base (the picture must show through) */
 html.lg-on :is(.ph-nav, .wx-unit, .wx-search, .rc-pb) {
-  --gc-tint: rgba(255,255,255,.14); --gc-tint-on: rgba(255,255,255,.24); --gc-hi: rgba(255,255,255,.14); --gc-field: rgba(255,255,255,.14);
-  --gc-rim: conic-gradient(from 0deg, rgba(255,255,255,.5), rgba(255,255,255,.18) 50deg, rgba(255,255,255,.1) 95deg, rgba(255,255,255,.36) 140deg, rgba(255,255,255,.14) 190deg, rgba(255,255,255,.08) 235deg, rgba(255,255,255,.26) 280deg, rgba(255,255,255,.85) 318deg, rgba(255,255,255,.5));
-  --gc-rim-in: var(--gc-rim); --gc-shadow: 0 1px 2px rgba(0,0,0,.2), 0 4px 14px -4px rgba(0,0,0,.35);
+  --gc-tint: rgba(255,255,255,.14); --gc-tint-on: rgba(255,255,255,.24); --gc-field: rgba(255,255,255,.14); --gc-shadow: 0 1px 2px rgba(0,0,0,.2), 0 4px 14px -4px rgba(0,0,0,.35);
   -webkit-backdrop-filter: blur(8px) saturate(1.1); backdrop-filter: blur(8px) saturate(1.1);
 }
 html.lg-on:not(#_) :is(.ph-nav, .wx-unit, .wx-search, .rc-pb) {
@@ -278,11 +260,6 @@ html.lg-on .icon-tile:not(.flat) {
   box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 -2px 3px rgba(0,0,0,.16), inset 0 0 0 .5px rgba(0,0,0,.14), 0 1px 2px rgba(0,0,0,.22);
 }
 html.lg-on .icon-tile.gi::after { opacity: .55; }
-html.lg-on .icon-tile::after {
-  background:
-    radial-gradient(130% 75% at 50% -22%, rgba(255,255,255,.4), rgba(255,255,255,.1) 56%, rgba(255,255,255,0) 58%),
-    radial-gradient(90% 45% at 50% 112%, rgba(255,255,255,.16), transparent 70%);
-}
 html.lg-on :is(.dock-icon .icon-tile, .lp-item .icon-tile, .mh-app .icon-tile, .desk-icon .icon-tile, .asw-ic .icon-tile) {
   box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -2px 3px rgba(0,0,0,.18), inset 0 0 0 .5px rgba(0,0,0,.14),
     0 1px 1.5px rgba(0,0,0,.24), 0 6px 14px -4px rgba(0,0,0,.36);
@@ -294,7 +271,6 @@ html.lg-on:not(.reduce-transparency) :is(.dock-icon .icon-tile, .lp-item .icon-t
 /* the sheen: a band of light parked off to the left, swept across once when the icon is pointed at */
 html.lg-on :is(.dock-icon .icon-tile, .lp-item .icon-tile, .mh-app .icon-tile, .desk-icon .icon-tile, .asw-ic .icon-tile)::before {
   content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 70%; pointer-events: none; z-index: 2;
-  background: linear-gradient(115deg, transparent 18%, rgba(255,255,255,.5) 50%, transparent 82%);
   transform: translateX(-110%); opacity: 0;
 }
 /* (the band moves with transform, which the graphics chip does without repainting the icon; it used to slide a background,
@@ -384,7 +360,6 @@ html.reduce-transparency.lg-on :is(#dock, .mh-dock, .asw-row, .widget, .cc-tile,
    the glass itself is as clear as before (clearer, if anything). */
 html.lg-on :is(#dock, .mh-dock) { --g-rim-w: 24px; --g-s: 1.14; --g-l: 1.08; }
 html.lg-on :is(#dock, .mh-dock)::before {
-  padding: 2.4px;
   background:
     linear-gradient(90deg, rgba(255,120,170,.55), rgba(255,200,120,.25) 4%, transparent 9%, transparent 91%, rgba(120,200,255,.3) 96%, rgba(150,140,255,.6)),
     conic-gradient(from 0deg, rgba(255,255,255,.85) 0deg, rgba(255,255,255,.35) 50deg, rgba(255,255,255,.18) 95deg, rgba(255,255,255,.75) 140deg,
@@ -393,23 +368,14 @@ html.lg-on :is(#dock, .mh-dock)::before {
 }
 html.lg-on :is(#dock, .mh-dock)::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1; display: block !important;
-  background:
-    radial-gradient(60% 22% at 50% 7%, rgba(255,255,255,.34), rgba(255,255,255,0) 70%),
-    radial-gradient(70% 30% at 50% 104%, rgba(255,255,255,.26), rgba(255,255,255,0) 72%),
-    linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,0) 40%, rgba(255,255,255,0) 70%, rgba(170,200,255,.07)) !important;
 }
 html.lg-on #dock { padding: 10px 16px; }
 html.lg-on #dock {
   /* the thickness: bright bands inside the top and bottom curves and a little at the ends, like light inside a glass tube */
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 9px 12px -8px rgba(255,255,255,.4), inset 0 -1px 0 rgba(255,255,255,.3), inset 0 -10px 14px -9px rgba(255,255,255,.34),
-    inset 12px 0 16px -12px rgba(255,255,255,.22), inset -12px 0 16px -12px rgba(255,255,255,.22), inset 0 0 18px rgba(255,255,255,.06),
-    0 2px 3px rgba(0,0,0,.18), 0 24px 46px -18px rgba(120,170,255,.45), 0 30px 60px -24px rgba(0,0,0,.4) !important;
 }
-html.lg-on .mh-dock { box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 9px 12px -8px rgba(255,255,255,.38), inset 0 -1px 0 rgba(255,255,255,.28), inset 0 -10px 14px -9px rgba(255,255,255,.3), 0 18px 36px -16px rgba(120,170,255,.4), 0 20px 44px -20px rgba(0,0,0,.4) !important; }
 /* icons in the Dock glow softly, as if lit from inside the glass */
-html.lg-on:not(.reduce-transparency) #dock .dock-icon .icon-tile { box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -2px 3px rgba(0,0,0,.18), 0 1px 1.5px rgba(0,0,0,.24), 0 8px 18px -6px rgba(0,0,0,.4), 0 0 16px -4px rgba(255,255,255,.28); }
 /* the app's name: a glass bubble with a pointer */
-html.lg-on .dock-label { padding: 6px 14px; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 0 0 1px rgba(255,255,255,.22), 0 8px 20px -6px rgba(0,0,0,.35) !important; overflow: visible; }
+html.lg-on .dock-label { padding: 6px 14px; font-weight: 600; overflow: visible; }
 html.lg-on .dock-label::after { display: block !important; content: ""; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; transform: translateX(-50%) rotate(45deg); border-radius: 0 0 3px 0;
   background: var(--g-t); box-shadow: inset -1px -1px 0 rgba(255,255,255,.22); -webkit-backdrop-filter: blur(var(--g-b)); backdrop-filter: blur(var(--g-b)); z-index: -1; }
 
@@ -430,16 +396,13 @@ html #dock .dock-item:not(:hover):not(:focus-visible) .dock-label::after { -webk
 :root { --g-rim-top: rgba(255,255,255,.34); --g-rim-side: rgba(255,255,255,.12); --g-rim-bot: rgba(255,255,255,.07); --g-rim-in: rgba(255,255,255,.12); --g-edge: transparent; }
 html[data-wp-tone="light"], :root[data-theme="light"]:not([data-wp-tone]) { --g-rim-top: rgba(255,255,255,.95); --g-rim-side: rgba(255,255,255,.5); --g-rim-bot: rgba(255,255,255,.32); --g-rim-in: rgba(255,255,255,.55); --g-edge: rgba(0,0,0,.07); }
 /* the tiers: frost, body and color (dark first; the light theme or a light wallpaper below) */
-html.lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear) { --g-b: .5px !important; --g-t: rgba(255,255,255,.03) !important; --g-s: 1.15 !important; --g-l: 1.05 !important; }
+html.lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear) { --g-b: .5px !important; }
 html.lg-on :is(.widget, .cc-tile, .toast:not(.static), .seg, .mw, .dock-label, #m-switcher .msw, .lg) { --g-b: 1px !important; --g-t: rgba(20,20,24,.07) !important; --g-s: 1.15 !important; --g-l: 1.02 !important; }
-html.lg-on :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) { --g-b: 8px !important; --g-t: rgba(24,24,28,.3) !important; --g-s: 1.2 !important; --g-l: 1 !important; }
+html.lg-on :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) { --g-b: 8px !important; --g-l: 1 !important; }
 html.lg-on:not(.lg-tinted) .cc-tile { --g-t: rgba(20,20,24,.12) !important; } /* (Control Center's tiles: a little smokier, like macOS) */
 /* what sits on the wallpaper follows the wallpaper: a light one gets light frosted glass */
 html[data-wp-tone="light"].lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear) { --g-t: rgba(255,255,255,.08) !important; }
-html[data-wp-tone="light"].lg-on :is(.widget, .seg, .mw, .dock-label, .lg) { --g-t: rgba(255,255,255,.1) !important; }
 /* what floats over windows follows the theme */
-:root[data-theme="light"].lg-on :is(.cc-tile, .toast:not(.static), #m-switcher .msw) { --g-t: rgba(255,255,255,.14) !important; }
-:root[data-theme="light"].lg-on :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) { --g-t: rgba(246,246,248,.44) !important; }
 /* Tinted (Settings › Appearance): more body for more contrast */
 html.lg-tinted.lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear) { --g-t: rgba(22,22,28,.4) !important; --g-b: 12px !important; }
 :root[data-theme="light"].lg-tinted.lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear) { --g-t: rgba(255,255,255,.5) !important; }
@@ -460,12 +423,9 @@ html.lg-on :is(#dock, .mh-dock, .asw-row, .lp-search, .lg-clear, .widget, .cc-ti
 }
 /* words on frosted glass need no shadow (the frost gives the contrast) */
 html.lg-on :is(.menu, .sp-box, .dlg, .nc-list, #pat-panel) { text-shadow: none; }
-html.lg-on :is(.toast, .widget, .mw, .cc-tile, .dock-label) { text-shadow: 0 1px 2px rgba(0,0,0,.45), 0 0 1px rgba(0,0,0,.3); }
-:root[data-theme="light"].lg-on :is(.toast, .cc-tile), html[data-wp-tone="light"].lg-on :is(.widget, .mw, .dock-label) { text-shadow: 0 0 2px rgba(255,255,255,.8); }
 /* the Dock: the same milky glass, no crystal (no rainbow, no glow bands, no colored glow under it) */
 html.lg-on :is(#dock, .mh-dock)::before { padding: 1px !important; }
 html.lg-on :is(#dock, .mh-dock)::after { background: none !important; }
-html.lg-on #dock, html.lg-on .mh-dock { box-shadow: inset 0 1px 0 var(--g-rim-in), 0 0 0 .5px var(--g-edge), 0 1px 2px rgba(0,0,0,.12), 0 16px 40px -14px rgba(0,0,0,.38) !important; }
 html.lg-on:not(.reduce-transparency) #dock .dock-icon .icon-tile { box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 2px rgba(0,0,0,.14), 0 1px 1.5px rgba(0,0,0,.22), 0 6px 14px -6px rgba(0,0,0,.38); }
 html.lg-on .dock-label { box-shadow: inset 0 1px 0 var(--g-rim-in), 0 0 0 .5px var(--g-edge), 0 8px 20px -8px rgba(0,0,0,.3) !important; }
 /* icons keep their depth (shadow, lift, press) with a much quieter gloss and sweep */
@@ -537,7 +497,6 @@ html.lg-on :where(.cc-tile, .toast:not(.static), .dock-label, #m-switcher .msw) 
 html.lg-on :where(.menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated) {
   box-shadow: inset 0 1px 0 var(--pg-lip), inset 0 16px 24px -18px var(--pg-pool), inset 0 -16px 24px -18px var(--pg-shade), inset 0 -1px 0 var(--pg-prism), 0 0 0 .5px var(--g-edge), var(--pg-elev3), var(--pg-cast) !important;
 }
-html.lg-on #dock, html.lg-on .mh-dock { box-shadow: inset 0 1px 0 var(--pg-lip), inset 0 14px 20px -16px var(--pg-pool), inset 0 -14px 20px -16px var(--pg-shade), inset 0 -1px 0 var(--pg-prism), 0 0 0 .5px var(--g-edge), var(--pg-elev1), var(--pg-cast) !important; }
 /* the reflection: a faint curved band across the top, like a window reflected on a convex slab; on tiles that tilt it moves
    with the pointer (--gpx/--gpy, written once a frame for the tile under it only) */
 html.lg-on :is(.widget, .cc-tile, .toast:not(.static), .mw, .lg, .menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg-elevated)::after {
@@ -656,8 +615,6 @@ html.lg-on:not(#_):not(#_) :is(.widget, .mw):not(#_) { /* (outranks the shared g
    The same Liquid Glass, just more see-through: only the tint (--g-t, and the titlebar's share of the toolbar color) goes
    down, by about 60-80% (menus and dialogs a bit less, to stay readable). Blur, lens, bevel, shadows, reflections, colors and shapes don't change. The opaque choices keep
    their own rules: Tinted, Reduce Transparency, Speed mode (no lens), busy wallpapers, and the phone's readability tweaks. */
-html.lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency) :is(.asw-row, .lp-search, .lg-clear, .widget, .seg, .mw, .dock-label, .lg, #m-switcher .msw):not(#_):not(#_) { --g-t: rgba(18,18,24,.015) !important; }
-html.lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency):not(.mobile) :is(.cc-tile, .toast:not(.static)):not(#_):not(#_) { --g-t: rgba(18,18,24,.02) !important; }
 html.lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency):not([data-wp-busy]) :is(.menu, .dlg, .nc-list, #pat-panel, .lg-elevated):not(#_):not(#_),
 html.lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency):not([data-wp-busy]):not(.mobile) .sp-box:not(#_):not(#_) { --g-t: rgba(22,22,28,.09) !important; }
 :root[data-theme="light"].lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency) :is(.asw-row, .lp-search, .lg-clear, .widget, .seg, .mw, .dock-label, .lg):not(#_):not(#_),

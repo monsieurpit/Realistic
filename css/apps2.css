@@ -241,7 +241,7 @@
 .sl-tbox .sl-slide { transform-origin: top left; pointer-events: none; }
 .sl-add { height: 40px; border-radius: 8px; border: 2px dashed var(--border2); color: var(--text2); font-size: 20px; flex: 0 0 auto; margin-left: 20px; }
 .sl-main { flex: 1; display: flex; flex-direction: column; min-width: 0; background: color-mix(in srgb, var(--win-solid) 85%, #888 15%); }
-.sl-stage { flex: 1; display: grid; place-items: center; overflow: hidden; min-height: 0; }
+.sl-stage { display: grid; place-items: center; }
 .sl-holder { position: relative; box-shadow: 0 8px 30px rgba(0,0,0,.3); }
 .sl-slide { position: absolute; top: 0; left: 0; transform-origin: top left; overflow: hidden; background-size: cover; }
 .sl-el { position: absolute; line-height: 1.2; outline: none; cursor: move; overflow: hidden; word-wrap: break-word; }
@@ -462,7 +462,6 @@
 .m2-sh-note { display: flex; align-items: center; gap: 8px; margin: 4px 0; color: var(--text2); font-size: 12.5px; }
 .m2-sh-sys { width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; color: #fff; background: linear-gradient(140deg, #7d5cff, #ff4fa0); }
 .m2-sh-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px 14px; border-top: 1px solid var(--border); }
-.m2 [hidden] { display: none !important; }
 .m2-main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--win-solid); position: relative; }
 .m2-head { display: flex; align-items: center; gap: 11px; padding: 9px 12px 9px 16px; border-bottom: 1px solid var(--border); }
 .m2-hn { flex: 1; min-width: 0; display: flex; flex-direction: column; } .m2-hn .m2-name { font-size: 14.5px; font-weight: 650; }
@@ -520,7 +519,7 @@
 .m2 .msg-bar { display: flex; align-items: flex-end; gap: 6px; padding: 9px 12px 11px; }
 .m2 .msg-field { flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 2px; padding: 3px 3px 3px 14px; border-radius: 19px; background: var(--hover); box-shadow: inset 0 0 0 1px var(--border2); }
 .m2 .msg-field:focus-within { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 70%, transparent); }
-.m2 .msg-in { flex: 1; min-width: 0; min-height: 32px; max-height: 140px; resize: none; border: 0; outline: 0; padding: 7px 0; background: transparent; color: var(--text); font: 14px/1.35 var(--font); }
+.m2 .msg-in { flex: 1; min-width: 0; min-height: 32px; max-height: 140px; resize: none; padding: 7px 0; color: var(--text); font: 14px/1.35 var(--font); }
 .m2 .msg-send { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: var(--text3); background: var(--hover); cursor: pointer; transition: background var(--dur-fast), color var(--dur-fast), transform var(--dur-fast); }
 .m2 .msg-send .sym { width: 19px; height: 19px; } .m2 .msg-send.ready { color: #fff; background: var(--accent, #0a84ff); } .m2 .msg-send:active { transform: scale(.92); }
 .m2 .msg-send.mic { color: var(--text2); } .m2 .msg-send.mic:hover { color: var(--text); background: var(--hover2); }
@@ -644,11 +643,11 @@
 @keyframes vp-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 
 /* Pat in the top bar */
-#pat-panel { position: fixed; top: 34px; right: 8px; width: 392px; height: min(580px, calc(100vh - 140px)); display: flex; flex-direction: column; padding: 0; overflow: hidden; z-index: 9250; }
+#pat-panel { position: fixed; top: 34px; right: 8px; display: flex; flex-direction: column; padding: 0; overflow: hidden; z-index: 9250; }
 #pat-panel.hidden { display: none; }
  .pat-sub { font-size: 12px; opacity: .55; }
 #mb-pat.on { background: var(--hover2, rgba(127,127,127,.3)); }
-.mobile #pat-panel { inset: calc(var(--mtop, 44px) + 4px) 0 0 0; width: auto; height: auto; border-radius: 18px 18px 0 0; top: calc(var(--mtop, 44px) + 4px); }
+.mobile #pat-panel { inset: calc(var(--mtop, 44px) + 4px) 0 0 0; border-radius: 18px 18px 0 0; top: calc(var(--mtop, 44px) + 4px); }
 .mobile #mb-pat { display: none; }
 /* the system account (PatOS): its badge, drawn in js/account.js (PatOS.systemBadge), and the ban screen */
 .sys-badge { display: inline-flex; vertical-align: -2px; margin-left: 4px; flex: none; filter: drop-shadow(0 1px 2px rgba(125,92,255,.35)); }
