@@ -130,7 +130,7 @@ export async function generate(rt: Runtime, b: brain.Built, emit: Emit | null, t
   const body: Record<string, unknown> = { messages: b.messages, temperature: b.spec.temperature, top_p: 0.95, max_tokens: b.spec.maxTokens, stream: true, cache_prompt: true };
   if (C.seed != null) body.seed = C.seed;
   body.id_slot = SLOT.assistant; // (4.5: Pat's own slot of the model, inference/slots.ts)
-  if (tools && b.studio) { body.tools = brain.STUDIO_TOOLS.filter((t) => (b.plan ? brain.PLAN_TOOLS.has(t.function.name) : t.function.name !== 'propose_plan')); body.tool_choice = 'auto'; body.parallel_tool_calls = false; } // (PatCode: one step at a time)
+  if (tools && b.studio) { body.tools = brain.STUDIO_TOOLS.filter((t) => (b.plan ? brain.PLAN_TOOLS.has(t.function.name) : t.function.name !== 'propose_plan')); body.tool_choice = force === 'required' ? 'required' : 'auto'; /* (the mid-task retry really forces a tool: 'auto' here let Pat write words again) */ body.parallel_tool_calls = false; } // (PatCode: one step at a time)
   else if (tools && force === 'calculator') { body.tools = brain.TOOLS.filter((t) => t.function.name === 'calculator'); body.tool_choice = 'required'; }
   else if (tools && force) { body.tools = brain.TOOLS.filter((t) => !(brain.aboutPatOS(b.query) && t.function.name === 'lookup')); body.tool_choice = 'required'; }
   else if (tools) { body.tools = brain.TOOLS.filter((t) => !((brain.aboutPatOS(b.query) || b.specialist === 'helper') && t.function.name === 'lookup') && !(brain.isQuestionOnly(b.query) && t.function.name === 'patos_command')); body.tool_choice = 'auto'; } // (PatOS isn't on Wikipedia)
