@@ -592,7 +592,7 @@ html.reduce-motion :is(#pill-wrap.two #pill-side, .pl-c.fresh .pl-list > *, .pl-
 .nc-fic { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; color: #fff; } .nc-fic .sym { width: 14px; height: 14px; }
 /* (5.0) Spotlight filters */
 .sp-filters { grid-column: 1 / -1; display: flex; gap: 4px; padding: 0 14px 8px; overflow-x: auto; scrollbar-width: none; }
-.sp-filters button { flex: none; padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--text2); background: var(--hover); }
+.sp-filters button { flex: none; min-height: 26px; padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--text2); background: var(--hover); }
 .sp-filters button:hover { background: var(--hover2); } .sp-filters button.on { color: #fff; background: var(--accent); }
 .sp-none { padding: 18px 16px; font-size: 13px; color: var(--text2); }
 
@@ -656,3 +656,21 @@ html.reduce-motion .window.desk-in-r, html.reduce-motion .window.desk-in-l { ani
 .window.mc.mc-drag { transition: none !important; z-index: 99999 !important; opacity: .9; }
 .st-corners { display: grid; grid-template-columns: 1fr 160px 1fr; grid-template-rows: auto auto; gap: 10px 14px; align-items: center; padding: 14px; }
 .st-corners select { width: 100%; } .st-corners .st-cscreen { grid-column: 2; grid-row: 1 / span 2; height: 100px; border-radius: 8px; background: var(--hover); box-shadow: inset 0 0 0 1px var(--border); }
+/* ---------- 5.0 Emoji & Symbols (js/emoji.js) ---------- */
+#emoji-picker { position: fixed; z-index: 9500; width: 340px; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 16px; background: var(--menu-bg, var(--win-solid)); color: var(--text); box-shadow: 0 18px 50px rgba(0,0,0,.32), 0 0 0 .5px var(--border); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); }
+.ep-q { width: 100%; }
+.ep-title { font-size: 11px; font-weight: 600; color: var(--text2); padding: 2px 4px 0; }
+.ep-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; height: 232px; overflow-y: auto; align-content: start; scrollbar-width: thin; }
+.ep-e { aspect-ratio: 1; display: grid; place-items: center; font-size: 24px; line-height: 1; border-radius: 8px; color: var(--text); font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", var(--font); }
+.ep-e:hover { background: var(--hover); } .ep-e.sel { background: var(--accent); }
+.ep-tabs { display: flex; justify-content: space-between; border-top: 1px solid var(--border); padding-top: 6px; }
+.ep-tab { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: var(--text2); } .ep-tab .sym { width: 16px; height: 16px; }
+.ep-tab:hover { background: var(--hover); } .ep-tab.on { color: var(--accent); background: var(--hover); }
+/* ---------- 5.0 Light theme over a dark wallpaper: banners keep their dark words readable ----------
+   (js/wallpaper.js measures the picture: data-wp-tone.) The clear glass let a dark picture through, and dark words sat at
+   3:1 on it. A milky layer under the glass, only in this case, brings them to 4.5:1 or more; widgets already switch to
+   white words over a dark picture. */
+:root[data-theme="light"][data-wp-tone="dark"] .toast:not(.static) { background-color: rgba(248,246,250,.7); }
+:root[data-theme="light"][data-wp-tone="dark"].lg-on .toast:not(.static):not(#_):not(#_):not(#_):not(#_) { --g-t: rgba(248,246,250,.78) !important; }
+:root[data-theme="light"][data-wp-tone="dark"] .toast:not(.static) .toast-text > div:not(.toast-app) { color: #3a3a3c; }
+:root[data-theme="light"][data-wp-tone="dark"] .toast:not(.static) .toast-app { color: #48484a; }

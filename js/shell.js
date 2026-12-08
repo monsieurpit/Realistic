@@ -205,7 +205,9 @@
         { label: 'Cut', shortcut: 'Ctrl+X', action: () => document.execCommand('cut') },
         { label: 'Copy', shortcut: 'Ctrl+C', action: () => document.execCommand('copy') },
         { label: 'Paste', shortcut: 'Ctrl+V', action: () => navigator.clipboard && navigator.clipboard.readText().then((t) => document.execCommand('insertText', false, t)).catch(() => {}) },
-        { label: 'Select All', shortcut: 'Ctrl+A', action: () => document.execCommand('selectAll') }
+        { label: 'Select All', shortcut: 'Ctrl+A', action: () => document.execCommand('selectAll') },
+        { divider: true },
+        { label: 'Emoji & Symbols', shortcut: 'Ctrl+Shift+Space', action: () => PatOS.emoji && PatOS.emoji.open() }
       ],
       view: extra.view || [
         { label: 'Enter Full Screen', shortcut: 'F11', action: toggleFullscreen },
