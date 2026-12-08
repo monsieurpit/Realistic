@@ -99,20 +99,32 @@ test('Hey Pat: off until you turn it on, then it listens for the words, answers,
 
 test('the Shortcuts window, the Pat Voice settings, and the microphone button in Pat’s panel (top bar)', { skip: skipNoBrowser }, async () => {
   const { ctx, page, errors } = await setup();
-  await page.evaluate(() => { PatOS.launch('shortcuts'); }); await page.waitForSelector('.sc');
-  assert.match(await page.innerText('.sc-main'), /Small automations/);
-  await page.click('text=Gallery'); await page.waitForSelector('.sc-gal'); assert.match(await page.innerText('.sc-main'), /Good morning[\s\S]*Study time[\s\S]*Bedtime[\s\S]*When I unlock/);
-  await page.click('.sc-gal >> nth=1 >> text=Add'); await page.waitForSelector('.sc-step'); assert.equal(await page.locator('.sc-step').count(), 4);
-  assert.match(await page.innerText('.sc-side'), /Study time[\s\S]*Runs when you press it/);
-  // edit: rename, add a step, run, see the log
-  await page.fill('.sc-grid input >> nth=0', 'Focus now'); await page.keyboard.press('Tab'); await page.waitForFunction(() => /Focus now/.test(document.querySelector('.sc-side').innerText));
-  await page.click('text=Add Step'); await page.click('.menu >> text=Show a message box'); await page.waitForFunction(() => document.querySelectorAll('.sc-step').length === 5);
-  await page.selectOption('.sc-grid select', 'voice'); await page.fill('.sc-days input', 'focus please'); await page.keyboard.press('Tab');
-  assert.equal(await page.evaluate(() => PatOS.shortcuts.list()[0].trigger.phrase), 'focus please'); assert.match(await page.innerText('.sc-side'), /Hey Pat, focus please/);
-  await page.click('.sc-hb .btn.primary'); await page.waitForSelector('.sc-log', { timeout: 8000 }); assert.match(await page.innerText('.sc-log'), /Open an app[\s\S]*Open an app[\s\S]*Ask Pat[\s\S]*Show a notification[\s\S]*Show a message box/);
-  assert.equal(await page.evaluate(() => PatOS.wm.windowsOf('focus').length + PatOS.wm.windowsOf('notes').length), 2);
-  await page.evaluate(() => { ['focus', 'notes'].forEach((id) => PatOS.wm.windowsOf(id).forEach((w) => w.close())); }); await page.waitForTimeout(500);
-  await page.click('.sc-acts .btn.danger'); await page.waitForFunction(() => PatOS.shortcuts.list().length === 0);
+  await page.evaluate(() => { PatOS.launch('shortcuts'); }); await page.waitForSelector('.scx');
+  assert.match(await page.innerText('.scx-main'), /No shortcuts yet/);
+  // the Gallery, by theme; Add opens the new one in the editor
+  await page.click('.scx-side [data-v="gallery"]'); await page.waitForSelector('.scx-gtile'); assert.match(await page.innerText('.scx-main'), /Your day[\s\S]*Good morning[\s\S]*Bedtime[\s\S]*Focus[\s\S]*Study time/);
+  await page.click('.scx-gtile[data-key="study"] .scx-add'); await page.waitForSelector('.scx-step'); assert.equal(await page.locator('.scx-step').count(), 3);
+  // edit: rename, add an action from the library (search + Enter), reorder with Alt+↑, pick the trigger
+  await page.fill('.scx-name', 'Focus now'); await page.keyboard.press('Enter'); await page.waitForFunction(() => PatOS.shortcuts.list()[0].name === 'Focus now');
+  await page.fill('.scx-lq', 'message box'); await page.press('.scx-lq', 'Enter'); await page.waitForFunction(() => document.querySelectorAll('.scx-step').length === 4);
+  await page.focus('.scx-step >> nth=3'); await page.keyboard.press('Alt+ArrowUp'); assert.deepEqual(await page.evaluate(() => PatOS.shortcuts.list()[0].steps.map((x) => x.type)), ['focus', 'openApp', 'alert', 'pat']);
+  await page.selectOption('.scx-tsel', 'voice'); await page.fill('.scx-phrase', 'focus please'); await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => PatOS.shortcuts.list()[0].trigger.phrase), 'focus please');
+  await page.click('.scx-run'); await page.waitForSelector('.scx-log', { timeout: 8000 }); assert.match(await page.innerText('.scx-log'), /Turn on a Focus[\s\S]*Open an app[\s\S]*Show a message box[\s\S]*Ask Pat/);
+  assert.equal(await page.evaluate(() => PatOS.focus.current() && PatOS.focus.current().id), 'work'); assert.equal(await page.evaluate(() => PatOS.wm.windowsOf('notes').length), 1);
+  await page.evaluate(() => { PatOS.focus.set(null); PatOS.wm.windowsOf('notes').forEach((w) => w.close()); }); await page.waitForTimeout(400);
+  // Automations lists it with its sentence; back to All Shortcuts it is a tile you click to run
+  await page.click('.scx-side [data-v="auto"]'); assert.match(await page.innerText('.scx-rows'), /Focus now[\s\S]*Hey Pat, focus please/);
+  await page.click('.scx-row .switch'); assert.equal(await page.evaluate(() => PatOS.shortcuts.list()[0].on), false);
+  // Focus and app triggers start shortcuts by themselves
+  await page.evaluate(() => { PatOS.shortcuts.save({ name: 'On work', trigger: { type: 'focus', focus: 'work', when: 'on' }, steps: [{ type: 'volume', p: { percent: 23 } }] }); PatOS.shortcuts.save({ name: 'On calc', trigger: { type: 'app', app: 'calculator' }, steps: [{ type: 'volume', p: { percent: 41 } }] }); });
+  await page.evaluate(() => PatOS.focus.set('work')); await page.waitForFunction(() => PatOS.settings.volume === 0.23 || PatOS.settings.volume === 23, null, { timeout: 4000 });
+  await page.evaluate(() => { PatOS.focus.set(null); PatOS.launch('calculator'); }); await page.waitForFunction(() => PatOS.settings.volume === 0.41 || PatOS.settings.volume === 41, null, { timeout: 4000 });
+  await page.evaluate(() => PatOS.wm.windowsOf('calculator').forEach((w) => w.close()));
+  await page.click('.scx-side [data-v="all"]'); await page.waitForSelector('.scx-tile'); assert.equal(await page.locator('.scx-tile').count(), 3);
+  // delete from the editor's More menu
+  await page.click('.scx-tile >> nth=0 >> .scx-more'); await page.click('.scx-emore'); await page.click('.menu >> text=Delete Shortcut'); // (the setup answers yes to confirmations)
+  await page.waitForFunction(() => PatOS.shortcuts.list().length === 2);
   // Settings › Pat Voice
   const v = await page.evaluate(async () => { const w = PatOS.launch('settings', { pane: 'voice' }); await new Promise((r) => setTimeout(r, 700)); const sw = w.body.querySelector('.vo .switch'); const o = { text: w.body.querySelector('.vo').innerText, before: sw.classList.contains('on') }; sw.click(); await new Promise((r) => setTimeout(r, 400)); o.after = PatOS.voice.on(); o.pill = !!document.querySelector('.voice-pill'); return o; });
   assert.match(v.text, /Hey Pat[\s\S]*Off\. Nothing is listening[\s\S]*Chrome turns your voice into text using Google/); assert.equal(v.before, false); assert.equal(v.after, true); assert.equal(v.pill, true);

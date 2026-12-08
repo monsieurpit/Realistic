@@ -109,10 +109,9 @@ kbd { font-family: var(--mono); font-size: 11.5px; padding: 3px 8px; border-radi
 /* Maps & YouTube */
 .map-info { position: absolute; left: 12px; bottom: 12px; padding: 8px 12px; border-radius: 10px; background: var(--menu); backdrop-filter: blur(20px); box-shadow: 0 4px 16px rgba(0,0,0,.2); font-size: 12.5px; max-width: 70%; }
 .yt-stage { flex: 1; display: flex; background: #0f0f0f; color: #fff; }
-.yt-home { margin: auto; text-align: center; padding: 30px; max-width: 560px; }
-.yt-big { width: 80px; height: 80px; margin: 0 auto 10px; } .yt-home p { color: #aaa; }
-.yt-recent { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; } .yt-recent b { width: 100%; }
-.yt-r img { width: 140px; border-radius: 8px; display: block; } .yt-r span { font-size: 10px; color: #888; }
+.yt-big { width: 80px; height: 80px; margin: 0 auto 10px; }
+.yt-recent { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; }
+.yt-r img { width: 140px; border-radius: 8px; display: block; }
 
 /* Notes */
 .notes-wrap { flex: 1; display: flex; min-height: 0; }
@@ -233,15 +232,10 @@ kbd { font-family: var(--mono); font-size: 11.5px; padding: 3px 8px; border-radi
 .wx-bar { height: 5px; border-radius: 3px; background: rgba(0,0,0,.2); position: relative; } .wx-bar span { position: absolute; top: 0; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #64d2ff, #ffd60a, #ff9f0a); }
 .wx-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .wx-tv { font-size: 26px; }
 @media (max-width: 680px) { .wx-row { grid-template-columns: 1fr; } }
-
-/* Music */
-.mu-wrap { flex: 1; display: flex; min-height: 0; }
 .mu-list { width: 260px; flex: 0 0 auto; overflow-y: auto; padding: 10px; background: rgba(20,20,24,.9); }
-.mu-h { font-size: 11px; font-weight: 700; color: #8e8e93; margin: 10px 6px 6px; text-transform: uppercase; }
 .mu-item { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; padding: 6px; border-radius: 8px; font-size: 12.5px; }
 .mu-item:hover { background: rgba(255,255,255,.07); } .mu-item.on { background: rgba(250,35,59,.25); }
 .mu-item b { display: block; } .mu-item small, .mu-item > span { color: #8e8e93; font-size: 11px; }
-.mu-mini { width: 40px; height: 40px; border-radius: 6px; display: grid; place-items: center; }
 .mu-stage { flex: 1; position: relative; background: radial-gradient(circle at 50% 40%, #1a0b2e, #05010d); min-width: 0; }
 .mu-canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
 .mu-no3d { position: absolute; inset: 0; display: grid; place-items: center; font-size: 100px; }
@@ -378,15 +372,9 @@ kbd { font-family: var(--mono); font-size: 11.5px; padding: 3px 8px; border-radi
 .st-da { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 10px; font-size: 11px; opacity: .45; }
 .st-da.on { opacity: 1; background: var(--card); box-shadow: inset 0 0 0 1px var(--accent); } .st-da-ic { width: 40px; height: 40px; }
 .st-storage { margin-bottom: 14px; } .st-storage small { color: var(--text2); }
-
-/* Activity Monitor */
-.am-stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1px; background: var(--border); border-bottom: 1px solid var(--border); }
-.am-stat { background: var(--win-solid); padding: 10px; text-align: center; } .am-stat small { display: block; color: var(--text2); font-size: 11px; } .am-stat b { font-size: 16px; }
-.am-graph { width: 100%; height: 80px; background: #111; flex: 0 0 auto; }
-.am-table { flex: 1; overflow-y: auto; }
-.am-row { display: grid; grid-template-columns: 1fr 80px 80px 110px; align-items: center; padding: 4px 12px; font-size: 12.5px; min-height: 32px; } .am-row:nth-child(even) { background: var(--card); }
-.am-h { font-weight: 600; color: var(--text2); font-size: 11.5px; border-bottom: 1px solid var(--border); }
-.am-p { display: flex; align-items: center; gap: 8px; } .am-ic { width: 20px; height: 20px; } .am-row .btn { height: 24px; font-size: 11px; padding: 0 8px; }
+.am-stat { background: var(--win-solid); padding: 10px; text-align: center; } .am-stat b { font-size: 16px; }
+.am-table { flex: 1; overflow-y: auto; } .am-row:nth-child(even) { background: var(--card); }
+.am-p { display: flex; align-items: center; gap: 8px; } .am-row .btn { height: 24px; font-size: 11px; padding: 0 8px; }
 
 /* 3D apps */
 .g3d-stage { flex: 1; position: relative; overflow: hidden; background: #000; outline: 0; min-height: 0; }

@@ -35,8 +35,18 @@
     command: { label: 'Do a command', params: [{ k: 'text', type: 'text', label: 'Command (like: open notes, turn on dark mode)', def: 'open notes' }], run: async (p) => {
       const r = PatOS.intel ? PatOS.intel.respond(String(p.text || ''), { source: 'shortcut' }) : null; if (!r) throw new Error(T('PatOS doesn’t understand this step.'));
       const x = await r; if (x.status === 'confirm') throw new Error(T('This step needs a yes, so it can’t run inside a shortcut.')); if (x.ok === false) throw new Error(x.message); return x.message; } },
+    focus: { label: 'Turn on a Focus', params: [{ k: 'mode', type: 'focus', label: 'Focus', def: 'work' }], run: async (p) => { if (!PatOS.focus) throw new Error(T('Focus is not here.')); if (p.mode === 'off') { PatOS.focus.set(null); return T('Focus is off'); } const m = PatOS.focus.find(p.mode); if (!m) throw new Error(T('That Focus is not here.')); PatOS.focus.set(p.mode); return T(m.name); } },
+    nightShift: { label: 'Turn Night Shift on or off', params: [{ k: 'value', type: 'choice', label: 'Night Shift', def: 'on', choices: [['on', 'On'], ['off', 'Off']] }], run: async (p) => { if (!PatOS.nightShift) throw new Error(T('Night Shift is not here.')); if (PatOS.nightShift.active() !== (p.value === 'on')) PatOS.nightShift.toggle(); return p.value === 'on' ? T('On') : T('Off'); } },
+    showDesktop: { label: 'Show the desktop', params: [], run: async () => { if (PatOS.desktops) PatOS.desktops.showDesktop(); return ''; } },
+    lock: { label: 'Lock the screen', params: [], run: async () => { if (PatOS.power && PatOS.power.lock) PatOS.power.lock(); return ''; } },
     runShortcut: { label: 'Run another shortcut', params: [{ k: 'name', type: 'text', label: 'Shortcut name', def: '' }], run: async (p, ctx) => { const s = byName(p.name); if (!s) throw new Error(T('No shortcut has that name.')); if (ctx.depth >= 3) throw new Error(T('Shortcuts are running shortcuts too deep.')); const r = await run(s, { depth: ctx.depth + 1, quiet: true }); if (!r.ok) throw new Error(r.log.filter((x) => !x.ok).map((x) => x.error).join(' ')); return s.name; } }
   };
+  /* (5.0) what each step looks like in the editor: its symbol and the group it is listed under */
+  const GROUPS = [['apps', 'Apps', '#0a84ff'], ['system', 'System', '#8e8e93'], ['pat', 'Pat', '#bf5af2'], ['media', 'Media', '#ff375f'], ['text', 'Text and alerts', '#ff9f0a'], ['flow', 'Flow', '#30b0c7']];
+  const META = { openApp: ['apps', 'apps'], closeApp: ['apps', 'close'], openUrl: ['apps', 'link'], openFile: ['apps', 'doc'], focus: ['system', 'moon'], nightShift: ['system', 'sun'], theme: ['system', 'contrast'], volume: ['system', 'speaker'], showDesktop: ['system', 'desktop'], lock: ['system', 'lock'], pat: ['pat', 'sparkle'], command: ['pat', 'keyboard'], speak: ['pat', 'mic'], playMusic: ['media', 'music'], notify: ['text', 'bell'], alert: ['text', 'warn'], copy: ['text', 'note'], wait: ['flow', 'timer'], runShortcut: ['flow', 'shortcuts'] };
+  Object.keys(ACTIONS).forEach((k) => { const m = META[k] || ['flow', 'more']; ACTIONS[k].group = m[0]; ACTIONS[k].icon = m[1]; });
+  const COLORS = ['#0a84ff', '#30b0c7', '#34c759', '#ff9f0a', '#ff375f', '#bf5af2', '#5e5ce6', '#8e8e93'];
+  const ICONS = ['shortcuts', 'sun', 'moon', 'music', 'bolt', 'timer', 'briefcase', 'bed', 'home', 'pencil', 'star', 'bell', 'camera', 'game', 'mic', 'note'];
   const list = () => get(KEY, []).filter((s) => s && s.id);
   const byName = (n) => { const c = clean(n); return list().find((s) => clean(s.name) === c) || null; };
   const save = (all) => set(KEY, all);
@@ -79,6 +89,20 @@
     });
   }
   function onLogin() { if (PatOS.safeBoot) return; /* (Safe Boot: no automations) */ list().forEach((s) => { if (s.on !== false && s.trigger && s.trigger.type === 'login') run(s, { from: 'login' }); }); }
+  /* (5.0) when a Focus turns on or off, and when an app opens */
+  let lastFocus = null;
+  const focusNow = () => { const m = PatOS.focus && PatOS.focus.current(); return m ? m.id : null; };
+  setTimeout(() => { lastFocus = focusNow(); }, 0);
+  PatOS.on('focus', () => {
+    const now = focusNow(), was = lastFocus; if (now === was) return; lastFocus = now;
+    if (PatOS.safeBoot || !PatOS.loggedIn) return;
+    list().forEach((s) => { const t = s.trigger; if (s.on === false || !t || t.type !== 'focus') return;
+      const id = t.when === 'off' ? was : now; if (!id || (t.focus && t.focus !== 'any' && t.focus !== id)) return; run(s, { from: 'focus' }); });
+  });
+  PatOS.on('app:launch', (app) => {
+    if (PatOS.safeBoot || !PatOS.loggedIn) return;
+    list().forEach((s) => { const t = s.trigger; if (s.on !== false && t && t.type === 'app' && t.app === app && !running.has(s.id)) run(s, { from: 'app' }); });
+  });
   setInterval(tick, 20000);
   let loggedSeen = false; const loginIv = setInterval(() => { if (PatOS.loggedIn && !loggedSeen) { loggedSeen = true; clearInterval(loginIv); try { if (sessionStorage.getItem('patos-sc-login')) return; sessionStorage.setItem('patos-sc-login', '1'); } catch (e) {} setTimeout(onLogin, 1500); } }, 1000);
 
@@ -156,11 +180,17 @@
     isRunning: (id) => running.has(id),
     /* ready-made ones to start from */
     gallery: () => [
-      { key: 'morning', name: 'Good morning', trigger: { type: 'voice', phrase: 'good morning' }, steps: [{ type: 'theme', p: { value: 'light' } }, { type: 'pat', p: { command: 'what’s on my calendar today?' } }, { type: 'openApp', p: { app: 'weather' } }, { type: 'speak', p: { text: 'Good morning! Here is your day.' } }] },
-      { key: 'study', name: 'Study time', trigger: { type: 'manual' }, steps: [{ type: 'openApp', p: { app: 'focus' } }, { type: 'openApp', p: { app: 'notes' } }, { type: 'pat', p: { command: 'timer 25 min' } }, { type: 'notify', p: { title: 'Study time', body: '25 minutes. You can do it.' } }] },
-      { key: 'bedtime', name: 'Bedtime', trigger: { type: 'time', at: '21:30', days: [0, 1, 2, 3, 4] }, steps: [{ type: 'theme', p: { value: 'dark' } }, { type: 'volume', p: { percent: 20 } }, { type: 'notify', p: { title: 'Bedtime', body: 'Time to wind down.' } }] },
-      { key: 'welcome', name: 'When I unlock', trigger: { type: 'login' }, steps: [{ type: 'openApp', p: { app: 'notes' } }, { type: 'playMusic', p: {} }] }
-    ],
+      { key: 'morning', group: 'Your day', name: 'Good morning', color: '#ff9f0a', icon: 'sun', trigger: { type: 'voice', phrase: 'good morning' }, steps: [{ type: 'theme', p: { value: 'light' } }, { type: 'pat', p: { command: 'what’s on my calendar today?' } }, { type: 'openApp', p: { app: 'weather' } }] },
+      { key: 'bedtime', group: 'Your day', name: 'Bedtime', color: '#5e5ce6', icon: 'bed', trigger: { type: 'time', at: '21:30', days: [0, 1, 2, 3, 4] }, steps: [{ type: 'theme', p: { value: 'dark' } }, { type: 'nightShift', p: { value: 'on' } }, { type: 'volume', p: { percent: 20 } }, { type: 'focus', p: { mode: 'sleep' } }] },
+      { key: 'welcome', group: 'Your day', name: 'When I unlock', color: '#34c759', icon: 'home', trigger: { type: 'login' }, steps: [{ type: 'openApp', p: { app: 'notes' } }, { type: 'playMusic', p: {} }] },
+      { key: 'study', group: 'Focus', name: 'Study time', color: '#0a84ff', icon: 'pencil', trigger: { type: 'manual' }, steps: [{ type: 'focus', p: { mode: 'work' } }, { type: 'openApp', p: { app: 'notes' } }, { type: 'pat', p: { command: 'timer 25 min' } }] },
+      { key: 'workday', group: 'Focus', name: 'Start work', color: '#30b0c7', icon: 'briefcase', trigger: { type: 'focus', focus: 'work', when: 'on' }, steps: [{ type: 'openApp', p: { app: 'calendar' } }, { type: 'openApp', p: { app: 'messages' } }, { type: 'volume', p: { percent: 30 } }] },
+      { key: 'breather', group: 'Focus', name: 'Take a break', color: '#34c759', icon: 'timer', trigger: { type: 'manual' }, steps: [{ type: 'showDesktop', p: {} }, { type: 'pat', p: { command: 'timer 5 min' } }, { type: 'notify', p: { title: 'Break', body: 'Stand up and stretch.' } }] },
+      { key: 'party', group: 'Fun', name: 'Music on', color: '#ff375f', icon: 'music', trigger: { type: 'manual' }, steps: [{ type: 'volume', p: { percent: 70 } }, { type: 'playMusic', p: {} }] },
+      { key: 'gamenight', group: 'Fun', name: 'Game time', color: '#bf5af2', icon: 'game', trigger: { type: 'app', app: 'orbrunner' }, steps: [{ type: 'focus', p: { mode: 'personal' } }, { type: 'volume', p: { percent: 60 } }] },
+      { key: 'away', group: 'Fun', name: 'I’m away', color: '#8e8e93', icon: 'lock', trigger: { type: 'voice', phrase: 'see you later' }, steps: [{ type: 'speak', p: { text: 'See you soon' } }, { type: 'wait', p: { seconds: 2 } }, { type: 'lock', p: {} }] }
+    ].map((g) => Object.assign(g, { steps: g.steps.filter((x) => ACTIONS[x.type]) })),
+    groups: GROUPS, colors: COLORS, icons: ICONS,
     voice, _tick: tick, _onLogin: onLogin
   };
   PatOS.shortcuts = api; PatOS.voice = voice;

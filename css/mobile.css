@@ -162,7 +162,6 @@ html.lg-on.mobile #spotlight .sp-box:not(#_) { --g-b: 26px !important; --g-t: rg
 .mobile .nt-grid { grid-template-columns: repeat(4, 1fr); width: 100%; max-width: 420px; } .mobile .nt-tile { padding: 8px 2px; } .mobile .nt-logo { font-size: 54px; } .mobile .nt-page { padding: 30px 16px; }
 .mobile .g3d-panel { top: auto; bottom: calc(var(--sab) + 30px); left: 10px; right: 10px; width: auto; max-height: 42%; }
 .mobile .am-stats { grid-template-columns: repeat(3, 1fr); }
-.mobile .am-row { grid-template-columns: 1fr 50px 50px 90px; }
 .mobile .ph-grid { grid-template-columns: repeat(3, 1fr); gap: 2px; }
 .mobile .clk-row { gap: 60px; } .mobile .clk-big { font-size: 64px; }
 .mobile .ab { flex-direction: column; text-align: center; overflow-y: auto; } .mobile .ab-row { justify-content: center; }
