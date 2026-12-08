@@ -38,7 +38,7 @@ function copyProject() {
 function playwright() { try { return require('playwright'); } catch (e) { return null; } }
 async function browser() {
   const pw = playwright(); if (!pw) return null;
-  try { return await pw.chromium.launch(); } catch (e) { return null; }
+  try { return await pw.chromium.launch({ args: ['--mute-audio'] }); } catch (e) { return null; }
 }
 async function boot(page, base, opts) {
   opts = opts || {};

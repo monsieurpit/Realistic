@@ -386,6 +386,7 @@
 
   /* =========================== PANELS (control center + notification center) =========================== */
   function togglePanel(sel) {
+    PatOS.emit('shell:motion', 420);
     const p = $(sel); const other = sel === '#control-center' ? '#notif-center' : '#control-center';
     $(other).classList.add('hidden');
     if (p.classList.contains('hidden')) { if (sel === '#control-center') { ccView = null; ccPick = null; } (sel === '#control-center' ? renderCC : renderNC)(); p.classList.remove('hidden'); }
@@ -1243,7 +1244,7 @@
       PatOS.emit('mission:enter');
     },
     exit() {
-      if (!this.on) return; this.on = false;
+      if (!this.on) return; this.on = false; PatOS.emit('shell:motion', 450);
       $('#mission').classList.add('hidden'); document.body.classList.remove('mission-on');
       PatOS.wm.windows.forEach((w) => {
         if (w._mc) { w.el.removeEventListener('pointerdown', w._mc, true); w._mc = null; }
@@ -1484,8 +1485,12 @@
      can use an SVG filter in backdrop-filter (Safari would drop the whole blur), so everywhere else the glass is the same
      without the bend. Maps are made only when a bar settles at a new size (not on every frame of the Dock's magnification). */
   const lens = (() => {
-    // every glass surface gets a lens on its edges (the 3D look); tiny things (labels, segmented controls) do not
-    const SEL = '#dock, .asw-row, .lp-search, .widget, .cc-tile, .toast:not(.static), .menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg, .lg-clear, .lg-elevated';
+    // glass that comes and goes gets a lens on its edges (the 3D look); tiny things (labels, segmented controls) do not.
+    // (5.0: not desktop widgets and panels. They are on screen all the time, right over the wallpaper, and the bend is drawn by
+    //  the processor again each time anything under them changes: a live wallpaper, a window opening or moving near them.
+    //  Without it, a busy desktop costs about a third less to draw, and they keep the same clear glass and bevel.)
+    const SEL = '#dock, .asw-row, .lp-search, .cc-tile, .toast:not(.static), .menu, .sp-box, .dlg, .nc-list, #pat-panel, .lg, .lg-clear, .lg-elevated';
+    const NOT_HERE = '#desk-widgets, #desk-panels';
     const isChromium = (!!navigator.userAgentData || !!window.chrome || /Chrome\//.test(navigator.userAgent)) && !PatOS.isIOS && !/Firefox|FxiOS/.test(navigator.userAgent);
     const maps = new Map(); // "w×h×r" -> filter id
     let svg = null, ro = null, n = 0;
@@ -1633,7 +1638,7 @@
       for (const [key, id] of maps) if (!used.has(id)) { maps.delete(key); const f = svg && svg.querySelector('#' + id); if (f) { (f._urls || []).forEach((u) => URL.revokeObjectURL(u)); f.remove(); } }
     }
     function fit(el) {
-      if (!on()) { el.style.removeProperty('--lg-lens'); return; }
+      if (!on() || el.closest(NOT_HERE)) { el.style.removeProperty('--lg-lens'); return; }
       const w = Math.round(el.offsetWidth), hh = Math.round(el.offsetHeight);
       if (w < 24 || hh < 16) return;
       // the bend is drawn by the processor, not the graphics chip, again every time what's behind changes: on big surfaces
@@ -1668,7 +1673,7 @@
     function rebuild() { if (!on() || !svg) return; maps.clear(); svg.innerHTML = ''; refresh(); }
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(rebuild, 60); });
     window.addEventListener('pageshow', (e) => { if (e.persisted) rebuild(); });
-    return { supported: () => isChromium, refresh, rebuild, watch: (el) => { if (on()) { fit(el); if (ro) ro.observe(el); } } };
+    return { supported: () => isChromium, refresh, rebuild, watch: (el) => { if (on() && !el.closest(NOT_HERE)) { fit(el); if (ro) ro.observe(el); } } };
   })();
   PatOS.glassLens = lens;
 

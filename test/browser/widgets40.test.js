@@ -72,15 +72,15 @@ test('Studio widgets are blocks: text stays text, unknown blocks are dropped, no
 });
 
 
-test('desktop widgets keep the Liquid Glass bend and bevel, without the rainbow edge that made PatOS lag; the Dock keeps it all', { skip: skipNoBrowser }, async () => {
+test('desktop widgets are clear glass with their bevel but no lens (5.0: the bend redrawn on the processor under every widget was most of a busy desktop\'s cost); the Dock keeps it', { skip: skipNoBrowser }, async () => {
   const page = await b.newPage({ viewport: { width: 1440, height: 900 } }); const errors = await boot(page, srv.base, { fresh: true });
   await page.waitForSelector('#desk-widgets .widget'); await page.waitForTimeout(1000);
   const r = await page.evaluate(() => {
     const filt = (el) => { const m = /url\("?#([\w-]+)/.exec(getComputedStyle(el).backdropFilter); const f = m && document.getElementById(m[1]); return f ? { bend: !!f.querySelector('feDisplacementMap'), rainbow: f.querySelectorAll('feDisplacementMap').length > 1 } : null; };
-    return { refract: document.documentElement.classList.contains('lg-refract'), widgets: [...document.querySelectorAll('#desk-widgets .widget')].map(filt), dock: filt(document.getElementById('dock')) };
+    return { refract: document.documentElement.classList.contains('lg-refract'), widgets: [...document.querySelectorAll('#desk-widgets .widget')].map((w) => ({ lens: filt(w), glass: getComputedStyle(w).backdropFilter !== 'none' })), dock: filt(document.getElementById('dock')) };
   });
   if (!r.refract) return page.close();
-  assert.ok(r.widgets.length && r.widgets.every((w) => w && w.bend && !w.rainbow), 'every widget is bent, none has the rainbow: ' + JSON.stringify(r.widgets));
+  assert.ok(r.widgets.length && r.widgets.every((w) => !w.lens && w.glass), 'every widget is glass without a lens: ' + JSON.stringify(r.widgets));
   assert.ok(r.dock && r.dock.bend, 'the Dock keeps its bend');
   assert.deepEqual(errors, []); await page.close();
 });

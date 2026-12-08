@@ -140,7 +140,7 @@
         addEventListener('pointermove', mv); addEventListener('pointerup', up);
       });
       el.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); PatOS.menu([{ header: p.title || T('Panel') }, { label: T('Edit in Studio'), action: () => PatOS.launch('deskstudio') }, { divider: true }, { label: T('Remove Panel'), action: () => { PatOS.store.set(PANELS, (PatOS.store.get(PANELS, []) || []).filter((x) => x.id !== p.id)); renderPanels(); } }], e.clientX, e.clientY); });
-      layer.appendChild(el); if (PatOS.glassLens) PatOS.glassLens.watch(el);
+      layer.appendChild(el);
     });
   }
   /* ---------- menus in the menu bar ---------- */

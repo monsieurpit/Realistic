@@ -262,7 +262,10 @@
   // the 3D wallpaper pauses during drags (window moves and resizes, the selection box, files) and Dock magnification, and
   // goes on from the same moment ~0.3 s after they stop (see the render loop below)
   let holdUntil = 0;
-  const hold = () => { holdUntil = performance.now() + 300; };
+  const hold = (ms) => { holdUntil = Math.max(holdUntil, performance.now() + (typeof ms === 'number' && ms > 0 ? ms : 300)); };
+  // (5.0) it also holds still while a window opens, closes or shrinks into the Dock, Mission Control comes and goes, or a panel
+  // slides in: those moves are short, and frames spent on the wallpaper then are frames the move does not get
+  if (PatOS.on) { [['wm:open', 450], ['wm:close', 400], ['wm:minimize', 550], ['mission:enter', 500]].forEach(([ev, ms]) => PatOS.on(ev, () => hold(ms))); PatOS.on('shell:motion', (ms) => hold(+ms || 400)); }
   document.addEventListener('pointermove', (e) => { if (e.buttons || (e.target && e.target.closest && e.target.closest('#dock'))) hold(); }, { passive: true, capture: true });
   function stop3D() {
     if (!three) return;

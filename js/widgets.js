@@ -132,7 +132,6 @@
     const rec = { el, proc, ctx: null }; mounted.set(inst.iid, rec);
     rec.ctx = def ? makeCtx(inst, def, el, proc) : { _cleanup() {} };
     host().appendChild(el); draw(inst, el); wire(inst, el);
-    if (PatOS.glassLens) PatOS.glassLens.watch(el);
   }
   function renderDesk() {
     layout = layout || load();

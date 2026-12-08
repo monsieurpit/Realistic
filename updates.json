@@ -1,8 +1,8 @@
 [
   {
     "version": "5.0.0",
-    "beta": 88,
-    "date": "2026-12-07",
+    "beta": 89,
+    "date": "2026-12-08",
     "title": {
       "en": "PatOS 5.0: Daylight",
       "fr": "PatOS 5.0 : Plein jour"
@@ -18,7 +18,8 @@
         "Notification Center groups each app's notifications into one stack (click it to see them all, Show less to fold it back), lets you answer a message right there, and says when a Focus is on and how many notifications waited. Spotlight finds words in your messages and opens the chat at that message, and has filters (All, Apps, Files, Messages, Calendar, Web): click one, or press Tab to move to the next.",
         "The lock screen is new: pick a clock style (Classic, Rounded, Thin or Stacked), show your next event, the weather or your reminders under the clock, control what's playing, and see the notifications that came in, with their words, only a count, or nothing (Settings › Lock Screen). Click a notification there and it opens once you're in. The lock screen's buttons use PatOS symbols, and your initial sits on your accent color.",
         "Desktops: up to six, each with its own windows. Ctrl+← and Ctrl+→ move between them (add Shift to take the window along), and Mission Control shows them along the top: click one to go there, drag a window onto one to move it, or add and remove them. Hot corners: rest the pointer in a corner of the screen to open Mission Control, Launchpad, Notification Center, Control Center or Spotlight, show the desktop, or lock the screen (Settings › Desktop & Multitasking). PatOS in French is back: since beta 9 it was showing in English.",
-        "Emoji & Symbols: press Ctrl+Shift+Space (or choose Edit › Emoji & Symbols) in any text field to pick from over 750 emoji and symbols. Search in English or French, use the arrows and Enter, and your favourites come first. In the Light theme over a dark wallpaper, notification banners now keep their words easy to read. Spotlight's filters are easier to click."
+        "Emoji & Symbols: press Ctrl+Shift+Space (or choose Edit › Emoji & Symbols) in any text field to pick from over 750 emoji and symbols. Search in English or French, use the arrows and Enter, and your favourites come first. In the Light theme over a dark wallpaper, notification banners now keep their words easy to read. Spotlight's filters are easier to click.",
+        "PatOS is smoother: desktop widgets are clear glass without the bent edge, which was redrawn by the processor every time anything under them changed, and a live wallpaper holds still while a window opens or closes, Mission Control comes and goes, or a panel slides in. A busy desktop takes about a third less work to draw."
       ],
       "fr": [
         "Le Liquid Glass est plus clair et ressemble plus à du vrai verre : il ne teinte plus et n’éclaircit plus ce qu’il y a derrière (un fond d’écran mauve reste mauve, pas magenta), la face de chaque panneau grossit très légèrement comme un morceau de verre épais, son bord arrondi courbe l’image et sépare un peu plus ses couleurs, seul ce bord est givré, et le verre projette une ombre plus pâle qu’un objet opaque, avec un mince trait de lumière qu’il concentre.",
@@ -30,10 +31,11 @@
         "Le Centre de notifications regroupe les notifications de chaque app en une pile (clique dessus pour toutes les voir, Afficher moins pour la replier), te laisse répondre à un message directement, et indique quand une Concentration est activée et combien de notifications sont en attente. Spotlight trouve des mots dans tes messages et ouvre la conversation à ce message, et a des filtres (Tout, Apps, Fichiers, Messages, Calendrier, Web) : clique sur un filtre ou appuie sur Tab pour passer au suivant.",
         "L’écran verrouillé est nouveau : choisis un style d’horloge (Classique, Arrondi, Fin ou Empilé), affiche ton prochain événement, la météo ou tes rappels sous l’horloge, contrôle ce qui joue et vois les notifications reçues, avec leur texte, seulement leur nombre ou rien du tout (Réglages › Verrouiller l’écran). Clique sur une notification et elle s’ouvre une fois connecté. Les boutons de l’écran verrouillé utilisent les symboles de PatOS, et ton initiale est sur ta couleur d’accent.",
         "Bureaux : jusqu’à six, chacun avec ses fenêtres. Ctrl+← et Ctrl+→ passent de l’un à l’autre (ajoute Maj pour emporter la fenêtre), et Mission Control les montre en haut : clique sur un bureau pour y aller, glisses-y une fenêtre pour l’y déplacer, ou ajoutes-en et supprimes-en. Coins actifs : laisse le pointeur dans un coin de l’écran pour ouvrir Mission Control, Launchpad, le Centre de notifications, le Centre de contrôle ou Spotlight, afficher le bureau ou verrouiller l’écran (Réglages › Bureau et multitâche). PatOS en français est de retour : depuis la bêta 9, il s’affichait en anglais.",
-        "Émojis et symboles : appuie sur Ctrl+Maj+Espace (ou choisis Édition › Émojis et symboles) dans n’importe quel champ de texte pour choisir parmi plus de 750 émojis et symboles. Cherche en français ou en anglais, utilise les flèches et Entrée, et tes favoris viennent en premier. Avec le thème clair sur un fond d’écran foncé, les bannières de notification restent faciles à lire. Les filtres de Spotlight sont plus faciles à cliquer."
+        "Émojis et symboles : appuie sur Ctrl+Maj+Espace (ou choisis Édition › Émojis et symboles) dans n’importe quel champ de texte pour choisir parmi plus de 750 émojis et symboles. Cherche en français ou en anglais, utilise les flèches et Entrée, et tes favoris viennent en premier. Avec le thème clair sur un fond d’écran foncé, les bannières de notification restent faciles à lire. Les filtres de Spotlight sont plus faciles à cliquer.",
+        "PatOS est plus fluide : les widgets du bureau sont en verre clair sans le bord courbé, que le processeur redessinait chaque fois que quelque chose changeait dessous, et un fond d’écran animé s’arrête un instant quand une fenêtre s’ouvre ou se ferme, que Mission Control apparaît ou disparaît, ou qu’un panneau glisse. Un bureau chargé demande environ un tiers de travail en moins."
       ]
     },
-    "shown": 12
+    "shown": 13
   },
   {
     "version": "4.6.0",
