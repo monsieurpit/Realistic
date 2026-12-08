@@ -7589,6 +7589,7 @@ ${n.packages?`<script>${rr(n.packages)}<\/script>
     password: '',
     theme: 'dark',           // dark | light | auto
     accent: '#0a84ff',
+    daylightLive: false,     // (5.0) Daylight moves only if this is turned on (Settings › Wallpaper)
     wallpaper: 'daylight',   // see wallpaper.js (5.0: a new install starts on Daylight, which follows the time of day; people keep the one they chose)
     customWallpaper: null,
     live3d: true,
@@ -15616,6 +15617,101 @@ window.PatOS.frStrings = {
     return true;
   }
 
+  /* ---------- (5.0) Daylight, moving (Settings › Wallpaper › Animate Daylight; off unless turned on) ----------
+     The painted picture stays as it is; a light layer over it moves three things: the water (strips of the picture shift a
+     little, so the reflections ripple), a band of fog drifting slowly across the strait, and at night the road lamps
+     flickering and the red lights on the towers fading in and out. 2D only, at most 24 frames a second (fewer while PatOS is not
+     the window you are using). It holds still while something is dragged or a window moves, and while a window covers the
+     desktop; it doesn't run on weak devices, with Low quality, or with Reduce Motion. */
+  let dl = null;
+  const dlCam = (w, hgt) => { // (the same camera and bridge as paintDaylight)
+    const tall = w < hgt, hz = hgt * .58, f = tall ? hgt * .95 : Math.max(w, hgt * 1.6) * .9, cx = tall ? w * .45 + .46 * f : w / 2, camH = 90;
+    const ux = .62 / .9964, uz = .78 / .9964, px = uz, pz = -ux;
+    const W3 = (t, lat, y) => [-300 + ux * 1280 * t + px * lat, y, 650 + uz * 1280 * t + pz * lat];
+    const proj = (P) => [cx + f * P[0] / P[2], hz - f * (P[1] - camH) / P[2], f / P[2]];
+    return { hz, f, W3, proj };
+  };
+  function stopDaylight() { if (!dl) return; cancelAnimationFrame(dl.raf); window.removeEventListener('resize', dl.onResize); dl.canvas.remove(); dl = null; }
+  function startDaylight(id) {
+    stopDaylight();
+    const p = PALETTES[id];
+    if (!p || !p.daylight || !PatOS.settings.daylightLive || PatOS.safeBoot || PatOS.weakDevice || PatOS.settings.quality3d === 'low' || PatOS.settings.reduceMotion || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return false;
+    const base = $('#wallpaper'); if (!base) return false;
+    const canvas = document.createElement('canvas'); canvas.id = 'wp-daylight'; canvas.setAttribute('aria-hidden', 'true');
+    Object.assign(canvas.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none' });
+    base.after(canvas);
+    const V = DAYLIGHT[daylightVariant(p)], ctx = canvas.getContext('2d'), r = rng(hash('daylight-live'));
+    let G = null;
+    const build = () => {
+      const iw = innerWidth, ih = innerHeight; canvas.width = iw; canvas.height = ih;
+      // where the painting is on screen: painted at the screen's size, or the 2560×1600 picture drawn to cover it
+      const pic = preFits() && !!preKey(id), Wp = pic ? 2560 : iw, Hp = pic ? 1600 : ih, s = pic ? Math.max(iw / Wp, ih / Hp) : 1, ox = (iw - Wp * s) / 2, oy = (ih - Hp * s) / 2;
+      const C = dlCam(Wp, Hp), X = (x) => ox + x * s, Y = (y) => oy + y * s;
+      const hz = Y(C.hz), fogY0 = Y(C.hz - Hp * .02), fogY1 = Y(C.hz + Hp * .09);
+      // the fog: a strip of soft noise that repeats seamlessly from left to right, drifted by moving where it's drawn
+      const fbm = noise2(hash('daylight-fog')), fw = Math.max(200, Math.round(iw / 3)), fh = Math.max(20, Math.round((fogY1 - fogY0) / 3)), fogC = document.createElement('canvas'); fogC.width = fw; fogC.height = fh;
+      { const g = fogC.getContext('2d'), im = g.createImageData(fw, fh), D = im.data, col = V.fog, P = 3; const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+        for (let j = 0; j < fh; j++) for (let i = 0; i < fw; i++) { const x = i / fw, y = j / fh, n = fbm(x * P, y * 1.6 + 4) * (1 - x) + fbm((x - 1) * P, y * 1.6 + 4) * x;
+          const a = sm(.4, .68, n) * sm(0, .5, y) * (1 - sm(.65, 1, y)); const o = (j * fw + i) * 4; D[o] = col[0]; D[o + 1] = col[1]; D[o + 2] = col[2]; D[o + 3] = a * 255; }
+        g.putImageData(im, 0, 0); }
+      // sparkles on the water: under the sun (or, at night, under the bridge lamps)
+      const sunX = V.lamps ? X(Wp * .5) : X(V.sun[0] * Wp), sp = [];
+      for (let i = 0; i < Math.round(110 * Math.min(2, iw / 1440)); i++) { const k = Math.pow(r(), 1.4), spread = (40 + k * 520) * (iw / 2560) * (V.lamps ? .7 : 1);
+        sp.push({ x: sunX + (r() + r() + r() - 1.5) * spread, y: hz + 3 + k * (ih - hz), w: (5 + r() * 18) * (.5 + k) * (iw / 1440), ph: r() * 6.28, sp: .6 + r() * 1.4, a: (1 - k * .75) }); }
+      // the night lights, where the painter put them
+      const lamps = [], tops = [];
+      if (V.lamps) { for (let t = -.4; t < 1.7; t += .022) [-13, 13].forEach((lat) => { const q = C.proj(C.W3(t, lat, 75)); if (q[2] > 0) lamps.push([X(q[0]), Y(q[1]), Math.max(.9, .55 * q[2] * s), r() * 6.28]); });
+        [0, 1].forEach((tt) => [-15, 15].forEach((lat) => { const q = C.proj(C.W3(tt, lat, 229)); tops.push([X(q[0]), Y(q[1]), Math.max(1.2, .9 * q[2] * s)]); })); }
+      // what is NOT water below the horizon: the deck (its underside is a straight line on screen) and the towers down to the water
+      const line = (lat) => { const A = C.proj(C.W3(-.45, lat, 56)), B = C.proj(C.W3(2.8, lat, 56)); const ax = X(A[0]), ay = Y(A[1]), bx = X(B[0]), by = Y(B[1]); const k = (by - ay) / ((bx - ax) || 1); return (x) => ay + (x - ax) * k; };
+      const dA = line(14), dB = line(-14), deckY = (x) => Math.max(dA(x), dB(x));
+      const towers = [0, 1].map((tt) => { let x0 = Infinity, x1 = -Infinity, yb = -Infinity; [-24, 24].forEach((lat) => [-10, 10].forEach((da) => [0, 70].forEach((yy) => { const q = C.proj(C.W3(tt + da / 1280, lat, yy)); x0 = Math.min(x0, X(q[0])); x1 = Math.max(x1, X(q[0])); if (yy === 0) yb = Math.max(yb, Y(q[1])); }))); return [x0 - 2, x1 + 2, yb + 2]; });
+      G = { iw, ih, hz, fogY0, fogY1, fogC, sp, lamps, tops, deckY, towers };
+    };
+    build();
+    const onResize = PatOS.debounce(build, 250); window.addEventListener('resize', onResize);
+    let last = performance.now(), t = 0, acc = 0;
+    dl = { canvas, raf: 0, paused: false, onResize };
+    const draw = () => {
+      const { iw, ih, hz, fogY0, fogY1, fogC, sp, lamps, tops, deckY, towers } = G; ctx.clearRect(0, 0, iw, ih);
+      // 1. the water ripples: strips of the water below the horizon, each shifted a pixel or two, slowly (never the bridge itself)
+      const bw = base.width, bh = base.height, kx = bw / iw, ky = bh / ih, band = 3, STEP = 24;
+      for (let y = Math.ceil(hz) + 1; y < ih; y += band) { const d = (y - hz) / (ih - hz), off = Math.sin(y * .09 - t * 1.1) * (.4 + d * 2.2) + Math.sin(y * .023 + t * .45) * d * 1.2;
+        let run = -1;
+        for (let x = 0; x <= iw; x += STEP) {
+          const water = x < iw && y > deckY(x + STEP / 2) + 3 && !towers.some(([a, b2, yb]) => y < yb && x + STEP > a && x < b2);
+          if (water && run < 0) run = x; else if (!water && run >= 0) { ctx.drawImage(base, run * kx, y * ky, (x - run) * kx, band * ky, run + off, y, x - run, band); run = -1; }
+        } }
+      // 2. sparkles that come and go
+      ctx.globalCompositeOperation = 'lighter';
+      const sc = rgbS(V.sun[2]);
+      sp.forEach((q) => { const a = Math.pow(Math.max(0, Math.sin(t * q.sp + q.ph)), 3) * q.a * (V.lamps ? .18 : .32) * Math.min(1, V.sun[3] * 3); if (a < .01) return; ctx.fillStyle = `rgba(${sc},${a.toFixed(3)})`; ctx.fillRect(q.x + Math.sin(t * .3 + q.ph) * 3, q.y, q.w, 1.2); });
+      ctx.globalCompositeOperation = 'source-over';
+      // 3. the fog drifting right to left (two layers at two speeds), fading out toward the near tower
+      const fw = (fogY1 - fogY0) * fogC.width / fogC.height * 1.0, segW = Math.max(iw, fw);
+      [[.55, 6, .5], [.35, 11, .8]].forEach(([alpha, speed, yo]) => { const x0 = -((t * speed * (iw / 1440)) % segW); ctx.globalAlpha = alpha * V.fogA; for (let x = x0; x < iw; x += segW) ctx.drawImage(fogC, x, fogY0 + yo * 4, segW, fogY1 - fogY0); });
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'destination-out'; const m = ctx.createLinearGradient(0, 0, iw, 0); m.addColorStop(0, 'rgba(0,0,0,.85)'); m.addColorStop(.2, 'rgba(0,0,0,.55)'); m.addColorStop(.6, 'rgba(0,0,0,0)'); ctx.fillStyle = m; ctx.fillRect(0, fogY0 - 2, iw, fogY1 - fogY0 + 4 + 8);
+      ctx.globalCompositeOperation = 'source-over';
+      // 4. night: lamps flicker a little; the red lights on the towers breathe
+      if (lamps.length) { ctx.globalCompositeOperation = 'lighter';
+        const glow = (x, y, rr, c, a) => { const g = ctx.createRadialGradient(x, y, 0, x, y, rr * 4); g.addColorStop(0, `rgba(${c},${a})`); g.addColorStop(.3, `rgba(${c},${a * .35})`); g.addColorStop(1, `rgba(${c},0)`); ctx.fillStyle = g; ctx.fillRect(x - rr * 4, y - rr * 4, rr * 8, rr * 8); };
+        lamps.forEach(([x, y, rr, ph]) => { const f = .5 + .5 * Math.sin(t * 7 + ph * 3) * Math.sin(t * 2.3 + ph); glow(x, y, rr, '255,207,138', (.06 + .05 * f).toFixed(3)); });
+        const b = .5 + .5 * Math.sin(t * 2.2); tops.forEach(([x, y, rr]) => glow(x, y, rr * (1 + b * .4), '255,74,58', (.25 + .55 * b).toFixed(3)));
+        ctx.globalCompositeOperation = 'source-over'; }
+    };
+    const rgbS = (c) => hex3(c).join(',');
+    const loop = (now) => {
+      dl.raf = requestAnimationFrame(loop);
+      const dt = Math.min(.1, (now - last) / 1000); last = now;
+      if (dl.paused || document.hidden || now < holdUntil) return;
+      acc += dt * 1000; const fm = document.hasFocus() ? 1000 / 24 : 1000 / 8; if (acc < fm - 2) return; t += acc / 1000; acc = 0;
+      draw();
+    };
+    dl.raf = PatOS.proc ? PatOS.proc.sys('wallpaperd', () => requestAnimationFrame(loop)) : requestAnimationFrame(loop);
+    return true;
+  }
+
   /* How light the wallpaper is under the menu bar and under the Dock. Liquid Glass uses it so the menu bar's words are dark
      over a light picture and white over a dark one, whatever the theme (html[data-wp-top] / [data-wp-bottom], css/glass.css).
      Read once each time the wallpaper is drawn, from a few pixels: nothing runs in the background. */
@@ -15707,6 +15803,7 @@ window.PatOS.frStrings = {
         if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 2500 }); else setTimeout(go, 800);
       }
     } else stop3D();
+    if (PALETTES[id] && PALETTES[id].daylight && PatOS.settings.daylightLive) startDaylight(id); else stopDaylight();
     const lockBg = $('.lock-bg');
     if (lockBg) lockBg.style.backgroundImage = `url(${id === 'custom' && PatOS.settings.customWallpaper ? PatOS.settings.customWallpaper : thumbLarge(id)})`;
   }
@@ -15738,15 +15835,18 @@ window.PatOS.frStrings = {
     isDark(id) { id = id || PatOS.settings.wallpaper; return LIVE[id] ? true : PALETTES[id] ? (PALETTES[id].lumen ? LUMEN[lumenVariant(PALETTES[id])].dark : PALETTES[id].dark) : true; },
     lumenVariant: () => lumenVariant({ variant: 'auto' }),
     daylightVariant: () => daylightVariant({ variant: 'auto' }),
-    pause(on) { if (three) three.paused = on; },
+    pause(on) { if (three) three.paused = on; if (dl) dl.paused = on; },
     hold, held: () => performance.now() < holdUntil,
-    stop: stop3D
+    stop() { stop3D(); stopDaylight(); },
+    daylightMoving: () => !!dl,
   };
   window.addEventListener('resize', PatOS.debounce(() => { const id = PatOS.settings.wallpaper; drawStatic(LIVE[id] || PALETTES[id] || id === 'custom' ? id : 'sonora'); }, 200));
   PatOS.on('setting:wallpaper', apply);
   PatOS.on('setting:live3d', apply);
   PatOS.on('setting:customWallpaper', apply);
   PatOS.on('setting:quality3d', apply);
+  PatOS.on('setting:daylightLive', apply);
+  PatOS.on('setting:reduceMotion', apply);
 })();
 
 </script>
@@ -38209,6 +38309,7 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
           const heroImg = cur === 'custom' && S().customWallpaper ? S().customWallpaper : W.thumbLarge(all[cur] ? cur : 'daylight');
           return [h('div', { class: 'st-wp-hero' }, h('div', { class: 'st-wp-screen', style: { backgroundImage: 'url(' + heroImg + ')' } }, h('span', { class: 'st-wp-bar' }), h('span', { class: 'st-wp-dock' })),
               h('div', { class: 'st-wp-meta' }, h('small', {}, T('Current wallpaper')), h('h2', {}, cur === 'custom' ? T('Your picture') : T((curP || { name: 'Daylight' }).name)), h('p', {}, desc), upload)),
+            curP && curP.daylight ? group(row(T('Animate Daylight'), toggle('daylightLive'), T('Fog drifts, the water moves and the lamps flicker. Uses more battery.'))) : null,
             h('h3', {}, T('PatOS Signature')), grid(sig, true),
             h('h3', {}, T('Live 3D Wallpapers')), grid(Object.keys(W.live)),
             group(row(T('Animate 3D wallpaper'), toggle('live3d'), PatOS.webgl ? '' : T('WebGL is not available on this device'))),

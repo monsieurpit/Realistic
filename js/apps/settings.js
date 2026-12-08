@@ -719,6 +719,7 @@
           const heroImg = cur === 'custom' && S().customWallpaper ? S().customWallpaper : W.thumbLarge(all[cur] ? cur : 'daylight');
           return [h('div', { class: 'st-wp-hero' }, h('div', { class: 'st-wp-screen', style: { backgroundImage: 'url(' + heroImg + ')' } }, h('span', { class: 'st-wp-bar' }), h('span', { class: 'st-wp-dock' })),
               h('div', { class: 'st-wp-meta' }, h('small', {}, T('Current wallpaper')), h('h2', {}, cur === 'custom' ? T('Your picture') : T((curP || { name: 'Daylight' }).name)), h('p', {}, desc), upload)),
+            curP && curP.daylight ? group(row(T('Animate Daylight'), toggle('daylightLive'), T('Fog drifts, the water moves and the lamps flicker. Uses more battery.'))) : null,
             h('h3', {}, T('PatOS Signature')), grid(sig, true),
             h('h3', {}, T('Live 3D Wallpapers')), grid(Object.keys(W.live)),
             group(row(T('Animate 3D wallpaper'), toggle('live3d'), PatOS.webgl ? '' : T('WebGL is not available on this device'))),
