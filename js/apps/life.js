@@ -14,42 +14,106 @@
     id: 'life', name: 'LIFE', icon: 'pat', width: 920, height: 640, category: 'Utilities', hidden: true, keywords: 'felix life simulation pat intelligence persona timeline',
     launch(win) {
       // (its styles come with it, the first time it opens: nothing in PatOS's stylesheets for an app most people never open)
-      if (!document.getElementById('lf-style')) document.head.appendChild(h('style', { id: 'lf-style' }, `.lf { display: flex; flex-direction: column; height: 100%; color: var(--text); }
-.lf-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px 8px; border-bottom: 1px solid var(--border, rgba(127,127,127,.2)); }
-.lf-title { display: flex; flex-direction: column; } .lf-title b { font-size: 17px; } .lf-sub { opacity: .65; }
-.lf-tabs { display: flex; gap: 4px; } .lf-tab { border: 0; background: transparent; color: inherit; padding: 6px 12px; border-radius: 8px; cursor: pointer; font: inherit; }
-.lf-tab.on { background: var(--accent, #0a84ff); color: #fff; }
-.lf-main { flex: 1; overflow: auto; padding: 14px 16px 18px; }
-.lf-live { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; } .lf-live small { opacity: .65; }
-.lf-dot { width: 9px; height: 9px; border-radius: 50%; background: #8e8e93; } .lf-live.on .lf-dot { background: #30d158; box-shadow: 0 0 0 4px rgba(48,209,88,.2); }
-.lf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-.lf-card { background: rgba(127,127,127,.09); border-radius: 12px; padding: 12px 14px; } .lf-card h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
-.lf-doing { font-size: 16px; font-weight: 600; margin: 0 0 4px; } .lf-meta, .lf-note { margin: 2px 0; opacity: .7; font-size: 12px; }
-.lf-bar { display: grid; grid-template-columns: 96px 1fr 38px; align-items: center; gap: 8px; margin: 5px 0; font-size: 12px; }
-.lf-bt { height: 7px; border-radius: 4px; background: rgba(127,127,127,.2); overflow: hidden; } .lf-bt i { display: block; height: 100%; border-radius: 4px; background: #0a84ff; }
-.lf-bt i.e { background: #bf5af2; } .lf-bt i.g { background: #30d158; } .lf-bv { text-align: right; opacity: .7; font-variant-numeric: tabular-nums; }
-.lf-goal { margin: 6px 0; font-size: 12px; } .lf-goal .lf-bar { grid-template-columns: 0 1fr 38px; }
-.lf-dec { margin: 6px 0; font-size: 12px; } .lf-dec small { display: block; opacity: .7; }
-.lf-ev { display: flex; gap: 10px; padding: 6px 0; font-size: 13px; border-bottom: 1px solid rgba(127,127,127,.12); }
-.lf-talk.k-her span:last-child { color: #e88aa8; } .lf-talk.k-him span:last-child { color: inherit; } .lf-talk .lf-kind { min-width: 110px; }
-.lf-time, .lf-kind { flex: 0 0 auto; min-width: 64px; opacity: .6; font-size: 11px; text-transform: uppercase; padding-top: 2px; }
-.lf-th { display: block; opacity: .6; font-style: italic; margin-top: 2px; } .lf-ev.k-dream { color: #bf5af2; } .lf-ev.k-talk { color: #0a84ff; } .lf-ev.k-plan { color: #30d158; } .lf-ev.k-incident { font-weight: 600; }
-.lf-scene { margin: 12px 0 2px; font-weight: 700; font-size: 12px; opacity: .8; } .lf-scene.night { color: #5e5ce6; }
-.lf-day { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 10px; }`));
+      if (!document.getElementById('lf-style')) document.head.appendChild(h('style', { id: 'lf-style' }, `/* LIFE 5.0: a sidebar of his life, a live portrait of him, and cards that read like a magazine */
+.lf { container: lf / inline-size; display: grid; grid-template-columns: 212px minmax(0, 1fr); height: 100%; color: var(--text); --lf-line: rgba(127,127,127,.16); --lf-card: rgba(255,255,255,.045); --lf-mute: color-mix(in srgb, var(--text) 62%, transparent); }
+:root[data-theme="light"] .lf { --lf-card: rgba(255,255,255,.72); --lf-line: rgba(0,0,0,.08); }
+.lf-side { display: flex; flex-direction: column; gap: 4px; padding: 14px 10px 12px; border-right: 1px solid var(--lf-line); overflow-y: auto; scrollbar-width: none; background: linear-gradient(180deg, rgba(127,127,127,.06), transparent 60%); }
+.lf-hero { display: flex; flex-direction: column; gap: 8px; padding: 6px 8px 12px; margin-bottom: 4px; border-bottom: 1px solid var(--lf-line); }
+.lf-who { display: flex; align-items: center; gap: 10px; }
+.lf-av { position: relative; flex: 0 0 auto; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font: 700 18px/1 inherit; color: #fff; background: radial-gradient(circle at 30% 25%, #7ab8ff, #0a64d8 60%, #3a1f9e); box-shadow: 0 4px 14px -4px rgba(10,100,216,.6), inset 0 1px 0 rgba(255,255,255,.35); }
+.lf-av::after { content: ''; position: absolute; right: 0; bottom: 0; width: 11px; height: 11px; border-radius: 50%; background: #8e8e93; box-shadow: 0 0 0 2.5px var(--win-bg, #1c1c1e); }
+:root[data-theme="light"] .lf-av::after { box-shadow: 0 0 0 2.5px #f4f4f6; }
+.lf-hero.live .lf-av::after { background: #30d158; animation: lfPulse 2s ease-in-out infinite; } .lf-hero.night .lf-av::after { background: #5e5ce6; }
+@keyframes lfPulse { 50% { box-shadow: 0 0 0 2.5px var(--win-bg, #1c1c1e), 0 0 0 6px rgba(48,209,88,.25); } }
+.lf-who b { display: block; font-size: 16px; letter-spacing: -.2px; } .lf-who small { display: block; font-size: 11.5px; color: var(--lf-mute); }
+.lf-now { font-size: 12.5px; line-height: 1.35; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.lf-place { font-size: 11.5px; color: var(--lf-mute); line-height: 1.3; }
+.lf-vitals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 2px; }
+.lf-vital { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; color: var(--lf-mute); }
+.lf-vital svg { width: 34px; height: 34px; } .lf-vital b { font-size: 10.5px; color: var(--text); font-variant-numeric: tabular-nums; }
+.lf-grp { margin: 10px 8px 3px; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--lf-mute); }
+.lf-tabs { display: contents; }
+.lf-tab { display: flex; align-items: center; gap: 9px; width: 100%; border: 0; background: transparent; color: inherit; padding: 7px 9px; border-radius: 9px; cursor: pointer; font: inherit; font-size: 13px; text-align: left; transition: background .15s, transform .25s var(--spring, ease); }
+.lf-tab .sym { width: 16px; height: 16px; flex: 0 0 16px; color: var(--accent, #0a84ff); }
+.lf-tab:hover { background: rgba(127,127,127,.12); } .lf-tab:active { transform: scale(.97); }
+.lf-tab.on { background: var(--accent, #0a84ff); color: #fff; font-weight: 600; box-shadow: 0 4px 12px -6px var(--accent, #0a84ff); } .lf-tab.on .sym { color: #fff; }
+.lf-body { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.lf-top { display: flex; align-items: center; gap: 10px; padding: 14px 20px 10px; }
+.lf-top h1 { margin: 0; font-size: 22px; letter-spacing: -.4px; font-weight: 700; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lf-top .lf-sub { font-size: 12px; color: var(--lf-mute); white-space: nowrap; }
+.lf-refresh { width: 30px; height: 30px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgba(127,127,127,.14); color: inherit; cursor: pointer; } .lf-refresh .sym { width: 15px; height: 15px; }
+.lf-refresh:hover { background: rgba(127,127,127,.24); } .lf-refresh.spin .sym { animation: lfSpin .8s linear infinite; } @keyframes lfSpin { to { transform: rotate(360deg); } }
+.lf-main { flex: 1; overflow: auto; padding: 4px 20px 22px; scroll-behavior: smooth; }
+.lf-main.in > * { animation: lfIn .38s var(--spring, ease-out) both; } .lf-main.in > :nth-child(2) { animation-delay: .04s; } .lf-main.in > :nth-child(n+3) { animation-delay: .08s; }
+@keyframes lfIn { from { opacity: 0; transform: translateY(8px); } }
+.lf-live { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 6px 12px 6px 10px; border-radius: 999px; background: var(--lf-card); border: 1px solid var(--lf-line); font-size: 12.5px; } .lf-live small { color: var(--lf-mute); }
+.lf-dot { width: 8px; height: 8px; border-radius: 50%; background: #8e8e93; } .lf-live.on .lf-dot { background: #30d158; box-shadow: 0 0 0 4px rgba(48,209,88,.2); animation: lfPulse2 2s ease-in-out infinite; } @keyframes lfPulse2 { 50% { box-shadow: 0 0 0 7px rgba(48,209,88,.08); } }
+.lf-grid { display: block; columns: 290px; column-gap: 14px; }
+.lf-grid > * { break-inside: avoid; margin: 0 0 14px; }
+.lf-card { display: block; background: var(--lf-card); border: 1px solid var(--lf-line); border-radius: 16px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+:root[data-theme="light"] .lf-card { box-shadow: 0 1px 3px rgba(0,0,0,.06), 0 8px 24px -16px rgba(0,0,0,.18); }
+.lf-card h3 { margin: 0 0 10px; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--lf-mute); line-height: 1.3; }
+.lf-h { margin: 18px 0 10px; font-size: 15px; }
+.lf-doing { font-size: 17px; font-weight: 650; letter-spacing: -.2px; line-height: 1.3; margin: 0 0 6px; }
+.lf-meta, .lf-note { margin: 4px 0; color: var(--lf-mute); font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.lf-note { font-size: 11.5px; font-style: italic; opacity: .85; }
+.lf-bar { display: grid; grid-template-columns: minmax(70px, 38%) 1fr 38px; align-items: center; gap: 10px; margin: 7px 0; font-size: 12.5px; }
+.lf-bl { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lf-bl::first-letter { text-transform: uppercase; }
+.lf-bt { height: 6px; border-radius: 3px; background: rgba(127,127,127,.18); overflow: hidden; }
+.lf-bt i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #4aa3ff, #0a84ff); transform-origin: left; animation: lfGrow .7s var(--spring, ease-out) both; }
+.lf-bt i.e { background: linear-gradient(90deg, #d68bff, #bf5af2); } .lf-bt i.g { background: linear-gradient(90deg, #5be37f, #30d158); }
+@keyframes lfGrow { from { transform: scaleX(0); } }
+.lf-bv { text-align: right; color: var(--lf-mute); font-variant-numeric: tabular-nums; font-size: 11.5px; }
+.lf-goal { margin: 8px 0; font-size: 12.5px; } .lf-goal .lf-bar { grid-template-columns: 0 1fr 38px; margin: 3px 0 0; gap: 0 10px; }
+.lf-dec { margin: 8px 0; font-size: 12.5px; line-height: 1.4; } .lf-dec small { display: block; color: var(--lf-mute); margin-top: 1px; }
+.lf-ev { display: flex; gap: 12px; padding: 8px 0; font-size: 13px; line-height: 1.42; border-bottom: 1px solid var(--lf-line); overflow-wrap: anywhere; } .lf-ev:last-child { border-bottom: 0; }
+.lf-talk.k-her span:last-child { color: #e88aa8; } .lf-talk.k-him span:last-child { color: inherit; } .lf-talk .lf-kind { min-width: 104px; }
+.lf-time, .lf-kind { flex: 0 0 auto; width: 84px; color: var(--lf-mute); font-size: 10.5px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; padding-top: 2px; line-height: 1.35; overflow-wrap: anywhere; }
+.lf-kind { width: 104px; font-size: 11.5px; letter-spacing: 0; text-transform: none; font-weight: 600; padding-top: 1px; } .lf-kind::first-letter { text-transform: uppercase; }
+.lf-th { display: block; color: var(--lf-mute); font-style: italic; margin-top: 3px; } .lf-ev.k-dream { color: #bf5af2; } .lf-ev.k-talk { color: #0a84ff; } .lf-ev.k-plan { color: #30d158; } .lf-ev.k-incident { font-weight: 600; }
+.lf-scene { margin: 16px 0 4px; font-weight: 700; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--lf-mute); display: flex; align-items: center; gap: 8px; } .lf-scene::after { content: ''; flex: 1; height: 1px; background: var(--lf-line); } .lf-scene.night { color: #7d7bff; }
+.lf-tl { background: var(--lf-card); border: 1px solid var(--lf-line); border-radius: 16px; padding: 4px 16px 10px; }
+.lf-day { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-bottom: 12px; }
+.lf-day .btn { white-space: nowrap; border-radius: 999px; padding: 5px 13px; min-height: 28px; line-height: 1.2; }
+.lf-day .btn.on { background: color-mix(in srgb, var(--accent, #0a84ff) 22%, transparent); }
+.lf-day > b { font-size: 14px; margin-right: 4px; }
+.lf-main svg[role=img], .lf-main > svg { border-radius: 16px; border: 1px solid var(--lf-line); }
+.lf-main .ui-empty { margin-top: 60px; }
+/* a narrow window: the sections become a row along the top */
+@container lf (max-width: 680px) {
+  .lf-side { position: relative; }
+}
+.lf.narrow { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+.lf.narrow .lf-side { flex-direction: row; align-items: center; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--lf-line); padding: 8px 10px; gap: 4px; }
+.lf.narrow .lf-hero { flex-direction: row; border: 0; padding: 0 8px 0 0; margin: 0; } .lf.narrow .lf-hero > :not(.lf-who) { display: none; } .lf.narrow .lf-who small { display: none; }
+.lf.narrow .lf-av { width: 30px; height: 30px; font-size: 14px; } .lf.narrow .lf-grp { display: none; } .lf.narrow .lf-tab { width: auto; white-space: nowrap; padding: 6px 10px; }
+`));
       const root = h('div', { class: 'lf' }); win.body.appendChild(root);
       let tab = 'now', day = null, timer = 0, busy = false, mapView = null, mapHide = new Set(); // (the map's framing survives refreshes)
-      const tabs = h('div', { class: 'lf-tabs', role: 'tablist' });
+      const tabs = h('div', { class: 'lf-tabs', role: 'tablist', 'aria-orientation': 'vertical' });
       const main = h('div', { class: 'lf-main' });
-      root.append(h('div', { class: 'lf-head' }, h('div', { class: 'lf-title' }, h('b', {}, 'Félix'), h('small', { class: 'lf-sub' }, L('His life, simulated on PatOS’s computer', 'Sa vie, simulée sur l’ordinateur de PatOS'))), tabs), main);
+      // (5.0) a portrait of him that stays: what he's doing, where, and three of his numbers, live
+      const hero = h('div', { class: 'lf-hero' }); const side = h('nav', { class: 'lf-side', 'aria-label': 'LIFE' }, hero, tabs);
+      const pageTitle = h('h1', {}, ''), pageSub = h('span', { class: 'lf-sub' }, '');
+      const refresh = h('button', { class: 'lf-refresh', title: L('Refresh', 'Rafraîchir'), 'aria-label': L('Refresh', 'Rafraîchir'), html: PatOS.sym ? PatOS.sym('rotate') : '↻', onclick: () => { refresh.classList.add('spin'); load().finally(() => setTimeout(() => refresh.classList.remove('spin'), 300)); } });
+      root.append(side, h('div', { class: 'lf-body' }, h('div', { class: 'lf-top' }, pageTitle, pageSub, refresh), main));
+      // (narrow windows: the sections go along the top)
+      const fitWidth = () => root.classList.toggle('narrow', root.clientWidth < 700); if (window.ResizeObserver) new ResizeObserver(fitWidth).observe(root); setTimeout(fitWidth, 0);
       // (Félix plan 7.1) the views: his life, the world, the people, the two timelines, his mind; health and computer only
-      // once those parts of his life exist (nothing shown that isn't real)
-      const TABS = [['now', L('Now', 'Maintenant')], ['map', L('Map', 'Carte')], ['world', L('World', 'Monde')], ['people', L('People', 'Gens')], ['timelines', L('Two timelines', 'Deux chronologies')], ['mind', L('Mind', 'Tête')], ['timeline', L('His day', 'Sa journée')], ['memories', L('Memories', 'Souvenirs')], ['health', L('Body', 'Corps')], ['computer', L('Computer', 'Ordi')], ['adult', L('Life', 'Vie')], ['others', L('Their lives', 'Leurs vies')], ['plans', L('Plans', 'Plans')], ['cognition', L('Cognition', 'Cognition')], ['creator', L('Creator', 'Créateur')]];
+      // once those parts of his life exist (nothing shown that isn't real). (5.0) in three groups, each with its symbol
+      const TABS = [['now', L('Now', 'Maintenant'), 'clock', 'him'], ['timeline', L('His day', 'Sa journée'), 'calendar', 'him'], ['mind', L('Mind', 'Tête'), 'sparkle', 'him'], ['memories', L('Memories', 'Souvenirs'), 'history', 'him'],
+        ['health', L('Body', 'Corps'), 'thermo', 'him'], ['adult', L('Life', 'Vie'), 'home', 'him'], ['plans', L('Plans', 'Plans'), 'flag', 'him'], ['computer', L('Computer', 'Ordi'), 'laptop', 'him'],
+        ['map', L('Map', 'Carte'), 'pin', 'world'], ['world', L('World', 'Monde'), 'cloud', 'world'], ['people', L('People', 'Gens'), 'people', 'world'], ['others', L('Their lives', 'Leurs vies'), 'person', 'world'], ['timelines', L('Two timelines', 'Deux chronologies'), 'list', 'world'],
+        ['cognition', L('Cognition', 'Cognition'), 'wand', 'back'], ['creator', L('Creator', 'Créateur'), 'gear', 'back']];
+      const GRP = { him: L('Félix', 'Félix'), world: L('His world', 'Son monde'), back: L('Behind the scenes', 'Dans les coulisses') };
+      const SUB = { now: L('What he’s doing, feeling and planning', 'Ce qu’il fait, ressent pis planifie'), timeline: L('Everything that happened to him, scene by scene', 'Tout ce qui lui est arrivé, scène par scène'), mind: L('His thoughts, his story, how he sees himself', 'Ses pensées, son histoire, comment il se voit'),
+        memories: L('What he remembers', 'Ce dont il se souvient'), health: L('His body, his sleep, his things', 'Son corps, son sommeil, ses affaires'), map: L('Verdun and Montréal, live', 'Verdun pis Montréal, en direct'), world: L('What’s going on, whether he knows or not', 'Ce qui se passe, qu’il le sache ou non'),
+        people: L('The people in his life', 'Le monde dans sa vie'), timelines: L('The world and what he lived, side by side', 'Le monde pis ce qu’il a vécu, côte à côte'), creator: L('What the world refused, and why', 'Ce que le monde a refusé, pis pourquoi') };
       let parts = { health: false, computer: false };
-      TABS.filter(([id]) => (id !== 'health' || parts.health) && (id !== 'computer' || parts.computer)).forEach(([id, label]) =>
-        tabs.appendChild(h('button', { class: 'lf-tab' + (tab === id ? ' on' : ''), role: 'tab', 'data-tab': id, onclick: () => { tab = id; [...tabs.children].forEach((b) => b.classList.toggle('on', b.dataset.tab === id)); load(); } }, label)));
+      setTimeout(() => drawTabs(), 0);
       const t = (iso) => new Date(iso).toLocaleTimeString(PatOS.locale, { hour: 'numeric', minute: '2-digit', timeZone: 'America/Montreal' });
       const pct = (v) => Math.round((Number(v) || 0) * 100);
-      const bar = (label, v, cls) => h('div', { class: 'lf-bar' }, h('span', { class: 'lf-bl' }, label), h('span', { class: 'lf-bt' }, h('i', { class: cls || '', style: { width: pct(v) + '%' } })), h('span', { class: 'lf-bv' }, (Number(v) || 0).toFixed(2)));
+      const bar = (label, v, cls) => h('div', { class: 'lf-bar' }, h('span', { class: 'lf-bl' }, label), h('span', { class: 'lf-bt' }, h('i', { class: cls || '', style: { width: pct(v) + '%' } })), h('span', { class: 'lf-bv' }, pct(v) + '%'));
   // (beta 12, §23) a map beyond the island: Montréal, the river, and where his trips go
   function tripMap(tv) {
     const W = 300, H = 210, X = (lon) => ((lon + 76.6) / 6.4) * W, Y = (lat) => ((49 - lat) / 8.8) * H; const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -80,6 +144,7 @@
           tr = (x) => (d.fr && typeof x === 'string' && d.fr[x]) || x; // (7.2: French where it's been translated; English until then)
           if (d.parts) { const before = JSON.stringify(parts); parts = d.parts; if (JSON.stringify(parts) !== before) drawTabs(); }
           if (tab === 'now') now(d); else if (tab === 'timeline') timeline(d); else if (tab === 'memories') memories(d); else (VIEWS[tab] || (() => message('…')))(d);
+          try { portrait(d); } catch (e) {} tidy(main); if (enter) { enter = false; main.classList.remove('in'); void main.offsetWidth; main.classList.add('in'); setTimeout(() => main.classList.remove('in'), 600); }
         } catch (e) {
           const c = e.code; if (!c) console.warn('LIFE view:', e); // (a bug in a view, not a network or sign-in problem: say so in the console)
           if ((c === 'timeout' || c === 'failed' || c === 'offline' || c === 'busy') && shownOnce && main.childElementCount) { lastErr = (lastErr || 0) + 1; if (lastErr < 4) return; } /* (beta 33: a moment while he's thinking: keep what's on screen and try again at the next refresh; only say so if it lasts) */
@@ -137,7 +202,32 @@
       }
       // ---------- Félix plan 7: the world's views ----------
       let tr = (x) => x;
-      function drawTabs() { tabs.innerHTML = ''; TABS.filter(([id]) => (id !== 'health' || parts.health) && (id !== 'computer' || parts.computer)).forEach(([id, label]) => tabs.appendChild(h('button', { class: 'lf-tab' + (tab === id ? ' on' : ''), role: 'tab', 'data-tab': id, onclick: () => { tab = id; [...tabs.children].forEach((b) => b.classList.toggle('on', b.dataset.tab === id)); load(); } }, label))); }
+      function drawTabs() {
+        tabs.innerHTML = ''; let g0 = '';
+        TABS.filter(([id]) => (id !== 'health' || parts.health) && (id !== 'computer' || parts.computer)).forEach(([id, label, icon, g]) => {
+          if (g !== g0) { g0 = g; tabs.appendChild(h('div', { class: 'lf-grp' }, GRP[g])); }
+          tabs.appendChild(h('button', { class: 'lf-tab' + (tab === id ? ' on' : ''), role: 'tab', 'aria-selected': String(tab === id), 'data-tab': id, onclick: () => { if (tab === id) return; tab = id; tabs.querySelectorAll('.lf-tab').forEach((b) => { b.classList.toggle('on', b.dataset.tab === id); b.setAttribute('aria-selected', String(b.dataset.tab === id)); }); pageTitle.textContent = label; pageSub.textContent = SUB[id] || ''; enter = true; main.scrollTop = 0; load(); } },
+            h('span', { html: PatOS.sym ? PatOS.sym(icon) : '' }), h('span', {}, label)));
+        });
+        const cur = TABS.find((x) => x[0] === tab); pageTitle.textContent = cur ? cur[1] : ''; pageSub.textContent = SUB[tab] || '';
+      }
+      // (5.0) the portrait, from any view (they all carry his state, his feelings and the scene)
+      const ring = (v, color) => { const r = 14, c = 2 * Math.PI * r, p = Math.max(0, Math.min(1, Number(v) || 0)); return '<svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="' + r + '" fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="3.5"/><circle cx="17" cy="17" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="' + (c * p).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 17 17)"/></svg>'; };
+      function portrait(d) {
+        const st = d.state || {}, e = d.emotions || {}, n = st.needs || {}, s = d.scene || {};
+        hero.className = 'lf-hero' + (s.live ? ' live' : '') + (s.night ? ' night' : '');
+        const vit = (label, v, color) => h('div', { class: 'lf-vital', title: label + ' ' + pct(v) + '%' }, h('span', { html: ring(v, color) }), h('b', {}, pct(v) + '%'), h('span', {}, label));
+        hero.replaceChildren(h('div', { class: 'lf-who' }, h('span', { class: 'lf-av' }, 'F'), h('div', {}, h('b', {}, 'Félix'), h('small', {}, s.live ? (s.night ? L('Night scene now', 'Scène de nuit en cours') : L('Live now', 'En direct')) : s.nextAt ? L('Next scene ', 'Prochaine scène ') + t(s.nextAt) : L('Between scenes', 'Entre deux scènes')))),
+          st.doing ? h('div', { class: 'lf-now' }, clean(tr(st.doing))) : null, st.placeName ? h('div', { class: 'lf-place' }, clean(tr(st.placeName))) : null,
+          h('div', { class: 'lf-vitals' }, vit(L('Energy', 'Énergie'), n.energy, '#0a84ff'), vit(L('Happy', 'Heureux'), e.happiness, '#30d158'), vit(L('Stress', 'Stress'), e.stress, '#ff9f0a')));
+      }
+      // (5.0) records written for the machine, made readable: ids (condition:montreal, angrignon_park) and stray quote marks
+      function clean(x) {
+        if (typeof x !== 'string') return x;
+        return x.replace(/\s*\((?:event|task):[^)]*\)/g, '').replace(/\btask:(?=[a-z])/g, '').replace(/"\*"/g, '"').replace(/\*"/g, '"').replace(/""+/g, '"').replace(/\b(?:condition|place|station|event|person|item):(?=[a-z])/g, '').replace(/\b([a-z]{2,})_([a-z_]{2,})\b/g, (m) => m.replace(/_/g, ' '));
+      }
+      function tidy(node) { const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const v = clean(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; } }
+      let enter = true;
       const row = (a, b, cls) => h('div', { class: 'lf-ev' + (cls ? ' ' + cls : '') }, h('span', { class: 'lf-kind' }, a), h('span', {}, b));
       const VIEWS = {
         map(d) {
@@ -203,7 +293,7 @@
             for (const p of off) { const a = Math.atan2(-(sy(p) - H / 2), sx(p) - W / 2); const k = Math.round(a / (Math.PI / 4)); (groups[k] = groups[k] || []).push(p); }
             for (const [k, ps] of Object.entries(groups)) { const a = Number(k) * (Math.PI / 4); const ex = W / 2 + Math.cos(a) * (W / 2 - 70), ey = H / 2 - Math.sin(a) * (H / 2 - 24); const arrow = ['→', '↗', '↑', '↖', '←', '↙', '↓', '↘'][((Number(k) % 8) + 8) % 8];
               const txt = arrow + ' ' + ps.slice(0, 3).map((p) => nice(p) + ' ' + dist(p, center).toFixed(1) + ' km').join(', ') + (ps.length > 3 ? ' +' + (ps.length - 3) : '');
-              const w = txt.length * 10 * 0.56; const x = Math.max(6 + w / 2, Math.min(W - 6 - w / 2, ex)); el('text', { x, y: ey, 'font-size': 10, fill: 'currentColor', opacity: 0.6, 'text-anchor': 'middle' }, txt); } }
+              const w = txt.length * 10 * 0.56; const x = Math.max(6 + w / 2, Math.min(W - 6 - w / 2, ex)); /* (5.0) never over a place's name: moved toward the middle, or left out */ const inward = ey > H / 2 ? -1 : 1; let y = ey, ok = false; for (let k = 0; k < 4 && !ok; k++, y += inward * 13) { const bx = { x0: x - w / 2, x1: x + w / 2, y0: y - 10, y1: y + 2 }; if (free(bx)) { boxes.push(bx); ok = true; } } if (ok) el('text', { x, y: y - inward * 13, 'font-size': 10, fill: 'currentColor', opacity: 0.6, 'text-anchor': 'middle' }, txt); else hidden++; } }
           note.textContent = hidden ? L(hidden + ' labels hidden to keep it readable (hover a dot, or zoom in). ', hidden + ' noms cachés pour que ça reste lisible (survole un point, ou zoome). ') : '';
           }
           paint();

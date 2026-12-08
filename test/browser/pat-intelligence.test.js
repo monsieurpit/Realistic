@@ -143,7 +143,7 @@ test('(4.5) LIFE: the PatOS account watches Félix live; it only asks while open
     state: { doing: 'in class at Dawson', placeName: 'Dawson College', since: new Date().toISOString(), money: 327, laptop: 'felix', needs: { energy: 0.6, hunger: 0.5, social: 0.6, fun: 0.4 } },
     emotions: { happiness: 0.44, curiosity: 0.42, stress: 0.14, loneliness: 0.08, confidence: 0.45, boredom: 0.12 }, goals: [{ text: 'finish the web dev final project', due: '2026-12-11', progress: 0.4 }],
     decisions: [{ scene: '2026-11-23 08:45', chosen: 'classes', by: 'model', thought: 'ugh, databases first thing', note: 'accepted' }], recent: [{ at: new Date().toISOString(), kind: 'incident', text: 'got a 78 back on the networks lab' }] };
-  await page.route('**/api/pat/life**', (r) => { calls++; return sys ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) }) : r.fulfill({ status: 403, contentType: 'application/json', body: '{"error":"system"}' }); });
+  await page.route('**/api/pat/life**', (r) => { if (!/\/stream/.test(r.request().url())) calls++; /* (the views it asks for: the live stream is its own thing) */ return sys ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) }) : r.fulfill({ status: 403, contentType: 'application/json', body: '{"error":"system"}' }); });
   await page.evaluate(() => { PatOS.account.signedIn = () => true; PatOS.account.info = () => ({ uid: 'sys', username: 'patos' }); PatOS.account.isSystem = () => true; PatOS.account.cloud = async () => ({ currentToken: async () => 't', spacesListen: () => () => {}, invitesListen: () => () => {} }); });
   assert.equal(calls, 0, 'nothing is asked before the app opens');
   await page.evaluate(() => PatOS.launch('life'));
