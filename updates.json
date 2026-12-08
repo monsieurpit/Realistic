@@ -1,7 +1,7 @@
 [
   {
     "version": "5.0.0",
-    "beta": 107,
+    "beta": 108,
     "date": "2026-12-08",
     "title": {
       "en": "PatOS 5.0: Daylight",
@@ -42,7 +42,9 @@
         "In a group chat, whoever made the group and the PatOS account add and remove people, even when the group has someone who isn’t the maker’s friend. The PatOS account can add anyone by searching their username. (Needs the new Firestore rules.)",
         "Pat Intelligence is out of beta and on by default: sign in and Pat answers anything, with no request to make. You can still turn it off in Settings › Pat Intelligence. The Terms and Privacy Policy say so, and that finished updates now install by themselves.",
         "Less reading everywhere: explanations nobody needed are gone from Settings, Messages, PatCode, Activity Monitor, Shared Spaces, Timeline and other apps, and the rest are shorter.",
-        "Pat Intelligence has no daily limit any more, and a whole class can use it at once: the only limit is 12 messages a minute per account. A message over it waits and goes by itself (Pat shows Sending in…), and when many people ask at once, each message waits its turn and shows its place in line instead of failing. A tool round or a Code with Pat step doesn’t count as a new message."
+        "Pat Intelligence has no daily limit any more, and a whole class can use it at once: the only limit is 12 messages a minute per account. A message over it waits and goes by itself (Pat shows Sending in…), and when many people ask at once, each message waits its turn and shows its place in line instead of failing. A tool round or a Code with Pat step doesn’t count as a new message.",
+        "A welcome tour when you create your account or update to 5.0: Messages, games, wallpapers you can pick right there, and Pat, then where to find everything in Tips. You can start it again from Tips.",
+        "A new starting Dock, with Settings next to Patoogle. If you never changed your Dock, it moves to the new one; a Dock you arranged stays as it is."
       ],
       "fr": [
         "Le Liquid Glass est plus clair et ressemble plus à du vrai verre : il ne teinte plus et n’éclaircit plus ce qu’il y a derrière (un fond d’écran mauve reste mauve, pas magenta), la face de chaque panneau grossit très légèrement comme un morceau de verre épais, son bord arrondi courbe l’image et sépare un peu plus ses couleurs, seul ce bord est givré, et le verre projette une ombre plus pâle qu’un objet opaque, avec un mince trait de lumière qu’il concentre.",
@@ -78,10 +80,12 @@
         "Dans un groupe, la personne qui l’a créé et le compte PatOS ajoutent et retirent des gens, même quand le groupe contient quelqu’un qui n’est pas ami avec la personne qui l’a créé. Le compte PatOS peut ajouter n’importe qui en cherchant son nom d’utilisateur. (Demande les nouvelles règles Firestore.)",
         "Pat Intelligence n’est plus en bêta et est activé par défaut : connecte-toi et Pat répond à tout, sans demande à faire. Tu peux encore le désactiver dans Réglages › Pat Intelligence. Les Conditions et la Politique de confidentialité le disent, ainsi que le fait que les mises à jour finales s’installent maintenant toutes seules.",
         "Moins de lecture partout : les explications dont personne n’avait besoin sont parties des Réglages, de Messages, de PatCode, du Moniteur d’activité, des Espaces partagés, du Fil du temps et d’autres apps, et les autres sont plus courtes.",
-        "Pat Intelligence n’a plus de limite par jour, et toute une classe peut s’en servir en même temps : la seule limite est de 12 messages par minute par compte. Un message de trop attend et part tout seul (Pat affiche Envoi dans…), et quand plusieurs personnes demandent en même temps, chaque message attend son tour et montre sa place dans la file au lieu d’échouer. Une étape d’outil ou de Code avec Pat ne compte pas comme un nouveau message."
+        "Pat Intelligence n’a plus de limite par jour, et toute une classe peut s’en servir en même temps : la seule limite est de 12 messages par minute par compte. Un message de trop attend et part tout seul (Pat affiche Envoi dans…), et quand plusieurs personnes demandent en même temps, chaque message attend son tour et montre sa place dans la file au lieu d’échouer. Une étape d’outil ou de Code avec Pat ne compte pas comme un nouveau message.",
+        "Une visite de bienvenue quand tu crées ton compte ou que tu passes à 5.0 : Messages, les jeux, des fonds d’écran à choisir sur place et Pat, puis où tout trouver dans Astuces. Tu peux la refaire depuis Astuces.",
+        "Un nouveau Dock de départ, avec Réglages à côté de Patoogle. Si tu n’as jamais changé ton Dock, il passe au nouveau ; un Dock que tu as arrangé reste comme il est."
       ]
     },
-    "shown": 31
+    "shown": 32
   },
   {
     "version": "4.6.0",

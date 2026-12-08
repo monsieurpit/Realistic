@@ -21,6 +21,8 @@
   const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   const load = () => { const d = PatOS.store.get(KEY, null); return d && Array.isArray(d.list) && d.list.length ? d : { list: [{ id: 'personal', name: T('Personal'), icon: 'person', color: '#0a84ff', created: Date.now(), settings: null, store: null, windows: [] }] }; };
   let data = load();
+  // profiles saved with a starting Dock nobody changed get the new one (see PatOS.stockDock)
+  if (data.list.filter((p) => { const d = p.settings && PatOS.stockDock && PatOS.stockDock(p.settings.dockPinned); if (d) p.settings.dockPinned = d; return d; }).length) PatOS.store.set(KEY, data);
   const active = () => { const a = PatOS.store.get(ACTIVE, null); return data.list.some((p) => p.id === a) ? a : data.list[0].id; };
   const save = () => { PatOS.store.set(KEY, data); PatOS.emit('profiles'); };
 

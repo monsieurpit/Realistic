@@ -838,25 +838,18 @@
 
   /* =========================== LAUNCHPAD =========================== */
   const CATS = ['Apps', 'Office', '3D & Games', 'Utilities'];
-  // (5.0) once, after updating (or the first time): what's new in 5.0, with a way into Tips' tour
-  PatOS.welcome50 = () => {
-    const T = PatOS.t; const old = document.getElementById('wn50'); if (old) old.remove();
-    const ROWS = [['drop', 'Clearer Liquid Glass', 'Glass that shows what’s behind it, like the real thing.'], ['sparkle', 'A livelier Pill', 'It moves like a drop, and you can answer messages in it.'],
-      ['moon', 'Focus and Night Shift', 'Work, Personal and Sleep, with schedules, and warmer colors at night.'], ['reply', 'A better Messages', 'Drafts, any reaction, link previews, wallpapers and search.'],
-      ['window', 'Desktops and a new lock screen', 'Up to six desktops, hot corners, clock styles and widgets.'], ['grid', 'Apps redesigned', 'Maps, Shortcuts, Voice Memos, Piano, Stickies and more.']];
-    const close = () => { el.remove(); document.removeEventListener('keydown', onKey, true); document.removeEventListener('focusin', keep, true); PatOS.store.set('welcome50', true); };
-    const keep = (e) => { if (!el.contains(e.target)) { const b = el.querySelector('.btn.primary'); b && b.focus(); } }; // (focus stays in the sheet while it's open)
-    const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
-    const el = h('div', { id: 'wn50', class: 'wn50', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'wn50-t' },
-      h('div', { class: 'wn50-card' },
-        h('p', { class: 'wn50-k' }, 'PatOS 5.0'), h('h2', { id: 'wn50-t' }, T('Welcome to Daylight')),
-        h('ul', { class: 'wn50-l' }, ...ROWS.map(([ic, t, d]) => h('li', {}, h('span', { class: 'wn50-ic', html: PatOS.sym(ic), 'aria-hidden': 'true' }), h('div', {}, h('b', {}, T(t)), h('span', {}, T(d)))))),
-        h('div', { class: 'wn50-a' }, h('button', { class: 'btn', onclick: () => { close(); PatOS.launch('tips', { col: 'new' }); } }, T('See What’s New')), h('button', { class: 'btn primary', onclick: close }, T('Continue')))));
-    document.body.appendChild(el); document.addEventListener('keydown', onKey, true); document.addEventListener('focusin', keep, true);
-    setTimeout(() => { const b = el.querySelector('.btn.primary'); b && b.focus(); }, 40);
-    return el;
-  };
-  PatOS.on('wm:ready', () => setTimeout(() => { if (!PatOS.store.get('welcome50', false) && PatOS.loggedIn && !document.getElementById('wn50')) PatOS.welcome50(); }, 1200));
+  // (5.0) the welcome tour (js/tour.js, loaded when shown): once after making an account, and once after updating to 5.0
+  PatOS.lazyExports({ tour: 'js/tour.js' });
+  PatOS.welcome50 = () => PatOS.tour.open();
+  PatOS.on('wm:ready', () => {
+    let tries = 0;
+    const later = () => setTimeout(() => {
+      if (PatOS.store.get('tour50', false) || !PatOS.loggedIn || (PatOS.tour && PatOS.tour.isOpen && PatOS.tour.isOpen())) return;
+      if ((document.getElementById('legal-gate') || document.querySelector('.su-root, #setup')) && tries++ < 120) return later(); // (after the Terms and setup)
+      PatOS.welcome50();
+    }, 1200);
+    later();
+  });
   // (4.0) the language changed without a restart (setup): what is drawn from PatOS's words is drawn again
   // (4.1) unread messages on the Messages icon
   PatOS.on('chat', (s) => { if (s && PatOS.dock) PatOS.dock.badge('messages', s.signedIn ? s.unread : 0); });

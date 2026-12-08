@@ -164,12 +164,6 @@
   // fetch the Google icons quietly after login, so the grid appears complete right away
   PatOS.on('wm:ready', () => setTimeout(() => { if (navigator.onLine === false) return; GOOGLE.forEach(([id]) => { const c = byId[id]; if (c && c.art) { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.src = c.art; } }); }, 4000));
   PatOS.registerApp({ id: 'google', name: 'Google', icon: 'google', category: 'Apps', keywords: 'google classroom docs sheets slides drive keep translate photos maps earth school ecole école', about: 'Your Google apps. They open in your browser.', action: () => showGoogle() });
-  // put Google in the Dock once, right after Patoogle (it can be removed or moved like any Dock icon)
-  if (!PatOS.store.get('googleDock1', false)) {
-    PatOS.store.set('googleDock1', true);
-    const dk = (PatOS.settings.dockPinned || []).slice();
-    if (!dk.includes('google')) { const i = dk.indexOf('browser'); dk.splice(i >= 0 ? i + 1 : Math.max(0, dk.length - 1), 0, 'google'); PatOS.setSetting('dockPinned', dk); }
-  }
 
   /* window used on computers for sites that can show inside PatOS (or when a popup was blocked) */
   PatOS.registerApp({

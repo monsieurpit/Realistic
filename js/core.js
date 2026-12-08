@@ -247,7 +247,7 @@
     magnify: true,
     magnifyScale: 1.7,
     dockAutohide: false,
-    dockPinned: ['finder', 'launchpad', 'browser', 'messages', 'notes', 'music', 'photos', 'calendar', 'appstore', 'pitstudio', 'terminal', 'orbrunner', 'settings'],
+    dockPinned: ['finder', 'launchpad', 'browser', 'settings', 'messages', 'notes', 'music', 'photos', 'calendar', 'appstore', 'pitstudio', 'terminal', 'orbrunner'],
     uiSounds: true,
     volume: 0.7,
     brightness: 1,
@@ -295,6 +295,18 @@
     PatOS.settings.dockPinned.forEach((id) => { const v = map[id] || id; if (!out.includes(v)) out.push(v); });
     PatOS.settings.dockPinned = out; PatOS.store.set('settings', PatOS.settings);
   }
+  // 5.0: a Dock nobody changed (one of the earlier starting Docks, with or without the Google icon PatOS added) becomes the new
+  // starting Dock; a Dock someone arranged is left alone. It runs on every start, so a Dock synced from an older device follows too.
+  const OLD_DOCKS = [
+    'finder launchpad browser notes music photos calendar terminal galaxy orbrunner settings',
+    'finder launchpad browser messages notes music photos calendar appstore pitstudio terminal galaxy orbrunner settings',
+    'finder launchpad browser messages notes music photos calendar appstore pitstudio terminal orbrunner settings'];
+  PatOS.stockDock = (list) => {
+    if (!Array.isArray(list)) return null;
+    const k = list.map((id) => ({ code: 'pitstudio', gallery: 'photos' })[id] || id).filter((id) => id !== 'google').join(' ');
+    return OLD_DOCKS.includes(k) ? DEFAULTS.dockPinned.slice() : null;
+  };
+  { const d = PatOS.stockDock(PatOS.settings.dockPinned); if (d) { PatOS.settings.dockPinned = d; if (saved && saved.dockPinned) PatOS.store.set('settings', PatOS.settings); } }
   // ('color' was the name of the Light icon style in a beta)
   if (PatOS.settings.iconStyle === 'color') PatOS.settings.iconStyle = 'light';
   PatOS.setSetting = function (key, value) {
