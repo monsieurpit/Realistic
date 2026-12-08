@@ -560,6 +560,8 @@
       let planMode = PatOS.store.get('patcodePlanMode', false) === true;
       const planSeg = PatOS.ui.segmented([['build', T('Build')], ['plan', T('Plan first')]], planMode ? 'plan' : 'build', (v) => { planMode = v === 'plan'; PatOS.store.set('patcodePlanMode', planMode); agentGo.textContent = planMode ? T('Plan') : T('Start'); });
       if (planMode) agentGo.textContent = T('Plan');
+      // (one button at a time: Start, or Stop while Pat works; the row fits the panel in every language)
+      const agentBusy = (on) => { agentGo.disabled = on; agentStop.disabled = !on; agentGo.style.display = on ? 'none' : ''; agentStop.style.display = on ? '' : 'none'; }; agentBusy(false);
       const agentBox = h('div', { class: 'ps-agent' },
         h('div', { class: 'ps-agent-head' }, h('b', {}, '✦ ' + T('Code with Pat')), h('span', { class: 'ps-agent-beta' }, T('Beta')), agentRevert, h('button', { class: 'tbtn', title: T('Close'), 'aria-label': T('Close'), onclick: () => win.el.classList.remove('ps-show-agent') }, '×')),
         agentTasks, agentLog, h('div', { class: 'ps-agent-foot' }, agentIn, h('div', { class: 'ps-row ps-agent-btns' }, planSeg, h('span', { class: 'ps-grow' }), agentGo, agentStop)));
@@ -929,7 +931,7 @@
         drawTasks(); changes = { created: new Set(), changed: new Set(), deleted: new Set(), perms: false }; tested = { run: false, build: false, ui: false, cmd: false };
         best = {}; fails = {}; stuck = null;
         Object.keys(proj.files).forEach((f) => { if (optsFor(f)) best[f] = { code: String(proj.files[f]), errs: errCount(f) }; }); // (what it was before Pat started counts too)
-        step(opts.plan ? '›' : resume ? '↻' : '›', opts.plan ? T('Build it') + ': ' + goal : resume ? T('Continue') + ': ' + goal : planning ? T('Plan') + ': ' + goal : goal, 'me'); agentGo.disabled = true; agentStop.disabled = false; agentIn.value = '';
+        step(opts.plan ? '›' : resume ? '↻' : '›', opts.plan ? T('Build it') + ': ' + goal : resume ? T('Continue') + ': ' + goal : planning ? T('Plan') + ': ' + goal : goal, 'me'); agentBusy(true); agentIn.value = '';
         const ac = new AbortController(); agentAbort = ac; agentResume.hidden = true; let finished = null, why = 'stopped';
         const keep = () => saveSession({ goal, msgs: PC().pack(msgs, 40), tasks: tasks.map((t) => ({ text: t.text, done: t.done })), done: !!finished, why });
         try {
@@ -981,7 +983,7 @@
           if (why === 'planned') finished = finished || true;
           if (why === 'answered' && !(changes.created.size + changes.changed.size + changes.deleted.size)) finished = finished || true;
           try { putBackBest(); } catch (e) {} try { keep(); } catch (e) {}
-          planning = false; agentAbort = null; agentGo.disabled = false; agentStop.disabled = true; saveFile(); saveMeta(); checkNow(); drawResume();
+          planning = false; agentAbort = null; agentBusy(false); saveFile(); saveMeta(); checkNow(); drawResume();
         }
       }
       agentGo.onclick = () => { const g = agentIn.value.trim(); if (g && proj) codeWithPat(g); };

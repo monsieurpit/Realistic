@@ -1,7 +1,7 @@
 [
   {
     "version": "5.0.0",
-    "beta": 102,
+    "beta": 103,
     "date": "2026-12-08",
     "title": {
       "en": "PatOS 5.0: Daylight",
@@ -63,11 +63,11 @@
         "PatOS démarre plus vite : Patoogle, le Centre des développeurs et le sélecteur Émojis et symboles se chargent maintenant la première fois que tu t’en sers, donc il y a environ 110 Ko de moins à lire au démarrage. Ctrl+Maj+Espace et Édition › Émojis et symboles marchent comme avant.",
         "Coder avec Pat dans PatCode est beaucoup plus minutieux. Un changement qui ajouterait des erreurs n’est plus enregistré, donc une correction ne brise jamais un fichier qui marche. Pat voit chaque fichier avec ses numéros de ligne, peut remplacer des lignes précises, et sait où une erreur de syntaxe commence vraiment (souvent un } qui manque quelques lignes plus haut). Il compte seulement les essais qui n’avancent pas, prend du recul avant de tourner en rond, et arrête s’il répète la même étape. Une demande qui s’est arrêtée peut reprendre avec Continuer, même après avoir fermé PatCode, et une suite se souvient de ce que Pat vient de faire.",
         "Pat fait du design comme un pro : chaque nouveau projet PitCode, et chaque app que Pat écrit, commence avec le look PatOS (un titre clair, un seul bouton principal, des champs, des listes et des cartes propres qui suivent le thème clair, sombre et ta couleur d’accent), et Pat connaît le nouveau guide de design.",
-        "Coder avec Pat peut planifier d’abord : choisis Planifier d’abord, et Pat regarde ton projet et montre un plan (les étapes, les fichiers, le design et ses questions) sans rien changer. Construire suit ce plan étape par étape, ou Changer le plan pour l’ajuster. Pat peut aussi utiliser PatOS comme toi, si tu le permets pour cette demande : ouvrir une app, regarder l’écran, cliquer et taper, et installer l’app qu’il a faite pour l’essayer comme une vraie app. Il touche jamais à PatCode lui-même, et tout ce qui supprime ou déconnecte te demande d’abord.",
+        "Coder avec Pat peut planifier d’abord : choisis Planifier, et Pat regarde ton projet et montre un plan (les étapes, les fichiers, le design et ses questions) sans rien changer. Construire suit ce plan étape par étape, ou Changer le plan pour l’ajuster. Pat peut aussi utiliser PatOS comme toi, si tu le permets pour cette demande : ouvrir une app, regarder l’écran, cliquer et taper, et installer l’app qu’il a faite pour l’essayer comme une vraie app. Il touche jamais à PatCode lui-même, et tout ce qui supprime ou déconnecte te demande d’abord.",
         "Le Terminal a une commande pit pour PitCode : pit run, pit check, pit test (chaque fichier *_test.pit), pit fmt et pit -e. Pat s’en sert pour tester les programmes et les modules .pit, qui sont maintenant finis seulement après un lancement sans erreur."
       ]
     },
-    "shown": 26
+    "shown": 27
   },
   {
     "version": "4.6.0",

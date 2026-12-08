@@ -49,3 +49,26 @@ test('the knowledge from Nexus: filtered, with a vector for each entry, and the 
   assert.ok(qc.entries.length > 400); qc.entries.forEach((e) => assert.ok(!b.hasSwear(e.w + ' ' + e.fr + ' ' + e.ex), 'dictionary: ' + e.w));
   const r = b.search('poutine', null, 3); assert.ok(r.length === 3 && r[0].entry.t, 'keyword search works without the embedding model');
 });
+
+// (5.0) the model's chat template refuses anything but person/Pat turns alternating (tool steps aside): a PatCode follow-up,
+// Continue or Build it after a request that ended on a tool call used to fail with "failed"
+test('PatCode conversations always reach the model with alternating turns', () => {
+  const roles = (msgs) => msgs.filter((m) => m.role === 'user' || (m.role === 'assistant' && !(m.tool_calls && m.tool_calls.length))).map((m) => m.role);
+  const alternates = (msgs) => roles(msgs.slice(1)).every((r, i) => r === (i % 2 ? 'assistant' : 'user'));
+  const P = { name: 'x', language: 'pitcode', entry: 'main.pitx', files: [{ name: 'main.pitx', size: 10 }], permissions: [] };
+  const tc = (id) => ({ role: 'assistant', content: 'Done.', tool_calls: [{ id, type: 'function', function: { name: 'finish', arguments: '{}' } }] });
+  const cases = {
+    followUp: [{ role: 'user', content: 'make a counter' }, tc('a'), { role: 'tool', tool_call_id: 'a', content: '{"done":true}' }, { role: 'user', content: 'make it bigger' }],
+    twoPeople: [{ role: 'user', content: 'make a counter' }, { role: 'user', content: 'Continue this request where you stopped' }],
+    startsWithPat: [{ role: 'assistant', content: 'Done.' }, { role: 'user', content: 'make it bigger' }],
+    twoReplies: [{ role: 'user', content: 'hi' }, { role: 'assistant', content: 'A' }, { role: 'assistant', content: 'B' }, { role: 'user', content: 'go' }]
+  };
+  for (const [k, history] of Object.entries(cases)) {
+    const built = b.build(history, { lang: 'en', mode: 'studio', project: P });
+    assert.ok(alternates(built.messages), k + ': ' + JSON.stringify(roles(built.messages.slice(1))));
+    assert.equal(built.messages[built.messages.length - 1].role, 'user', k);
+  }
+  // merged, not lost: both of the person's messages are still there
+  const m = b.build(cases.twoPeople, { lang: 'en', mode: 'studio', project: P }).messages;
+  assert.match(m.map((x) => x.content).join('\n'), /make a counter[\s\S]*Continue this request/);
+});

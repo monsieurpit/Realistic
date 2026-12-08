@@ -485,6 +485,31 @@ function compact(history: Msg[], lastUser: Msg | undefined, budget?: number): { 
 
 /* ---------- building the request for the model ---------- */
 /* ctx: { lang, user, now, tz, device, apps, tools: true } from PatOS. history: [{ role: 'user'|'assistant'|'tool', ... }] */
+/* (5.0) the model's chat template refuses a conversation unless, after the system prompt, the person's turns and Pat's
+   text replies alternate, starting with the person (tool calls and their results don't count). PatCode broke that on a
+   follow-up, Continue and Build it (a request that ended on a tool call, then the person's next message), and the model
+   answered nothing but an error. The list is put right in place: what comes before the first person turn goes, two person
+   turns in a row become one, two text replies in a row become one, and where tool steps sit between two of the same, a
+   short line from the other side is put in between. */
+function alternate(msgs: Msg[]): Msg[] {
+  const start = msgs[0] && msgs[0].role === 'system' ? 1 : 0;
+  const counts = (m: Msg) => m.role === 'user' || (m.role === 'assistant' && !(m.tool_calls && m.tool_calls.length));
+  let i = start; while (i < msgs.length && msgs[i].role !== 'user') i++;
+  if (i === msgs.length) return msgs; // (no person turn at all: nothing to put right)
+  msgs.splice(start, i - start);
+  let last: 'user' | 'assistant' | null = null;
+  for (let k = start; k < msgs.length; k++) {
+    const m = msgs[k]; if (!counts(m)) continue;
+    const role = m.role as 'user' | 'assistant';
+    if (role === last) {
+      const prev = msgs[k - 1];
+      if (prev && prev.role === role && counts(prev)) { prev.content = String(prev.content || '') + '\n\n' + String(m.content || ''); msgs.splice(k, 1); k--; continue; }
+      msgs.splice(k, 0, role === 'user' ? { role: 'assistant', content: '(That step ended here.)' } : { role: 'user', content: '(Go on.)' }); k++;
+    }
+    last = role;
+  }
+  return msgs;
+}
 function build(history: Msg[], ctx?: Ctx, extra?: Extra): Built {
   ctx = ctx || {}; extra = extra || {};
   const studio = ctx.mode === 'studio'; // (PatCode's coding assistant)
@@ -530,6 +555,7 @@ function build(history: Msg[], ctx?: Ctx, extra?: Extra): Built {
   });
   // detailed answers (Settings › Pat Intelligence › Responses): more room, the same specialist
   const sp = ctx.length === 'detailed' ? Object.assign({}, spec, { maxTokens: Math.round(spec.maxTokens * 2.5) }) : spec;
+  alternate(msgs);
   if (studio) return { messages: msgs, specialist: 'studio', spec: { temperature: 0.2, maxTokens: 2000, retrieve: false }, lang, retrieve: false, query: text, studio: true, plan: ctx.plan === true };
   return { messages: msgs, specialist: specId, spec: sp, lang, retrieve: spec.retrieve, query: text };
 }
@@ -695,4 +721,4 @@ const findBlock = (src: string, old: string): Found => {
         };
 const reindent = (text: string, indent: string): string => { const L = String(text).split('\n'); const ind = L.filter((l) => l.trim()).map((l) => (l.match(/^\s*/) || [''])[0].length); const m = ind.length ? Math.min(...ind) : 0; return L.map((l) => l.trim() ? indent + l.slice(m) : l).join('\n'); };
 
-export { PLAN_TOOLS, jsToPit, findBlock, reindent, wrapMarkupAssign, loadErrorsGuide, errorFixes, undoRedeclare, wantsAction, needsCalculator, fenceCode, rangeTrap, STUDIO_TOOLS, safeArgs, clean, compact, personalAnswer, quebecize, unknownShortcuts, dropSentences, shorten, isQuestionOnly, leaks, KEEP_IT, toolFromText, TOOL_TEXT_START, pitBlocks, versionOf, stripEmoji, aboutPatOS, IDENTITY_EN, IDENTITY_FR, SPECIALISTS, route, detectLang, hasSwear, cleanSwears, TOOLS, TOOL_NAMES, build, search, loadKnowledge, unloadKnowledge, quebecoisHints, tokens };
+export { alternate, PLAN_TOOLS, jsToPit, findBlock, reindent, wrapMarkupAssign, loadErrorsGuide, errorFixes, undoRedeclare, wantsAction, needsCalculator, fenceCode, rangeTrap, STUDIO_TOOLS, safeArgs, clean, compact, personalAnswer, quebecize, unknownShortcuts, dropSentences, shorten, isQuestionOnly, leaks, KEEP_IT, toolFromText, TOOL_TEXT_START, pitBlocks, versionOf, stripEmoji, aboutPatOS, IDENTITY_EN, IDENTITY_FR, SPECIALISTS, route, detectLang, hasSwear, cleanSwears, TOOLS, TOOL_NAMES, build, search, loadKnowledge, unloadKnowledge, quebecoisHints, tokens };
