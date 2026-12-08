@@ -489,15 +489,30 @@ kbd { font-family: var(--mono); font-size: 11.5px; padding: 3px 8px; border-radi
 .or-tag.on { color: #10052c; background: #fff; } .or-tag.price { color: #ffd34d; background: rgba(255,211,77,.14); } .or-tag.short { color: rgba(255,255,255,.45); background: rgba(255,255,255,.06); } .or-tag.short .or-gem { color: inherit; }
 @media (max-width: 640px) { .or-over.shop { width: 100%; } .or-over.admin { width: 100%; } .or-over h1 { font-size: 40px; } .or-score { font-size: 24px; } }
 
-/* Tic-Tac-Toe */
-.ttt { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 14px; background: linear-gradient(160deg, #2d2a9e, #5e5ce6); color: #fff; }
-.ttt-opts { display: flex; gap: 6px; } .ttt-opts .field { background: rgba(255,255,255,.18); color: #fff; } .ttt-opts option { color: #000; }
-.ttt-score { display: flex; gap: 24px; font-weight: 700; } .ttt-score .X { color: #ff9f0a; } .ttt-score .O { color: #64d2ff; }
-.ttt-grid { display: grid; grid-template-columns: repeat(3, 90px); grid-template-rows: repeat(3, 90px); gap: 6px; }
-.ttt-cell { border-radius: 14px; background: rgba(255,255,255,.12); font-size: 52px; font-weight: 800; transition: transform .15s; }
-.ttt-cell:hover { background: rgba(255,255,255,.2); } .ttt-cell.X { color: #ff9f0a; } .ttt-cell.O { color: #64d2ff; }
-.ttt-cell.win { background: rgba(255,255,255,.4); transform: scale(1.05); }
-.ttt-status { font-size: 16px; font-weight: 600; min-height: 22px; }
+/* Tic-Tac-Toe (5.0) */
+.ttx { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5) var(--sp-5); background: var(--win-solid); }
+.ttx-top { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); } .ttx-seg.sm > button { height: 24px; font-size: 12.5px; }
+.ttx-score { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; max-width: 320px; }
+.ttx-sc { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: var(--sp-1) 0 var(--sp-2); border-bottom: 2px solid transparent; transition: border-color var(--dur-fast); }
+.ttx-sc b { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; } .ttx-sc span { font-size: 12px; color: var(--text2); }
+.ttx-sc.X b { color: var(--accent); } .ttx-sc.O b { color: #ff9f0a; } .ttx-sc.turn.X { border-color: var(--accent); } .ttx-sc.turn.O { border-color: #ff9f0a; }
+.ttx-board { width: 100%; max-width: 300px; aspect-ratio: 1; }
+.ttx-grid { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); width: 100%; height: 100%; }
+.ttx-cell { position: relative; padding: 0; border: 0; border-radius: 0; background: transparent; cursor: pointer; }
+.ttx-cell:nth-child(3n+1), .ttx-cell:nth-child(3n+2) { box-shadow: inset -2px 0 0 var(--border2); } .ttx-cell:nth-child(-n+6) { border-bottom: 2px solid var(--border2); }
+.ttx-cell[aria-disabled="false"]:hover { background: var(--hover); } .ttx-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+.ttx-cell[aria-disabled="true"] { cursor: default; opacity: 1; }
+.ttx-mark { position: absolute; inset: 10%; width: 80%; height: 80%; fill: none; stroke-width: 9; stroke-linecap: round; }
+.ttx-mark.X { stroke: var(--accent); } .ttx-mark.O { stroke: #ff9f0a; }
+.ttx-mark path, .ttx-mark circle { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ttxDraw .22s ease-out forwards; } .ttx-mark .late { animation-delay: .12s; }
+.ttx-mark circle { transform: rotate(-90deg); transform-origin: 50% 50%; }
+@keyframes ttxDraw { to { stroke-dashoffset: 0; } }
+.ttx-grid.over .ttx-cell:not(.win) .ttx-mark { opacity: .35; transition: opacity .3s .2s; }
+.ttx-strike { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; stroke: var(--text); stroke-width: 2.4; stroke-linecap: round; }
+.ttx-strike path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ttxDraw .35s .1s ease-out forwards; }
+.ttx-status { min-height: 22px; font-size: 15px; font-weight: 600; }
+.ttx-acts { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); } .ttx-link { color: var(--accent); font-size: 13px; padding: 2px var(--sp-1); }
+.reduce-motion .ttx-mark path, .reduce-motion .ttx-mark circle, .reduce-motion .ttx-strike path { animation: none; stroke-dashoffset: 0; }
 
 /* About */
 .ab { flex: 1; display: flex; align-items: center; gap: 20px; padding: 20px 28px; }

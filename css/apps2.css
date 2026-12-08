@@ -169,15 +169,20 @@
 }
 
 /* Stickies */
-.sticky-win { --sticky: #fff59d; background: var(--sticky) !important; color: #3a3000; box-shadow: 0 14px 40px rgba(0,0,0,.35) !important; }
-.sticky-win .titlebar { background: color-mix(in srgb, var(--sticky) 80%, #000 6%); border: 0; height: 30px; }
-.sticky-win .win-title { color: rgba(0,0,0,.55); font-size: 12px; padding: 0 70px; }
-.sticky-win .tl { width: 10px; height: 10px; }
-.sticky-ta { flex: 1; border: 0; outline: 0; resize: none; padding: 10px 14px; background: transparent; color: #2b2400; font: 15px/1.45 "Marker Felt", "Comic Neue", "Segoe Print", "Bradley Hand", cursive, var(--font); }
-.sticky-dots { display: flex; gap: 4px; opacity: 0; transition: opacity .2s; }
-.sticky-win:hover .sticky-dots { opacity: 1; }
-.sticky-dots button { width: 11px; height: 11px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
-.sticky-win .tbtn { color: rgba(0,0,0,.55); height: 22px; }
+/* Stickies (5.0) */
+.stk-win { --stk: #fdf2a1; --h-toolbar: 30px; container-type: inline-size; background: var(--stk) !important; color: #2c2a1e; border-radius: 10px !important; box-shadow: 0 10px 30px rgba(0,0,0,.28), 0 0 0 .5px rgba(0,0,0,.18) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.stk-win .titlebar { border: 0; padding: 0 var(--sp-2) !important; gap: var(--sp-2) !important; background: color-mix(in srgb, var(--stk) 88%, #000) !important; box-shadow: none !important; }
+.stk-win .win-title { color: rgba(0,0,0,.5); font-size: 12px; font-weight: 600; padding: 0 64px; opacity: 1; }
+.window.stk-win .tl { width: 10px; height: 10px; } .stk-win .traffic { opacity: 0; transition: opacity var(--dur-fast); } .stk-win:hover .traffic, .stk-win.active .traffic { opacity: 1; }
+.stk-win .win-toolbar { gap: 2px; opacity: 0; transition: opacity var(--dur-fast); } .stk-win:hover .win-toolbar, .stk-win:focus-within .win-toolbar { opacity: 1; }
+.stk-win:hover .win-title, .stk-win:focus-within .win-title { opacity: 0; }
+.stk-win .win-body { background: transparent !important; }
+.stk-ta { flex: 1; width: 100%; border: 0; outline: 0; resize: none; padding: 10px 14px 14px; background: transparent; color: #2c2a1e; font: 15px/1.45 var(--font); }
+.stk-ta::placeholder { color: rgba(0,0,0,.35); }
+.stk-dots { display: flex; gap: 5px; margin-right: 4px; } @container (max-width: 290px) { .stk-dots { display: none; } }
+.stk-dot { width: 12px; height: 12px; padding: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.22); } .stk-dot.on { box-shadow: inset 0 0 0 1px rgba(0,0,0,.22), 0 0 0 2px rgba(0,0,0,.45); }
+.stk-b { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; color: rgba(0,0,0,.55); } .stk-b:hover { background: rgba(0,0,0,.08); color: rgba(0,0,0,.8); } .stk-b .sym { width: 15px; height: 15px; }
+.stk-win.stk-collapsed .win-body, .stk-win.stk-collapsed .rz { display: none; }
 
 @keyframes blink { 50% { border-color: transparent; } }
 

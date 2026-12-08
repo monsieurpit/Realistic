@@ -173,7 +173,6 @@ html.lg-on.mobile #spotlight .sp-box:not(#_) { --g-b: 26px !important; --g-t: rg
 .mobile .wx { padding-top: 14px; } .mobile .wx-top { position: static; margin-bottom: 10px; } .mobile .wx-search { flex: 1; }
 .mobile .tm-tab { min-width: 70px; }
 .mobile .cm-row { padding: 0 22px; } .mobile .cm-body .cm-top { padding-top: 6px; }
-.mobile .ttt-grid { grid-template-columns: repeat(3, 28vw); grid-template-rows: repeat(3, 28vw); }
 .mobile .rm { padding: 14px 16px; }
 .mobile.m-in-app.m-dark-app #m-indicator span { background: #fff; }
 
@@ -380,8 +379,7 @@ html.mobile.m-kb { --app-bottom: 0px; }
   .mobile .calc-keys { flex: 1 1 auto; min-height: 0; grid-auto-rows: 1fr; gap: 6px; }
   .mobile .ck, .mobile .ck.zero { aspect-ratio: auto; height: auto; min-height: 0; border-radius: 18px; font-size: 22px; }
   /* Tic-Tac-Toe sideways: the board fits the height */
-  .mobile .ttt-grid { grid-template-columns: repeat(3, calc((var(--vvh, 100vh) - 190px) / 3)); grid-template-rows: repeat(3, calc((var(--vvh, 100vh) - 190px) / 3)); }
-  .mobile .ttt-cell { font-size: 34px; }
+  .mobile .ttx-board { max-width: calc(var(--vvh, 100vh) - 250px); }
 }
 /* (4.1) Grapher: the formulas and the examples keep their height, so the side panel scrolls (they were squeezed and spilled out) */
 .mobile .gr-side > * { flex-shrink: 0; }
