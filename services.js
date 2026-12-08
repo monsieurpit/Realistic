@@ -161,6 +161,37 @@ async function frameable(target, embedder) {
   return v;
 }
 
+/* (5.0) a link's preview for Messages: its title, description, picture and site, from the page's Open Graph tags (or its
+   <title>). The same safety as the frame check: every address and every redirect checked, the connection pinned to the checked
+   IP, only HTML, at most 384 KB read and 7 s; nothing kept but a 30-minute cache of the result. */
+function pageHead(target) {
+  const { url, ip, family } = target; const mod = url.protocol === 'https:' ? require('https') : require('http');
+  return new Promise((res, rej) => {
+    const req = mod.request({ protocol: url.protocol, hostname: url.hostname.replace(/^\[|\]$/g, ''), port: url.port || (url.protocol === 'https:' ? 443 : 80), path: url.pathname + url.search, method: 'GET', servername: url.hostname.replace(/^\[|\]$/g, ''),
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; PatOS link preview)', Accept: 'text/html,application/xhtml+xml', 'Accept-Language': 'en,fr;q=0.8' }, lookup: (h, o, cb) => (o && o.all ? cb(null, [{ address: ip, family }]) : cb(null, ip, family)), timeout: 7000 }, (r) => {
+      if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location) { r.resume(); return res({ status: r.statusCode, location: r.headers.location }); }
+      if (!/html/i.test(String(r.headers['content-type'] || ''))) { r.resume(); return res({ status: r.statusCode, html: '' }); }
+      let got = 0; const parts = [];
+      r.on('data', (c) => { got += c.length; parts.push(c); if (got > 393216 || /<\/head>/i.test(c.toString('latin1'))) { r.destroy(); } });
+      const done = () => res({ status: r.statusCode, html: Buffer.concat(parts).toString('utf8') });
+      r.on('end', done); r.on('close', done); r.on('error', done);
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout'))); req.on('error', rej); req.end();
+  });
+}
+async function unfurl(target) {
+  return cached('uf:' + target, 30 * 60 * 1000, async () => {
+    let t = await safeURL(target), r = null;
+    for (let i = 0; i < 5; i++) { r = await pageHead(t); if (r.location) { t = await safeURL(new URL(r.location, t.url).href); continue; } break; }
+    const html = (r && r.html) || ''; const head = html.slice(0, 393216);
+    const meta = (k) => { const m = head.match(new RegExp('<meta[^>]+(?:property|name)=["\']' + k + '["\'][^>]*>', 'i')); if (!m) return ''; const c = m[0].match(/content=["\']([^"\']*)["\']/i); return c ? decode(c[1]).trim() : ''; };
+    const abs = (u) => { try { const x = new URL(u, t.url); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (e) { return ''; } };
+    const title = (meta('og:title') || meta('twitter:title') || strip(tag(head, 'title'))).slice(0, 160);
+    return { url: t.url.href, title, description: (meta('og:description') || meta('twitter:description') || meta('description')).slice(0, 300),
+      image: abs(meta('og:image') || meta('twitter:image')).slice(0, 800), site: (meta('og:site_name') || t.url.hostname.replace(/^www\./, '')).slice(0, 60) };
+  });
+}
+
 async function suggest(q, hl) {
   return cached('sg:' + hl + ':' + q, 10 * 60 * 1000, async () => {
     const j = await get('https://suggestqueries.google.com/complete/search?client=firefox&hl=' + encodeURIComponent(hl) + '&q=' + encodeURIComponent(q), 'json');
@@ -178,6 +209,11 @@ async function handle(req, res, url) {
       const embedder = req.headers.origin || (req.headers.referer ? new URL(req.headers.referer).origin : '');
       try { return send(200, await frameable(p.get('url') || '', embedder)); } catch (e) { return send(200, { frameable: true, unknown: true, reason: e.message }); }
     }
+    if (url.pathname === '/api/unfurl') {
+      const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(); const now = Date.now(); const h = (hits.get('u' + ip) || []).filter((t) => now - t < 60000); h.push(now); hits.set('u' + ip, h);
+      if (h.length > 60) return send(429, { error: 'Too many previews. Wait a minute.' });
+      try { return send(200, await unfurl((p.get('url') || '').slice(0, 2000))); } catch (e) { return send(200, { error: e.message || 'No preview' }); }
+    }
     if (url.pathname === '/api/suggest') return send(200, await suggest((p.get('q') || '').slice(0, 120), /^[a-z]{2}$/.test(p.get('hl') || '') ? p.get('hl') : 'en'));
     if (url.pathname === '/api/news/feeds') return send(200, Object.entries(FEEDS).map(([k, f]) => ({ key: k, name: f[0], source: f[2] })));
     if (url.pathname === '/api/news') return send(200, await news(p.get('feed') || 'top'));
@@ -186,4 +222,4 @@ async function handle(req, res, url) {
     return send(400, { error: 'Bad request' });
   } catch (e) { return send(502, { error: e.message || 'Service didn’t answer' }); }
 }
-module.exports = { handle, news, bookSearch, bookText, suggest, privateIP, safeURL };
+module.exports = { handle, news, bookSearch, bookText, suggest, privateIP, safeURL, unfurl };

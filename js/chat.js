@@ -57,11 +57,20 @@
      it is written), so this is tried again whenever the list of conversations changes. */
   function attach() {
     if (offMsg || !current || !F || !convs.some((c) => c.id === current)) return; const cid = current;
-    offMsg = F.listenMessages(cid, (l) => { msgs = l; emit('chat:messages'); api.markRead(cid); }, (e) => { if (offMsg) { offMsg(); offMsg = null; } lastError = String(e.message || e); emit(); });
+    offMsg = F.listenMessages(cid, (l) => { msgs = l; remember(cid, l); emit('chat:messages'); api.markRead(cid); }, (e) => { if (offMsg) { offMsg(); offMsg = null; } lastError = String(e.message || e); emit(); }, limit);
   }
+  /* (5.0) the words of the chats you've opened, on this device only, so search can find them in every chat (300 a chat, 40 chats) */
+  let limit = 100;
+  const index = () => PatOS.store.get('msgIndex', {}) || {};
+  const remember = PatOS.debounce ? PatOS.debounce((cid, l) => {
+    const all = Object.assign({}, index()); all[cid] = l.filter((m) => m.text && !m.unsent).map((m) => ({ id: m.id, f: m.from, x: String(m.text).slice(0, 500), t: ms(m.at) || m.t || 0 })).sort((a, b) => a.t - b.t).slice(-300);
+    const keys = Object.keys(all); if (keys.length > 40) keys.sort((a, b) => ((all[a].slice(-1)[0] || {}).t || 0) - ((all[b].slice(-1)[0] || {}).t || 0)).slice(0, keys.length - 40).forEach((k) => delete all[k]);
+    PatOS.store.set('msgIndex', all);
+  }, 800) : () => {};
   function notify(c, body) {
-    if (api && api.muted && api.muted().includes(c.id)) return; // (a quiet chat)
-    try { PatOS.notify({ title: c.group ? c.name : PatOS.account.isSystem(c.other.uid) ? 'PatOS' : c.other.username, body: (c.group && !c.lastFromMe ? (PatOS.account.isSystem(c.lastFrom) ? 'PatOS' : c.lastFromName) + ': ' : '') + String(body).slice(0, 120), icon: 'messages', tag: 'msg-' + c.id, chat: c.id, onClick: () => PatOS.launch('messages', { chat: c.id }) }); if (PatOS.sound && PatOS.sound.pop) PatOS.sound.pop(); } catch (e) {}
+    const mentioned = c.group && me && new RegExp('(^|\\W)@' + me.username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(String(body));
+    if (api && api.muted && api.muted().includes(c.id) && !mentioned) return; // (a quiet chat; being @mentioned still comes through)
+    try { PatOS.notify({ title: c.group ? c.name : PatOS.account.isSystem(c.other.uid) ? 'PatOS' : c.other.username, body: (c.group && !c.lastFromMe ? (PatOS.account.isSystem(c.lastFrom) ? 'PatOS' : c.lastFromName) + ': ' : '') + String(body).slice(0, 120), icon: 'messages', tag: 'msg-' + c.id, chat: c.id, priority: mentioned ? 'high' : undefined, onClick: () => PatOS.launch('messages', { chat: c.id }) }); if (PatOS.sound && PatOS.sound.pop) PatOS.sound.pop(); } catch (e) {}
   }
 
   async function start() {
@@ -187,10 +196,20 @@
     async search(prefix) { if (!F) await start(); if (!F) return []; const r = await F.search(prefix, 8); return r.filter((u) => u.uid !== me.uid).map((u) => Object.assign({ cid: F.convId(me.uid, u.uid), conv: convs.find((c) => !c.group && c.other.uid === u.uid) || null }, u)); },
     /* look at one conversation: its history comes live */
     open(cid) {
-      if (offMsg) offMsg(); offMsg = null; current = cid; msgs = []; attach();
+      if (offMsg) offMsg(); offMsg = null; current = cid; msgs = []; limit = 100; attach();
       api.markRead(cid); emit('chat:messages');
     },
     close() { api.open(null); },
+    /* (5.0) older messages: 100 more each time */
+    hasOlder: () => !!current && msgs.length >= limit,
+    loadOlder() { if (!current || msgs.length < limit) return false; limit += 100; if (offMsg) offMsg(); offMsg = null; attach(); return true; },
+    /* (5.0) search the words of every chat opened on this device */
+    searchAll(q) {
+      q = String(q || '').trim().toLowerCase(); if (q.length < 2) return [];
+      const out = []; const all = index();
+      for (const cid of Object.keys(all)) { if (!convs.some((c) => c.id === cid)) continue; for (const m of all[cid]) if (m.x.toLowerCase().includes(q)) out.push({ cid, id: m.id, from: m.f, text: m.x, t: m.t }); }
+      return out.sort((a, b) => b.t - a.t).slice(0, 30);
+    },
     markRead(cid) { if (!cid) return; const c = convs.find((x) => x.id === cid); seen(c); const r = read(); const at = Math.max(Date.now(), c ? c.lastAt : 0); if ((r[cid] || 0) < at - 1000 || !r[cid]) { r[cid] = at; PatOS.store.set('msgRead', r); emit(); } },
     /* a first message to someone: they can accept or decline it */
     async request(other, text) {

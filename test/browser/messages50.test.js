@@ -20,6 +20,7 @@ const rowsNamed = (page, re) => page.$$eval('.m2-row .m2-name', (l, src) => l.fi
 test('Messages 5.0: calmer days, faces in groups, drafts, archive, wallpaper, forward, shared media, any reaction', { skip: skipNoBrowser }, async () => {
   const page = await b.newPage({ viewport: { width: 1300, height: 860 } }); const errors = await boot(page, srv.base, { fresh: true });
   const ev = (f, a) => page.evaluate(f, a);
+  await page.route('**/api/unfurl?**', (r) => r.fulfill({ contentType: 'application/json', body: '{"error":"offline"}' }));
   await page.addScriptTag({ content: FAKE });
   await ev(() => window.__fakeChat());
   await open(page, 'g_week'); await page.waitForSelector('.m2-msgs .m2-mw');
@@ -71,8 +72,44 @@ test('Messages 5.0: calmer days, faces in groups, drafts, archive, wallpaper, fo
   await page.keyboard.press('Escape');
 
   // any emoji as a reaction
-  await page.hover('.m2-mw[data-mid="l6"] .msg-b'); await page.click('.m2-mw[data-mid="l6"] .m2-acts button[aria-label="React"]'); await page.click('.m2-rmore');
+  await page.hover('.m2-mw[data-mid="l6"] .msg-b'); await page.waitForTimeout(300); await page.click('.m2-mw[data-mid="l6"] .m2-acts button[aria-label="React"]'); await page.click('.m2-rmore');
   await page.click('.m2-rbar.all button[aria-label="🍕"]'); await page.waitForTimeout(300);
   assert.match(await page.textContent('.m2-mw[data-mid="l6"] .m2-reacts'), /🍕/);
+  assert.deepEqual(errors, []); await page.close();
+});
+
+test('Messages 5.0: link previews, earlier messages, search in every chat, @mentions, a challenge that opens Orb Runner', { skip: skipNoBrowser }, async () => {
+  const page = await b.newPage({ viewport: { width: 1300, height: 860 } }); const errors = await boot(page, srv.base, { fresh: true });
+  const ev = (f, a) => page.evaluate(f, a); let asked = 0;
+  await page.route('**/api/unfurl?**', (r) => { asked++; r.fulfill({ contentType: 'application/json', body: JSON.stringify({ title: 'Verdun', site: 'PatOS Maps', description: 'Parks, cafés and the river.', image: '' }) }); });
+  await page.addScriptTag({ content: FAKE });
+  await ev(() => window.__fakeChat());
+
+  // a link's preview, asked once and remembered
+  await open(page, 'c_lea'); await page.waitForSelector('.m2-mw[data-mid="l7"] .m2-prev:not(.loading)');
+  assert.match(await page.textContent('.m2-mw[data-mid="l7"] .m2-prev'), /PatOS Maps\s*Verdun/);
+  assert.ok((await ev(() => PatOS.store.get('msgPreviews', {})))['https://patos.app/maps/verdun'], 'remembered on this device');
+  await open(page, 'c_sam'); await open(page, 'c_lea'); await page.waitForSelector('.m2-prev:not(.loading)');
+  assert.equal(asked, 1, 'not asked again');
+
+  // earlier messages, and the button goes once there are no more
+  await page.click('.m2-older'); await page.waitForSelector('.m2-mw[data-mid="l0"]');
+  assert.equal(await page.$('.m2-older'), null);
+
+  // search finds words in another chat and opens it on that message
+  await page.fill('.m2-sh input', 'speaker'); await page.waitForTimeout(400);
+  assert.match(await page.textContent('.m2-side'), /Messages/);
+  await page.click('.m2-side .m2-row:has(mark)'); await page.waitForSelector('.m2-mw[data-mid="g4"].flash', { timeout: 3000 });
+
+  // @mentions in a group: the picker, and the name drawn bold
+  await page.click('.msg-in'); await page.keyboard.type('@sa'); await page.waitForSelector('.m2-ment button');
+  assert.match(await page.textContent('.m2-ment'), /samuel/);
+  await page.keyboard.press('Enter'); assert.equal(await page.inputValue('.msg-in'), '@samuel ', 'Enter picks, it does not send');
+  await page.keyboard.type('bring it'); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+  assert.match(await page.locator('.m2-msgs .m2-at').last().textContent(), /@samuel/);
+
+  // someone's Orb Runner score: Play opens the game with the score to beat
+  await open(page, 'c_sam'); await page.click('.m2-mw[data-mid="s3"] .m2-game .btn');
+  await page.waitForSelector('.or-chalcard'); assert.match(await page.textContent('.or-chalcard'), /samuel[\s\S]*21,?050/);
   assert.deepEqual(errors, []); await page.close();
 });

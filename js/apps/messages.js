@@ -109,6 +109,10 @@
           const q = query.replace(/^@/, '').toLowerCase();
           const mine = C.conversations().filter((c) => c.other.username.toLowerCase().includes(q) || (c.last || '').toLowerCase().includes(q));
           if (mine.length) { head('Chats'); mine.forEach((c) => listEl.appendChild(convRow(c))); }
+          // (5.0) the words of every chat opened on this device
+          const said = C.searchAll ? C.searchAll(q) : [];
+          if (said.length) { head('Messages'); said.slice(0, 12).forEach((r) => { const c = C.find(r.cid); if (!c) return; const at = r.text.toLowerCase().indexOf(q); const snip = (at > 40 ? '…' + r.text.slice(at - 30) : r.text).slice(0, 140);
+            listEl.appendChild(row(c.other, highlight(snip, q), { group: !!c.group, time: when(r.t), onClick: () => { query = ''; results = null; const sb = side.querySelector('.m2-sh input'); if (sb) sb.value = ''; openConv(r.cid); drawSide(); setTimeout(() => jumpTo(r.id), 350); } })); }); }
           const people = (results || []).filter((u) => !(u.conv && mine.some((c) => c.id === u.conv.id)));
           head('People');
           if (!results) { listEl.appendChild(h('div', { class: 'm2-empty' }, T('Searching…'))); return; }
@@ -167,10 +171,10 @@
         bars.addEventListener('click', (e) => { e.stopPropagation(); const r = bars.getBoundingClientRect(); const d = audio.duration && isFinite(audio.duration) ? audio.duration : m.dur; audio.currentTime = Math.max(0, Math.min(d, ((e.clientX - r.left) / r.width) * d)); paint(); });
         return h('div', { class: 'm2-voice' }, play, bars, time);
       }
-      function gameCard(m) {
+      function gameCard(m, c) {
         const g = m.game; const app = g.id.startsWith('2048') ? 'games' : g.id;
         const art = PatOS.iconHTML(PatOS.apps[app] ? PatOS.apps[app].icon || app : 'games');
-        const play = () => { if (g.id === '2048-daily') PatOS.launch('games', { game: '2048', daily: true }); else if (PatOS.apps[g.id]) PatOS.launch(g.id); else PatOS.launch('games'); };
+        const play = () => { if (g.id === '2048-daily') PatOS.launch('games', { game: '2048', daily: true }); else if (g.id === 'orbrunner' && !m.mine && c) PatOS.launch('orbrunner', { beat: +g.score || 0, from: nameOf(c, m.from), chat: c.id }); else if (PatOS.apps[g.id]) PatOS.launch(g.id); else PatOS.launch('games'); };
         const today = g.day && PatOS.gc && g.day === PatOS.gc.dayId();
         return h('div', { class: 'm2-game' }, h('div', { class: 'm2-gart', html: art }),
           h('div', { class: 'm2-gt' }, h('small', {}, T(g.label)), h('b', {}, Number(g.score).toLocaleString(PatOS.locale)), h('span', {}, m.mine ? T('Your challenge') : T('Can you beat it?'))),
@@ -184,6 +188,11 @@
         if (now - d < 6 * 864e5) return d.toLocaleDateString(PatOS.locale, { weekday: 'long' });
         return d.toLocaleDateString(PatOS.locale, d.getFullYear() === now.getFullYear() ? { weekday: 'short', month: 'long', day: 'numeric' } : { year: 'numeric', month: 'long', day: 'numeric' });
       }
+      function olderButton(list) {
+        if (!C.hasOlder || !C.hasOlder()) return;
+        list.appendChild(h('button', { class: 'm2-older', onclick: (e) => { const sc = main.querySelector('.m2-msgs'); const fromBottom = sc ? sc.scrollHeight - sc.scrollTop : 0; e.currentTarget.disabled = true; e.currentTarget.textContent = T('Loading…'); keepFromBottom = fromBottom; keepCount = C.messages().length; C.loadOlder(); } }, T('Earlier messages')));
+      }
+      let keepFromBottom = 0, keepCount = 0; // (after loading earlier messages, the ones you were reading stay where they were)
       function thread(list, c, ms) {
         let prev = null; const hm = (t) => new Date(t).toLocaleTimeString(PatOS.locale, { hour: 'numeric', minute: '2-digit' });
         ms.forEach((m, i) => {
@@ -198,6 +207,38 @@
           list.appendChild(el); prev = m;
         });
       }
+      /* (5.0) @someone in a group: bold, and in the accent color when it's you */
+      function mentions(frag) {
+        const meName = ((A.info() || {}).username || '').toLowerCase();
+        [...frag.childNodes].forEach((n) => {
+          if (n.nodeType !== 3 || !/@/.test(n.nodeValue)) return;
+          const out = document.createDocumentFragment(); let last = 0; const v = n.nodeValue;
+          v.replace(/(^|[^\w@])@([a-z0-9_.]{2,30})/gi, (all, pre, name, i) => { const at = i + pre.length; if (at > last) out.append(v.slice(last, at)); out.append(h('b', { class: 'm2-at' + (name.toLowerCase() === meName ? ' me' : '') }, '@' + name)); last = at + 1 + name.length; return all; });
+          if (last < v.length) out.append(v.slice(last)); n.replaceWith(out);
+        });
+        return frag;
+      }
+      /* (5.0) a link's preview under the message: asked once of the server (/api/unfurl), remembered on this device */
+      const previews = new Map(), asking = new Map();
+      function previewCard(u) {
+        const box = h('a', { class: 'm2-prev loading', href: u, target: '_blank', rel: 'noopener noreferrer', onclick: (e) => { e.preventDefault(); e.stopPropagation(); PatOS.launch('browser', { url: u }); } });
+        const fill = (d) => {
+          if (!d || d.error || !(d.title || d.description)) { box.remove(); return; }
+          box.classList.remove('loading');
+          box.replaceChildren(...[d.image ? h('img', { class: 'm2-prev-img', src: d.image, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', onerror: (e) => e.target.remove() }) : null,
+            h('span', { class: 'm2-prev-t' }, h('small', {}, d.site || ''), h('b', {}, d.title || d.site || u), d.description ? h('span', {}, d.description) : null)].filter(Boolean));
+        };
+        const store = PatOS.store.get('msgPreviews', {}) || {}; const hit = previews.get(u) || store[u];
+        if (hit) { setTimeout(() => fill(hit), 0); return box; }
+        if (!navigator.onLine) { box.remove(); return box; }
+        // (one request per link, even when the thread is drawn again before the answer comes)
+        if (!asking.has(u)) asking.set(u, fetch('/api/unfurl?url=' + encodeURIComponent(u), { signal: AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined }).then((r) => r.json()).then((d) => {
+          previews.set(u, d); if (d && !d.error) { const all = Object.assign({}, PatOS.store.get('msgPreviews', {}) || {}); all[u] = d; const k = Object.keys(all); if (k.length > 150) delete all[k[0]]; PatOS.store.set('msgPreviews', all); }
+          return d;
+        }).finally(() => asking.delete(u)));
+        asking.get(u).then(fill, () => box.remove());
+        return box;
+      }
       function bubble(c, m, pos) {
         const mine = m.mine;
         if (m.unsent) return h('div', { class: 'm2-mw ' + (mine ? 'me' : 'them') + ' ' + pos, 'data-mid': m.id }, h('div', { class: 'msg-b unsent' }, mine ? T('You unsent a message') : (c.group ? memberName(c, m.from) : '@' + c.other.username) + ' ' + T('unsent a message')));
@@ -205,8 +246,9 @@
         if (m.reply) parts.push(h('button', { class: 'm2-quote', onclick: (e) => { e.stopPropagation(); jumpTo(m.reply.id); } }, h('b', {}, nameOf(c, m.reply.from)), h('span', {}, m.reply.text || T('Photo'))));
         if (m.img) parts.push(h('img', { class: 'm2-img', src: m.img, alt: T('Photo'), loading: 'lazy', onclick: (e) => { e.stopPropagation(); viewPhoto(m.img); } }));
         if (m.voice) parts.push(voicePlayer(m));
-        if (m.game) parts.push(gameCard(m));
-        if (m.text) parts.push(h('span', { class: 'm2-txt', translate: 'no' }, find && find.q ? highlight(m.text, find.q) : linkify(m.text)));
+        if (m.game) parts.push(gameCard(m, c));
+        if (m.text) parts.push(h('span', { class: 'm2-txt', translate: 'no' }, find && find.q ? highlight(m.text, find.q) : c.group ? mentions(linkify(m.text)) : linkify(m.text)));
+        const link = !m.unsent && m.text && !find && (String(m.text).match(URL_RE) || [])[0]; if (link) parts.push(previewCard(link));
         if (m.edited) parts.push(h('small', { class: 'm2-edited' }, T('Edited')));
         const only = (m.img || m.game) && !m.text && !m.reply;
         const b = h('div', { class: 'msg-b ' + (mine ? 'me' : 'them') + (m.sending ? ' sending' : '') + (m.img ? ' has-img' : '') + (m.voice ? ' has-voice' : '') + (m.game ? ' has-game' : '') + (only ? ' only-media' : ''), title: new Date(m.t).toLocaleString(PatOS.locale) }, ...parts);
@@ -358,7 +400,7 @@
         }
         const list = h('div', { class: 'm2-msgs', role: 'log', 'aria-live': 'polite' }); paintWall(list, c);
         if (c) {
-          const ms = C.messages();
+          const ms = C.messages(); olderButton(list);
           if (find && find.q) hits = ms.filter((m) => m.text && m.text.toLowerCase().includes(find.q.toLowerCase())).map((m) => m.id);
           thread(list, c, ms);
           if (find && main._findCount) main._findCount.textContent = hits.length ? (Math.min(find.i, hits.length - 1) + 1) + ' / ' + hits.length : (find.q ? T('No results') : '');
@@ -414,7 +456,7 @@
           main._findCount = count;
         }
         const list = h('div', { class: 'm2-msgs', role: 'log', 'aria-live': 'polite' }); paintWall(list, c);
-        const ms = C.messages();
+        const ms = C.messages(); olderButton(list);
         if (find && find.q) hits = ms.filter((m) => m.text && m.text.toLowerCase().includes(find.q.toLowerCase())).map((m) => m.id);
         if (!ms.length) list.appendChild(h('div', { class: 'm2-hello' }, gav('lg'), h('b', { class: 'm2-name', translate: 'no' }, c.name), h('p', { translate: 'no' }, names.join(', '))));
         thread(list, c, ms);
@@ -525,9 +567,33 @@
       let rec = null; // a voice message being recorded
       let stick = false; // the next drawing scrolls to the newest message
       let nearBottom = true, keepTop = 0; // where you are reading (updated as you scroll)
+      /* (5.0) @ in a group's field: the members to pick from */
+      function mentionPicker(c, input) {
+        let box = null, sel = 0, list = [];
+        const close = () => { if (box) box.remove(); box = null; };
+        const word = () => { const p = input.selectionStart == null ? input.value.length : input.selectionStart; const m = input.value.slice(0, p).match(/(^|\s)@([\w.]*)$/); return m ? { q: m[2].toLowerCase(), from: p - m[2].length - 1, to: p } : null; };
+        const pick = (who) => { const w = word(); if (!w) return close(); const ins = '@' + who.username + ' '; input.value = input.value.slice(0, w.from) + ins + input.value.slice(w.to); const p = w.from + ins.length; input.setSelectionRange(p, p); input.dispatchEvent(new Event('input')); close(); input.focus(); };
+        const paint = () => {
+          const w = word(); const meU = (A.info() || {}).uid;
+          list = w ? c.members.filter((p) => p.uid !== meU && (isSys(p.uid) ? 'patos' : p.username).toLowerCase().startsWith(w.q)).slice(0, 6) : [];
+          if (!list.length) return close();
+          sel = Math.min(sel, list.length - 1);
+          if (!box) { box = h('div', { class: 'm2-ment', role: 'listbox', 'aria-label': T('People') }); const dock = main.querySelector('.msg-dock'); if (dock) dock.prepend(box); }
+          box.replaceChildren(...list.map((p, i) => h('button', { class: i === sel ? 'on' : '', role: 'option', 'aria-selected': String(i === sel), onmousedown: (e) => { e.preventDefault(); pick(p); } }, av(p.username, p.uid, 'xs'), h('b', { translate: 'no' }, who1(p.uid, p.username)))));
+        };
+        input.addEventListener('keydown', (e) => {
+          if (!box) return;
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopImmediatePropagation(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length; paint(); }
+          else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); pick(list[sel]); }
+          else if (e.key === 'Escape') { e.stopImmediatePropagation(); close(); }
+        });
+        input.addEventListener('input', () => { sel = 0; paint(); });
+        input.addEventListener('blur', () => setTimeout(close, 150));
+      }
       function drawInput(c) {
         const open = c && c.status === 'accepted';
         const input = h('textarea', { class: 'msg-in', rows: '1', placeholder: editing ? T('Edit message') : T('Message'), maxlength: '2000', autocomplete: 'off', enterkeyhint: 'send', 'aria-label': T('Message') });
+        if (c && c.group && open) mentionPicker(c, input);
         if (c && !editing && drafts()[c.id]) { input.value = drafts()[c.id]; setTimeout(() => { autosize(input); input.dispatchEvent(new Event('input')); }, 0); }
         input.addEventListener('input', () => { if (c && !editing) saveDraft(c.id, input.value); autosize(input); if (open) C.typing(c.id); sendBtn.classList.toggle('ready', !!input.value.trim()); micBtn.hidden = !!input.value.trim() || !open || !!editing; sendBtn.hidden = !micBtn.hidden ? true : false; });
         // above the field: what you are answering or fixing
@@ -602,6 +668,7 @@
         const i = main.querySelector('.msg-in'); if (i && v && !(editing && i.value)) { i.value = v; autosize(i); i.dispatchEvent(new Event('input')); } if (i && focus) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) {} }
         const fi = main.querySelector('.m2-find input'); if (fi && ff) { fi.focus(); try { fi.setSelectionRange(fpos, fpos); } catch (e) {} }
         const l = main.querySelector('.m2-msgs'); if (l && !atBottom && !(find && find.q)) { l.scrollTop = top0; setTimeout(() => { l.scrollTop = top0; }, 0); } else if (l && atBottom) nearBottom = true;
+        if (l && keepFromBottom && C.messages().length > keepCount) { const fb = keepFromBottom; keepFromBottom = 0; const put = () => { l.scrollTop = Math.max(0, l.scrollHeight - fb); }; put(); setTimeout(put, 0); nearBottom = false; }
       }
       // "typing…" and "Seen" change without new messages: update them in place
       const live = () => {

@@ -697,3 +697,17 @@
 .m2-mrow .m2-voice { flex: 1; }
 .m2-rbar .m2-rmore { color: var(--text2); } .m2-rbar .m2-rmore .sym { width: 15px; height: 15px; }
 .m2-rbar.all { display: grid; grid-template-columns: repeat(8, 32px); max-height: 180px; overflow-y: auto; border-radius: 16px; }
+/* (5.0) link previews, @mentions, earlier messages */
+.m2-prev { display: flex; flex-direction: column; margin: 8px -4px -2px; border-radius: 12px; overflow: hidden; text-decoration: none; color: inherit; background: rgba(0,0,0,.18); max-width: 320px; cursor: pointer; }
+.msg-b.them .m2-prev { background: rgba(127,127,127,.14); } .m2-prev:hover { filter: brightness(1.06); }
+.m2-prev.loading { height: 0; margin: 0; }
+.m2-prev-img { width: 100%; max-height: 170px; object-fit: cover; display: block; background: rgba(127,127,127,.15); }
+.m2-prev-t { display: flex; flex-direction: column; gap: 2px; padding: 8px 11px 9px; min-width: 0; }
+.m2-prev-t small { font-size: 11px; opacity: .7; text-transform: none; } .m2-prev-t b { font-size: 13px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.m2-prev-t span { font-size: 12px; line-height: 1.35; opacity: .75; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.m2-at { font-weight: 650; } .msg-b.them .m2-at.me { color: var(--accent, #0a84ff); }
+.m2-ment { display: flex; flex-direction: column; gap: 1px; margin: 0 12px 6px; padding: 4px; max-width: 280px; border-radius: 12px; background: var(--win-solid); box-shadow: 0 8px 26px rgba(0,0,0,.28), inset 0 0 0 1px var(--border2); }
+.m2-ment button { display: flex; align-items: center; gap: 9px; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+.m2-ment button.on, .m2-ment button:hover { background: var(--hover); } .m2-ment b { font-weight: 600; }
+.m2-older { align-self: center; margin: 6px 0 10px; padding: 5px 14px; border: 0; border-radius: 999px; background: var(--hover); color: var(--text2); font: 600 12px/1.2 inherit; cursor: pointer; } .m2-older:hover { color: var(--text); }
+.m2-side mark { background: none; color: var(--accent); font-weight: 600; } /* (5.0) words found in a chat, in the list */

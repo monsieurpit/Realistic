@@ -22,12 +22,12 @@ window.__fakeChat = function () {
       mk('l4', 'lea', '', now - 64 * M, { img: IMG }), mk('l5', 'lea', 'this was the view last time 😍', now - 64 * M, { reactions: { me: '❤️' } }), mk('l6', 'me', 'ok that looks amazing', now - 12 * M),
       mk('l7', 'me', 'I’ll grab Samuel on the way https://patos.app/maps/verdun', now - 11 * M, { edited: true }), mk('l8', 'lea', 'haha ok see you at 8 then', now - 4 * M, { reply: { id: 'l7', text: 'I’ll grab Samuel on the way', from: 'me' } })],
     g_week: [mk('g1', 'me', 'Who is in for Saturday?', now - 26 * Hr), mk('g2', 'lea', 'me!', now - 25 * Hr), mk('g3', 'sys', 'Have fun everyone 🎉', now - 24 * Hr), mk('g4', 'sam', 'I can bring the speaker', now - 38 * M, { reactions: { lea: '🔥', me: '👍' } })],
-    c_sam: [mk('s1', 'sam', 'bet you can’t beat my score', now - 4 * Hr), mk('s2', 'me', '', now - 3 * Hr, { game: { id: 'orbrunner', label: 'Orb Runner', score: 18420 } })],
+    c_sam: [mk('s1', 'sam', 'bet you can’t beat my score', now - 4 * Hr), mk('s2', 'me', '', now - 3 * Hr, { game: { id: 'orbrunner', label: 'Orb Runner', score: 18420 } }), mk('s3', 'sam', '', now - 2.5 * Hr, { game: { id: 'orbrunner', label: 'Orb Runner', score: 21050 } })],
     c_noa: [mk('n1', 'noa', '', now - 26 * Hr, { voice: 'data:audio/webm;base64,AAAA', dur: 14 })],
     c_sys: [mk('y1', 'sys', 'Welcome to PatOS 5.0 beta!', now - 3 * 864e5)],
     c_req: [mk('r1', 'mia', 'hey! are you the one who made the 3D game?', now - 50 * M)]
   };
-  let cur = null; const emit = (e) => PatOS.emit(e || 'chat', api.status());
+  let cur = null, older = false; const emit = (e) => PatOS.emit(e || 'chat', api.status());
   const store = { pinned: ['c_lea'], muted: ['c_noa'] };
   const api = {
     available: () => true, ready: () => true, me: () => me,
@@ -41,6 +41,8 @@ window.__fakeChat = function () {
     canChange: (m) => !!(m && m.mine), edit: async () => {}, unsend: async () => {},
     async react(cid, mid, e) { const m = (H[cid] || []).find((y) => y.id === mid); if (m) { m.reactions = Object.assign({}, m.reactions, { me: e }); emit('chat:messages'); } },
     pinned: () => store.pinned, muted: () => store.muted, pin() {}, mute() {}, typing() {}, respond() {}, isSystem: () => false, retry() {},
+    hasOlder: () => cur === 'c_lea' && !older, loadOlder() { if (cur !== 'c_lea' || older) return false; older = true; H.c_lea.unshift(mk('l0', 'lea', 'way back: remember the lake?', now - 9 * 864e5)); emit('chat:messages'); return true; },
+    searchAll(q) { q = String(q || '').trim().toLowerCase(); if (q.length < 2) return []; const out = []; Object.keys(H).forEach((cid) => H[cid].forEach((m) => { if (m.text.toLowerCase().includes(q)) out.push({ cid, id: m.id, from: m.from, text: m.text, t: m.t }); })); return out.sort((a, b) => b.t - a.t); },
     notifState: () => 'on', pushOn: () => true, enableNotifications: async () => true, search: async () => [], request: async () => {}, verify: () => false,
     renameGroup: async () => {}, addToGroup: async () => {}, removeFromGroup: async () => {}, leaveGroup: async () => {}, createGroup: async () => 'g_new', sysPerson: async () => ({ uid: 'sys', username: 'patos' })
   };

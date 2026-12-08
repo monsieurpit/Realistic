@@ -51,7 +51,7 @@ const server = http.createServer((req, res) => {
      old data can still be read for a final check. */
   { const moved = (process.env.PATOS_MOVED_TO || '').trim().replace(/\/+$/, ''); if (/^https:\/\/[^\s/]+$/.test(moved) && !p.startsWith('/api/backup/')) { res.writeHead(307, { Location: moved + req.url, 'Cache-Control': 'no-store' }); return res.end(); } }
   if (p.startsWith('/api/yt/')) return yt.handle(req, res, new URL(req.url, 'http://x'));
-  if (p.startsWith('/api/news') || p.startsWith('/api/books/') || p === '/api/suggest' || p === '/api/frameable') return services.handle(req, res, new URL(req.url, 'http://x'));
+  if (p.startsWith('/api/news') || p.startsWith('/api/books/') || p === '/api/suggest' || p === '/api/frameable' || p === '/api/unfurl') return services.handle(req, res, new URL(req.url, 'http://x'));
   if (p.startsWith('/api/sync/')) return syncServer.handle(req, res, new URL(req.url, 'http://x'));
   if (p.startsWith('/api/link/')) return linkServer.handle(req, res, new URL(req.url, 'http://x'));
   if (p.startsWith('/api/apps/')) return appsServer.handle(req, res, new URL(req.url, 'http://x'));

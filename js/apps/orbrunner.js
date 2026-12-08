@@ -140,7 +140,9 @@
 
   PatOS.registerApp({
     needs3D: true, id: 'orbrunner', name: 'Orb Runner', icon: 'orbrunner', width: 960, height: 620, dark: true, category: '3D & Games', keywords: 'game 3d play racing runner balls shop worlds jeu boules',
-    launch(win) {
+    launch(win, args) {
+      // (5.0) a friend's challenge from Messages: the score to beat, who sent it, and the chat the result goes back to
+      const chal = args && +args.beat > 0 ? { beat: Math.round(+args.beat), from: String(args.from || '').slice(0, 40), chat: args.chat ? String(args.chat) : null } : null;
       const canvas = h('canvas', { class: 'g3d' });
       const hud = h('div', { class: 'or-hud' }); const banner = h('div', { class: 'or-banner' });
       const overlay = h('div', { class: 'or-over' });
@@ -376,11 +378,15 @@
       /* ---------- screens: menu, game over, Ball Shop ---------- */
       const gemSym = () => h('span', { class: 'or-gem', html: PatOS.sym('gem') });
       const chip = (...k) => h('span', { class: 'or-chip' }, ...k);
+      function sendResult(btn) {
+        try { PatOS.chat.send(chal.chat, S.score > chal.beat ? T('I beat your score!') : T('So close…'), null, { game: { id: 'orbrunner', label: 'Orb Runner', score: S.score } }); btn.disabled = true; btn.textContent = T('Sent'); }
+        catch (e) { btn.textContent = T('Couldn’t send'); }
+      }
       function showOverlay(kind) {
         overlay.classList.remove('hidden', 'shop', 'admin'); overlay.classList.toggle('menu', kind === 'menu'); overlay.innerHTML = '';
         if (kind === 'menu') {
           const actions = [h('button', { class: 'or-btn', translate: 'no', onclick: start }, G('Play', 'Jouer')), h('button', { class: 'or-btn ghost', onclick: shop }, T('Balls'))];
-          overlay.append(h('h1', {}, 'ORB RUNNER'),
+          overlay.append(h('h1', {}, 'ORB RUNNER'), chal ? h('div', { class: 'or-chalcard' }, h('small', {}, T('Challenge') + (chal.from ? ' · ' + chal.from : '')), h('b', {}, chal.beat.toLocaleString(PatOS.locale)), h('span', {}, T('Beat this score'))) : null,
             h('div', { class: 'or-chips' }, chip(T('Best') + ' ', h('b', {}, String(S.best))), chip(gemSym(), h('b', {}, String(wallet()))), chip(T('World') + ' ', h('b', {}, String(+store.get('orbWorldMax', 1) || 1)))),
             h('div', { class: 'or-btns' }, ...actions),
             h('small', { class: 'or-keys' }, T('← → to switch lanes · Space to jump')));
@@ -390,7 +396,8 @@
           const w = worldOf(S.world);
           overlay.append(h('h1', { class: 'sm' }, S.newBest ? T('New Best') : T('Game Over')),
             h('div', { class: 'or-stats' }, h('div', {}, h('b', {}, String(S.score)), h('small', { translate: 'no' }, G('Score', 'Score'))), h('div', {}, h('b', {}, '+' + S.gems), h('small', {}, T('Gems'))), h('div', {}, h('b', {}, String(S.world + 1)), h('small', {}, T(w.name)))),
-            h('div', { class: 'or-btns' }, h('button', { class: 'or-btn', onclick: start }, T('Play Again')), h('button', { class: 'or-btn ghost', onclick: shop }, T('Balls'))),
+            chal ? h('p', { class: 'or-chalres' + (S.score > chal.beat ? ' won' : '') }, S.score > chal.beat ? T('You beat') + ' ' + (chal.from || T('the challenge')) + ' ' + T('by') + ' ' + (S.score - chal.beat).toLocaleString(PatOS.locale) : (chal.beat - S.score + 1).toLocaleString(PatOS.locale) + ' ' + T('short of') + ' ' + (chal.from || T('the challenge'))) : null,
+            h('div', { class: 'or-btns' }, h('button', { class: 'or-btn', onclick: start }, T('Play Again')), chal && chal.chat && PatOS.chat && PatOS.chat.send ? h('button', { class: 'or-btn ghost', onclick: (e) => sendResult(e.currentTarget) }, T('Send Result')) : h('button', { class: 'or-btn ghost', onclick: shop }, T('Balls'))),
             h('small', { class: 'or-keys' }, S.newBest ? '' : T('Best') + ' ' + S.best));
         }
         setTimeout(() => { const b = overlay.querySelector(kind === 'admin' ? '.or-admin-input' : '.or-btn'); if (b) b.focus(); }, 30);
@@ -502,12 +509,13 @@
       win.on('blur', pause);
 
       /* ---------- the HUD (written only when something changes) ---------- */
-      const hScore = h('b', { class: 'or-score' }), hWorld = h('span', { class: 'or-wname' }), hBar = h('i'), hGems = h('b'), hPow = h('div', { class: 'or-pows' }), hStreak = h('div', { class: 'or-streak', 'aria-live': 'polite' });
-      hud.append(h('div', { class: 'or-left' }, hScore, h('div', { class: 'or-prog' }, hWorld, h('span', { class: 'or-bar' }, hBar)), hPow, hStreak), h('div', { class: 'or-right' }, h('span', { class: 'or-chip' }, gemSym(), hGems)));
+      const hScore = h('b', { class: 'or-score' }), hWorld = h('span', { class: 'or-wname' }), hBar = h('i'), hGems = h('b'), hPow = h('div', { class: 'or-pows' }), hStreak = h('div', { class: 'or-streak', 'aria-live': 'polite' }), hChal = h('div', { class: 'or-chal' });
+      hud.append(h('div', { class: 'or-left' }, hScore, chal ? hChal : null, h('div', { class: 'or-prog' }, hWorld, h('span', { class: 'or-bar' }, hBar)), hPow, hStreak), h('div', { class: 'or-right' }, h('span', { class: 'or-chip' }, gemSym(), hGems)));
       let last = {};
       function drawHud() {
         const on = S.state === 'play' || S.state === 'pause'; hud.classList.toggle('hidden', !on); if (!on) { last = {}; return; }
-        if (last.score !== S.score) { hScore.textContent = String(S.score); last.score = S.score; }
+        if (last.score !== S.score) { hScore.textContent = String(S.score); last.score = S.score;
+          if (chal) { const left = chal.beat - S.score; hChal.textContent = left > 0 ? T('To beat') + ' ' + chal.beat.toLocaleString(PatOS.locale) + (chal.from ? ' · ' + chal.from : '') : T('Beaten!') + ' +' + (-left).toLocaleString(PatOS.locale); hChal.classList.toggle('won', left <= 0); } }
         if (last.gems !== S.gems) { hGems.textContent = String(S.gems); last.gems = S.gems; }
         if (last.world !== S.world) { hWorld.textContent = T('World') + ' ' + (S.world + 1); last.world = S.world; }
         const prog = Math.round(((S.score % WORLD_EVERY) / WORLD_EVERY) * 100); if (last.prog !== prog) { hBar.style.width = prog + '%'; last.prog = prog; }
