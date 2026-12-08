@@ -247,7 +247,7 @@
     magnify: true,
     magnifyScale: 1.7,
     dockAutohide: false,
-    dockPinned: ['finder', 'launchpad', 'browser', 'messages', 'notes', 'music', 'photos', 'calendar', 'appstore', 'code', 'terminal', 'orbrunner', 'settings'],
+    dockPinned: ['finder', 'launchpad', 'browser', 'messages', 'notes', 'music', 'photos', 'calendar', 'appstore', 'pitstudio', 'terminal', 'orbrunner', 'settings'],
     uiSounds: true,
     volume: 0.7,
     brightness: 1,
@@ -288,6 +288,12 @@
   // 3.0: Silk was everyone's starting wallpaper; Fold replaces it once (Silk is still in Settings › Wallpaper, and choosing
   // it again sticks, because this runs only once)
   if (!PatOS.settings.wpFold) { if (PatOS.settings.wallpaper === 'silk') PatOS.settings.wallpaper = 'fold'; PatOS.settings.wpFold = true; if (saved && Object.keys(saved).length) PatOS.store.set('settings', PatOS.settings); }
+  // 5.0: Code Studio is part of PatCode and Gallery part of Photos; the Dock keeps one of each
+  if (Array.isArray(PatOS.settings.dockPinned) && PatOS.settings.dockPinned.some((id) => id === 'code' || id === 'gallery')) {
+    const map = { code: 'pitstudio', gallery: 'photos' }; const out = [];
+    PatOS.settings.dockPinned.forEach((id) => { const v = map[id] || id; if (!out.includes(v)) out.push(v); });
+    PatOS.settings.dockPinned = out; PatOS.store.set('settings', PatOS.settings);
+  }
   // ('color' was the name of the Light icon style in a beta)
   if (PatOS.settings.iconStyle === 'color') PatOS.settings.iconStyle = 'light';
   PatOS.setSetting = function (key, value) {
@@ -912,7 +918,7 @@
     const byExt = { pdoc: 'docs', psheet: 'sheets', csv: 'sheets', pslides: 'slides', pform: 'forms', pdf: 'preview' };
     if (byExt[ext]) return PatOS.launch(byExt[ext], { path });
     // (4.0) a gallery, a desktop configuration, a widget, a profile
-    if (ext === 'patgallery' && PatOS.apps.gallery) return PatOS.launch('gallery', { importPath: path });
+    if (ext === 'patgallery' && PatOS.apps.photos) return PatOS.launch('photos', { gallery: { importPath: path } });
     if (ext === 'patdesk' && PatOS.apps.deskstudio && PatOS.desk) { try { const r = PatOS.desk.importText(PatOS.fs.read(path)); return PatOS.launch('deskstudio', { config: r.config }); } catch (e) { return PatOS.alertBox(PatOS.t('That didn’t work'), e.message, { icon: 'deskstudio' }); } }
     if (ext === 'patwidget' && PatOS.widgets) { try { return PatOS.widgets.install(JSON.parse(PatOS.fs.read(path))).catch((e) => PatOS.alertBox(PatOS.t('That didn’t work'), e.message, { icon: 'settings' })); } catch (e) { return PatOS.alertBox(PatOS.t('That didn’t work'), PatOS.t('This isn’t a PatOS widget.'), { icon: 'settings' }); } }
     if (ext === 'patprofile' && PatOS.profiles) { try { PatOS.profiles.importProfile(PatOS.fs.read(path)); return PatOS.launch('settings', { pane: 'profiles' }); } catch (e) { return PatOS.alertBox(PatOS.t('That didn’t work'), e.message, { icon: 'settings' }); } }
@@ -922,7 +928,7 @@
     if (ext === 'patapp' && PatOS.patapps) return PatOS.patapps.installFromFile(path).catch((e) => PatOS.alertBox(PatOS.t('That didn’t work'), String(e.message || e), { icon: 'appstore' }));
     if (ext === 'patappproject' && PatOS.apps.pitstudio) return PatOS.launch('pitstudio', { importPath: path });
     if (ext === 'ics' && PatOS.apps.calendar) return PatOS.launch('calendar', { ics: path });
-    if (ext === 'py' && PatOS.apps.code) return PatOS.launch('code', { path });
+    if (ext === 'py' && PatOS.apps.pitstudio) return PatOS.launch('pitstudio', { playground: { path } });
     if (kind === 'image') return PatOS.launch('photos', { path });
     if (kind === 'audio') return PatOS.launch('music', { path });
     if (kind === 'link') return PatOS.launch('browser', { url: n.content.trim() });

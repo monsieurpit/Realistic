@@ -344,8 +344,8 @@
         return box;
       }
       async function packGallery(id) {
-        PatOS.launch('gallery', { id }); for (let i = 0; i < 40 && !(PatOS.wm.windowsOf('gallery')[0] || {})._gallery; i++) await new Promise((r) => setTimeout(r, 100));
-        const g = (PatOS.wm.windowsOf('gallery')[0] || {})._gallery; if (!g) return null; g.open(id); return guard(() => g.packed());
+        PatOS.launch('photos', { gallery: { id } }); for (let i = 0; i < 40 && !((PatOS.wm.windowsOf('photos')[0] || {})._gallery || {}).gid; i++) await new Promise((r) => setTimeout(r, 100));
+        const g = (PatOS.wm.windowsOf('photos')[0] || {})._gallery; if (!g) return null; g.open(id); return guard(() => g.packed());
       }
 
       /* ---------- a post ---------- */

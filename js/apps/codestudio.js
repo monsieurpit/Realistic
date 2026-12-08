@@ -1,4 +1,6 @@
-/* Code Studio — HTML/CSS/JS playground with live preview */
+/* The Playground (Code Studio until 5.0, now part of PatCode): HTML, CSS, JavaScript and real Python, with a live preview.
+   PatCode shows it from its first screen; PatOS.playground.mount(win, host, bar, args) builds it in host, with its buttons in bar.
+   Opening Code Studio (the old app, a .py file) opens PatCode on the Playground. Saved: codeProject ({ html, css, js, py }). */
 (function () {
   'use strict';
   const { h } = PatOS;
@@ -12,25 +14,21 @@
     'Python: Math & Data': { html: '', css: '', js: '', py: "import statistics\n\nscores = [88, 92, 79, 95, 84]\nprint('Average:', statistics.mean(scores))\nprint('Median:', statistics.median(scores))\nprint('Best:', max(scores))\n", start: 'py' },
     'Blank': { html: '', css: '', js: '' }
   };
-  PatOS.registerApp({
-    id: 'code', name: 'Code Studio', icon: 'code', width: 1080, height: 660, dark: true, category: 'Utilities', keywords: 'programming html css javascript coding editor ide',
-    about: 'Write HTML, CSS, JavaScript and real Python. Python runs right in PatOS.',
-    launch(win, args) {
-      win.el.classList.add('has-toolbar');
+  function mount(win, host, bar, args) {
+      args = args || {};
       let proj = PatOS.store.get('codeProject', null) || Object.assign({}, TEMPLATES['Hello World']);
       if (proj.py == null) proj.py = "print('Hello from Python!')\nname = input('What is your name? ')\nprint('Nice to meet you,', name)\n";
       let tab = 'html', pyPath = null;
-      if (args.path && /\.py$/i.test(args.path)) { proj.py = PatOS.fs.read(args.path) || ''; tab = 'py'; pyPath = args.path; }
-      const seg = h('div', { class: 'seg' });
-      ['html', 'css', 'js', 'py'].forEach((k) => seg.appendChild(h('button', { class: 'tab', 'data-k': k, onclick: () => { tab = k; sync(); } }, k === 'py' ? 'Python' : k.toUpperCase())));
-      const tpl = h('select', { class: 'field' }, h('option', { value: '' }, 'Templates…'), ...Object.keys(TEMPLATES).map((k) => h('option', { value: k }, k)));
+      const seg = h('div', { class: 'ui-seg cs-seg', role: 'tablist', 'aria-label': PatOS.t('Language') });
+      ['html', 'css', 'js', 'py'].forEach((k) => seg.appendChild(h('button', { 'data-k': k, role: 'tab', onclick: () => { tab = k; sync(); } }, k === 'py' ? 'Python' : k.toUpperCase())));
+      const tpl = h('select', { class: 'field cs-tpl', 'aria-label': PatOS.t('Templates') }, h('option', { value: '' }, PatOS.t('Templates…')), ...Object.keys(TEMPLATES).map((k) => h('option', { value: k }, PatOS.t(k))));
       tpl.onchange = () => { if (!tpl.value) return; const t = TEMPLATES[tpl.value]; proj = Object.assign({ py: proj.py }, t); tab = t.start || (tab === 'py' ? 'html' : tab); tpl.value = ''; pyPath = null; sync(); if (tab !== 'py') run(); save(); };
-      const bRun = h('button', { class: 'btn primary' }, '▶ Run');
-      const bSave = h('button', { class: 'tbtn', title: 'Save as .html in Documents' }, '💾');
-      const bOpen = h('button', { class: 'tbtn', title: 'Open the page in Patoogle' }, '↗');
-      const auto = h('label', { class: 'cs-auto' }, h('input', { type: 'checkbox', checked: true }), ' Live');
-      win.toolbar.append(seg, tpl, h('div', { style: { flex: 1 } }), auto, bOpen, bSave, bRun);
-      win.toolbar.style.justifyContent = 'flex-start'; win.toolbar.style.paddingLeft = '76px';
+      const RUN = () => PatOS.t('Run'), STOP = () => PatOS.t('Stop');
+      const bRun = h('button', { class: 'btn primary cs-run' }, RUN());
+      const bSave = h('button', { class: 'tbtn', title: PatOS.t('Save in Documents'), 'aria-label': PatOS.t('Save in Documents'), html: PatOS.sym('download') });
+      const bOpen = h('button', { class: 'tbtn', title: PatOS.t('Open the page in Patoogle'), 'aria-label': PatOS.t('Open the page in Patoogle'), html: PatOS.sym('link') });
+      const auto = h('label', { class: 'cs-auto' }, h('input', { type: 'checkbox', checked: true }), ' ' + PatOS.t('Live'));
+      bar.append(seg, tpl, h('div', { style: { flex: 1 } }), auto, bOpen, bSave, bRun);
       const gutter = h('div', { class: 'cs-gutter' });
       const ta = h('textarea', { class: 'cs-code', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off' });
       const editor = h('div', { class: 'cs-editor' }, gutter, ta);
@@ -38,10 +36,10 @@
       const consoleEl = h('div', { class: 'cs-console' });
       const pyBox = h('div', { class: 'cs-pybox' });
       const right = h('div', { class: 'cs-right' }, frame, consoleEl, pyBox);
-      win.body.appendChild(h('div', { class: 'cs-wrap' }, editor, right));
+      const wrap = h('div', { class: 'cs-wrap' }, editor, right); host.appendChild(wrap);
       const save = PatOS.debounce(() => PatOS.store.set('codeProject', proj), 400);
       function lines() { const n = ta.value.split('\n').length; gutter.textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n'); }
-      function sync() { [...seg.children].forEach((b) => b.classList.toggle('on', b.dataset.k === tab)); ta.value = proj[tab] || ''; lines(); win.el.classList.toggle('cs-pymode', tab === 'py'); bRun.textContent = PatOS.python && PatOS.python.busy ? '■ ' + 'Stop' : '▶ Run'; auto.style.display = tab === 'py' ? 'none' : ''; bOpen.style.display = tab === 'py' ? 'none' : ''; }
+      function sync() { [...seg.children].forEach((b) => { b.classList.toggle('on', b.dataset.k === tab); b.setAttribute('aria-selected', String(b.dataset.k === tab)); }); ta.value = proj[tab] || ''; lines(); wrap.classList.toggle('cs-pymode', tab === 'py'); bRun.textContent = PatOS.python && PatOS.python.busy ? STOP() : RUN(); auto.style.display = tab === 'py' ? 'none' : ''; bOpen.style.display = tab === 'py' ? 'none' : ''; }
       function doc() {
         const hook = `<script>(function(){const send=(t,a)=>parent.postMessage({patosConsole:1,t,m:[].map.call(a,x=>{try{return typeof x==='object'?JSON.stringify(x):String(x)}catch(e){return String(x)}}).join(' ')},'*');['log','warn','error','info'].forEach(k=>{const o=console[k];console[k]=function(){send(k,arguments);o.apply(console,arguments)}});addEventListener('error',e=>send('error',[e.message+' (line '+e.lineno+')']));})();<\/script>`;
         return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">${hook}<style>${proj.css}</style></head><body>${proj.html}<script>${proj.js.replace(/<\/script/gi, '<\\/script')}<\/script></body></html>`;
@@ -64,8 +62,8 @@
       function pyLine(text, cls) { const d = h('div', { class: 'cs-log ' + (cls || '') }); d.textContent = text; pyBox.insertBefore(d, pyBox.querySelector('.cs-pyin')); pyBox.scrollTop = pyBox.scrollHeight; return d; }
       async function runPython() {
         if (!PatOS.python) return;
-        if (PatOS.python.busy) { PatOS.python.stop(); bRun.textContent = '▶ Run'; pyLine('— ' + PatOS.t('Stopped') + ' —', 'warn'); const ip = pyBox.querySelector('.cs-pyin'); if (ip) ip.remove(); return; }
-        pyBox.innerHTML = ''; bRun.textContent = '■ ' + PatOS.t('Stop');
+        if (PatOS.python.busy) { PatOS.python.stop(); bRun.textContent = RUN(); pyLine('— ' + PatOS.t('Stopped') + ' —', 'warn'); const ip = pyBox.querySelector('.cs-pyin'); if (ip) ip.remove(); return; }
+        pyBox.innerHTML = ''; bRun.textContent = STOP();
         const status = h('div', { class: 'cs-pystatus' }); pyBox.appendChild(status);
         let buf = ''; const flush = (t, cls) => { buf += t; let i; while ((i = buf.indexOf('\n')) >= 0) { pyLine(buf.slice(0, i), cls); buf = buf.slice(i + 1); } };
         try {
@@ -82,21 +80,28 @@
           if (buf) { pyLine(buf, ''); buf = ''; }
           if (r.written.length) pyLine('— ' + PatOS.t('Saved to your files') + ': ' + r.written.map((p) => PatOS.fs.basename(p)).join(', ') + ' —', 'ok'); else pyLine('— ' + PatOS.t(r.ok ? 'Done' : 'Stopped because of an error') + ' —', r.ok ? 'ok' : 'warn');
         } catch (e) { if (e.message !== 'Stopped.') pyLine(e.message, 'error'); }
-        status.remove(); bRun.textContent = '▶ Run'; const ip = pyBox.querySelector('.cs-pyin'); if (ip) ip.remove();
+        status.remove(); bRun.textContent = RUN(); const ip = pyBox.querySelector('.cs-pyin'); if (ip) ip.remove();
       }
       const runAny = () => (tab === 'py' ? runPython() : run());
       bRun.onclick = runAny;
       async function savePy() {
-        if (pyPath) { PatOS.fs.write(pyPath, proj.py); PatOS.notify({ title: PatOS.t('Saved'), body: PatOS.fs.basename(pyPath), icon: 'code' }); return; }
-        const nm = await PatOS.ask(PatOS.t('Save Python file as'), 'my-script.py', { icon: 'code', ok: PatOS.t('Save'), text: PatOS.t('Saved in Documents.') }); if (!nm) return;
-        const name = PatOS.fs.uniqueName('/Documents', /\.py$/i.test(nm) ? nm : nm + '.py'); PatOS.fs.write('/Documents/' + name, proj.py); pyPath = '/Documents/' + name; PatOS.notify({ title: PatOS.t('Saved'), body: name, icon: 'code' });
+        if (pyPath) { PatOS.fs.write(pyPath, proj.py); PatOS.notify({ title: PatOS.t('Saved'), body: PatOS.fs.basename(pyPath), icon: 'pitstudio' }); return; }
+        const nm = await PatOS.ask(PatOS.t('Save Python file as'), 'my-script.py', { icon: 'pitstudio', ok: PatOS.t('Save'), text: PatOS.t('Saved in Documents.') }); if (!nm) return;
+        const name = PatOS.fs.uniqueName('/Documents', /\.py$/i.test(nm) ? nm : nm + '.py'); PatOS.fs.write('/Documents/' + name, proj.py); pyPath = '/Documents/' + name; PatOS.notify({ title: PatOS.t('Saved'), body: name, icon: 'pitstudio' });
       }
-      bSave.onclick = async () => { if (tab === 'py') return savePy(); const nm = await PatOS.ask('Save project as', 'my-page.html', { icon: 'code', ok: 'Save', text: 'Saved in Documents. Double-click it to open it in Patoogle.' }); if (!nm) return; PatOS.fs.write('/Documents/' + (nm.endsWith('.html') ? nm : nm + '.html'), doc()); PatOS.notify({ title: 'Project saved', body: nm, icon: 'code' }); };
-      bOpen.onclick = () => PatOS.launch('browser', { html: doc(), title: 'Code Studio preview' });
-      win.on('closed', () => { window.removeEventListener('message', onMsg); if (PatOS.python && PatOS.python.busy) PatOS.python.stop(); });
-      win._openPath = (p) => { if (/\.py$/i.test(p)) { proj.py = PatOS.fs.read(p) || ''; pyPath = p; PatOS.remember && PatOS.remember(win, { path: p }); tab = 'py'; sync(); } };
+      bSave.onclick = async () => { if (tab === 'py') return savePy(); const nm = await PatOS.ask(PatOS.t('Save project as'), 'my-page.html', { icon: 'pitstudio', ok: PatOS.t('Save'), text: PatOS.t('Saved in Documents. Double-click it to open it in Patoogle.') }); if (!nm) return; PatOS.fs.write('/Documents/' + (nm.endsWith('.html') ? nm : nm + '.html'), doc()); PatOS.notify({ title: PatOS.t('Project saved'), body: nm, icon: 'pitstudio' }); };
+      bOpen.onclick = () => PatOS.launch('browser', { html: doc(), title: PatOS.t('Playground') });
+      const stop = () => { window.removeEventListener('message', onMsg); if (PatOS.python && PatOS.python.busy) PatOS.python.stop(); frame.srcdoc = ''; };
+      win.on('closed', stop);
+      const openPath = (p) => { if (/\.py$/i.test(p)) { proj.py = PatOS.fs.read(p) || ''; pyPath = p; tab = 'py'; sync(); } };
+      if (args.path) openPath(args.path);
       sync(); if (tab !== 'py') run(); else setTimeout(() => PatOS.python && PatOS.python.preload(), 300);
-    },
-    onArgs(win, a) { if (a && a.path && win._openPath) win._openPath(a.path); }
+      return { openPath, stop, get tab() { return tab; }, set tab(k) { tab = k; sync(); }, run: runAny };
+  }
+  PatOS.playground = { mount, TEMPLATES };
+  // the old app: Code Studio opens PatCode on its Playground
+  PatOS.registerApp({
+    id: 'code', name: 'Code Studio', icon: 'code', hidden: true, mergedInto: 'pitstudio', width: 1080, height: 680, category: 'Developer', keywords: 'code studio programming html css javascript python coding editor ide playground',
+    launch(win, args) { win.el.style.display = 'none'; setTimeout(() => { win.close(); PatOS.launch('pitstudio', { playground: args || {} }); }, 0); }
   });
 })();

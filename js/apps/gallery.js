@@ -1,4 +1,4 @@
-/* PatOS Gallery (4.0): a visual way to keep and show things. It complements Piles (folders) with collections you arrange.
+/* PatOS Gallery (4.0; part of Photos since 5.0, under Galleries): a visual way to keep and show things. It complements Piles (folders) with collections you arrange.
    - A gallery holds files (pictures, videos, documents), notes and links. It can also follow a PatOS Data collection (it
      changes with it) or a folder.
    - Layouts: Grid · Masonry · Photo wall · Free (place and size things yourself) · List. Same gallery, five ways to see it.
@@ -40,11 +40,8 @@
   };
   PatOS.gallery = G;
 
-  PatOS.registerApp({
-    id: 'gallery', name: 'Gallery', icon: 'gallery', width: 1180, height: 760, minWidth: 680, minHeight: 440, category: 'Photo & Video', keywords: 'gallery collections moodboard photo wall present slideshow visual galerie diaporama',
-    about: 'Collections you arrange, present and share.',
-    launch(win, args) {
-      win.el.classList.add('has-toolbar', 'gl-win');
+  // (5.0) Gallery lives in Photos: Photos mounts it in its own window (win is a small stand-in: el, body, toolbar, on, setTitle)
+  function mount(win, args) {
       let gid = null, sel = null, urls = new Map(), shown = 120;
       const side = h('div', { class: 'gl-side' }), main = h('div', { class: 'gl-main', tabindex: '0' }), rel = h('div', { class: 'gl-rel hidden' });
       win.body.append(h('div', { class: 'gl-wrap' }, side, main, rel));
@@ -101,7 +98,7 @@
         drawSide(); main.innerHTML = ''; io.disconnect(); freeUrls(); layoutSeg.innerHTML = '';
         const g = cur();
         if (!g) { main.appendChild(PatOS.ui.empty({ icon: 'image', title: load().length ? 'Choose a gallery' : 'No galleries yet', text: 'A gallery is a collection you arrange and present: pictures, videos, documents, notes and links.', action: ['New Gallery', () => newGallery()] })); return; }
-        win.setTitle(g.name + ' · ' + T('Gallery'));
+        win.setTitle(g.name);
         layoutSeg.appendChild(PatOS.ui.segmented([['grid', 'Grid'], ['masonry', 'Masonry'], ['wall', 'Photo wall'], ['free', 'Free'], ['list', 'List']], g.layout, (v) => { mutate((gg) => { gg.layout = v; }); draw(); }));
         const items = itemsOf(g);
         main.appendChild(h('div', { class: 'gl-head' }, h('h2', { ondblclick: () => renameG() }, g.name), h('small', {}, items.length + ' ' + T('things') + (g.source && g.source.collection ? ' · ' + T('follows a Data collection') : g.source && g.source.folder ? ' · ' + T('follows') + ' ' + g.source.folder : ''))));
@@ -212,11 +209,21 @@
       }
       win.on('closed', () => { io.disconnect(); freeUrls(); });
       PatOS.on('gallery', () => { if (!win.closed) drawSide(); });
-      win._gallery = { open: (id) => { gid = id; draw(); }, present, importText: (t) => { gid = fromText(t); draw(); return gid; }, packed, get gid() { return gid; } };
-      const first = load()[0]; gid = (args && args.collection && PatOS.data) ? (load().find((g) => g.source && g.source.collection === args.collection) || { id: G.create((PatOS.data.collection(args.collection) || {}).name || T('Collection'), { source: { collection: args.collection } }) }).id : args && args.id && load().some((g) => g.id === args.id) ? args.id : first ? first.id : null;
-      if (args && args.importPath) { try { gid = fromText(PatOS.fs.read(args.importPath)); } catch (e) { PatOS.alertBox(T('That didn’t work'), e.message, { icon: 'gallery' }); } }
-      draw();
-    },
-    onArgs(win, args) { if (!win._gallery) return; if (args.id) win._gallery.open(args.id); if (args.importPath) { try { win._gallery.importText(PatOS.fs.read(args.importPath)); } catch (e) {} } }
+      win._gallery = { open: (id) => { gid = id; sel = null; shown = 120; rel.classList.add('hidden'); draw(); }, present, importText: (t) => { gid = fromText(t); draw(); return gid; }, packed, get gid() { return gid; } };
+      function handle(a) {
+        a = a || {}; const first = load()[0];
+        gid = (a.collection && PatOS.data) ? (load().find((g) => g.source && g.source.collection === a.collection) || { id: G.create((PatOS.data.collection(a.collection) || {}).name || T('Collection'), { source: { collection: a.collection } }) }).id : a.id && load().some((g) => g.id === a.id) ? a.id : gid && load().some((g) => g.id === gid) ? gid : first ? first.id : null;
+        if (a.importPath) { try { gid = fromText(PatOS.fs.read(a.importPath)); } catch (e) { PatOS.alertBox(T('That didn’t work'), e.message, { icon: 'photos' }); } }
+        draw(); return gid;
+      }
+      win._gallery.handle = handle; win._gallery.newGallery = newGallery; win._gallery.rename = renameG;
+      handle(args);
+      return win._gallery;
+  }
+  G.mount = mount;
+  // the old app: opening Gallery (from a tip, a file, Data, Commons or Pat) opens it in Photos
+  PatOS.registerApp({
+    id: 'gallery', name: 'Gallery', icon: 'gallery', hidden: true, mergedInto: 'photos', width: 1000, height: 660, category: 'Photo & Video', keywords: 'gallery collections moodboard photo wall present slideshow visual galerie diaporama',
+    launch(win, args) { win.el.style.display = 'none'; setTimeout(() => { win.close(); PatOS.launch('photos', { gallery: args || {} }); }, 0); }
   });
 })();

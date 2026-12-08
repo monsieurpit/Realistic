@@ -1031,7 +1031,7 @@
     // apps
     PatOS.appOrder.forEach((id) => {
       // hidden phone/web apps stay out of results, except Google's, which open with one click
-      const a = PatOS.apps[id]; if (!a || (a.hidden && (id === 'extweb' || (a.external && a.external.cat !== 'Google')))) return;
+      const a = PatOS.apps[id]; if (!a || a.mergedInto || (a.hidden && (id === 'extweb' || (a.external && a.external.cat !== 'Google')))) return; // (an app merged into another is found through that one's keywords)
       const nm = T(a.name);
       const sc = Math.max(score(nm, q), score(a.name, q), score(a.keywords || '', q, true) * 0.75);
       add('Applications', 'app:' + id, sc, { appId: id, label: nm, icon: a.icon || id, run: () => PatOS.launch(id) });

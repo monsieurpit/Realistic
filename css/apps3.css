@@ -1091,8 +1091,8 @@ html[data-theme="dark"] .ytx { --yb: #0f0f0f; --yb2: #272727; --yb3: #3f3f3f; --
 .dt-explore { display: flex; flex-direction: column; gap: 12px; }
 
 /* PatOS Gallery 4.0 (js/apps/gallery.js) */
-.gl-win .win-body { display: flex; flex-direction: column; background: var(--win-solid); }
-.gl-wrap { flex: 1; display: flex; min-height: 0; }
+.gl-wrap { flex: 1; display: flex; min-height: 0; min-width: 0; }
+.ph-bar { display: contents; } .ph-gl { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; background: var(--win-solid); } .ph-gl .gl-side { display: none; }
 .gl-side { width: 200px; flex: 0 0 200px; border-right: 1px solid var(--border); padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; } .gl-new { margin-top: 10px; }
 .gl-main { flex: 1; min-width: 0; overflow-y: auto; padding: 18px 22px; outline: none; } .gl-main.drop { box-shadow: inset 0 0 0 3px var(--accent); }
 .gl-rel { width: 260px; flex: 0 0 260px; border-left: 1px solid var(--border); padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; } .gl-rel.hidden { display: none; }

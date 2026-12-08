@@ -100,7 +100,7 @@
   const appNames = (k) => [fold(PatOS.apps[k].name), fold(T(PatOS.apps[k].name))];
   // what people call apps ("files", "pics", "prefs"): checked before the names themselves
   const ALIASES = { browser: ['browser', 'web', 'internet', 'web browser', 'chrome', 'google', 'safari', 'navigateur'], finder: ['files', 'file manager', 'explorer', 'my files', 'file explorer', 'fichiers'], settings: ['preferences', 'prefs', 'control panel', 'system settings', 'parametres', 'reglages', 'reglage'],
-    terminal: ['console', 'command line', 'shell', 'cmd', 'command prompt'], calculator: ['calc', 'calculatrice'], photos: ['pics', 'pictures', 'gallery', 'camera roll', 'galerie'], music: ['songs', 'my music', 'musique'], messages: ['texts', 'chat', 'sms', 'imessage', 'texto', 'textos'],
+    terminal: ['console', 'command line', 'shell', 'cmd', 'command prompt'], calculator: ['calc', 'calculatrice'], pitstudio: ['code studio', 'playground', 'pitcode'], photos: ['pics', 'pictures', 'gallery', 'camera roll', 'galerie'], music: ['songs', 'my music', 'musique'], messages: ['texts', 'chat', 'sms', 'imessage', 'texto', 'textos'],
     notes: ['notepad', 'note pad', 'bloc-notes'], calendar: ['agenda', 'calendrier', 'schedule app'], appstore: ['store', 'app store', 'apps store'], weather: ['meteo', 'forecast'], maps: ['map', 'carte', 'cartes', 'plans', 'gps'], clock: ['alarms', 'alarm clock', 'stopwatch', 'horloge'] };
   function alias(q) { for (const [id, words] of Object.entries(ALIASES)) if (PatOS.apps[id] && words.includes(q)) return id; return null; }
   function findApp(q) {

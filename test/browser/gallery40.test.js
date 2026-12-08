@@ -1,4 +1,4 @@
-/* PatOS Gallery (4.0, js/apps/gallery.js). */
+/* PatOS Gallery (4.0, js/apps/gallery.js), part of Photos since 5.0: opening Gallery opens Photos on its Galleries. */
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -7,7 +7,7 @@ const { startServer, browser, boot, skipNoBrowser } = require('../helpers');
 let srv, b;
 test.before(async () => { if (skipNoBrowser) return; srv = await startServer(); b = await browser(); });
 test.after(async () => { if (b) await b.close(); if (srv) srv.stop(); });
-const G = 'PatOS.wm.windowsOf("gallery")[0]._gallery';
+const G = 'PatOS.wm.windowsOf("photos")[0]._gallery';
 
 // real little pictures (PNG made on a canvas), saved in /Pictures
 const pictures = (n) => { const c = document.createElement('canvas'); c.width = 64; c.height = 48; const x = c.getContext('2d'); const out = [];
@@ -19,7 +19,8 @@ test('Gallery: big galleries stay light, five layouts, present, remove keeps the
   const ev = (f, a) => page.evaluate(f, a);
   const paths = await ev(pictures, 300);
   await ev(() => { PatOS.store.set('notes', [{ id: 'n1', title: 'Field trip', body: 'We saw birds.' }]); PatOS.launch('gallery'); });
-  await page.waitForSelector('.gl-win');
+  await page.waitForSelector('.ph-gl');
+  assert.equal(await ev(() => PatOS.wm.windowsOf('gallery').length), 0, 'Gallery opens inside Photos');
   const id = await ev((ps) => PatOS.gallery.create('Lots', { items: ps.map((p) => ({ kind: 'file', path: p })).concat([{ kind: 'note', noteId: 'n1' }, { kind: 'link', url: 'https://example.com' }, { kind: 'link', url: 'javascript:alert(1)' }]) }), paths);
   assert.equal(await ev((i) => PatOS.gallery.items(i).length, id), 302, 'a bad link is refused');
   await ev((a) => eval(a[0]).open(a[1]), [G, id]); await page.waitForTimeout(800);
@@ -38,7 +39,7 @@ test('Gallery: big galleries stay light, five layouts, present, remove keeps the
   // present: arrows move, Escape closes
   await ev((g) => eval(g).present(0), G); await page.waitForSelector('.gl-show img');
   await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
-  assert.equal(await ev(() => PatOS.wm.windowsOf('gallery')[0]._presenting.i), 2);
+  assert.equal(await ev(() => PatOS.wm.windowsOf('photos')[0]._presenting.i), 2);
   await page.keyboard.press('Escape'); assert.equal(await ev(() => document.querySelectorAll('.gl-show').length), 0);
   assert.deepEqual(errors, []); await page.close();
 });

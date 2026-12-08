@@ -146,7 +146,7 @@ LIFE beta 3 gets a second pass under this bar in Phase E: fewer uppercase card t
 
 **Files:** `js/shell.js`, `js/wm.js`, `js/wm-pro.js`, `js/widgets.js`, `js/pill.js`, `css/design.css`, `css/glass.css`, `js/settings-catalog.js`.
 
-## Phase D: Apps that were left behind (beta 9–10)
+## Phase D: Apps that were left behind (shipped: betas 14–19)
 These are the smallest or most dated apps (100 lines or fewer). Each gets a real redesign, not a reskin:
 - **Shortcuts** (79 lines, a system feature):
   - a visual action editor

@@ -28,7 +28,7 @@ test('Tips: collections, every Try it works, search, seen is remembered', { skip
     }
   }
   // what the main ones open is really open
-  for (const app of ['deskstudio', 'world', 'data', 'gallery', 'notes', 'calendar', 'shortcuts', 'appstore', 'messages', 'spaces', 'passwords']) assert.ok(await ev((a) => PatOS.wm.windowsOf(a).length > 0, app), app + ' opened from its tip');
+  for (const app of ['deskstudio', 'world', 'data', 'gallery', 'notes', 'calendar', 'shortcuts', 'appstore', 'messages', 'spaces', 'passwords']) assert.ok(await ev((a) => PatOS.wm.windowsOf(a === 'gallery' ? 'photos' : a).length > 0, app), app + ' opened from its tip'); // (Gallery is part of Photos since 5.0)
   // search
   await ev(() => PatOS.wm.windowsOf('tips')[0]._tips.search('copied')); await page.waitForTimeout(150);
   assert.match(await ev(() => document.querySelector('.tips-app .tp-main').textContent), /Everything you copied/);

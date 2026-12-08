@@ -376,8 +376,8 @@
 
   /* ---------- the app ---------- */
   PatOS.registerApp({
-    id: 'pitstudio', name: 'PatCode', icon: 'pitstudio', width: 1080, height: 680, minWidth: 360, minHeight: 320, category: 'Developer', keywords: 'patcode pitcode studio xcode code develop app sdk patapp make build ide programming developer code',
-    about: 'Make your own PatOS apps in PitCode or HTML and JavaScript, run them, and share them.',
+    id: 'pitstudio', name: 'PatCode', icon: 'pitstudio', width: 1080, height: 680, minWidth: 360, minHeight: 320, category: 'Developer', keywords: 'patcode pitcode studio xcode code develop app sdk patapp make build ide programming developer code studio playground html css javascript python coding editor',
+    about: 'Make your own PatOS apps in PitCode or HTML and JavaScript, run them, and share them. Or try HTML, CSS, JavaScript and Python in the Playground.',
     launch(win, args) {
       win.el.classList.add('has-toolbar', 'ps-win', 'ps-pane-code', 'ps-home');
       const P = PatOS.patapps;
@@ -393,7 +393,8 @@
       const bRun = h('button', { class: 'btn primary ps-run' }, T('Run')), bStop = h('button', { class: 'btn ps-stop' }, T('Stop'));
       const bBuild = h('button', { class: 'btn ps-build' }, T('Build'));
       const bFiles = h('button', { class: 'tbtn ps-narrow', title: T('Files') }, '☰'), bPrev = h('button', { class: 'btn ps-prevbtn' }, T('Preview'));
-      win.toolbar.append(bProjects, title, h('div', { style: { flex: 1 } }), bFiles, bRun, bStop, bBuild, bPrev);
+      const psBar = h('div', { class: 'ps-bar' }, h('div', { style: { flex: 1 } }), bFiles, bRun, bStop, bBuild, bPrev), playBar = h('div', { class: 'ps-bar hidden' });
+      win.toolbar.append(bProjects, title, psBar, playBar);
       win.toolbar.style.justifyContent = 'flex-start'; win.toolbar.style.paddingLeft = '76px'; win.toolbar.style.gap = '8px';
 
       /* project view */
@@ -556,7 +557,7 @@
         agentTasks, agentLog, h('div', { class: 'ps-agent-foot' }, agentIn, h('div', { class: 'ps-row' }, agentGo, agentStop)));
       main.appendChild(agentBox);
       const bPat = h('button', { class: 'btn ps-patbtn', title: T('Code with Pat') }, '✦ ' + T('Pat'));
-      win.toolbar.insertBefore(bPat, bRun);
+      psBar.insertBefore(bPat, bRun);
       bPat.onclick = () => { win.el.classList.toggle('ps-show-agent'); if (win.el.classList.contains('ps-show-agent')) agentIn.focus(); };
       let agentAbort = null;
       const step = (icon, text, kind) => { const l = h('div', { class: 'ps-step' + (kind ? ' ' + kind : '') }, h('span', { class: 'ps-step-ic' }, icon), h('span', {}, text)); agentLog.appendChild(l); agentLog.scrollTop = agentLog.scrollHeight; return l; };
@@ -828,7 +829,19 @@
         const p = loadProject(name); if (!p) return fail(new Error(T('That project could not be opened.')));
         stopRun(); proj = p; cur = null; view = 'code'; pubState = null; win.setTitle('PatCode'); drawProject(); drawAll(); refreshPub();
       }
-      function drawProject() { win.el.classList.remove('ps-home'); root.innerHTML = ''; root.append(main, tabs); setPane('code'); bRun.style.display = bStop.style.display = bBuild.style.display = bPrev.style.display = bPat.style.display = ''; bFiles.style.display = ''; }
+      /* the Playground (Code Studio until 5.0): try HTML, CSS, JavaScript and Python with a live preview, no project needed */
+      let pg = null;
+      function playground(a) {
+        if (proj) { saveFile(); stopRun(); proj = null; cur = null; }
+        if (pg) { if (a && a.path) pg.openPath(a.path); return pg; }
+        const P2 = PatOS.playground; if (!P2) return null;
+        win.el.classList.remove('ps-home', 'ps-show-agent'); win.el.classList.add('ps-play'); root.innerHTML = ''; title.textContent = T('Playground'); win.setTitle(T('Playground'));
+        psBar.classList.add('hidden'); playBar.classList.remove('hidden'); playBar.innerHTML = '';
+        const host = h('div', { class: 'ps-pg' }); root.appendChild(host);
+        pg = P2.mount(win, host, playBar, a || {}); return pg;
+      }
+      function leavePlayground() { if (!pg) return; pg.stop(); pg = null; win.el.classList.remove('ps-play'); psBar.classList.remove('hidden'); playBar.classList.add('hidden'); playBar.innerHTML = ''; win.setTitle('PatCode'); }
+      function drawProject() { leavePlayground(); win.el.classList.remove('ps-home'); root.innerHTML = ''; root.append(main, tabs); setPane('code'); bRun.style.display = bStop.style.display = bBuild.style.display = bPrev.style.display = bPat.style.display = ''; bFiles.style.display = ''; }
       function closeProject() { saveFile(); stopRun(); proj = null; cur = null; welcome(); }
       bProjects.onclick = () => { if (proj) closeProject(); else welcome(); };
 
@@ -862,7 +875,7 @@
       }
       /* the first screen: new project or open one */
       function welcome() {
-        win.el.classList.add('ps-home'); root.innerHTML = ''; title.textContent = ''; bRun.style.display = bStop.style.display = bBuild.style.display = bPrev.style.display = bPat.style.display = 'none'; win.el.classList.remove('ps-show-agent'); bFiles.style.display = 'none';
+        leavePlayground(); win.el.classList.add('ps-home'); root.innerHTML = ''; title.textContent = ''; bRun.style.display = bStop.style.display = bBuild.style.display = bPrev.style.display = bPat.style.display = 'none'; win.el.classList.remove('ps-show-agent'); bFiles.style.display = 'none';
         let lang = 'pitcode', tpl = 'blank'; const nameIn = h('input', { class: 'field', value: T('My App'), maxlength: '40', 'aria-label': T('App name') });
         const langRow = h('div', { class: 'ps-seg' }); const tplRow = h('div', { class: 'ps-tpls' });
         const drawTpl = () => {
@@ -879,7 +892,9 @@
           h('div', { class: 'ps-wcol' }, h('h1', {}, 'PatCode'), h('p', { class: 'ps-note' }, T('Make PatOS apps in PitCode. Pat can write them with you.')),
             h('label', { class: 'ps-field' }, h('span', {}, T('App name')), nameIn), h('div', { class: 'ps-field' }, h('span', {}, T('Language')), langRow), h('div', { class: 'ps-field' }, h('span', {}, T('Start from')), tplRow), h('div', { class: 'ps-row' }, make, imp, pasteBtn),
             h('p', { class: 'ps-note' }, '')),
-          h('div', { class: 'ps-wcol' }, h('h2', {}, T('Your projects')), mine)));
+          h('div', { class: 'ps-wcol' }, h('h2', {}, T('Your projects')), mine,
+            h('h2', { class: 'ps-pgh' }, T('Playground')),
+            h('button', { class: 'ps-pgcard', onclick: () => playground() }, h('span', { class: 'ps-pgi', html: PatOS.sym('code') }), h('span', {}, h('b', {}, T('Try code without a project')), h('small', {}, T('HTML, CSS, JavaScript and Python, with a live preview. Python runs right in PatOS.')))))));
       }
 
       win.on('closed', () => {
@@ -887,12 +902,12 @@
         // (4.4) Linux started for Pat here stops with PatCode, unless a Terminal window (or another PatCode) still uses it
         if (usedLinux && !PatOS.wm.windowsOf('terminal').concat(PatOS.wm.windowsOf('pitstudio')).some((w) => w !== win && !w.closed)) { const d = Object.getOwnPropertyDescriptor(PatOS, 'patosLinux'); if (d && d.value && d.value.shutdown) d.value.shutdown(); }
       });
-      win._open = open; win._import = importText;
+      win._open = open; win._import = importText; win._playground = (a) => playground(a);
       const fromPath = (path) => { const t = fsx().read(path); if (t == null) return fail(new Error(T('That file could not be read.'))); return importText(String(t)); };
       win._importPath = fromPath;
-      if (args && args.importPath) { welcome(); fromPath(args.importPath); } else if (args && args.project && readMeta(args.project)) open(args.project); else welcome();
+      if (args && args.importPath) { welcome(); fromPath(args.importPath); } else if (args && args.project && readMeta(args.project)) open(args.project); else if (args && args.playground) { welcome(); playground(args.playground); } else welcome();
     },
-    onArgs(win, a) { if (a.importPath && win._importPath) win._importPath(a.importPath); else if (a.project && win._open) win._open(a.project); }
+    onArgs(win, a) { if (a.importPath && win._importPath) win._importPath(a.importPath); else if (a.project && win._open) win._open(a.project); else if (a.playground && win._playground) win._playground(a.playground); }
   });
   PatOS.iconDefs.pitstudio = { bg: 'linear-gradient(160deg,#0e6a7e,#0b2e38)', svg: () => '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><path d="M22 20 12 32l10 12M42 20l10 12-10 12" stroke="#7ff0e0" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M36 16 28 48" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>' };
   PatOS.studio = { TEMPLATES, buildHtml, loadProject, newProject, listProjects, toApp, exportProject, parseProject, placeProject };

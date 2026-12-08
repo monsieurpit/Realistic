@@ -43,8 +43,8 @@
   }
 
   PatOS.registerApp({
-    id: 'photos', name: 'Photos', icon: 'photos', width: 1000, height: 660, keywords: 'pictures images gallery edit album camera roll photos',
-    about: 'Your pictures: albums, favorites, search, a viewer and an editor.',
+    id: 'photos', name: 'Photos', icon: 'photos', width: 1000, height: 660, keywords: 'pictures images gallery galleries edit album camera roll photos collections moodboard photo wall present slideshow galerie diaporama',
+    about: 'Your pictures: albums, favorites, search, a viewer, an editor and galleries you arrange and present.',
     launch(win, args) {
       win.el.classList.add('has-toolbar');
       let album = 'library', size = PatOS.store.get('photoSize', 160), list = [], selecting = false, query = '';
@@ -54,12 +54,29 @@
       const bSel = h('button', { class: 'btn ph-selbtn' }, T('Select'));
       const bShow = h('button', { class: 'tbtn', title: T('Slideshow'), 'aria-label': T('Slideshow'), html: PatOS.sym('play') });
       const bImport = h('button', { class: 'tbtn', title: T('Import photos'), 'aria-label': T('Import photos'), html: PatOS.sym('upload') });
-      win.toolbar.append(h('div', { style: { flex: 1 } }), search, zoom, bSel, bShow, bImport); win.toolbar.style.paddingLeft = '200px';
+      const phBar = h('div', { class: 'ph-bar' }, h('div', { style: { flex: 1 } }), search, zoom, bSel, bShow, bImport);
+      const glBar = h('div', { class: 'ph-bar ph-glbar hidden' });
+      win.toolbar.append(phBar, glBar); win.toolbar.style.paddingLeft = '200px';
       const side = h('div', { class: 'ph-side' });
       const grid = h('div', { class: 'ph-grid' });
       const viewer = h('div', { class: 'ph-view hidden' });
       const selBar = h('div', { class: 'ph-selbar hidden' });
-      win.body.appendChild(h('div', { class: 'ph-wrap' }, side, h('div', { class: 'ph-main' }, h('div', { class: 'ph-col' }, grid, selBar), viewer)));
+      const col = h('div', { class: 'ph-col' }, grid, selBar);
+      const glHost = h('div', { class: 'ph-gl hidden' });
+      win.body.appendChild(h('div', { class: 'ph-wrap' }, side, h('div', { class: 'ph-main' }, col, viewer, glHost)));
+      /* Galleries (Gallery, part of Photos since 5.0): mounted here the first time one is opened */
+      let gl = null;
+      const galleries = () => PatOS.gallery; // (loads Gallery's file the first time)
+      function ensureGl(a) {
+        if (gl) { if (a) gl.handle(a); return gl; }
+        const G = galleries(); if (!G || !G.mount) return null;
+        const stand = { el: win.el, body: glHost, toolbar: glBar, on: (e, f) => win.on(e, f), setTitle: (t) => { if (album.startsWith('g:')) win.setTitle(t); }, get closed() { return win.closed; } };
+        gl = G.mount(stand, a || {}); Object.defineProperty(win, '_presenting', { configurable: true, get: () => stand._presenting });
+        return gl;
+      }
+      function showGallery(a) { const was = album; album = 'g:'; const g = ensureGl(a); if (!g) { album = was; return; } album = 'g:' + (g.gid || ''); selecting = false; sel.clear(); render(); const n = (PatOS.gallery.list().find((x) => x.id === g.gid) || {}).name; if (n) win.setTitle(n); }
+      win._gallery = { open: (id) => showGallery({ id }), present: (i) => ensureGl() && gl.present(i), importText: (t) => { const id = ensureGl().importText(t); showGallery({ id }); return id; }, packed: () => ensureGl().packed(), get gid() { return gl ? gl.gid : null; } };
+      PatOS.on('gallery', () => { if (!win.closed) renderSide(); });
       if (PatOS.mobile && PatOS.mobile.stack) { /* the phone shows the album chips over the grid, no stack needed */ }
 
       function userImages() {
@@ -99,6 +116,15 @@
           side.appendChild(b);
         });
         side.appendChild(h('button', { class: 'nf-new ph-newalbum', onclick: newAlbum }, '+ ' + T('New Album')));
+        side.appendChild(h('div', { class: 'fd-sh' }, T('Galleries')));
+        const G = PatOS.gallery;
+        (G ? G.list() : []).forEach((g) => {
+          const go = () => showGallery({ id: g.id });
+          const b = h('div', { class: 'fd-si' + (album.startsWith('g:') && gl && gl.gid === g.id ? ' on' : ''), tabindex: '0', role: 'button', 'data-gallery': g.id }, h('span', { class: 'symw', html: PatOS.sym('grid') }), g.name, h('small', { class: 'ph-count' }, g.count || ''));
+          b.onclick = go; b.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+          side.appendChild(b);
+        });
+        side.appendChild(h('button', { class: 'nf-new ph-newgallery', onclick: () => { const g = ensureGl(); if (g) { album = 'g:'; render(); g.newGallery(); } } }, '+ ' + T('New Gallery')));
       }
       async function newAlbum(withPaths) {
         const name = await PatOS.ask(T('New Album'), '', { icon: 'photos', ok: T('Create'), text: T('Give the album a name.') }); if (!name || !name.trim()) return null;
@@ -113,6 +139,9 @@
       /* ---------- the grid ---------- */
       let io = null;
       function render() {
+        const inGl = album.startsWith('g:');
+        col.classList.toggle('hidden', inGl); glHost.classList.toggle('hidden', !inGl); phBar.classList.toggle('hidden', inGl); glBar.classList.toggle('hidden', !inGl);
+        if (inGl) { viewer.classList.add('hidden'); if (gl) album = 'g:' + (gl.gid || ''); renderSide(); return; }
         renderSide();
         const cur = current(); list = cur[3]();
         const q = query.trim().toLowerCase(); if (q) list = list.filter((p) => p.name.toLowerCase().includes(q));
@@ -314,8 +343,8 @@
       });
       const off = PatOS.on('fs', PatOS.debounce(() => { for (const p of [...sel]) if (!PatOS.fs.exists(p)) sel.delete(p); if (viewer.classList.contains('hidden')) render(); else renderSide(); }, 200));
       win.on('closed', () => { off(); if (io) io.disconnect(); });
-      win._open = (a) => { if (a.path) { album = 'library'; query = ''; render(); const i = list.findIndex((x) => x.path === PatOS.fs.norm(a.path)); if (i >= 0) open(i); } };
-      render(); if (args.path) win._open(args);
+      win._open = (a) => { if (a.gallery) { showGallery(a.gallery); return; } if (a.path) { album = 'library'; query = ''; render(); const i = list.findIndex((x) => x.path === PatOS.fs.norm(a.path)); if (i >= 0) open(i); } };
+      render(); if (args.path || args.gallery) win._open(args);
     },
     onArgs(win, args) { win._open(args); }
   });

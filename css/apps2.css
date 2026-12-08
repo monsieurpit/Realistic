@@ -35,7 +35,7 @@
 .cs-frame { flex: 1; border: 0; background: #fff; }
 .cs-console { height: 110px; overflow-y: auto; background: #11111b; color: #a6adc8; font: 12px/1.5 var(--mono); padding: 6px 10px; border-top: 1px solid #000; }
 .cs-log.error { color: #f38ba8; } .cs-log.warn { color: #f9e2af; }
-.cs-auto { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text2); }
+.cs-tpl { width: auto; max-width: 150px; } .cs-auto { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text2); }
 .mobile .cs-wrap { flex-direction: column; } .mobile .cs-editor { flex: 1; border-right: 0; } .mobile .cs-right { flex: 1; } .mobile .cs-console { height: 70px; }
 
 /* Messages */
@@ -377,6 +377,9 @@
 .ps-perms { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; margin-top: 8px; }
 .ps-perm { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 10px; background: var(--card, #8881); } .ps-perm span { display: flex; flex-direction: column; } .ps-perm small { opacity: .65; }
 .ps-welcome { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px; padding: 26px 30px; overflow: auto; align-content: start; }
+.ps-bar { display: contents; } .ps-pg { flex: 1; display: flex; min-width: 0; min-height: 0; } .ps-pg .cs-wrap { flex: 1; }
+.ps-pgh { margin-top: var(--sp-2) !important; } .ps-pgcard { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3); border-radius: 12px; border: 1px solid var(--border); text-align: left; background: transparent; } .ps-pgcard:hover { background: var(--hover); }
+.ps-pgi { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 8px; background: var(--hover2); color: var(--accent); } .ps-pgi .sym { width: 20px; height: 20px; } .ps-pgcard b { display: block; font-size: 13.5px; } .ps-pgcard small { display: block; color: var(--text2); font-size: 12px; line-height: 1.4; margin-top: 2px; }
 .ps-wcol { display: flex; flex-direction: column; gap: 14px; } .ps-wcol h1 { margin: 0; } .ps-wcol h2 { margin: 0; font-size: 17px; }
 .ps-seg { display: flex; gap: 8px; flex-wrap: wrap; } .ps-tpls { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
 .ps-tpl { text-align: left; padding: 10px 12px; border-radius: 12px; border: 2px solid transparent; background: var(--card, #8881); color: inherit; font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 3px; } .ps-tpl small { opacity: .65; } .ps-tpl.on { border-color: var(--accent, #0a84ff); }

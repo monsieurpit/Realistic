@@ -40,7 +40,7 @@
       const S = {
         start() {
           return [h('h1', {}, T('Developer Center')), h('p', { class: 'st-desc' }, T('A PatOS app is one .patapp file: a web page with a name, an icon and permissions. It runs in a locked box.')),
-            card(row(T('Write an app'), h('button', { class: 'btn primary', onclick: () => PatOS.launch('code') }, T('Open Code Studio')), T('Templates, a live preview, and export as .patapp.')),
+            card(row(T('Write an app'), h('button', { class: 'btn primary', onclick: () => PatOS.launch('pitstudio') }, T('Open PatCode')), T('Templates, a live preview, and export as .patapp.')),
               row(T('Try the example'), h('button', { class: 'btn', onclick: async () => { const src = PatOS.patapps.make({ id: 'local.example.' + Date.now().toString(36).slice(-4), name: 'Example', html: PatOS.patapps.example }); try { await PatOS.patapps.install(src, { source: 'file' }); } catch (e) { PatOS.alertBox(T('That didn’t work'), e.message); } } }, T('Install Example')), T('A small app that remembers how often it was opened.')),
               row(T('Check a .patapp file'), h('button', { class: 'btn', onclick: () => go('check') }, T('Check…'))),
               row(T('Publish to the App Store'), h('button', { class: 'btn', onclick: () => go('publish') }, T('How')))) ];
@@ -89,7 +89,7 @@
         },
         publish() {
           return [h('h1', {}, T('Publish')), card(
-            row('1. ' + T('Export your app as a .patapp file'), h('button', { class: 'btn', onclick: () => PatOS.launch('code') }, T('Code Studio'))),
+            row('1. ' + T('Export your app as a .patapp file'), h('button', { class: 'btn', onclick: () => PatOS.launch('pitstudio') }, T('PatCode'))),
             row('2. ' + T('Check it here'), h('button', { class: 'btn', onclick: () => go('check') }, T('Check…'))),
             row('3. ' + T('Send it to the App Store'), h('button', { class: 'btn', onclick: () => PatOS.launch('appstore') }, T('App Store')), T('In the App Store, choose Submit an App. The server’s owner checks it first.')),
             row('4. ' + T('Update it'), h('span'), T('Raise the version (1.0.1, 1.1.0…) and submit again. Users keep their data.'))),
