@@ -20,6 +20,7 @@
     if (last < text.length) out.append(text.slice(last)); return out;
   }
   const REACT = ['❤️', '👍', '😂', '😮', '😢', '🔥'];
+  const MORE_EMO = ['🙂', '😉', '😅', '🥲', '😇', '🤩', '😘', '😋', '😜', '🤗', '🤭', '🫡', '🤫', '😐', '🙄', '😬', '😮‍💨', '🥺', '😤', '🤝', '💪', '🙌', '👋', '✌️', '🤞', '💜', '💙', '💚', '💛', '🧡', '💔', '⭐', '🌙', '☀️', '🌈', '🍕', '☕', '🎮', '🏆', '⚽', '🎵', '📸', '🚗', '✈️', '🏠', '💡', '📌', '⏰'];
   const EMO = ['😀', '😂', '🥹', '😍', '😎', '🤔', '😭', '😡', '👍', '👎', '👏', '🙏', '❤️', '🔥', '🎉', '✨', '💀', '😴', '🤯', '🥳', '👀', '💯', '✅', '❌'];
 
   PatOS.registerApp({
@@ -80,11 +81,27 @@
       }
       const chatMenu = (c) => () => [
         { label: T(C.pinned().includes(c.id) ? 'Unpin Conversation' : 'Pin Conversation'), action: () => C.pin(c.id, !C.pinned().includes(c.id)) },
-        { label: T(C.muted().includes(c.id) ? 'Unmute Conversation' : 'Mute Conversation'), action: () => C.mute(c.id, !C.muted().includes(c.id)) }
-      ];
+        { label: T(C.muted().includes(c.id) ? 'Unmute Conversation' : 'Mute Conversation'), action: () => C.mute(c.id, !C.muted().includes(c.id)) },
+        { divider: true },
+        cur === c.id ? { label: T('Photos, Voice and Links…'), action: () => mediaSheet(c) } : null,
+        { label: T('Wallpaper…'), action: () => wallSheet(c) },
+        { label: T(archived()[c.id] ? 'Unarchive' : 'Archive'), action: () => archive(c.id, !archived()[c.id]) }
+      ].filter(Boolean);
+      /* (5.0) on this device: archived chats (they come back when a new message arrives), drafts, and each chat's wallpaper */
+      const archived = () => PatOS.store.get('msgArchived', {}) || {};
+      const archivedIds = () => Object.keys(archived());
+      function archive(cid, on) { const a = Object.assign({}, archived()); if (on) a[cid] = Date.now(); else delete a[cid]; PatOS.store.set('msgArchived', a); if (on && cur === cid) { cur = null; C.close(); drawMain(); } drawSide(); }
+      const isArchived = (c) => { const t = archived()[c.id]; return !!t && !(c.lastAt > t && !c.lastFromMe); };
+      const drafts = () => PatOS.store.get('msgDrafts', {}) || {};
+      const saveDraft = PatOS.debounce((cid, v) => { const d = Object.assign({}, drafts()); if (v && v.trim()) d[cid] = v.slice(0, 2000); else delete d[cid]; PatOS.store.set('msgDrafts', d); if (listEl) drawList(); }, 400);
+      function dropDraft(cid) { saveDraft(cid, ''); const d = Object.assign({}, drafts()); if (d[cid] != null) { delete d[cid]; PatOS.store.set('msgDrafts', d); } } // (at once: the redraw after sending must not bring it back)
+      const WALLS = { none: [T('None'), ''], mist: [T('Mist'), '#8e9aaf'], sand: [T('Sand'), '#c2a887'], sage: [T('Sage'), '#8aa38b'], dusk: [T('Dusk'), '#7d6b99'], night: [T('Night'), '#2b3245'] };
+      const wallOf = (cid) => (PatOS.store.get('msgWalls', {}) || {})[cid] || null;
+      function setWall(cid, w) { const all = Object.assign({}, PatOS.store.get('msgWalls', {}) || {}); if (w) all[cid] = w; else delete all[cid]; PatOS.store.set('msgWalls', all); redraw(); }
       const who1 = (uid, username) => (isSys(uid) ? 'PatOS' : '@' + (username || '?'));
       const preview = (c) => c.group ? (c.lastFromMe ? T('You') : who1(c.lastFrom, c.lastFromName)) + ': ' + c.last : c.status === 'pending' ? (c.mine ? T('Waiting for them to accept') : T('Wants to message you')) : (c.lastFromMe ? T('You') + ': ' : '') + c.last;
-      function convRow(c) { return row(c.other, preview(c), { group: !!c.group, on: cur === c.id, unread: c.unread, time: when(c.lastAt), muted: C.muted().includes(c.id), onClick: () => openConv(c.id), menu: c.status === 'accepted' ? chatMenu(c) : null }); }
+      function convRow(c) { const dr = cur !== c.id && drafts()[c.id]; return row(c.other, dr ? h('span', {}, h('em', { class: 'm2-draft' }, T('Draft')), ' ' + dr) : preview(c), { group: !!c.group, on: cur === c.id, unread: c.unread, time: when(c.lastAt), muted: C.muted().includes(c.id), onClick: () => openConv(c.id), menu: c.status === 'accepted' ? chatMenu(c) : null }); }
+      let showArch = false;
       function drawList() {
         if (!listEl) return; listEl.innerHTML = '';
         const head = (t) => listEl.appendChild(h('div', { class: 'm2-h' }, T(t)));
@@ -104,10 +121,14 @@
         if (reqs.length) { head('Requests'); reqs.forEach((c) => listEl.appendChild(row(c.other, c.last, { on: cur === c.id, unread: true, time: when(c.lastAt), onClick: () => openConv(c.id) }))); }
         const pinned = pins.map((id) => convs.find((c) => c.id === id)).filter(Boolean);
         if (pinned.length) { head('Pinned'); pinned.forEach((c) => listEl.appendChild(convRow(c))); }
-        const rest = convs.filter((c) => !pins.includes(c.id));
+        const arch = convs.filter(isArchived); const rest = convs.filter((c) => !pins.includes(c.id) && !isArchived(c));
         if (pinned.length || reqs.length) head('Messages');
         if (!convs.length) listEl.appendChild(h('div', { class: 'm2-empty' }, T('No conversations yet. Search for a username above to start one.')));
         rest.forEach((c) => listEl.appendChild(convRow(c)));
+        if (arch.length) {
+          listEl.appendChild(h('button', { class: 'm2-archrow' + (showArch ? ' on' : ''), 'aria-expanded': String(showArch), onclick: () => { showArch = !showArch; drawList(); } }, h('span', { html: sym('folder') }), h('span', {}, T('Archived')), h('small', {}, String(arch.length)), h('span', { class: 'm2-chev', html: sym('down') })));
+          if (showArch) arch.forEach((c) => listEl.appendChild(convRow(c)));
+        }
         if (declined.length) { head('Declined'); declined.forEach((c) => listEl.appendChild(row(c.other, T('You declined this request'), { on: cur === c.id, onClick: () => openConv(c.id) }))); }
         // the system account has every account here, and sees who is banned
         if (C.isSystem()) {
@@ -134,14 +155,15 @@
       /* ================= one message ================= */
       const memberName = (c, uid) => (c && c.group ? who1(uid, (c.names || {})[uid] || '?') : who1(uid, c ? c.other.username : '?'));
       const nameOf = (c, uid) => (uid && uid === (A.info() || {}).uid ? T('You') : c && c.group ? memberName(c, uid) : '@' + (c ? c.other.username : '?'));
+      let playing = null; // (5.0) one voice message at a time: starting one stops the other
       function voicePlayer(m) {
         const audio = new Audio(); audio.preload = 'none'; audio.src = m.voice;
         const bars = h('div', { class: 'm2-wave', 'aria-hidden': 'true' }); let s = 0; for (const ch of m.id) s = (s * 31 + ch.charCodeAt(0)) >>> 0;
         for (let i = 0; i < 28; i++) { s = (s * 1103515245 + 12345) >>> 0; bars.appendChild(h('i', { style: { height: (20 + (s % 80)) + '%' } })); }
         const time = h('small', {}, dur(m.dur)); const play = h('button', { class: 'm2-vplay', 'aria-label': T('Play'), html: sym('play') });
         const paint = () => { const p = audio.duration && isFinite(audio.duration) ? audio.currentTime / audio.duration : audio.currentTime / (m.dur || 1); [...bars.children].forEach((b, i) => b.classList.toggle('on', i / bars.children.length < p)); time.textContent = dur(audio.paused && !audio.currentTime ? m.dur : audio.currentTime); };
-        audio.ontimeupdate = paint; audio.onended = () => { play.innerHTML = sym('play'); audio.currentTime = 0; paint(); };
-        play.onclick = (e) => { e.stopPropagation(); document.querySelectorAll('.m2 audio').forEach(() => {}); if (audio.paused) { audio.play().catch(() => {}); play.innerHTML = sym('pause'); } else { audio.pause(); play.innerHTML = sym('play'); } };
+        audio.ontimeupdate = paint; audio.onended = () => { play.innerHTML = sym('play'); audio.currentTime = 0; paint(); if (playing === audio) playing = null; }; audio.addEventListener('stopped', () => { play.innerHTML = sym('play'); });
+        play.onclick = (e) => { e.stopPropagation(); if (audio.paused) { if (playing && playing !== audio) { playing.pause(); playing.dispatchEvent(new Event('stopped')); } playing = audio; audio.play().catch(() => {}); play.innerHTML = sym('pause'); } else { audio.pause(); play.innerHTML = sym('play'); } };
         bars.addEventListener('click', (e) => { e.stopPropagation(); const r = bars.getBoundingClientRect(); const d = audio.duration && isFinite(audio.duration) ? audio.duration : m.dur; audio.currentTime = Math.max(0, Math.min(d, ((e.clientX - r.left) / r.width) * d)); paint(); });
         return h('div', { class: 'm2-voice' }, play, bars, time);
       }
@@ -153,6 +175,28 @@
         return h('div', { class: 'm2-game' }, h('div', { class: 'm2-gart', html: art }),
           h('div', { class: 'm2-gt' }, h('small', {}, T(g.label)), h('b', {}, Number(g.score).toLocaleString(PatOS.locale)), h('span', {}, m.mine ? T('Your challenge') : T('Can you beat it?'))),
           h('button', { class: 'btn small primary', onclick: (e) => { e.stopPropagation(); play(); }, disabled: g.day && !today ? true : null }, g.day && !today ? T('Ended') : h('span', { translate: 'no' }, PatOS.lang === 'fr' ? 'Jouer' : 'Play')));
+      }
+      /* (5.0) the messages of a conversation or a group: the day once ("Today", "Yesterday", "Monday", a date) with the time,
+         then only the time after a pause of 45 minutes or more; bubbles from the same person close together are grouped */
+      function dayLabel(t) {
+        const d = new Date(t), now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
+        if (sameDay(t, now)) return T('Today'); if (sameDay(t, y)) return T('Yesterday');
+        if (now - d < 6 * 864e5) return d.toLocaleDateString(PatOS.locale, { weekday: 'long' });
+        return d.toLocaleDateString(PatOS.locale, d.getFullYear() === now.getFullYear() ? { weekday: 'short', month: 'long', day: 'numeric' } : { year: 'numeric', month: 'long', day: 'numeric' });
+      }
+      function thread(list, c, ms) {
+        let prev = null; const hm = (t) => new Date(t).toLocaleTimeString(PatOS.locale, { hour: 'numeric', minute: '2-digit' });
+        ms.forEach((m, i) => {
+          const newDay = !prev || !sameDay(prev.t, m.t), pause = !newDay && m.t - prev.t > 45 * 60000;
+          if (newDay) list.appendChild(h('div', { class: 'm2-day' }, h('b', {}, dayLabel(m.t)), ' ' + hm(m.t)));
+          else if (pause) list.appendChild(h('div', { class: 'm2-day time' }, hm(m.t)));
+          const gap = newDay || pause, next = ms[i + 1];
+          const same = (a, b) => a && b && a.from === b.from && a.mine === b.mine && !a.unsent && !b.unsent;
+          const joinPrev = !gap && same(prev, m) && m.t - prev.t < 5 * 60000;
+          const joinNext = same(m, next) && next.t - m.t < 5 * 60000 && sameDay(m.t, next.t) && next.t - m.t <= 45 * 60000;
+          const el = bubble(c, m, joinPrev && joinNext ? 'mid' : joinPrev ? 'last' : joinNext ? 'first' : 'solo'); if (find && find.q && !hits.includes(m.id)) el.classList.add('dim');
+          list.appendChild(el); prev = m;
+        });
       }
       function bubble(c, m, pos) {
         const mine = m.mine;
@@ -166,7 +210,8 @@
         if (m.edited) parts.push(h('small', { class: 'm2-edited' }, T('Edited')));
         const only = (m.img || m.game) && !m.text && !m.reply;
         const b = h('div', { class: 'msg-b ' + (mine ? 'me' : 'them') + (m.sending ? ' sending' : '') + (m.img ? ' has-img' : '') + (m.voice ? ' has-voice' : '') + (m.game ? ' has-game' : '') + (only ? ' only-media' : ''), title: new Date(m.t).toLocaleString(PatOS.locale) }, ...parts);
-        const wrap = h('div', { class: 'm2-mw ' + (mine ? 'me' : 'them') + ' ' + pos, 'data-mid': m.id }, c.group && !mine && (pos === 'first' || pos === 'solo') ? h('small', { class: 'm2-from', translate: 'no' }, memberName(c, m.from)) : null, b);
+        const wrap = h('div', { class: 'm2-mw ' + (mine ? 'me' : 'them') + ' ' + pos + (c.group && !mine ? ' gav' : ''), 'data-mid': m.id }, c.group && !mine && (pos === 'first' || pos === 'solo') ? h('small', { class: 'm2-from', translate: 'no' }, memberName(c, m.from)) : null, b,
+          c.group && !mine && (pos === 'last' || pos === 'solo') ? av((c.names || {})[m.from] || '?', m.from, 'xs m2-fav') : null);
         const rs = Object.values(m.reactions || {});
         if (rs.length) { const count = {}; rs.forEach((e) => { count[e] = (count[e] || 0) + 1; }); const myR = (m.reactions || {})[(A.info() || {}).uid]; wrap.appendChild(h('div', { class: 'm2-reacts' }, ...Object.entries(count).map(([e, n]) => h('button', { class: e === myR ? 'mine' : '', onclick: (ev) => { ev.stopPropagation(); C.react(c.id, m.id, e).catch(fail); } }, e + (n > 1 ? ' ' + n : ''))))); }
         if (c.status === 'accepted' && !m.sending) {
@@ -183,6 +228,7 @@
       function msgMenu(c, m) {
         const items = [{ label: T('Reply'), action: () => startReply(c, m) }];
         if (m.text) items.push({ label: T('Copy'), action: () => { try { navigator.clipboard.writeText(m.text); } catch (e) {} } });
+        if (!m.unsent && (m.text || m.img || m.voice || m.game)) items.push({ label: T('Forward…'), action: () => forwardSheet(m) });
         if (C.canChange(m)) {
           if (m.text && !m.voice && !m.game) items.push({ label: T('Edit Message'), action: () => startEdit(c, m) });
           items.push({ divider: true }, { label: T('Unsend'), action: async () => { if (await PatOS.confirmBox(T('Unsend this message?'), T('It goes away for both of you.'), { ok: T('Unsend'), icon: 'messages', danger: true })) C.unsend(c.id, m.id).catch(fail); } });
@@ -192,7 +238,10 @@
       function reactBar(c, m, wrap) {
         const open = wrap.querySelector('.m2-rbar'); main.querySelectorAll('.m2-rbar').forEach((x) => x.remove()); if (open) return;
         const mineR = (m.reactions || {})[(A.info() || {}).uid];
-        wrap.insertBefore(h('div', { class: 'm2-rbar', role: 'toolbar', 'aria-label': T('React') }, ...REACT.map((e) => h('button', { class: e === mineR ? 'on' : '', 'aria-label': e, onclick: (ev) => { ev.stopPropagation(); wrap.querySelector('.m2-rbar').remove(); C.react(c.id, m.id, e).catch(fail); } }, e))), wrap.firstChild);
+        const pickE = (e) => (ev) => { ev.stopPropagation(); const bar = wrap.querySelector('.m2-rbar'); if (bar) bar.remove(); C.react(c.id, m.id, e).catch(fail); };
+        const bar = h('div', { class: 'm2-rbar', role: 'toolbar', 'aria-label': T('React') }, ...REACT.map((e) => h('button', { class: e === mineR ? 'on' : '', 'aria-label': e, onclick: pickE(e) }, e)),
+          h('button', { class: 'm2-rmore', 'aria-label': T('More reactions'), title: T('More reactions'), html: sym('plus'), onclick: (ev) => { ev.stopPropagation(); bar.classList.add('all'); bar.replaceChildren(...EMO.concat(MORE_EMO).filter((e, i, l) => l.indexOf(e) === i).map((e) => h('button', { class: e === mineR ? 'on' : '', 'aria-label': e, onclick: pickE(e) }, e))); } }));
+        wrap.insertBefore(bar, wrap.firstChild);
       }
       function jumpTo(mid) { const el = main.querySelector('.m2-mw[data-mid="' + mid + '"]'); if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
       function highlight(text, q) { const out = document.createDocumentFragment(); const lo = text.toLowerCase(), ql = q.toLowerCase(); let i = 0, j; while ((j = lo.indexOf(ql, i)) >= 0) { out.append(text.slice(i, j), h('mark', {}, text.slice(j, j + q.length))); i = j + q.length; } out.append(text.slice(i)); return out; }
@@ -307,20 +356,11 @@
           main.appendChild(h('div', { class: 'm2-find' }, fi, count, h('button', { class: 'm2-ibtn', 'aria-label': T('Previous'), onclick: () => step(-1) }, '↑'), h('button', { class: 'm2-ibtn', 'aria-label': T('Next'), onclick: () => step(1) }, '↓'), h('button', { class: 'm2-ibtn', 'aria-label': T('Close'), onclick: () => { find = null; redraw(); } }, '×')));
           main._findCount = count;
         }
-        const list = h('div', { class: 'm2-msgs', role: 'log', 'aria-live': 'polite' });
+        const list = h('div', { class: 'm2-msgs', role: 'log', 'aria-live': 'polite' }); paintWall(list, c);
         if (c) {
-          const ms = C.messages(); let prev = null;
+          const ms = C.messages();
           if (find && find.q) hits = ms.filter((m) => m.text && m.text.toLowerCase().includes(find.q.toLowerCase())).map((m) => m.id);
-          ms.forEach((m, i) => {
-            const gap = !prev || m.t - prev.t > 45 * 60000 || !sameDay(prev.t, m.t);
-            if (gap) list.appendChild(h('div', { class: 'm2-day' }, h('b', {}, sameDay(m.t, Date.now()) ? T('Today') : new Date(m.t).toLocaleDateString(PatOS.locale, { weekday: 'long', month: 'long', day: 'numeric' })), ' ' + new Date(m.t).toLocaleTimeString(PatOS.locale, { hour: 'numeric', minute: '2-digit' })));
-            const next = ms[i + 1];
-            const joinPrev = prev && !gap && prev.mine === m.mine && prev.from === m.from && m.t - prev.t < 5 * 60000 && !prev.unsent && !m.unsent;
-            const joinNext = next && next.mine === m.mine && next.from === m.from && next.t - m.t < 5 * 60000 && sameDay(m.t, next.t) && !next.unsent && !m.unsent;
-            const pos = joinPrev && joinNext ? 'mid' : joinPrev ? 'last' : joinNext ? 'first' : 'solo';
-            const el = bubble(c, m, pos); if (find && find.q && !hits.includes(m.id)) el.classList.add('dim');
-            list.appendChild(el); prev = m;
-          });
+          thread(list, c, ms);
           if (find && main._findCount) main._findCount.textContent = hits.length ? (Math.min(find.i, hits.length - 1) + 1) + ' / ' + hits.length : (find.q ? T('No results') : '');
           // "Seen" under your last message once they read it, and "typing…" while they write
           const lastMine = [...ms].reverse().find((m) => m.mine && !m.sending);
@@ -373,19 +413,11 @@
           main.appendChild(h('div', { class: 'm2-find' }, fi, count, h('button', { class: 'm2-ibtn', 'aria-label': T('Previous'), onclick: () => step(-1) }, '↑'), h('button', { class: 'm2-ibtn', 'aria-label': T('Next'), onclick: () => step(1) }, '↓'), h('button', { class: 'm2-ibtn', 'aria-label': T('Close'), onclick: () => { find = null; redraw(); } }, '×')));
           main._findCount = count;
         }
-        const list = h('div', { class: 'm2-msgs', role: 'log', 'aria-live': 'polite' });
-        const ms = C.messages(); let prev = null;
+        const list = h('div', { class: 'm2-msgs', role: 'log', 'aria-live': 'polite' }); paintWall(list, c);
+        const ms = C.messages();
         if (find && find.q) hits = ms.filter((m) => m.text && m.text.toLowerCase().includes(find.q.toLowerCase())).map((m) => m.id);
         if (!ms.length) list.appendChild(h('div', { class: 'm2-hello' }, gav('lg'), h('b', { class: 'm2-name', translate: 'no' }, c.name), h('p', { translate: 'no' }, names.join(', '))));
-        ms.forEach((m, i) => {
-          const gap = !prev || m.t - prev.t > 45 * 60000 || !sameDay(prev.t, m.t);
-          if (gap) list.appendChild(h('div', { class: 'm2-day' }, h('b', {}, sameDay(m.t, Date.now()) ? T('Today') : new Date(m.t).toLocaleDateString(PatOS.locale, { weekday: 'long', month: 'long', day: 'numeric' })), ' ' + new Date(m.t).toLocaleTimeString(PatOS.locale, { hour: 'numeric', minute: '2-digit' })));
-          const next = ms[i + 1];
-          const joinPrev = prev && !gap && prev.from === m.from && m.t - prev.t < 5 * 60000 && !prev.unsent && !m.unsent;
-          const joinNext = next && next.from === m.from && next.t - m.t < 5 * 60000 && sameDay(m.t, next.t) && !next.unsent && !m.unsent;
-          const el = bubble(c, m, joinPrev && joinNext ? 'mid' : joinPrev ? 'last' : joinNext ? 'first' : 'solo'); if (find && find.q && !hits.includes(m.id)) el.classList.add('dim');
-          list.appendChild(el); prev = m;
-        });
+        thread(list, c, ms);
         if (find && main._findCount) main._findCount.textContent = hits.length ? (Math.min(find.i, hits.length - 1) + 1) + ' / ' + hits.length : (find.q ? T('No results') : '');
         // "Seen by" under your last message
         const lastMine = [...ms].reverse().find((m) => m.mine && !m.sending);
@@ -409,6 +441,54 @@
         const layer = h('div', { class: 'm2-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, onclick: (e) => { if (e.target === layer) close(); } },
           h('div', { class: 'm2-sh-card' }, h('div', { class: 'm2-sh-head' }, h('b', {}, title), h('button', { class: 'm2-ibtn', 'aria-label': T('Close'), onclick: close }, '×')), body, foot ? foot(close) : null));
         document.addEventListener('keydown', onKey, true); root.appendChild(layer); return close;
+      }
+      /* (5.0) forward a message to one or more chats */
+      function forwardSheet(m) {
+        const picked = new Set(); let q = '';
+        const list = h('div', { class: 'm2-sh-list', role: 'group', 'aria-label': T('Chats') }); const go = h('button', { class: 'btn primary', disabled: true }, T('Send'));
+        const all = C.conversations().filter((x) => x.status === 'accepted');
+        const toggle = (id) => { if (picked.has(id)) picked.delete(id); else picked.add(id); go.disabled = !picked.size; go.textContent = picked.size > 1 ? T('Send to') + ' ' + picked.size : T('Send'); paint(); };
+        const paint = () => { list.replaceChildren(...all.filter((x) => !q || x.other.username.toLowerCase().includes(q)).map((x) => h('div', { class: 'm2-pick' + (picked.has(x.id) ? ' on' : ''), role: 'checkbox', tabindex: '0', 'aria-checked': String(picked.has(x.id)), onclick: () => toggle(x.id), onkeydown: (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(x.id); } } },
+          x.group ? gav('sm') : av(x.other.username, x.other.uid, 'sm'), h('span', { class: 'm2-name', translate: 'no' }, x.group ? x.other.username : who1(x.other.uid, x.other.username)), h('span', { class: 'm2-tick', html: sym('check') }))));
+          if (!list.childElementCount) list.appendChild(h('div', { class: 'm2-empty' }, T('No chat with that name.'))); };
+        const find1 = h('input', { class: 'field', type: 'search', placeholder: T('Search'), 'aria-label': T('Search'), oninput: (e) => { q = e.target.value.trim().replace(/^@/, '').toLowerCase(); paint(); } });
+        const what = m.text || (m.img ? T('Photo') : m.voice ? T('Voice message') : m.game ? T('Game challenge') : '');
+        paint();
+        sheet(T('Forward'), h('div', { class: 'm2-sh-body' }, h('div', { class: 'm2-fwd' }, h('span', { html: sym('reply') }), h('span', { translate: 'no' }, what)), find1, list), (close) => {
+          go.onclick = () => { let n = 0; picked.forEach((id) => { try { C.send(id, m.text || '', m.img || null, Object.assign({}, m.voice ? { voice: m.voice, dur: m.dur } : {}, m.game ? { game: m.game } : {})); n++; } catch (e) { fail(e); } }); close(); if (n && PatOS.pill) PatOS.pill.flash({ kind: 'fwd', lead: '<span class="pl-glyph" style="color:#34c759">' + sym('check') + '</span>', title: T('Forwarded'), sub: n > 1 ? n + ' ' + T('chats') : '', tone: '#34c759', status: 'done' }); };
+          return h('div', { class: 'm2-sh-foot' }, h('button', { class: 'btn', onclick: close }, T('Cancel')), go);
+        });
+      }
+      /* (5.0) everything shared in this chat: photos, voice messages, links */
+      function mediaSheet(c) {
+        const ms = C.messages().filter((m) => !m.unsent); const photos = ms.filter((m) => m.img), voices = ms.filter((m) => m.voice), links = [];
+        ms.forEach((m) => { (String(m.text || '').match(URL_RE) || []).forEach((u) => links.push({ u, m })); });
+        let tab = photos.length ? 'p' : voices.length ? 'v' : 'l';
+        const body = h('div', { class: 'm2-sh-body m2-media' });
+        const seg = h('div', { class: 'seg m2-mseg', role: 'tablist' });
+        const paint = () => {
+          seg.replaceChildren(...[['p', T('Photos'), photos.length], ['v', T('Voice'), voices.length], ['l', T('Links'), links.length]].map(([k, l, n]) => h('button', { class: 'tab' + (tab === k ? ' on' : ''), role: 'tab', 'aria-selected': String(tab === k), onclick: () => { tab = k; paint(); } }, l + (n ? ' ' + n : ''))));
+          const go = (m) => { closeIt(); jumpTo(m.id); };
+          const empty = (t) => h('div', { class: 'm2-empty' }, t);
+          body.replaceChildren(seg, tab === 'p' ? (photos.length ? h('div', { class: 'm2-mgrid' }, ...photos.slice().reverse().map((m) => h('button', { class: 'm2-mcell', 'aria-label': T('Photo'), onclick: () => viewPhoto(m.img), oncontextmenu: (e) => { e.preventDefault(); go(m); } }, h('img', { src: m.img, alt: '', loading: 'lazy' })))) : empty(T('No photos in this chat yet.')))
+            : tab === 'v' ? (voices.length ? h('div', { class: 'm2-mlist' }, ...voices.slice().reverse().map((m) => h('div', { class: 'm2-mrow' }, voicePlayer(m), h('small', {}, nameOf(c, m.from) + ' · ' + clock(m.t))))) : empty(T('No voice messages in this chat yet.')))
+            : (links.length ? h('div', { class: 'm2-mlist' }, ...links.slice().reverse().map(({ u, m }) => { let host = u; try { host = new URL(u).hostname.replace(/^www\./, ''); } catch (e) {} return h('button', { class: 'm2-mrow link', onclick: () => go(m) }, h('span', { class: 'm2-lic', html: sym('link') }), h('span', { class: 'm2-lt' }, h('b', {}, host), h('small', {}, u)), h('small', {}, clock(m.t))); })) : empty(T('No links in this chat yet.'))));
+        };
+        paint(); const closeIt = sheet(T('Photos, Voice and Links'), body);
+      }
+      /* (5.0) a calm color behind the messages, or your own photo; for this chat, on this device */
+      function paintWall(list, c) {
+        const w = c && wallOf(c.id); if (!w) return;
+        list.classList.add('walled');
+        if (w.img) list.style.setProperty('--m2-wall', 'url("' + w.img + '")'); else if (WALLS[w.id]) list.style.setProperty('--m2-wall-c', WALLS[w.id][1]);
+      }
+      function wallSheet(c) {
+        const curW = wallOf(c.id); const pick = h('input', { type: 'file', accept: 'image/*', style: { display: 'none' } });
+        const sw = (id) => h('button', { class: 'm2-wsw' + ((curW ? curW.id : 'none') === id ? ' on' : ''), style: WALLS[id][1] ? { '--sw': WALLS[id][1] } : null, 'aria-label': WALLS[id][0], title: WALLS[id][0], onclick: () => { setWall(c.id, id === 'none' ? null : { id }); closeIt(); } }, h('span', {}, WALLS[id][0]));
+        pick.onchange = async () => { const f = pick.files && pick.files[0]; if (!f) return; try { setWall(c.id, { id: 'photo', img: await shrink(f) }); closeIt(); } catch (e) { fail(e); } };
+        const closeIt = sheet(T('Wallpaper'), h('div', { class: 'm2-sh-body' }, h('div', { class: 'm2-walls' }, ...Object.keys(WALLS).map(sw),
+          h('button', { class: 'm2-wsw photo' + (curW && curW.img ? ' on' : ''), style: curW && curW.img ? { backgroundImage: 'url("' + curW.img + '")' } : null, onclick: () => pick.click() }, h('span', { html: sym('image') }), h('span', {}, T('Photo…')))), pick,
+          h('p', { class: 'm2-sh-note' }, T('Only you see it, on this device.'))));
       }
       function groupSheet(c) {
         const friends = C.friends().filter((f) => !c || !c.members.some((p) => p.uid === f.uid));
@@ -448,13 +528,14 @@
       function drawInput(c) {
         const open = c && c.status === 'accepted';
         const input = h('textarea', { class: 'msg-in', rows: '1', placeholder: editing ? T('Edit message') : T('Message'), maxlength: '2000', autocomplete: 'off', enterkeyhint: 'send', 'aria-label': T('Message') });
-        input.addEventListener('input', () => { autosize(input); if (open) C.typing(c.id); sendBtn.classList.toggle('ready', !!input.value.trim()); micBtn.hidden = !!input.value.trim() || !open || !!editing; sendBtn.hidden = !micBtn.hidden ? true : false; });
+        if (c && !editing && drafts()[c.id]) { input.value = drafts()[c.id]; setTimeout(() => { autosize(input); input.dispatchEvent(new Event('input')); }, 0); }
+        input.addEventListener('input', () => { if (c && !editing) saveDraft(c.id, input.value); autosize(input); if (open) C.typing(c.id); sendBtn.classList.toggle('ready', !!input.value.trim()); micBtn.hidden = !!input.value.trim() || !open || !!editing; sendBtn.hidden = !micBtn.hidden ? true : false; });
         // above the field: what you are answering or fixing
         const ctx = replyTo ? h('div', { class: 'm2-ctx' }, h('span', { class: 'm2-ctx-ic', html: sym('reply') }), h('div', {}, h('b', {}, T('Replying to') + ' ' + nameOf(c, replyTo.from)), h('span', {}, replyTo.text)), h('button', { class: 'm2-ibtn', 'aria-label': T('Cancel'), onclick: () => { replyTo = null; redraw(); } }, '×'))
           : editing ? h('div', { class: 'm2-ctx' }, h('span', { class: 'm2-ctx-ic', html: sym('pencil') }), h('div', {}, h('b', {}, T('Editing')), h('span', {}, editing.text)), h('button', { class: 'm2-ibtn', 'aria-label': T('Cancel'), onclick: () => { editing = null; redraw(); } }, '×')) : null;
         // + : a photo, a voice message, a game challenge
         const pick = h('input', { type: 'file', accept: 'image/*', style: { display: 'none' } });
-        pick.onchange = async () => { const f = pick.files && pick.files[0]; pick.value = ''; if (!f) return; try { const d = await shrink(f); C.send(c.id, input.value.trim(), d, replyTo ? { reply: replyTo } : undefined); input.value = ''; replyTo = null; redraw(); } catch (e) { fail(e); } };
+        pick.onchange = async () => { const f = pick.files && pick.files[0]; pick.value = ''; if (!f) return; try { const d = await shrink(f); C.send(c.id, input.value.trim(), d, replyTo ? { reply: replyTo } : undefined); input.value = ''; dropDraft(c.id); replyTo = null; redraw(); } catch (e) { fail(e); } };
         const plus = open && !editing ? h('button', { class: 'm2-ibtn m2-plusbtn', 'aria-label': T('Add'), title: T('Add'), html: sym('plus'), onclick: (e) => { e.stopPropagation(); const o = main.querySelector('.m2-plus'); main.querySelectorAll('.m2-emo, .m2-plus').forEach((x) => x.remove()); if (o) return;
           main.appendChild(h('div', { class: 'm2-plus', role: 'menu' },
             h('button', { role: 'menuitem', onclick: () => { main.querySelector('.m2-plus').remove(); pick.click(); } }, h('span', { html: sym('image') }), T('Photo')),
@@ -468,7 +549,7 @@
         const go = async () => {
           const v = input.value.trim(); if (!v) return; main.querySelectorAll('.m2-emo, .m2-plus').forEach((x) => x.remove());
           if (editing) { const id = editing.id; editing = null; input.value = ''; try { await C.edit(c.id, id, v); } catch (e) { fail(e); } redraw(); return; }
-          input.value = ''; autosize(input); const r = replyTo; replyTo = null; stick = true; // (your own message: show it)
+          input.value = ''; autosize(input); if (c) dropDraft(c.id); const r = replyTo; replyTo = null; stick = true; // (your own message: show it)
           try { if (open) C.send(c.id, v, null, r ? { reply: r } : undefined); else if (c) await C.request(c.other, v); else { const id = await C.request(target, v); if (id) { cur = id; target = null; C.open(id); drawSide(); } } } catch (e) { input.value = v; fail(e); }
           if (r) redraw();
         };

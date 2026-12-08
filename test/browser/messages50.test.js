@@ -1,0 +1,78 @@
+/* Messages in 5.0, without the cloud (test/fixtures/fake-chat.js stands in for js/chat.js): the day once and then only the
+   time after a pause, faces beside group messages, drafts kept per chat, archived chats, a wallpaper per chat, forwarding,
+   photos/voice/links of a chat, and any emoji as a reaction. */
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const { startServer, browser, boot, skipNoBrowser } = require('../helpers');
+
+let srv, b;
+test.before(async () => { if (skipNoBrowser) return; srv = await startServer(); b = await browser(); });
+test.after(async () => { if (b) await b.close(); if (srv) srv.stop(); });
+const FAKE = fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'fake-chat.js'), 'utf8');
+const menuPick = (page, re) => page.evaluate((src) => { const r = new RegExp(src); const it = [...document.querySelectorAll('.menu *')].find((x) => r.test(x.textContent.trim()) && x.children.length < 3); if (it) it.click(); return !!it; }, re.source);
+// (the window that closes stays a moment for its animation: wait until only the new one is there)
+const open = async (page, id) => { await page.evaluate((id) => { PatOS.wm.closeAll(); PatOS.launch('messages', { chat: id }); }, id); await page.waitForFunction(() => document.querySelectorAll('.m2').length === 1 && document.querySelector('.m2 .msg-in'), null, { timeout: 5000 }); await page.waitForTimeout(150); };
+const rowsNamed = (page, re) => page.$$eval('.m2-row .m2-name', (l, src) => l.filter((x) => new RegExp(src).test(x.textContent)).length, re.source);
+
+test('Messages 5.0: calmer days, faces in groups, drafts, archive, wallpaper, forward, shared media, any reaction', { skip: skipNoBrowser }, async () => {
+  const page = await b.newPage({ viewport: { width: 1300, height: 860 } }); const errors = await boot(page, srv.base, { fresh: true });
+  const ev = (f, a) => page.evaluate(f, a);
+  await page.addScriptTag({ content: FAKE });
+  await ev(() => window.__fakeChat());
+  await open(page, 'g_week'); await page.waitForSelector('.m2-msgs .m2-mw');
+
+  // the group: the day once (Yesterday), then only the time; a face beside the last bubble of each run of someone else's messages
+  const days = await page.$$eval('.m2-msgs .m2-day', (l) => l.map((x) => [x.classList.contains('time'), x.textContent]));
+  assert.ok(days[0][1].startsWith('Yesterday') && !days[0][0], 'the first separator names the day: ' + days[0][1]);
+  assert.ok(days.some(([t]) => t), 'a pause the same day shows only the time');
+  assert.equal(days.filter(([t, x]) => !t && /^Today/.test(x)).length, 1, 'Today only once');
+  assert.equal(await page.$$eval('.m2-mw.them .m2-fav', (l) => l.length), 3, 'three faces (lea, PatOS, samuel)');
+  assert.equal(await page.$$eval('.m2-mw.me .m2-fav', (l) => l.length), 0, 'never beside your own');
+
+  // a draft: kept when you leave the chat, shown in the list, given back when you return, gone once sent
+  await open(page, 'c_sam'); await page.waitForSelector('.msg-in');
+  await page.fill('.msg-in', 'rematch tonight?'); await page.waitForTimeout(700);
+  await open(page, 'c_lea'); await page.waitForSelector('.msg-in'); await page.waitForTimeout(300);
+  assert.match(await page.textContent('.m2-side'), /Draft rematch tonight\?/, 'the list shows the draft');
+  await open(page, 'c_sam'); await page.waitForSelector('.msg-in'); await page.waitForTimeout(200);
+  assert.equal(await page.inputValue('.msg-in'), 'rematch tonight?', 'given back');
+  await page.press('.msg-in', 'Enter'); await page.waitForTimeout(700);
+  assert.deepEqual(await ev(() => PatOS.store.get('msgDrafts', {})), {}, 'gone once sent');
+
+  // archive: out of the list, into Archived
+  await page.click('.m2-head .m2-htools button[aria-label="More"]'); assert.ok(await menuPick(page, /^Archive$/), 'Archive in the menu'); await page.waitForTimeout(300);
+  assert.ok(await page.$('.m2-archrow'), 'an Archived row');
+  assert.equal(await rowsNamed(page, /@samuel/), 0, 'out of the list');
+  await page.click('.m2-archrow'); await page.waitForTimeout(200);
+  assert.equal(await rowsNamed(page, /@samuel/), 1, 'shown under Archived');
+
+  // a wallpaper for one chat
+  await open(page, 'c_lea'); await page.waitForSelector('.m2-msgs');
+  await page.click('.m2-head .m2-htools button[aria-label="More"]'); assert.ok(await menuPick(page, /^Wallpaper…$/)); await page.waitForSelector('.m2-walls');
+  await page.click('.m2-wsw[aria-label="Sage"]'); await page.waitForTimeout(300);
+  assert.ok(await page.$('.m2-msgs.walled'), 'the chat has it');
+  assert.equal((await ev(() => PatOS.store.get('msgWalls', {}))).c_lea.id, 'sage');
+
+  // forward a message to two chats
+  await page.click('.m2-mw[data-mid="l3"] .msg-b', { button: 'right' }); assert.ok(await menuPick(page, /^Forward…$/)); await page.waitForSelector('.m2-sheet .m2-pick');
+  await page.locator('.m2-sheet .m2-pick').nth(2).click(); await page.locator('.m2-sheet .m2-pick').nth(3).click(); // (each click redraws the list)
+  assert.match(await page.textContent('.m2-sh-foot .btn.primary'), /2/);
+  await page.click('.m2-sh-foot .btn.primary'); await page.waitForTimeout(300);
+  assert.equal(await ev(() => ['c_sam', 'c_noa'].filter((id) => PatOS.chat.find(id).last === 'doors at 7:30, they play around 8').length), 2, 'sent to both');
+
+  // photos, voice and links of the chat
+  await open(page, 'c_lea'); await page.waitForSelector('.m2-msgs');
+  await page.click('.m2-head .m2-htools button[aria-label="More"]'); assert.ok(await menuPick(page, /^Photos, Voice and Links…$/)); await page.waitForSelector('.m2-media');
+  assert.equal(await page.$$eval('.m2-mcell', (l) => l.length), 1, 'the photo');
+  await page.click('.m2-mseg .tab:nth-child(3)'); assert.match(await page.textContent('.m2-media'), /patos\.app/, 'the link');
+  await page.keyboard.press('Escape');
+
+  // any emoji as a reaction
+  await page.hover('.m2-mw[data-mid="l6"] .msg-b'); await page.click('.m2-mw[data-mid="l6"] .m2-acts button[aria-label="React"]'); await page.click('.m2-rmore');
+  await page.click('.m2-rbar.all button[aria-label="🍕"]'); await page.waitForTimeout(300);
+  assert.match(await page.textContent('.m2-mw[data-mid="l6"] .m2-reacts'), /🍕/);
+  assert.deepEqual(errors, []); await page.close();
+});

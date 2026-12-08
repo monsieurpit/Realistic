@@ -667,3 +667,33 @@
 .ps-dl.del { background: rgba(255,69,58,.16); }
 .ps-dl.gap { opacity: .5; cursor: default; }
 .ps-dn { display: inline-block; width: 30px; opacity: .45; user-select: none; }
+/* (5.0) Messages: a pause shows only the time; in a group, their face beside the last bubble of a run */
+.m2-day.time { margin: 10px 0 6px; font-weight: 600; color: var(--text3); }
+.m2-mw.gav { padding-left: 34px; max-width: min(calc(72% + 34px), 594px); }
+.m2-mw.gav .m2-fav { position: absolute; left: 0; bottom: 0; }
+.m2-mw.gav:has(.m2-reacts) .m2-fav { bottom: 15px; }
+.m2 .msg-av.xs { width: 26px; height: 26px; font-size: 11px; font-weight: 700; }
+/* (5.0) drafts, archived chats, wallpapers, forwarding, shared media, every reaction */
+.m2-draft { font-style: normal; font-weight: 600; color: #ff6961; }
+.m2-archrow { display: flex; align-items: center; gap: 10px; width: calc(100% - 16px); margin: 6px 8px 2px; padding: 9px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--text2); font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+.m2-archrow:hover { background: var(--hover); } .m2-archrow .sym { width: 16px; height: 16px; } .m2-archrow > span:nth-child(2) { flex: 1; font-weight: 600; }
+.m2-archrow small { color: var(--text3); font-variant-numeric: tabular-nums; } .m2-archrow .m2-chev { transition: transform .2s; } .m2-archrow.on .m2-chev { transform: rotate(180deg); }
+.m2-msgs.walled { background-color: color-mix(in srgb, var(--m2-wall-c, transparent) 22%, transparent); background-image: var(--m2-wall, none); background-size: cover; background-position: center; background-attachment: local; }
+.m2-msgs.walled[style*="--m2-wall:"] { background-image: linear-gradient(color-mix(in srgb, var(--win-solid, #1c1c1e) 55%, transparent), color-mix(in srgb, var(--win-solid, #1c1c1e) 55%, transparent)), var(--m2-wall); background-attachment: fixed; }
+.m2-walls { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; padding-top: 4px; }
+.m2-wsw { position: relative; aspect-ratio: 3 / 4; border: 0; border-radius: 12px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding: 8px; color: var(--text); font: 600 12px/1.2 inherit;
+  background: color-mix(in srgb, var(--sw, transparent) 30%, var(--win-solid, #1c1c1e)); box-shadow: inset 0 0 0 1px var(--border2); background-size: cover; background-position: center; }
+.m2-wsw.on { box-shadow: inset 0 0 0 2px var(--accent, #0a84ff); } .m2-wsw:hover { filter: brightness(1.08); }
+.m2-wsw.photo { justify-content: center; color: var(--text2); } .m2-wsw.photo .sym { width: 20px; height: 20px; } .m2-wsw.photo.on { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+.m2-fwd { display: flex; gap: 8px; align-items: flex-start; padding: 9px 11px; border-radius: 12px; background: var(--hover); font-size: 13px; color: var(--text2); max-height: 4.6em; overflow: hidden; } .m2-fwd .sym { width: 14px; height: 14px; flex: none; margin-top: 2px; transform: scaleX(-1); }
+.m2-mseg { align-self: center; margin-bottom: 6px; }
+.m2-mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; }
+.m2-mcell { aspect-ratio: 1; padding: 0; border: 0; border-radius: 8px; overflow: hidden; cursor: zoom-in; background: var(--hover); } .m2-mcell img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .25s; } .m2-mcell:hover img { transform: scale(1.04); }
+.m2-mlist { display: flex; flex-direction: column; gap: 2px; }
+.m2-mrow { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 10px; } .m2-mrow > small { color: var(--text3); font-size: 11.5px; white-space: nowrap; }
+.m2-mrow.link { border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; width: 100%; } .m2-mrow.link:hover { background: var(--hover); }
+.m2-lic { width: 32px; height: 32px; flex: none; border-radius: 8px; display: grid; place-items: center; background: var(--hover); color: var(--accent); } .m2-lic .sym { width: 16px; height: 16px; }
+.m2-lt { flex: 1; min-width: 0; display: flex; flex-direction: column; } .m2-lt b { font-size: 13px; } .m2-lt small { color: var(--text3); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m2-mrow .m2-voice { flex: 1; }
+.m2-rbar .m2-rmore { color: var(--text2); } .m2-rbar .m2-rmore .sym { width: 15px; height: 15px; }
+.m2-rbar.all { display: grid; grid-template-columns: repeat(8, 32px); max-height: 180px; overflow-y: auto; border-radius: 16px; }
