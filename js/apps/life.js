@@ -17,20 +17,18 @@
       if (!document.getElementById('lf-style')) document.head.appendChild(h('style', { id: 'lf-style' }, `/* LIFE 5.0: a sidebar of his life, a live portrait of him, and cards that read like a magazine */
 .lf { container: lf / inline-size; display: grid; grid-template-columns: 212px minmax(0, 1fr); height: 100%; color: var(--text); --lf-line: rgba(127,127,127,.16); --lf-card: rgba(255,255,255,.045); --lf-mute: color-mix(in srgb, var(--text) 62%, transparent); }
 :root[data-theme="light"] .lf { --lf-card: rgba(255,255,255,.72); --lf-line: rgba(0,0,0,.08); }
-.lf-side { display: flex; flex-direction: column; gap: 4px; padding: 14px 10px 12px; border-right: 1px solid var(--lf-line); overflow-y: auto; scrollbar-width: none; background: linear-gradient(180deg, rgba(127,127,127,.06), transparent 60%); }
+.lf-side { display: flex; flex-direction: column; gap: 4px; padding: 14px 10px 12px; border-right: 1px solid var(--lf-line); overflow-y: auto; scrollbar-width: none; }
 .lf-hero { display: flex; flex-direction: column; gap: 8px; padding: 6px 8px 12px; margin-bottom: 4px; border-bottom: 1px solid var(--lf-line); }
 .lf-who { display: flex; align-items: center; gap: 10px; }
-.lf-av { position: relative; flex: 0 0 auto; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font: 700 18px/1 inherit; color: #fff; background: radial-gradient(circle at 30% 25%, #7ab8ff, #0a64d8 60%, #3a1f9e); box-shadow: 0 4px 14px -4px rgba(10,100,216,.6), inset 0 1px 0 rgba(255,255,255,.35); }
+.lf-av { position: relative; flex: 0 0 auto; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font: 700 18px/1 inherit; color: #fff; background: var(--accent, #0a84ff); }
 .lf-av::after { content: ''; position: absolute; right: 0; bottom: 0; width: 11px; height: 11px; border-radius: 50%; background: #8e8e93; box-shadow: 0 0 0 2.5px var(--win-bg, #1c1c1e); }
 :root[data-theme="light"] .lf-av::after { box-shadow: 0 0 0 2.5px #f4f4f6; }
-.lf-hero.live .lf-av::after { background: #30d158; animation: lfPulse 2s ease-in-out infinite; } .lf-hero.night .lf-av::after { background: #5e5ce6; }
-@keyframes lfPulse { 50% { box-shadow: 0 0 0 2.5px var(--win-bg, #1c1c1e), 0 0 0 6px rgba(48,209,88,.25); } }
+.lf-hero.live .lf-av::after { background: #30d158; } .lf-hero.night .lf-av::after { background: #5e5ce6; }
 .lf-who b { display: block; font-size: 16px; letter-spacing: -.2px; } .lf-who small { display: block; font-size: 11.5px; color: var(--lf-mute); }
-.lf-now { font-size: 12.5px; line-height: 1.35; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.lf-place { font-size: 11.5px; color: var(--lf-mute); line-height: 1.3; }
+.lf-now { font-size: 12.5px; line-height: 1.35; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .lf-vitals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 2px; }
 .lf-vital { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; color: var(--lf-mute); }
-.lf-vital svg { width: 34px; height: 34px; } .lf-vital b { font-size: 10.5px; color: var(--text); font-variant-numeric: tabular-nums; }
+.lf-vital svg { width: 28px; height: 28px; } .lf-vital b { font-size: 10.5px; color: var(--text); font-variant-numeric: tabular-nums; }
 .lf-grp { margin: 10px 8px 3px; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--lf-mute); }
 .lf-tabs { display: contents; }
 .lf-tab { display: flex; align-items: center; gap: 9px; width: 100%; border: 0; background: transparent; color: inherit; padding: 7px 9px; border-radius: 9px; cursor: pointer; font: inherit; font-size: 13px; text-align: left; transition: background .15s, transform .25s var(--spring, ease); }
@@ -47,12 +45,12 @@
 .lf-main.in > * { animation: lfIn .38s var(--spring, ease-out) both; } .lf-main.in > :nth-child(2) { animation-delay: .04s; } .lf-main.in > :nth-child(n+3) { animation-delay: .08s; }
 @keyframes lfIn { from { opacity: 0; transform: translateY(8px); } }
 .lf-live { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 6px 12px 6px 10px; border-radius: 999px; background: var(--lf-card); border: 1px solid var(--lf-line); font-size: 12.5px; } .lf-live small { color: var(--lf-mute); }
-.lf-dot { width: 8px; height: 8px; border-radius: 50%; background: #8e8e93; } .lf-live.on .lf-dot { background: #30d158; box-shadow: 0 0 0 4px rgba(48,209,88,.2); animation: lfPulse2 2s ease-in-out infinite; } @keyframes lfPulse2 { 50% { box-shadow: 0 0 0 7px rgba(48,209,88,.08); } }
+.lf-dot { width: 8px; height: 8px; border-radius: 50%; background: #8e8e93; } .lf-live.on .lf-dot { background: #30d158; box-shadow: 0 0 0 3px rgba(48,209,88,.2); }
 .lf-grid { display: block; columns: 290px; column-gap: 14px; }
 .lf-grid > * { break-inside: avoid; margin: 0 0 14px; }
 .lf-card { display: block; background: var(--lf-card); border: 1px solid var(--lf-line); border-radius: 16px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
 :root[data-theme="light"] .lf-card { box-shadow: 0 1px 3px rgba(0,0,0,.06), 0 8px 24px -16px rgba(0,0,0,.18); }
-.lf-card h3 { margin: 0 0 10px; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--lf-mute); line-height: 1.3; }
+.lf-card h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; line-height: 1.3; }
 .lf-h { margin: 18px 0 10px; font-size: 15px; }
 .lf-doing { font-size: 17px; font-weight: 650; letter-spacing: -.2px; line-height: 1.3; margin: 0 0 6px; }
 .lf-meta, .lf-note { margin: 4px 0; color: var(--lf-mute); font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
@@ -60,8 +58,8 @@
 .lf-bar { display: grid; grid-template-columns: minmax(70px, 38%) 1fr 38px; align-items: center; gap: 10px; margin: 7px 0; font-size: 12.5px; }
 .lf-bl { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lf-bl::first-letter { text-transform: uppercase; }
 .lf-bt { height: 6px; border-radius: 3px; background: rgba(127,127,127,.18); overflow: hidden; }
-.lf-bt i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #4aa3ff, #0a84ff); transform-origin: left; animation: lfGrow .7s var(--spring, ease-out) both; }
-.lf-bt i.e { background: linear-gradient(90deg, #d68bff, #bf5af2); } .lf-bt i.g { background: linear-gradient(90deg, #5be37f, #30d158); }
+.lf-bt i { display: block; height: 100%; border-radius: 3px; background: var(--accent, #0a84ff); transform-origin: left; animation: lfGrow .7s var(--spring, ease-out) both; }
+.lf-bt i.g { background: #30d158; }
 @keyframes lfGrow { from { transform: scaleX(0); } }
 .lf-bv { text-align: right; color: var(--lf-mute); font-variant-numeric: tabular-nums; font-size: 11.5px; }
 .lf-goal { margin: 8px 0; font-size: 12.5px; } .lf-goal .lf-bar { grid-template-columns: 0 1fr 38px; margin: 3px 0 0; gap: 0 10px; }
@@ -71,7 +69,7 @@
 .lf-time, .lf-kind { flex: 0 0 auto; width: 84px; color: var(--lf-mute); font-size: 10.5px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; padding-top: 2px; line-height: 1.35; overflow-wrap: anywhere; }
 .lf-kind { width: 104px; font-size: 11.5px; letter-spacing: 0; text-transform: none; font-weight: 600; padding-top: 1px; } .lf-kind::first-letter { text-transform: uppercase; }
 .lf-th { display: block; color: var(--lf-mute); font-style: italic; margin-top: 3px; } .lf-ev.k-dream { color: #bf5af2; } .lf-ev.k-talk { color: #0a84ff; } .lf-ev.k-plan { color: #30d158; } .lf-ev.k-incident { font-weight: 600; }
-.lf-scene { margin: 16px 0 4px; font-weight: 700; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--lf-mute); display: flex; align-items: center; gap: 8px; } .lf-scene::after { content: ''; flex: 1; height: 1px; background: var(--lf-line); } .lf-scene.night { color: #7d7bff; }
+.lf-scene { margin: 16px 0 4px; font-weight: 600; font-size: 12.5px; color: var(--lf-mute); display: flex; align-items: center; gap: 8px; } .lf-scene::after { content: ''; flex: 1; height: 1px; background: var(--lf-line); } .lf-scene.night { color: #7d7bff; }
 .lf-tl { background: var(--lf-card); border: 1px solid var(--lf-line); border-radius: 16px; padding: 4px 16px 10px; }
 .lf-day { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-bottom: 12px; }
 .lf-day .btn { white-space: nowrap; border-radius: 999px; padding: 5px 13px; min-height: 28px; line-height: 1.2; }
@@ -171,9 +169,9 @@
           ((d.stream || []).length ? card(L('What\'s going through his head', 'Ce qui lui passe par la tête'), ...d.stream.filter((x) => Date.parse(x.at) <= Date.now()).slice(-8).map((x) => h('div', { class: 'lf-ev' }, h('span', { class: 'lf-kind' }, t(x.at) + ' · ' + (x.caught ? L('back to it', 'revient') : x.onTask ? L('on task', 'sur sa tâche') : L('wandering', 'dans la lune'))), h('span', {}, tr(x.text)))),
             h('p', { class: 'lf-note' }, L('Every 15 minutes he\'s awake: three minutes of what goes through his head. What comes up is sampled from his state (what he\'s doing, his concerns, his body); his model only puts it into words. Model behaviour, not proof of experience.', 'Aux 15 minutes quand il est réveillé : trois minutes de ce qui lui passe par la tête. Ce qui monte est tiré de son état (ce qu’il fait, ses préoccupations, son corps); son modèle ne fait que le mettre en mots. Un comportement du modèle, pas une preuve d’expérience.'))) : null),
           card(L('Needs', 'Besoins'), bar(L('Energy', 'Énergie'), n.energy, 'n'), bar(L('Hunger (fed)', 'Faim (rassasié)'), n.hunger, 'n'), bar(L('Social', 'Social'), n.social, 'n'), bar(L('Fun', 'Plaisir'), n.fun, 'n')),
-          card(L('Emotions (computed)', 'Émotions (calculées)'), ...['happiness', 'curiosity', 'stress', 'loneliness', 'confidence', 'boredom'].map((k) => bar(k, e[k], 'e')),
+          card(L('Emotions', 'Émotions'), ...['happiness', 'curiosity', 'stress', 'loneliness', 'confidence', 'boredom'].map((k) => bar(k, e[k], 'e')),
             h('p', { class: 'lf-note' }, L('Internal variables kept by fixed rules, not feelings the model announces.', 'Des variables internes tenues par des règles fixes, pas des sentiments annoncés par le modèle.'))),
-          (d.plans && d.plans.length) ? card(L('Plans (from his conversations)', 'Plans (de ses conversations)'), ...d.plans.map((p) => h('div', { class: 'lf-dec' }, h('b', {}, p.date + (p.minute != null ? ' · ' + String(Math.floor(p.minute / 60)).padStart(2, '0') + ':' + String(p.minute % 60).padStart(2, '0') : '')), h('small', {}, p.text)))) : null,
+          (d.plans && d.plans.length) ? card(L('Plans', 'Plans'), ...d.plans.map((p) => h('div', { class: 'lf-dec' }, h('b', {}, p.date + (p.minute != null ? ' · ' + String(Math.floor(p.minute / 60)).padStart(2, '0') + ':' + String(p.minute % 60).padStart(2, '0') : '')), h('small', {}, p.text)))) : null,
           d.mind ? card(L('His mind', 'Sa tête'), bar(L('Self-control', 'Autocontrôle'), d.mind.control, 'e'),
             ...['school', 'training', 'social'].map((k) => bar(L('Motivation: ', 'Motivation : ') + ({ school: L('school', 'école'), training: L('training', 'entraînement'), social: L('people', 'monde') })[k], (d.mind.motivation || {})[k], 'e')),
             ...(d.mind.tasks || []).map((x) => h('div', { class: 'lf-goal' }, h('span', {}, x.text + ' · ' + x.due + (x.remembered ? '' : L(' (forgotten)', ' (oublié)'))), bar('', x.progress, 'g'))),
@@ -218,7 +216,7 @@
         hero.className = 'lf-hero' + (s.live ? ' live' : '') + (s.night ? ' night' : '');
         const vit = (label, v, color) => h('div', { class: 'lf-vital', title: label + ' ' + pct(v) + '%' }, h('span', { html: ring(v, color) }), h('b', {}, pct(v) + '%'), h('span', {}, label));
         hero.replaceChildren(h('div', { class: 'lf-who' }, h('span', { class: 'lf-av' }, 'F'), h('div', {}, h('b', {}, 'Félix'), h('small', {}, s.live ? (s.night ? L('Night scene now', 'Scène de nuit en cours') : L('Live now', 'En direct')) : s.nextAt ? L('Next scene ', 'Prochaine scène ') + t(s.nextAt) : L('Between scenes', 'Entre deux scènes')))),
-          st.doing ? h('div', { class: 'lf-now' }, clean(tr(st.doing))) : null, st.placeName ? h('div', { class: 'lf-place' }, clean(tr(st.placeName))) : null,
+          st.doing ? h('div', { class: 'lf-now', title: clean(tr(st.placeName || '')) }, clean(tr(st.doing))) : null,
           h('div', { class: 'lf-vitals' }, vit(L('Energy', 'Énergie'), n.energy, '#0a84ff'), vit(L('Happy', 'Heureux'), e.happiness, '#30d158'), vit(L('Stress', 'Stress'), e.stress, '#ff9f0a')));
       }
       // (5.0) records written for the machine, made readable: ids (condition:montreal, angrignon_park) and stray quote marks
@@ -327,7 +325,7 @@
             card(L('Weather and season', 'Météo et saison'), h('p', { class: 'lf-doing' }, c.weather ? tr(c.weather.now) + ', ' + c.weather.tempC + '°C' : '—'), h('p', { class: 'lf-meta' }, (c.season || '') + (c.dark ? L(' · dark', ' · noir') : '') + (c.groundSnow ? L(' · snow on the ground', ' · neige au sol') : ''))),
             card(L('Going on', 'En cours'), ...((w.events || []).length ? w.events.map((e) => row(e.kind + (e.visibility === 'private' ? ' 🔒' : ''), tr(e.what) + (e.status !== 'active' ? ' (' + e.status + ')' : ''))) : [h('p', { class: 'lf-meta' }, L('Nothing special: a quiet day.', 'Rien de spécial : une journée tranquille.'))])),
             card(L('Prices', 'Prix'), ...(w.prices || []).map((p) => row(tr(p.name), '$' + Number(p.amount).toFixed(2) + ' / ' + p.unit)))));
-          main.appendChild(card(L('What changed in the world (and whether he noticed)', 'Ce qui a changé dans le monde (pis s’il l’a remarqué)'), ...(w.history || []).slice(0, 40).map((x) => row(t(x.at) + (x.noticedByHim ? ' 👁' : ''), x.entity.replace(/^\w+:/, '') + ': ' + tr(x.cause)))));
+          main.appendChild(card(L('What changed in the world', 'Ce qui a changé dans le monde'), ...(w.history || []).slice(0, 40).map((x) => row(t(x.at) + (x.noticedByHim ? ' 👁' : ''), x.entity.replace(/^\w+:/, '') + ': ' + tr(x.cause)))));
         },
         people(d) {
           main.appendChild(h('div', { class: 'lf-grid' }, ...(d.people || []).map((p) => card(p.name, h('p', { class: 'lf-doing' }, tr(p.now)), bar(L('Mood', 'Humeur'), p.mood, 'e'), bar(L('Stress', 'Stress'), p.stress, 'e'), bar(L('Close to him', 'Proche de lui'), p.closeness, 'g'), bar(L('Trusts him', 'Lui fait confiance'), p.trust, 'g'),
@@ -343,14 +341,14 @@
           main.appendChild(h('div', { class: 'lf-day' }, h('button', { class: 'btn', onclick: () => shift(-1) }, '‹'), h('b', {}, new Date(day + 'T12:00:00Z').toLocaleDateString(PatOS.locale, { weekday: 'long', month: 'long', day: 'numeric' })), h('button', { class: 'btn', onclick: () => shift(1) }, '›')));
           const tl = d.timelines || { world: [], his: [] };
           main.appendChild(h('div', { class: 'lf-grid', style: { gridTemplateColumns: '1fr 1fr' } },
-            card(L('The world (what happened)', 'Le monde (ce qui s’est passé)'), ...(tl.world.length ? tl.world.map((x) => row(t(x.at) + (x.noticedByHim ? ' 👁' : ''), tr(x.cause))) : [h('p', { class: 'lf-meta' }, '—')])),
-            card(L('Félix (what he experienced)', 'Félix (ce qu’il a vécu)'), ...(tl.his.length ? tl.his.map((x) => row(t(x.at) + ' · ' + x.mode, tr(x.text))) : [h('p', { class: 'lf-meta' }, '—')]))));
+            card(L('What happened', 'Ce qui s’est passé'), ...(tl.world.length ? tl.world.map((x) => row(t(x.at) + (x.noticedByHim ? ' 👁' : ''), tr(x.cause))) : [h('p', { class: 'lf-meta' }, '—')])),
+            card(L('What he lived', 'Ce qu’il a vécu'), ...(tl.his.length ? tl.his.map((x) => row(t(x.at) + ' · ' + x.mode, tr(x.text))) : [h('p', { class: 'lf-meta' }, '—')]))));
           main.appendChild(h('p', { class: 'lf-note' }, L('👁: he noticed it. The world goes on whether he knows or not; he only knows what he perceived or was told.', '👁 : il l’a remarqué. Le monde continue qu’il le sache ou pas; il sait juste ce qu’il a perçu ou ce qu’on lui a dit.')));
         },
         mind(d) {
           const m = d.mindView || {};
           main.appendChild(h('div', { class: 'lf-grid' },
-            ...(m.opinions ? [card(L('What he thinks (and why)', 'Ce qu’il pense (pis pourquoi)'), ...(m.opinions.opinions || []).filter((o) => o.says).slice(0, 10).map((o) => h('div', { class: 'lf-dec' }, h('b', {}, o.says), h('small', {}, L('confidence ', 'confiance ') + o.confidence + ' · ' + L('certainty ', 'certitude ') + o.certainty + ' · ' + (o.sources || []).slice(-1).join('') + ((o.changed || []).length ? ' · ' + L('changed his mind', 'a changé d’idée') : '')))), ...((m.opinions.conflicts || []).filter((c) => !c.resolved).map((c) => h('p', { class: 'lf-meta' }, L('Torn: ', 'Déchiré : ') + c.a + ' / ' + c.b))))] : []), // (beta 15, §28)
+            ...(m.opinions ? [card(L('What he thinks', 'Ce qu’il pense'), ...(m.opinions.opinions || []).filter((o) => o.says).slice(0, 10).map((o) => h('div', { class: 'lf-dec' }, h('b', {}, o.says), h('small', {}, L('confidence ', 'confiance ') + o.confidence + ' · ' + L('certainty ', 'certitude ') + o.certainty + ' · ' + (o.sources || []).slice(-1).join('') + ((o.changed || []).length ? ' · ' + L('changed his mind', 'a changé d’idée') : '')))), ...((m.opinions.conflicts || []).filter((c) => !c.resolved).map((c) => h('p', { class: 'lf-meta' }, L('Torn: ', 'Déchiré : ') + c.a + ' / ' + c.b))))] : []), // (beta 15, §28)
             ...(m.reflection && m.reflection.lastReview ? [card(L('Looking back on his week', 'Retour sur sa semaine'), ...m.reflection.lastReview.items.map((i) => row(i.valence >= 0 ? '+' : '−', i.text)), ...(m.reflection.regrets || []).slice(0, 3).map((r) => row(L('regret', 'regret'), r.text)), ...(m.reflection.hesitations || []).slice(0, 3).map((x) => row(L('hesitated', 'hésité'), x.a + ' / ' + x.b + ' (' + x.minutes + ' min)')))] : []),
             ...((m.openThoughts || []).length ? [card(L('Thoughts he hasn\'t finished', 'Pensées pas finies'), ...m.openThoughts.map((x) => row(t(x.since), tr(x.text) + (x.returned ? ' (' + L('came back ', 'revenue ') + x.returned + '×)' : ''))))] : []),
             card(L('Wondering about', 'Se demande'), ...((m.questions || []).length ? m.questions.map((q) => row(q.status, tr(q.text) + (q.answer ? ' → ' + tr(q.answer.text) : ''))) : [h('p', { class: 'lf-meta' }, '—')])),
@@ -358,7 +356,7 @@
             card(L('What he\'s learned works', 'Ce qu’il a appris qui marche'), ...((m.strategies || []).length ? m.strategies.map((s) => row('v' + s.version + (s.retired ? ' ✗' : ''), L('when ', 'quand ') + s.situation + ': ' + s.activity + ' (+' + s.effect + ', ' + s.n + ')')) : [h('p', { class: 'lf-meta' }, '—')])),
             card(L('“What if…”', '« Et si… »'), ...((m.counterfactuals || []).length ? m.counterfactuals.map((c) => h('p', { class: 'lf-meta' }, tr(c.text))) : [h('p', { class: 'lf-meta' }, '—')])),
             card(L('His dreams (the record: he remembers few of them)', 'Ses rêves (le registre : il s’en souvient de peu)'), ...((m.dreamRecord || []).length ? Object.entries((m.dreamRecord || []).reduce((g, x) => { (g[x.night] = g[x.night] || []).push(x); return g; }, {})).slice(0, 3).map(([night, ds]) => h('div', { class: 'lf-dec' }, h('b', {}, L('Night of ', 'Nuit du ') + night + ' · ' + ds.length + L(' dreams', ' rêves') + (ds.some((x) => x.kind === 'nightmare') ? ' · ' + L('a nightmare', 'un cauchemar') : '')), ...ds.slice().reverse().map((x) => h('small', { style: { display: 'block' } }, t(x.at) + ' · ' + x.stage + ' · ' + x.kind + ' · ' + x.feeling + ' — ' + tr(x.plot) + ' · ' + (x.recalled === 'none' ? L('forgotten', 'oublié') : L('he remembers: ', 'il se souvient : ') + x.recalled))))) : [h('p', { class: 'lf-meta' }, L('No nights yet.', 'Pas encore de nuits.'))]), h('p', { class: 'lf-note' }, L('Everyone dreams every night; remembering is the rare part. He recalls something on about 1–4 mornings a week, like people his age.', 'Tout le monde rêve chaque nuit; s’en souvenir, c’est ça qui est rare. Il se souvient de quelque chose 1 à 4 matins par semaine, comme le monde de son âge.'))),
-            card(L('Dreams (as he remembers them)', 'Rêves (comme il s’en souvient)'), ...((m.dreams || []).length ? m.dreams.map((x) => row(x.kind + ' · ' + x.level, tr(x.recollection))) : [h('p', { class: 'lf-meta' }, L('None he remembers.', 'Aucun dont il se souvient.'))]), ...(m.beliefs || []).map((b) => h('p', { class: 'lf-meta' }, L('Believes (from a dream): ', 'Croit (d’un rêve) : ') + tr(b.text)))),
+            card(L('Dreams', 'Rêves'), ...((m.dreams || []).length ? m.dreams.map((x) => row(x.kind + ' · ' + x.level, tr(x.recollection))) : [h('p', { class: 'lf-meta' }, L('None he remembers.', 'Aucun dont il se souvient.'))]), ...(m.beliefs || []).map((b) => h('p', { class: 'lf-meta' }, L('Believes (from a dream): ', 'Croit (d’un rêve) : ') + tr(b.text)))),
             ...((m.intends || []).length ? [card(L('What he means to do', 'Ce qu’il a l’intention de faire'), ...m.intends.map((x) => h('div', { class: 'lf-dec' }, h('b', {}, tr(x.goal.charAt(0).toUpperCase() + x.goal.slice(1)) + ' · ' + ({ pending: L('on his mind', 'dans sa tête'), executing: L('doing it now', 'en train'), awaiting: L('waiting for an answer', 'attend une réponse'), done: L('done', 'fait') }[x.status] || x.status)),
               ...x.thoughts.slice(-2).map((t) => h('small', {}, L('Thought: ', 'Pensée : ') + '“' + t + '”')), x.did ? h('small', {}, t(x.did.at) + ' · ' + (x.did.channel === 'text' ? L('texted: ', 'a texté : ') : L('said: ', 'a dit : ')) + '“' + x.did.message + '”') : null, x.answer ? h('small', {}, L('Answer: ', 'Réponse : ') + x.answer) : null)))] : []),
             ...(m.ego ? [
@@ -366,7 +364,7 @@
                 ...m.ego.domains.map((x) => bar(tr(x.label) + ' (' + L('sure ', 'sûr ') + Math.round(x.certainty * 100) + '%, ' + L('matters ', 'compte ') + Math.round(x.importance * 100) + '%)', x.level, 'g'))),
               card(L('About himself, lately', 'Sur lui-même, dernièrement'), ...(m.ego.threat ? [h('p', { class: 'lf-meta' }, '⚡ ' + tr(m.ego.threat.text))] : []), ...m.ego.pending.map((p) => row(L('to rethink ', 'à repenser ') + t(p.due), tr(p.about))),
                 ...(m.ego.episodes.length ? m.ego.episodes.slice(0, 10).map((e) => row(e.response + (e.emotion ? ' · ' + e.emotion : ''), tr(e.text))) : [h('p', { class: 'lf-meta' }, '—')]), ...m.ego.comparisons.slice(0, 4).map((c) => row(c.response, c.who + ' · ' + c.domain + ' (' + c.other + ' / ' + c.self + ')'))),
-              card(L('Who he is (changes only over weeks)', 'Qui il est (change seulement sur des semaines)'), ...m.ego.identity.map((a) => bar(tr(a.text), a.certainty, 'g'))),
+              card(L('Who he is', 'Qui il est'), ...m.ego.identity.map((a) => bar(tr(a.text), a.certainty, 'g'))),
               h('p', { class: 'lf-note' }, L('Computed records of his self-concept (levels, attributions, defence, reconsideration), not reports of experience.', 'Des enregistrements calculés de son image de soi (niveaux, attributions, défense, remise en question), pas des comptes rendus d’expérience.'))] : []),
             card(L('What he did lately', 'Ce qu’il a fait dernièrement'), h('p', { class: 'lf-meta' }, Object.entries(m.deedCounts || {}).map(([k, n]) => ({ completed: L('done', 'fait'), failed: L('failed', 'raté'), interrupted: L('interrupted', 'interrompu'), abandoned: L('gave up', 'abandonné'), attempted: L('ongoing', 'en cours'), decided: L('decided', 'décidé'), wanted: L('wanted', 'voulu') }[k] || k) + ' ' + n).join(' · ') || '—'), ...(m.deeds || []).slice(0, 10).map((x) => row(({ completed: '✓', failed: '✗', interrupted: '⏸', abandoned: '↩', attempted: '…', decided: '·', wanted: '·' }[x.status] || x.status) + ' ' + t(x.at), tr(x.what) + (x.why && x.why.length ? ' — ' + tr(x.why[x.why.length - 1].replace(/^\w+: /, '')) : '')))),
             card(L('Reading people', 'Lire le monde'), h('p', { class: 'lf-meta' }, m.readingAccuracy && m.readingAccuracy.checked ? L('Right ', 'Juste ') + m.readingAccuracy.right + '/' + m.readingAccuracy.checked : '—'), ...(m.readings || []).slice(0, 5).map((r) => row(r.outcome || L('open', 'ouvert'), tr(r.text))))));
