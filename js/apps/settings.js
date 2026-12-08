@@ -354,8 +354,7 @@
               out.appendChild(h('div', { class: 'su-card' },
                 h('div', { class: 'su-chead' }, h('b', {}, label(tgt), ' ', badge(tgt)), tgt.date ? h('small', {}, fmtDate(tgt.date)) : null),
                 rt(tgt, 'title') ? h('div', { class: 'su-title' }, rt(tgt, 'title')) : null, notesOf(tgt),
-                tgt.beta ? h('p', { class: 'su-small' }, '') : null,
-                h('p', { class: 'su-small' }, ''),
+                !tgt.beta && U.autoAt && U.autoAt() ? h('p', { class: 'su-small' }, (Date.now() >= U.autoAt() ? T('It installs by itself the next time PatOS isn’t in use.') : T('If you don’t, it installs by itself on') + ' ' + fmtDate(new Date(U.autoAt()).toISOString().slice(0, 10)) + ', ' + T('while PatOS isn’t in use.')) + ' ' + T('Your work and windows come back.')) : null,
                 h('div', { class: 'su-btns' }, h('button', { class: 'btn primary', onclick: () => U.restart() }, T('Restart PatOS to Update')))));
             } else if (U) {
               out.appendChild(group(row(T('Check for updates'), h('button', { class: 'btn', disabled: st === 'checking' || st === 'downloading', onclick: () => U.check(true) }, T(st === 'checking' ? 'Checking…' : 'Check Now')), '')));

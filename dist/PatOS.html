@@ -9039,6 +9039,19 @@ PatOS.build = {"channel":"beta","version":"5.0.0","beta":103,"shown":27};
     setInterval(() => { if (!document.hidden) check(true); }, 3 * 60000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) check(false); });
     window.addEventListener('focus', () => check(false)); window.addEventListener('online', () => check(true));
+    /* (5.0) two days after a finished version comes out, it installs by itself while PatOS isn't being used: in the
+       background for 10 minutes, on the lock screen for 3, or untouched for 30. Your work and windows come back (restart).
+       sw.js does the same at the next start for devices that never sit idle. Betas keep their own rule (Beta updates). */
+    U.autoAt = () => { const t = U.target; if (!t || t.beta || !t.date) return 0; const out = Date.parse(String(t.date) + 'T00:00:00Z'); return isFinite(out) ? out + 2 * 864e5 : 0; };
+    let lastInput = Date.now(), hiddenSince = document.hidden ? Date.now() : 0, autoTried = false;
+    ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((ev) => window.addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true, capture: true }));
+    document.addEventListener('visibilitychange', () => { hiddenSince = document.hidden ? Date.now() : 0; });
+    setInterval(() => {
+      if (autoTried || U.state !== 'ready' || !U.newer || !U.autoAt() || Date.now() < U.autoAt()) return;
+      const idle = Date.now() - lastInput;
+      if (!((hiddenSince && Date.now() - hiddenSince > 10 * 60000) || (!PatOS.loggedIn && idle > 3 * 60000) || idle > 30 * 60000)) return;
+      autoTried = true; pageLog('auto update', { want: idOf(U.target), hidden: !!hiddenSince, idle: Math.round(idle / 1000) }); U.restart();
+    }, 60000);
     // a gentle reminder every 20 minutes until it is installed
     setInterval(() => { if (U.state === 'ready' && !document.hidden && PatOS.loggedIn && Date.now() - told > 20 * 60000) tellReady(); }, 30000);
     // just updated (on purpose, or because a beta was used at start): say so once
@@ -13180,7 +13193,7 @@ window.PatOS.frStrings = {
     'Light or dark': 'Clair ou sombre',
     'Diff': 'Différences', 'Undone': 'Annulé', 'Revert all': 'Tout annuler', 'Tested': 'Testé', 'not on screen': 'pas à l’écran', 'looked at the screen': 'regardé l’écran', 'Too big to show.': 'Trop gros pour être affiché.', 'Reverted every change Pat made for this request.': 'Chaque changement fait par Pat pour cette demande a été annulé.', 'Put every file back as it was before this request': 'Remettre chaque fichier comme avant cette demande',
     'Done.': 'Terminé.', 'Rewrote': 'Réécrit', 'lines': 'lignes', 'line': 'ligne', 'in the Trash': 'dans la Corbeille', 'Thinking': 'Réflexion', 'Built': 'Construit', 'Build failed': 'La construction a échoué', 'Build has errors': 'La construction a des erreurs', 'The app runs with no errors': 'L’app roule sans erreur', 'Pat stopped before finishing. Ask again to keep going.': 'Pat a arrêté avant de finir. Redemande pour continuer.',
-    'Code with Pat': 'Coder avec Pat', 'Plan first': 'Planifier', 'Plan': 'Plan', 'Design': 'Design', 'Build it': 'Construire', 'What should change in the plan?': 'Qu’est-ce qui doit changer dans le plan?', 'Change the plan': 'Changer le plan', 'Let Pat use PatOS?': 'Laisser Pat utiliser PatOS?', 'For this request, Pat can open apps, look at the screen, and click and type in PatOS windows, like you would. It never touches PatCode itself, and anything that deletes or signs out asks you first.': 'Pour cette demande, Pat peut ouvrir des apps, regarder l’écran, et cliquer et taper dans les fenêtres de PatOS, comme toi. Il touche jamais à PatCode lui-même, et tout ce qui supprime ou déconnecte te demande d’abord.', 'Looked at': 'Regardé', 'Pat wants to click': 'Pat veut cliquer sur', 'This may delete something or sign you out. Allow it?': 'Ça pourrait supprimer quelque chose ou te déconnecter. Le permettre?', 'in PatOS': 'dans PatOS', 'Stopped.': 'Arrêté.', 'Changed': 'Modifié', 'Created': 'Créé',
+    'Code with Pat': 'Coder avec Pat', 'It installs by itself the next time PatOS isn’t in use.': 'Elle s’installe toute seule la prochaine fois que PatOS n’est pas utilisé.', 'If you don’t, it installs by itself on': 'Sinon, elle s’installe toute seule le', 'while PatOS isn’t in use.': 'pendant que PatOS n’est pas utilisé.', 'Your work and windows come back.': 'Ton travail et tes fenêtres reviennent.', 'Plan first': 'Planifier', 'Plan': 'Plan', 'Design': 'Design', 'Build it': 'Construire', 'What should change in the plan?': 'Qu’est-ce qui doit changer dans le plan?', 'Change the plan': 'Changer le plan', 'Let Pat use PatOS?': 'Laisser Pat utiliser PatOS?', 'For this request, Pat can open apps, look at the screen, and click and type in PatOS windows, like you would. It never touches PatCode itself, and anything that deletes or signs out asks you first.': 'Pour cette demande, Pat peut ouvrir des apps, regarder l’écran, et cliquer et taper dans les fenêtres de PatOS, comme toi. Il touche jamais à PatCode lui-même, et tout ce qui supprime ou déconnecte te demande d’abord.', 'Looked at': 'Regardé', 'Pat wants to click': 'Pat veut cliquer sur', 'This may delete something or sign you out. Allow it?': 'Ça pourrait supprimer quelque chose ou te déconnecter. Le permettre?', 'in PatOS': 'dans PatOS', 'Stopped.': 'Arrêté.', 'Changed': 'Modifié', 'Created': 'Créé',
     'What should Pat build or change? (e.g. a to-do list that remembers its items)': 'Qu’est-ce que Pat devrait créer ou changer? (p. ex. une liste de tâches qui se souvient de ses éléments)',
     'Tell Pat what to build or change. Pat writes PitCode, checks it, runs the app and fixes what fails. New permissions always ask you first.': 'Dis à Pat quoi créer ou changer. Pat écrit du PitCode, le vérifie, lance l’app et corrige ce qui marche pas. Une nouvelle permission te demande toujours d’abord.',
     'Checked': 'Vérifié', 'no problems': 'aucun problème', 'A PatOS account and the internet': 'Un compte PatOS et Internet', 'Running the app': 'L’app roule', 'errors in the console': 'erreurs dans la console',
@@ -37374,8 +37387,7 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
               out.appendChild(h('div', { class: 'su-card' },
                 h('div', { class: 'su-chead' }, h('b', {}, label(tgt), ' ', badge(tgt)), tgt.date ? h('small', {}, fmtDate(tgt.date)) : null),
                 rt(tgt, 'title') ? h('div', { class: 'su-title' }, rt(tgt, 'title')) : null, notesOf(tgt),
-                tgt.beta ? h('p', { class: 'su-small' }, '') : null,
-                h('p', { class: 'su-small' }, ''),
+                !tgt.beta && U.autoAt && U.autoAt() ? h('p', { class: 'su-small' }, (Date.now() >= U.autoAt() ? T('It installs by itself the next time PatOS isn’t in use.') : T('If you don’t, it installs by itself on') + ' ' + fmtDate(new Date(U.autoAt()).toISOString().slice(0, 10)) + ', ' + T('while PatOS isn’t in use.')) + ' ' + T('Your work and windows come back.')) : null,
                 h('div', { class: 'su-btns' }, h('button', { class: 'btn primary', onclick: () => U.restart() }, T('Restart PatOS to Update')))));
             } else if (U) {
               out.appendChild(group(row(T('Check for updates'), h('button', { class: 'btn', disabled: st === 'checking' || st === 'downloading', onclick: () => U.check(true) }, T(st === 'checking' ? 'Checking…' : 'Check Now')), '')));

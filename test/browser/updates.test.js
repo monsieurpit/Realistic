@@ -34,11 +34,11 @@ function release(dir) {
   execFileSync(process.execPath, ['scripts/freeze-release.js', '2.0.0'], { cwd: dir, stdio: 'ignore' });
 }
 /* a new finished version 1.8.0 appears on the website (a copy of 1.7.0 that says it is 1.8.0) */
-function addRelease(dir, v) {
+function addRelease(dir, v, date) { // (out today unless a date is given: two days later it installs by itself)
   const from = path.join(dir, 'releases', '1.7.0'), to = path.join(dir, 'releases', v);
   fs.cpSync(from, to, { recursive: true });
   const vf = path.join(to, 'js', 'version.js');
-  const rec = { version: v, date: '2026-11-05', title: { en: 'Newer', fr: 'Plus récent' }, notes: { en: ['A newer version'], fr: ['Une version plus récente'] } };
+  const rec = { version: v, date: date || new Date().toISOString().slice(0, 10), title: { en: 'Newer', fr: 'Plus récent' }, notes: { en: ['A newer version'], fr: ['Une version plus récente'] } };
   fs.writeFileSync(vf, read(vf).replace('PatOS.version = "1.7.0";', 'PatOS.version = "' + v + '";').replace(/PatOS\.releases = (\[.*\]);/, (m, j) => 'PatOS.releases = ' + JSON.stringify([rec].concat(JSON.parse(j))) + ';').replace(/PatOS\.build = .*;/, 'PatOS.build = ' + JSON.stringify({ channel: 'stable', version: v, beta: 0 }) + ';'));
   const uf = path.join(dir, 'updates.json'); const u = JSON.parse(read(uf)); u.splice(1, 0, rec); fs.writeFileSync(uf, JSON.stringify(u, null, 1));
 }
@@ -168,5 +168,36 @@ test('releasing 2.0.0 (no longer a beta): devices that follow betas move to it b
     await B.page.evaluate(() => { PatOS.update.restart(); });
     await until(B.page, () => window.PatOS && PatOS.build && PatOS.build.version === '2.0.0', 30000);
     await A.ctx.close(); await B.ctx.close();
+  } finally { srv.stop(); c.remove(); }
+});
+
+// (5.0) nobody pressed Update: two days after a finished version came out, the device downloads it quietly and uses it the
+// next time PatOS starts (never while it's in use). A beta never arrives this way on a device without Beta updates.
+test('two days after a finished version comes out, a device that never updated gets it at its next start (and never the beta)', { skip: skipNoBrowser }, async () => {
+  const c = copyProject(); asBeta(c.dir); const srv = await startServer({ cwd: c.dir, root: 'stable' });
+  try {
+    const { ctx, page } = await visit(srv);
+    assert.equal(await page.evaluate(() => PatOS.build.version), '1.7.0');
+    addRelease(c.dir, '1.9.0', new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10));
+    await page.evaluate(() => PatOS.updateManager.ask({ patosCheck: true }, 120000));
+    const st = await until(page, async () => { const s = await PatOS.updateManager.ask({ patosVersion: true }, 5000); return s && s.pending === '1.9.0' && s; }, 60000);
+    assert.equal(st.installed, '1.7.0', 'downloaded, not switched while in use');
+    await reload(page);
+    assert.deepEqual(await page.evaluate(() => PatOS.build), { channel: 'stable', version: '1.9.0', beta: 0 }, 'used at the next start, the finished version and not the beta');
+    // Software Update says it happened
+    await page.evaluate(() => PatOS.update.check(true)); assert.equal(await page.evaluate(() => PatOS.update.newer), false);
+    await ctx.close();
+  } finally { srv.stop(); c.remove(); }
+});
+
+test('a finished version out for less than two days waits for the person', { skip: skipNoBrowser }, async () => {
+  const c = copyProject(); asBeta(c.dir); const srv = await startServer({ cwd: c.dir, root: 'stable' });
+  try {
+    const { ctx, page } = await visit(srv);
+    addRelease(c.dir, '1.9.0', new Date(Date.now() - 864e5).toISOString().slice(0, 10));
+    await page.evaluate(() => PatOS.updateManager.ask({ patosCheck: true }, 120000));
+    const st = await status(page); assert.equal(st.pending, null); await reload(page);
+    assert.equal(await page.evaluate(() => PatOS.build.version), '1.7.0');
+    await ctx.close();
   } finally { srv.stop(); c.remove(); }
 });

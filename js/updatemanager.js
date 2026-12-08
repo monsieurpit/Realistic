@@ -141,6 +141,19 @@
     setInterval(() => { if (!document.hidden) check(true); }, 3 * 60000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) check(false); });
     window.addEventListener('focus', () => check(false)); window.addEventListener('online', () => check(true));
+    /* (5.0) two days after a finished version comes out, it installs by itself while PatOS isn't being used: in the
+       background for 10 minutes, on the lock screen for 3, or untouched for 30. Your work and windows come back (restart).
+       sw.js does the same at the next start for devices that never sit idle. Betas keep their own rule (Beta updates). */
+    U.autoAt = () => { const t = U.target; if (!t || t.beta || !t.date) return 0; const out = Date.parse(String(t.date) + 'T00:00:00Z'); return isFinite(out) ? out + 2 * 864e5 : 0; };
+    let lastInput = Date.now(), hiddenSince = document.hidden ? Date.now() : 0, autoTried = false;
+    ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((ev) => window.addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true, capture: true }));
+    document.addEventListener('visibilitychange', () => { hiddenSince = document.hidden ? Date.now() : 0; });
+    setInterval(() => {
+      if (autoTried || U.state !== 'ready' || !U.newer || !U.autoAt() || Date.now() < U.autoAt()) return;
+      const idle = Date.now() - lastInput;
+      if (!((hiddenSince && Date.now() - hiddenSince > 10 * 60000) || (!PatOS.loggedIn && idle > 3 * 60000) || idle > 30 * 60000)) return;
+      autoTried = true; pageLog('auto update', { want: idOf(U.target), hidden: !!hiddenSince, idle: Math.round(idle / 1000) }); U.restart();
+    }, 60000);
     // a gentle reminder every 20 minutes until it is installed
     setInterval(() => { if (U.state === 'ready' && !document.hidden && PatOS.loggedIn && Date.now() - told > 20 * 60000) tellReady(); }, 30000);
     // just updated (on purpose, or because a beta was used at start): say so once

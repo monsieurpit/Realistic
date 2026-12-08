@@ -140,17 +140,17 @@ async function cleanup() {
 /* switch to a downloaded version; the one that was running stays as "previous" */
 async function promote(m) {
   const id = m.id; log('promote', { id });
-  await update((s) => Object.assign({}, s, { previous: s.installed && s.installed !== id ? s.installed : s.previous, installed: id, ver: verOf(m), pendingVer: null, pending: null, pendingMigrate: false, useOld: false, since: Date.now(), starts: 0, legacy: false }));
+  await update((s) => Object.assign({}, s, { previous: s.installed && s.installed !== id ? s.installed : s.previous, installed: id, ver: verOf(m), pendingVer: null, pending: null, pendingAuto: false, pendingMigrate: false, useOld: false, since: Date.now(), starts: 0, legacy: false }));
   await cleanup();
 }
 // at the start of PatOS: a beta that was downloaded earlier (Beta updates on), or an old copy's move, is used now
 async function promoteAtStart() {
-  const id = state && state.pending; if (!id || !(state.channel === 'beta' || state.pendingMigrate)) return;
+  const id = state && state.pending; if (!id || !(state.channel === 'beta' || state.pendingMigrate || (state.pendingAuto && state.channel === 'stable' && !state.useOld))) return;
   const ok = await isComplete(id); log('promote at start', { id, ok });
   await update((s) => {
     if (s.pending !== id) return null; // changed meanwhile
-    if (!ok) return Object.assign({}, s, { pending: null, pendingMigrate: false });
-    return Object.assign({}, s, { previous: s.installed && s.installed !== id ? s.installed : s.previous, installed: id, ver: s.pendingVer || null, pending: null, pendingVer: null, pendingMigrate: false, useOld: false, since: Date.now(), starts: 0, legacy: false });
+    if (!ok) return Object.assign({}, s, { pending: null, pendingMigrate: false, pendingAuto: false });
+    return Object.assign({}, s, { previous: s.installed && s.installed !== id ? s.installed : s.previous, installed: id, ver: s.pendingVer || null, pending: null, pendingVer: null, pendingAuto: false, pendingMigrate: false, useOld: false, since: Date.now(), starts: 0, legacy: false });
   });
   await cleanup();
 }
@@ -166,6 +166,24 @@ async function checkBeta() {
   await download(m);
   // (the choice may have changed while it downloaded: then the files are simply thrown away by cleanup)
   await update((s) => (s.channel === 'beta' && m.id !== s.installed ? Object.assign({}, s, { pending: m.id, pendingVer: verOf(m), pendingMigrate: false }) : null)); await cleanup();
+}
+/* (5.0) a finished version nobody installed: two days after it came out, it is downloaded quietly and used the next time
+   PatOS starts (so never while someone is using it). Not for betas (Beta updates has its own rule above), and not on a device
+   that went back to its previous version on purpose (useOld). This worker is shared by every version, so devices still on an
+   older PatOS get it too. */
+const AUTO_AFTER = 2 * 864e5; let lastStableCheck = 0;
+async function checkStable(force) {
+  await stateReady; if (!state || state.channel !== 'stable' || state.useOld) return;
+  if (!force && Date.now() - lastStableCheck < 10 * 60000) return; lastStableCheck = Date.now();
+  const cur = state.ver || (STABLE_ID.test(String(state.installed)) ? { version: state.installed, beta: 0 } : null); if (!cur) return;
+  let list; try { list = await (await fetch('/api/updates', { cache: 'no-store' })).json(); } catch (e) { return; }
+  const r = Array.isArray(list) ? list.find((x) => x && !x.beta && STABLE_ID.test(String(x.version))) : null; if (!r || !r.date) return;
+  const out = Date.parse(String(r.date) + 'T00:00:00Z'); if (!isFinite(out) || Date.now() - out < AUTO_AFTER) return;
+  if (!newerVer({ version: r.version, beta: 0 }, cur) || state.pending === r.version || state.installed === r.version) return;
+  log('auto update', { id: r.version, out: r.date });
+  let m; try { m = await fetchManifest(r.version); } catch (e) { log('auto update failed', { err: String((e && e.message) || e) }); return; }
+  await download(m);
+  await update((s) => (s.channel === 'stable' && !s.useOld && m.id !== s.installed ? Object.assign({}, s, { pending: m.id, pendingVer: verOf(m), pendingMigrate: false, pendingAuto: true }) : null)); await cleanup();
 }
 async function setChannel(ch) {
   await prepare().catch(() => {}); if (!state) return;
@@ -225,7 +243,7 @@ self.addEventListener('message', (e) => {
       await stateReady; if (!(await hasVersion(state))) await prepare().catch(() => {});
       if (!state) return reply({ ok: false, reason: 'none' });
       if (d.patosHello) { log('hello', { betaOn: !!d.patosHello.betaOn }); await setChannel(d.patosHello.betaOn ? 'beta' : 'stable'); await checkBeta().catch(() => {}); }
-      if (d.patosCheck) { await checkBeta().catch(() => {}); if (state.legacy && !state.pending) await prepare().catch(() => {}); }
+      if (d.patosCheck) { await checkBeta().catch(() => {}); await checkStable(true).catch(() => {}); if (state.legacy && !state.pending) await prepare().catch(() => {}); }
       if (d.patosInstall) {
         log('install asked', { want: d.patosInstall });
         const want = d.patosInstall.beta ? 'beta' : String(d.patosInstall.id || '');
@@ -273,7 +291,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.open(url.pathname.startsWith('/pyodide/') ? 'patos-data-pyodide' : 'patos-data-pdf-3.11.174').then((c) => c.match(e.request, { ignoreSearch: true }).then((m) => m || fetch(e.request).then((r) => { if (r.ok && r.status === 200) c.put(e.request, r.clone()); return r; }))));
     return;
   }
-  if (e.request.destination === 'document' && Date.now() - lastBetaCheck > 60000) { lastBetaCheck = Date.now(); e.waitUntil(stateReady.then(() => checkBeta()).catch(() => {})); } // a newer beta is fetched in the background
+  if (e.request.destination === 'document' && Date.now() - lastBetaCheck > 60000) { lastBetaCheck = Date.now(); e.waitUntil(stateReady.then(() => checkBeta()).then(() => checkStable()).catch(() => {})); } // a newer beta is fetched in the background
   e.respondWith(serve(e.request, url));
 });
 
