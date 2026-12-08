@@ -139,7 +139,7 @@ html.lg-on.mobile #spotlight .sp-box:not(#_) { --g-b: 26px !important; --g-t: rg
 .mobile .notes-side { width: auto; max-height: 34%; border-right: 0; border-bottom: 1px solid var(--border); }
 .mobile .notes-ed { padding: 0 18px 18px; }
 .mobile .st-side { width: auto; display: flex; gap: 6px; overflow-x: auto; padding: 8px 10px; border-right: 0; border-bottom: 1px solid var(--border); flex: 0 0 auto; scrollbar-width: none; }
-.mobile .st-user { display: none; }
+
 .mobile .st-si { flex: 0 0 auto; width: auto; border-radius: 18px; background: var(--hover); padding: 0 12px; height: 34px; }
 .mobile .st-main { padding: 14px 16px 30px; }
 .mobile .st-row { flex-wrap: wrap; }
@@ -150,7 +150,7 @@ html.lg-on.mobile #spotlight .sp-box:not(#_) { --g-b: 26px !important; --g-t: rg
 .mobile .cal-more { display: none; }
 .mobile .mu-wrap { flex-direction: column; }
 .mobile .mu-stage { flex: 0 0 42%; }
-.mobile .mu-list { width: auto; flex: 1; }
+
 .mobile .mu-bar { flex-wrap: wrap; height: auto; padding: 10px 14px; gap: 8px; }
 .mobile .mu-time { order: 5; flex-basis: 100%; } .mobile .mu-vol, .mobile .mu-bar > span { display: none; } .mobile .mu-info { display: block; flex: 1; }
 .mobile .win-body:has(.pt-wrap) { flex-direction: column-reverse; }
@@ -161,7 +161,7 @@ html.lg-on.mobile #spotlight .sp-box:not(#_) { --g-b: 26px !important; --g-t: rg
 .mobile .br-tab { min-width: 90px; }
 .mobile .nt-grid { grid-template-columns: repeat(4, 1fr); width: 100%; max-width: 420px; } .mobile .nt-tile { padding: 8px 2px; } .mobile .nt-logo { font-size: 54px; } .mobile .nt-page { padding: 30px 16px; }
 .mobile .g3d-panel { top: auto; bottom: calc(var(--sab) + 30px); left: 10px; right: 10px; width: auto; max-height: 42%; }
-.mobile .am-stats { grid-template-columns: repeat(3, 1fr); }
+
 .mobile .ph-grid { grid-template-columns: repeat(3, 1fr); gap: 2px; }
 .mobile .clk-row { gap: 60px; } .mobile .clk-big { font-size: 64px; }
 .mobile .ab { flex-direction: column; text-align: center; overflow-y: auto; } .mobile .ab-row { justify-content: center; }
@@ -295,7 +295,7 @@ html.mobile.m-kb { --app-bottom: 0px; }
 .mobile .m-stack .st-side .st-si:last-of-type { border-radius: 0 0 12px 12px; border-bottom: 0; }
 .mobile .m-stack .st-side .st-si::after { content: '›'; margin-left: auto; color: var(--text3); font-size: 20px; }
 .mobile .m-stack .st-side .st-si.on { background: var(--card); color: var(--text); }
-.mobile .m-stack .st-user { display: flex; margin: 4px 0 14px; }
+
 .mobile .m-stack .st-side .field { width: 100%; margin-bottom: 12px; }
 .mobile .m-stack .st-main.m-detail { overflow-y: auto; }
 .mobile .m-stack .st-main > h1:first-child { display: none; }
@@ -340,7 +340,6 @@ html.mobile.m-kb { --app-bottom: 0px; }
 .mobile .ps-side { padding: 10px 12px; gap: 6px; overflow: auto; }
 .mobile .ps-sidehead { padding: 4px 4px 10px; font-size: 17px; } .mobile .ps-sidehead .tbtn { width: 40px; height: 40px; font-size: 22px; border-radius: 20px; }
 .mobile .ps-file { min-height: 50px; padding: 10px 14px; border-radius: 14px; font-size: 16px; background: var(--card, #8881); } .mobile .ps-file.on { background: var(--accent, #0a84ff); }
-.mobile .ps-tip { display: none; }
 /* code: the colors and the text box must use the same size, or they drift apart (and 16px stops iOS zooming into the box) */
 .mobile .ps-fname { padding: 8px 14px; font-size: 13px; }
 .mobile .ps-ed, .mobile .ps-hl, .mobile .ps-ta, .mobile .ps-gut { font-size: 15px !important; line-height: 23px !important; }

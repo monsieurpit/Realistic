@@ -125,7 +125,7 @@ html:not(.reduce-motion) .dlg { animation: dlgIn var(--spring-dur-short) var(--s
 .st-si.st-si-one.on small, .st-si-one:hover small { opacity: .8; }
 .st-app-ic { width: 28px; height: 28px; flex: none; display: grid; place-items: center; } .st-app-ic > * { width: 28px !important; height: 28px !important; }
 .st-chev { opacity: .45; font-size: 18px; margin-left: auto; }
-.st-col { flex-direction: column; align-items: stretch; gap: var(--sp-2); }
+
 .st-ws-steps { width: 100%; font: 13px/1.5 ui-monospace, Menlo, monospace; resize: vertical; }
 .st-ws-check { font-size: var(--fs-cap); } .st-ws-check.ok { color: var(--ok); } .st-ws-check.bad { color: var(--bad); }
 .st-apps .st-search { margin-bottom: var(--sp-3); width: 100%; }
@@ -383,8 +383,8 @@ html:not(.reduce-motion) .dlg { animation: dlgIn var(--spring-dur-short) var(--s
 .pl-act { min-width: 40px; height: 40px; padding: 0 12px; border-radius: 20px; border: 0; background: rgba(255,255,255,.13); color: #fff; display: grid; place-items: center; cursor: pointer; font: 600 13px/1 inherit; transition: background .15s, transform .15s; }
 .pl-act .sym { width: 18px; height: 18px; stroke-width: 2.2; } .pl-act:hover { background: rgba(255,255,255,.22); } .pl-act:active { transform: scale(.92); }
 .pl-act.main { background: #fff; color: #000; min-width: 48px; height: 48px; border-radius: 24px; } .pl-act.main .sym { width: 22px; height: 22px; } .pl-act.main:hover { background: rgba(255,255,255,.88); }
-.pl-mini { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border: 0; border-radius: 14px; background: rgba(255,255,255,.07); color: #fff; text-align: left; cursor: pointer; font: inherit; font-size: 12.5px; }
-.pl-mini:hover { background: rgba(255,255,255,.13); } .pl-mini .pl-t { flex: 1; } .pl-mini .pl-t b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+ .pl-mini .pl-t { flex: 1; }
 /* the second thing, as a bubble beside it */
 #pill-side { pointer-events: auto; width: 24px; height: 24px; padding: 3px; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: #fff;
   background: linear-gradient(180deg, rgba(34,34,40,.86), rgba(10,10,14,.9)); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); box-shadow: 0 6px 16px -4px rgba(0,0,0,.5), inset 0 0 0 .5px rgba(255,255,255,.16);

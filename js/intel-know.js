@@ -81,9 +81,11 @@
   const langName = (c) => L(NAMES[c][0], NAMES[c][1]);
   // French or English? (accents and common little words; anything else is taken as English)
   const looksFrench = (s) => /[àâçéèêëîïôûùüÿœ]/i.test(s) || /\b(le|la|les|un|une|des|je|tu|il|nous|vous|bonjour|merci|est|et|du|pour|avec|pas)\b/i.test(s);
-  PatOS.translate = async function (text, from, to) {
-    const j = await getJSON('https://api.mymemory.translated.net/get?q=' + enc(String(text).slice(0, 500)) + '&langpair=' + from + '|' + to);
+  // from 'auto' lets the service guess; pass an object as info to learn what it guessed (info.detected)
+  PatOS.translate = async function (text, from, to, info) {
+    const j = await getJSON('https://api.mymemory.translated.net/get?q=' + enc(String(text).slice(0, 500)) + '&langpair=' + (from === 'auto' ? 'Autodetect' : from) + '|' + to);
     const t = j.responseData && j.responseData.translatedText;
+    if (info && j.responseData && j.responseData.detectedLanguage) info.detected = String(j.responseData.detectedLanguage);
     if (!t || /MYMEMORY WARNING/i.test(t)) throw new Error(L('The free translation limit was reached for today. Try again tomorrow.', 'La limite de traductions gratuites est atteinte pour aujourd’hui. Réessaie demain.'));
     return t.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
   };

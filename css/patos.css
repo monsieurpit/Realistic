@@ -458,8 +458,8 @@ body.patos-fs #desktop-widgets, body.patos-fs .desk-widgets { transition: opacit
 .st-side { display: flex; flex-direction: column; }
 .st-legal { margin-top: auto; padding: 14px 10px 6px; text-align: left; font-size: 11.5px; color: var(--text3); text-decoration: underline; text-underline-offset: 2px; background: none !important; box-shadow: none !important; border: 0 !important; }
 .st-legal:hover, .st-legal.on { color: var(--accent); }
-.st-legal-when { font-size: 12.5px; color: var(--text2); margin: -4px 0 14px; }
-.st-legal-text { max-width: 720px; color: var(--text); user-select: text; -webkit-user-select: text; }
+
+
 /* (3.2) a window's shadow while it is dragged: on its own layer, so moving it redraws nothing under it (js/wm.js) */
 .win-ghost-shadow { position: absolute; pointer-events: none; will-change: translate; background: transparent; }
 .window.shadow-out { box-shadow: none !important; transition: none !important; }

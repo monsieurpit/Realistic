@@ -36,7 +36,7 @@ test('facts, offline, in English and French', { skip: skipNoBrowser }, async () 
 test('translate uses the Translate app; weather, currencies, sunset, helpers and small talk', { skip: skipNoBrowser }, async () => {
   const tr = await ask('translate good night to Spanish');
   assert.match(tr.message, /“good night” in Spanish: “buenas noches”/); assert.equal(tr.card.value, 'buenas noches');
-  await page.waitForSelector('.tr-out'); assert.equal(await page.evaluate(() => document.querySelector('.tr-box').value), 'good night', 'the Translate app shows it');
+  await page.waitForSelector('.trx-out'); assert.equal(await page.evaluate(() => document.querySelector('.trx-in').value), 'good night', 'the Translate app shows it');
   assert.match((await ask('how do you say thank you in German')).message, /in German/);
   const wx = await ask('what’s the weather in Paris'); assert.match(wx.message, /It’s 4° and cloudy in Paris \(feels like 1°\)\. Today: 1° to 7°, 10% chance of rain/); assert.deepEqual(wx.buttons, ['Open Weather']);
   assert.match((await ask('will it rain tomorrow in Paris')).message, /Tomorrow in Paris: light rain, 2° to 9°, 80% chance/);
