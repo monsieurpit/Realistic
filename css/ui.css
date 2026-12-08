@@ -72,3 +72,14 @@
 html:not(.show-focus) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="color"]), textarea, [contenteditable]:not([contenteditable="false"])):is(:focus, :focus-visible) { outline: none !important; box-shadow: none !important; }
 html:not(.show-focus) :is(.field, .fd-search, .st-search, .rm-search, .ph-search, .pb-hsearch, .m2-search, .cal-search, .nt-search, .of-ssearch, .wx-search, .pg-qwrap, .br-omniwrap, .ytx-q, .gr-in, .of-name, .sh-ref, .yt-search, .msg-field):is(:focus, :focus-within) { outline: none !important; box-shadow: none !important; }
 html.lg-on:not(.show-focus) :is(.field, .fd-search, .st-search, .rm-search, .ph-search, .pb-hsearch, .m2-search, .cal-search, .nt-search, .of-ssearch, .wx-search, .pg-qwrap, .br-omniwrap, .ytx-q, input[type="search"]):focus-within { box-shadow: inset 0 1px 3px rgba(0,0,0,.14) !important; }
+/* (5.0) the welcome after the update: one card, a short list, two buttons */
+.wn50 { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; padding: 20px; background: rgba(0,0,0,.32); animation: uiFade var(--dur-fast); }
+.wn50-card { width: min(460px, 100%); max-height: calc(100% - 24px); overflow: auto; padding: 28px 28px 20px; border-radius: var(--r-lg); background: var(--win-solid, #1c1c1e); color: var(--text); box-shadow: 0 24px 60px rgba(0,0,0,.4), inset 0 0 0 .5px var(--border2); animation: uiRise var(--dur-med) var(--ease-out); }
+.wn50-k { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--accent); }
+.wn50-card h2 { margin: 0 0 18px; font-size: 26px; font-weight: 700; letter-spacing: -.01em; }
+.wn50-l { list-style: none; margin: 0 0 22px; padding: 0; display: grid; gap: 14px; }
+.wn50-l li { display: grid; grid-template-columns: 28px 1fr; gap: 12px; align-items: start; }
+.wn50-ic { width: 28px; height: 28px; display: grid; place-items: center; color: var(--accent); } .wn50-ic svg { width: 22px; height: 22px; }
+.wn50-l b { display: block; font-size: 14px; } .wn50-l span:not(.wn50-ic) { display: block; font-size: 13px; color: var(--text2); line-height: 1.35; margin-top: 1px; }
+.wn50-a { display: flex; justify-content: flex-end; gap: 8px; }
+html.mobile .wn50-a { flex-direction: column-reverse; } html.mobile .wn50-a .btn { width: 100%; }

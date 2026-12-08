@@ -3063,5 +3063,13 @@ window.PatOS.frStrings = {
     // (5.0) the Playground in PatCode, Galleries in Photos
     'Playground': 'Bac à sable', 'Try code without a project': 'Essaie du code sans projet', 'HTML, CSS, JavaScript and Python, with a live preview. Python runs right in PatOS.': 'HTML, CSS, JavaScript et Python, avec un aperçu en direct. Python roule directement dans PatOS.',
     'Open PatCode': 'Ouvrir PatCode', 'PatCode': 'PatCode', 'Save in Documents': 'Enregistrer dans Documents', 'Templates': 'Modèles',
-    'Hello World': 'Bonjour le monde', 'Bouncing Balls': 'Balles qui rebondissent', 'To-Do App': 'Liste de tâches', 'Python: Hello': 'Python : Bonjour', 'Python: Guess the Number': 'Python : Devine le nombre', 'Python: Save a File': 'Python : Enregistrer un fichier', 'Python: Math & Data': 'Python : Maths et données'
+    'Hello World': 'Bonjour le monde', 'Bouncing Balls': 'Balles qui rebondissent', 'To-Do App': 'Liste de tâches', 'Python: Hello': 'Python : Bonjour', 'Python: Guess the Number': 'Python : Devine le nombre', 'Python: Save a File': 'Python : Enregistrer un fichier', 'Python: Math & Data': 'Python : Maths et données',
+    // (5.0) the welcome after the update
+    'Welcome to Daylight': 'Bienvenue dans Plein jour', 'See What’s New': 'Voir les nouveautés',
+    'Clearer Liquid Glass': 'Un Liquid Glass plus clair', 'Glass that shows what’s behind it, like the real thing.': 'Du verre qui montre ce qu’il y a derrière, comme le vrai.',
+    'A livelier Pill': 'Une Pilule plus vivante', 'It moves like a drop, and you can answer messages in it.': 'Elle bouge comme une goutte, et tu peux y répondre à tes messages.',
+    'Focus and Night Shift': 'Concentration et Veilleuse', 'Work, Personal and Sleep, with schedules, and warmer colors at night.': 'Travail, Personnel et Sommeil, avec des horaires, et des couleurs plus chaudes le soir.',
+    'A better Messages': 'Un meilleur Messages', 'Drafts, any reaction, link previews, wallpapers and search.': 'Brouillons, n’importe quelle réaction, aperçus de liens, fonds et recherche.',
+    'Desktops and a new lock screen': 'Des bureaux et un nouvel écran verrouillé', 'Up to six desktops, hot corners, clock styles and widgets.': 'Jusqu’à six bureaux, des coins actifs, des styles d’horloge et des widgets.',
+    'Apps redesigned': 'Des apps repensées', 'Maps, Shortcuts, Voice Memos, Piano, Stickies and more.': 'Plans, Raccourcis, Mémos vocaux, Piano, Post-it et plus.'
 };

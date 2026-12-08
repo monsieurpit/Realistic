@@ -38,14 +38,22 @@ test('Tips: collections, every Try it works, search, seen is remembered', { skip
   assert.deepEqual(errors, []); await page.close();
 });
 
-test('Tips in French, and a nudge once after the update', { skip: skipNoBrowser }, async () => {
-  const page = await b.newPage({ viewport: { width: 1300, height: 860 } }); const errors = await boot(page, srv.base, { fresh: true });
+test('Tips in French, and the 5.0 welcome once after the update (See What’s New opens the tour)', { skip: skipNoBrowser }, async () => {
+  const page = await b.newPage({ viewport: { width: 1300, height: 860 } }); const errors = await boot(page, srv.base, { fresh: true, welcome50: true });
   const ev = (f, a) => page.evaluate(f, a);
-  await page.waitForTimeout(6800);
-  assert.ok(await ev(() => PatOS.nc.list().some((n) => /PatOS 4\.0/.test(n.title))), 'the nudge to see what’s new');
-  await ev(() => { PatOS.lang = 'fr'; });
+  await page.waitForSelector('#wn50 .wn50-card', { timeout: 6000 });
+  assert.match(await page.textContent('#wn50'), /Welcome to Daylight[\s\S]*Clearer Liquid Glass/);
+  await page.waitForFunction(() => document.activeElement && document.activeElement.textContent === 'Continue', null, { timeout: 2000 }); // (Continue has the focus)
+  await page.click('#wn50 .btn:not(.primary)'); await page.waitForSelector('.tips-app .tp-card');
+  assert.equal(await page.$('#wn50'), null); assert.equal(await ev(() => PatOS.store.get('welcome50')), true, 'only once');
+  assert.match(await page.textContent('.tips-app .tp-head h1'), /New in 5\.0/);
+  // after a restart it doesn't come back
+  await page.reload(); await page.waitForFunction(() => window.PatOS && PatOS.boot); await page.evaluate(() => PatOS.boot.login()); await page.waitForTimeout(2200);
+  assert.equal(await page.$('#wn50'), null, 'not again');
+  await ev(() => { PatOS.lang = 'fr'; PatOS.wm.windows.slice().forEach((w) => w.close()); });
   await ev(() => PatOS.launch('tips')); await page.waitForSelector('.tp-card');
   const txt = await ev(() => document.querySelector('.tips-app').textContent);
-  assert.match(txt, /Nouveau dans 4\.0/); assert.match(txt, /Des widgets sur ton bureau/); assert.match(txt, /Raccourcis clavier/);
+  assert.match(txt, /Nouveau dans 5\.0/); assert.match(txt, /Un Liquid Glass plus clair/); assert.match(txt, /Raccourcis clavier/);
+  await ev(() => PatOS.welcome50()); assert.match(await page.textContent('#wn50'), /Bienvenue dans Plein jour/); await page.keyboard.press('Escape'); assert.equal(await page.$('#wn50'), null, 'Escape closes it');
   assert.deepEqual(errors, []); await page.close();
 });

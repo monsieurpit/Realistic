@@ -45,7 +45,7 @@ async function boot(page, base, opts) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message + ' @ ' + (e.stack || '').split('\n').slice(1, 2).join('').trim()));
   await page.goto(base + '/manifest.webmanifest');
-  await page.evaluate((o) => { if (o.fresh) localStorage.clear(); if (o.policy !== false) localStorage.setItem('patos-policy', JSON.stringify({ version: o.POLICY, at: Date.now() })); localStorage.setItem('patos:setupDone', 'true'); localStorage.setItem('patos:seenWelcome', 'true'); localStorage.setItem('patos:iosHint', 'true'); }, Object.assign({ POLICY }, opts));
+  await page.evaluate((o) => { if (o.fresh) localStorage.clear(); if (o.policy !== false) localStorage.setItem('patos-policy', JSON.stringify({ version: o.POLICY, at: Date.now() })); localStorage.setItem('patos:setupDone', 'true'); localStorage.setItem('patos:seenWelcome', 'true'); localStorage.setItem('patos:iosHint', 'true'); if (!o.welcome50) localStorage.setItem('patos:welcome50', 'true'); }, Object.assign({ POLICY }, opts));
   await page.goto(base + '/');
   await page.waitForFunction(() => window.PatOS && PatOS.boot && PatOS.fs, null, { timeout: 20000 });
   if (opts.login !== false) { await page.waitForSelector('#lock:not(.hidden)', { timeout: 20000 }); await page.evaluate(() => PatOS.boot.login()); await page.waitForTimeout(600); }
