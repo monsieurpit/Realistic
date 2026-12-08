@@ -627,6 +627,7 @@
         read_file: (a) => {
           if (proj.files[a.name] == null) return { error: 'No file named ' + a.name + '.' }; step('👁', T('Read') + ' ' + a.name, 'act');
           const src = String(proj.files[a.name]), n = src.split('\n').length; let from = Math.max(1, +a.from || 1), to = Math.min(n, +a.to || n);
+          if (from > n) return PC().pastEnd(n, from);
           let text = PC().numbered(src, from, to); while (text.length > 9000 && to > from + 20) { to = from + Math.floor((to - from) * 0.7); text = PC().numbered(src, from, to); }
           return Object.assign({ name: a.name, lines: n, content: text }, to < n ? { more: 'Lines ' + (to + 1) + ' to ' + n + ' are not shown: read_file with from: ' + (to + 1) + '.' } : {}, { note: 'Each line starts with its number (not part of the code).' });
         },
@@ -933,7 +934,7 @@
         const keep = () => saveSession({ goal, msgs: PC().pack(msgs, 40), tasks: tasks.map((t) => ({ text: t.text, done: t.done })), done: !!finished, why });
         try {
           let round = 0;
-          let lastSig = '', same = 0, looped = null, planned = false;
+          let lastSig = '', same = 0, looped = null, planned = false; const rw = PC().readWatch();
           for (; round < 40 && !finished && !stuck && !looped && !planned; round++) {
             // "Thinking…" until the first words; then the bubble is Pat saying what it's doing
             const bubble = step('', '', 'pat thinking'); bubble.lastChild.innerHTML = '<span class="ps-dots">' + PatOS.esc(T('Thinking')) + '<i>.</i><i>.</i><i>.</i></span>'; let text = '';
@@ -955,6 +956,7 @@
                 if (out && out.error) { const sg = c.name + JSON.stringify(c.arguments || {}).slice(0, 4000) + String(out.error).slice(0, 200); same = sg === lastSig ? same + 1 : 1; lastSig = sg; } else { same = 0; lastSig = ''; }
                 if (same === 3) out = Object.assign({}, out, { repeated: 'You made this exact call 3 times and got the same answer. Calling it again will not work: read the error and do what it asks (for example run_app, test_app and build_app before finish; read_file before edit_file).' });
                 if (same >= 5) looped = c.name;
+                { const r = rw(c.name, c.arguments || {}, out); out = r.out; if (r.stop) looped = c.name; }
                 if (c.name === 'propose_plan' && out && out.shown) planned = true;
                 // the plan stays in view: after real work, which task is in progress and what's left (so tasks get checked off)
                 if (tasks.length && /^(write_file|edit_file|replace_lines|delete_file|run_app|test_app|build_app)$/.test(c.name) && out && !out.error) { const left = tasks.map((t, i) => t.done ? null : (i + 1) + '. ' + t.text).filter(Boolean); if (left.length) { out.tasks_left = left; out.reminder = 'Task ' + left[0] + ' is in progress: call complete_task as soon as it is done, then go to the next one.'; } }

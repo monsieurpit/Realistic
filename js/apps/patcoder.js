@@ -73,12 +73,28 @@
   /* ---------- a known mistake, said plainly with its fix ----------
      The checker's message is right but sometimes far from what to do (Pat repeated "start = {" six times). */
   const HINTS = [
-    [(p) => /Unexpected '=' inside \{\}/.test(p.message), 'In markup, an event calls ONE function, never "=" or ";". Put the changes in a function, one per line (clearDone() => {\n  state.items = state.items.keep((it) => not it.done)\n  save()\n}), then write onClick={() => clearDone()}.'],
+    [(p) => /Unexpected '[=;]' inside \{\}/.test(p.message), 'In markup, an event calls ONE function, never "=" or ";". Put the changes in a function, one per line (clearDone() => {\n  state.items = state.items.keep((it) => not it.done)\n  save()\n}), then write onClick={() => clearDone()}.'],
     [(p, L) => /^\s*[A-Za-z_]\w*\s*=\s*\{\s*$/.test(L(p.line - 1)) || /^\s*[A-Za-z_]\w*\s*=\s*\{\s*$/.test(L(p.line)), 'A function is written name() => { ... } (with () and =>), never name = { ... }. Example: start() => {\n  loadQuotes()\n}'],
+    [(p, L) => /^\s*test\s+["']/.test(L(p.line)), 'A test is a call: test("its name", () => {\n  expect(add(2, 3), 5)\n}). expect(actual, expected) takes two values, never ==.'],
     [(p) => /starts a statement, but this '\{' is a map/.test(p.message), 'A block of statements belongs to a function: name() => { ... }. A "{" after "=" is a map ({key: value}), not a block.'],
     [(p) => /Lists don't have '([^']+)'/.test(p.message), (p) => { const m = /Did you mean '([^']+)'/.exec(p.message); return 'Use the PitCode list word' + (m ? ' ' + m[1] : '') + '. Lists have: size, add, remove, has, keep, map, any, all, find, sum, sort, join, part, isEmpty, random.'; }],
     [(p) => /'(if|else|let|const|var|return|null|undefined|class|this|console)'/.test(p.message) && /JavaScript|PitCode/.test(p.message), 'Write it in PitCode: when / orwhen / other, pit, back, nil, kind, me, say.']
   ];
+  /* (5.0) the reading loop: the same file read again and again with nothing changed in between (the nightly loop saw Pat
+     ask for lines 12-124 of an 11-line file 30 times). A note from the 3rd read; at the 7th the request stops. */
+  C.readWatch = () => {
+    const reads = {};
+    return (name, args, out) => {
+      const f = String((args && args.name) || '');
+      if (/^(write_file|edit_file|replace_lines|delete_file)$/.test(name) && out && !out.error) { delete reads[f]; return { out, stop: false }; }
+      if (name !== 'read_file' || !f || (out && out.error)) return { out, stop: false };
+      reads[f] = (reads[f] || 0) + 1;
+      if (reads[f] >= 3) out = Object.assign({}, out, { reading_loop: 'You have read ' + f + ' ' + reads[f] + ' times without changing it: you already have all of it (' + (out && out.lines) + ' lines, there is nothing after line ' + (out && out.lines) + '). Do not read it again: make the change now (edit_file or replace_lines), or finish if it is done.' });
+      return { out, stop: reads[f] >= 7 };
+    };
+  };
+  /* (5.0) read_file past the end of a file: said plainly, never an empty answer */
+  C.pastEnd = (n, from) => ({ error: 'The file has only ' + n + ' lines, so there is nothing from line ' + from + ': you have already seen all of it. Make the change now.' });
   C.hint = (src, p) => { if (!p) return null; const lines = String(src).split('\n'); const L = (n) => lines[n - 1] || ''; for (const [test, text] of HINTS) { try { if (test(p, L)) return typeof text === 'function' ? text(p) : text; } catch (e) { /* next */ } } return null; };
   C.focus = (src, problems, limit) => {
     const errs = C.errors(problems), warns = (problems || []).filter((p) => !isErr(p));
