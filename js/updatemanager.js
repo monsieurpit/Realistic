@@ -125,11 +125,60 @@
       lastCheck = Date.now(); if (U.state !== 'ready') set('checking');
       if (reg) { try { await reg.update(); } catch (e) {} } // (looks for a new service worker; this is rare, it is the same file for every version)
       await ask({ patosCheck: true }, 20000); // a device with Beta updates on downloads the newest beta quietly
-      await U.fetchReleases();
+      await U.fetchReleases(); checkNotices();
       if (U.newer && stuck()) { set('uptodate'); return U.state; } // (installed, but this page didn't start with it: see stuck())
       if (U.newer) { const first = U.state !== 'ready'; set('ready'); if (first && !told) tellReady(); } else set('uptodate');
       return U.state;
     }
+    /* (5.0) notices from the PatOS team (notices.json on the server, /api/notices; docs/NOTICES.md): a message with buttons, shown
+       once to the devices it is meant for, looked at with every update check (so every Railway deploy reaches open copies). The
+       buttons only do what is listed in act() (no code comes from the server). A countdown ({s} in the text) runs "then". */
+    const SEEN = 'patos-notices-seen'; let noticeUp = null;
+    const pick = (x) => (typeof x === 'string' ? x : (x && (x[PatOS.lang === 'fr' ? 'fr' : 'en'] || x.en)) || '');
+    const seen = () => { try { return JSON.parse(localStorage.getItem(SEEN) || '[]'); } catch (e) { return []; } };
+    const meant = (n) => {
+      const w = n.when || {}; const run = runningRel();
+      if (w.below && !isNewer({ version: String(w.below), beta: 0 }, run)) return false;
+      if (w.atLeast && isNewer({ version: String(w.atLeast), beta: 0 }, run)) return false;
+      if (w.channel && w.channel !== (run.beta ? 'beta' : 'stable')) return false;
+      if (w.from && Date.now() < Date.parse(w.from)) return false;
+      if (w.until && Date.now() > Date.parse(w.until)) return false;
+      return true;
+    };
+    async function act(a) {
+      a = String(a || 'dismiss');
+      if (a === 'update') { if (!U.newer) await check(true); if (U.newer) return U.restart(); return; }
+      if (a === 'restart') return PatOS.restartPatOS ? PatOS.restartPatOS({}) : location.reload();
+      if (a.startsWith('open:')) { const [app, pane] = a.slice(5).split(':'); if (/^[a-z0-9-]{1,40}$/.test(app)) PatOS.launch(app, pane ? { pane } : undefined); return; }
+      if (a.startsWith('url:')) { const u = a.slice(4); if (/^https:\/\//.test(u)) window.open(u, '_blank', 'noopener'); }
+    }
+    function showNotice(n) {
+      if (noticeUp || !n || !n.id) return false; noticeUp = n.id;
+      try { const l = seen(); if (!l.includes(n.id)) localStorage.setItem(SEEN, JSON.stringify(l.concat([n.id]).slice(-100))); } catch (e) {}
+      const h = PatOS.h; let left = Math.max(0, Math.min(600, +n.countdown || 0)), timer = 0;
+      const text = h('p', {}); const paint = () => { text.textContent = pick(n.text).replace('{s}', String(left)); }; paint();
+      const close = (a) => { clearInterval(timer); layer.remove(); noticeUp = null; pageLog('notice', { id: n.id, act: a }); act(a); };
+      const btns = (Array.isArray(n.buttons) && n.buttons.length ? n.buttons : [{ label: { en: 'OK', fr: 'OK' }, action: 'dismiss', primary: true }]).slice(0, 3)
+        .map((b) => h('button', { class: 'btn' + (b.primary ? ' primary' : b.danger ? ' danger' : ''), onclick: () => close(b.action) }, pick(b.label)));
+      const layer = h('div', { class: 'dlg-layer notice-layer', 'data-notice': n.id }, h('div', { class: 'dlg', role: 'alertdialog', 'aria-live': 'assertive' }, h('div', { class: 'dlg-ic', html: PatOS.iconHTML(n.icon || 'about') }), h('b', {}, pick(n.title) || 'PatOS'), text, h('div', { class: 'dlg-btns' }, ...btns)));
+      document.body.appendChild(layer); const pri = btns.find((b) => b.classList.contains('primary')); if (pri) setTimeout(() => pri.focus(), 30);
+      if (left) timer = setInterval(() => { left--; paint(); if (left <= 0) close(n.then || 'dismiss'); }, 1000);
+      return true;
+    }
+    async function checkNotices() {
+      if (noticeUp || !PatOS.loggedIn) return;
+      let list; try { list = await (await fetch('/api/notices', { cache: 'no-store' })).json(); } catch (e) { return; }
+      if (!Array.isArray(list)) return; const done = seen();
+      const n = list.find((x) => x && typeof x.id === 'string' && (x.repeat || !done.includes(x.id)) && meant(x));
+      if (n) showNotice(n);
+    }
+    U.notices = { check: checkNotices, show: showNotice };
+    // the service worker found a version to install now (sw.js forceNow): this page shows the countdown itself
+    if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e) => {
+      const f = e.data && e.data.patosForce; if (!f) return; if (e.ports && e.ports[0]) e.ports[0].postMessage({ ok: true });
+      if (!noticeUp) fetch('/api/notices', { cache: 'no-store' }).then((r) => r.json()).then((l) => { const n = (Array.isArray(l) ? l : []).find((x) => x && x.id === 'install-' + f.version); if (n && meant(n)) showNotice(n); }).catch(() => {});
+    });
+    PatOS.on('lock:hide', () => setTimeout(checkNotices, 4000)); // (signed in: the check that ran on the lock screen skipped it)
     /* Just installed a version, and PatOS started again still on the old one: the page didn't come from the downloaded copy.
        Load it once more from the server (which now knows the installed version), instead of offering the same download again. */
     let inst = null; try { inst = JSON.parse(sessionStorage.getItem(INSTALLING) || 'null'); } catch (e) {}
@@ -150,7 +199,7 @@
     }, 6000);
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch((e) => pageLog('worker failed to register', { err: String((e && e.message) || e), name: e && e.name }));
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => {
-      reg = r; ask({ patosHello: { betaOn: betaOn() } }).then((st) => { remember(st); check(true); });
+      reg = r; ask({ patosHello: { betaOn: betaOn(), lang: PatOS.lang } }).then((st) => { remember(st); check(true); });
     }).catch(() => {});
     setInterval(() => { if (!document.hidden) check(true); }, 3 * 60000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) check(false); });

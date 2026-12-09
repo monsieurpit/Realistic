@@ -185,6 +185,33 @@ async function checkStable(force) {
   await download(m);
   await update((s) => (s.channel === 'stable' && !s.useOld && m.id !== s.installed ? Object.assign({}, s, { pending: m.id, pendingVer: verOf(m), pendingMigrate: false, pendingAuto: true }) : null)); await cleanup();
 }
+/* (5.0) a finished version marked "installNow" in updates.json: no two-day wait. It is downloaded at once, and every PatOS window
+   open on an older version is warned and restarts on it 10 seconds later. A page that shows its own countdown (js/updatemanager.js,
+   5.0 and later) answers the worker's message and restarts itself; an older one gets a notification (when allowed) and is reloaded.
+   Once per version and device; never on a device that went back on purpose (pinned, useOld). */
+let forcing = false;
+async function forceNow() {
+  await stateReady; if (forcing || !state || state.pinned || state.useOld) return;
+  let list; try { list = await (await fetch('/api/updates', { cache: 'no-store' })).json(); } catch (e) { return; }
+  const r = Array.isArray(list) ? list.find((x) => x && !x.beta && STABLE_ID.test(String(x.version))) : null;
+  if (!r || !r.installNow || state.forced === r.version) return;
+  const cur = state.ver || (STABLE_ID.test(String(state.installed)) ? { version: state.installed, beta: 0 } : null);
+  if (!cur || !newerVer({ version: r.version, beta: 0 }, cur)) return;
+  forcing = true;
+  try {
+    let m; try { m = await fetchManifest(r.version); await download(m); } catch (e) { log('install now failed', { err: String((e && e.message) || e) }); return; }
+    await update((s) => (m.id === s.installed ? null : Object.assign({}, s, { pending: m.id, pendingVer: verOf(m), pendingMigrate: false, pendingAuto: true, forced: r.version })));
+    log('install now', { id: m.id });
+    const cs = await self.clients.matchAll({ type: 'window' });
+    // who shows their own countdown: they answer within 1.5 s
+    const own = await Promise.all(cs.map((c) => new Promise((res) => { const ch = new MessageChannel(); const t = setTimeout(() => res(false), 1500); ch.port1.onmessage = () => { clearTimeout(t); res(true); }; try { c.postMessage({ patosForce: { version: r.version } }, [ch.port2]); } catch (e) { clearTimeout(t); res(false); } })));
+    const old = cs.filter((c, i) => !own[i]); if (!old.length) return;
+    const fr = /^fr/i.test(state.lang || ''); const v = String(r.version).replace(/\.0$/, '');
+    try { await self.registration.showNotification(fr ? 'PatOS passera à ' + v + ' dans 10 secondes' : 'PatOS will update to ' + v + ' in 10 seconds', { body: fr ? 'PatOS redémarre tout seul sur la nouvelle version.' : 'PatOS restarts by itself on the new version.', tag: 'patos-install-now', icon: 'assets/icon-192.png' }); } catch (e) {}
+    await new Promise((res) => setTimeout(res, 10000));
+    await Promise.all(old.map((c) => c.navigate(c.url).catch(() => {})));
+  } finally { forcing = false; }
+}
 async function setChannel(ch) {
   await prepare().catch(() => {}); if (!state) return;
   await update((s) => (s.channel === ch ? null : Object.assign({}, s, { channel: ch }, ch !== 'beta' && s.pending && !s.pendingMigrate ? { pending: null, pendingVer: null } : {}))); // a beta that was waiting is no longer wanted
@@ -242,8 +269,8 @@ self.addEventListener('message', (e) => {
     try {
       await stateReady; if (!(await hasVersion(state))) await prepare().catch(() => {});
       if (!state) return reply({ ok: false, reason: 'none' });
-      if (d.patosHello) { log('hello', { betaOn: !!d.patosHello.betaOn }); if (d.patosHello.chosen && d.patosHello.betaOn && state.pinned) await update((s) => Object.assign({}, s, { pinned: false })); await setChannel(d.patosHello.betaOn && !state.pinned ? 'beta' : 'stable'); await checkBeta().catch(() => {}); }
-      if (d.patosCheck) { await checkBeta().catch(() => {}); await checkStable(true).catch(() => {}); if (state.legacy && !state.pending) await prepare().catch(() => {}); }
+      if (d.patosHello) { log('hello', { betaOn: !!d.patosHello.betaOn }); if (d.patosHello.lang && d.patosHello.lang !== state.lang) await update((s) => Object.assign({}, s, { lang: String(d.patosHello.lang).slice(0, 8) })); if (d.patosHello.chosen && d.patosHello.betaOn && state.pinned) await update((s) => Object.assign({}, s, { pinned: false })); await setChannel(d.patosHello.betaOn && !state.pinned ? 'beta' : 'stable'); await checkBeta().catch(() => {}); }
+      if (d.patosCheck) { await checkBeta().catch(() => {}); await checkStable(true).catch(() => {}); e.waitUntil(forceNow().catch(() => {})); if (state.legacy && !state.pending) await prepare().catch(() => {}); }
       if (d.patosInstall) {
         log('install asked', { want: d.patosInstall });
         const want = d.patosInstall.beta ? 'beta' : String(d.patosInstall.id || '');
@@ -294,7 +321,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.open(url.pathname.startsWith('/pyodide/') ? 'patos-data-pyodide' : 'patos-data-pdf-3.11.174').then((c) => c.match(e.request, { ignoreSearch: true }).then((m) => m || fetch(e.request).then((r) => { if (r.ok && r.status === 200) c.put(e.request, r.clone()); return r; }))));
     return;
   }
-  if (e.request.destination === 'document' && Date.now() - lastBetaCheck > 60000) { lastBetaCheck = Date.now(); e.waitUntil(stateReady.then(() => checkBeta()).then(() => checkStable()).catch(() => {})); } // a newer beta is fetched in the background
+  if (e.request.destination === 'document' && Date.now() - lastBetaCheck > 60000) { lastBetaCheck = Date.now(); e.waitUntil(stateReady.then(() => checkBeta()).then(() => checkStable()).then(() => forceNow()).catch(() => {})); } // a newer beta is fetched in the background
   e.respondWith(serve(e.request, url));
 });
 

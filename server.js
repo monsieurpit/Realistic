@@ -77,6 +77,21 @@ const server = http.createServer((req, res) => {
     let all = []; try { all = JSON.parse(fs.readFileSync(path.join(ROOT, 'updates.json'), 'utf8')); } catch (e) {}
     return sendJSON(req, res, 200, p === '/api/updates' ? all.filter((r) => !r.beta).map((r) => (/^\d+\.\d+\.\d+$/.test(String(r.version)) && fs.existsSync(path.join(ROOT, 'releases', r.version, 'index.html')) ? Object.assign({}, r, { available: true }) : r)) : all.find((r) => r.beta) || null); // (available: a frozen copy exists, so a device can go back to it) // releases, or the beta being built
   }
+  // (5.0) notices from the PatOS team: notices.json (a list; see docs/NOTICES.md), plus one made by itself when the newest finished
+  // version says "installNow" in updates.json (a 10-second countdown, then the update). Read fresh, like the list of versions.
+  if (p === '/api/notices') {
+    let list = []; try { const l = JSON.parse(fs.readFileSync(path.join(ROOT, 'notices.json'), 'utf8')); if (Array.isArray(l)) list = l.filter((n) => n && typeof n.id === 'string'); } catch (e) {}
+    let all = []; try { all = JSON.parse(fs.readFileSync(path.join(ROOT, 'updates.json'), 'utf8')); } catch (e) {}
+    const r = all.find((x) => x && !x.beta && /^\d+\.\d+\.\d+$/.test(String(x.version)));
+    if (r && r.installNow) {
+      const v = String(r.version).replace(/\.0$/, '');
+      list.unshift({ id: 'install-' + r.version, when: { below: r.version }, countdown: 10, then: 'update',
+        title: { en: 'PatOS ' + v + ' is here', fr: 'PatOS ' + v + ' est arrivé' },
+        text: { en: 'PatOS will update to ' + v + ' in {s} seconds. Your windows come back after.', fr: 'PatOS passera à ' + v + ' dans {s} secondes. Tes fenêtres reviennent ensuite.' },
+        buttons: [{ label: { en: 'Update Now', fr: 'Mettre à jour' }, action: 'update', primary: true }] });
+    }
+    return sendJSON(req, res, 200, list);
+  }
   // the files of one version of PatOS: /_v/<version>/<file> (see update-manager.js and sw.js)
   if (p.startsWith('/_v/')) {
     const parts = p.split('/'); const r = versions.resolve(parts[2] || '');

@@ -1,8 +1,9 @@
 [
   {
     "version": "5.0.0",
-    "beta": 110,
     "date": "2026-12-08",
+    "installNow": true,
+    "shown": 34,
     "title": {
       "en": "PatOS 5.0: Daylight",
       "fr": "PatOS 5.0 : Plein jour"
@@ -50,7 +51,8 @@
         "Launchpad shows every app by itself, Circuit included. Apps hidden before come back once.",
         "In French, every app was checked at 130%: missing translations are filled in, words that were cut off now fit, PatOS says “tu” everywhere, and the calendar widget no longer shows the month in English.",
         "Settings › Wallpaper › Animate Daylight (off unless you turn it on): the fog drifts, the water ripples and the night lamps flicker. It pauses while you drag and doesn’t run on slow devices or with Reduce Motion.",
-        "Messages: the Photo button offers Take a Selfie, PatOS Photos or From This Device; 16 PatOS stickers sit next to the emoji; voice messages show their real waveform and play at 1×, 1.5× or 2×."
+        "Messages: the Photo button offers Take a Selfie, PatOS Photos or From This Device; 16 PatOS stickers sit next to the emoji; voice messages show their real waveform and play at 1×, 1.5× or 2×.",
+        "Messages from the PatOS team can now appear in PatOS with buttons (for example, a big update that installs itself after a 10-second countdown)."
       ],
       "fr": [
         "Le Liquid Glass est plus clair et ressemble plus à du vrai verre : il ne teinte plus et n’éclaircit plus ce qu’il y a derrière (un fond d’écran mauve reste mauve, pas magenta), la face de chaque panneau grossit très légèrement comme un morceau de verre épais, son bord arrondi courbe l’image et sépare un peu plus ses couleurs, seul ce bord est givré, et le verre projette une ombre plus pâle qu’un objet opaque, avec un mince trait de lumière qu’il concentre.",
@@ -94,10 +96,10 @@
         "Le Launchpad montre toutes les apps tout seul, Circuit compris. Les apps cachées avant reviennent une fois.",
         "En français, chaque app a été vérifiée à 130 % : les traductions manquantes sont ajoutées, les mots coupés tiennent maintenant, PatOS te tutoie partout et le widget Calendrier n’affiche plus le mois en anglais.",
         "Réglages › Fond d’écran › Animer Daylight (désactivé tant que tu ne l’actives pas) : la brume dérive, l’eau ondule et les lampes de nuit scintillent. L’animation s’arrête quand tu glisses une fenêtre et ne tourne pas sur les appareils lents ni avec Réduire les animations.",
-        "Messages : le bouton Photo propose Prendre un selfie, Photos de PatOS ou De cet appareil; 16 autocollants PatOS à côté des émojis; les messages vocaux montrent leur vraie forme d’onde et jouent à 1×, 1,5× ou 2×."
+        "Messages : le bouton Photo propose Prendre un selfie, Photos de PatOS ou De cet appareil; 16 autocollants PatOS à côté des émojis; les messages vocaux montrent leur vraie forme d’onde et jouent à 1×, 1,5× ou 2×.",
+        "Les messages de l’équipe PatOS peuvent maintenant apparaître dans PatOS avec des boutons (par exemple, une grosse mise à jour qui s’installe toute seule après un compte à rebours de 10 secondes)."
       ]
-    },
-    "shown": 34
+    }
   },
   {
     "version": "4.6.0",
