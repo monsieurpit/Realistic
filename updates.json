@@ -1,5 +1,23 @@
 [
   {
+    "version": "5.1.0",
+    "beta": 1,
+    "date": "2026-12-09",
+    "shown": 1,
+    "title": {
+      "en": "PatOS 5.1: Unity",
+      "fr": "PatOS 5.1 : Unity"
+    },
+    "notes": {
+      "en": [
+        "The first icons of the 5.1 redesign: Notes, Messages and Settings are redrawn in the macOS style, each a detailed object on its own lit tile. The other apps follow in the next betas."
+      ],
+      "fr": [
+        "Les premières icônes de la refonte 5.1 : Notes, Messages et Réglages sont redessinées dans le style de macOS, chacune un objet détaillé sur sa propre tuile éclairée. Les autres apps suivent dans les prochaines bêtas."
+      ]
+    }
+  },
+  {
     "version": "5.0.0",
     "date": "2026-12-08",
     "installNow": true,

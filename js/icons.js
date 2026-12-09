@@ -491,6 +491,8 @@
   }
   PatOS.iconDefs = ICONS;
   PatOS.iconHTML = function (id, arg) {
+    const u = PatOS.unityIcons && PatOS.unityIcons[id]; // (5.1 Unity) the redrawn icon, tile and all
+    if (u) return `<div class="icon-tile gi flat unity" style="background:transparent;box-shadow:none;overflow:visible"><img class="gi-img" src="${giURL(u)}" alt="" draggable="false" style="transform:scale(1.243)"></div>`;
     const gi = GLASS[id];
     if (gi) {
       /* the mode (Settings › Appearance › App icons): light icons put each app on its own tile (white, or its color); dark
