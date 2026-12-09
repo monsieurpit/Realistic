@@ -23,7 +23,7 @@ const crypto = require('crypto');
 const STABLE_ID = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
 const BETA_ID = /^\d{1,4}\.\d{1,4}\.\d{1,4}-beta\.\d{1,4}\.[0-9a-f]{8}$/;
 // never handed out (server code, tests, data, and the folders of frozen versions themselves)
-const PRIVATE_DIRS = new Set(['test', 'node_modules', 'data', 'sync-data', 'vendor-src', 'scripts', 'releases', 'pat-intelligence']);
+const PRIVATE_DIRS = new Set(['test', 'node_modules', 'data', 'sync-data', 'vendor-src', 'scripts', 'releases', 'pat-intelligence', 'share']);
 const PRIVATE = new Set(['server.js', 'linux-net.js', 'yt.js', 'services.js', 'http-util.js', 'sync-server.js', 'apps-server.js', 'link-server.js', 'admin-server.js', 'pat-relay.js', 'update-manager.js', 'apprequests.html', 'firestore.rules', 'firebase.json', 'package.json', 'package-lock.json', 'build.js', 'updates.json', 'notices.json']);
 // the same for every version, so they are not copied into releases/<version>/: the service worker itself (it must never differ
 // between versions, or the browser would swap versions by itself), the PDF tools and the single-file builds
