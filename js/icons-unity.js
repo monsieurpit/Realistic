@@ -14,6 +14,6 @@
   const darkMode = () => { const r = document.documentElement; return r.classList.contains('icons-dark') || !r.classList.contains('icons-color'); };
   const darkTile = (svg) => svg.replace(/(<linearGradient id="(?:t|tile)"[^>]*>)<stop offset="0" stop-color="[^"]+"\/>\s*<stop offset="1" stop-color="[^"]+"\/>/, '$1<stop offset="0" stop-color="#3b3d44"/><stop offset="1" stop-color="#1c1d21"/>')
     .replace(/(<linearGradient id="(?:e|tileEdge)"[^>]*>)<stop offset="0" stop-color="#f{3,6}" stop-opacity="[^"]+"\/>/i, '$1<stop offset="0" stop-color="#fff" stop-opacity=".28"/>');
-  ['notes', 'photos', 'calendar', 'appstore', 'finder', 'settings'].forEach((id) => { const f = I[id]; const light = typeof f === 'function' ? f : () => f; const cache = {}; I[id] = (arg) => { const svg = light(arg); if (!darkMode()) return svg; return cache[svg] || (cache[svg] = darkTile(svg)); }; });
+  ['notes', 'photos', 'calendar', 'appstore', 'finder'].forEach((id) => { const f = I[id]; const light = typeof f === 'function' ? f : () => f; const cache = {}; I[id] = (arg) => { const svg = light(arg); if (!darkMode()) return svg; return cache[svg] || (cache[svg] = darkTile(svg)); }; });
   PatOS.unityIcons = I;
 })();
