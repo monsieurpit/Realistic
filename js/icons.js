@@ -491,7 +491,7 @@
   }
   PatOS.iconDefs = ICONS;
   PatOS.iconHTML = function (id, arg) {
-    const u = PatOS.unityIcons && PatOS.unityIcons[id]; // (5.1 Unity) the redrawn icon, tile and all
+    const u0 = PatOS.unityIcons && PatOS.unityIcons[id], u = typeof u0 === 'function' ? u0(arg) : u0; // (5.1 Unity) the redrawn icon, tile and all
     if (u) return `<div class="icon-tile gi flat unity" style="background:transparent;box-shadow:none;overflow:visible"><img class="gi-img" src="${giURL(u)}" alt="" draggable="false" style="transform:scale(1.243)"></div>`;
     const gi = GLASS[id];
     if (gi) {
