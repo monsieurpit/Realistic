@@ -1,9 +1,9 @@
 [
   {
     "version": "5.1.0",
-    "beta": 2,
+    "beta": 3,
     "date": "2026-12-09",
-    "shown": 2,
+    "shown": 3,
     "title": {
       "en": "PatOS 5.1: Unity",
       "fr": "PatOS 5.1 : Unity"
@@ -11,11 +11,13 @@
     "notes": {
       "en": [
         "The first icons of the 5.1 redesign: Notes, Messages and Settings are redrawn in the macOS style, each a detailed object on its own lit tile. The other apps follow in the next betas.",
-        "The Dock is redrawn: Piles, Launchpad, Music, Photos, Calendar (with today’s date), the App Store, PitStudio, Terminal and Orb Runner join Notes, Messages and Settings."
+        "The Dock is redrawn: Piles, Launchpad, Music, Photos, Calendar (with today’s date), the App Store, PitStudio, Terminal and Orb Runner join Notes, Messages and Settings.",
+        "Patoogle’s icon is redrawn too: a magnifying glass with a chrome rim and a real glass lens, on a purple tile."
       ],
       "fr": [
         "Les premières icônes de la refonte 5.1 : Notes, Messages et Réglages sont redessinées dans le style de macOS, chacune un objet détaillé sur sa propre tuile éclairée. Les autres apps suivent dans les prochaines bêtas.",
-        "Le Dock est redessiné : Piles, Launchpad, Musique, Photos, Calendrier (avec la date du jour), l’App Store, PitStudio, Terminal et Orb Runner rejoignent Notes, Messages et Réglages."
+        "Le Dock est redessiné : Piles, Launchpad, Musique, Photos, Calendrier (avec la date du jour), l’App Store, PitStudio, Terminal et Orb Runner rejoignent Notes, Messages et Réglages.",
+        "L’icône de Patoogle est redessinée aussi : une loupe au contour chromé et à la vraie lentille de verre, sur une tuile violette."
       ]
     }
   },
