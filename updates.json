@@ -1,31 +1,27 @@
 [
   {
     "version": "5.1.0",
-    "beta": 7,
+    "beta": 8,
     "date": "2026-12-09",
-    "shown": 7,
+    "shown": 5,
     "title": {
       "en": "PatOS 5.1: Unity",
       "fr": "PatOS 5.1 : Unity"
     },
     "notes": {
       "en": [
-        "The first icons of the 5.1 redesign: Notes, Messages and Settings are redrawn in the macOS style, each a detailed object on its own lit tile. The other apps follow in the next betas.",
-        "The Dock is redrawn: Piles, Launchpad, Music, Photos, Calendar (with today’s date), the App Store, PitStudio, Terminal and Orb Runner join Notes, Messages and Settings.",
-        "Patoogle’s icon is redrawn too: a magnifying glass with a chrome rim and a real glass lens, on a purple tile.",
-        "Music and Photos have new icons again: a glossy double note on a red tile, and a framed sunset over mountains and a lake.",
-        "The Bin is redrawn: a frosted glass bin with a chrome rim, with crumpled papers in it when something is inside.",
-        "Settings has a new icon again: a dark graphite gear with a machined chrome centre and a second small gear, on brushed aluminium.",
-        "The new icons on a light tile (Notes, Photos, Calendar, the App Store and Piles) follow Light and Dark: in Dark their tile turns graphite, like the other app icons (Settings › Appearance › App icons)."
+        "The first 15 app icons are redrawn as original, playful illustrations: bold shapes, layered colour and gentle depth, rather than photorealistic materials. They share one coherent, macOS-inspired squircle design while keeping PatOS's own identity.",
+        "The first icon batch covers Piles, Settings, Messages, Notes, Calendar, Photos, Music, Patoogle, Gmail, App Store, Launchpad, PitStudio, Terminal, Orb Runner and Calculator.",
+        "The same app artwork is used wherever those apps appear, including the Dock, Launchpad, desktop, Spotlight, app switcher and App Store.",
+        "Light-tile icons adapt to the App icons setting: in Dark they use graphite tiles while keeping their original artwork and recognisable colours.",
+        "The Bin keeps its separate frosted-glass design, with crumpled papers when it contains something."
       ],
       "fr": [
-        "Les premières icônes de la refonte 5.1 : Notes, Messages et Réglages sont redessinées dans le style de macOS, chacune un objet détaillé sur sa propre tuile éclairée. Les autres apps suivent dans les prochaines bêtas.",
-        "Le Dock est redessiné : Piles, Launchpad, Musique, Photos, Calendrier (avec la date du jour), l’App Store, PitStudio, Terminal et Orb Runner rejoignent Notes, Messages et Réglages.",
-        "L’icône de Patoogle est redessinée aussi : une loupe au contour chromé et à la vraie lentille de verre, sur une tuile violette.",
-        "Musique et Photos ont encore de nouvelles icônes : une double note brillante sur une tuile rouge, et un coucher de soleil encadré sur des montagnes et un lac.",
-        "La Corbeille est redessinée : une corbeille en verre givré au rebord chromé, avec des papiers froissés dedans quand elle contient quelque chose.",
-        "Réglages a encore une nouvelle icône : un engrenage graphite au centre chromé usiné et un deuxième petit engrenage, sur de l’aluminium brossé.",
-        "Les nouvelles icônes sur tuile claire (Notes, Photos, Calendrier, l’App Store et Piles) suivent le mode clair ou sombre : en sombre, leur tuile devient graphite, comme les autres icônes d’apps (Réglages › Apparence › Icônes d’apps)."
+        "Les 15 premières icônes d’apps sont redessinées comme des illustrations originales et ludiques : formes affirmées, couleurs superposées et profondeur douce, sans matériaux photoréalistes. Elles partagent une tuile arrondie inspirée de macOS, tout en gardant l’identité de PatOS.",
+        "Ce premier lot comprend Piles, Réglages, Messages, Notes, Calendrier, Photos, Musique, Patoogle, Gmail, App Store, Launchpad, PitStudio, Terminal, Orb Runner et Calculatrice.",
+        "Les mêmes illustrations sont utilisées partout où ces apps apparaissent, notamment dans le Dock, Launchpad, sur le bureau, dans Spotlight, le sélecteur d’apps et l’App Store.",
+        "Les icônes à tuile claire suivent le réglage Icônes d’apps : en mode sombre, leur tuile devient graphite, sans changer leur illustration ni leurs couleurs reconnaissables.",
+        "La Corbeille garde son design distinct en verre givré, avec des papiers froissés lorsqu’elle contient quelque chose."
       ]
     }
   },
