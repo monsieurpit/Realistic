@@ -1,27 +1,21 @@
 [
   {
     "version": "5.1.0",
-    "beta": 8,
+    "beta": 9,
     "date": "2026-12-09",
-    "shown": 5,
+    "shown": 9,
     "title": {
       "en": "PatOS 5.1: Unity",
       "fr": "PatOS 5.1 : Unity"
     },
     "notes": {
       "en": [
-        "The first 15 app icons are redrawn as original, playful illustrations: bold shapes, layered colour and gentle depth, rather than photorealistic materials. They share one coherent, macOS-inspired squircle design while keeping PatOS's own identity.",
-        "The first icon batch covers Piles, Settings, Messages, Notes, Calendar, Photos, Music, Patoogle, Gmail, App Store, Launchpad, PitStudio, Terminal, Orb Runner and Calculator.",
-        "The same app artwork is used wherever those apps appear, including the Dock, Launchpad, desktop, Spotlight, app switcher and App Store.",
-        "Light-tile icons adapt to the App icons setting: in Dark they use graphite tiles while keeping their original artwork and recognisable colours.",
-        "The Bin keeps its separate frosted-glass design, with crumpled papers when it contains something."
+        "Reverted the recent app icon redesign. The previous PatOS app icons are restored across the system.",
+        "This beta keeps the existing app artwork and app functionality; no app behaviour or identifiers were changed."
       ],
       "fr": [
-        "Les 15 premières icônes d’apps sont redessinées comme des illustrations originales et ludiques : formes affirmées, couleurs superposées et profondeur douce, sans matériaux photoréalistes. Elles partagent une tuile arrondie inspirée de macOS, tout en gardant l’identité de PatOS.",
-        "Ce premier lot comprend Piles, Réglages, Messages, Notes, Calendrier, Photos, Musique, Patoogle, Gmail, App Store, Launchpad, PitStudio, Terminal, Orb Runner et Calculatrice.",
-        "Les mêmes illustrations sont utilisées partout où ces apps apparaissent, notamment dans le Dock, Launchpad, sur le bureau, dans Spotlight, le sélecteur d’apps et l’App Store.",
-        "Les icônes à tuile claire suivent le réglage Icônes d’apps : en mode sombre, leur tuile devient graphite, sans changer leur illustration ni leurs couleurs reconnaissables.",
-        "La Corbeille garde son design distinct en verre givré, avec des papiers froissés lorsqu’elle contient quelque chose."
+        "La récente refonte des icônes d’apps est annulée. Les anciennes icônes de PatOS sont rétablies dans tout le système.",
+        "Cette bêta conserve les illustrations précédentes et le fonctionnement des apps ; aucun comportement ni identifiant d’app n’a été modifié."
       ]
     }
   },
