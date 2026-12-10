@@ -46,6 +46,21 @@ test('Groups: friends and PatOS in one chat, and the rules hold', { skip: emu.sk
   assert.equal(g.group, true); assert.equal(g.name, 'Weekend'); assert.deepEqual(g.members.map((m) => m.uid).sort(), [A.uid, B.uid, C.uid, P.uid].sort());
   assert.equal(await S.ev((id) => !!PatOS.chat.find(id), gid), false, 'not a stranger');
 
+  // A can grow the group past the old 10-person ceiling. Each batch is checked by the rules.
+  const extras = [];
+  for (let i = 0; i < 8; i++) {
+    const X = await person('gex' + i); await refreshSys(X); await friends(A, X); extras.push(X);
+  }
+  await A.ev(([id, people]) => PatOS.chat.addToGroup(id, people), [gid, extras.map((X) => ({ uid: X.uid, username: X.name }))]);
+  for (const X of [A, ...extras]) await until(X, (id) => PatOS.chat.find(id).members.length === 12, gid);
+  const expanded = await A.ev((id) => PatOS.chat.find(id), gid);
+  assert.equal(expanded.members.length, 12, 'groups can exceed 10 people');
+  const strangerMembers = expanded.members.map((m) => m.uid).concat(S.uid);
+  const strangerNames = Object.fromEntries(expanded.members.map((m) => [m.uid, m.username])); strangerNames[S.uid] = S.name;
+  assert.notEqual(await tryIt(A, (F, a) => F.setGroupMembers(a.id, a.m, a.u, [a.s]), {
+    id: gid, m: strangerMembers, u: strangerNames, s: S.uid
+  }), 'ok', 'a stranger is still rejected even when added after the tenth member');
+
   // they all chat in it
   for (const X of [A, B, C, P]) await X.ev((id) => PatOS.chat.open(id), gid);
   await B.ev((id) => PatOS.chat.send(id, 'me!'), gid); await C.ev((id) => PatOS.chat.send(id, 'me too'), gid); await P.ev((id) => PatOS.chat.send(id, 'Have fun'), gid);
@@ -99,7 +114,7 @@ test('Groups: friends and PatOS in one chat, and the rules hold', { skip: emu.sk
   await B.ev((id) => { PatOS.wm.closeAll(); PatOS.launch('messages', { chat: id }); }, gid);
   await B.page.waitForSelector('.m2-head .m2-name');
   assert.equal(await B.page.textContent('.m2-head .m2-name'), 'Saturday');
-  assert.match(await B.page.textContent('.m2-head small'), /5 people|5 personnes/);
+  assert.match(await B.page.textContent('.m2-head small'), /13 people|13 personnes/);
   await B.page.waitForSelector('.m2-from'); const froms = await B.page.$$eval('.m2-from', (l) => l.map((x) => x.textContent));
   assert.ok(froms.includes('@' + A.name) && froms.includes('PatOS') && froms.includes('@' + C.name), 'who wrote what, even someone who left: ' + froms.join(', '));
   assert.ok(await B.page.$('.m2-row .msg-av.grp'), 'a group picture in the list');
@@ -107,7 +122,7 @@ test('Groups: friends and PatOS in one chat, and the rules hold', { skip: emu.sk
   // the New Group sheet: name, friends to tick, PatOS noted, Create disabled until both are there
   await A.ev(() => { PatOS.wm.closeAll(); PatOS.launch('messages'); }); await A.page.waitForSelector('.m2-top');
   await A.page.click('.m2-topb button[aria-label="New Group"]'); await A.page.waitForSelector('.m2-sheet .m2-pick');
-  assert.equal(await A.page.$$eval('.m2-sheet .m2-pick', (l) => l.length), 2, 'his two friends');
+  assert.equal(await A.page.$eval('.m2-sheet .m2-pick', (l) => l.length), 10, 'his ten friends');
   assert.ok(await A.page.$eval('.m2-sh-foot .btn.primary', (x) => x.disabled), 'nothing picked yet');
   await A.page.fill('.m2-sheet input[aria-label="Group name"]', 'Study'); await A.page.click('.m2-sheet .m2-pick');
   assert.equal(await A.page.$eval('.m2-sh-foot .btn.primary', (x) => x.disabled), false);
