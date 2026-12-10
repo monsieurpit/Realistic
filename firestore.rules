@@ -80,7 +80,7 @@ service cloud.firestore {
 
     // conversations/{uid1_uid2}: one conversation per pair of people (the two ids, smaller first). Only the two can see it.
     // (4.6) conversations/g_{random}: a group. { group: true, name, members, usernames, status: 'accepted', requester (who
-    // made it) ... }. Up to 10 people: whoever made it, people who are their friends (an accepted conversation with them),
+    // made it) ... }. Up to 1,000 people: whoever made it, people who are their friends (an accepted conversation with them),
     // and always the system account (PatOS), who can't leave or be removed. Only the members can see it.
     function convPath(cid) { return /databases/$(database)/documents/conversations/$(cid); }
     function otherOf(d) { return d.members[0] == request.auth.uid ? d.members[1] : d.members[0]; }
@@ -88,7 +88,7 @@ service cloud.firestore {
     function pairId(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
     // a member of a group being written: me, PatOS, someone already in it under the same name (o: the group before the
     // write), or a friend of mine whose name is the one in their conversation with me (the system account may add anyone).
-    // One read per new friend: a group has at most 8 besides me and PatOS.
+    // Each membership update validates up to 8 new friends (within Firestore's rule read limit).
     function friendOk(d, o, i) {
       return i >= d.members.size() || d.members[i] == request.auth.uid || d.members[i] == sysUid() || isSys()
         || (d.members[i] in o.members && o.usernames.get(d.members[i], '') == d.usernames[d.members[i]])
@@ -98,10 +98,10 @@ service cloud.firestore {
     function friendsOk(d, o) { return friendOk(d, o, 0) && friendOk(d, o, 1) && friendOk(d, o, 2) && friendOk(d, o, 3) && friendOk(d, o, 4) && friendOk(d, o, 5) && friendOk(d, o, 6) && friendOk(d, o, 7) && friendOk(d, o, 8) && friendOk(d, o, 9); }
     function NEWGROUP() { return { 'members': [], 'usernames': {} }; }
     function goodGroupName(n) { return n is string && n.size() >= 1 && n.size() <= 60; }
-    // who is in a group: 2 to 10 people, no one twice, PatOS always, a name for each
+    // who is in a group: 2 to 1,000 people, no one twice, PatOS always, a name for each
     function goodMembers(d) {
-      return d.members is list && d.members.size() >= 2 && d.members.size() <= 10 && d.members.toSet().size() == d.members.size()
-        && sysUid() in d.members && d.usernames is map && d.usernames.keys().toSet().hasAll(d.members.toSet()) && d.usernames.size() <= 40;
+      return d.members is list && d.members.size() >= 2 && d.members.size() <= 1000 && d.members.toSet().size() == d.members.size()
+        && sysUid() in d.members && d.usernames is map && d.usernames.keys().toSet().hasAll(d.members.toSet()) && d.usernames.size() <= 1000;
     }
 
     match /conversations/{cid} {
@@ -112,7 +112,7 @@ service cloud.firestore {
       allow create: if signedIn() && !banned() && cid.matches('^g_[A-Za-z0-9]{12,40}$')
         && request.resource.data.keys().hasOnly(['group', 'name', 'members', 'usernames', 'status', 'requester', 'createdAt', 'lastMessage', 'lastMessageAt', 'lastFrom'])
         && request.resource.data.group == true && goodGroupName(request.resource.data.name)
-        && goodMembers(request.resource.data) && request.resource.data.members.size() >= 3
+        && goodMembers(request.resource.data) && request.resource.data.members.size() >= 3 && request.resource.data.members.size() <= 10
         && request.auth.uid in request.resource.data.members
         && request.resource.data.requester == request.auth.uid && request.resource.data.status == 'accepted'
         && request.resource.data.lastFrom == request.auth.uid
@@ -175,8 +175,13 @@ service cloud.firestore {
         // (5.0) people already in it stay allowed even if they aren't the maker's friends (someone PatOS added), and
         // nobody's name changes, except for someone coming back in (checked again as a friend)
         (isGroup(resource.data) && (request.auth.uid == resource.data.requester || isSys())
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'usernames'])
-          && goodMembers(request.resource.data) && friendsOk(request.resource.data, resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'usernames', 'added'])
+          && goodMembers(request.resource.data)
+          && request.resource.data.added is list && request.resource.data.added.size() <= 8
+          && request.resource.data.added.toSet().size() == request.resource.data.added.size()
+          && request.resource.data.members.toSet().difference(resource.data.members.toSet()).hasAll(request.resource.data.added.toSet())
+          && request.resource.data.added.toSet().hasAll(request.resource.data.members.toSet().difference(resource.data.members.toSet()))
+          && friendsOk({ 'members': request.resource.data.added, 'usernames': request.resource.data.usernames }, resource.data)
           && request.resource.data.members.toSet().difference(resource.data.members.toSet())
                .hasAll(request.resource.data.usernames.diff(resource.data.usernames).changedKeys()))
       );
