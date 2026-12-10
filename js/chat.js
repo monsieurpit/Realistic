@@ -195,16 +195,16 @@
       const additions = [];
       (people || []).forEach((p) => {
         if ((PatOS.account.isSystem() || fr.some((f) => f.uid === p.uid)) && !members.includes(p.uid)) {
-          members.push(p.uid); un[p.uid] = p.username; additions.push(p);
+          members.push(p.uid); additions.push(p);
         }
       });
       if (members.length > api.MAX_GROUP) throw new Error(T('A group can have up to 1000 people.'));
       // Each write adds at most 8 people so Firestore can verify every new member's friendship.
-      const current = c.members.map((m) => m.uid);
+      const current = c.members.map((m) => m.uid), currentNames = Object.assign({}, un);
       for (let i = 0; i < additions.length; i += 8) {
         const batch = additions.slice(i, i + 8);
-        batch.forEach((p) => current.push(p.uid));
-        await F.setGroupMembers(cid, current.slice(), Object.assign({}, un), batch.map((p) => p.uid));
+        batch.forEach((p) => { current.push(p.uid); currentNames[p.uid] = p.username; });
+        await F.setGroupMembers(cid, current.slice(), Object.assign({}, currentNames), batch.map((p) => p.uid));
       }
     },
     async removeFromGroup(cid, uid) {
