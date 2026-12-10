@@ -760,7 +760,7 @@ window.PatOS.frStrings = {
     'Groups need the PatOS account, which isn’t set up yet.': 'Les groupes ont besoin du compte PatOS, qui n’est pas encore configuré.',
     'Give the group a name.': 'Donne un nom au groupe.',
     'Pick at least one friend.': 'Choisis au moins un ami.',
-    'A group can have up to 10 people.': 'Un groupe peut avoir jusqu’à 10 personnes.',
+    'A group can have up to 1000 people.': 'Un groupe peut avoir jusqu’à 1 000 personnes.',
     'PatOS stays in every group.': 'PatOS reste dans chaque groupe.',
     'Voice Message': 'Message vocal',
     'Voice message': 'Message vocal',
