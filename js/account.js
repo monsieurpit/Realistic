@@ -90,7 +90,11 @@
     async signUp(username, password) {
       checks(username, password); username = username.trim().toLowerCase();
       if (username === SYSTEM_NAME && String(password).length < 14) throw new Error(T('The PatOS account needs a password of at least 14 characters.'));
-      try { F = await PatOS.loadFirebase(); const u = await F.signUp(username, password); return await enter(u, password, false); } catch (e) { throw say(e); }
+      try {
+        F = await PatOS.loadFirebase(); const u = await F.signUp(username, password);
+        PatOS.store.set('tour50Account:' + u.uid, 'pending'); PatOS.store.set('tourFresh', u.uid);
+        return await enter(u, password, false);
+      } catch (e) { throw say(e); }
     },
     /* an account that exists: its things come to this device (what is here and not there is kept and sent) */
     async signIn(username, password) {

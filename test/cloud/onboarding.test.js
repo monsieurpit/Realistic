@@ -38,18 +38,26 @@ test('first launch: language and account without any restart, and no old account
   // the account: created here, no restart
   const u = 'onb' + tag;
   await page.fill('#setup input[autocomplete="username"]', u); await page.fill('#setup input[type=password] >> nth=0', 'a long password 1'); await page.fill('#setup input[type=password] >> nth=1', 'a long password 1');
-  await page.click('#setup .su-next'); await page.waitForSelector('#setup .su-in[maxlength="24"]', { timeout: 20000 }); // the name
+  await page.click('#setup .su-next'); await page.waitForSelector('#setup .su-in[maxlength="24"]', { timeout: 30000 }); // the name
   assert.equal(loads, 0, 'creating the account does not restart PatOS');
   assert.equal(await popup(), false);
   await page.click('#setup .su-next'); await page.waitForTimeout(300); // name
   await page.click('#setup .su-next'); await page.waitForTimeout(300); // look
   await page.click('#setup .su-next'); await page.waitForTimeout(300); // wallpaper
-  await page.click('#setup .su-next'); await page.waitForTimeout(900); // done: Start
+  await page.locator('#setup .su-next').evaluate((button) => button.click()); await page.waitForSelector('#setup', { state: 'detached', timeout: 5000 }); // done: Start
   assert.equal(await page.evaluate(() => !!document.getElementById('setup')), false, 'setup is over');
   assert.equal(await page.evaluate(() => PatOS.store.get('setupDone', false)), true);
   assert.equal(loads, 0, 'not a single restart in the whole setup');
+  await page.waitForSelector('#tour50 .tr-card', { timeout: 10000 });
+  const tourState = await page.evaluate(() => PatOS.store.get('tour50Account:' + PatOS.account.info().uid));
+  assert.equal(tourState, 'pending', 'a new account receives the tour after setup finishes');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => PatOS.store.get('tour50Account:' + PatOS.account.info().uid)), 'done');
   // and later, signed in, the old invitation still never comes
   await page.waitForTimeout(6500); assert.equal(await popup(), false, 'signed in: no invitation');
+  await page.reload(); await page.waitForFunction(() => window.PatOS && PatOS.boot, null, { timeout: 30000 });
+  await page.evaluate(() => PatOS.boot.login()); await page.waitForTimeout(2600);
+  assert.equal(await page.$('#tour50'), null, 'a completed tour does not return after reload');
   assert.deepEqual(errors, []);
   await ctx.close();
 });

@@ -841,15 +841,29 @@
   // (5.0) the welcome tour (js/tour.js, loaded when shown): once after making an account, and once after updating to 5.0
   PatOS.lazyExports({ tour: 'js/tour.js' });
   PatOS.welcome50 = () => PatOS.tour.open();
-  PatOS.on('wm:ready', () => {
-    let tries = 0;
-    const later = () => setTimeout(() => {
-      if (PatOS.store.get('tour50', false) || !PatOS.loggedIn || (PatOS.tour && PatOS.tour.isOpen && PatOS.tour.isOpen())) return;
-      if ((document.getElementById('legal-gate') || document.querySelector('.su-root, #setup')) && tries++ < 120) return later(); // (after the Terms and setup)
+  let tourTimer = null, tourRequested = false;
+  const requestWelcomeTour = () => {
+    tourRequested = true;
+    if (tourTimer) return;
+    const later = () => {
+      tourTimer = null;
+      if (!tourRequested || !PatOS.loggedIn) return;
+      if (PatOS.tour && PatOS.tour.isOpen && PatOS.tour.isOpen()) { tourRequested = false; return; }
+      if (document.getElementById('legal-gate') || document.querySelector('.su-root, #setup, .acc-layer')) {
+        tourTimer = setTimeout(later, 1200);
+        return;
+      }
+      const info = PatOS.account && PatOS.account.info();
+      const accountState = info && info.uid ? PatOS.store.get('tour50Account:' + info.uid, null) : null;
+      if (accountState === 'done' || (accountState !== 'pending' && PatOS.store.get('tour50', false))) { tourRequested = false; return; }
+      tourRequested = false;
       PatOS.welcome50();
-    }, 1200);
-    later();
-  });
+    };
+    tourTimer = setTimeout(later, 1200);
+  };
+  PatOS.on('wm:ready', requestWelcomeTour);
+  PatOS.on('setup:done', requestWelcomeTour);
+  PatOS.on('account', (status) => { if (status && status.signedIn) requestWelcomeTour(); });
   // (4.0) the language changed without a restart (setup): what is drawn from PatOS's words is drawn again
   // (4.1) unread messages on the Messages icon
   PatOS.on('chat', (s) => { if (s && PatOS.dock) PatOS.dock.badge('messages', s.signedIn ? s.unread : 0); });

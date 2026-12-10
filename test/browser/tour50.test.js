@@ -6,9 +6,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { startServer, browser, boot, skipNoBrowser } = require('../helpers');
 
-let srv, b;
-test.before(async () => { if (skipNoBrowser) return; srv = await startServer(); b = await browser(); });
-test.after(async () => { if (b) await b.close(); if (srv) srv.stop(); });
+let srv, stableSrv, b;
+test.before(async () => { if (skipNoBrowser) return; srv = await startServer(); stableSrv = await startServer({ root: 'stable' }); b = await browser(); });
+test.after(async () => { if (b) await b.close(); if (srv) srv.stop(); if (stableSrv) stableSrv.stop(); });
 const shot = async (page, name) => { if (process.env.SHOTS) { await page.waitForTimeout(500); await page.screenshot({ path: process.env.SHOTS + '/tour-' + name + '.png' }); } };
 
 test('After updating: the tour, each button opens its app, Continue Tour, wallpaper, then Tips; only once', { skip: skipNoBrowser }, async () => {
@@ -45,7 +45,12 @@ test('After updating: the tour, each button opens its app, Continue Tour, wallpa
 test('A new account: greeted by name; Escape ends it; Tips shows it again; French; phone', { skip: skipNoBrowser }, async () => {
   const page = await b.newPage({ viewport: { width: 1300, height: 860 } }); const errors = await boot(page, srv.base, { fresh: true });
   const ev = (f, a) => page.evaluate(f, a);
-  await ev(() => { PatOS.store.set('tourFresh', true); PatOS.setSetting('userName', 'Maya'); PatOS.store.remove('tour50'); PatOS.welcome50(); });
+  await ev(() => {
+    PatOS.store.set('accountInfo', { uid: 'fresh-account', username: 'maya' });
+    PatOS.store.set('tourFresh', 'fresh-account');
+    PatOS.store.set('tour50Account:fresh-account', 'pending');
+    PatOS.setSetting('userName', 'Maya'); PatOS.store.remove('tour50'); PatOS.welcome50();
+  });
   await page.waitForSelector('#tour50 .tr-card'); assert.match(await page.textContent('#tour50 h2'), /^Welcome, Maya$/);
   await page.keyboard.press('Escape'); assert.equal(await page.$('#tour50'), null); assert.equal(await ev(() => PatOS.store.get('tour50')), true, 'Escape ends it for good');
   // Tips › New: start it again
@@ -64,4 +69,43 @@ test('A new account: greeted by name; Escape ends it; Tips shows it again; Frenc
   const fits = await ph.$$eval('#tour50 .tr-foot .btn, #tour50 .tr-go .btn', (l) => l.every((x) => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && x.scrollWidth <= x.clientWidth + 1; }));
   assert.ok(fits, 'buttons fit on a phone'); await shot(ph, 'phone');
   assert.deepEqual(e2, []); await ph.close();
+});
+
+test('A new account gets its tour even when this device has already completed it', { skip: skipNoBrowser }, async () => {
+  const page = await b.newPage({ viewport: { width: 1300, height: 860 } }); const errors = await boot(page, srv.base, { fresh: true });
+  const ev = (f, a) => page.evaluate(f, a);
+  await ev(() => {
+    PatOS.store.set('accountInfo', { uid: 'new-signup', username: 'maya' });
+    PatOS.store.set('tourFresh', 'new-signup');
+    PatOS.store.set('tour50Account:new-signup', 'pending');
+    PatOS.setSetting('userName', 'Maya');
+    PatOS.emit('account', { signedIn: true, username: 'maya' });
+  });
+  await page.waitForSelector('#tour50 .tr-card', { timeout: 8000 });
+  assert.match(await page.textContent('#tour50 h2'), /^Welcome, Maya$/);
+  await page.keyboard.press('Escape');
+  assert.equal(await ev(() => PatOS.store.get('tour50Account:new-signup')), 'done');
+  await ev(() => PatOS.store.remove('tour50'));
+  await ev(() => PatOS.emit('account', { signedIn: true, username: 'maya' }));
+  await page.waitForTimeout(1800);
+  assert.equal(await page.$('#tour50'), null, 'the account completion survives a missing device-wide flag');
+  assert.deepEqual(errors, []); await page.close();
+});
+
+test('5.0.1 Stable uses the fixed sign-up tour and identifies its release version', { skip: skipNoBrowser }, async () => {
+  const page = await b.newPage({ viewport: { width: 1300, height: 860 } }); const errors = await boot(page, stableSrv.base, { fresh: true });
+  const ev = (f, a) => page.evaluate(f, a);
+  assert.equal(await ev(() => PatOS.version), '5.0.1');
+  await ev(() => {
+    PatOS.store.set('accountInfo', { uid: 'stable-signup', username: 'maya' });
+    PatOS.store.set('tourFresh', 'stable-signup');
+    PatOS.store.set('tour50Account:stable-signup', 'pending');
+    PatOS.setSetting('userName', 'Maya');
+    PatOS.emit('account', { signedIn: true, username: 'maya' });
+  });
+  await page.waitForSelector('#tour50 .tr-card', { timeout: 8000 });
+  assert.match(await page.textContent('#tour50 h2'), /^Welcome, Maya$/);
+  await page.keyboard.press('Escape');
+  assert.equal(await ev(() => PatOS.store.get('tour50Account:stable-signup')), 'done');
+  assert.deepEqual(errors, []); await page.close();
 });

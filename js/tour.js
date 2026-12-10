@@ -43,12 +43,17 @@ html.mobile .tr-mini { bottom: 96px; }
 @media (prefers-reduced-motion: reduce) { .tr, .tr-card, .tr-mini, .tr-hero, .tr-body { animation: none !important; } }`;
 
   let root = null, mini = null, at = 0, onKey = null, keep = null;
-  const done = () => PatOS.store.set('tour50', true);
+  const done = () => {
+    PatOS.store.set('tour50', true);
+    const info = PatOS.account && PatOS.account.info();
+    if (info && info.uid) PatOS.store.set('tour50Account:' + info.uid, 'done');
+  };
 
   /* the steps: kicker, title, text, points, hero, the button that opens something (and what it opens) */
   function steps() {
     const name = (PatOS.settings.userName || '').trim();
-    const fresh = !!PatOS.store.get('tourFresh', false); // (set by the setup assistant: a new account; otherwise someone updating)
+    const info = PatOS.account && PatOS.account.info();
+    const fresh = !!(info && info.uid && PatOS.store.get('tourFresh', null) === info.uid);
     return [
       { k: fresh ? 'PatOS' : 'PatOS 5.0', t: fresh ? (name ? L('Welcome, ', 'Bienvenue, ') + name : L('Welcome to PatOS', 'Bienvenue dans PatOS')) : L('Welcome to PatOS 5.0', 'Bienvenue dans PatOS 5.0'),
         p: L('Here’s a quick look at what you’ll use most. It takes about a minute.', 'Voici un petit tour de ce que tu vas utiliser le plus. Ça prend environ une minute.'),

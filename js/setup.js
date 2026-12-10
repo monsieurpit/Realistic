@@ -24,9 +24,9 @@
     render();
   }
   function finish() {
-    PatOS.store.set('setupDone', true); PatOS.store.remove('setupStep'); PatOS.store.set('tourFresh', true); // (5.0: the welcome tour greets a new account)
+    PatOS.store.set('setupDone', true); PatOS.store.remove('setupStep');
     clearInterval(helloTimer); if (welcomeStop) { welcomeStop(); welcomeStop = null; }
-    el.classList.remove('in'); setTimeout(() => el.remove(), 500);
+    el.classList.remove('in'); setTimeout(() => { el.remove(); PatOS.emit('setup:done'); }, 500);
     PatOS.sound.startup();
   }
   function go(s) {

@@ -20,6 +20,24 @@
     }
   },
   {
+    "version": "5.0.1",
+    "date": "2026-12-10",
+    "installNow": true,
+    "shown": 1,
+    "title": {
+      "en": "PatOS 5.0.1 Stable",
+      "fr": "PatOS 5.0.1 stable"
+    },
+    "notes": {
+      "en": [
+        "Fixed the existing welcome tour not appearing for some new accounts. It now waits for onboarding to finish and remembers completion separately for each account."
+      ],
+      "fr": [
+        "Correction du tour de bienvenue qui n’apparaissait pas pour certains nouveaux comptes. Il attend maintenant la fin de la configuration et mémorise sa fermeture pour chaque compte."
+      ]
+    }
+  },
+  {
     "version": "5.0.0",
     "date": "2026-12-08",
     "installNow": true,

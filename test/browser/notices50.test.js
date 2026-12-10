@@ -14,7 +14,9 @@ test('notices: who sees them, buttons, a countdown, once per device', { skip: sk
   // the server's own list: only the install notice when the newest finished version says installNow (this copy is that version: not meant for it)
   const list = await page.evaluate(() => fetch('/api/notices').then((r) => r.json()));
   const inst = list.find((n) => /^install-/.test(n.id));
-  if (inst) { assert.equal(inst.countdown, 10); assert.equal(inst.then, 'update'); assert.match(inst.text.en, /\{s\} seconds/); }
+  assert.ok(inst, 'the latest stable release announces its automatic update');
+  assert.equal(inst.id, 'install-5.0.1');
+  assert.equal(inst.countdown, 10); assert.equal(inst.then, 'update'); assert.match(inst.text.en, /\{s\} seconds/);
   let notices = [
     { id: 'old-only', when: { below: '4.0.0' }, title: 'Not for you', text: 'x' },
     { id: 'hello', title: { en: 'Hello', fr: 'Salut' }, text: { en: 'Opens in {s} seconds', fr: 'Ouvre dans {s} secondes' }, countdown: 2, then: 'open:notes',
