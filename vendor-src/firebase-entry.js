@@ -300,7 +300,7 @@ const api = {
   }),
   renameGroup: wrap(async (cid, name) => { init(); await updateDoc(doc(db, 'conversations', cid), { name: String(name).slice(0, 60) }); }),
   /* who is in a group (whoever made it, or PatOS): the whole list, with a name for each */
-  setGroupMembers: wrap(async (cid, members, usernames) => { init(); await updateDoc(doc(db, 'conversations', cid), { members, usernames }); }),
+  setGroupMembers: wrap(async (cid, members, usernames, added = []) => { init(); await updateDoc(doc(db, 'conversations', cid), { members, usernames, added }); }),
   /* leave a group (you only) */
   leaveGroup: wrap(async (cid, members) => { init(); await updateDoc(doc(db, 'conversations', cid), { members }); }),
   /* the system account opens a conversation that was waiting or declined */
