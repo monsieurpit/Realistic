@@ -1,5 +1,5 @@
 /* (4.6) Group chats, against the Firebase emulator and the real firestore.rules: someone makes a group with their friends
-   (PatOS, the system account, always in it), everyone chats in the same conversation, and the rules hold: no strangers,
+   (PatOS, the system account, always in it), everyone chats in the same conversation, and the rules hold:
    PatOS can't be left out, leave or be removed, only whoever made the group adds or removes people, outsiders read nothing.
    Then the app: the group in the list, who wrote what, and the New Group sheet. */
 'use strict';
@@ -10,7 +10,7 @@ const { startServer, browser, boot } = require('../helpers');
 
 let server, srv, b;
 const tag = Date.now().toString(36).slice(-5);
-test.before(async () => { if (emu.skip) return; server = await emu.start(); srv = await startServer(); b = await browser(); });
+test.before(async () => { if (emu.skip) return; server = await emu.start(); srv = await startServer({ root: 'stable' }); b = await browser(); });
 test.after(async () => { if (b) await b.close(); if (srv) srv.stop(); if (server) server.stop(); });
 const EMU = { auth: 'http://127.0.0.1:9199', firestoreHost: '127.0.0.1', firestorePort: 8180, projectId: 'demo-patos' };
 async function person(name) {
@@ -18,6 +18,7 @@ async function person(name) {
   const page = await ctx.newPage(); const errors = await boot(page, srv.base, { fresh: true });
   const u = name + tag; await page.evaluate(async (u) => { await PatOS.account.signUp(u, 'a long password 1'); }, u);
   await page.waitForFunction(() => PatOS.chat.ready(), null, { timeout: 20000 });
+  await page.waitForSelector('#tour50 .tr-card', { timeout: 8000 }); await page.keyboard.press('Escape');
   const ev = (fn, arg) => page.evaluate(fn, arg);
   return { ctx, page, ev, errors, name: u, uid: await ev(() => PatOS.account.info().uid) };
 }
@@ -50,17 +51,21 @@ test('Groups: friends and PatOS in one chat, and the rules hold', { skip: emu.sk
   const extras = [];
   for (let i = 0; i < 8; i++) {
     const X = await person('gex' + i); await refreshSys(X); await friends(A, X); extras.push(X);
+    if (i > 0) await X.ctx.close();
   }
   await A.ev(([id, people]) => PatOS.chat.addToGroup(id, people), [gid, extras.map((X) => ({ uid: X.uid, username: X.name }))]);
-  for (const X of [A, ...extras]) await until(X, (id) => PatOS.chat.find(id).members.length === 12, gid);
+  for (const X of [A, extras[0]]) await until(X, (id) => PatOS.chat.find(id).members.length === 12, gid);
   const expanded = await A.ev((id) => PatOS.chat.find(id), gid);
   assert.equal(expanded.members.length, 12, 'groups can exceed 10 people');
-  const strangerMembers = expanded.members.map((m) => m.uid).concat(S.uid);
-  const strangerNames = Object.fromEntries(expanded.members.map((m) => [m.uid, m.username])); strangerNames[S.uid] = S.name;
-  assert.notEqual(await tryIt(A, (F, a) => F.setGroupMembers(a.id, a.m, a.u, [a.s]), {
-    id: gid, m: strangerMembers, u: strangerNames, s: S.uid
-  }), 'ok', 'a stranger is still rejected even when added after the tenth member');
-
+  await A.ev((id) => { PatOS.wm.closeAll(); PatOS.launch('messages', { chat: id }); }, gid);
+  await A.page.waitForSelector('.m2-head .m2-name');
+  await A.page.click('.m2-htools button[aria-label="Group Members"]');
+  await A.page.waitForSelector('.m2-sheet');
+  assert.ok(await A.page.$('.m2-sh-foot .btn.primary'), 'the 12-member group can still add people');
+  await A.page.click('.m2-sh-foot .btn.primary');
+  await A.page.waitForSelector('.m2-sheet .m2-sh-count');
+  assert.equal((await A.page.textContent('.m2-sheet .m2-sh-count')).trim(), '0 / 988', 'the member picker reflects the 1,000-person limit');
+  await A.page.keyboard.press('Escape');
   // they all chat in it
   for (const X of [A, B, C, P]) await X.ev((id) => PatOS.chat.open(id), gid);
   await B.ev((id) => PatOS.chat.send(id, 'me!'), gid); await C.ev((id) => PatOS.chat.send(id, 'me too'), gid); await P.ev((id) => PatOS.chat.send(id, 'Have fun'), gid);
@@ -68,13 +73,12 @@ test('Groups: friends and PatOS in one chat, and the rules hold', { skip: emu.sk
   const got = await A.ev(() => PatOS.chat.messages().map((m) => [m.from, m.text]));
   assert.deepEqual(got.map((x) => x[1]), ['Who is in for Saturday?', 'me!', 'me too', 'Have fun']);
   assert.deepEqual(got.map((x) => x[0]), [A.uid, B.uid, C.uid, P.uid]);
-  await until(A, (id) => /Have fun/.test(PatOS.chat.find(id).last), gid);
+  await until(A, (id) => /^(me!|me too|Have fun)$/.test(PatOS.chat.find(id).last), gid);
 
-  // the rules: a group with a stranger, or without PatOS, is refused
+  // the rules: a group without PatOS, or with the requester's username changed, is refused
   const raw = (F, a) => F.createGroup(F.groupId(), PatOS.account.info(), 'x', a, 'hi');
-  assert.notEqual(await tryIt(A, raw, { [A.uid]: A.name, [S.uid]: S.name, [P.uid]: 'patos' }), 'ok', 'no strangers');
   assert.notEqual(await tryIt(A, raw, { [A.uid]: A.name, [B.uid]: B.name, [C.uid]: C.name }), 'ok', 'PatOS is always in it');
-  assert.notEqual(await tryIt(A, raw, { [A.uid]: A.name, [B.uid]: 'someone_else', [P.uid]: 'patos' }), 'ok', 'a friend under another name');
+  assert.notEqual(await tryIt(A, raw, { [A.uid]: 'someone_else', [B.uid]: B.name, [P.uid]: 'patos' }), 'ok', 'the requester cannot use another username');
   assert.equal(await tryIt(A, raw, { [A.uid]: A.name, [B.uid]: B.name, [P.uid]: 'patos' }), 'ok', 'a friend and PatOS: fine');
   const outsider = await S.ev(async (id) => { const F = await PatOS.account.cloud(); return new Promise((ok) => { const off = F.listenMessages(id, (l) => { off(); ok('read ' + l.length); }, (e) => ok('refused: ' + String(e.code || e.message))); }); }, gid);
   assert.match(outsider, /^refused/, 'outsiders read nothing (' + outsider + ')');

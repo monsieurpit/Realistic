@@ -85,10 +85,11 @@ const server = http.createServer((req, res) => {
     const r = all.find((x) => x && !x.beta && /^\d+\.\d+\.\d+$/.test(String(x.version)));
     if (r && r.installNow) {
       const v = String(r.version).replace(/\.0$/, '');
-      list.unshift({ id: 'install-' + r.version, when: { below: r.version }, countdown: 10, then: 'update',
+      const notice = (suffix, when) => ({ id: 'install-' + r.version + suffix, forceVersion: r.version, when, countdown: 10, then: 'stable:' + r.version,
         title: { en: 'PatOS ' + v + ' is here', fr: 'PatOS ' + v + ' est arrivé' },
         text: { en: 'PatOS will update to ' + v + ' in {s} seconds. Your windows come back after.', fr: 'PatOS passera à ' + v + ' dans {s} secondes. Tes fenêtres reviennent ensuite.' },
-        buttons: [{ label: { en: 'Update Now', fr: 'Mettre à jour' }, action: 'update', primary: true }] });
+        buttons: [{ label: { en: 'Update Now', fr: 'Mettre à jour' }, action: 'stable:' + r.version, primary: true }] });
+      list.unshift(notice('-beta', { channel: 'beta' }), notice('', { channel: 'stable', below: r.version }));
     }
     return sendJSON(req, res, 200, list);
   }

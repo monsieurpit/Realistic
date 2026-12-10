@@ -186,8 +186,8 @@ async function checkStable(force) {
   await update((s) => (s.channel === 'stable' && !s.useOld && m.id !== s.installed ? Object.assign({}, s, { pending: m.id, pendingVer: verOf(m), pendingMigrate: false, pendingAuto: true }) : null)); await cleanup();
 }
 /* (5.0) a finished version marked "installNow" in updates.json: no two-day wait. It is downloaded at once, and every PatOS window
-   open on an older version is warned and restarts on it 10 seconds later. A page that shows its own countdown (js/updatemanager.js,
-   5.0 and later) answers the worker's message and restarts itself; an older one gets a notification (when allowed) and is reloaded.
+   open on an older version is warned and restarts on it 10 seconds later. Beta devices switch to the stable channel as part of
+   this migration. A page that manages its own countdown answers the worker's message; older pages are reloaded by the worker.
    Once per version and device; never on a device that went back on purpose (pinned, useOld). */
 let forcing = false;
 async function forceNow() {
@@ -196,16 +196,17 @@ async function forceNow() {
   const r = Array.isArray(list) ? list.find((x) => x && !x.beta && STABLE_ID.test(String(x.version))) : null;
   if (!r || !r.installNow || state.forced === r.version) return;
   const cur = state.ver || (STABLE_ID.test(String(state.installed)) ? { version: state.installed, beta: 0 } : null);
-  if (!cur || !newerVer({ version: r.version, beta: 0 }, cur)) return;
+  const betaMigration = state.channel === 'beta';
+  if (!betaMigration && (!cur || !newerVer({ version: r.version, beta: 0 }, cur))) return;
   forcing = true;
   try {
-    let m; try { m = await fetchManifest(r.version); await download(m); } catch (e) { log('install now failed', { err: String((e && e.message) || e) }); return; }
-    await update((s) => (m.id === s.installed ? null : Object.assign({}, s, { pending: m.id, pendingVer: verOf(m), pendingMigrate: false, pendingAuto: true, forced: r.version })));
+    let m; try { m = await fetchManifest(r.version); if (m.id !== state.installed) await download(m); } catch (e) { log('install now failed', { err: String((e && e.message) || e) }); return; }
+    await update((s) => Object.assign({}, s, { channel: 'stable', pending: m.id === s.installed ? null : m.id, pendingVer: m.id === s.installed ? null : verOf(m), pendingMigrate: false, pendingAuto: m.id !== s.installed, forced: r.version, pinned: false }));
     log('install now', { id: m.id });
     const cs = await self.clients.matchAll({ type: 'window' });
-    // who shows their own countdown: they answer within 1.5 s
-    const own = await Promise.all(cs.map((c) => new Promise((res) => { const ch = new MessageChannel(); const t = setTimeout(() => res(false), 1500); ch.port1.onmessage = () => { clearTimeout(t); res(true); }; try { c.postMessage({ patosForce: { version: r.version } }, [ch.port2]); } catch (e) { clearTimeout(t); res(false); } })));
-    const old = cs.filter((c, i) => !own[i]); if (!old.length) return;
+    // a page that can install this stable version manages its own countdown; older pages are restarted by the worker.
+    const managed = await Promise.all(cs.map((c) => new Promise((res) => { const ch = new MessageChannel(); const t = setTimeout(() => res(false), 1500); ch.port1.onmessage = (e) => { clearTimeout(t); res(!!(e.data && e.data.managed)); }; try { c.postMessage({ patosForce: { version: r.version } }, [ch.port2]); } catch (e) { clearTimeout(t); res(false); } })));
+    const old = cs.filter((c, i) => !managed[i]); if (!old.length) return;
     const fr = /^fr/i.test(state.lang || ''); const v = String(r.version).replace(/\.0$/, '');
     try { await self.registration.showNotification(fr ? 'PatOS passera à ' + v + ' dans 10 secondes' : 'PatOS will update to ' + v + ' in 10 seconds', { body: fr ? 'PatOS redémarre tout seul sur la nouvelle version.' : 'PatOS restarts by itself on the new version.', tag: 'patos-install-now', icon: 'assets/icon-192.png' }); } catch (e) {}
     await new Promise((res) => setTimeout(res, 10000));
@@ -218,7 +219,7 @@ async function setChannel(ch) {
   await cleanup();
 }
 const runningId = () => (state.useOld && state.previous ? state.previous : state.installed);
-const status = () => ({ ok: true, running: cacheName(runningId()), newest: cacheName(state.installed), current: cacheName(state.installed), previous: state.previous ? cacheName(state.previous) : null, useOld: !!state.useOld, since: state.since, channel: state.channel, installed: state.installed, pending: state.pending || null, ver: state.ver || null, legacy: !!state.legacy, pinned: !!state.pinned });
+const status = () => ({ ok: true, running: cacheName(runningId()), newest: cacheName(state.installed), current: cacheName(state.installed), previous: state.previous ? cacheName(state.previous) : null, useOld: !!state.useOld, since: state.since, channel: state.channel, installed: state.installed, pending: state.pending || null, ver: state.ver || null, legacy: !!state.legacy, pinned: !!state.pinned, forced: state.forced || null });
 
 // (a download that hangs must never keep the worker from starting: it waits at most 60 s, the rest goes on afterwards)
 const atMost = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
@@ -269,7 +270,14 @@ self.addEventListener('message', (e) => {
     try {
       await stateReady; if (!(await hasVersion(state))) await prepare().catch(() => {});
       if (!state) return reply({ ok: false, reason: 'none' });
-      if (d.patosHello) { log('hello', { betaOn: !!d.patosHello.betaOn }); if (d.patosHello.lang && d.patosHello.lang !== state.lang) await update((s) => Object.assign({}, s, { lang: String(d.patosHello.lang).slice(0, 8) })); if (d.patosHello.chosen && d.patosHello.betaOn && state.pinned) await update((s) => Object.assign({}, s, { pinned: false })); await setChannel(d.patosHello.betaOn && !state.pinned ? 'beta' : 'stable'); await checkBeta().catch(() => {}); }
+      if (d.patosHello) {
+        log('hello', { betaOn: !!d.patosHello.betaOn });
+        if (d.patosHello.lang && d.patosHello.lang !== state.lang) await update((s) => Object.assign({}, s, { lang: String(d.patosHello.lang).slice(0, 8) }));
+        if (d.patosHello.chosen && d.patosHello.betaOn && (state.pinned || state.forced)) await update((s) => Object.assign({}, s, { pinned: false, forced: null }));
+        const followBeta = d.patosHello.betaOn && !state.pinned && !(state.forced && !d.patosHello.chosen);
+        await setChannel(followBeta ? 'beta' : 'stable');
+        await checkBeta().catch(() => {});
+      }
       if (d.patosCheck) { await checkBeta().catch(() => {}); await checkStable(true).catch(() => {}); e.waitUntil(forceNow().catch(() => {})); if (state.legacy && !state.pending) await prepare().catch(() => {}); }
       if (d.patosInstall) {
         log('install asked', { want: d.patosInstall });
@@ -277,9 +285,10 @@ self.addEventListener('message', (e) => {
         if (want !== 'beta' && !STABLE_ID.test(want)) return reply({ ok: false, error: 'That is not a version.' });
         let m; try { m = await fetchManifest(want); await download(m); } catch (er) { return reply({ ok: false, error: String((er && er.message) || er) }); }
         // (5.0) going back to an older finished version on purpose: the device stays on it (no automatic update, no beta) until its person updates
-        const older = !!(m.channel !== 'beta' && state.ver && newerVer(state.ver, verOf(m)));
+        const forcedStable = d.patosInstall.forceStable === true && state.forced === want && m.channel === 'stable';
+        const older = !!(!forcedStable && m.channel !== 'beta' && state.ver && newerVer(state.ver, verOf(m)));
         await promote(m);
-        await update((s) => Object.assign({}, s, { pinned: older }, older ? { channel: 'stable', pending: null, pendingVer: null, pendingAuto: false } : {}));
+        await update((s) => Object.assign({}, s, { pinned: older }, forcedStable ? { channel: 'stable', pending: null, pendingVer: null, pendingAuto: false } : older ? { channel: 'stable', pending: null, pendingVer: null, pendingAuto: false } : {}));
       }
       if (d.patosRollback) {
         if (!state.previous || !(await caches.has(cacheName(state.previous)))) return reply({ ok: false, reason: 'none' });

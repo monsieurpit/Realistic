@@ -7,7 +7,7 @@
    - Notifications arrive while PatOS is open (also in a background tab). With PatOS closed there is no way to reach you.
    - Offline: what you send waits in an outbox saved on the device and goes out when you are back.
    - (4.6) Groups: whoever makes one picks people from their friends (accepted conversations); the system account (PatOS)
-     is in every group and can't leave it. Up to 10 people. Anyone in it can rename it or leave; whoever made it adds and
+     is in every group and can't leave it. Up to 1,000 people. Anyone in it can rename it or leave; whoever made it adds and
      removes people. */
 (function () {
   'use strict';
@@ -174,7 +174,7 @@
       pick.forEach((p) => { all[p.uid] = p.username; });
       if (Object.keys(all).length > api.MAX_GROUP) throw new Error(T('A group can have up to 1000 people.'));
       if (Object.keys(all).length < 3) throw new Error(T('Pick at least one friend.'));
-      // Firestore rules validate at most 8 new friends per write. Create the first 10, then add the rest in checked batches.
+      // Create with at most 8 friends, then add the rest in small checked writes.
       const initial = { [me.uid]: me.username, [sys.uid]: sys.username };
       pick.slice(0, 8).forEach((p) => { initial[p.uid] = p.username; });
       const cid = F.groupId();
@@ -199,7 +199,7 @@
         }
       });
       if (members.length > api.MAX_GROUP) throw new Error(T('A group can have up to 1000 people.'));
-      // Each write adds at most 8 people so Firestore can verify every new member's friendship.
+      // Bound each membership update to 8 new people.
       const current = c.members.map((m) => m.uid), currentNames = Object.assign({}, un);
       for (let i = 0; i < additions.length; i += 8) {
         const batch = additions.slice(i, i + 8);

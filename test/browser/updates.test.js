@@ -146,6 +146,31 @@ test('a device from before the update manager: Beta updates off goes to the fini
   }
 });
 
+test('an installNow stable release moves beta opt-ins to stable and turns beta updates off', { skip: skipNoBrowser }, async () => {
+  const c = copyProject(); const srv = await startServer({ cwd: c.dir, root: 'beta' });
+  try {
+    const { ctx, page, errors } = await visit(srv);
+    const beta = await status(page);
+    assert.match(beta.installed, /-beta\./, 'the device starts on its cached beta');
+    await page.evaluate(() => PatOS.update.setBeta(true));
+    await page.evaluate(() => PatOS.updateManager.ask({ patosCheck: true }, 30000));
+    const st = await until(page, async () => {
+      const current = await PatOS.updateManager.ask({ patosVersion: true }, 5000);
+      return current && current.installed === '5.0.1' ? current : null;
+    }, 60000);
+    await until(page, () => window.PatOS && PatOS.build.channel === 'stable' && PatOS.build.version === '5.0.1', 30000);
+    await ready(page);
+    assert.deepEqual(await page.evaluate(() => [PatOS.build.channel, PatOS.build.version]), ['stable', '5.0.1']);
+    assert.equal(st.channel, 'stable'); assert.equal(st.pinned, false); assert.equal(st.forced, '5.0.1');
+    assert.equal(st.previous, 'patos-' + beta.installed, 'the beta cache is kept as a recovery version');
+    assert.equal(await page.evaluate(() => PatOS.settings.betaUpdates), false);
+    await page.evaluate(() => PatOS.updateManager.ask({ patosCheck: true }, 10000));
+    const next = await status(page);
+    assert.equal(next.channel, 'stable'); assert.equal(next.pending, null, 'the beta does not get downloaded again');
+    assert.deepEqual(errors, []); await ctx.close();
+  } finally { srv.stop(); c.remove(); }
+});
+
 test('releasing 2.0.0 (no longer a beta): devices that follow betas move to it by themselves, a finished-version device is offered it, and nobody goes down', { skip: skipNoBrowser }, async () => {
   const c = copyProject(); asBeta(c.dir); const srv = await startServer({ cwd: c.dir, root: 'stable' });
   try {

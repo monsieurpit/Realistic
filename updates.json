@@ -30,10 +30,14 @@
     },
     "notes": {
       "en": [
-        "Fixed the existing welcome tour not appearing for some new accounts. It now waits for onboarding to finish and remembers completion separately for each account."
+        "Fixed the existing welcome tour not appearing for some new accounts. It now waits for onboarding to finish and remembers completion separately for each account.",
+        "Fixed Messages group membership so groups can grow to 1,000 people, with additions written in safe batches.",
+        "Beta opt-ins are moved to this stable release and beta updates are turned off for this rollout."
       ],
       "fr": [
-        "Correction du tour de bienvenue qui n’apparaissait pas pour certains nouveaux comptes. Il attend maintenant la fin de la configuration et mémorise sa fermeture pour chaque compte."
+        "Correction du tour de bienvenue qui n’apparaissait pas pour certains nouveaux comptes. Il attend maintenant la fin de la configuration et mémorise sa fermeture pour chaque compte.",
+        "Correction de la gestion des membres des groupes Messages : ils peuvent maintenant compter jusqu’à 1 000 personnes, ajoutées par lots sûrs.",
+        "Les utilisateurs de la bêta passeront à cette version stable et les mises à jour bêta seront désactivées pour ce déploiement."
       ]
     }
   },

@@ -79,17 +79,23 @@
       },
       check: (force) => check(force !== false),
       /* Beta updates on or off: a beta is downloaded quietly from now on, or never */
-      setBeta(on) { PatOS.setSetting('betaUpdates', !!on); U.state = 'idle'; ask({ patosHello: { betaOn: !!on, chosen: true } }).then(() => check(true)); },
+      setBeta(on, refresh) { PatOS.setSetting('betaUpdates', !!on); U.state = 'idle'; const p = ask({ patosHello: { betaOn: !!on, chosen: true } }); return refresh === false ? p : p.then(() => check(true)); },
       /* (5.0) go back to any finished version still on the server (frozen: 1.7.0 and later). Beta updates turn off, and the
          device stays on that version (no automatic update) until its person updates again. */
       canGoBackTo: (r) => !!(r && r.available && !r.beta && STABLE.test(String(r.version)) && isNewer(U.current, r) && !isNewer({ version: '1.7.0' }, r)),
       async goBackTo(r) {
         if (!U.canGoBackTo(r)) return false;
-        if (noWorker()) { PatOS.setSetting('betaUpdates', false); chooseOnServer(r); return PatOS.restartPatOS ? PatOS.restartPatOS({ update: true }) : location.reload(); }
-        PatOS.setSetting('betaUpdates', false); set('downloading');
-        const res = await ask({ patosInstall: { id: r.version } }, 180000);
+        return U.installStable(r, false);
+      },
+      async installStable(r, forced) {
+        if (!r || !r.available || r.beta || !STABLE.test(String(r.version))) return false;
+        if (U.current.version === r.version && !U.current.beta) { await U.setBeta(false, false); return true; }
+        await U.setBeta(false, false);
+        if (noWorker()) { chooseOnServer(r); return PatOS.restartPatOS ? PatOS.restartPatOS({ update: true }) : location.reload(); }
+        set('downloading');
+        const res = await ask({ patosInstall: { id: r.version, forceStable: !!forced } }, 180000);
         if (!res || !res.ok) { set('idle'); PatOS.alertBox(T('That didn’t work'), (res && res.error) || T('You’re offline. PatOS checks again when the internet is back.'), { icon: 'about' }); return false; }
-        remember(res); pageLog('went back', { to: r.version });
+        remember(res); pageLog(forced ? 'forced stable install' : 'went back', { to: r.version });
         try { localStorage.setItem('patos-boot', JSON.stringify({ pending: false, fails: 0 })); } catch (e) {}
         return PatOS.restartPatOS ? PatOS.restartPatOS({ update: true }) : location.reload();
       },
@@ -148,6 +154,11 @@
     async function act(a) {
       a = String(a || 'dismiss');
       if (a === 'update') { if (!U.newer) await check(true); if (U.newer) return U.restart(); return; }
+      if (a.startsWith('stable:')) {
+        const version = a.slice(7); if (!STABLE.test(version)) return;
+        if (!U.releases.some((r) => r.version === version && r.available)) await U.fetchReleases();
+        return U.installStable(U.releases.find((r) => r.version === version && r.available), true);
+      }
       if (a === 'restart') return PatOS.restartPatOS ? PatOS.restartPatOS({}) : location.reload();
       if (a.startsWith('open:')) { const [app, pane] = a.slice(5).split(':'); if (/^[a-z0-9-]{1,40}$/.test(app)) PatOS.launch(app, pane ? { pane } : undefined); return; }
       if (a.startsWith('url:')) { const u = a.slice(4); if (/^https:\/\//.test(u)) window.open(u, '_blank', 'noopener'); }
@@ -175,8 +186,12 @@
     U.notices = { check: checkNotices, show: showNotice };
     // the service worker found a version to install now (sw.js forceNow): this page shows the countdown itself
     if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e) => {
-      const f = e.data && e.data.patosForce; if (!f) return; if (e.ports && e.ports[0]) e.ports[0].postMessage({ ok: true });
-      if (!noticeUp) fetch('/api/notices', { cache: 'no-store' }).then((r) => r.json()).then((l) => { const n = (Array.isArray(l) ? l : []).find((x) => x && x.id === 'install-' + f.version); if (n && meant(n)) showNotice(n); }).catch(() => {});
+      const f = e.data && e.data.patosForce; if (!f) return;
+      const answer = (managed) => { if (e.ports && e.ports[0]) e.ports[0].postMessage({ managed }); };
+      fetch('/api/notices', { cache: 'no-store' }).then((r) => r.json()).then((l) => {
+        const n = (Array.isArray(l) ? l : []).find((x) => x && x.forceVersion === f.version);
+        answer(!!(n && meant(n) && showNotice(n)));
+      }).catch(() => answer(false));
     });
     PatOS.on('lock:hide', () => setTimeout(checkNotices, 4000)); // (signed in: the check that ran on the lock screen skipped it)
     /* Just installed a version, and PatOS started again still on the old one: the page didn't come from the downloaded copy.
@@ -199,7 +214,11 @@
     }, 6000);
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch((e) => pageLog('worker failed to register', { err: String((e && e.message) || e), name: e && e.name }));
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => {
-      reg = r; ask({ patosHello: { betaOn: betaOn(), lang: PatOS.lang } }).then((st) => { remember(st); check(true); });
+      reg = r; ask({ patosHello: { betaOn: betaOn(), lang: PatOS.lang } }).then((st) => {
+        remember(st);
+        if (st && st.forced && st.channel === 'stable' && betaOn()) U.setBeta(false, false).then(() => check(true));
+        else check(true);
+      });
     }).catch(() => {});
     setInterval(() => { if (!document.hidden) check(true); }, 3 * 60000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) check(false); });

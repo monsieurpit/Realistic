@@ -6,17 +6,19 @@ const assert = require('node:assert');
 const { startServer, browser, boot, skipNoBrowser } = require('../helpers');
 
 let srv, b;
-test.before(async () => { if (skipNoBrowser) return; srv = await startServer(); b = await browser(); });
+test.before(async () => { if (skipNoBrowser) return; srv = await startServer({ root: 'stable' }); b = await browser(); });
 test.after(async () => { if (b) await b.close(); if (srv) srv.stop(); });
 
-test('notices: who sees them, buttons, a countdown, once per device', { skip: skipNoBrowser }, async () => {
+test('notices: who sees them, stable rollouts, buttons, a countdown, once per device', { skip: skipNoBrowser }, async () => {
   const page = await b.newPage({ viewport: { width: 1280, height: 800 } }); const errors = await boot(page, srv.base, { fresh: true });
-  // the server's own list: only the install notice when the newest finished version says installNow (this copy is that version: not meant for it)
+  // The server provides separate stable and beta notices so a beta opt-in cannot route a stable install back to beta.
   const list = await page.evaluate(() => fetch('/api/notices').then((r) => r.json()));
-  const inst = list.find((n) => /^install-/.test(n.id));
-  assert.ok(inst, 'the latest stable release announces its automatic update');
-  assert.equal(inst.id, 'install-5.0.1');
-  assert.equal(inst.countdown, 10); assert.equal(inst.then, 'update'); assert.match(inst.text.en, /\{s\} seconds/);
+  const inst = list.find((n) => n.id === 'install-5.0.1');
+  const betaInst = list.find((n) => n.id === 'install-5.0.1-beta');
+  assert.ok(inst && betaInst, 'the latest stable release announces both update channels');
+  assert.equal(inst.forceVersion, '5.0.1'); assert.equal(inst.when.channel, 'stable'); assert.equal(inst.countdown, 10); assert.equal(inst.then, 'stable:5.0.1');
+  assert.equal(betaInst.forceVersion, '5.0.1'); assert.equal(betaInst.when.channel, 'beta'); assert.equal(betaInst.countdown, 10); assert.equal(betaInst.then, 'stable:5.0.1');
+  assert.match(inst.text.en, /\{s\} seconds/);
   let notices = [
     { id: 'old-only', when: { below: '4.0.0' }, title: 'Not for you', text: 'x' },
     { id: 'hello', title: { en: 'Hello', fr: 'Salut' }, text: { en: 'Opens in {s} seconds', fr: 'Ouvre dans {s} secondes' }, countdown: 2, then: 'open:notes',
@@ -37,6 +39,16 @@ test('notices: who sees them, buttons, a countdown, once per device', { skip: sk
   await page.evaluate(() => PatOS.update.notices.check()); await page.waitForSelector('.notice-layer[data-notice="btn"]');
   await page.click('.notice-layer .btn.primary');
   await page.waitForFunction(() => PatOS.wm.isRunning('settings'), null, { timeout: 5000 });
-  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('patos-notices-seen'))), ['hello', 'btn']);
+  await page.evaluate(() => {
+    window.__stableInstalls = [];
+    PatOS.update.installStable = (r, forced) => window.__stableInstalls.push({ version: r.version, forced });
+  });
+  notices = [{ id: 'stable-rollout', forceVersion: '5.0.1', when: { channel: 'stable' }, title: 'Stable update', text: 'Install now',
+    buttons: [{ label: 'Update', action: 'stable:5.0.1', primary: true }] }];
+  await page.evaluate(() => PatOS.update.notices.check()); await page.waitForSelector('.notice-layer[data-notice="stable-rollout"]');
+  await page.click('.notice-layer .btn.primary');
+  await page.waitForFunction(() => window.__stableInstalls.length > 0);
+  assert.deepEqual(await page.evaluate(() => window.__stableInstalls), [{ version: '5.0.1', forced: true }]);
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('patos-notices-seen'))), ['hello', 'btn', 'stable-rollout']);
   assert.deepEqual(errors, []); await page.close();
 });

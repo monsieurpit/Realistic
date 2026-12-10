@@ -7,7 +7,7 @@
    - Notifications arrive while PatOS is open (also in a background tab). With PatOS closed there is no way to reach you.
    - Offline: what you send waits in an outbox saved on the device and goes out when you are back.
    - (4.6) Groups: whoever makes one picks people from their friends (accepted conversations); the system account (PatOS)
-     is in every group and can't leave it. Up to 10 people. Anyone in it can rename it or leave; whoever made it adds and
+     is in every group and can't leave it. Up to 1,000 people. Anyone in it can rename it or leave; whoever made it adds and
      removes people. */
 (function () {
   'use strict';
@@ -157,7 +157,7 @@
     /* (4.6) groups */
     /* your friends: the people you have an accepted conversation with (PatOS is in every group anyway) */
     friends: () => convs.filter((c) => !c.group && c.status === 'accepted' && c.other.uid && !PatOS.account.isSystem(c.other.uid)).map((c) => ({ uid: c.other.uid, username: c.other.username })).sort((a, b) => a.username.localeCompare(b.username)),
-    MAX_GROUP: 10,
+    MAX_GROUP: 1000,
     async sysPerson() {
       const uid = PatOS.account.systemUid(); if (!uid) throw new Error(T('Groups need the PatOS account, which isn’t set up yet.'));
       if (me && uid === me.uid) return { uid, username: me.username };
@@ -171,9 +171,19 @@
       const fr = api.friends(); const pick = (people || []).filter((p) => fr.some((f) => f.uid === p.uid));
       if (!pick.length) throw new Error(T('Pick at least one friend.'));
       const sys = await api.sysPerson(); const all = { [me.uid]: me.username, [sys.uid]: sys.username }; pick.forEach((p) => { all[p.uid] = p.username; });
-      if (Object.keys(all).length > api.MAX_GROUP) throw new Error(T('A group can have up to 10 people.'));
+      if (Object.keys(all).length > api.MAX_GROUP) throw new Error(T('A group can have up to 1000 people.'));
       if (Object.keys(all).length < 3) throw new Error(T('Pick at least one friend.'));
-      const cid = F.groupId(); await withTimeout(F.createGroup(cid, me, name, all, String(text || '').trim() || T('Hi everyone! 👋')));
+      // Create with at most 8 friends, then add the rest in small checked writes.
+      const initial = { [me.uid]: me.username, [sys.uid]: sys.username };
+      pick.slice(0, 8).forEach((p) => { initial[p.uid] = p.username; });
+      const cid = F.groupId();
+      await withTimeout(F.createGroup(cid, me, name, initial, String(text || '').trim() || T('Hi everyone! 👋')));
+      let members = Object.keys(initial), usernames = Object.assign({}, initial);
+      for (let i = 8; i < pick.length; i += 8) {
+        const batch = pick.slice(i, i + 8);
+        batch.forEach((p) => { members.push(p.uid); usernames[p.uid] = p.username; });
+        await withTimeout(F.setGroupMembers(cid, members.slice(), Object.assign({}, usernames), batch.map((p) => p.uid)));
+      }
       return cid;
     },
     async renameGroup(cid, name) { if (!F) await start(); name = String(name || '').trim().slice(0, 60); if (!name) return; await F.renameGroup(cid, name); },
@@ -181,9 +191,20 @@
     async addToGroup(cid, people) {
       if (!F) await start(); const c = convs.find((x) => x.id === cid); if (!c || !c.group) return;
       const un = keepNames(c); const fr = api.friends(); const members = c.members.map((m) => m.uid);
-      (people || []).forEach((p) => { if ((PatOS.account.isSystem() || fr.some((f) => f.uid === p.uid)) && !members.includes(p.uid)) { members.push(p.uid); un[p.uid] = p.username; } });
-      if (members.length > api.MAX_GROUP) throw new Error(T('A group can have up to 10 people.'));
-      await F.setGroupMembers(cid, members, un);
+      const additions = [];
+      (people || []).forEach((p) => {
+        if ((PatOS.account.isSystem() || fr.some((f) => f.uid === p.uid)) && !members.includes(p.uid)) {
+          members.push(p.uid); additions.push(p);
+        }
+      });
+      if (members.length > api.MAX_GROUP) throw new Error(T('A group can have up to 1000 people.'));
+      // Bound each membership update to 8 new people.
+      const current = c.members.map((m) => m.uid), currentNames = Object.assign({}, un);
+      for (let i = 0; i < additions.length; i += 8) {
+        const batch = additions.slice(i, i + 8);
+        batch.forEach((p) => { current.push(p.uid); currentNames[p.uid] = p.username; });
+        await F.setGroupMembers(cid, current.slice(), Object.assign({}, currentNames), batch.map((p) => p.uid));
+      }
     },
     async removeFromGroup(cid, uid) {
       if (!F) await start(); const c = convs.find((x) => x.id === cid); if (!c || !c.group || PatOS.account.isSystem(uid)) return;

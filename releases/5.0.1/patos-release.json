@@ -129,8 +129,8 @@
   },
   {
    "p": "vendor/firebase.js",
-   "h": "8dfe563a4e71699a143871b24bb8eb0bfdbbb5e07780d13119f93df697557d48",
-   "s": 623987
+   "h": "a42d4696c0aa59f1bcd59f0c30652bfacde35eedb563bf2b74dd29866c257d29",
+   "s": 624000
   },
   {
    "p": "js/core.js",
@@ -149,18 +149,18 @@
   },
   {
    "p": "js/version.js",
-   "h": "b6bee20947c89358555a7ed5b1d7ff932b8b0c374446e51ca32bfe54c65adcd9",
-   "s": 4755
+   "h": "d1027f3ce80ba09ae43909001a5c691ba2a4fa54db726c811f2947e7468af380",
+   "s": 5245
   },
   {
    "p": "js/release-notes.js",
-   "h": "2b0ae08978a33d227af93c884c061ca311c1d2b841b69f23a1a710bf2ae7615b",
-   "s": 226926
+   "h": "ef19213b766c3e066ab22fafc7ab3f6e4a89a383f0882325e426273cc254b0b4",
+   "s": 227416
   },
   {
    "p": "js/updatemanager.js",
-   "h": "da740287fbf16db11e7e26510487fc9eaa895fa753146dedf217e865f91c96a5",
-   "s": 20419
+   "h": "538feca605d1375d2d7f22275909ba7c9275c7f1622e154642d8e3a6905c5e14",
+   "s": 21305
   },
   {
    "p": "js/device.js",
@@ -449,8 +449,8 @@
   },
   {
    "p": "js/chat.js",
-   "h": "68fe5b2bc09fc06e7ec00e1680a8062bec41d1e279214c2f609e890f91c9c715",
-   "s": 27663
+   "h": "634ba256089aad213c83382dc4cd72339d27124bf3865c5f1a4c6f06d18eed3e",
+   "s": 28769
   },
   {
    "p": "js/felix.js",
