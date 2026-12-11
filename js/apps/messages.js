@@ -163,12 +163,43 @@
           loadEveryone(false);
           head('PatOS Powers');
           listEl.appendChild(h('div', { class: 'm2-powers' },
-            h('button', { class: 'btn', onclick: async () => { const t = await PatOS.ask(T('Announcement'), '', { icon: 'about', ok: T('Send to Everyone'), text: T('Everyone sees it once, next time they open PatOS. Leave it empty to remove it.') }); if (t == null) return; try { await C.announce(t); PatOS.notify({ title: T(t.trim() ? 'Announcement sent' : 'Announcement removed'), body: t.slice(0, 120), icon: 'about' }); } catch (e) { fail(e); } } }, T('Announce…')),
+            h('button', { class: 'btn', onclick: composeAnnouncement }, T('Announce…')),
             h('button', { class: 'btn', onclick: async () => { const t = await PatOS.ask(T('Message Everyone'), '', { icon: 'messages', ok: T('Send'), text: T('The same message to every account.') }); if (!t || !t.trim()) return; try { const n = await C.messageEveryone(t); PatOS.notify({ title: T('Sent'), body: n + ' ' + T('accounts'), icon: 'messages' }); } catch (e) { fail(e); } } }, T('Message Everyone…'))));
           listEl.appendChild(h('div', { class: 'm2-h' }, T('All Accounts') + (everyone ? ' (' + everyone.length + ')' : '')));
           if (!everyone) listEl.appendChild(h('div', { class: 'm2-empty' }, T('Loading…')));
           else everyone.forEach((u) => listEl.appendChild(row(u, u.ban ? T('Banned') + (u.ban.reason ? ': ' + u.ban.reason : '') : u.conv ? T('Open the chat') : T('Message (no request needed)'), { on: cur === u.cid, badge: u.ban ? h('span', { class: 'm2-ban' }, T('Banned')) : null, onClick: () => { if (u.conv) openConv(u.conv.id); else { target = u; cur = null; C.close(); drawSide(); drawMain(); win.el.classList.add('m2-chat'); } } })));
         }
+      }
+      function composeAnnouncement() {
+        if (!C.isSystem()) return;
+        const body = h('textarea', { class: 'field', rows: '6', maxlength: '500', placeholder: T('Body'), 'aria-label': T('Body') });
+        const error = h('p', { class: 'm2-ann-error', role: 'alert', hidden: '' });
+        const form = h('div', { class: 'm2-sh-body m2-ann-form' },
+          h('p', { class: 'm2-ann-info' }, T('Shown once when each account opens PatOS.')),
+          h('label', { class: 'm2-ann-field' }, h('span', {}, T('Body')), body),
+          error);
+        let closeForm = () => {}, send;
+        const failForm = (e) => { error.textContent = String((e && e.message) || e); error.hidden = false; };
+        const submit = async () => {
+          if (send.disabled) return;
+          if (!body.value.trim()) { failForm(new Error(T('Write an announcement.'))); return; }
+          send.disabled = true; error.hidden = true;
+          try {
+            const text = body.value.trim();
+            await C.announce(text);
+            closeForm(); PatOS.notify({ title: T('Announcement sent'), body: text.slice(0, 120), icon: 'about' });
+          } catch (e) { failForm(e); send.disabled = false; }
+        };
+        sheet(T('Create system announcement'), form, (close) => {
+          closeForm = close;
+          const remove = h('button', { class: 'btn danger', onclick: async () => {
+            if (!(await PatOS.confirmBox(T('Remove this announcement?'), T('It will no longer appear to people who have not seen it.'), { ok: T('Remove'), danger: true, icon: 'about' }))) return;
+            try { await C.announce(''); closeForm(); PatOS.notify({ title: T('Announcement removed'), icon: 'about' }); } catch (e) { failForm(e); }
+          } }, T('Remove current announcement'));
+          send = h('button', { class: 'btn primary', onclick: submit }, T('Send announcement'));
+          return h('div', { class: 'm2-sh-foot m2-ann-actions' }, remove, h('span', { class: 'm2-ann-spacer' }), h('button', { class: 'btn', onclick: close }, T('Cancel')), send);
+        }, 'm2-ann-sheet');
+        setTimeout(() => body.focus(), 30);
       }
       async function banIt(u) {
         const reason = await PatOS.ask(T('Ban') + ' @' + u.username + '?', '', { icon: 'messages', ok: T('Ban'), danger: true, text: T('They see this reason, and can only log out. They can make a new account.') });
@@ -535,11 +566,11 @@
         drawInput(c);
       }
       /* a sheet over the window: a new group (c = null), or adding people to one */
-      function sheet(title, body, foot) {
+      function sheet(title, body, foot, extraClass) {
         root.querySelectorAll('.m2-sheet').forEach((x) => x.remove());
         const close = () => { layer.remove(); document.removeEventListener('keydown', onKey, true); };
         const onKey = (e) => { if (e.key === 'Escape' && layer.isConnected) { e.stopPropagation(); close(); } };
-        const layer = h('div', { class: 'm2-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, onclick: (e) => { if (e.target === layer) close(); } },
+        const layer = h('div', { class: 'm2-sheet' + (extraClass ? ' ' + extraClass : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title, onclick: (e) => { if (e.target === layer) close(); } },
           h('div', { class: 'm2-sh-card' }, h('div', { class: 'm2-sh-head' }, h('b', {}, title), h('button', { class: 'm2-ibtn', 'aria-label': T('Close'), onclick: close }, '×')), body, foot ? foot(close) : null));
         document.addEventListener('keydown', onKey, true); root.appendChild(layer); return close;
       }

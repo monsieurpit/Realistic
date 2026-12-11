@@ -281,8 +281,27 @@ test('PatOS powers: an announcement everyone sees once, Message Everyone, and a 
   await setSystem(await G.ev(() => PatOS.account.info().uid));
   for (const [d, u] of [[G, gn], [B, bn]]) await d.ev(async ([u, p]) => { await PatOS.account.signOut(); await PatOS.account.signIn(u, p); }, [u, pw]);
   await waitFor(G.page, () => PatOS.account.isSystem() && PatOS.chat.ready(), null, 20000);
-  await G.ev(() => PatOS.chat.announce('School is closed tomorrow'));
-  await waitFor(B.page, () => /Announcement from PatOS: School is closed tomorrow/.test(window.__alert || ''), null, 15000);
+  await G.ev(() => { if (PatOS.tour && PatOS.tour.close) PatOS.tour.close(); PatOS.launch('messages'); });
+  await G.page.waitForSelector('.m2-powers button', { timeout: 15000 });
+  await G.page.click('.m2-powers button:first-child');
+  try { await G.page.waitForSelector('.m2-ann-sheet', { timeout: 5000 }); }
+  catch (e) {
+    const state = await G.ev(() => ({
+      system: PatOS.chat.isSystem(),
+      app: document.querySelector('.m2-powers')?.innerText || '',
+      sheets: [...document.querySelectorAll('.m2-sheet')].map((x) => x.className),
+      layers: [...document.querySelectorAll('[role="dialog"], .tour, .tour-layer')].map((x) => x.className)
+    }));
+    throw new Error(`Announcement composer did not open: ${JSON.stringify(state)}; page errors: ${G.errors.join('; ')}; ${e.message}`);
+  }
+  await G.page.fill('.m2-ann-field textarea[aria-label="Body"]', 'School is closed tomorrow');
+  await G.page.click('.m2-ann-actions button.primary');
+  await waitFor(B.page, () => {
+    const card = document.querySelector('.system-ann-card');
+    return !!card && ['SYSTEM ANNOUNCEMENT', 'Official system notice', 'PatOS System', 'School is closed tomorrow', 'Created by Patrick Houle'].every((s) => card.innerText.includes(s));
+  }, null, 15000);
+  await G.page.evaluate(() => { const button = document.querySelector('.system-ann-done'); if (button) button.click(); });
+  await B.page.evaluate(() => { const button = document.querySelector('.system-ann-done'); if (button) button.click(); });
   const n = await G.ev(() => PatOS.chat.messageEveryone('Hi everyone!')); assert.ok(n >= 1);
   await waitFor(B.page, () => PatOS.chat.conversations().some((c) => c.last === 'Hi everyone!' && c.status === 'accepted'), null, 40000);
   const vi = (await G.ev(() => PatOS.chat.everyone())).find((u) => u.username === bn);

@@ -662,6 +662,38 @@
 .ban-why { width: 100%; text-align: left; padding: 10px 14px; border-radius: 14px; background: rgba(255,69,58,.12); } .ban-why small { display: block; opacity: .6; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; } .ban-why div { white-space: pre-wrap; word-break: break-word; }
 .ban-fine { font-size: 12.5px; } .ban-card .btn { margin-top: 6px; min-width: 140px; }
 .m2-powers { display: flex; gap: 8px; flex-wrap: wrap; padding: 4px 10px 8px; } .m2-powers .btn { flex: 1; min-width: 0; }
+.m2-ann-sheet .m2-sh-card { width: min(580px, 100%); max-height: min(88vh, 760px); border-radius: 22px; }
+.m2-ann-form { gap: 14px; padding: 8px 22px 18px; }
+.m2-ann-info { margin: 0 0 2px; color: var(--text2); font-size: 13px; }
+.m2-ann-field { display: flex; flex-direction: column; gap: 6px; color: var(--text2); font-size: 12px; font-weight: 650; }
+.m2-ann-field .field { width: 100%; box-sizing: border-box; color: var(--text); font: inherit; font-size: 14px; font-weight: 400; }
+.m2-ann-field textarea { min-height: 132px; resize: vertical; line-height: 1.45; }
+.m2-ann-error { margin: 0; color: #ff453a; font-size: 13px; } .m2-ann-error[hidden] { display: none; }
+.m2-ann-actions { align-items: center; flex-wrap: wrap; } .m2-ann-spacer { flex: 1; }
+.system-ann-layer { position: fixed; inset: 0; z-index: 2147481000; display: grid; place-items: center; padding: 20px; background: rgba(8,10,16,.66); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); animation: menuIn .18s ease; }
+.system-ann-card { width: min(640px, 100%); max-height: min(88vh, 800px); display: flex; flex-direction: column; overflow: hidden; border: 1px solid color-mix(in srgb, var(--border2, #ffffff24) 70%, transparent); border-radius: 28px; background: var(--win-solid, #1d1f25); color: var(--text, #fff); box-shadow: 0 34px 100px rgba(0,0,0,.5), 0 1px 0 rgba(255,255,255,.07) inset; }
+.system-ann-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 22px 26px; border-bottom: 1px solid var(--border, #ffffff18); background: linear-gradient(120deg, color-mix(in srgb, var(--accent, #0a84ff) 12%, transparent), transparent 70%); }
+.system-ann-brand { display: flex; align-items: center; gap: 12px; min-width: 0; } .system-ann-brand .sys-badge { margin: 0; }
+.system-ann-brand > div { display: flex; flex-direction: column; gap: 3px; } .system-ann-brand b { font-size: 11px; letter-spacing: .09em; color: var(--accent, #0a84ff); } .system-ann-brand small { font-size: 12px; color: var(--text2, #aaa); }
+.system-ann-close { width: 34px; height: 34px; flex: none; border: 0; border-radius: 17px; background: var(--hover, #ffffff12); color: var(--text2, #aaa); font: inherit; font-size: 24px; line-height: 1; cursor: pointer; }
+.system-ann-close:hover { background: var(--hover2, #ffffff20); color: var(--text, #fff); }
+.system-ann-content { overflow: auto; padding: 30px 34px 24px; }
+.system-ann-content h1 { margin: 0 0 16px; font-size: clamp(24px, 4vw, 34px); line-height: 1.15; letter-spacing: -.025em; font-weight: 720; }
+.system-ann-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text2, #c5c5ca); font-size: 16px; line-height: 1.65; }
+.system-ann-credit { padding: 0 34px 16px; color: var(--text2, #aaa); font-size: 12px; }
+.system-ann-actions { display: flex; justify-content: flex-end; padding: 16px 26px 22px; }
+.system-ann-done { min-width: 112px; }
+@media (max-width: 520px) {
+  .system-ann-layer { padding: 12px; }
+  .system-ann-card { border-radius: 22px; max-height: 92vh; }
+  .system-ann-head { padding: 18px 18px; }
+  .system-ann-content { padding: 24px 22px 20px; }
+  .system-ann-credit { padding: 0 22px 12px; }
+  .system-ann-actions { padding: 12px 18px 18px; }
+  .m2-ann-form { padding-left: 16px; padding-right: 16px; }
+  .m2-ann-actions { justify-content: flex-end; }
+  .m2-ann-spacer { display: none; }
+}
 
 /* ================= 3.2 beta 7: Pat's code suggestions ================= */
 .ps-ed { position: relative; }

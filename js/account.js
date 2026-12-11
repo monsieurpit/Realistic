@@ -135,9 +135,30 @@
   async function loadVerified() { try { const l = await F.verifiedList(); PatOS.store.set('verifiedUids', l); PatOS.emit('chat'); } catch (e) {} }
   /* an announcement from PatOS: shown once to each person */
   function showAnnouncement(a) {
-    if (!a || !a.text) return; const id = String(a.at && a.at.toMillis ? a.at.toMillis() : a.at || a.text);
+    if (!a || !a.text) return; const body = String(a.text).trim(); if (!body) return;
+    const id = String(a.at && a.at.toMillis ? a.at.toMillis() : a.at || body);
     if (PatOS.store.get('annSeen', '') === id) return; PatOS.store.set('annSeen', id);
-    setTimeout(() => PatOS.alertBox(T('Announcement from PatOS'), a.text, { icon: 'about' }), 800);
+    setTimeout(() => {
+      const { h } = PatOS; const previous = document.activeElement;
+      const layer = h('div', { class: 'system-ann-layer', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'system-ann-title' });
+      const close = () => {
+        layer.remove(); document.removeEventListener('keydown', onKey, true);
+        if (previous && previous.isConnected && previous.focus) previous.focus();
+      };
+      const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+      const done = h('button', { class: 'btn primary system-ann-done', onclick: close }, T('Got it'));
+      layer.appendChild(h('article', { class: 'system-ann-card' },
+        h('header', { class: 'system-ann-head' },
+          h('div', { class: 'system-ann-brand' }, PatOS.systemBadge(24), h('div', {}, h('b', {}, T('SYSTEM ANNOUNCEMENT')), h('small', {}, T('Official system notice')))),
+          h('button', { class: 'system-ann-close', 'aria-label': T('Close'), onclick: close }, '×')),
+        h('div', { class: 'system-ann-content' },
+          h('h1', { id: 'system-ann-title' }, T('PatOS System')),
+          h('p', { class: 'system-ann-body' }, body)),
+        h('footer', { class: 'system-ann-credit' }, T('Created by Patrick Houle')),
+        h('div', { class: 'system-ann-actions' }, done)));
+      layer.addEventListener('click', (e) => { if (e.target === layer) close(); });
+      document.addEventListener('keydown', onKey, true); document.body.appendChild(layer); done.focus();
+    }, 800);
   }
   async function watchSystem() {
     const i = info(); if (!i || !F) return;
