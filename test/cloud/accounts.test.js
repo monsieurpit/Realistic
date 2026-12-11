@@ -347,7 +347,6 @@ test('account Sync paginates beyond 100 records without repeating a page', { ski
   const A = await device();
   await A.ev(async ([u, p]) => { await PatOS.account.signUp(u, p); await PatOS.sync.now(); }, [user, pass]);
   const uid = await A.ev(() => PatOS.account.info().uid);
-  const F = await A.ev(() => PatOS.account.cloud());
   const seeded = await A.ev(async (accountUid) => {
     const cloud = await PatOS.account.cloud();
     const records = Array.from({ length: 205 }, (_, i) => ({ rid: 'page-' + String(i).padStart(3, '0'), t: i + 1, deleted: true }));
