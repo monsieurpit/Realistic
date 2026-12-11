@@ -51,6 +51,10 @@
   /* (3.3) the update log (server: /api/updates/log, Railway's logs): what this page sees, to understand a device that doesn't update */
   const pageLog = (ev, d) => { try { fetch('/api/updates/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dev: 'page', ev, d: Object.assign({ run: PatOS.build }, d || {}) }), keepalive: true }).catch(() => {}); } catch (e) {} };
   const noWorker = () => !(navigator.serviceWorker && navigator.serviceWorker.controller);
+  const HISTORICAL = 'patos-historical-release';
+  const savedHistorical = () => { try { const v = localStorage.getItem(HISTORICAL); return v && STABLE.test(v) ? v : ''; } catch (e) { return ''; } };
+  const saveHistorical = (version) => { try { localStorage.setItem(HISTORICAL, version); } catch (e) {} };
+  const clearHistorical = () => { try { localStorage.removeItem(HISTORICAL); } catch (e) {} };
   /* Without a service worker (it is blocked, or failed to start), a version can't be saved on the device. The server is told the
      version chosen instead (a cookie it reads for every file), so PatOS starts on it from the website. */
   function chooseOnServer(t) {
@@ -65,6 +69,7 @@
     let reg = null, lastCheck = 0, told = 0;
     const U = PatOS.update = {
       state: 'idle', // idle · checking · downloading · ready · uptodate · offline
+      pinned: !!savedHistorical(),
       newest: null, // the newest finished version on the server
       newestBeta: null, // the beta being built on the server, if any
       releases: PatOS.releases || [],
@@ -79,38 +84,58 @@
       },
       check: (force) => check(force !== false),
       /* Beta updates on or off: a beta is downloaded quietly from now on, or never */
-      setBeta(on, refresh) { PatOS.setSetting('betaUpdates', !!on); U.state = 'idle'; const p = ask({ patosHello: { betaOn: !!on, chosen: true } }); return refresh === false ? p : p.then(() => check(true)); },
-      /* (5.0) go back to any finished version still on the server (frozen: 1.7.0 and later). Beta updates turn off, and the
+      setBeta(on, refresh) {
+        PatOS.setSetting('betaUpdates', !!on);
+        if (on) { clearHistorical(); U.pinned = false; }
+        U.state = 'idle';
+        const p = ask({ patosHello: { betaOn: !!on, chosen: true } }).then((st) => {
+          U.pinned = !!(st && st.pinned) || !!savedHistorical();
+          return st;
+        });
+        return refresh === false ? p : p.then(() => check(true));
+      },
+      /* (5.0) go back to any finished version still on the server. Beta updates turn off, and the
          device stays on that version (no automatic update) until its person updates again. */
-      canGoBackTo: (r) => !!(r && r.available && !r.beta && STABLE.test(String(r.version)) && isNewer(U.current, r) && !isNewer({ version: '1.7.0' }, r)),
+      canGoBackTo: (r) => !!(r && r.available && !r.beta && STABLE.test(String(r.version)) && isNewer(U.current, r)),
       async goBackTo(r) {
         if (!U.canGoBackTo(r)) return false;
-        return U.installStable(r, false);
+        saveHistorical(String(r.version));
+        U.pinned = true;
+        const installed = await U.installStable(r, false);
+        if (!installed) { clearHistorical(); U.pinned = false; }
+        return installed;
       },
       async installStable(r, forced) {
         if (!r || !r.available || r.beta || !STABLE.test(String(r.version))) return false;
+        if (U.pinned && forced) return false;
         if (U.current.version === r.version && !U.current.beta) { await U.setBeta(false, false); return true; }
         await U.setBeta(false, false);
-        if (noWorker()) { chooseOnServer(r); return PatOS.restartPatOS ? PatOS.restartPatOS({ update: true }) : location.reload(); }
+        if (noWorker() && chooseOnServer(r)) {
+          if (PatOS.restartPatOS) await PatOS.restartPatOS({ update: true }); else location.reload();
+          return true;
+        }
         set('downloading');
         const res = await ask({ patosInstall: { id: r.version, forceStable: !!forced } }, 180000);
         if (!res || !res.ok) { set('idle'); PatOS.alertBox(T('That didn’t work'), (res && res.error) || T('You’re offline. PatOS checks again when the internet is back.'), { icon: 'about' }); return false; }
         remember(res); pageLog(forced ? 'forced stable install' : 'went back', { to: r.version });
         try { localStorage.setItem('patos-boot', JSON.stringify({ pending: false, fails: 0 })); } catch (e) {}
-        return PatOS.restartPatOS ? PatOS.restartPatOS({ update: true }) : location.reload();
+        if (PatOS.restartPatOS) await PatOS.restartPatOS({ update: true }); else location.reload();
+        return true;
       },
       /* downloads the version offered (if there is one), switches to it, and restarts PatOS on its own boot screen */
       async restart(o) {
         o = o || {};
+        if (U.pinned && o.update !== false && !o.userChoice) return false;
         if (o.update !== false && U.newer) {
           const t = U.target;
           if (noWorker()) { // (no service worker on this device: the server serves the chosen version instead)
             const ok = chooseOnServer(t); pageLog('install without a worker', { want: t.version + (t.beta ? 'b' + t.beta : ''), cookie: ok });
-            if (ok) return PatOS.restartPatOS ? PatOS.restartPatOS(o) : location.reload();
+            if (ok) { clearHistorical(); U.pinned = false; return PatOS.restartPatOS ? PatOS.restartPatOS(o) : location.reload(); }
           }
           set('downloading');
           const r = await ask(t.beta ? { patosInstall: { beta: true } } : { patosInstall: { id: t.version } }, 180000);
           if (!r || !r.ok) { set('ready'); PatOS.alertBox(T('That didn’t work'), (r && r.error) || T('You’re offline. PatOS checks again when the internet is back.'), { icon: 'about' }); return false; }
+          clearHistorical(); U.pinned = !!r.pinned;
           remember(r);
           try { localStorage.setItem('patos-boot', JSON.stringify({ pending: false, fails: 0 })); } catch (e) {} // (a fresh start for the new version)
           try { sessionStorage.setItem(INSTALLING, JSON.stringify({ want: idOf(t), from: idOf(U.current), t: Date.now(), tries: 0 })); } catch (e) {}
@@ -130,8 +155,11 @@
       if (!navigator.onLine) { set('offline'); return U.state; }
       lastCheck = Date.now(); if (U.state !== 'ready') set('checking');
       if (reg) { try { await reg.update(); } catch (e) {} } // (looks for a new service worker; this is rare, it is the same file for every version)
+      const workerState = await ask({ patosVersion: true }, 5000);
+      U.pinned = !!(workerState && workerState.pinned) || !!savedHistorical();
       await ask({ patosCheck: true }, 20000); // a device with Beta updates on downloads the newest beta quietly
       await U.fetchReleases(); checkNotices();
+      if (U.pinned) { set('pinned'); return U.state; }
       if (U.newer && stuck()) { set('uptodate'); return U.state; } // (installed, but this page didn't start with it: see stuck())
       if (U.newer) { const first = U.state !== 'ready'; set('ready'); if (first && !told) tellReady(); } else set('uptodate');
       return U.state;
@@ -155,6 +183,7 @@
       a = String(a || 'dismiss');
       if (a === 'update') { if (!U.newer) await check(true); if (U.newer) return U.restart(); return; }
       if (a.startsWith('stable:')) {
+        if (U.pinned) return;
         const version = a.slice(7); if (!STABLE.test(version)) return;
         if (!U.releases.some((r) => r.version === version && r.available)) await U.fetchReleases();
         return U.installStable(U.releases.find((r) => r.version === version && r.available), true);
@@ -180,7 +209,8 @@
       if (noticeUp || !PatOS.loggedIn) return;
       let list; try { list = await (await fetch('/api/notices', { cache: 'no-store' })).json(); } catch (e) { return; }
       if (!Array.isArray(list)) return; const done = seen();
-      const n = list.find((x) => x && typeof x.id === 'string' && (x.repeat || !done.includes(x.id)) && meant(x));
+      const updatesVersion = (x) => (x.buttons || []).some((b) => b && (b.action === 'update' || String(b.action || '').startsWith('stable:'))) || x.then === 'update' || String(x.then || '').startsWith('stable:');
+      const n = list.find((x) => x && typeof x.id === 'string' && (!U.pinned || !updatesVersion(x)) && (x.repeat || !done.includes(x.id)) && meant(x));
       if (n) showNotice(n);
     }
     U.notices = { check: checkNotices, show: showNotice };
@@ -188,6 +218,7 @@
     if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e) => {
       const f = e.data && e.data.patosForce; if (!f) return;
       const answer = (managed) => { if (e.ports && e.ports[0]) e.ports[0].postMessage({ managed }); };
+      if (U.pinned || savedHistorical()) { answer(false); return; }
       fetch('/api/notices', { cache: 'no-store' }).then((r) => r.json()).then((l) => {
         const n = (Array.isArray(l) ? l : []).find((x) => x && x.forceVersion === f.version);
         answer(!!(n && meant(n) && showNotice(n)));
@@ -215,6 +246,7 @@
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch((e) => pageLog('worker failed to register', { err: String((e && e.message) || e), name: e && e.name }));
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => {
       reg = r; ask({ patosHello: { betaOn: betaOn(), lang: PatOS.lang } }).then((st) => {
+        U.pinned = !!(st && st.pinned) || !!savedHistorical();
         remember(st);
         if (st && st.forced && st.channel === 'stable' && betaOn()) U.setBeta(false, false).then(() => check(true));
         else check(true);
@@ -231,7 +263,7 @@
     ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((ev) => window.addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true, capture: true }));
     document.addEventListener('visibilitychange', () => { hiddenSince = document.hidden ? Date.now() : 0; });
     setInterval(async () => {
-      if (autoTried || U.state !== 'ready' || !U.newer || !U.autoAt() || Date.now() < U.autoAt()) return;
+      if (autoTried || U.pinned || U.state !== 'ready' || !U.newer || !U.autoAt() || Date.now() < U.autoAt()) return;
       const idle = Date.now() - lastInput;
       if (!((hiddenSince && Date.now() - hiddenSince > 10 * 60000) || (!PatOS.loggedIn && idle > 3 * 60000) || idle > 30 * 60000)) return;
       autoTried = true; const st = await ask({ patosVersion: true }, 5000); if (st && st.pinned) return;

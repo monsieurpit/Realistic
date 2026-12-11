@@ -7,6 +7,7 @@ const fs = require('fs');
 const { execFileSync } = require('child_process');
 const path = require('path');
 const { startServer, copyProject, browser, boot, skipNoBrowser, ROOT } = require('../helpers');
+const updateManager = require('../../update-manager.js');
 
 let b;
 test.before(async () => { if (skipNoBrowser) return; b = await browser(); });
@@ -42,6 +43,20 @@ function addRelease(dir, v, date) { // (out today unless a date is given: two da
   fs.writeFileSync(vf, read(vf).replace('PatOS.version = "1.7.0";', 'PatOS.version = "' + v + '";').replace(/PatOS\.releases = (\[.*\]);/, (m, j) => 'PatOS.releases = ' + JSON.stringify([rec].concat(JSON.parse(j))) + ';').replace(/PatOS\.build = .*;/, 'PatOS.build = ' + JSON.stringify({ channel: 'stable', version: v, beta: 0 }) + ';'));
   const uf = path.join(dir, 'updates.json'); const u = JSON.parse(read(uf)); u.splice(1, 0, rec); fs.writeFileSync(uf, JSON.stringify(u, null, 1));
 }
+/* Add a forced finished release from the current source, for testing the pinned historical-release path. */
+function addForcedRelease(dir, v) {
+  const uf = path.join(dir, 'updates.json'); const u = JSON.parse(read(uf));
+  const rec = { version: v, date: new Date().toISOString().slice(0, 10), installNow: true, title: { en: 'Forced test', fr: 'Test forcé' }, notes: { en: ['A forced test release'], fr: ['Une mise à jour forcée de test'] } };
+  u.splice(1, 0, rec);
+  fs.writeFileSync(uf, JSON.stringify(u, null, 1));
+  const versionPath = path.join(dir, 'js', 'version.js');
+  const notesPath = path.join(dir, 'js', 'release-notes.js');
+  const oldVersion = read(versionPath); const oldNotes = read(notesPath);
+  fs.writeFileSync(versionPath, updateManager.versionJS(u.filter((release) => !release.beta)));
+  fs.writeFileSync(path.join(dir, 'js', 'release-notes.js'), updateManager.notesJS(u));
+  updateManager.create({ root: dir }).freeze(v);
+  fs.writeFileSync(versionPath, oldVersion); fs.writeFileSync(notesPath, oldNotes);
+}
 /* a newer beta build appears (the number goes up and a file changes) */
 function bumpBeta(dir, n) {
   const uf = path.join(dir, 'updates.json'); const u = JSON.parse(read(uf)); u[0].beta = n; fs.writeFileSync(uf, JSON.stringify(u, null, 1));
@@ -53,6 +68,24 @@ async function visit(srv, opts) {
   const ctx = await b.newContext({ viewport: { width: 1200, height: 780 } }); const page = await ctx.newPage(); const errors = await boot(page, srv.base, Object.assign({ fresh: true }, opts));
   await page.evaluate(() => navigator.serviceWorker.ready); await until(page, async () => { const s = await PatOS.updateManager.ask({ patosVersion: true }, 5000); return s && s.installed; });
   return { ctx, page, errors };
+}
+async function openSettings(page, pane) {
+  await page.waitForFunction(() => {
+    const boot = document.querySelector('#boot');
+    const lock = document.querySelector('#lock');
+    const desktop = document.querySelector('#desktop');
+    return (!boot || boot.classList.contains('hidden')) &&
+      (!lock || lock.classList.contains('hidden')) &&
+      (!desktop || !desktop.classList.contains('hidden'));
+  }, null, { timeout: 10000 });
+  await page.evaluate((name) => PatOS.launch('settings', { pane: name }), pane);
+  await page.waitForFunction(() => {
+    const main = document.querySelector('.st-main');
+    const win = main && main.closest('.window');
+    if (!win) return false;
+    const rect = win.getBoundingClientRect();
+    return rect.width > 500 && rect.top < innerHeight;
+  }, null, { timeout: 15000 });
 }
 const reload = async (page) => { await page.reload(); await ready(page); };
 
@@ -251,8 +284,8 @@ test('going back to an older finished version keeps the device there until its p
   try {
     const { ctx, page } = await visit(srv);
     await page.evaluate(() => PatOS.update.setBeta(true)); await page.evaluate(() => PatOS.update.check(true));
-    const r = await page.evaluate(() => { const l = PatOS.update.releases; const v = l.find((x) => x.version === '1.7.0'); return { found: !!v, can: PatOS.update.canGoBackTo(v), available: v && v.available, tooOld: PatOS.update.canGoBackTo({ version: '1.6.0', available: true }) }; });
-    assert.deepEqual(r, { found: true, can: true, available: true, tooOld: false });
+    const r = await page.evaluate(() => { const l = PatOS.update.releases; const v = l.find((x) => x.version === '1.7.0'); return { found: !!v, can: PatOS.update.canGoBackTo(v), available: v && v.available, older: PatOS.update.canGoBackTo({ version: '1.6.0', available: true }), unavailable: PatOS.update.canGoBackTo({ version: '1.6.0', available: false }) }; });
+    assert.deepEqual(r, { found: true, can: true, available: true, older: true, unavailable: false });
     await page.evaluate(() => { PatOS.update.goBackTo(PatOS.update.releases.find((x) => x.version === '1.7.0')); });
     await until(page, () => window.PatOS && PatOS.build && PatOS.build.version === '1.7.0', 60000); await ready(page);
     let st = await status(page); assert.equal(st.installed, '1.7.0'); assert.equal(st.pinned, true); assert.equal(st.channel, 'stable');
@@ -261,6 +294,163 @@ test('going back to an older finished version keeps the device there until its p
     addRelease(c.dir, '1.9.0', new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 10));
     await page.evaluate(() => PatOS.updateManager.ask({ patosCheck: true }, 120000)); st = await status(page); assert.equal(st.pending, null);
     await reload(page); assert.equal(await page.evaluate(() => PatOS.build.version), '1.7.0');
+    await ctx.close();
+  } finally { srv.stop(); c.remove(); }
+});
+
+test('Software Update confirms the original 1.0.0 rollback and invokes the historical switch', { skip: skipNoBrowser }, async () => {
+  const c = copyProject(); const srv = await startServer({ cwd: c.dir, root: 'beta' });
+  try {
+    const { ctx, page } = await visit(srv);
+    await page.evaluate(() => PatOS.update.check(true));
+    await openSettings(page, 'update');
+    const button = page.locator('[data-release-version="1.0.0"]');
+    const details = button.locator('xpath=../..');
+    await details.locator('summary').click();
+    await button.waitFor({ timeout: 10000 });
+    const history = await details.innerText();
+    assert.match(history, /PatOS 1\.0\.0/);
+    assert.match(history, /Release of PatOS/);
+    assert.match(history, /Release of PatOS\./);
+    await page.evaluate(() => {
+      window.__rollbackConfirmation = null;
+      window.__rollbackCalls = [];
+      PatOS.confirmBox = async (...args) => { window.__rollbackConfirmation = args; return true; };
+      PatOS.update.goBackTo = async (release) => { window.__rollbackCalls.push(release.version); return true; };
+    });
+    await button.click();
+    const result = await page.evaluate(() => ({ confirmation: window.__rollbackConfirmation, calls: window.__rollbackCalls }));
+    assert.equal(result.confirmation[0], 'Restore original PatOS 1.0.0?');
+    assert.match(result.confirmation[1], /Firebase accounts, Firestore data, and existing local data will be (?:left|remain) untouched/);
+    assert.deepEqual(result.calls, ['1.0.0']);
+    await ctx.close();
+  } finally { srv.stop(); c.remove(); }
+});
+
+test('restoring 1.0.0 keeps user data, exposes the account bridge, and stays pinned through forced updates until a manual update', { skip: skipNoBrowser }, async () => {
+  const c = copyProject(); const srv = await startServer({ cwd: c.dir, root: 'beta' });
+  try {
+    const { ctx, page, errors } = await visit(srv);
+    await page.evaluate(async () => {
+      PatOS.store.set('historical-preservation-probe', { content: 'keep-this' });
+      await PatOS.store.flush();
+      localStorage.setItem('patos:historical-preservation-probe', JSON.stringify({ content: 'keep-this-too' }));
+      await PatOS.update.check(true);
+    });
+    await page.evaluate(() => PatOS.update.goBackTo(PatOS.update.releases.find((release) => release.version === '1.0.0')));
+    await until(page, () => window.PatOS && PatOS.build && PatOS.build.version === '1.0.0', 60000);
+    await ready(page);
+    let st = await status(page);
+    assert.equal(st.installed, '1.0.0');
+    assert.equal(st.pinned, true);
+    assert.equal(st.channel, 'stable');
+    assert.equal(await page.evaluate(() => localStorage.getItem('patos-historical-release')), '1.0.0');
+
+    await page.waitForFunction(() => document.querySelector('#boot')?.classList.contains('hidden') && !document.querySelector('#lock')?.classList.contains('hidden'), null, { timeout: 15000 });
+    await page.evaluate(() => PatOS.boot.login());
+    await page.waitForFunction(() => document.querySelector('#lock')?.classList.contains('hidden'), null, { timeout: 10000 });
+    await page.evaluate(() => {
+      window.__authCalls = [];
+      window.__firestoreMarker = { preserved: true };
+      window.PatFirebase = {
+        restore: async () => { window.__authCalls.push('restore'); return null; },
+        signIn: async (username, password) => {
+          window.__authCalls.push(['signIn', username, password]);
+          return { uid: 'test-user', username };
+        },
+        signOut: async () => { window.__authCalls.push('signOut'); }
+      };
+    });
+    await openSettings(page, 'account');
+    await page.getByLabel('Username').fill('alice');
+    await page.getByLabel('Password').fill('example-password');
+    await page.getByRole('button', { name: 'Sign In' }).click();
+    await page.getByText('Signed in as @alice').waitFor();
+    await page.getByRole('button', { name: 'Sign Out' }).click();
+    const accountResult = await page.evaluate(async () => {
+      const request = indexedDB.open('patos');
+      const database = await new Promise((resolve, reject) => { request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+      const transaction = database.transaction('kv', 'readonly');
+      const saved = await new Promise((resolve, reject) => {
+        const get = transaction.objectStore('kv').get('historical-preservation-probe');
+        get.onsuccess = () => resolve(get.result);
+        get.onerror = () => reject(get.error);
+      });
+      database.close();
+      return {
+        authCalls: window.__authCalls,
+        firestoreMarker: window.__firestoreMarker,
+        localStorage: localStorage.getItem('patos:historical-preservation-probe'),
+        indexedDb: saved
+      };
+    });
+    assert.deepEqual(accountResult.authCalls, ['restore', ['signIn', 'alice', 'example-password'], 'signOut']);
+    assert.deepEqual(accountResult.firestoreMarker, { preserved: true });
+    assert.equal(accountResult.localStorage, JSON.stringify({ content: 'keep-this-too' }));
+    assert.deepEqual(accountResult.indexedDb, { content: 'keep-this' });
+
+    addForcedRelease(c.dir, '5.0.3');
+    await page.evaluate(() => PatOS.updateManager.ask({ patosCheck: true }, 30000));
+    st = await status(page);
+    assert.equal(st.installed, '1.0.0', 'the service worker does not force the pinned historical device forward');
+    assert.equal(st.pending, null);
+    assert.equal(st.pinned, true);
+    await page.route('**/api/notices', (route) => route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify([{ id: 'forced-update-notice', text: { en: 'Update now', fr: 'Mettre à jour' }, buttons: [{ label: { en: 'Update', fr: 'Mettre à jour' }, action: 'update', primary: true }] }])
+    }));
+    const noticeState = await page.evaluate(async () => {
+      await PatOS.update.check(true);
+      await PatOS.update.notices.check();
+      return { state: PatOS.update.state, pinned: PatOS.update.pinned, notices: document.querySelectorAll('.notice-layer').length };
+    });
+    assert.deepEqual(noticeState, { state: 'pinned', pinned: true, notices: 0 });
+    await page.unroute('**/api/notices');
+    await page.evaluate(() => PatOS.update.check(true));
+    await openSettings(page, 'update');
+    const manual = page.getByRole('button', { name: 'Update to PatOS 5.0.3' });
+    await manual.waitFor({ timeout: 10000 });
+    await manual.click();
+    await until(page, () => window.PatOS && PatOS.build && PatOS.build.version === '5.0.3', 60000);
+    await ready(page);
+    st = await status(page);
+    assert.equal(st.installed, '5.0.3', 'the person can manually leave the historical release');
+    assert.equal(st.pinned, false);
+    assert.equal(await page.evaluate(() => localStorage.getItem('patos-historical-release')), null);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  } finally { srv.stop(); c.remove(); }
+});
+
+test('a 1.0.0 startup failure returns to the previous working release', { skip: skipNoBrowser }, async () => {
+  const c = copyProject(); const healthPath = path.join(c.dir, 'releases', '1.0.0', 'js', 'legacy-health.js');
+  const bootPath = path.join(c.dir, 'releases', '1.0.0', 'js', 'boot.js');
+  let health = read(healthPath).replace('15000', '50').replace('2000', '60000');
+  assert.notEqual(health, read(healthPath), 'the test shortens the isolated release health timers');
+  fs.writeFileSync(healthPath, health);
+  const bootSource = read(bootPath);
+  assert.ok(bootSource.includes('function showLock()'), 'the failure is injected in the historical startup path');
+  fs.writeFileSync(bootPath, bootSource.replace('function showLock() {', 'function showLock() { window.__legacyStartupFailure = true; throw new Error("injected historical startup failure");'));
+  const srv = await startServer({ cwd: c.dir, root: 'beta' });
+  try {
+    const { ctx, page, errors } = await visit(srv);
+    await page.evaluate(() => PatOS.update.check(true));
+    await page.evaluate(() => PatOS.update.goBackTo(PatOS.update.releases.find((release) => release.version === '1.0.0')));
+    await until(page, () => window.PatOS && PatOS.build && PatOS.build.version === '1.0.0', 60000);
+    await page.waitForFunction(() => window.__legacyStartupFailure === true, null, { timeout: 15000 });
+    await page.evaluate(() => {
+      const now = Date.now();
+      localStorage.setItem('patos-boot', JSON.stringify({ pending: true, fails: 1, t: now - 100, alive: now }));
+    });
+    await page.reload();
+    await until(page, () => window.PatOS && PatOS.build && PatOS.build.version !== '1.0.0', 30000);
+    await ready(page);
+    await page.evaluate(() => PatOS.boot.login());
+    await page.waitForFunction(() => document.querySelector('#desktop') && !document.querySelector('#desktop').classList.contains('hidden'), null, { timeout: 10000 });
+    const st = await status(page);
+    assert.equal(st.useOld, true);
+    assert.equal(st.pinned, true);
+    assert.ok(errors.some((error) => error.includes('injected historical startup failure')));
     await ctx.close();
   } finally { srv.stop(); c.remove(); }
 });

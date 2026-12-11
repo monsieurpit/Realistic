@@ -13,6 +13,9 @@ beta being built reached everyone. Now **each version has its own files, and eac
 - A beta is never "updated" down to a finished version, and a finished version is never replaced by a beta by itself.
 - The version before an update is kept on the device ("previous"), so Settings › This Device can go back to it, and PatOS goes
   back by itself if a new version does not start twice in a row.
+- Choosing an older finished release pins that historical choice: background installs, forced rollouts, and update-action
+  notices do not move the device forward. The person can leave it by starting an update from Software Update. This pin is
+  tracked by both the service worker and the page updater.
 - Everything works offline: a version is saved on the device completely (every file checked against its fingerprint) before
   PatOS switches to it. If a download fails, nothing changes.
 
@@ -49,6 +52,24 @@ To start the next beta (2.1.0), add a `"beta": 1` entry for 2.1.0 to `updates.js
 `releases/1.7.0/` was made by `scripts/make-1.7.0-release.js` from the original 1.7.0 files plus a small "bridge" (the update
 manager and its Settings texts), because the original 1.7.0 could not ask for a version and would never have been able to move
 to 2.0.0 on purpose.
+
+`releases/1.0.0/` is reconstructed from the repository's initial PatOS commit (`d81da8a`) after comparing it with the 1.7.0
+snapshot and the 1.1.0–1.7.0 release notes. Its one-time generator starts from `releases/1.7.0/`, restores the exact files
+from the initial commit, then adds a frozen compatibility bridge for version selection, startup recovery, and Firebase sign-in.
+The bridge uses the current Firebase client/config and never runs sync or migration. The existing sign-in flow may create
+missing account/username claim documents, but does not replace existing documents or user content. Version 1.0.0 keeps using
+its original localStorage format and does not migrate or delete newer IndexedDB data. Update the modern PatOS again to access
+newer-format local content. The frozen snapshot includes its own updater and bridge files and does not load them from the
+working tree. `scripts/make-1.0.0-release.js` refuses to overwrite an existing snapshot. Automated account checks use a mocked
+Firebase adapter; they do not contact Firebase or verify remote Authentication/Firestore preservation against an emulator.
+
+Compared with the original 1.0.0 source, the 1.1.0–1.7.0 notes describe later additions that are therefore absent here:
+1.1's password-vault and document/paste security hardening; 1.2's faster startup and smoother 3D; 1.3's richer Finder and
+TextEdit; 1.4's expanded Clock and Calculator; 1.5's iPhone gestures and natural-language Reminders; 1.6's Software Update;
+and 1.7's expanded Calendar, Contacts, Weather, Photos, Paint, Messages, Terminal, and Flashcards. The historic app sources
+are taken from the initial commit rather than simulated by hiding current features. The compatibility updater, Firebase auth
+bridge, startup recovery, and shared service-worker/release infrastructure are deliberate additions needed to keep the
+snapshot selectable and recoverable; they are not claimed as original 1.0.0 features.
 
 ## Devices that had PatOS before this system
 

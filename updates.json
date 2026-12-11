@@ -1,9 +1,9 @@
 [
   {
     "version": "5.1.0",
-    "beta": 11,
+    "beta": 12,
     "date": "2026-12-11",
-    "shown": 11,
+    "shown": 12,
     "title": {
       "en": "PatOS 5.1: Unity",
       "fr": "PatOS 5.1 : Unity"
@@ -14,14 +14,16 @@
         "The welcome tour now appears reliably after sign-up and remembers completion separately for each account.",
         "Messages groups can grow to 1,000 people, with membership additions written in safe batches.",
         "The stable 5.0.1 rollout is limited to devices on 5.0.0; beta 11 opt-ins stay on the beta channel.",
-        "Official system announcements now appear in a larger, more polished system notification. The announcement content stays in the existing message field, and the system account can create or clear it in Messages."
+        "Official system announcements now appear in a larger, more polished system notification. The announcement content stays in the existing message field, and the system account can create or clear it in Messages.",
+        "Added a frozen PatOS 1.0.0 historical release and a rollback path that preserves Firebase accounts and existing data."
       ],
       "fr": [
         "La récente refonte des icônes d’apps est annulée. Les anciennes icônes de PatOS sont rétablies dans tout le système.",
         "Le tour de bienvenue apparaît maintenant de façon fiable après l’inscription et mémorise sa fermeture séparément pour chaque compte.",
         "Les groupes Messages peuvent compter jusqu’à 1 000 personnes, avec des ajouts de membres effectués par lots sûrs.",
         "Le déploiement stable 5.0.1 est limité aux appareils sur 5.0.0 ; les utilisateurs optés pour la bêta 11 restent sur le canal bêta.",
-        "Les annonces officielles du système apparaissent maintenant dans une notification système plus grande et soignée. Le contenu reste dans le champ de message existant, et le compte système peut créer ou retirer l’annonce dans Messages."
+        "Les annonces officielles du système apparaissent maintenant dans une notification système plus grande et soignée. Le contenu reste dans le champ de message existant, et le compte système peut créer ou retirer l’annonce dans Messages.",
+        "Ajout d’une version historique figée de PatOS 1.0.0 et d’un retour qui préserve les comptes Firebase et les données existantes."
       ]
     }
   },
@@ -1270,6 +1272,22 @@
         "Les mots de passe sont toujours chiffrés et se verrouillent avec votre mot de passe principal",
         "Les documents et le texte collé ne peuvent plus exécuter de code",
         "Pat dans Messages est décrit honnêtement : un assistant à commandes, pas une IA"
+      ]
+    }
+  },
+  {
+    "version": "1.0.0",
+    "date": "2026-11-02",
+    "title": {
+      "en": "Release of PatOS",
+      "fr": "Release of PatOS"
+    },
+    "notes": {
+      "en": [
+        "Release of PatOS."
+      ],
+      "fr": [
+        "Release of PatOS."
       ]
     }
   }

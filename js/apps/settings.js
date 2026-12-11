@@ -326,14 +326,15 @@
             const st = U ? U.state : 'none';
             const cur = U ? U.current : (PatOS.releases && PatOS.releases[0]) || { version: PatOS.version };
             const tgt = U && U.target, newer = U && U.newer;
-            const status = { idle: '', checking: T('Checking for updates…'), downloading: T('Downloading') + ' ' + label(tgt) + '…', ready: T('A new version is ready to install.'), uptodate: T('PatOS is up to date.'), offline: T('You’re offline. PatOS checks again when the internet is back.'), none: T('Updates come with the PatOS website. This copy of PatOS is a single file.') }[st];
+            const status = { idle: '', checking: T('Checking for updates…'), downloading: T('Downloading') + ' ' + label(tgt) + '…', ready: T('A new version is ready to install.'), pinned: T('You chose this historical release. Automatic updates are paused; you can install another version here.'), uptodate: T('PatOS is up to date.'), offline: T('You’re offline. PatOS checks again when the internet is back.'), none: T('Updates come with the PatOS website. This copy of PatOS is a single file.') }[st];
             out.append(h('div', { class: 'st-hero' }, h('div', { class: 'st-hero-ic', html: PatOS.iconHTML('about') }), h('div', {}, h('h2', {}, label(cur), ' ', badge(cur)), h('p', { class: 'su-status' + (st === 'ready' ? ' ready' : '') }, status))));
-            if (st === 'ready' && tgt && newer) {
+            if ((st === 'ready' || (U && U.pinned)) && tgt && newer) {
               out.appendChild(h('div', { class: 'su-card' },
                 h('div', { class: 'su-chead' }, h('b', {}, label(tgt), ' ', badge(tgt)), tgt.date ? h('small', {}, fmtDate(tgt.date)) : null),
                 rt(tgt, 'title') ? h('div', { class: 'su-title' }, rt(tgt, 'title')) : null, notesOf(tgt),
-                !tgt.beta && U.autoAt && U.autoAt() ? h('p', { class: 'su-small' }, (Date.now() >= U.autoAt() ? T('It installs by itself the next time PatOS isn’t in use.') : T('If you don’t, it installs by itself on') + ' ' + fmtDate(new Date(U.autoAt()).toISOString().slice(0, 10)) + ', ' + T('while PatOS isn’t in use.')) + ' ' + T('Your work and windows come back.')) : null,
-                h('div', { class: 'su-btns' }, h('button', { class: 'btn primary', onclick: () => U.restart() }, T('Restart PatOS to Update')))));
+                U.pinned ? h('p', { class: 'su-small' }, T('Automatic updates are paused because you chose an older release. Only an update you start from Software Update will leave this version.')) : null,
+                !U.pinned && !tgt.beta && U.autoAt && U.autoAt() ? h('p', { class: 'su-small' }, (Date.now() >= U.autoAt() ? T('It installs by itself the next time PatOS isn’t in use.') : T('If you don’t, it installs by itself on') + ' ' + fmtDate(new Date(U.autoAt()).toISOString().slice(0, 10)) + ', ' + T('while PatOS isn’t in use.')) + ' ' + T('Your work and windows come back.')) : null,
+                h('div', { class: 'su-btns' }, h('button', { class: 'btn primary', onclick: () => U.restart({ userChoice: true }) }, T('Restart PatOS to Update')))));
             } else if (U) {
               out.appendChild(group(row(T('Check for updates'), h('button', { class: 'btn', disabled: st === 'checking' || st === 'downloading', onclick: () => U.check(true) }, T(st === 'checking' ? 'Checking…' : 'Check Now')), '')));
             }
@@ -353,13 +354,18 @@
             if (list.some((r) => r.more && !r.notes) && !PatOS.releaseNotes && !win._notesAsked) { win._notesAsked = true; const sc = document.createElement('script'); sc.src = 'js/release-notes.js'; sc.onload = () => { if (pane === 'update') renderMain(); }; document.head.appendChild(sc); }
             if (list.length) {
               out.appendChild(h('h3', {}, T('Update history')));
-              // (5.0) any finished version still on the server can be gone back to (1.7.0 and later)
+              // Any finished version still on the server can be restored.
               const goBack = async (r) => {
-                if (!(await PatOS.confirmBox(T('Go back to') + ' ' + label(r) + '?', T('PatOS restarts on that version and stays on it until you update.'), { ok: T('Go Back'), icon: 'about' }))) return;
-                U.goBackTo(r);
+                const original = r.version === '1.0.0';
+                const title = original ? T('Restore original PatOS 1.0.0?') : T('Go back to') + ' ' + label(r) + '?';
+                const text = original
+                  ? T('PatOS will restart with the original 1.0.0 interface and system. Firebase accounts, Firestore data, and existing local data will be left untouched. PatOS 1.0.0 uses its original local storage format, so some newer-format local content may not appear until you update again.')
+                  : T('PatOS restarts on that version and stays on it until you update.');
+                if (!(await PatOS.confirmBox(title, text, { ok: original ? T('Restore 1.0.0') : T('Go Back'), icon: 'about' }))) return;
+                await U.goBackTo(r);
               };
               out.appendChild(h('div', { class: 'su-history' }, ...list.map((r) => h('details', { class: 'su-old' }, h('summary', {}, h('b', {}, label(r)), h('span', {}, rt(r, 'title')), h('small', {}, fmtDate(r.date))),
-                U && U.canGoBackTo && U.canGoBackTo(r) ? h('div', { class: 'su-btns su-back' }, h('button', { class: 'btn', onclick: () => goBack(r) }, T('Go Back to This Version'))) : null, notesOf(r)))));
+                U && U.canGoBackTo && U.canGoBackTo(r) ? h('div', { class: 'su-btns su-back' }, h('button', { class: 'btn', 'data-release-version': r.version, onclick: () => goBack(r) }, r.version === '1.0.0' ? T('Restore Original PatOS 1.0.0') : T('Go Back to This Version'))) : null, notesOf(r)))));
             }
             out.appendChild(group(row(T('Something wrong after an update?'), h('button', { class: 'btn', onclick: () => { pane = 'system'; renderMain(); drawSide(); } }, T('Go Back to the Previous Version…')))));
           };

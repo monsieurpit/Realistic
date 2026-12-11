@@ -22,10 +22,38 @@ test('a finished version is saved in its own folder, and it still matches what w
   assert.deepEqual(REAL.problems(), []);
   fs.readdirSync(path.join(ROOT, 'releases')).forEach((v) => {
     const dir = path.join(ROOT, 'releases', v); const saved = JSON.parse(fs.readFileSync(path.join(dir, 'patos-release.json'), 'utf8'));
-    assert.equal(saved.version, v); assert.ok(saved.files.length > 50);
+    assert.equal(saved.version, v); assert.ok(saved.files.length > (v === '1.0.0' ? 30 : 50));
     saved.files.forEach((f) => assert.equal(sha(fs.readFileSync(path.join(dir, f.p))), f.h, 'releases/' + v + '/' + f.p + ' was changed after the version was finished'));
     assert.ok(!fs.existsSync(path.join(dir, 'sw.js')) && !fs.existsSync(path.join(dir, 'server.js')) && !fs.existsSync(path.join(dir, 'updates.json')), 'only public files are saved');
   });
+});
+
+test('the frozen original 1.0.0 release is complete, in history after 1.1.0, and cannot be overwritten', () => {
+  const release = REAL.resolve('1.0.0');
+  assert.ok(release && release.dir.endsWith(path.join('releases', '1.0.0')));
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'releases', '1.0.0', 'patos-release.json'), 'utf8'));
+  const included = new Set(manifest.files.map((file) => file.p));
+  ['js/updatemanager.js', 'js/legacy-compat.js', 'js/legacy-health.js', 'js/version.js', 'vendor/firebase.js'].forEach((file) => assert.ok(included.has(file), file));
+  assert.equal(fs.readFileSync(path.join(ROOT, 'releases', '1.0.0', 'js/core.js'), 'utf8'),
+    execFileSync('git', ['show', 'd81da8ae81232916590cde0e3dc3137f4392d059:js/core.js'], { cwd: ROOT, encoding: 'utf8' }));
+  const updates = REAL.readUpdates();
+  const oneOne = updates.findIndex((entry) => entry.version === '1.1.0');
+  assert.equal(updates[oneOne + 1].version, '1.0.0');
+  assert.equal(updates[oneOne + 1].title.en, 'Release of PatOS');
+  assert.deepEqual(updates[oneOne + 1].notes.en, ['Release of PatOS.']);
+  assert.throws(() => REAL.freeze('1.0.0'), /already exists/);
+  const savedManifest = sha(fs.readFileSync(path.join(ROOT, 'releases', '1.0.0', 'patos-release.json')));
+  assert.equal(sha(fs.readFileSync(path.join(ROOT, 'releases', '1.0.0', 'patos-release.json'))), savedManifest);
+});
+
+test('the 1.0.0 account bridge uses auth-only calls and contains no local-data or Firestore deletion path', () => {
+  const bridge = fs.readFileSync(path.join(ROOT, 'releases', '1.0.0', 'js', 'legacy-compat.js'), 'utf8');
+  assert.match(bridge, /firebase\.restore\(\)/);
+  assert.match(bridge, /firebase\.signIn\(username, password\)/);
+  assert.match(bridge, /PatFirebase\.signOut\(\)/);
+  assert.doesNotMatch(bridge, /indexedDB\.deleteDatabase|PatOS\.store\.clearAll|PatOS\.sync|deleteDoc\(|deleteUser\(/);
+  const health = fs.readFileSync(path.join(ROOT, 'releases', '1.0.0', 'js', 'legacy-health.js'), 'utf8');
+  assert.doesNotMatch(health, /indexedDB|PatOS\.store|PatOS\.sync/);
 });
 
 test('ids and nicknames: stable is the newest finished version, beta is the live files, anything else is refused', () => {
@@ -90,6 +118,9 @@ test('the website: the plain address is the finished version, /_v/ hands out eac
     const man = await (await get('/_v/stable/patos-release.json')).json(); assert.equal(man.id, stable.version); assert.equal(man.channel, 'stable');
     for (const f of man.files.slice(0, 25)) { const b = Buffer.from(await (await get('/_v/' + man.id + '/' + f.p)).arrayBuffer()); assert.equal(sha(b), f.h, f.p); assert.equal(b.length, f.s); }
     const mine = await (await get('/_v/' + stable.version + '/patos-release.json')).json(); assert.deepEqual(mine, man);
+    const historical = await (await get('/_v/1.0.0/patos-release.json')).json();
+    assert.equal(historical.id, '1.0.0');
+    assert.ok(historical.files.some((f) => f.p === 'vendor/firebase.js'));
     if (beta) {
       const bm = await (await get('/_v/beta/patos-release.json')).json(); assert.equal(bm.channel, 'beta'); assert.match(bm.id, /-beta\.\d+\./);
       const bv = await (await get('/_v/' + bm.id + '/js/version.js')).text(); assert.match(bv, /"channel":"beta"/);

@@ -1,0 +1,221 @@
+{
+ "version": "1.0.0",
+ "frozen": "2026-12-11",
+ "files": [
+  {
+   "p": "index.html",
+   "h": "7c0683a29a7e9001dc75f2869a4f5e1f54ad3b0fbefce76f32805733072a1bca",
+   "s": 5420
+  },
+  {
+   "p": "manifest.webmanifest",
+   "h": "f4f2fdbd53df2feae8593ba6d3c67ca4f20ed9eefb166db5e849e2590da32448",
+   "s": 410
+  },
+  {
+   "p": "assets/icon.svg",
+   "h": "60c55398e2c003376621bc62694c4ce75150b2ab9a76568e3a0e2a169cd9c3cd",
+   "s": 416
+  },
+  {
+   "p": "assets/icon-180.png",
+   "h": "6cb6f5fcd2fefd8055f815fa57108783d363f3f1aef715caad24a8f67e9df8c3",
+   "s": 6655
+  },
+  {
+   "p": "assets/icon-192.png",
+   "h": "e235fd4343db94751bc4e76b164264761fb4ffbdd9037829ab0b633c716982ce",
+   "s": 12439
+  },
+  {
+   "p": "assets/icon-512.png",
+   "h": "d73cb332e143cb08f816711f584637bd55f10dc615bda872f829c4b460f7cc07",
+   "s": 123497
+  },
+  {
+   "p": "assets/icon-maskable-512.png",
+   "h": "236aa94832b6b49741851b61e530bfd3964f8708cb9a26de39cef1080c3dec04",
+   "s": 84498
+  },
+  {
+   "p": "css/patos.css",
+   "h": "423a6ffb36e2354757c1c4b6912c20819c2259400d3caa252cb55ece7df6e6b7",
+   "s": 27617
+  },
+  {
+   "p": "css/apps.css",
+   "h": "3b4f0d35f59a5040aeb63b9dca0b0e44cc6b29a3277b1e37016204de652aae94",
+   "s": 35210
+  },
+  {
+   "p": "vendor/three.min.js",
+   "h": "170c6789f43217c96b3170f4b42fafe135de7f7cd48497a4218f9757ee1d49fa",
+   "s": 669884
+  },
+  {
+   "p": "js/core.js",
+   "h": "ee8e18f796eea987767b6800bfc426bbe9c7f8478ae02f0a35e79404c59769b6",
+   "s": 21226
+  },
+  {
+   "p": "js/icons.js",
+   "h": "6fc1f01101b564a3d7e096d6fe0e7e32a072504675c0d4c4a5686a460ca3dd91",
+   "s": 16782
+  },
+  {
+   "p": "js/wm.js",
+   "h": "0ca3c615cf0d8dece11a429c9c178c78b75b1de6d44146246c9aac8854ce91a4",
+   "s": 13420
+  },
+  {
+   "p": "js/wallpaper.js",
+   "h": "f5bec68d47e3fc0e291d2ea118109b26cee1ad006e2fd6f77c2919024ffc0f4e",
+   "s": 18202
+  },
+  {
+   "p": "js/shell.js",
+   "h": "6a4a9fc8b3dde1933594db2ee53a3e7ddd41fb2509c57bf23a1809863e1a240e",
+   "s": 48280
+  },
+  {
+   "p": "js/apps/finder.js",
+   "h": "f2d04aa8869c4a898500f74a4934aec3000f605bee735f8d795dc1fa3b309f15",
+   "s": 11930
+  },
+  {
+   "p": "js/apps/browser.js",
+   "h": "ecc291f133966cbf4d68542d760e2b7a20e99b211cdad45bb52d8820229ad47c",
+   "s": 13025
+  },
+  {
+   "p": "js/apps/webapps.js",
+   "h": "fc707b42f8e22dbdac8b8a69c3103d45e7ca1c75db2ecfb707d914620f4b0090",
+   "s": 7421
+  },
+  {
+   "p": "js/apps/notes.js",
+   "h": "3240d3d80f172d4526464391a7f88eaacba8621714df87b752e99349600161e8",
+   "s": 6202
+  },
+  {
+   "p": "js/apps/textedit.js",
+   "h": "0a8a165b03a427c54daa9659e733b563d88886335199624ff483daa91458357b",
+   "s": 4551
+  },
+  {
+   "p": "js/apps/calculator.js",
+   "h": "86c9826f75e79f11c1b5a12ddea10f92ff7421ab70cb62d3f9e7b052bcd2c69d",
+   "s": 3614
+  },
+  {
+   "p": "js/apps/terminal.js",
+   "h": "7618436ecf751ac1bf3f4ff647243b6ba15cc1ed4c76066925a05d4bc9a0d01f",
+   "s": 13163
+  },
+  {
+   "p": "js/apps/calendar.js",
+   "h": "48cf8a3015a0b122f55933971a91dfb0b638a8752aa7723d7cf7d6202dc55845",
+   "s": 5455
+  },
+  {
+   "p": "js/apps/clock.js",
+   "h": "03ed531e32649c15b109e68645b8cd1917843133760314bd7d64d93ec31dd7da",
+   "s": 6082
+  },
+  {
+   "p": "js/apps/weather.js",
+   "h": "8f65947d27f1e6a18b0d91ad9b96b133f1ad086e48d723f81062e57806b272e9",
+   "s": 9897
+  },
+  {
+   "p": "js/apps/music.js",
+   "h": "4ef502c82bd60d95829d56d9d98c98b46daa8b6f7c6bdaa558a4e4aec335e737",
+   "s": 15797
+  },
+  {
+   "p": "js/apps/photos.js",
+   "h": "423b9df94ce684a070722a62ea1a8bfeba8fc619b9e26614210784ba4b2aceef",
+   "s": 6195
+  },
+  {
+   "p": "js/apps/paint.js",
+   "h": "960db9cfd1a33fd4cdd131684b4e6fa4b828e7f718501c2bf221f612bf313317",
+   "s": 9747
+  },
+  {
+   "p": "js/apps/photobooth.js",
+   "h": "e01a60557f9d3abb1a6ccc058aa605b6cf96549a074ec51730ba61de9652db90",
+   "s": 3327
+  },
+  {
+   "p": "js/apps/reminders.js",
+   "h": "a0667017a72e821ffd5a1e54c51e976bf252f3e786760aac7058d4adf300ca36",
+   "s": 2596
+  },
+  {
+   "p": "js/apps/settings.js",
+   "h": "afed8194116016fede6a8ec972ea7e7082c77f609d7547a99eec5325b173b6c0",
+   "s": 12182
+  },
+  {
+   "p": "js/apps/activity.js",
+   "h": "6ca96381adbda0daa7b24ae2a7a2da08b26d40760dc791d0f10630a6413ba2cd",
+   "s": 2847
+  },
+  {
+   "p": "js/apps/galaxy.js",
+   "h": "e9a9cfac0285e0a4697d87581f022560044c9b4ea6f4ccafe4443784927edf8e",
+   "s": 7645
+  },
+  {
+   "p": "js/apps/orbrunner.js",
+   "h": "7c562043830aa5365241a92b642d970460023a65eb4a4f3983a1d79bdb03c080",
+   "s": 12179
+  },
+  {
+   "p": "js/apps/studio.js",
+   "h": "17b1ed9fa9f75bc667118a55f496505856f102d4b49abefbb63169fb5a880b4c",
+   "s": 7654
+  },
+  {
+   "p": "js/apps/tictactoe.js",
+   "h": "7cb74512665a098a5ba7c02624df6e0811cbf6de33ff9efcc1c3afbfcdac1f0b",
+   "s": 3514
+  },
+  {
+   "p": "js/apps/about.js",
+   "h": "231d89e8a81b668fd3b17c4c743b5b6db4850d64533a711ba6ed5e46d0fdc9cb",
+   "s": 3050
+  },
+  {
+   "p": "js/version.js",
+   "h": "5f848307b0d3f17ba21220cdc26e4bc33b7417f125b82345592a5e13bd5a42f1",
+   "s": 332
+  },
+  {
+   "p": "js/updatemanager.js",
+   "h": "e2fdc987b849b782ba0fa61e35cb82fe76c51a627207148fe2c6c754fa10c14c",
+   "s": 22977
+  },
+  {
+   "p": "js/legacy-health.js",
+   "h": "7ebc7e4697d7cd72ef4c5521b84ea939328f22ffc0d3e3f339b48ed51d65ddb9",
+   "s": 1548
+  },
+  {
+   "p": "vendor/firebase.js",
+   "h": "a42d4696c0aa59f1bcd59f0c30652bfacde35eedb563bf2b74dd29866c257d29",
+   "s": 624000
+  },
+  {
+   "p": "js/legacy-compat.js",
+   "h": "50688ce16a941b9de3bad333ad80bd3eda2961f29a57301b86692c1d80895bd4",
+   "s": 9514
+  },
+  {
+   "p": "js/boot.js",
+   "h": "5587bf8d033cf7f8bf18bbbf9ccd53bd883930c67201ee231af5a1be0ee004a2",
+   "s": 4585
+  }
+ ]
+}
