@@ -87,7 +87,7 @@
       const photoButton = h('button', { class: 'm2-ibtn m2-profile-photo', title: T('Change profile photo'), 'aria-label': T('Change profile photo'), html: sym('camera'), onclick: () => photoInput.click() });
       win.toolbar.appendChild(photoButton); win.toolbar.appendChild(photoInput);
       async function encodeProfilePhoto(file) {
-        if (!file || !/^image\\//i.test(file.type) || file.size > 12 * 1024 * 1024) throw new Error(T('Choose an image smaller than 12 MB.'));
+        if (!file || !String(file.type || '').startsWith('image/') || file.size > 12 * 1024 * 1024) throw new Error(T('Choose an image smaller than 12 MB.'));
         const url = URL.createObjectURL(file);
         try {
           const image = new Image();
