@@ -11,13 +11,13 @@ test.after(async () => { if (b) await b.close(); if (srv) srv.stop(); });
 
 test('notices: who sees them, stable rollouts, buttons, a countdown, once per device', { skip: skipNoBrowser }, async () => {
   const page = await b.newPage({ viewport: { width: 1280, height: 800 } }); const errors = await boot(page, srv.base, { fresh: true });
-  // The server provides separate stable and beta notices so a beta opt-in cannot route a stable install back to beta.
+  // The server provides an exact stable rollout notice; beta opt-ins are not part of this rollout.
   const list = await page.evaluate(() => fetch('/api/notices').then((r) => r.json()));
   const inst = list.find((n) => n.id === 'install-5.0.1');
   const betaInst = list.find((n) => n.id === 'install-5.0.1-beta');
-  assert.ok(inst && betaInst, 'the latest stable release announces both update channels');
-  assert.equal(inst.forceVersion, '5.0.1'); assert.equal(inst.when.channel, 'stable'); assert.equal(inst.countdown, 10); assert.equal(inst.then, 'stable:5.0.1');
-  assert.equal(betaInst.forceVersion, '5.0.1'); assert.equal(betaInst.when.channel, 'beta'); assert.equal(betaInst.countdown, 10); assert.equal(betaInst.then, 'stable:5.0.1');
+  assert.ok(inst, 'the latest stable release announces the exact stable rollout');
+  assert.equal(betaInst, undefined, 'beta devices are not included in this rollout');
+  assert.equal(inst.forceVersion, '5.0.1'); assert.equal(inst.when.channel, 'stable'); assert.equal(inst.when.below, '5.0.1'); assert.equal(inst.when.atLeast, '5.0.0'); assert.equal(inst.countdown, 10); assert.equal(inst.then, 'stable:5.0.1');
   assert.match(inst.text.en, /\{s\} seconds/);
   let notices = [
     { id: 'old-only', when: { below: '4.0.0' }, title: 'Not for you', text: 'x' },

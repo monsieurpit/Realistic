@@ -196,8 +196,9 @@ async function forceNow() {
   const r = Array.isArray(list) ? list.find((x) => x && !x.beta && STABLE_ID.test(String(x.version))) : null;
   if (!r || !r.installNow || state.forced === r.version) return;
   const cur = state.ver || (STABLE_ID.test(String(state.installed)) ? { version: state.installed, beta: 0 } : null);
-  const betaMigration = state.channel === 'beta';
-  if (!betaMigration && (!cur || !newerVer({ version: r.version, beta: 0 }, cur))) return;
+  if (r.forceFrom) {
+    if (!cur || cur.beta || String(cur.version) !== String(r.forceFrom)) return;
+  } else if (state.channel !== 'beta' && (!cur || !newerVer({ version: r.version, beta: 0 }, cur))) return;
   forcing = true;
   try {
     let m; try { m = await fetchManifest(r.version); if (m.id !== state.installed) await download(m); } catch (e) { log('install now failed', { err: String((e && e.message) || e) }); return; }

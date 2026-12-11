@@ -13,14 +13,14 @@
         "Reverted the recent app icon redesign. The previous PatOS app icons are restored across the system.",
         "The welcome tour now appears reliably after sign-up and remembers completion separately for each account.",
         "Messages groups can grow to 1,000 people, with membership additions written in safe batches.",
-        "The stable 5.0.1 rollout now handles beta opt-ins, disables beta updates during migration, and retains the previous beta cache for recovery.",
+        "The stable 5.0.1 rollout is limited to devices on 5.0.0; beta 11 opt-ins stay on the beta channel.",
         "Official system announcements now appear in a larger, more polished system notification. The announcement content stays in the existing message field, and the system account can create or clear it in Messages."
       ],
       "fr": [
         "La récente refonte des icônes d’apps est annulée. Les anciennes icônes de PatOS sont rétablies dans tout le système.",
         "Le tour de bienvenue apparaît maintenant de façon fiable après l’inscription et mémorise sa fermeture séparément pour chaque compte.",
         "Les groupes Messages peuvent compter jusqu’à 1 000 personnes, avec des ajouts de membres effectués par lots sûrs.",
-        "Le déploiement stable 5.0.1 prend maintenant en charge les utilisateurs de la bêta, désactive les mises à jour bêta pendant la migration et conserve l’ancienne version bêta pour permettre une récupération.",
+        "Le déploiement stable 5.0.1 est limité aux appareils sur 5.0.0 ; les utilisateurs optés pour la bêta 11 restent sur le canal bêta.",
         "Les annonces officielles du système apparaissent maintenant dans une notification système plus grande et soignée. Le contenu reste dans le champ de message existant, et le compte système peut créer ou retirer l’annonce dans Messages."
       ]
     }
@@ -29,6 +29,7 @@
     "version": "5.0.1",
     "date": "2026-12-10",
     "installNow": true,
+    "forceFrom": "5.0.0",
     "shown": 1,
     "title": {
       "en": "PatOS 5.0.1 Stable",
@@ -38,12 +39,12 @@
       "en": [
         "Fixed the existing welcome tour not appearing for some new accounts. It now waits for onboarding to finish and remembers completion separately for each account.",
         "Fixed Messages group membership so groups can grow to 1,000 people, with additions written in safe batches.",
-        "Beta opt-ins are moved to this stable release and beta updates are turned off for this rollout."
+        "This force update is only for devices already on stable 5.0.0; updated devices and beta 11 stay where they are."
       ],
       "fr": [
         "Correction du tour de bienvenue qui n’apparaissait pas pour certains nouveaux comptes. Il attend maintenant la fin de la configuration et mémorise sa fermeture pour chaque compte.",
         "Correction de la gestion des membres des groupes Messages : ils peuvent maintenant compter jusqu’à 1 000 personnes, ajoutées par lots sûrs.",
-        "Les utilisateurs de la bêta passeront à cette version stable et les mises à jour bêta seront désactivées pour ce déploiement."
+        "Cette mise à jour forcée ne concerne que les appareils déjà sur la version stable 5.0.0 ; les appareils déjà mis à jour et la bêta 11 restent sur leur version."
       ]
     }
   },

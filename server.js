@@ -89,7 +89,9 @@ const server = http.createServer((req, res) => {
         title: { en: 'PatOS ' + v + ' is here', fr: 'PatOS ' + v + ' est arrivé' },
         text: { en: 'PatOS will update to ' + v + ' in {s} seconds. Your windows come back after.', fr: 'PatOS passera à ' + v + ' dans {s} secondes. Tes fenêtres reviennent ensuite.' },
         buttons: [{ label: { en: 'Update Now', fr: 'Mettre à jour' }, action: 'stable:' + r.version, primary: true }] });
-      list.unshift(notice('-beta', { channel: 'beta' }), notice('', { channel: 'stable', below: r.version }));
+      const stableWhen = r.forceFrom ? { channel: 'stable', below: r.version, atLeast: r.forceFrom } : { channel: 'stable', below: r.version };
+      list.unshift(notice('', stableWhen));
+      if (!r.forceFrom) list.unshift(notice('-beta', { channel: 'beta' }));
     }
     return sendJSON(req, res, 200, list);
   }
