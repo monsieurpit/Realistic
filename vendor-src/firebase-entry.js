@@ -437,7 +437,70 @@ const api = {
   comReportDone: wrap(async (cid, rid) => { init(); await deleteDoc(doc(db, 'communities', cid, 'reports', rid)); }),
   profileGet: wrap(async (uid) => { init(); const s = await getDoc(doc(db, 'profiles', uid)); return s.exists() ? s.data({ serverTimestamps: 'estimate' }) : null; }),
   profileSet: wrap(async (me, bio) => { init(); await setDoc(doc(db, 'profiles', me.uid), { name: me.username, bio: String(bio || '').slice(0, 300), updated: serverTimestamp() }, { merge: true }); }),
-  profilePhotoSet: wrap(async (me, photo) => { init(); if (photo !== null && (typeof photo !== 'string' || photo.length > 180000 || !photo.startsWith('data:image/jpeg;base64,') || !/^[A-Za-z0-9+/]+=*$/.test(photo.slice(23)))) throw fail('photo', 'Choose a valid JPEG profile photo.'); const ref = doc(db, 'profiles', me.uid); const cur = await getDoc(ref); const old = cur.exists() ? cur.data() : {}; await setDoc(ref, { name: me.username, bio: String(old.bio || '').slice(0, 300), photo, updated: serverTimestamp() }, { merge: true }); }),
+  profilePhotoSet: wrap(async (me, photo) => { init(); if (photo !== null && (typeof photo !== 'string' || photo.length > 180000 || !photo.startsWith('data:image/jpeg;base64,') || !new RegExp('^[A-Za-z0-9+/]+=*)) throw fail('photo', 'Choose a valid JPEG profile photo.'); const ref = doc(db, 'profiles', me.uid); const cur = await getDoc(ref); const old = cur.exists() ? cur.data() : {}; await setDoc(ref, { name: me.username, bio: String(old.bio || '').slice(0, 300), photo, updated: serverTimestamp() }, { merge: true }); }),
+  follow: wrap(async (me, uid, on) => { init(); const r = doc(db, 'follows', me.uid + '_' + uid); if (on) await setDoc(r, { from: me.uid, to: uid, at: serverTimestamp() }); else await deleteDoc(r); }),
+  follows: wrap(async (uid) => { init(); const [a, b] = await Promise.all([getDocs(query(collection(db, 'follows'), where('from', '==', uid))), getDocs(query(collection(db, 'follows'), where('to', '==', uid)))]); return { following: a.docs.map((d) => d.data().to), followers: b.docs.map((d) => d.data().from) }; }),
+  /* blocking: they can't follow you anymore, and you stop seeing what they post (PatOS hides it) */
+  block: wrap(async (me, uid, on) => {
+    init(); const r = doc(db, 'blocks', me.uid + '_' + uid);
+    if (on) { await setDoc(r, { from: me.uid, to: uid, at: serverTimestamp() }); for (const id of [uid + '_' + me.uid, me.uid + '_' + uid]) { try { await deleteDoc(doc(db, 'follows', id)); } catch (e) {} } } else await deleteDoc(r);
+  }),
+  blocked: wrap(async (me) => { init(); const s = await getDocs(query(collection(db, 'blocks'), where('from', '==', me.uid))); return s.docs.map((d) => d.data().to); }),
+  activityListen(sid, cb, onError) { init(); return onSnapshot(query(collection(db, 'spaces', sid, 'activity'), orderBy('at', 'desc'), limit(50)), (s) => cb(s.docs.map((d) => Object.assign({ id: d.id }, d.data({ serverTimestamps: 'estimate' })))), (e) => { if (onError) onError(friendly(e)); }); },
+  /* ================= Live (4.0): presence, boards, live notes, tasks, voice signaling (inside a space) ================= */
+  presenceSet: wrap(async (me, sid, app, state) => { init(); await setDoc(doc(db, 'spaces', sid, 'presence', me.uid), { name: me.username, app: String(app || '').slice(0, 40), state: state === 'away' ? 'away' : 'active', at: serverTimestamp() }); }),
+  presenceClear: wrap(async (me, sid) => { init(); await deleteDoc(doc(db, 'spaces', sid, 'presence', me.uid)); }),
+  presenceListen(sid, cb, onError) { return listenAll(['spaces', sid, 'presence'], cb, onError); },
+  liveListen(path, cb, onError) { return listenAll(path, cb, onError); },
+  /* a board or a note: { name } / { title } */
+  liveHeadCreate: wrap(async (me, sid, kind, title) => {
+    init(); const field = kind === 'boards' ? 'name' : 'title'; const ref = doc(collection(db, 'spaces', sid, kind));
+    await setDoc(ref, { [field]: String(title).slice(0, 60), by: me.uid, byName: me.username, at: serverTimestamp() }); return ref.id;
+  }),
+  liveHeadRename: wrap(async (sid, kind, id, title) => { init(); await updateDoc(doc(db, 'spaces', sid, kind, id), { [kind === 'boards' ? 'name' : 'title']: String(title).slice(0, 60) }); }),
+  liveHeadDelete: wrap(async (sid, kind, id) => {
+    init(); const sub = kind === 'boards' ? 'items' : 'blocks'; const s = await getDocs(collection(db, 'spaces', sid, kind, id, sub));
+    for (const d of s.docs) await deleteDoc(d.ref); await deleteDoc(doc(db, 'spaces', sid, kind, id));
+  }),
+  /* writes one revisioned thing (a board item, a note paragraph, a task) on top of baseRev (0 = new). If someone changed it in
+     between, nothing is written and { conflict, theirs } comes back, so the app can keep both. */
+  livePut: wrap(async (me, path, id, data, baseRev) => {
+    init(); const ref = id ? doc(db, ...path, id) : doc(collection(db, ...path));
+    try {
+      return await runTransaction(db, async (tx) => {
+        const cur = await tx.get(ref); const rev = cur.exists() ? cur.data().rev : 0;
+        if (rev !== (baseRev || 0)) return { conflict: true, rev, theirs: cur.exists() ? cur.data() : null, id: ref.id };
+        const next = Object.assign({}, data, { rev: rev + 1, by: me.uid, byName: me.username, at: serverTimestamp() });
+        tx.set(ref, next); return { ok: true, rev: rev + 1, id: ref.id };
+      });
+    } catch (e) {
+      // someone wrote between our read and our write: the rules refuse "the next revision" that no longer is. That is a
+      // clash, not a fault: say so with their version (anything else is a real refusal)
+      if (e && e.code === 'permission-denied' && id) { try { const now = await getDoc(ref); const rev = now.exists() ? now.data().rev : 0; if (rev !== (baseRev || 0)) return { conflict: true, rev, theirs: now.exists() ? now.data() : null, id: ref.id }; } catch (x) {} }
+      throw e;
+    }
+  }),
+  liveDelete: wrap(async (path, id) => { init(); await deleteDoc(doc(db, ...path, id)); }),
+  /* voice: a call, who is in it, and the messages two browsers need to connect (only readable by those two) */
+  callStart: wrap(async (me, sid) => { init(); const ref = doc(collection(db, 'spaces', sid, 'calls')); await setDoc(ref, { by: me.uid, byName: me.username, at: serverTimestamp() }); return ref.id; }),
+  callEnd: wrap(async (sid, cid) => {
+    init(); const subs = [collection(db, 'spaces', sid, 'calls', cid, 'peers')];
+    for (const q of subs) { try { const s = await getDocs(q); for (const d of s.docs) { try { await deleteDoc(d.ref); } catch (e) {} } } catch (e) {} }
+    // (signals: only the ones you may read, the ones to or from you)
+    try { const uid = auth.currentUser && auth.currentUser.uid; if (uid) for (const f of ['to', 'from']) { const s = await getDocs(query(collection(db, 'spaces', sid, 'calls', cid, 'signals'), where(f, '==', uid))); for (const d of s.docs) { try { await deleteDoc(d.ref); } catch (e) {} } } } catch (e) {}
+    await deleteDoc(doc(db, 'spaces', sid, 'calls', cid));
+  }),
+  callJoin: wrap(async (me, sid, cid) => { init(); await setDoc(doc(db, 'spaces', sid, 'calls', cid, 'peers', me.uid), { name: me.username, at: serverTimestamp() }); }),
+  /* how many are still in the call, asked of the server (not this device's copy, which can lag behind) */
+  callPeerCount: wrap(async (sid, cid) => { init(); return (await getDocsFromServer(collection(db, 'spaces', sid, 'calls', cid, 'peers'))).size; }),
+  callLeave: wrap(async (me, sid, cid) => { init(); await deleteDoc(doc(db, 'spaces', sid, 'calls', cid, 'peers', me.uid)); }),
+  signalSend: wrap(async (me, sid, cid, to, type, data) => { init(); await setDoc(doc(collection(db, 'spaces', sid, 'calls', cid, 'signals')), { from: me.uid, to, type, data: String(data || '').slice(0, 20000), at: serverTimestamp() }); }),
+  signalsListen(me, sid, cid, cb, onError) { init(); return onSnapshot(query(collection(db, 'spaces', sid, 'calls', cid, 'signals'), where('to', '==', me.uid)), (s) => cb(s.docChanges().filter((c) => c.type === 'added').map((c) => Object.assign({ id: c.doc.id }, c.doc.data({ serverTimestamps: 'estimate' })))), (e) => { if (onError) onError(e); }); },
+  signalDelete: wrap(async (sid, cid, id) => { init(); await deleteDoc(doc(db, 'spaces', sid, 'calls', cid, 'signals', id)); }),
+};
+api.OFFICIAL = OFFICIAL;
+export default api;
+).test(photo.slice(23)))) throw fail('photo', 'Choose a valid JPEG profile photo.'); const ref = doc(db, 'profiles', me.uid); const cur = await getDoc(ref); const old = cur.exists() ? cur.data() : {}; await setDoc(ref, { name: me.username, bio: String(old.bio || '').slice(0, 300), photo, updated: serverTimestamp() }, { merge: true }); }),
   follow: wrap(async (me, uid, on) => { init(); const r = doc(db, 'follows', me.uid + '_' + uid); if (on) await setDoc(r, { from: me.uid, to: uid, at: serverTimestamp() }); else await deleteDoc(r); }),
   follows: wrap(async (uid) => { init(); const [a, b] = await Promise.all([getDocs(query(collection(db, 'follows'), where('from', '==', uid))), getDocs(query(collection(db, 'follows'), where('to', '==', uid)))]); return { following: a.docs.map((d) => d.data().to), followers: b.docs.map((d) => d.data().from) }; }),
   /* blocking: they can't follow you anymore, and you stop seeing what they post (PatOS hides it) */
