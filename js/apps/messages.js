@@ -65,7 +65,7 @@
       const cloud = () => cloudPromise || (cloudPromise = PatOS.account.cloud().catch((e) => { cloudPromise = null; throw e; }));
       function paintPhoto(uid, photo) {
         if (typeof photo !== 'string' || photo.indexOf('data:image/jpeg;base64,') !== 0 || photo.length > 180000) return;
-        root.querySelectorAll('.msg-av[data-uid]').forEach((el) => { if (el.dataset.uid !== uid) return; el.textContent = ''; const im = document.createElement('img'); im.src = photo; im.alt = ''; im.draggable = false; el.appendChild(im); el.classList.add('has-photo'); });
+        [...root.querySelectorAll('.msg-av[data-uid]'), ...win.toolbar.querySelectorAll('.msg-av[data-uid]')].forEach((el) => { if (el.dataset.uid !== uid) return; el.textContent = ''; const im = document.createElement('img'); im.src = photo; im.alt = ''; im.draggable = false; el.appendChild(im); el.classList.add('has-photo'); });
       }
       async function loadPhoto(uid) {
         if (!uid || isSys(uid)) return;
@@ -109,7 +109,7 @@
         try { const info = A.info(), photo = await encodeProfilePhoto(file), F = await cloud(); await F.profilePhotoSet({ uid: info.uid, username: info.username }, photo); photoCache.set(info.uid, photo); paintPhoto(info.uid, photo); PatOS.notify({ title: T('Profile photo updated'), icon: 'messages', priority: 'low' }); }
         catch (e) { fail(e); }
       });
-      photoButton.addEventListener('contextmenu', async (e) => { e.preventDefault(); try { const info = A.info(), F = await cloud(); await F.profilePhotoSet({ uid: info.uid, username: info.username }, null); photoCache.delete(info.uid); root.querySelectorAll('.msg-av[data-uid]').forEach((el) => { if (el.dataset.uid === info.uid) { el.classList.remove('has-photo'); el.textContent = (info.username || '?').charAt(0).toUpperCase(); } }); PatOS.notify({ title: T('Profile photo removed'), icon: 'messages', priority: 'low' }); } catch (err) { fail(err); } });
+      photoButton.addEventListener('contextmenu', async (e) => { e.preventDefault(); try { const info = A.info(), F = await cloud(); await F.profilePhotoSet({ uid: info.uid, username: info.username }, null); photoCache.delete(info.uid); [...root.querySelectorAll('.msg-av[data-uid]'), ...win.toolbar.querySelectorAll('.msg-av[data-uid]')].forEach((el) => { if (el.dataset.uid === info.uid) { el.classList.remove('has-photo'); el.textContent = (info.username || '?').charAt(0).toUpperCase(); } }); PatOS.notify({ title: T('Profile photo removed'), icon: 'messages', priority: 'low' }); } catch (err) { fail(err); } });
 
       /* ================= the left side: search, requests, chats ================= */
       function row(u, sub, opts) {
@@ -820,7 +820,7 @@
         const r = main.querySelector('.m2-plusbtn') ? main.querySelector('.m2-plusbtn').getBoundingClientRect() : { left: 40, top: 400 };
         PatOS.menu([{ header: T('Challenge with your best') }].concat(opts.map((o) => ({ label: o.label + ' · ' + Number(o.score).toLocaleString(PatOS.locale), action: () => { stick = true; C.send(c.id, '', null, { game: o }); } }))), r.left, r.top - 8 - (opts.length + 1) * 30);
       }
-      const fullPaint = () => { root.classList.toggle('m2-out', !signedIn()); who.innerHTML = ''; if (signedIn()) who.append(nameEl(A.info().uid, A.info().username, 'span')); if (!signedIn()) { cur = null; target = null; } drawSide(); drawMain(); };
+      const fullPaint = () => { root.classList.toggle('m2-out', !signedIn()); photoButton.hidden = !signedIn(); who.innerHTML = ''; if (signedIn()) { const info = A.info(); who.append(nameEl(info.uid, info.username, 'span')); photoButton.replaceChildren(av(info.username, info.uid, 'sm')); } if (!signedIn()) { cur = null; target = null; photoButton.replaceChildren(sym('camera')); } drawSide(); drawMain(); };
       // draws the conversation again, keeping what is being typed (and where), unless a voice message is being recorded
       function redraw() {
         if (!(cur || target) || rec) return;
