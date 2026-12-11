@@ -1119,7 +1119,7 @@ docs/                   the detailed documentation
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | The map of the whole system: start-up, modules, apps, processes, storage, versions, servers, Firebase |
 | [SECURITY.md](docs/SECURITY.md) | Who can see what, trust boundaries, encryption, the rules, known limits |
 | [SERVICES.md](docs/SERVICES.md) | Universal Actions, Live Activities, Notifications |
-| [PATOS-4.0.md](docs/PATOS-4.0.md), [PATOS-4.0-REPORT.md](docs/PATOS-4.0-REPORT.md) | 4.0's architecture and report |
+| [PATOS-5.0.md](docs/PATOS-5.0.md), [PATOS-4.0-REPORT.md](docs/PATOS-4.0-REPORT.md) | 5.0 system and feature guide; historical 4.0 report |
 | [GAMES.md](docs/GAMES.md) | The Games app, Game Center, Orb Runner |
 | [PUSH.md](docs/PUSH.md) | Device notifications and Web Push |
 | [PAT-INTELLIGENCE.md](docs/PAT-INTELLIGENCE.md) | Pat Intelligence: the model, the specialists, the tools, the knowledge, speed and memory, the connection, privacy, setup |

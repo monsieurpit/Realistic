@@ -3,7 +3,7 @@
 > **Report for PatOS 4.0 (2026-11-13). The test results are from 4.0 beta 14; the speed numbers were measured with a slowed processor, not on a real Chromebook.**
 
 Status: **PatOS 4.0.2, released** (frozen in `releases/4.0.2`; 4.0.1 and 4.0.0 stay in `releases/`). The architecture is in
-[PATOS-4.0.md](PATOS-4.0.md).
+[PATOS-5.0.md](PATOS-5.0.md).
 
 ## A. What was built
 
@@ -26,7 +26,7 @@ Status: **PatOS 4.0.2, released** (frozen in `releases/4.0.2`; 4.0.1 and 4.0.0 s
 
 ## B. Architecture
 
-See [PATOS-4.0.md](PATOS-4.0.md) for how the parts fit together:
+See [PATOS-5.0.md](PATOS-5.0.md) for the current system map; this report documents the 4.0-era implementation:
 - the action model, item keys and schemas;
 - each part's files;
 - Live's conflict handling and voice signaling;

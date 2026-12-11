@@ -830,7 +830,7 @@ and pushes.
 | `shell.js` | Menu bar, Dock, Launchpad, Spotlight, Control Center, notification banners, desktop icons, Mission Control |
 | `services.js` | Universal Actions, Live Activities, Notifications 2.0 ([SERVICES.md](SERVICES.md)) |
 | `pill.js`, `command.js` | The Pill and Command Center, which only read the services |
-| `widgets.js`, `desk.js`, `profiles.js` | Widgets, desktop configurations, profiles ([PATOS-4.0.md](PATOS-4.0.md)) |
+| `widgets.js`, `desk.js`, `profiles.js` | Widgets, desktop configurations, profiles ([PATOS-5.0.md](docs/PATOS-5.0.md)) |
 | `intelligence.js`, `intel-*.js`, `pat.js`, `shortcuts.js` | The action registry, Pat, Shortcuts, Hey Pat ([INTELLIGENCE.md](INTELLIGENCE.md)) |
 | `fulltext.js`, `data.js`, `timeline.js` | Search inside everything, connections, the activity history |
 | `account.js`, `sync.js`, `backup.js`, `chat.js`, `spaces.js`, `link.js` | Accounts, Sync (what follows you: app data and Settings › General), backups, Messages, Shared Spaces, PatDrop |

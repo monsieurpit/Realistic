@@ -1,7 +1,7 @@
 # PatOS architecture
 
-How the whole system fits together: what runs when, where each kind of thing lives, and how the parts talk. Each subsystem
-has its own document with the details; this page is the map. Current as of **4.1 beta 4** (2026-11-14).
+Historical architecture map: how the system fit together as of **4.1 beta 4** (2026-11-14). For the current 5.0-line
+feature and source map, see [PATOS-5.0.md](PATOS-5.0.md).
 
 ## 1. Shape of the system
 
@@ -53,7 +53,7 @@ and pushes.
 | `shell.js` | Menu bar, Dock, Launchpad, Spotlight, Control Center, notification banners, desktop icons, Mission Control |
 | `services.js` | Universal Actions, Live Activities, Notifications 2.0 ([SERVICES.md](SERVICES.md)) |
 | `pill.js`, `command.js` | The Pill and Command Center, which only read the services |
-| `widgets.js`, `desk.js`, `profiles.js` | Widgets, desktop configurations, profiles ([PATOS-4.0.md](PATOS-4.0.md)) |
+| `widgets.js`, `desk.js`, `profiles.js` | Widgets, desktop configurations, profiles ([PATOS-5.0.md](PATOS-5.0.md)) |
 | `intelligence.js`, `intel-*.js`, `pat.js`, `shortcuts.js` | The action registry, Pat, Shortcuts, Hey Pat ([INTELLIGENCE.md](INTELLIGENCE.md)) |
 | `fulltext.js`, `data.js`, `timeline.js` | Search inside everything, connections, the activity history |
 | `account.js`, `sync.js`, `backup.js`, `chat.js`, `spaces.js`, `link.js` | Accounts, Sync (what follows you: app data and Settings › General), backups, Messages, Shared Spaces, PatDrop |
