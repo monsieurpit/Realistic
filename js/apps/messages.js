@@ -61,13 +61,55 @@
       const msg = (title, body) => PatOS.alertBox(title, body, { icon: 'messages' });
       const fail = (e) => msg(T('That didn’t work'), String((e && e.message) || e));
       const isSys = (uid) => A && A.isSystem(uid);
-      const av = (name, uid, cls) => isSys(uid) ? h('div', { class: 'msg-av sys' + (cls ? ' ' + cls : '') }, 'P') : (() => { const el = h('div', { class: 'msg-av' + (cls ? ' ' + cls : '') }, (name || '?').charAt(0).toUpperCase()); let x = 0; for (const ch of String(name)) x = (x * 31 + ch.charCodeAt(0)) % 360; el.style.setProperty('--h', x); return el; })();
+      const photoCache = new Map(); let cloudPromise = null;
+      const cloud = () => cloudPromise || (cloudPromise = PatOS.account.cloud().catch((e) => { cloudPromise = null; throw e; }));
+      function paintPhoto(uid, photo) {
+        if (typeof photo !== 'string' || photo.indexOf('data:image/jpeg;base64,') !== 0 || photo.length > 180000) return;
+        [...root.querySelectorAll('.msg-av[data-uid]'), ...win.toolbar.querySelectorAll('.msg-av[data-uid]')].forEach((el) => { if (el.dataset.uid !== uid) return; el.textContent = ''; const im = document.createElement('img'); im.src = photo; im.alt = ''; im.draggable = false; el.appendChild(im); el.classList.add('has-photo'); });
+      }
+      async function loadPhoto(uid) {
+        if (!uid || isSys(uid)) return;
+        if (photoCache.has(uid)) { const p = photoCache.get(uid); if (typeof p === 'string') paintPhoto(uid, p); return; }
+        const pending = cloud().then((F) => F.profileGet(uid)).then((p) => p && typeof p.photo === 'string' ? p.photo : '').catch(() => '');
+        photoCache.set(uid, pending); const photo = await pending; photoCache.set(uid, photo); if (photo) paintPhoto(uid, photo);
+      }
+      const av = (name, uid, cls) => {
+        const el = isSys(uid) ? h('div', { class: 'msg-av sys' + (cls ? ' ' + cls : '') }, 'P') : (() => { const xel = h('div', { class: 'msg-av' + (cls ? ' ' + cls : ''), 'data-uid': uid || '' }, (name || '?').charAt(0).toUpperCase()); let x = 0; for (const ch of String(name)) x = (x * 31 + ch.charCodeAt(0)) % 360; xel.style.setProperty('--h', x); if (uid) loadPhoto(uid); return xel; })();
+        return el;
+      };
       const gav = (cls) => h('div', { class: 'msg-av grp' + (cls ? ' ' + cls : ''), html: sym('people'), 'aria-hidden': 'true' }); // (4.6) a group
       // a person's name: "PatOS" with the system badge for the system account, @name for everyone else
       const nameEl = (uid, username, tag) => h(tag || 'b', { class: 'm2-name', translate: 'no' }, A.display(uid, username), isSys(uid) ? PatOS.systemBadge(14) : A.isVerified(uid) ? PatOS.systemBadge(14, 'verified') : null);
       let everyone = null, everyoneAt = 0; // the system account: every account
       const loadEveryone = async (force) => { if (!C.isSystem() || (!force && everyone && Date.now() - everyoneAt < 30000)) return; everyoneAt = Date.now(); try { everyone = await C.everyone(); } catch (e) { everyone = everyone || []; } drawList(); };
       const signedIn = () => A && A.signedIn();
+      const photoInput = document.createElement('input'); photoInput.type = 'file'; photoInput.accept = 'image/*'; photoInput.hidden = true; photoInput.setAttribute('aria-label', T('Choose profile photo'));
+      const photoButton = h('button', { class: 'm2-ibtn m2-profile-photo', title: T('Change profile photo'), 'aria-label': T('Change profile photo'), html: sym('camera'), onclick: () => photoInput.click() });
+      win.toolbar.appendChild(photoButton); win.toolbar.appendChild(photoInput);
+      async function encodeProfilePhoto(file) {
+        if (!file || !String(file.type || '').startsWith('image/') || file.size > 12 * 1024 * 1024) throw new Error(T('Choose an image smaller than 12 MB.'));
+        const url = URL.createObjectURL(file);
+        try {
+          const image = new Image();
+          await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = () => reject(new Error(T('This image format is not supported by this browser.'))); image.src = url; });
+          if (!image.naturalWidth || !image.naturalHeight) throw new Error(T('This image could not be read.'));
+          const side = Math.min(image.naturalWidth, image.naturalHeight), sx = (image.naturalWidth - side) / 2, sy = (image.naturalHeight - side) / 2;
+          const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256;
+          const ctx = canvas.getContext('2d'); if (!ctx) throw new Error(T('Image editing is not available in this browser.'));
+          ctx.drawImage(image, sx, sy, side, side, 0, 0, 256, 256);
+          let quality = .82, photo = canvas.toDataURL('image/jpeg', quality);
+          while (photo.length > 175000 && quality > .45) { quality -= .08; photo = canvas.toDataURL('image/jpeg', quality); }
+          if (photo.length > 175000) { canvas.width = 192; canvas.height = 192; ctx.drawImage(image, sx, sy, side, side, 0, 0, 192, 192); photo = canvas.toDataURL('image/jpeg', .55); }
+          if (photo.length > 180000) throw new Error(T('This photo is too detailed to save. Try another image.'));
+          return photo;
+        } finally { URL.revokeObjectURL(url); }
+      }
+      photoInput.addEventListener('change', async () => {
+        const file = photoInput.files && photoInput.files[0]; photoInput.value = ''; if (!file) return;
+        try { const info = A.info(), photo = await encodeProfilePhoto(file), F = await cloud(); await F.profilePhotoSet({ uid: info.uid, username: info.username }, photo); photoCache.set(info.uid, photo); paintPhoto(info.uid, photo); PatOS.notify({ title: T('Profile photo updated'), icon: 'messages', priority: 'low' }); }
+        catch (e) { fail(e); }
+      });
+      photoButton.addEventListener('contextmenu', async (e) => { e.preventDefault(); try { const info = A.info(), F = await cloud(); await F.profilePhotoSet({ uid: info.uid, username: info.username }, null); photoCache.delete(info.uid); [...root.querySelectorAll('.msg-av[data-uid]'), ...win.toolbar.querySelectorAll('.msg-av[data-uid]')].forEach((el) => { if (el.dataset.uid === info.uid) { el.classList.remove('has-photo'); el.textContent = (info.username || '?').charAt(0).toUpperCase(); } }); PatOS.notify({ title: T('Profile photo removed'), icon: 'messages', priority: 'low' }); } catch (err) { fail(err); } });
 
       /* ================= the left side: search, requests, chats ================= */
       function row(u, sub, opts) {
@@ -778,7 +820,7 @@
         const r = main.querySelector('.m2-plusbtn') ? main.querySelector('.m2-plusbtn').getBoundingClientRect() : { left: 40, top: 400 };
         PatOS.menu([{ header: T('Challenge with your best') }].concat(opts.map((o) => ({ label: o.label + ' · ' + Number(o.score).toLocaleString(PatOS.locale), action: () => { stick = true; C.send(c.id, '', null, { game: o }); } }))), r.left, r.top - 8 - (opts.length + 1) * 30);
       }
-      const fullPaint = () => { root.classList.toggle('m2-out', !signedIn()); who.innerHTML = ''; if (signedIn()) who.append(nameEl(A.info().uid, A.info().username, 'span')); if (!signedIn()) { cur = null; target = null; } drawSide(); drawMain(); };
+      const fullPaint = () => { root.classList.toggle('m2-out', !signedIn()); photoButton.hidden = !signedIn(); who.innerHTML = ''; if (signedIn()) { const info = A.info(); who.append(nameEl(info.uid, info.username, 'span')); photoButton.replaceChildren(av(info.username, info.uid, 'sm')); } if (!signedIn()) { cur = null; target = null; photoButton.replaceChildren(sym('camera')); } drawSide(); drawMain(); };
       // draws the conversation again, keeping what is being typed (and where), unless a voice message is being recorded
       function redraw() {
         if (!(cur || target) || rec) return;

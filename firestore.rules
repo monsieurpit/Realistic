@@ -527,8 +527,89 @@ service cloud.firestore {
     // profiles/{uid}: { name, bio, updated }: anyone signed in reads; only you write yours
     match /profiles/{uid} {
       allow read: if signedIn();
-      allow create, update: if signedIn() && !banned() && uid == request.auth.uid && request.resource.data.keys().hasOnly(['name', 'bio', 'updated'])
-        && request.resource.data.name == myName() && goodText(request.resource.data.bio, 300) && request.resource.data.updated == request.time;
+      allow create, update: if signedIn() && !banned() && uid == request.auth.uid && request.resource.data.keys().hasOnly(['name', 'bio', 'updated', 'photo'])
+        && request.resource.data.name == myName() && goodText(request.resource.data.bio, 300) && request.resource.data.updated == request.time
+        && (!('photo' in request.resource.data) || request.resource.data.photo == null
+          || (request.resource.data.photo is string && request.resource.data.photo.size() <= 180000
+            && request.resource.data.photo.matches('^data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}
+      allow delete: if signedIn() && uid == request.auth.uid;
+    }
+    // follows/{from_to} and blocks/{from_to}: { from, to, at }, made by "from". You can't follow someone who blocked you.
+    match /follows/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && !banned() && request.resource.data.keys().hasOnly(['from', 'to', 'at']) && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string && request.resource.data.to != request.auth.uid && id == request.auth.uid + '_' + request.resource.data.to
+        && !exists(/databases/$(database)/documents/blocks/$(request.resource.data.to + '_' + request.auth.uid)) && request.resource.data.at == request.time;
+      allow update: if false;
+      // (you stop following; or the person followed removes you, which is what blocking does)
+      allow delete: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+    }
+    match /blocks/{id} {
+      allow read: if signedIn() && resource.data.from == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['from', 'to', 'at']) && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string && request.resource.data.to != request.auth.uid && id == request.auth.uid + '_' + request.resource.data.to && request.resource.data.at == request.time;
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.from == request.auth.uid;
+    }
+
+    // ---- Live helpers ----
+    function goodTitle(t) { return t is string && t.size() > 0 && t.size() <= 60; }
+    function stamped(d) { return d.by == request.auth.uid && d.byName == myName() && d.at == request.time; }
+    function liveHead(d, field) { return d.keys().hasOnly([field, 'by', 'byName', 'at']) && goodTitle(d[field]) && stamped(d); }
+    function nextRev() { return request.resource.data.rev == resource.data.rev + 1; }
+    function inRange(v, lo, hi) { return (v is int || v is float) && v >= lo && v <= hi; }
+    function boardItem(d) {
+      return d.keys().hasOnly(['kind', 'x', 'y', 'w', 'h', 'text', 'color', 'rev', 'by', 'byName', 'at'])
+        && d.kind in ['sticky', 'text', 'box'] && inRange(d.x, -100000, 100000) && inRange(d.y, -100000, 100000)
+        && inRange(d.w, 20, 2000) && inRange(d.h, 20, 2000) && d.text is string && d.text.size() <= 2000
+        && d.color is string && d.color.matches('^#[0-9a-fA-F]{6}$') && d.rev is int && stamped(d);
+    }
+    function noteBlock(d) {
+      return d.keys().hasOnly(['order', 'text', 'rev', 'by', 'byName', 'at']) && inRange(d.order, -1000000000, 1000000000)
+        && d.text is string && d.text.size() <= 5000 && d.rev is int && stamped(d);
+    }
+    function liveTask(sid, d) {
+      return d.keys().hasOnly(['text', 'done', 'assignee', 'rev', 'by', 'byName', 'at']) && d.text is string && d.text.size() > 0 && d.text.size() <= 300
+        && d.done is bool && d.assignee is string && (d.assignee == '' || get(spacePath(sid)).data.members.get(d.assignee, '') != '')
+        && d.rev is int && stamped(d);
+    }
+
+    // spaceInvites/{sid_uid}: { sid, uid, username, role, spaceName, by, byName, at }. Made by the space's owner or an admin
+    // (an admin can't invite admins), for someone not already in it; seen by the person invited and by who invited them.
+    match /spaceInvites/{iid} {
+      allow get, list: if signedIn() && (resource.data.uid == request.auth.uid || resource.data.by == request.auth.uid);
+      allow create: if signedIn() && !banned()
+        && request.resource.data.keys().hasOnly(['sid', 'uid', 'username', 'role', 'spaceName', 'by', 'byName', 'at'])
+        && iid == request.resource.data.sid + '_' + request.resource.data.uid
+        && isSpaceAdmin(request.resource.data.sid)
+        && request.resource.data.role in ['admin', 'editor', 'commenter', 'viewer']
+        && (request.resource.data.role != 'admin' || roleIn(request.resource.data.sid) == 'owner')
+        && !(request.resource.data.uid in get(spacePath(request.resource.data.sid)).data.members)
+        && request.resource.data.by == request.auth.uid && request.resource.data.byName == myName() && request.resource.data.at == request.time;
+      allow update: if false;
+      allow delete: if signedIn() && (resource.data.uid == request.auth.uid || resource.data.by == request.auth.uid || isSpaceAdmin(resource.data.sid));
+    }
+
+    // (4.1) game leaderboards: scores/{board}/players/{uid}, one best score per person and board ("2048", "orbrunner",
+    // "2048-d20261114" for a daily challenge). Anyone signed in reads them; you only write your own, under your own
+    // username, and a score can only go up.
+    function goodScore() {
+      return request.resource.data.keys().hasOnly(['username', 'score', 'at'])
+        && request.resource.data.score is int && request.resource.data.score >= 0 && request.resource.data.score <= 100000000
+        && request.resource.data.username == myName() && request.resource.data.at == request.time;
+    }
+    match /scores/{board}/players/{uid} {
+      allow read: if signedIn();
+      allow create: if mine(uid) && !banned() && board.matches('^[a-z0-9-]{1,40}$') && goodScore();
+      allow update: if mine(uid) && !banned() && goodScore() && request.resource.data.score > resource.data.score;
+      allow delete: if mine(uid);
+    }
+
+    // everything else stays closed
+    match /{document=**} { allow read, write: if false; }
+  }
+}
+)));
       allow delete: if signedIn() && uid == request.auth.uid;
     }
     // follows/{from_to} and blocks/{from_to}: { from, to, at }, made by "from". You can't follow someone who blocked you.
