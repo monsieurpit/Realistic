@@ -340,3 +340,36 @@ test('Messages 3.2 in real windows: a photo, a reaction, Seen and typing…', { 
   assert.deepEqual(A.errors, []); assert.deepEqual(B.errors, []);
   await A.ctx.close(); await B.ctx.close();
 });
+
+
+test('account Sync paginates beyond 100 records without repeating a page', { skip: emu.skip }, async () => {
+  const user = uniq('pages'), pass = 'pagination regression password';
+  const A = await device();
+  await A.ev(async ([u, p]) => { await PatOS.account.signUp(u, p); await PatOS.sync.now(); }, [user, pass]);
+  const uid = await A.ev(() => PatOS.account.info().uid);
+  const F = await A.ev(() => PatOS.account.cloud());
+  const seeded = await A.ev(async (accountUid) => {
+    const cloud = await PatOS.account.cloud();
+    const records = Array.from({ length: 205 }, (_, i) => ({ rid: 'page-' + String(i).padStart(3, '0'), t: i + 1, deleted: true }));
+    return cloud.syncWrite(accountUid, records);
+  }, uid);
+  assert.equal(seeded.applied, 205);
+  const pages = await A.ev(async (accountUid) => {
+    const cloud = await PatOS.account.cloud();
+    let cursor = 0, records = [], count = 0, guard = 0;
+    do {
+      const page = await cloud.syncRead(accountUid, cursor, 100);
+      records = records.concat(page.records); cursor = page.last; count++;
+      if (!page.more) break;
+      if (++guard > 10) throw new Error('pagination did not advance');
+    } while (true);
+    return { count, records: records.map((r) => r.rid), cursor };
+  }, uid);
+  assert.equal(pages.count, 3, '205 records should take three pages');
+  assert.equal(pages.records.length, 205);
+  assert.equal(new Set(pages.records).size, 205, 'each record appears exactly once');
+  assert.deepEqual(pages.records.slice().sort(), Array.from({ length: 205 }, (_, i) => 'page-' + String(i).padStart(3, '0')).sort());
+  assert.equal(typeof pages.cursor.at, 'number');
+  assert.equal(typeof pages.cursor.id, 'string');
+  await A.ctx.close();
+});
