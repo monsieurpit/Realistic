@@ -21,9 +21,13 @@ jobs:
       - run: npm install --global firebase-tools
       - run: npx playwright install --with-deps chromium
       - run: npm run build:firebase
+      - run: node build.js
       - run: npm run test:cloud
       - uses: actions/upload-artifact@v4
         with:
           name: patos-firebase-bundle
-          path: vendor/firebase.js
+          path: |
+            vendor/firebase.js
+            dist/PatOS.html
+            dist/artifact.html
           if-no-files-found: error
