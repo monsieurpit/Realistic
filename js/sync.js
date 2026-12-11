@@ -346,8 +346,10 @@
         else if (e && e.status === 403) { state.error = 'key'; setStatus('error'); }
         else if (e && e.status === 507) { state.error = 'full'; setStatus('error'); }
         else if (e && e.status === 429) { state.error = 'busy'; setStatus('error'); }
-        else if (e && e.status >= 400) { state.error = 'server'; setStatus('error'); }
-        else { state.error = 'offline'; setStatus('offline'); } // no network (or the server is asleep): try again later
+        else if (e && /resource-exhausted|quota-exceeded/i.test(String(e.code || ''))) { state.error = 'busy'; setStatus('error'); }
+        else if (e && /permission-denied|failed-precondition|unauthenticated|rules/i.test(String(e.code || ''))) { state.error = 'server'; setStatus('error'); }
+        else if (e && (e.status >= 400 || /invalid-argument|not-found|already-exists/i.test(String(e.code || '')))) { state.error = 'server'; setStatus('error'); }
+        else { state.error = 'offline'; setStatus('offline'); } // only genuine network/unavailable failures are offline
       } finally { running = null; persist(); if (queued) { queued = false; kick(); } }
     })();
     return running;
