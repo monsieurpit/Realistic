@@ -27,7 +27,7 @@ beta being built reached everyone. Now **each version has its own files, and eac
 | `sw.js` | device (service worker) | saves each version in its own cache (`patos-<version>`), switches only when told, serves every file from the version the device runs. **The same file for every version** (it is not generated), so the browser never swaps versions by itself |
 | `js/updatemanager.js` | device (page) | asks the server what exists, compares with what this copy is (`PatOS.build`), asks the service worker to download and switch, tells the person. This is `PatOS.update`, which Settings › Software Update shows |
 | `releases/<version>/` | repository | the frozen files of a finished version. Never changes after it is made |
-| `updates.json` | repository | release metadata; `installNow` triggers a countdown rollout, and `stableOnly` leaves beta devices on their chosen channel |
+| `updates.json` | repository | release metadata; `installNow` triggers a countdown rollout, and `stableOnly` leaves beta devices on their chosen channel, including when they opt in while a download is underway |
 | the main folder | repository | the files of the beta being built (the live files) |
 
 Version ids: `1.7.0` (a finished version), and `2.0.0-beta.11.ab12cd34` (a beta build: the last part is a fingerprint of its

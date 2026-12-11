@@ -194,15 +194,24 @@ async function forceNow() {
   await stateReady; if (forcing || !state || state.pinned || state.useOld) return;
   let list; try { list = await (await fetch('/api/updates', { cache: 'no-store' })).json(); } catch (e) { return; }
   const r = Array.isArray(list) ? list.find((x) => x && !x.beta && STABLE_ID.test(String(x.version))) : null;
-  if (!r || !r.installNow || state.forced === r.version) return;
+  if (!r || !r.installNow || state.forced === r.version || (r.stableOnly && state.channel === 'beta')) return;
   const cur = state.ver || (STABLE_ID.test(String(state.installed)) ? { version: state.installed, beta: 0 } : null);
   if (r.forceFrom) {
     if (!cur || cur.beta || String(cur.version) !== String(r.forceFrom)) return;
   } else if (state.channel !== 'beta' && (!cur || !newerVer({ version: r.version, beta: 0 }, cur))) return;
   forcing = true;
   try {
-    let m; try { m = await fetchManifest(r.version); if (m.id !== state.installed) await download(m); } catch (e) { log('install now failed', { err: String((e && e.message) || e) }); return; }
-    await update((s) => Object.assign({}, s, { channel: 'stable', pending: m.id === s.installed ? null : m.id, pendingVer: m.id === s.installed ? null : verOf(m), pendingMigrate: false, pendingAuto: m.id !== s.installed, forced: r.version, pinned: false }));
+    let m; try {
+      m = await fetchManifest(r.version);
+      if (r.stableOnly && state.channel === 'beta') return;
+      if (m.id !== state.installed) await download(m);
+    } catch (e) { log('install now failed', { err: String((e && e.message) || e) }); return; }
+    let skipped = false;
+    await update((s) => {
+      if (r.stableOnly && s.channel === 'beta') { skipped = true; return null; }
+      return Object.assign({}, s, { channel: 'stable', pending: m.id === s.installed ? null : m.id, pendingVer: m.id === s.installed ? null : verOf(m), pendingMigrate: false, pendingAuto: m.id !== s.installed, forced: r.version, pinned: false });
+    });
+    if (skipped) return;
     log('install now', { id: m.id });
     const cs = await self.clients.matchAll({ type: 'window' });
     // a page that can install this stable version manages its own countdown; older pages are restarted by the worker.

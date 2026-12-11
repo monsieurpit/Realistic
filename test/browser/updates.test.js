@@ -179,24 +179,39 @@ test('a device from before the update manager: Beta updates off goes to the fini
   }
 });
 
-test('a stableOnly installNow release does not move beta opt-ins to stable', { skip: skipNoBrowser }, async () => {
-  const c = copyProject(); const srv = await startServer({ cwd: c.dir, root: 'beta' });
+test('a stableOnly installNow release is ignored after opting into beta', { skip: skipNoBrowser }, async () => {
+  const c = copyProject(); let srv;
   try {
+    const updatesPath = path.join(c.dir, 'updates.json');
+    const updates = JSON.parse(read(updatesPath));
+    const release = updates.find((r) => r.version === '5.0.2');
+    assert.ok(release, 'the stable-only rollout exists');
+    release.installNow = false;
+    fs.writeFileSync(updatesPath, JSON.stringify(updates, null, 1));
+    srv = await startServer({ cwd: c.dir, root: 'beta' });
     const { ctx, page, errors } = await visit(srv);
-    const beta = await status(page);
-    assert.match(beta.installed, /-beta\./, 'the device starts on its cached beta');
-    await page.evaluate(() => PatOS.update.setBeta(true));
+    await page.evaluate(() => PatOS.update.setBeta(true, false));
+    assert.equal((await status(page)).channel, 'beta');
+    release.installNow = true;
+    fs.writeFileSync(updatesPath, JSON.stringify(updates, null, 1));
     await page.evaluate(() => PatOS.updateManager.ask({ patosCheck: true }, 30000));
-    await page.waitForTimeout(5000);
+    const requestedStableRelease = await page.evaluate(async () => {
+      const end = Date.now() + 3000;
+      while (Date.now() < end) {
+        const events = await (await fetch('/api/updates/log', { cache: 'no-store' })).json();
+        if (events.some((event) => event.ev === 'GET /_v/5.0.2/patos-release.json')) return true;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      return false;
+    });
+    assert.equal(requestedStableRelease, false, 'a beta opt-in does not even fetch the stable-only release');
     const st = await status(page);
     assert.match(st.installed, /-beta\./, 'the beta cache stays selected');
     assert.equal(st.channel, 'beta'); assert.equal(st.forced, null);
     assert.equal(await page.evaluate(() => PatOS.settings.betaUpdates), true);
-    await page.evaluate(() => PatOS.updateManager.ask({ patosCheck: true }, 10000));
-    const next = await status(page);
-    assert.equal(next.channel, 'beta'); assert.equal(next.pending, null, 'the beta remains separate and is not replaced');
+    assert.equal(st.pending, null, 'the beta remains separate and is not replaced');
     assert.deepEqual(errors, []); await ctx.close();
-  } finally { srv.stop(); c.remove(); }
+  } finally { if (srv) srv.stop(); c.remove(); }
 });
 
 test('a stableOnly installNow release moves stable 5.0.1 devices to 5.0.2', { skip: skipNoBrowser }, async () => {
