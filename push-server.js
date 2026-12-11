@@ -116,10 +116,19 @@ async function who(req) {
   }
   const c = await verifyIdToken(m[1]); return { uid: c.sub, token: m[1] };
 }
-/* a conversation, read with the asker's own token (the database rules decide) */
-async function conversation(cid, token) {
+/* a conversation, read from the Mac DB (or the Firestore emulator in tests) */
+async function conversation(cid, token, uid) {
   const emu = (process.env.FIRESTORE_EMULATOR_HOST || '').trim();
-  const base = emu ? 'http://' + emu : 'https://firestore.googleapis.com';
+  if (!emu) {
+    const dbRelay = require('./db-relay.js');
+    const r = await dbRelay.callMac('getConversation', { uid: uid || '', username: '' }, { cid });
+    if (!r || !r.ok) {
+      if (r && r.error && r.error.code === 'rules') throw fail(403, 'Not your conversation.');
+      throw fail(502, (r && r.error && r.error.message) || 'The database could not be read.');
+    }
+    return r.data;
+  }
+  const base = 'http://' + emu;
   const r = await fetch(base + '/v1/projects/' + encodeURIComponent(PROJECT()) + '/databases/(default)/documents/conversations/' + encodeURIComponent(cid), { headers: { Authorization: 'Bearer ' + token } });
   if (r.status === 403 || r.status === 404) throw fail(403, 'Not your conversation.');
   if (!r.ok) throw fail(502, 'The database could not be read.');
@@ -164,7 +173,7 @@ async function handle(req, res, url) {
     if (p === '/api/push/unsubscribe') { if (b && typeof b.endpoint === 'string') { const l = load()[me.uid] || []; if (l.some((x) => x.endpoint === b.endpoint)) removeSub(b.endpoint); } return send(res, 200, { ok: true }); }
     if (p === '/api/push/message') {
       const cid = String((b && b.cid) || ''); if (!/^[\w-]{1,200}$/.test(cid)) return send(res, 400, { error: 'Bad request' });
-      const c = await conversation(cid, me.token);
+      const c = await conversation(cid, me.token, me.uid);
       if (!c.members.includes(me.uid) || c.status !== 'accepted' || c.lastFrom !== me.uid) return send(res, 200, { sent: 0 });
       if (!(Date.now() - c.lastAt < 120000) || recent.get(cid) === c.lastAt) return send(res, 200, { sent: 0 }); // only a message just sent, once
       recent.set(cid, c.lastAt); if (recent.size > 10000) recent.clear();

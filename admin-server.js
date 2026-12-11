@@ -50,9 +50,18 @@ async function verifyIdToken(token, opts) {
   return claims;
 }
 
-/* the system account's uid: PATOS_SYSTEM_UID, or config/system in the database (read with the person's own token) */
+/* the system account's uid: PATOS_SYSTEM_UID, or Mac DB system/config.json, or config/system in Firestore */
 async function systemUid(token, fetchImpl) {
   const env = (process.env.PATOS_SYSTEM_UID || '').trim(); if (env) return env;
+  try {
+    const dbRelay = require('./db-relay.js');
+    const cached = dbRelay.getSystemUid && dbRelay.getSystemUid();
+    if (cached) return cached;
+    if (dbRelay.online && dbRelay.online()) {
+      const r = await dbRelay.callMac('systemUid', { uid: '', username: '' }, {});
+      if (r && r.ok && r.data) return String(r.data);
+    }
+  } catch (e) {}
   const url = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(PROJECT()) + '/databases/(default)/documents/config/system';
   const r = await (fetchImpl || fetch)(url, { headers: { Authorization: 'Bearer ' + token } });
   if (r.status === 404) return '';

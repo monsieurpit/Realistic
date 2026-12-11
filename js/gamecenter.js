@@ -77,6 +77,18 @@
   async function cloud() { if (!me() || !PatOS.account.available || !PatOS.account.available()) return null; try { return await PatOS.account.cloud(); } catch (e) { return null; } }
   const pending = () => store.get('gcPending', {}) || {};
   async function flush() {
+    if (!store.get('gcMacSeeded', false) && me()) {
+      const a = all();
+      const q = Object.assign({}, pending());
+      let changed = false;
+      Object.keys(GAMES).forEach((g) => {
+        if (GAMES[g].board && a[g] && a[g].best > 0 && !(q[g] >= a[g].best)) {
+          q[g] = a[g].best; changed = true;
+        }
+      });
+      if (changed) store.set('gcPending', q);
+      store.set('gcMacSeeded', 1);
+    }
     const p = pending(); const boards = Object.keys(p); if (!boards.length) return; const F = await cloud(); const m = me(); if (!F || !m) return;
     for (const b of boards) { try { await F.scorePut(b, { uid: m.uid, username: m.username }, p[b]); const q = pending(); if (q[b] === p[b]) { delete q[b]; store.set('gcPending', q); } } catch (e) { if (!/offline|network|unavailable/i.test(String(e.code || e.message))) { const q = pending(); delete q[b]; store.set('gcPending', q); } } }
   }

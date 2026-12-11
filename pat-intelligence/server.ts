@@ -24,6 +24,7 @@ import { startOllamaCompat } from './inference/ollama-compat.ts';
 import { createPersonas, personaOf, PERSONAS } from './personas/index.ts';
 import { gate as raceGate } from './personas/racer/index.ts';
 import { HumanPersona } from './personas/human/index.ts';
+import { createMacDb, type Caller } from './db.ts';
 import type { Emit, Job } from './personas/types.ts';
 import { execFile, spawn } from 'node:child_process';
 
@@ -93,6 +94,33 @@ function handleRelayJob(job: Job): void {
   const post = (): Promise<unknown> => { const events = out.splice(0); if (!events.length) return sending; sending = sending.then(() => fetch(CFG.relay.replace(/\/+$/, '') + '/api/pat/agent/events', { method: 'POST', headers: { Authorization: 'Bearer ' + CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ job: job.id, events }), signal: AbortSignal.timeout(15000) }).catch(() => {})); return sending; };
   const emit: Emit = (ev) => { if (ended) return; out.push(ev); if (ev.type === 'done' || ev.type === 'error') { ended = true; if (flushT) clearTimeout(flushT); void post(); } else if (!flushT) flushT = setTimeout(() => { flushT = null; void post(); }, 80); };
   void enqueue(job, emit).then(() => { if (!ended) emit({ type: 'error', error: 'failed' }); });
+}
+
+/* ---------- Mac iCloud database relay loop (runs in parallel with AI inference so DB ops are instant) ---------- */
+const macDb = createMacDb();
+async function dbAgent(): Promise<void> {
+  let backoff = 2000;
+  for (;;) {
+    CFG = config();
+    if (!CFG.relay || !CFG.key) { await wait(30000); continue; }
+    try {
+      const r = await fetch(CFG.relay.replace(/\/+$/, '') + '/api/db/agent/next', { headers: { Authorization: 'Bearer ' + CFG.key, 'X-Pat-Agent': VERSION }, signal: AbortSignal.timeout(40000) });
+      if (r.status === 204) { backoff = 2000; continue; }
+      if (r.status === 401 || r.status === 403) { await wait(60000); continue; }
+      if (r.status === 503) { await wait(30000); continue; }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const job = await r.json() as { id: string; op: string; me: Caller; args: Record<string, unknown> };
+      backoff = 2000;
+      void macDb.execute(job.op, job.me, job.args).then((res) =>
+        fetch(CFG.relay.replace(/\/+$/, '') + '/api/db/agent/result', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + CFG.key, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: job.id, ...res }),
+          signal: AbortSignal.timeout(15000)
+        }).catch(() => {})
+      );
+    } catch { await wait(backoff); backoff = Math.min(backoff * 2, 60000); }
+  }
 }
 
 /* ---------- (4.5) Project LIFE: Félix's life goes on between conversations ----------
@@ -224,7 +252,7 @@ if (import.meta.main) {
     setTimeout(pull, 10 * 60000).unref(); setInterval(pull, 24 * 3600e3).unref(); }
   server.listen(CFG.port, '127.0.0.1', () => log('Pat Intelligence ' + VERSION + ' · personas: ' + PERSONAS.join(', ') + ' · test API on http://127.0.0.1:' + CFG.port + ' · PatOS server: ' + (CFG.relay || '(not set)') + ' · ' + (CFG.keepLoaded || CFG.idleSeconds <= 0 ? 'kept loaded' : 'unloads after ' + CFG.idleSeconds + 's idle')));
   startOllamaCompat(rt, CFG.port + 5); // (the human persona's Nexus engine talks to the model through this: inference/ollama-compat.ts)
-  if (!process.env.PAT_NO_RELAY) void agent();
+  if (!process.env.PAT_NO_RELAY) { void agent(); void dbAgent(); }
   /* (5.0) PatCode's nightly loop: once a night (3 a.m. by default, config.json "patcodeNightlyHour"), Pat works on PitCode
      requests and the results become training data (eval/patcode-nightly.ts; it never trains). config "patcodeNightly":
      false turns it off. One copy at a time (its own lock), at low priority, its output in logs/patcode-nightly.log */
