@@ -1,0 +1,29 @@
+name: Firebase Sync regression
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  firebase-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci --no-audit --no-fund
+      - run: npm install --global firebase-tools
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build:firebase
+      - run: npm run test:cloud
+      - uses: actions/upload-artifact@v4
+        with:
+          name: patos-firebase-bundle
+          path: vendor/firebase.js
+          if-no-files-found: error
