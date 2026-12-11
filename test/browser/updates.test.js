@@ -65,7 +65,10 @@ function bumpBeta(dir, n) {
   fs.appendFileSync(path.join(dir, 'css', 'patos.css'), '\n/* beta ' + n + ' */\n');
 }
 async function visit(srv, opts) {
-  const ctx = await b.newContext({ viewport: { width: 1200, height: 780 } }); const page = await ctx.newPage(); const errors = await boot(page, srv.base, Object.assign({ fresh: true }, opts));
+  const bootOpts = Object.assign({ fresh: true }, opts);
+  const viewport = bootOpts.viewport || { width: 1200, height: 780 };
+  delete bootOpts.viewport;
+  const ctx = await b.newContext({ viewport }); const page = await ctx.newPage(); const errors = await boot(page, srv.base, bootOpts);
   await page.evaluate(() => navigator.serviceWorker.ready); await until(page, async () => { const s = await PatOS.updateManager.ask({ patosVersion: true }, 5000); return s && s.installed; });
   return { ctx, page, errors };
 }
@@ -432,6 +435,95 @@ test('restoring 1.0.0 keeps user data, exposes the account bridge, and stays pin
     assert.equal(st.installed, '5.0.3', 'the person can manually leave the historical release');
     assert.equal(st.pinned, false);
     assert.equal(await page.evaluate(() => localStorage.getItem('patos-historical-release')), null);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  } finally { srv.stop(); c.remove(); }
+});
+
+test('the browser-address recovery page lets a pinned 1.0.0 release install the latest stable', { skip: skipNoBrowser }, async () => {
+  const c = copyProject(); const srv = await startServer({ cwd: c.dir, root: 'beta' });
+  try {
+    const { ctx, page, errors } = await visit(srv);
+    await page.evaluate(() => PatOS.update.check(true));
+    await page.evaluate(() => PatOS.update.goBackTo(PatOS.update.releases.find((release) => release.version === '1.0.0')));
+    await until(page, () => window.PatOS && PatOS.build && PatOS.build.version === '1.0.0', 60000);
+    await ready(page);
+    assert.equal((await status(page)).pinned, true);
+
+    await page.goto(srv.base + '/recovery');
+    assert.equal(await page.evaluate(() => !!window.PatOS), false, 'recovery does not require the desktop application to load');
+    await page.waitForFunction(() => /Installed: PatOS 1\.0\.0/.test(document.querySelector('#installed').textContent), null, { timeout: 10000 });
+    assert.match(await page.locator('#installed').innerText(), /Installed: PatOS 1\.0\.0/);
+    const install = page.locator('#install-stable');
+    await page.waitForFunction(() => /PatOS 5\.0\.2/.test(document.querySelector('#install-stable').textContent) && !document.querySelector('#install-stable').disabled, null, { timeout: 10000 });
+    await install.waitFor({ timeout: 10000 });
+    page.once('dialog', (dialog) => dialog.accept());
+    await install.click();
+    await until(page, () => window.PatOS && PatOS.build && PatOS.build.version === '5.0.2', 60000);
+    await ready(page);
+
+    const st = await status(page);
+    assert.equal(st.installed, '5.0.2');
+    assert.equal(st.pinned, false);
+    assert.equal(await page.evaluate(() => localStorage.getItem('patos-historical-release')), null);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  } finally { srv.stop(); c.remove(); }
+});
+
+test('the browser-address recovery page can restore the supported 1.0.0 release from stable', { skip: skipNoBrowser }, async () => {
+  const c = copyProject(); const srv = await startServer({ cwd: c.dir, root: 'stable' });
+  try {
+    const { ctx, page, errors } = await visit(srv, { viewport: { width: 390, height: 844 } });
+    await page.evaluate(() => PatOS.update.check(true));
+    assert.equal((await status(page)).installed, '5.0.2');
+    await page.evaluate(async () => {
+      localStorage.setItem('recovery-test-user-content', 'preserve-me');
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('patos');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      await new Promise((resolve, reject) => {
+        const transaction = db.transaction('kv', 'readwrite');
+        transaction.objectStore('kv').put({ value: 'preserve-me' }, 'recovery-test-user-content');
+        transaction.oncomplete = resolve;
+        transaction.onerror = () => reject(transaction.error);
+      });
+      db.close();
+    });
+
+    await page.goto(srv.base + '/recovery');
+    assert.equal(await page.evaluate(() => !!window.PatOS), false, 'recovery is independent of the desktop application');
+    await page.waitForFunction(() => /Installed: PatOS 5\.0\.2/.test(document.querySelector('#installed').textContent), null, { timeout: 10000 });
+    assert.match(await page.locator('#installed').innerText(), /Installed: PatOS 5\.0\.2/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'recovery fits a phone-width viewport');
+    const restore = page.locator('[data-release-version="1.0.0"]');
+    await restore.waitFor({ timeout: 10000 });
+    page.once('dialog', (dialog) => dialog.accept());
+    await restore.click();
+    await until(page, () => window.PatOS && PatOS.build && PatOS.build.version === '1.0.0', 60000);
+    await ready(page);
+
+    const st = await status(page);
+    assert.equal(st.installed, '1.0.0');
+    assert.equal(st.pinned, true);
+    assert.equal(await page.evaluate(() => localStorage.getItem('patos-historical-release')), '1.0.0');
+    assert.equal(await page.evaluate(() => localStorage.getItem('recovery-test-user-content')), 'preserve-me');
+    assert.deepEqual(await page.evaluate(async () => {
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('patos');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const value = await new Promise((resolve, reject) => {
+        const request = db.transaction('kv', 'readonly').objectStore('kv').get('recovery-test-user-content');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      db.close();
+      return value;
+    }), { value: 'preserve-me' });
     assert.deepEqual(errors, []);
     await ctx.close();
   } finally { srv.stop(); c.remove(); }

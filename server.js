@@ -67,6 +67,11 @@ const server = http.createServer((req, res) => {
   if (p === '/apprequests' || p === '/apprequests/') return appsServer.page(req, res);
   if (p.startsWith('/pyodide/')) return sendPyodide(req, res, p).then((ok) => { if (!ok) { res.writeHead(404); res.end('Not found'); } });
   if (p === '/api/config') return sendJSON(req, res, 200, { googleCx: (process.env.GOOGLE_CX || '').trim() });
+  if (p === '/recovery' || p === '/recovery/' || p === '/software-update' || p === '/software-update/') {
+    return sendFile(req, res, path.join(ROOT, 'recovery.html'), TYPES['.html'], { 'Cache-Control': 'no-store' }).then((ok) => {
+      if (!ok) { res.writeHead(404); res.end('Not found'); }
+    }).catch(() => { if (!res.headersSent) { res.writeHead(500); res.end('Could not open PatOS Recovery.'); } });
+  }
   // the list of PatOS versions and what changed in each (read fresh, so a running PatOS can see the newest one)
   // (update log, from the server's side: what this browser asks for while updating)
   if (p === '/sw.js' || p === '/' || p === '/index.html' || p === '/api/updates/beta' || (p.startsWith('/_v/') && p.endsWith('/patos-release.json'))) {

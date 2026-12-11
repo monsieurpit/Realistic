@@ -30,6 +30,8 @@ beta being built reached everyone. Now **each version has its own files, and eac
 | `updates.json` | repository | release metadata; `installNow` triggers a countdown rollout, and `stableOnly` leaves beta devices on their chosen channel, including when they opt in while a download is underway |
 | the main folder | repository | the files of the beta being built (the live files) |
 
+`/recovery` is a standalone browser-address route for checking the installed release and switching between available versions when PatOS's desktop is unavailable. It uses the same service-worker verification and does not change frozen release files.
+
 Version ids: `1.7.0` (a finished version), and `2.0.0-beta.11.ab12cd34` (a beta build: the last part is a fingerprint of its
 files, so two builds are never confused). Nicknames: `stable` (newest finished version), `beta` (the beta being built),
 `root` (what the plain address `/` shows a brand-new visitor: **stable**, or the beta when the server runs with `PATOS_ROOT=beta`,
