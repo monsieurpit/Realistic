@@ -185,9 +185,9 @@ async function checkStable(force) {
   await download(m);
   await update((s) => (s.channel === 'stable' && !s.useOld && m.id !== s.installed ? Object.assign({}, s, { pending: m.id, pendingVer: verOf(m), pendingMigrate: false, pendingAuto: true }) : null)); await cleanup();
 }
-/* (5.0) a finished version marked "installNow" in updates.json: no two-day wait. It is downloaded at once, and every PatOS window
-   open on an older version is warned and restarts on it 10 seconds later. Beta devices switch to the stable channel as part of
-   this migration. A page that manages its own countdown answers the worker's message; older pages are reloaded by the worker.
+/* (5.0) a finished version marked "installNow" in updates.json: no two-day wait. It is downloaded at once, and eligible PatOS
+   windows are warned and restarted on it 10 seconds later. A page that manages its own countdown answers the worker's message;
+   older pages are reloaded by the worker. A stable-only rollout leaves beta devices on their chosen channel.
    Once per version and device; never on a device that went back on purpose (pinned, useOld). */
 let forcing = false;
 async function forceNow() {

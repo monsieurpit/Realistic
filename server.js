@@ -91,7 +91,7 @@ const server = http.createServer((req, res) => {
         buttons: [{ label: { en: 'Update Now', fr: 'Mettre à jour' }, action: 'stable:' + r.version, primary: true }] });
       const stableWhen = r.forceFrom ? { channel: 'stable', below: r.version, atLeast: r.forceFrom } : { channel: 'stable', below: r.version };
       list.unshift(notice('', stableWhen));
-      if (!r.forceFrom) list.unshift(notice('-beta', { channel: 'beta' }));
+      if (!r.forceFrom && !r.stableOnly) list.unshift(notice('-beta', { channel: 'beta' }));
     }
     return sendJSON(req, res, 200, list);
   }

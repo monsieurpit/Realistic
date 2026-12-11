@@ -6,7 +6,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const { execFileSync } = require('child_process');
 const path = require('path');
-const { startServer, copyProject, browser, boot, skipNoBrowser } = require('../helpers');
+const { startServer, copyProject, browser, boot, skipNoBrowser, ROOT } = require('../helpers');
 
 let b;
 test.before(async () => { if (skipNoBrowser) return; b = await browser(); });
@@ -146,7 +146,7 @@ test('a device from before the update manager: Beta updates off goes to the fini
   }
 });
 
-test('an installNow release with forceFrom does not move beta opt-ins to stable', { skip: skipNoBrowser }, async () => {
+test('a stableOnly installNow release does not move beta opt-ins to stable', { skip: skipNoBrowser }, async () => {
   const c = copyProject(); const srv = await startServer({ cwd: c.dir, root: 'beta' });
   try {
     const { ctx, page, errors } = await visit(srv);
@@ -164,6 +164,28 @@ test('an installNow release with forceFrom does not move beta opt-ins to stable'
     assert.equal(next.channel, 'beta'); assert.equal(next.pending, null, 'the beta remains separate and is not replaced');
     assert.deepEqual(errors, []); await ctx.close();
   } finally { srv.stop(); c.remove(); }
+});
+
+test('a stableOnly installNow release moves stable 5.0.1 devices to 5.0.2', { skip: skipNoBrowser }, async () => {
+  const c = copyProject(); const updatesPath = path.join(c.dir, 'updates.json');
+  const updates = JSON.parse(read(updatesPath)); const release = updates.find((r) => r.version === '5.0.2');
+  fs.writeFileSync(updatesPath, JSON.stringify(updates.filter((r) => r.version !== '5.0.2'), null, 1));
+  fs.rmSync(path.join(c.dir, 'releases', '5.0.2'), { recursive: true, force: true });
+  const srv = await startServer({ cwd: c.dir, root: 'stable' });
+  let ctx;
+  try {
+    const visitResult = await visit(srv); ctx = visitResult.ctx;
+    const { page, errors } = visitResult;
+    assert.equal(await page.evaluate(() => PatOS.build.version), '5.0.1');
+    fs.cpSync(path.join(ROOT, 'releases', '5.0.2'), path.join(c.dir, 'releases', '5.0.2'), { recursive: true });
+    const currentUpdates = JSON.parse(read(updatesPath)); currentUpdates.splice(1, 0, release);
+    fs.writeFileSync(updatesPath, JSON.stringify(currentUpdates, null, 1));
+    await page.evaluate(() => PatOS.updateManager.ask({ patosCheck: true }, 30000));
+    await until(page, () => window.PatOS && PatOS.build && PatOS.build.version === '5.0.2', 60000);
+    await ready(page); const st = await status(page);
+    assert.equal(st.installed, '5.0.2'); assert.equal(st.channel, 'stable'); assert.equal(st.forced, '5.0.2');
+    assert.deepEqual(errors, []); await ctx.close(); ctx = null;
+  } finally { if (ctx) await ctx.close(); srv.stop(); c.remove(); }
 });
 
 test('releasing 2.0.0 (no longer a beta): devices that follow betas move to it by themselves, a finished-version device is offered it, and nobody goes down', { skip: skipNoBrowser }, async () => {

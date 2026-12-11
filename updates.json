@@ -26,6 +26,27 @@
     }
   },
   {
+    "version": "5.0.2",
+    "date": "2026-12-11",
+    "installNow": true,
+    "stableOnly": true,
+    "shown": 1,
+    "title": {
+      "en": "PatOS 5.0.2: System Announcements",
+      "fr": "PatOS 5.0.2 : Annonces système"
+    },
+    "notes": {
+      "en": [
+        "Official announcements from the PatOS account now appear in a larger, clearer system notice when you next open PatOS.",
+        "The PatOS account has a dedicated Messages composer for sending or removing an announcement."
+      ],
+      "fr": [
+        "Les annonces officielles du compte PatOS apparaissent maintenant dans un avis système plus grand et plus lisible à la prochaine ouverture de PatOS.",
+        "Le compte PatOS dispose maintenant d’un formulaire dédié dans Messages pour envoyer ou retirer une annonce."
+      ]
+    }
+  },
+  {
     "version": "5.0.1",
     "date": "2026-12-10",
     "installNow": true,
