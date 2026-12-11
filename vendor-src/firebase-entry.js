@@ -29,7 +29,7 @@
    only ever given to Firebase Authentication, which keeps a salted hash, never the password itself. */
 import { initializeApp } from 'firebase/app';
 import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut as fbSignOut, onAuthStateChanged, deleteUser, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
-import { initializeFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, orderBy, limit, documentId, serverTimestamp, writeBatch, onSnapshot, runTransaction, deleteField, getDocsFromServer, Timestamp, getCountFromServer } from 'firebase/firestore';
+import { initializeFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, orderBy, limit, documentId, serverTimestamp, writeBatch, onSnapshot, runTransaction, deleteField, getDocsFromServer, Timestamp, getCountFromServer, startAfter } from 'firebase/firestore';
 
 const config = {
   apiKey: 'AIzaSyCBQGN0bxf1aHI0QMkiIm_x-K99Lg5VJGM',
@@ -136,8 +136,15 @@ const api = {
   /* headers changed since a time (ms), oldest first, with their content */
   syncRead: wrap(async (uid, sinceMs, n) => {
     init(); const base = collection(db, 'accounts', uid, 'records');
-    const s = await getDocs(query(base, where('at', '>=', new Date(sinceMs)), orderBy('at'), limit(n || 100)));
-    const heads = s.docs.map((d) => { const x = d.data(); return { rid: d.id.slice(1), t: x.t, del: !!x.del, n: x.n || 0, iv: x.iv || '', at: x.at ? x.at.toMillis() : sinceMs }; });
+    const pageSize = n || 100;
+    // Older devices persisted a numeric timestamp. Newer ones keep the timestamp AND document id,
+    // so records sharing one server timestamp cannot trap pagination on the same first page.
+    const cursor = sinceMs && typeof sinceMs === 'object' && Number.isFinite(sinceMs.at) && typeof sinceMs.id === 'string' ? sinceMs : null;
+    const since = cursor ? cursor.at : (Number(sinceMs) || 0);
+    let q = query(base, where('at', '>=', new Date(since)), orderBy('at'), orderBy(documentId()));
+    if (cursor) q = query(q, startAfter(new Date(cursor.at), cursor.id));
+    const s = await getDocs(query(q, limit(pageSize)));
+    const heads = s.docs.map((d) => { const x = d.data(); return { rid: d.id.slice(1), t: x.t, del: !!x.del, n: x.n || 0, iv: x.iv || '', at: x.at ? x.at.toMillis() : since }; });
     const wanted = []; heads.forEach((h) => { if (!h.del) for (let i = 0; i < h.n; i++) wanted.push('c' + h.rid + '.' + h.t + '.' + i); });
     const got = {};
     for (let i = 0; i < wanted.length; i += 30) {
@@ -150,7 +157,9 @@ const api = {
       let data = ''; let ok = true; for (let i = 0; i < h.n; i++) { const c = got['c' + h.rid + '.' + h.t + '.' + i]; if (c == null) { ok = false; break; } data += c; }
       if (ok) records.push({ rid: h.rid, t: h.t, iv: h.iv, data });
     }
-    return { records, last: heads.length ? heads[heads.length - 1].at : sinceMs, count: heads.length, more: heads.length >= (n || 100) };
+    const lastDoc = s.docs[s.docs.length - 1];
+    const last = lastDoc ? { at: lastDoc.data().at ? lastDoc.data().at.toMillis() : since, id: lastDoc.id } : (cursor || { at: since, id: '' });
+    return { records, last, count: heads.length, more: heads.length >= pageSize };
   }),
   /* writes items; an item is only taken when it is newer than the one saved (the newest change wins) */
   syncWrite: wrap(async (uid, items) => {
