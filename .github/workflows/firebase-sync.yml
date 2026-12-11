@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: write
+
 jobs:
   firebase-sync:
     runs-on: ubuntu-latest
@@ -23,6 +26,17 @@ jobs:
       - run: npm run build:firebase
       - run: node build.js
       - run: npm run test:cloud
+      - run: npm test
+      - name: Commit generated Firebase and PatOS bundles
+        if: github.event_name == 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add vendor/firebase.js dist/PatOS.html dist/artifact.html js/version.js js/release-notes.js
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: refresh generated bundles for Firebase Sync fix"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: patos-firebase-bundle
