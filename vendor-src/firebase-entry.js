@@ -139,10 +139,12 @@ const api = {
     const pageSize = n || 100;
     // Older devices persisted a numeric timestamp. Newer ones keep the timestamp AND document id,
     // so records sharing one server timestamp cannot trap pagination on the same first page.
-    const cursor = sinceMs && typeof sinceMs === 'object' && Number.isFinite(sinceMs.at) && typeof sinceMs.id === 'string' ? sinceMs : null;
-    const since = cursor ? cursor.at : (Number(sinceMs) || 0);
-    let q = query(base, where('at', '>=', new Date(since)), orderBy('at'), orderBy(documentId()));
-    if (cursor) q = query(q, startAfter(new Date(cursor.at), cursor.id));
+    const cursor = sinceMs && typeof sinceMs === 'object' && Number.isInteger(sinceMs.seconds) &&
+      Number.isInteger(sinceMs.nanoseconds) && typeof sinceMs.id === 'string' ? sinceMs : null;
+    const since = Number(sinceMs) || 0;
+    const cursorAt = cursor ? new Timestamp(cursor.seconds, cursor.nanoseconds) : Timestamp.fromMillis(since);
+    let q = query(base, where('at', '>=', cursorAt), orderBy('at'), orderBy(documentId()));
+    if (cursor) q = query(q, startAfter(cursorAt, cursor.id));
     const s = await getDocs(query(q, limit(pageSize)));
     const heads = s.docs.map((d) => { const x = d.data(); return { rid: d.id.slice(1), t: x.t, del: !!x.del, n: x.n || 0, iv: x.iv || '', at: x.at ? x.at.toMillis() : since }; });
     const wanted = []; heads.forEach((h) => { if (!h.del) for (let i = 0; i < h.n; i++) wanted.push('c' + h.rid + '.' + h.t + '.' + i); });
@@ -158,7 +160,10 @@ const api = {
       if (ok) records.push({ rid: h.rid, t: h.t, iv: h.iv, data });
     }
     const lastDoc = s.docs[s.docs.length - 1];
-    const last = lastDoc ? { at: lastDoc.data().at ? lastDoc.data().at.toMillis() : since, id: lastDoc.id } : (cursor || { at: since, id: '' });
+    const lastAt = lastDoc && lastDoc.data().at;
+    const last = lastDoc && lastAt
+      ? { seconds: lastAt.seconds, nanoseconds: lastAt.nanoseconds, id: lastDoc.id }
+      : (cursor || { seconds: Math.floor(since / 1000), nanoseconds: (since % 1000) * 1000000, id: '' });
     return { records, last, count: heads.length, more: heads.length >= pageSize };
   }),
   /* writes items; an item is only taken when it is newer than the one saved (the newest change wins) */
