@@ -28,6 +28,24 @@
     }
   },
   {
+    "version": "5.0.3",
+    "date": "2026-12-11",
+    "installNow": true,
+    "stableOnly": true,
+    "title": {
+      "en": "PatOS 5.0.3",
+      "fr": "PatOS 5.0.3"
+    },
+    "notes": {
+      "en": [
+        "Account data, Sync, leaderboards, Messages, Shared Spaces, and Commons now save directly to the PatOS Mac database."
+      ],
+      "fr": [
+        "Les données de compte, Sync, classements, Messages, Espaces partagés et Commons sont maintenant enregistrés directement sur la base de données Mac de PatOS."
+      ]
+    }
+  },
+  {
     "version": "5.0.2",
     "date": "2026-12-11",
     "shown": 1,
@@ -49,7 +67,6 @@
   {
     "version": "5.0.1",
     "date": "2026-12-10",
-    "installNow": true,
     "forceFrom": "5.0.0",
     "shown": 1,
     "title": {
@@ -66,24 +83,6 @@
         "Correction du tour de bienvenue qui n’apparaissait pas pour certains nouveaux comptes. Il attend maintenant la fin de la configuration et mémorise sa fermeture pour chaque compte.",
         "Correction de la gestion des membres des groupes Messages : ils peuvent maintenant compter jusqu’à 1 000 personnes, ajoutées par lots sûrs.",
         "Cette mise à jour forcée ne concerne que les appareils déjà sur la version stable 5.0.0 ; les appareils déjà mis à jour et la bêta 11 restent sur leur version."
-      ]
-    }
-  },
-  {
-    "version": "5.0.3",
-    "date": "2026-12-11",
-    "installNow": true,
-    "stableOnly": true,
-    "title": {
-      "en": "PatOS 5.0.3",
-      "fr": "PatOS 5.0.3"
-    },
-    "notes": {
-      "en": [
-        "Account data, Sync, leaderboards, Messages, Shared Spaces, and Commons now save directly to the PatOS Mac database."
-      ],
-      "fr": [
-        "Les données de compte, Sync, classements, Messages, Espaces partagés et Commons sont maintenant enregistrés directement sur la base de données Mac de PatOS."
       ]
     }
   },
