@@ -62,7 +62,7 @@
         if (!m.exists) { await F.claim(uid, username); m = await F.syncMeta(uid); }
         epoch = m.epoch; return { epoch, rev: 0 };
       },
-      async pull(since) { const r = await F.syncRead(uid, since, 100); return { epoch, rev: r.last, records: r.records, more: r.more }; },
+      async pull(cursor) { const r = await F.syncRead(uid, cursor, 100); return { epoch, rev: r.last, records: r.records, more: r.more }; },
       async push(records) { const r = await F.syncWrite(uid, records); return { epoch, rev: null, applied: r.applied, skipped: r.skipped, rejected: 0 }; },
       wipe: () => F.syncWipe(uid),
       prune: (rids) => (F.syncPrune ? F.syncPrune(uid, rids) : Promise.resolve(0)) // (removes what no longer follows you, js/sync.js)
