@@ -368,7 +368,8 @@ test('account Sync paginates beyond 100 records without repeating a page', { ski
   assert.equal(pages.records.length, 205);
   assert.equal(new Set(pages.records).size, 205, 'each record appears exactly once');
   assert.deepEqual(pages.records.slice().sort(), Array.from({ length: 205 }, (_, i) => 'page-' + String(i).padStart(3, '0')).sort());
-  assert.equal(typeof pages.cursor.at, 'number');
+  assert.equal(typeof pages.cursor.seconds, 'number');
+  assert.equal(typeof pages.cursor.nanoseconds, 'number');
   assert.equal(typeof pages.cursor.id, 'string');
   await A.ctx.close();
 });
