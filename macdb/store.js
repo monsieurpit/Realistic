@@ -96,6 +96,7 @@ class Store extends EventEmitter {
     this.root = root; this.opts = Object.assign({ delay: 250, maxDelay: 2000, watch: true }, opts || {});
     this.docs = new Map();      // path -> data (Ts inside)
     this.kids = new Map();      // collection path -> Set of ids
+    this.vers = new Map(); this.verN = 0; // path -> a number that changes with each change (live lists send only what changed)
     this.dirty = new Set();     // file keys to write
     this.written = new Map();   // absolute file -> hash of what we last wrote or read
     this.dirs = new Map();      // container key ('u:<uid>', 'c:<cid>', 's:<sid>', 'm:<cid>') -> folder name now on disk
@@ -106,14 +107,15 @@ class Store extends EventEmitter {
   static parent(p) { const a = p.split('/'); a.pop(); return a.join('/'); }
   get(p) { const d = this.docs.get(p); return d === undefined ? null : clone(d); }
   has(p) { return this.docs.has(p); }
+  verOf(p) { return this.vers.get(p) || 0; }
   ids(coll) { const s = this.kids.get(coll); return s ? [...s] : []; }
   list(coll) { return this.ids(coll).map((id) => ({ id, data: this.get(coll + '/' + id) })).filter((x) => x.data); }
   _put(p, data) {
-    const isNew = !this.docs.has(p); this.docs.set(p, data);
+    const isNew = !this.docs.has(p); this.docs.set(p, data); this.vers.set(p, ++this.verN);
     if (isNew) { const c = Store.parent(p), id = p.slice(c.length + 1); let s = this.kids.get(c); if (!s) this.kids.set(c, s = new Set()); s.add(id); }
   }
   _drop(p) {
-    if (!this.docs.delete(p)) return false;
+    if (!this.docs.delete(p)) return false; this.vers.delete(p);
     const c = Store.parent(p), s = this.kids.get(c); if (s) { s.delete(p.slice(c.length + 1)); if (!s.size) this.kids.delete(c); }
     return true;
   }
@@ -311,7 +313,7 @@ class Store extends EventEmitter {
   /* ---------- reading ---------- */
   load() {
     fs.mkdirSync(this.root, { recursive: true });
-    this.docs.clear(); this.kids.clear(); this.dirs.clear(); this.written.clear();
+    this.docs.clear(); this.kids.clear(); this.dirs.clear(); this.written.clear(); this.vers.clear();
     const files = [];
     const walk = (dir, rel, depth) => {
       let list; try { list = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
