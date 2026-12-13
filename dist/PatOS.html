@@ -40080,8 +40080,16 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
         if (opts.menu) b.addEventListener('contextmenu', (e) => { e.preventDefault(); PatOS.menu(opts.menu(), e.clientX, e.clientY); });
         return b;
       }
-      function drawSide() {
-        const keep = side.querySelector('.m2-search'); const had = document.activeElement === keep; const val = keep ? keep.value : query;
+      /* (5.0.3) the sidebar is built once (its top and the search field); after that, a new message or "typing…" only refreshes the
+         list, where it was scrolled, so the field keeps what is being typed and the list doesn't jump to the top */
+      function drawSide(force) {
+        const keep = side.querySelector('.m2-search');
+        if (!force && keep && listEl && listEl.isConnected && signedIn()) {
+          const nb0 = side.querySelector('.m2-nb'), nb = notifBar();
+          if (!nb0 !== !nb || (nb0 && nb && nb0.textContent !== nb.textContent)) { if (nb0) nb0.remove(); if (nb) listEl.before(nb); }
+          drawList(); return;
+        }
+        const had = document.activeElement === keep; const val = keep ? keep.value : query;
         side.innerHTML = '';
         if (!signedIn()) return;
         side.appendChild(h('div', { class: 'm2-top' }, h('h2', {}, T('Messages')), h('div', { class: 'm2-topb' }, h('button', { class: 'm2-ibtn', title: T('New Group'), 'aria-label': T('New Group'), html: sym('people'), onclick: () => groupSheet(null) }), h('button', { class: 'm2-ibtn', title: T('New Message'), 'aria-label': T('New Message'), html: sym('pencil'), onclick: () => { const s = side.querySelector('.m2-search'); s && s.focus(); } }))));
@@ -40125,8 +40133,16 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
       const preview = (c) => c.group ? (c.lastFromMe ? T('You') : who1(c.lastFrom, c.lastFromName)) + ': ' + lastOf(c) : c.status === 'pending' ? (c.mine ? T('Waiting for them to accept') : T('Wants to message you')) : (c.lastFromMe ? T('You') + ': ' : '') + lastOf(c);
       function convRow(c) { const dr = cur !== c.id && drafts()[c.id]; return row(c.other, dr ? h('span', {}, h('em', { class: 'm2-draft' }, T('Draft')), ' ' + dr) : preview(c), { group: !!c.group, on: cur === c.id, unread: c.unread, time: when(c.lastAt), muted: C.muted().includes(c.id), onClick: () => openConv(c.id), menu: c.status === 'accepted' ? chatMenu(c) : null }); }
       let showArch = false;
+      // the list is drawn aside, then put in place only if it changed (same place in the list either way)
+      const sameHTML = (a, b) => a.replace(/\bsb[a-z0-9]{5}\b/g, '') === b.replace(/\bsb[a-z0-9]{5}\b/g, '');
       function drawList() {
-        if (!listEl) return; listEl.innerHTML = '';
+        if (!listEl) return; const real = listEl, top = real.scrollTop; listEl = h('div', { class: 'm2-list' });
+        try { fillList(); } finally {
+          const fresh = listEl; listEl = real;
+          if (!sameHTML(fresh.innerHTML, real.innerHTML)) { real.replaceChildren(...fresh.childNodes); real.scrollTop = top; }
+        }
+      }
+      function fillList() {
         const head = (t) => listEl.appendChild(h('div', { class: 'm2-h' }, T(t)));
         if (query) {
           const q = query.replace(/^@/, '').toLowerCase();
@@ -40444,7 +40460,7 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
         sendBtn.onclick = go;
         main.appendChild(h('div', { class: 'msg-dock' }, h('div', { class: 'msg-bar' }, h('div', { class: 'msg-field' }, input), sendBtn)));
         paint();
-        if (!win._noFocus) setTimeout(() => input.focus(), 60);
+        if (!win._noFocus && !redrawing) setTimeout(() => { if (mayFocus()) input.focus(); }, 60);
         if (!fxBusy) {
           try { fxData = await PatOS.felix.thread(true); if (cur === 'felix' && !fxBusy) { paint(); sub.textContent = 'Pat Intelligence'; drawSide(); } }
           catch (e) { if (cur === 'felix' && !(fxData && fxData.messages)) list.prepend(h('div', { class: 'm2-sys' }, e.code === 'offline' ? T('Pat Intelligence isn’t reachable right now. Félix’s messages will show up when it’s back.') : T('Couldn’t load the conversation.'))); }
@@ -40520,10 +40536,10 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
       /* ================= (4.6) a group ================= */
       const meUid = () => (A.info() || {}).uid;
       const canManage = (c) => c.owner === meUid() || C.isSystem();
+      const groupStatus = (c, typing) => typing && c.typingWho ? '@' + c.typingWho + ' ' + T('is typing…') : c.members.length + ' ' + T('people') + ' · ' + c.members.filter((p) => p.uid !== meUid()).map((p) => who1(p.uid, p.username)).join(', ');
       function groupMain(c) {
         const typing = Date.now() - (c.otherTyping || 0) < 6000;
-        const names = c.members.filter((p) => p.uid !== meUid()).map((p) => who1(p.uid, p.username));
-        const status = typing && c.typingWho ? '@' + c.typingWho + ' ' + T('is typing…') : c.members.length + ' ' + T('people') + ' · ' + names.join(', ');
+        const status = groupStatus(c, typing);
         const back = h('button', { class: 'm2-ibtn m2-back', 'aria-label': T('Back'), onclick: () => { win.el.classList.remove('m2-chat'); } }, '‹');
         const menu = () => chatMenu(c)().concat([{ divider: true },
           { label: T('Group Members…'), action: () => membersSheet(c) },
@@ -40665,6 +40681,9 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
       /* ================= the composer ================= */
       let rec = null; // a voice message being recorded
       let stick = false; // the next drawing scrolls to the newest message
+      let redrawing = false; // (5.0.3) drawing again after a change: the keyboard stays where it is
+      // the write field may take the keyboard only when nothing else has it (the search, a sheet like the announcement composer...)
+      const mayFocus = () => { const a = document.activeElement; return !a || a === document.body || a === root || !(a.matches('input, textarea, select, [contenteditable="true"]') || a.closest('.sheet, [role="dialog"]')) || main.contains(a); };
       let nearBottom = true, keepTop = 0; // where you are reading (updated as you scroll)
       /* (5.0) @ in a group's field: the members to pick from */
       function mentionPicker(c, input) {
@@ -40736,7 +40755,7 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
         input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } if (e.key === 'Escape' && (replyTo || editing)) { replyTo = null; editing = null; redraw(); } if (e.key === 'ArrowUp' && !input.value && open) { const last = [...C.messages()].reverse().find((m) => C.canChange(m) && m.text && !m.voice && !m.game); if (last) { e.preventDefault(); startEdit(c, last); } } });
         sendBtn.onclick = go;
         main.appendChild(h('div', { class: 'msg-dock' }, ctx, h('div', { class: 'msg-bar' }, pick, plus, h('div', { class: 'msg-field' }, input, emoBtn), sendBtn, micBtn)));
-        if (!win._noFocus) setTimeout(() => input.focus(), 60);
+        if (!win._noFocus && !redrawing) setTimeout(() => { if (mayFocus()) input.focus(); }, 60);
       }
       /* a voice message: record (at most a minute), then send or throw away */
       async function startVoice(c) {
@@ -40777,29 +40796,37 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
         const r = main.querySelector('.m2-plusbtn') ? main.querySelector('.m2-plusbtn').getBoundingClientRect() : { left: 40, top: 400 };
         PatOS.menu([{ header: T('Challenge with your best') }].concat(opts.map((o) => ({ label: o.label + ' · ' + Number(o.score).toLocaleString(PatOS.locale), action: () => { stick = true; C.send(c.id, '', null, { game: o }); } }))), r.left, r.top - 8 - (opts.length + 1) * 30);
       }
-      const fullPaint = () => { root.classList.toggle('m2-out', !signedIn()); who.innerHTML = ''; if (signedIn()) who.append(nameEl(A.info().uid, A.info().username, 'span')); if (!signedIn()) { cur = null; target = null; } drawSide(); drawMain(); };
+      const fullPaint = () => { root.classList.toggle('m2-out', !signedIn()); who.innerHTML = ''; if (signedIn()) who.append(nameEl(A.info().uid, A.info().username, 'span')); if (!signedIn()) { cur = null; target = null; } drawSide(true); drawMain(); lastSig = shownSig(); };
       // draws the conversation again, keeping what is being typed (and where), unless a voice message is being recorded
       function redraw() {
         if (!(cur || target) || rec) return;
         const i0 = main.querySelector('.msg-in'); const v = i0 ? i0.value : ''; const focus = document.activeElement === i0; const pos = i0 ? i0.selectionStart : 0;
         const fi0 = main.querySelector('.m2-find input'); const ff = document.activeElement === fi0; const fpos = fi0 ? fi0.selectionStart : 0;
-        const atBottom = stick || nearBottom; const top0 = keepTop; stick = false;
-        drawMain();
+        const l0 = main.querySelector('.m2-msgs'); // (5.0.3) where the list really is now, not where a scroll event last said
+        const atBottom = stick || (l0 ? l0.scrollHeight - l0.scrollTop - l0.clientHeight < 80 : nearBottom); const top0 = l0 ? l0.scrollTop : keepTop; stick = false;
+        redrawing = true; try { drawMain(); } finally { redrawing = false; } lastSig = shownSig();
         const i = main.querySelector('.msg-in'); if (i && v && !(editing && i.value)) { i.value = v; autosize(i); i.dispatchEvent(new Event('input')); } if (i && focus) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) {} }
         const fi = main.querySelector('.m2-find input'); if (fi && ff) { fi.focus(); try { fi.setSelectionRange(fpos, fpos); } catch (e) {} }
         const l = main.querySelector('.m2-msgs'); if (l && !atBottom && !(find && find.q)) { l.scrollTop = top0; setTimeout(() => { l.scrollTop = top0; }, 0); } else if (l && atBottom) nearBottom = true;
         if (l && keepFromBottom && C.messages().length > keepCount) { const fb = keepFromBottom; keepFromBottom = 0; const put = () => { l.scrollTop = Math.max(0, l.scrollHeight - fb); }; put(); setTimeout(put, 0); nearBottom = false; }
       }
+      // (5.0.3) what the conversation shows; a change from the cloud redraws only when this changed (a "typing…" elsewhere, a
+      // read receipt that moves nothing, the same messages again: nothing is drawn, so scrolling and typing are never interrupted)
+      let lastSig = '';
+      const shownSig = () => { const c = cur ? C.find(cur) : null; if (!c) return String(cur || '') + '|' + String(target && target.uid || '');
+        return [c.id, c.status, String(c.otherSeen || 0)].join('|') + '|' +
+          C.messages().map((m) => [m.id, m.text, m.unsent ? 1 : 0, m.edited ? 1 : 0, m.sending ? 1 : 0, m.failed ? 1 : 0, JSON.stringify(m.reactions || {})].join('\u0001')).join('\u0002'); };
+      const redrawIfChanged = () => { if (shownSig() !== lastSig) redraw(); };
       // "typing…" and "Seen" change without new messages: update them in place
       const live = () => {
         const c = cur ? C.find(cur) : null; const t = main.querySelector('.m2-typing'); if (!c || !t) return;
         const on = Date.now() - (c.otherTyping || 0) < 6000;
-        if (t.classList.contains('on') !== on) { t.classList.toggle('on', on); const s = main.querySelector('.m2-hn small'); if (c.group) { redraw(); return; } if (s) { s.textContent = on ? T('typing…') : C.muted().includes(c.id) ? T('Muted') : ''; s.classList.toggle('typing', on); } if (on) { const l = main.querySelector('.m2-msgs'); if (l && l.scrollHeight - l.scrollTop - l.clientHeight < 80) l.scrollTop = l.scrollHeight; } }
-        if (main.dataset.seen !== String(c.otherSeen || 0)) { main.dataset.seen = String(c.otherSeen || 0); if (main.querySelector('.m2-msgs') && !main.querySelector('.m2-rbar, .m2-emo, .m2-plus')) redraw(); }
+        if (t.classList.contains('on') !== on) { t.classList.toggle('on', on); const s = main.querySelector('.m2-hn small'); if (c.group) { if (s) { s.textContent = groupStatus(c, on); s.classList.toggle('typing', on); } } else if (s) { s.textContent = on ? T('typing…') : C.muted().includes(c.id) ? T('Muted') : ''; s.classList.toggle('typing', on); } { const l = on && main.querySelector('.m2-msgs'); if (l && l.scrollHeight - l.scrollTop - l.clientHeight < 80) l.scrollTop = l.scrollHeight; } }
+        if (main.dataset.seen !== String(c.otherSeen || 0)) { main.dataset.seen = String(c.otherSeen || 0); if (main.querySelector('.m2-msgs') && !main.querySelector('.m2-rbar, .m2-emo, .m2-plus')) redrawIfChanged(); }
       };
       const liveTimer = setInterval(() => { if (root.isConnected) live(); }, 1500); win.on('closed', () => clearInterval(liveTimer));
       const offs = [PatOS.on('chat', () => { if (!root.isConnected) return; drawSide(); const c = cur ? C.find(cur) : null; if (c && main.dataset.status !== c.status) redraw(); live(); }), // (a request accepted, declined...: what is being typed stays)
-        PatOS.on('chat:messages', () => { if (root.isConnected) redraw(); }),
+        PatOS.on('chat:messages', () => { if (root.isConnected && !main.querySelector('.m2-rbar, .m2-emo, .m2-plus')) redrawIfChanged(); else if (root.isConnected) redraw(); }),
         PatOS.on('account', () => { if (root.isConnected) fullPaint(); }),
         PatOS.on('felix', () => { if (!root.isConnected) return; drawSide(); if (cur === 'felix' && !fxBusy && PatOS.felix.unread() > 0) felixMain(); })];
       win.on('closed', () => { offs.forEach((f) => f()); C.close(); if (rec) { rec.cancel = true; try { rec.mr.stop(); } catch (e) {} } });

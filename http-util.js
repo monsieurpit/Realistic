@@ -23,25 +23,64 @@ async function sendJSON(req, res, code, obj, headers) {
   h['Content-Encoding'] = enc; res.writeHead(code, h); res.end(out);
 }
 
-const files = new Map(); // file path -> { mtimeMs, etag, raw, br, gz }
+/* Files are compressed once and kept in memory, but only up to a budget (PATOS_FILE_CACHE_MB, 96 MB by default), least recently
+   used first out. (5.0.3: the cache used to keep every file of every version ever asked for, raw and twice compressed, and filled
+   the server's memory.) The same file asked for by many people at once is read and compressed once, not once per request. Files
+   over 8 MB (Python's) are never kept: they are streamed from the disk. */
+const BUDGET = Math.max(16, +process.env.PATOS_FILE_CACHE_MB || 96) * 1048576, BIG = 8 * 1048576, KEEP_RAW = 256 * 1024;
+const files = new Map(); // file path -> { mtimeMs, size, etag, raw, br, gz, bytes } (Map order = least recently used first)
+let cached = 0;
+const touch = (file, f) => { files.delete(file); files.set(file, f); };
+function account(f, add) { f.bytes += add; cached += add; for (const [k, v] of files) { if (cached <= BUDGET) break; if (v === f) continue; files.delete(k); cached -= v.bytes; } }
+const busy = new Map(); // one read or compression at a time per file and kind
+const once = (key, fn) => { if (busy.has(key)) return busy.get(key); const p = fn().finally(() => busy.delete(key)); busy.set(key, p); return p; };
+async function entry(file, st) {
+  let f = files.get(file);
+  if (f && f.mtimeMs === st.mtimeMs && f.size === st.size) { touch(file, f); return f; }
+  return once('r' + file, async () => {
+    const raw = await fs.promises.readFile(file);
+    if (f && files.get(file) === f) { files.delete(file); cached -= f.bytes; }
+    f = { mtimeMs: st.mtimeMs, size: st.size, etag: '"' + crypto.createHash('sha1').update(raw).digest('base64').slice(0, 20) + '"', raw: null, br: null, gz: null, bytes: 0, _raw: raw };
+    files.set(file, f); if (raw.length <= KEEP_RAW) { f.raw = raw; account(f, raw.length); }
+    return f;
+  });
+}
+const rawOf = async (file, f) => f.raw || f._raw || fs.promises.readFile(file);
+async function packed(file, f, enc) {
+  if (f[enc]) return f[enc];
+  return once(enc + file, async () => {
+    const raw = await rawOf(file, f);
+    const out = enc === 'br' ? await brotli(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: raw.length > 2e6 ? 5 : 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: raw.length } }) : await gzip(raw, { level: 9 });
+    if (files.get(file) === f && !f[enc]) { f[enc] = out; account(f, out.length); }
+    return out;
+  });
+}
 async function sendFile(req, res, file, type, extra) {
   let st; try { st = await fs.promises.stat(file); } catch (e) { return false; }
   if (!st.isFile()) return false;
-  let f = files.get(file);
-  if (!f || f.mtimeMs !== st.mtimeMs) {
-    const raw = await fs.promises.readFile(file);
-    f = { mtimeMs: st.mtimeMs, raw, etag: '"' + crypto.createHash('sha1').update(raw).digest('base64').slice(0, 20) + '"', br: null, gz: null };
-    files.set(file, f);
+  const h = Object.assign({ 'Content-Type': type, 'Cache-Control': 'no-cache', Vary: 'Accept-Encoding' }, SAFE, /^text\/html/.test(type) ? PAGE : null, extra || {});
+  if (st.size > BIG) { // streamed, never kept (its ETag comes from its size and time, not its bytes)
+    h.ETag = '"s' + st.size.toString(36) + '-' + Math.floor(st.mtimeMs).toString(36) + '"';
+    if (req.headers['if-none-match'] === h.ETag) { res.writeHead(304, h); res.end(); return true; }
+    const enc = compressible(type) && /\bgzip\b/.test(String(req.headers['accept-encoding'] || '')) ? 'gzip' : null;
+    if (!enc) h['Content-Length'] = st.size; else h['Content-Encoding'] = 'gzip';
+    res.writeHead(200, h); if (req.method === 'HEAD') { res.end(); return true; }
+    const src = fs.createReadStream(file); src.on('error', () => res.destroy());
+    (enc ? src.pipe(zlib.createGzip({ level: 6 })) : src).pipe(res);
+    return true;
   }
-  const h = Object.assign({ 'Content-Type': type, 'Cache-Control': 'no-cache', ETag: f.etag, Vary: 'Accept-Encoding' }, SAFE, /^text\/html/.test(type) ? PAGE : null, extra || {});
-  if (req.headers['if-none-match'] === f.etag) { res.writeHead(304, h); res.end(); return true; }
-  let body = f.raw; const enc = compressible(type) && f.raw.length > 600 ? pick(req) : null;
-  if (enc === 'br') { f.br = f.br || await brotli(f.raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: f.raw.length > 2e6 ? 5 : 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: f.raw.length } }); body = f.br; h['Content-Encoding'] = 'br'; }
-  else if (enc === 'gzip') { f.gz = f.gz || await gzip(f.raw, { level: 9 }); body = f.gz; h['Content-Encoding'] = 'gzip'; }
-  h['Content-Length'] = body.length;
-  res.writeHead(200, h); res.end(req.method === 'HEAD' ? undefined : body);
-  return true;
+  const f = await entry(file, st); h.ETag = f.etag;
+  try {
+    if (req.headers['if-none-match'] === f.etag) { res.writeHead(304, h); res.end(); return true; }
+    const enc = compressible(type) && st.size > 600 ? pick(req) : null;
+    const body = enc ? await packed(file, f, enc) : await rawOf(file, f);
+    if (enc) h['Content-Encoding'] = enc;
+    h['Content-Length'] = body.length;
+    res.writeHead(200, h); res.end(req.method === 'HEAD' ? undefined : body);
+    return true;
+  } finally { f._raw = null; }
 }
+sendFile._stats = () => ({ files: files.size, bytes: cached, budget: BUDGET });
 
 /* Pyodide (Python for the browser) is fetched once from its official CDN and kept on disk, so schools that block the CDN can still run Python */
 const os = require('os');
