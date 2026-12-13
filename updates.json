@@ -1,9 +1,9 @@
 [
   {
     "version": "5.1.0",
-    "beta": 14,
+    "beta": 13,
     "date": "2026-12-11",
-    "shown": 14,
+    "shown": 13,
     "title": {
       "en": "PatOS 5.1: Unity",
       "fr": "PatOS 5.1 : Unity"
@@ -28,26 +28,10 @@
     }
   },
   {
-    "version": "5.0.3",
+    "version": "5.0.2",
     "date": "2026-12-11",
     "installNow": true,
     "stableOnly": true,
-    "title": {
-      "en": "PatOS 5.0.3",
-      "fr": "PatOS 5.0.3"
-    },
-    "notes": {
-      "en": [
-        "Account data, Sync, leaderboards, Messages, Shared Spaces, and Commons now save directly to the PatOS Mac database."
-      ],
-      "fr": [
-        "Les données de compte, Sync, classements, Messages, Espaces partagés et Commons sont maintenant enregistrés directement sur la base de données Mac de PatOS."
-      ]
-    }
-  },
-  {
-    "version": "5.0.2",
-    "date": "2026-12-11",
     "shown": 1,
     "title": {
       "en": "PatOS 5.0.2: System Announcements",
@@ -67,6 +51,7 @@
   {
     "version": "5.0.1",
     "date": "2026-12-10",
+    "installNow": true,
     "forceFrom": "5.0.0",
     "shown": 1,
     "title": {
@@ -89,6 +74,7 @@
   {
     "version": "5.0.0",
     "date": "2026-12-08",
+    "installNow": true,
     "shown": 34,
     "title": {
       "en": "PatOS 5.0: Daylight",
