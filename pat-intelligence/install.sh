@@ -118,10 +118,14 @@ PLIST
 else
   # the LaunchAgents folder can't be written (it belongs to another account, and this one isn't an administrator):
   # a small "Pat Intelligence" app that starts run.sh silently, added to this account's Login Items
-  APP="$H/Pat Intelligence.app"
-  rm -rf "$APP"
-  osacompile -o "$APP" -e "do shell script \"nohup '$H/run.sh' >/dev/null 2>&1 &\"" >/dev/null
+  # It lives in ~/Applications, not next to run.sh: ~/Documents can be an iCloud (File Provider) folder that isn't
+  # ready yet at login, and a login item inside it then silently never starts. It waits up to 10 min for run.sh.
+  mkdir -p "$HOME/Applications"; APP="$HOME/Applications/Pat Intelligence.app"
+  rm -rf "$APP" "$H/Pat Intelligence.app"
+  osacompile -o "$APP" -e "do shell script \"for i in \$(seq 120); do [ -x '$H/run.sh' ] && break; sleep 5; done; nohup '$H/run.sh' >/dev/null 2>&1 &\"" >/dev/null
   /usr/libexec/PlistBuddy -c "Add :LSUIElement bool true" "$APP/Contents/Info.plist" 2>/dev/null || true
+  xattr -cr "$APP" 2>/dev/null; codesign --force --deep -s - "$APP" 2>/dev/null || true
+  osascript -e 'tell application "System Events" to if exists login item "Pat Intelligence" then delete login item "Pat Intelligence"' >/dev/null 2>&1 || true
   if osascript -e "tell application \"System Events\" to if not (exists login item \"Pat Intelligence\") then make login item at end with properties {path:\"$APP\", hidden:true}" >/dev/null 2>&1; then
     echo "· Added to Login Items (System Settings › General › Login Items): it starts when you log in."
   else
