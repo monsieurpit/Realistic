@@ -35,7 +35,10 @@ class Data {
     this.push = () => {};
     store.on('change', (paths) => this._changed(paths));
   }
-  now() { const t = Math.max(Date.now(), this.lastNow + 1); this.lastNow = t; return new Ts(t); } // (never twice the same instant)
+  now() { // (never twice the same instant, and never before a saved item, even if the clock went back)
+    if (!this.seeded) { this.seeded = true; for (const u of this.s.ids('accounts')) for (const r of this.s.ids('accounts/' + u + '/records')) { const d = this.s.get('accounts/' + u + '/records/' + r); if (d) this.lastNow = Math.max(this.lastNow, ms(d.at)); } }
+    const t = Math.max(Date.now(), this.lastNow + 1); this.lastNow = t; return new Ts(t);
+  }
   sys() { return this.s.sysUid(); }
   isSys(me) { const s = this.sys(); return !!s && me.uid === s; }
   banned(me) { return this.s.has('bans/' + me.uid); }
@@ -214,7 +217,9 @@ const OPS = {
     while (cut < all.length && ms(all[cut].data.at) === ms(all[cut - 1].data.at)) cut++;
     const page = all.slice(0, cut);
     const records = page.map((x) => (x.data.del ? { rid: x.id, t: x.data.t, deleted: true } : { rid: x.id, t: x.data.t, iv: x.data.iv || '', data: String(x.data.data || '') }));
-    return { records, last: page.length ? ms(page[page.length - 1].data.at) : since, count: page.length, more: cut < all.length };
+    // (the page holds every item of its last instant, and no item is ever saved at an earlier instant than one already
+    // saved (see now()), so the next page starts just after it: a page can never come back the same, whatever its size)
+    return { records, last: page.length ? ms(page[page.length - 1].data.at) + 1 : since, count: page.length, more: cut < all.length };
   },
   syncWrite(me, uid, items) {
     must(uid === me.uid); this.notBanned(me); must(Array.isArray(items) && items.length <= 200, 'invalid');

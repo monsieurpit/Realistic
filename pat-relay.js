@@ -227,6 +227,22 @@ function askRace(res, race) {
   jobs.set(job.id, job); queue.push(job); give();
 }
 
+/* (5.0.3) LIFE for everyone but the PatOS account: what came from real people's chats with Félix (on the Mac, the
+   conversations of PatOS accounts) is left out, and so is the intentions record and the creator's notes. Whatever can't
+   be told apart stays out (memories the Mac didn't mark). */
+const CHAT_LINE = /^(From a conversation: |Texted .{1,80} first: ")/;
+function forGuests(d) {
+  const out = JSON.parse(JSON.stringify(d || {}));
+  const hidden = new Set();
+  const scrub = (x) => (typeof x === 'string' && CHAT_LINE.test(x) ? (hidden.add(x), null) : x);
+  for (const k of ['events', 'recent']) if (Array.isArray(out[k])) out[k] = out[k].filter((e) => !(e && (scrub(e.text) === null || (e.kind === 'talk' && /^Texted /.test(String(e.text || '')) && /"/.test(String(e.text || ''))))));
+  if (Array.isArray(out.memories)) out.memories = out.memories.filter((m) => m && m.chat === false).map((m) => { const o = Object.assign({}, m); delete o.chat; return o; });
+  if (out.mindView && Array.isArray(out.mindView.intends)) out.mindView.intends = [];
+  if (out.creator) { delete out.creator.intentions; delete out.creator.nudges; delete out.creator.tips; delete out.creator.persona; delete out.creator.rejections; }
+  if (out.fr && typeof out.fr === 'object') for (const k of Object.keys(out.fr)) if (CHAT_LINE.test(k) || hidden.has(k)) delete out.fr[k];
+  return out;
+}
+
 async function handle(req, res, url) {
   const p = url.pathname;
   try {
@@ -378,19 +394,21 @@ async function handle(req, res, url) {
       return;
     }
 
-    /* ---------- (4.5) Project LIFE: Félix's life, for the LIFE app (the PatOS system account only, checked here) ---------- */
+    /* ---------- (4.5) Project LIFE: Félix's life, for the LIFE app (5.0.3: anyone signed in; only the PatOS system account
+       sees what is private: what people told Félix in their chats, and the intentions record. See forGuests) ---------- */
     if (p === '/api/pat/life' && req.method === 'GET') {
       if (over('ip:' + ipOf(req), 30, 60000)) return send(res, 429, { error: 'busy' });
       const token = bearer(req); let claims; try { claims = await admin.verifyIdToken(token); } catch (e) { return send(res, 401, { error: 'signin' }); }
       let sys = ''; try { sys = await (module.exports._sysUid || admin.systemUid)(token); } catch (e) {}
-      if (!sys || sys !== claims.sub) return send(res, 403, { error: 'system' });
+      const guest = !sys || sys !== claims.sub;
+      if (guest && over('life:' + claims.sub, 40, 60000)) return send(res, 429, { error: 'busy' });
       if (!online()) return send(res, 503, { error: 'offline' });
       const view = ['summary', 'timeline', 'memories', 'research', 'map', 'world', 'people', 'timelines', 'mind', 'health', 'computer', 'creator', 'adult', 'others', 'plans', 'cognition'].includes(url.searchParams.get('view')) ? url.searchParams.get('view') : 'summary'; const lang = url.searchParams.get('lang') === 'fr' ? 'fr' : 'en'; // (Félix plan 7: the LIFE app's views, read-only) // (research: the Félix Research app, read-only)
       const day = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('day') || '') ? url.searchParams.get('day') : undefined;
       let data = null;
       const job = { id: crypto.randomBytes(12).toString('hex'), res: null, life: { view, day, lang }, ctx: { persona: 'human' }, done: false, taken: false,
         collect: (ev) => { if (ev.type === 'life') data = ev.data; },
-        finish: (ev) => { if (res.writableEnded) return; if (data) send(res, 200, data); else send(res, 502, { error: (ev && ev.error) || (job.taken ? 'failed' : 'offline') }); } };
+        finish: (ev) => { if (res.writableEnded) return; if (data) send(res, 200, guest ? forGuests(data) : data); else send(res, 502, { error: (ev && ev.error) || (job.taken ? 'failed' : 'offline') }); } };
       job.timer = setTimeout(() => end(job, { type: 'error', error: job.taken ? 'timeout' : 'offline' }), 20000); job.timer.unref?.();
       jobs.set(job.id, job); queue.push(job); give();
       return;
@@ -415,13 +433,12 @@ async function handle(req, res, url) {
       return;
     }
 
-    /* ---------- (E2) LIFE live: the changes of his life as they happen (the PatOS system account only) ---------- */
+    /* ---------- (E2) LIFE live: the changes of his life as they happen (5.0.3: anyone signed in; what it says is only
+       where he is and what he's doing) ---------- */
     if (p === '/api/pat/life/stream' && req.method === 'GET') {
       if (over('ip:' + ipOf(req), 30, 60000)) return send(res, 429, { error: 'busy' });
-      const token = bearer(req); let claims; try { claims = await admin.verifyIdToken(token); } catch (e) { return send(res, 401, { error: 'signin' }); }
-      let sys = ''; try { sys = await (module.exports._sysUid || admin.systemUid)(token); } catch (e) {}
-      if (!sys || sys !== claims.sub) return send(res, 403, { error: 'system' });
-      if (lifeListeners.size >= 4) return send(res, 429, { error: 'busy' });
+      const token = bearer(req); try { await admin.verifyIdToken(token); } catch (e) { return send(res, 401, { error: 'signin' }); }
+      if (lifeListeners.size >= 40) return send(res, 429, { error: 'busy' });
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', Connection: 'keep-alive' });
       res.write(': life\n\n'); if (lifeLast) lifeSend(res, lifeLast);
       lifeListeners.add(res);
@@ -486,4 +503,4 @@ async function handle(req, res, url) {
   } catch (e) { if (!res.headersSent) send(res, e.status || 500, { error: 'Server error' }); }
 }
 
-module.exports = { handle, whoOf, _fx: () => fx(), _sysUid: null, _state: () => ({ queue: queue.length, waiting: waiting.length, jobs: jobs.size, online: online() }), _reset: () => { raceLast = null; for (const l of raceListeners) { try { l.end(); } catch (e) {} } raceListeners.clear(); lifeLast = null; for (const l of lifeListeners) { try { l.end(); } catch (e) {} } lifeListeners.clear(); felix = { who: {}, unread: {}, pushed: [] }; agentSeen = 0; queue.length = 0; waiting.length = 0; jobs.clear(); kept.clear(); hits.clear(); conts.clear(); } };
+module.exports = { handle, whoOf, forGuests, _fx: () => fx(), _sysUid: null, _state: () => ({ queue: queue.length, waiting: waiting.length, jobs: jobs.size, online: online() }), _reset: () => { raceLast = null; for (const l of raceListeners) { try { l.end(); } catch (e) {} } raceListeners.clear(); lifeLast = null; for (const l of lifeListeners) { try { l.end(); } catch (e) {} } lifeListeners.clear(); felix = { who: {}, unread: {}, pushed: [] }; agentSeen = 0; queue.length = 0; waiting.length = 0; jobs.clear(); kept.clear(); hits.clear(); conts.clear(); } };

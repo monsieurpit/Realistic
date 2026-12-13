@@ -209,13 +209,30 @@ test('(4.5) clearing a chat: the Mac is asked to forget that conversation (signe
   relay._reset();
 });
 
-test('(4.5) Project LIFE: only the PatOS system account can see Félix\'s life; the Mac answers with his state', async () => {
+test('(4.5) Project LIFE (5.0.3: anyone signed in can watch; what people told Félix in their chats is the PatOS account\'s only); the Mac answers with his state', async () => {
   relay._sysUid = async () => 'patos-system';
   try {
     const life = (tok, q) => fetch(base + '/api/pat/life' + (q || ''), { headers: { Authorization: 'Bearer ' + tok } });
     assert.equal((await life('forged')).status, 401);
-    assert.equal((await life(token('mallory'))).status, 403, 'another account: refused before anything reaches the Mac');
+    assert.equal((await life(token('mallory'))).status, 503, 'another account: let through (no Mac: offline)');
     assert.equal((await life(token('patos-system'))).status, 503, 'no Mac: offline');
+    // another account gets his life without what came from people's chats with him, or the intentions record
+    const full = { events: [{ kind: 'talk', text: 'From a conversation: sam said his parents are splitting up' }, { kind: 'talk', text: 'Texted sam first: "you good?"' }, { kind: 'activity', text: 'Went for a run' }],
+      memories: [{ id: 'm1', summary: 'Sam told me about his parents', chat: true }, { id: 'm2', summary: 'My first day at Dawson', chat: false }, { id: 'm3', summary: 'from an older Mac' }],
+      mindView: { intends: [{ goal: 'ask Noémie out' }] }, creator: { perf: { rssMB: 1 }, intentions: [{ request: 'x' }], nudges: [1], persona: [1] },
+      fr: { 'From a conversation: sam said his parents are splitting up': 'x', 'Went for a run': 'Est allé courir' } };
+    for (const [who, isSys] of [['mallory', false], ['patos-system', true]]) {
+      const n = agentNext(); await new Promise((r) => setTimeout(r, 30));
+      const ask = life(token(who), '?view=timeline');
+      const j = await (await n).json(); await agentSend(j.id, [{ type: 'life', data: full }, { type: 'done' }]);
+      const got = await (await ask).json();
+      if (isSys) { assert.deepEqual(got, full, 'the PatOS account sees everything'); continue; }
+      assert.deepEqual(got.events.map((e) => e.text), ['Went for a run']);
+      assert.deepEqual(got.memories, [{ id: 'm2', summary: 'My first day at Dawson' }], 'only what is surely not from a chat');
+      assert.deepEqual(got.mindView.intends, []); assert.deepEqual(Object.keys(got.creator), ['perf']);
+      assert.deepEqual(got.fr, { 'Went for a run': 'Est allé courir' });
+      assert.ok(!JSON.stringify(got).includes('parents'), 'nothing of the chat anywhere');
+    }
     const next = agentNext(); await new Promise((r) => setTimeout(r, 30));
     const asking = life(token('patos-system'), '?view=timeline&day=2026-11-23');
     const job = await (await next).json();
@@ -256,7 +273,7 @@ test('(4.5) Félix as a contact: each account reaches only its own conversation;
   relay._reset();
 });
 
-test('(research) typing to Félix: signed in only; only the event reaches the Mac (never text), for the account\'s own id, at most every 15 s; the research view is the system account\'s only', async () => {
+test('(research) typing to Félix: signed in only; only the event reaches the Mac (never text), for the account\'s own id, at most every 15 s', async () => {
   const typing = (tok, body) => fetch(base + '/api/pat/felix/typing', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
   assert.equal((await typing('forged')).status, 401);
   assert.equal((await typing(token('bob'))).status, 202, 'no Mac: accepted and dropped (no one waits)');
@@ -268,15 +285,15 @@ test('(research) typing to Félix: signed in only; only the event reaches the Ma
   assert.ok(job.ctx.who && job.ctx.who !== 'carol', 'an id of the account, not its uid');
   assert.equal((await (await typing(token('carol'))).json()).skipped, true, 'again within 15 s: skipped');
   relay._sysUid = async () => 'patos-system';
-  try { assert.equal((await fetch(base + '/api/pat/life?view=research', { headers: { Authorization: 'Bearer ' + token('mallory') } })).status, 403); } finally { relay._sysUid = null; }
+  try { assert.notEqual((await fetch(base + '/api/pat/life?view=research', { headers: { Authorization: 'Bearer ' + token('mallory') } })).status, 403, '(5.0.3) anyone signed in'); } finally { relay._sysUid = null; }
 });
 
-test('(E2) LIFE live: the Mac sends each change of his life; only the PatOS system account can listen, and gets it at once', async () => {
+test('(E2) LIFE live: the Mac sends each change of his life; anyone signed in can listen (5.0.3), and gets it at once', async () => {
   relay._sysUid = async () => 'patos-system';
   try {
     const listen = (tok) => fetch(base + '/api/pat/life/stream', { headers: { Authorization: 'Bearer ' + tok } });
     assert.equal((await listen('forged')).status, 401);
-    assert.equal((await listen(token('mallory'))).status, 403, 'another account: refused');
+    const other = await listen(token('mallory')); assert.equal(other.status, 200, 'another account: let in'); await other.body.cancel();
     assert.equal((await fetch(base + '/api/pat/agent/life', { method: 'POST', headers: { Authorization: 'Bearer wrong-key-wrong-key-wrong-key', 'Content-Type': 'application/json' }, body: '{}' })).status, 401, 'only the Mac sends');
     const r = await listen(token('patos-system')); assert.equal(r.status, 200); const rd = r.body.getReader(); const dec = new TextDecoder();
     const sent = await fetch(base + '/api/pat/agent/life', { method: 'POST', headers: { Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ at: '2026-12-01T15:00:00Z', activity: 'classes', doing: 'in class at Dawson', place: 'dawson', until: '2026-12-01T15:30:00Z', next: { at: '2026-12-01T15:30:00Z', cause: 'end' }, extra: 'x'.repeat(10) }) });

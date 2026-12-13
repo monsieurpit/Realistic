@@ -2911,7 +2911,7 @@ export class Life {
       return { ...base, day: d, events: slim, actions: this.db.actions(40).filter((x) => x.scene.slice(0, 10) === d) };
     }
     if (view === 'memories') {
-      const mems = this.deps.store.view(null).filter((m) => m.scope === 'self').slice(-60).reverse().map((m) => ({ id: m.id, kind: m.kind, summary: m.summary, when: m.when.start, source: m.source, importance: m.importance }));
+      const mems = this.deps.store.view(null).filter((m) => m.scope === 'self').slice(-60).reverse().map((m) => ({ id: m.id, kind: m.kind, summary: m.summary, when: m.when.start, source: m.source, importance: m.importance, chat: !!(m as { conversation?: unknown }).conversation })); /* (5.0.3: chat = it came from someone's conversation with him; only the PatOS account sees those, pat-relay.js forGuests) */
       return { ...base, memories: mems };
     }
     if (['map', 'world', 'people', 'timelines', 'mind', 'health', 'computer', 'creator', 'adult', 'others', 'plans', 'cognition'].includes(view)) return { ...base, ...lifeView(this, view, day) }; // (Félix plan 7: read-only views of the world and of him)

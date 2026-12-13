@@ -39,7 +39,10 @@ test('Sync: only your own saved items; newest wins; reading never splits items s
   const r = call(lea, 'syncRead', A, 0, 100); assert.equal(r.records.length, 2); assert.equal(r.records[0].data, 'X'); assert.equal(r.more, false);
   // three items at the very same instant, read one at a time: all three come in the first page
   const at = new Ts(5000); s.apply(['a', 'b', 'c'].map((x) => ({ op: 'set', path: 'accounts/' + A + '/records/z' + x, data: { t: 1, del: false, iv: '', data: x, at } })));
-  const p = call(lea, 'syncRead', A, 4000, 1); assert.equal(p.records.length, 3); assert.equal(p.last, 5000);
+  const p = call(lea, 'syncRead', A, 4000, 1); assert.equal(p.records.length, 3); assert.equal(p.last, 5001); assert.equal(p.more, true);
+  // reading everything one at a time ends, and gives every item exactly once
+  const seen = []; let since = 0; for (let i = 0; i < 20; i++) { const r = call(lea, 'syncRead', A, since, 1); seen.push(...r.records.map((x) => x.rid)); since = r.last; if (!r.more) break; }
+  assert.deepEqual(seen.sort(), ['r1', 'r2', 'za', 'zb', 'zc']);
   call(lea, 'syncWrite', A, [{ rid: 'r2', t: 9, deleted: true }]); assert.equal(call(lea, 'syncRead', A, 0, 100).records.find((x) => x.rid === 'r2').deleted, true);
   assert.equal(call(lea, 'syncPrune', A, ['r1', 'nope']), 1);
   call(pat, 'ban', A, 'lea', 'spam'); denied(() => call(lea, 'syncWrite', A, [{ rid: 'r9', t: 1, iv: '', data: 'x' }]), 'banned');

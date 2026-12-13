@@ -50,9 +50,18 @@ async function verifyIdToken(token, opts) {
   return claims;
 }
 
-/* the system account's uid: PATOS_SYSTEM_UID, or config/system in the database (read with the person's own token) */
+/* the system account's uid: PATOS_SYSTEM_UID, or (5.0.3) what PatOS Data on the owner's Mac says (data-relay.js), or the
+   last answer of the old database (config/system, read with the person's own token; kept 10 minutes: its daily
+   quota running out must not lock the system account out of its own things) */
+let sysMemo = { at: 0, uid: '' };
 async function systemUid(token, fetchImpl) {
   const env = (process.env.PATOS_SYSTEM_UID || '').trim(); if (env) return env;
+  if (!fetchImpl) { let mac = ''; try { mac = require('./data-relay.js').sysUid(); } catch (e) {} if (mac) { sysMemo = { at: Date.now(), uid: mac }; return mac; } }
+  if (!fetchImpl && sysMemo.uid && Date.now() - sysMemo.at < 600000) return sysMemo.uid;
+  try { const u = await systemUidFirestore(token, fetchImpl); if (u && !fetchImpl) sysMemo = { at: Date.now(), uid: u }; return u; }
+  catch (e) { if (!fetchImpl && sysMemo.uid) return sysMemo.uid; throw e; }
+}
+async function systemUidFirestore(token, fetchImpl) {
   const url = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(PROJECT()) + '/databases/(default)/documents/config/system';
   const r = await (fetchImpl || fetch)(url, { headers: { Authorization: 'Bearer ' + token } });
   if (r.status === 404) return '';

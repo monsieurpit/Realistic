@@ -16,6 +16,7 @@ const adminServer = require('./admin-server.js');
 const pushServer = require('./push-server.js');
 const analyticsServer = require('./analytics-server.js');
 const patRelay = require('./pat-relay.js');
+const dataRelay = require('./data-relay.js');
 const backupServer = require('./backup-server.js');
 const linuxNet = require('./linux-net.js');
 const { sendFile, sendJSON, sendPyodide } = require('./http-util.js');
@@ -61,6 +62,7 @@ const server = http.createServer((req, res) => {
   if (p === '/api/proxy') return proxyServer.handle(req, res, new URL(req.url, 'http://x')).catch(() => { if (!res.headersSent) { res.writeHead(502); res.end('Proxy error'); } else res.destroy(); }); // Patoogle (proxy-server.js)
   if (p === '/api/analytics' || p.startsWith('/api/analytics/')) return analyticsServer.handle(req, res, new URL(req.url, 'http://x')); // anonymous analytics (analytics-server.js)
   if (p.startsWith('/api/push/')) return pushServer.handle(req, res, new URL(req.url, 'http://x')); // Web Push for Messages (push-server.js)
+  if (p.startsWith('/api/data/')) return dataRelay.handle(req, res, new URL(req.url, 'http://x')); // PatOS Data: the database on the owner's Mac (data-relay.js, macdb/)
   if (p.startsWith('/api/pat/')) return patRelay.handle(req, res, new URL(req.url, 'http://x')); // Pat Intelligence: to the owner's Mac and back (pat-relay.js)
   if (p.startsWith('/api/admin/')) return adminServer.handle(req, res, new URL(req.url, 'http://x')); // the PatOS account's powers (admin-server.js)
   if (p.startsWith('/api/backup/')) return backupServer.handle(req, res, new URL(req.url, 'http://x')); // backups and restores of the data folder, for moving hosts (backup-server.js, docs/RAILWAY-MIGRATION.md)

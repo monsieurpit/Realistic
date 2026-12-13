@@ -11,7 +11,7 @@
   const FR = () => PatOS.lang === 'fr';
   const L = (en, fr) => (FR() ? fr : en);
   PatOS.registerApp({
-    id: 'life', name: 'LIFE', icon: 'pat', width: 920, height: 640, category: 'Utilities', hidden: true, systemOnly: true, keywords: 'felix life simulation pat intelligence persona timeline',
+    id: 'life', name: 'LIFE', icon: 'pat', width: 920, height: 640, category: 'Utilities', hidden: true, keywords: 'felix life simulation pat intelligence persona timeline',
     launch(win) {
       // (its styles come with it, the first time it opens: nothing in PatOS's stylesheets for an app most people never open)
       if (!document.getElementById('lf-style')) document.head.appendChild(h('style', { id: 'lf-style' }, `/* LIFE 5.0: a sidebar of his life, a live portrait of him, and cards that read like a magazine */
@@ -147,7 +147,7 @@
           const c = e.code; if (!c) console.warn('LIFE view:', e); // (a bug in a view, not a network or sign-in problem: say so in the console)
           if ((c === 'timeout' || c === 'failed' || c === 'offline' || c === 'busy') && shownOnce && main.childElementCount) { lastErr = (lastErr || 0) + 1; if (lastErr < 4) return; } /* (beta 33: a moment while he's thinking: keep what's on screen and try again at the next refresh; only say so if it lasts) */
           message(c === 'system' ? L('Only the PatOS account can watch Félix’s life.', 'Seul le compte PatOS peut suivre la vie de Félix.')
-            : c === 'signin' ? L('Sign in with the PatOS account first.', 'Connecte-toi d’abord avec le compte PatOS.')
+            : c === 'signin' ? L('Sign in to your PatOS account first.', 'Connecte-toi d’abord à ton compte PatOS.')
             : c === 'offline' ? L('Pat Intelligence’s computer isn’t reachable right now. Félix’s life goes on there; try again in a bit.', 'L’ordinateur de Pat Intelligence est injoignable pour l’instant. La vie de Félix continue là-bas; réessaie tantôt.')
             : L('Couldn’t load Félix’s life.', 'Impossible de charger la vie de Félix.'));
         } finally { busy = false; }
@@ -447,6 +447,8 @@
             } catch (e) { status.textContent = e.message === 'offline' ? L('Pat Intelligence’s computer isn’t reachable.', 'L’ordinateur de Pat Intelligence est injoignable.') : L('Couldn’t send it.', 'Impossible de l’envoyer.'); } };
           input.addEventListener('keydown', (e) => { if (e.key === 'Enter') give(); });
           const ST = { pending: L('on his mind', 'dans sa tête'), executing: L('doing it', 'en train'), awaiting: L('waiting for an answer', 'attend une réponse'), done: L('done', 'fait'), impossible: L('can’t happen as asked', 'impossible comme demandé') };
+          // (5.0.3: everyone signed in can watch LIFE; intentions stay the PatOS account's, a private research record)
+          if (!(PatOS.account && PatOS.account.isSystem && PatOS.account.isSystem())) return;
           main.appendChild(card(L('Intentions (what he’ll do; how is his)', 'Intentions (ce qu’il va faire; comment, c’est à lui)'), h('div', { style: { display: 'flex', gap: '8px', margin: '4px 0 6px' } }, input, h('button', { class: 'btn', onclick: give }, L('Give', 'Donner'))), status,
             ...((c.intentions || []).length ? c.intentions.slice(0, 12).map((x) => h('div', { class: 'lf-dec' }, h('b', {}, '“' + (x.request || x.goal) + '” · ' + (ST[x.status] || x.status)),
               x.act ? h('small', {}, t(x.act.at) + ' · ' + (x.act.channel === 'text' ? L('texted ', 'a texté ') : L('said to ', 'a dit à ')) + ({ noemie: 'Noémie', jay: 'Jay', amira: 'Amira', mom: L('his mom', 'sa mère'), dad: L('his dad', 'son père'), chloe: 'Chloé' }[x.act.with] || x.act.with) + ': “' + x.act.message + '”') : null,

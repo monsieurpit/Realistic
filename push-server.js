@@ -7,8 +7,8 @@
    - POST /api/push/message     { cid }                                with the SENDER's Firebase sign-in token, after sending
    - GET  /api/push/key         the server's public key (applicationServerKey)
 
-   The server never trusts the page about a message: it reads the conversation from Firestore with the sender's own token
-   (so the database rules decide what they may read), and only pushes when that conversation is accepted, the sender is in
+   The server never trusts the page about a message: it reads the conversation from PatOS Data (5.0.3, on the owner's Mac,
+   which checks the sender is in it; data-relay.js), and only pushes when that conversation is accepted, the sender is in
    it and wrote its last message a moment ago. The words pushed are the conversation's own last message, not anything the
    page sends. The payload is encrypted for the receiving device (RFC 8291), so the push service can't read it.
    Pushes only go to real push services (Google, Apple, Mozilla, Microsoft), never to any other address.
@@ -116,9 +116,16 @@ async function who(req) {
   }
   const c = await verifyIdToken(m[1]); return { uid: c.sub, token: m[1] };
 }
-/* a conversation, read with the asker's own token (the database rules decide) */
-async function conversation(cid, token) {
+/* a conversation, as the asker may see it: (5.0.3) from PatOS Data on the owner's Mac (data-relay.js; the Mac checks that
+   the asker is in it), or from the Firestore emulator in tests */
+async function conversation(cid, token, uid) {
   const emu = (process.env.FIRESTORE_EMULATOR_HOST || '').trim();
+  if (!emu) {
+    const r = await require('./data-relay.js').ask({ uid, username: '' }, 'pushConversation', [cid]);
+    if (r.error === 'rules' || r.error === 'invalid') throw fail(403, 'Not your conversation.');
+    if (r.error) throw fail(502, 'The database could not be read.');
+    return r.v;
+  }
   const base = emu ? 'http://' + emu : 'https://firestore.googleapis.com';
   const r = await fetch(base + '/v1/projects/' + encodeURIComponent(PROJECT()) + '/databases/(default)/documents/conversations/' + encodeURIComponent(cid), { headers: { Authorization: 'Bearer ' + token } });
   if (r.status === 403 || r.status === 404) throw fail(403, 'Not your conversation.');
@@ -164,7 +171,7 @@ async function handle(req, res, url) {
     if (p === '/api/push/unsubscribe') { if (b && typeof b.endpoint === 'string') { const l = load()[me.uid] || []; if (l.some((x) => x.endpoint === b.endpoint)) removeSub(b.endpoint); } return send(res, 200, { ok: true }); }
     if (p === '/api/push/message') {
       const cid = String((b && b.cid) || ''); if (!/^[\w-]{1,200}$/.test(cid)) return send(res, 400, { error: 'Bad request' });
-      const c = await conversation(cid, me.token);
+      const c = await conversation(cid, me.token, me.uid);
       if (!c.members.includes(me.uid) || c.status !== 'accepted' || c.lastFrom !== me.uid) return send(res, 200, { sent: 0 });
       if (!(Date.now() - c.lastAt < 120000) || recent.get(cid) === c.lastAt) return send(res, 200, { sent: 0 }); // only a message just sent, once
       recent.set(cid, c.lastAt); if (recent.size > 10000) recent.clear();
