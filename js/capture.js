@@ -87,17 +87,14 @@
     box = h('div', { id: 'quick-capture', class: 'lg-elevated', role: 'dialog', 'aria-label': T('Capture') },
       h('div', { class: 'qc-head' }, h('span', { class: 'qc-ic', html: PatOS.iconHTML('capture') }), h('b', {}, T('Capture')), h('button', { class: 'qc-open', onclick: () => { close(); PatOS.launch('capture'); } }, T('Inbox') + (capture.count() ? ' · ' + capture.count() : ''))),
       ta, chips, h('div', { class: 'qc-foot' }, note, h('button', { class: 'btn primary', onclick: commit }, T('Save'))));
-    // files dropped on it (from Piles, or from the computer)
-    box.addEventListener('dragover', (e) => { e.preventDefault(); box.classList.add('over'); });
-    box.addEventListener('dragleave', () => box.classList.remove('over'));
-    box.addEventListener('drop', async (e) => {
-      e.preventDefault(); box.classList.remove('over');
-      const p = e.dataTransfer.getData('text/patos-path') || e.dataTransfer.getData('text/plain');
-      if (p && p[0] === '/' && PatOS.fs.exists(p)) { files.push(PatOS.actions.of(p)); chips.appendChild(h('span', { class: 'qc-chip' }, PatOS.fs.basename(p))); return; }
-      const fl = [...(e.dataTransfer.files || [])].slice(0, 10);
-      if (fl.length && PatOS.importFileList) { const saved = await PatOS.importFileList('/Downloads', fl).catch(() => []); (saved || []).forEach((path) => { if (typeof path === 'string') { files.push(PatOS.actions.of(path)); chips.appendChild(h('span', { class: 'qc-chip' }, PatOS.fs.basename(path))); } }); }
-      else if (p) ta.value = (ta.value ? ta.value + '\n' : '') + p;
-    });
+    // files dropped on it (from Piles, the desktop or the computer), links and text (5.1: js/dnd.js)
+    PatOS.dnd.target(box, { accepts: ['file', 'folder', 'url', 'text'], overClass: 'over', icon: 'capture',
+      async drop(items) {
+        for (const it of await PatOS.dnd.save(items.slice(0, 10), '/Downloads')) {
+          if (it.path) { files.push(PatOS.actions.of(it.path)); chips.appendChild(h('span', { class: 'qc-chip' }, PatOS.fs.basename(it.path))); }
+          else { const t = it.url || it.text || ''; if (t) ta.value = (ta.value ? ta.value + '\n' : '') + t; }
+        }
+      } });
     box.addEventListener('pointerdown', (e) => e.stopPropagation());
     document.body.appendChild(box); requestAnimationFrame(() => box && box.classList.add('in'));
     setTimeout(() => ta.focus(), 30);

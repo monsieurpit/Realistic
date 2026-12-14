@@ -1,31 +1,29 @@
 [
   {
     "version": "5.1.0",
-    "beta": 14,
-    "date": "2026-12-11",
-    "shown": 14,
+    "date": "2026-12-14",
+    "installNow": true,
+    "stableOnly": true,
+    "installAfter": 900,
+    "shown": 1,
     "title": {
       "en": "PatOS 5.1: Unity",
       "fr": "PatOS 5.1 : Unity"
     },
     "notes": {
       "en": [
-        "Reverted the recent app icon redesign. The previous PatOS app icons are restored across the system.",
-        "The welcome tour now appears reliably after sign-up and remembers completion separately for each account.",
-        "Messages groups can grow to 1,000 people, with membership additions written in safe batches.",
-        "The stable 5.0.1 rollout is limited to devices on 5.0.0; beta 11 opt-ins stay on the beta channel.",
-        "Official system announcements now appear in a larger, more polished system notification. The announcement content stays in the existing message field, and the system account can create or clear it in Messages.",
-        "Added a frozen PatOS 1.0.0 historical release and a rollback path that preserves Firebase accounts and existing data.",
-        "PatOS Data: your data is kept in the PatOS database instead of Google Firestore (sign-in stays with Firebase); while it can’t be reached, messages go through Firebase and move over when it’s back. Legal pages updated to match."
+        "Universal drag and drop: drag files, pictures, text and links between apps, the desktop, Finder and the Dock. Drop a file on an app in the Dock to open it there; apps that can’t take it dim while you drag. On touch screens, press and hold, then drag.",
+        "Paste screenshots anywhere: paste an image into Finder, Photos, Messages, Notes, Docs, Slides and more, or onto the desktop, where it is saved as a screenshot file.",
+        "App Exposé: see every window of one app at once, including minimized ones, with “Show All Windows” in the Dock menu or Option-Down Arrow. Close windows right from there.",
+        "Text dropped on the desktop or in Finder becomes a text clipping, and a dropped link becomes a link file you can open later.",
+        "PatOS 1.0.0 is kept as a historical version you can go back to, with your accounts and data kept."
       ],
       "fr": [
-        "La récente refonte des icônes d’apps est annulée. Les anciennes icônes de PatOS sont rétablies dans tout le système.",
-        "Le tour de bienvenue apparaît maintenant de façon fiable après l’inscription et mémorise sa fermeture séparément pour chaque compte.",
-        "Les groupes Messages peuvent compter jusqu’à 1 000 personnes, avec des ajouts de membres effectués par lots sûrs.",
-        "Le déploiement stable 5.0.1 est limité aux appareils sur 5.0.0 ; les utilisateurs optés pour la bêta 11 restent sur le canal bêta.",
-        "Les annonces officielles du système apparaissent maintenant dans une notification système plus grande et soignée. Le contenu reste dans le champ de message existant, et le compte système peut créer ou retirer l’annonce dans Messages.",
-        "Ajout d’une version historique figée de PatOS 1.0.0 et d’un retour qui préserve les comptes Firebase et les données existantes.",
-        "PatOS Data : vos données sont conservées dans la base de données de PatOS au lieu de Google Firestore (la connexion reste chez Firebase); quand elle est injoignable, les messages passent par Firebase et sont déplacés à son retour. Les pages légales sont mises à jour en conséquence."
+        "Glisser-déposer universel : glissez des fichiers, des images, du texte et des liens entre les apps, le bureau, le Finder et le Dock. Déposez un fichier sur une app du Dock pour l’y ouvrir; les apps qui ne peuvent pas le recevoir s’estompent pendant le glissement. Sur les écrans tactiles, maintenez le doigt, puis glissez.",
+        "Collez des captures d’écran partout : collez une image dans le Finder, Photos, Messages, Notes, Docs, Slides et plus, ou sur le bureau, où elle est enregistrée comme fichier de capture d’écran.",
+        "App Exposé : voyez toutes les fenêtres d’une app d’un coup, y compris celles qui sont réduites, avec « Afficher toutes les fenêtres » dans le menu du Dock ou Option-Flèche bas. Fermez des fenêtres directement de là.",
+        "Du texte déposé sur le bureau ou dans le Finder devient une coupure de texte, et un lien déposé devient un fichier de lien à ouvrir plus tard.",
+        "PatOS 1.0.0 est conservé comme version historique où revenir, avec vos comptes et vos données."
       ]
     }
   },

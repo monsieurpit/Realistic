@@ -392,6 +392,12 @@
       const it = [...((e.clipboardData || {}).items || [])].find((x) => x.type.startsWith('image/'));
       if (it) { e.preventDefault(); keepSel(); const r = new FileReader(); r.onload = () => shrink(r.result, (src) => insertHTML(`<img src="${src}" style="width:60%">`)); r.readAsDataURL(it.getAsFile()); }
     });
+    // (5.1) pictures dropped on the page, from the computer or from PatOS, go where they are let go (js/dnd.js); text as always
+    PatOS.dnd.target(page, { accepts: ['image'], icon: 'docs', async drop(items, info) {
+      if (info.x != null && document.caretRangeFromPoint) { const r = document.caretRangeFromPoint(info.x, info.y); if (r && page.contains(r.startContainer)) { const s = getSelection(); s.removeAllRanges(); s.addRange(r); } }
+      keepSel();
+      for (const it of items.slice(0, 10)) { const f = await PatOS.dnd.fileOf(it); if (!f) continue; const src = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ok(''); r.readAsDataURL(f); }); if (src) await Promise.race([new Promise((ok) => shrink(src, (x) => { insertHTML(`<img src="${x}" style="width:60%">`); ok(); })), new Promise((ok) => setTimeout(ok, 8000))]); } // (a picture that can't be read is skipped)
+    } });
     win.on('closed', () => { if (rec) rec.stop(); if (window.speechSynthesis && speechSynthesis.speaking) speechSynthesis.cancel(); if (!trashed) try { clearMarks(); PatOS.fs.write(path, page.innerHTML); addVersion(); } catch (e) {} });
     stats(); renderOutline();
     setTimeout(() => { page.focus(); const r = document.createRange(); r.selectNodeContents(page); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }, 80);

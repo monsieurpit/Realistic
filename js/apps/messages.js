@@ -55,6 +55,18 @@
       const who = h('span', { class: 'm2-who' });
       win.toolbar.append(h('div', { style: { flex: 1 } }), who); win.toolbar.style.justifyContent = 'flex-start'; win.toolbar.style.paddingLeft = '76px'; win.toolbar.style.gap = '8px';
       const side = h('div', { class: 'm2-side' }), main = h('div', { class: 'm2-main' });
+      /* (5.1) a picture dropped on the open chat, or pasted (a screenshot): shown first, then sent with Send (js/dnd.js) */
+      let sendDropped = null;
+      PatOS.dnd.target(main, { accepts: ['image'], paste: true, icon: 'messages', when: () => !!(sendDropped && sendDropped.input.isConnected), // (only while a chat that can be written to is open)
+        async drop(items) {
+          const f = await PatOS.dnd.fileOf(items[0]); if (!f || !sendDropped) return; const send = sendDropped.send;
+          const url = URL.createObjectURL(f);
+          const closeIt = sheet(T('Send this picture?'), h('div', { class: 'm2-sh-body m2-drop-prev' }, h('img', { src: url, alt: '' })),
+            (close) => h('div', { class: 'm2-sh-foot' }, h('button', { class: 'btn', onclick: close }, T('Cancel')), h('button', { class: 'btn primary', onclick: () => { close(); send(f); } }, T('Send'))));
+          const layer = root.querySelector('.m2-sheet'); if (layer) new MutationObserver((_, o) => { if (!layer.isConnected) { URL.revokeObjectURL(url); o.disconnect(); } }).observe(root, { childList: true });
+          setTimeout(() => { const b = root.querySelector('.m2-drop-prev') && root.querySelector('.m2-sheet .btn.primary'); if (b) b.focus(); }, 30);
+          return closeIt;
+        } });
       const root = h('div', { class: 'm2' }, side, main); win.body.appendChild(root);
       let query = '', results = null, cur = null /* a conversation id */, target = null /* someone new */, searchTimer = null, listEl = null;
       let replyTo = null, editing = null, find = null; // (the composer: answering a message, fixing one; searching this chat)
@@ -722,6 +734,7 @@
         const pick = h('input', { type: 'file', accept: 'image/*', style: { display: 'none' } });
         const sendPic = async (f) => { try { const d = await shrink(f); C.send(c.id, input.value.trim(), d, replyTo ? { reply: replyTo } : undefined); input.value = ''; dropDraft(c.id); replyTo = null; stick = true; redraw(); } catch (e) { fail(e); } };
         pick.onchange = () => { const f = pick.files && pick.files[0]; pick.value = ''; if (f) sendPic(f); };
+        sendDropped = open ? { send: sendPic, input } : null; // (5.1: a picture dropped or pasted on this chat, below)
         // (5.0) Photo: a selfie, a picture from the Photos app, or one from this device
         const photoMenu = (menu) => { menu.replaceChildren(
           h('button', { role: 'menuitem', class: 'm2-plus-back', onclick: (e) => { e.stopPropagation(); menu.remove(); plus.click(); } }, h('span', { html: sym('chevL') }), T('Photo')),

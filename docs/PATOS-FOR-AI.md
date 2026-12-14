@@ -56,7 +56,8 @@ Pushing the working branch deploys to Railway.
   notes to it, it is never retitled.
 - **Releasing:** remove `beta`, build, `node scripts/freeze-release.js X.Y.Z`, commit `releases/X.Y.Z/`, update the README.
 - Finished versions install when the person presses Update, or by themselves two days later while PatOS is idle. A release
-  marked `"installNow": true` installs right away with a 10-second countdown (5.0.0 was).
+  marked `"installNow": true` installs right away with a 10-second countdown (5.0.0 was); with `"installAfter": <seconds>` as well, it is downloaded at once and
+  PatOS restarts on it after that wait (5.1.0: 15 minutes), unless the person chose Update Now first.
 - **A frozen version never changes.** A fix after a release is a new version (5.0.1), not an edit of `releases/5.0.0/`.
 
 ## 4. Rules every change follows

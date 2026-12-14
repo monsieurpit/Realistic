@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131b">
+  <title>PatOS Recovery</title>
+  <style>
+    :root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #11131b; color: #f5f5f7; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+    main { width: min(100%, 720px); padding: clamp(20px, 5vw, 36px); border: 1px solid #343743; border-radius: 20px; background: #1b1d27; box-shadow: 0 18px 60px #0005; }
+    h1 { margin: 0 0 10px; font-size: clamp(23px, 5vw, 30px); }
+    h2 { margin: 0 0 8px; font-size: 19px; }
+    p { line-height: 1.5; color: #c6c7d0; }
+    .card { margin-top: 18px; padding: 18px; border: 1px solid #343743; border-radius: 14px; }
+    .state, .release { display: grid; gap: 8px; }
+    .state p, .release p { margin: 0; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #3982f6; color: white; font: inherit; font-weight: 650; cursor: pointer; }
+    button.secondary { border: 1px solid #4a4e5e; background: #292c38; }
+    button:disabled { opacity: .55; cursor: wait; }
+    #status { min-height: 24px; margin-top: 18px; color: #e4e6ed; overflow-wrap: anywhere; }
+    #status[data-kind="error"] { color: #ff9a9a; }
+    #history { display: grid; gap: 12px; }
+    .muted, .small { font-size: 13px; }
+    @media (max-width: 520px) {
+      body { display: block; padding: 12px; }
+      main { margin: 12px auto; border-radius: 16px; }
+      .actions button { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>PatOS Recovery</h1>
+    <p>Use this page to switch PatOS versions if the desktop or its Software Update screen is unavailable. Installs use PatOS’s verified updater. Your Firebase account, Firestore data, IndexedDB, and local files are preserved.</p>
+    <section class="card state" aria-labelledby="state-title">
+      <h2 id="state-title">Current device</h2>
+      <p id="installed">Checking installed version…</p>
+      <p id="selection" class="small"></p>
+    </section>
+    <section class="card release" aria-labelledby="stable-title">
+      <h2 id="stable-title">Latest stable release</h2>
+      <p id="stable-notes"></p>
+      <div class="actions"><button id="install-stable" type="button" disabled>Loading…</button></div>
+    </section>
+    <section class="card" aria-labelledby="history-title">
+      <h2 id="history-title">Available earlier releases</h2>
+      <p class="muted">Choosing an earlier version pins PatOS there. Automatic updates stay paused until you choose another version here or in Software Update.</p>
+      <div id="history"><p class="muted">Loading releases…</p></div>
+    </section>
+    <p id="status" role="status" aria-live="polite"></p>
+  </main>
+  <script>
+    'use strict';
+    const installedText = document.getElementById('installed');
+    const selectionText = document.getElementById('selection');
+    const stableNotes = document.getElementById('stable-notes');
+    const stableButton = document.getElementById('install-stable');
+    const historyList = document.getElementById('history');
+    const statusText = document.getElementById('status');
+    const HISTORICAL = 'patos-historical-release';
+    let worker = null;
+    let state = null;
+    let busy = false;
+
+    function setStatus(message, kind) {
+      statusText.textContent = message;
+      statusText.dataset.kind = kind || '';
+    }
+
+    function rank(release) {
+      const parts = String(release.version || '').split('.').map(Number);
+      return [parts[0] || 0, parts[1] || 0, parts[2] || 0, release.beta ? 0 : 1, release.beta || 0];
+    }
+
+    function compare(a, b) {
+      const x = rank(a), y = rank(b);
+      for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] > y[i] ? 1 : -1;
+      return 0;
+    }
+
+    function versionLabel(release) {
+      return 'PatOS ' + release.version + (release.beta ? ' beta ' + (release.shown || release.beta) : '');
+    }
+
+    function ask(message, timeout) {
+      return new Promise((resolve, reject) => {
+        const channel = new MessageChannel();
+        const timer = setTimeout(() => reject(new Error('PatOS’s update service did not answer. Reload this page and try again.')), timeout || 15000);
+        channel.port1.onmessage = (event) => { clearTimeout(timer); resolve(event.data); };
+        try { worker.postMessage(message, [channel.port2]); }
+        catch (error) { clearTimeout(timer); reject(error); }
+      });
+    }
+
+    async function activeWorker() {
+      if (!('serviceWorker' in navigator)) throw new Error('This browser cannot run PatOS updates.');
+      const registration = await navigator.serviceWorker.ready;
+      worker = navigator.serviceWorker.controller || registration.active;
+      if (!worker) throw new Error('PatOS’s update service is unavailable. Reopen PatOS and try again.');
+      return worker;
+    }
+
+    async function saveBetaPreference(enabled) {
+      const key = 'patos:settings';
+      let legacySettings = {};
+      try {
+        const stored = localStorage.getItem(key);
+        if (stored) legacySettings = JSON.parse(stored);
+        if (!legacySettings || typeof legacySettings !== 'object' || Array.isArray(legacySettings)) legacySettings = {};
+        localStorage.setItem(key, JSON.stringify(Object.assign({}, legacySettings, { betaUpdates: enabled })));
+      } catch (error) {
+        throw new Error('Could not save the update-channel choice: ' + String(error.message || error));
+      }
+
+      if (!indexedDB.databases) return;
+      const databases = await indexedDB.databases();
+      if (!databases.some((database) => database.name === 'patos')) return;
+      await new Promise((resolve, reject) => {
+        const request = indexedDB.open('patos');
+        let blocked = false;
+        request.onerror = () => reject(new Error('Could not open PatOS settings: ' + String(request.error && request.error.message || 'unknown error')));
+        request.onblocked = () => { blocked = true; reject(new Error('PatOS settings are busy. Close other PatOS tabs and try again.')); };
+        request.onsuccess = () => {
+          const db = request.result;
+          if (blocked) { db.close(); return; }
+          if (!db.objectStoreNames.contains('kv')) { db.close(); resolve(); return; }
+          let transaction;
+          try { transaction = db.transaction('kv', 'readwrite'); }
+          catch (error) { db.close(); reject(error); return; }
+          const store = transaction.objectStore('kv');
+          const get = store.get('settings');
+          get.onsuccess = () => {
+            const settings = get.result && typeof get.result === 'object' ? get.result : {};
+            store.put(Object.assign({}, settings, { betaUpdates: enabled }), 'settings');
+          };
+          get.onerror = () => reject(new Error('Could not read PatOS update settings.'));
+          transaction.oncomplete = () => { db.close(); resolve(); };
+          transaction.onerror = () => { db.close(); reject(new Error('Could not save PatOS update settings.')); };
+          transaction.onabort = () => { db.close(); reject(new Error('Saving PatOS update settings was cancelled.')); };
+        };
+      });
+    }
+
+    function releaseTitle(release) {
+      const title = release && release.title;
+      return typeof title === 'string' ? title : title && (title.en || title.fr) || '';
+    }
+
+    function addInstallButton(container, release, older) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = older ? 'secondary' : '';
+      button.textContent = older ? 'Restore ' + versionLabel(release) : 'Install ' + versionLabel(release);
+      button.dataset.releaseVersion = release.version;
+      button.addEventListener('click', () => install(release, older));
+      container.appendChild(button);
+    }
+
+    async function install(release, older) {
+      if (busy) return;
+      const description = older
+        ? 'Restore ' + versionLabel(release) + '? PatOS will remain on that historical version until you manually choose another update. Existing accounts and data will not be erased.'
+        : 'Install ' + versionLabel(release) + '? PatOS will restart. Existing accounts and data will not be erased.';
+      if (!window.confirm(description)) return;
+      busy = true;
+      document.querySelectorAll('button').forEach((button) => { button.disabled = true; });
+      setStatus('Verifying and installing ' + versionLabel(release) + '…');
+      try {
+        await saveBetaPreference(false);
+        const greeting = await ask({ patosHello: { betaOn: false, chosen: true } });
+        if (!greeting || !greeting.ok) throw new Error('Could not select the stable update channel.');
+        const result = await ask({ patosInstall: { id: release.version } }, 180000);
+        if (!result || !result.ok) throw new Error(result && result.error || 'PatOS could not verify and install this release.');
+        if (result.pinned) localStorage.setItem(HISTORICAL, release.version);
+        else localStorage.removeItem(HISTORICAL);
+        setStatus(versionLabel(release) + ' is installed. Restarting PatOS…');
+        setTimeout(() => location.replace('/'), 500);
+      } catch (error) {
+        busy = false;
+        document.querySelectorAll('button').forEach((button) => { button.disabled = false; });
+        setStatus('Recovery failed: ' + String(error.message || error), 'error');
+      }
+    }
+
+    async function load() {
+      const response = await fetch('/api/updates', { cache: 'no-store' });
+      if (!response.ok) throw new Error('Could not load available releases (' + response.status + ').');
+      const releases = await response.json();
+      if (!Array.isArray(releases)) throw new Error('The server returned an invalid release list.');
+      const available = releases.filter((release) => release && !release.beta && release.available);
+      if (!available.length) throw new Error('No stable releases are available right now.');
+      state = await ask({ patosVersion: true });
+      if (!state || !state.ok || !state.installed) throw new Error('Could not read the installed PatOS version.');
+
+      const current = state.ver || { version: state.installed, beta: 0 };
+      installedText.textContent = 'Installed: ' + versionLabel(current) + (state.channel === 'beta' ? ' · Beta channel' : ' · Stable channel');
+      selectionText.textContent = (state.pending ? 'Selected for next start: ' + state.pending + '. ' : '') +
+        (state.pinned ? 'Historical version is pinned; automatic upgrades are paused.' : 'Automatic updates follow your selected channel.');
+
+      const latest = available[0];
+      stableNotes.textContent = releaseTitle(latest);
+      stableButton.textContent = compare(latest, current) < 0 ? 'Switch to ' + versionLabel(latest) : compare(latest, current) === 0 ? 'Already on ' + versionLabel(latest) : 'Update to ' + versionLabel(latest);
+      stableButton.disabled = compare(latest, current) === 0;
+      stableButton.addEventListener('click', () => install(latest, compare(latest, current) < 0));
+
+      historyList.innerHTML = '';
+      const earlier = available.filter((release) => compare(current, release) > 0);
+      if (!earlier.length) {
+        const none = document.createElement('p');
+        none.className = 'muted';
+        none.textContent = 'No earlier frozen releases are currently available.';
+        historyList.appendChild(none);
+      } else {
+        earlier.forEach((release) => {
+          const card = document.createElement('article');
+          card.className = 'card release';
+          const heading = document.createElement('h2');
+          heading.textContent = versionLabel(release);
+          const detail = document.createElement('p');
+          detail.textContent = releaseTitle(release);
+          card.append(heading, detail);
+          addInstallButton(card, release, true);
+          historyList.appendChild(card);
+        });
+      }
+      if (!worker) await activeWorker();
+    }
+
+    activeWorker().then(load).catch((error) => {
+      installedText.textContent = 'Installed version could not be checked.';
+      historyList.innerHTML = '';
+      setStatus(String(error.message || error), 'error');
+      stableButton.textContent = 'Recovery unavailable';
+      stableButton.disabled = true;
+    });
+  </script>
+</body>
+</html>

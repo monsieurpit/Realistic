@@ -147,8 +147,13 @@
     }
     function addImage() {
       const i = h('input', { type: 'file', accept: 'image/*' });
-      i.onchange = () => { const f = i.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => { const s = Math.min(1, 1200 / img.width); const c = document.createElement('canvas'); c.width = img.width * s; c.height = img.height * s; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); const ratio = img.height / img.width; const w = Math.min(560, 400 / ratio); addEl({ type: 'image', src: c.toDataURL('image/jpeg', 0.85), x: (W - w) / 2, y: (H - w * ratio) / 2, w: Math.round(w), h: Math.round(w * ratio) }); }; img.src = r.result; }; r.readAsDataURL(f); };
+      i.onchange = () => { const f = i.files[0]; if (f) placeImage(f); };
       i.click();
+    }
+    // (5.1) pictures dropped on the slide (from the computer or from PatOS) or pasted (js/dnd.js)
+    PatOS.dnd.target(stage, { accepts: ['image'], paste: true, icon: 'slides', async drop(items) { for (const it of items.slice(0, 6)) { const f = await PatOS.dnd.fileOf(it); if (f) placeImage(f); } } });
+    function placeImage(f) {
+      { const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => { const s = Math.min(1, 1200 / img.width); const c = document.createElement('canvas'); c.width = img.width * s; c.height = img.height * s; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); const ratio = img.height / img.width; const w = Math.min(560, 400 / ratio); addEl({ type: 'image', src: c.toDataURL('image/jpeg', 0.85), x: (W - w) / 2, y: (H - w * ratio) / 2, w: Math.round(w), h: Math.round(w * ratio) }); }; img.src = r.result; }; r.readAsDataURL(f); }
     }
 
     /* ---------- editing on the stage ---------- */

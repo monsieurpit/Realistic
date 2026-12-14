@@ -8,6 +8,8 @@ const { execFileSync } = require('child_process');
 const path = require('path');
 const { startServer, copyProject, browser, boot, skipNoBrowser, ROOT } = require('../helpers');
 const updateManager = require('../../update-manager.js');
+const NEWEST = JSON.parse(fs.readFileSync(path.join(ROOT, 'updates.json'), 'utf8')).find((r) => !r.beta).version; // the newest finished version
+const NEXT = NEWEST.replace(/\d+$/, (n) => String(+n + 1)); // a finished version after it, made by a test
 
 let b;
 test.before(async () => { if (skipNoBrowser) return; b = await browser(); });
@@ -47,7 +49,7 @@ function addRelease(dir, v, date) { // (out today unless a date is given: two da
 function addForcedRelease(dir, v) {
   const uf = path.join(dir, 'updates.json'); const u = JSON.parse(read(uf));
   const rec = { version: v, date: new Date().toISOString().slice(0, 10), installNow: true, title: { en: 'Forced test', fr: 'Test forcé' }, notes: { en: ['A forced test release'], fr: ['Une mise à jour forcée de test'] } };
-  u.splice(1, 0, rec);
+  u.splice(u.findIndex((r) => !r.beta), 0, rec); // (ahead of every finished version: the newest one)
   fs.writeFileSync(uf, JSON.stringify(u, null, 1));
   const versionPath = path.join(dir, 'js', 'version.js');
   const notesPath = path.join(dir, 'js', 'release-notes.js');
@@ -187,10 +189,13 @@ test('a stableOnly installNow release is ignored after opting into beta', { skip
   try {
     const updatesPath = path.join(c.dir, 'updates.json');
     const updates = JSON.parse(read(updatesPath));
-    const release = updates.find((r) => r.version === '5.0.2');
-    assert.ok(release, 'the stable-only rollout exists');
+    const release = updates.find((r) => !r.beta); // (the newest finished version: the one the server and worker roll out)
+    assert.ok(release && release.stableOnly, 'the stable-only rollout exists');
     release.installNow = false;
+    // (a beta being built, newer than the release, so the device has a beta to stay on)
+    updates.unshift({ version: '9.9.0', beta: 1, date: release.date, title: { en: 'Next', fr: 'Suivante' }, notes: { en: ['Next'], fr: ['Suivante'] } });
     fs.writeFileSync(updatesPath, JSON.stringify(updates, null, 1));
+    execFileSync(process.execPath, ['build.js'], { cwd: c.dir, stdio: 'ignore' });
     srv = await startServer({ cwd: c.dir, root: 'beta' });
     const { ctx, page, errors } = await visit(srv);
     await page.evaluate(() => PatOS.update.setBeta(true, false));
@@ -198,15 +203,15 @@ test('a stableOnly installNow release is ignored after opting into beta', { skip
     release.installNow = true;
     fs.writeFileSync(updatesPath, JSON.stringify(updates, null, 1));
     await page.evaluate(() => PatOS.updateManager.ask({ patosCheck: true }, 30000));
-    const requestedStableRelease = await page.evaluate(async () => {
+    const requestedStableRelease = await page.evaluate(async (v) => {
       const end = Date.now() + 3000;
       while (Date.now() < end) {
         const events = await (await fetch('/api/updates/log', { cache: 'no-store' })).json();
-        if (events.some((event) => event.ev === 'GET /_v/5.0.2/patos-release.json')) return true;
+        if (events.some((event) => event.ev === 'GET /_v/' + v + '/patos-release.json')) return true;
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
       return false;
-    });
+    }, release.version);
     assert.equal(requestedStableRelease, false, 'a beta opt-in does not even fetch the stable-only release');
     const st = await status(page);
     assert.match(st.installed, /-beta\./, 'the beta cache stays selected');
@@ -219,9 +224,10 @@ test('a stableOnly installNow release is ignored after opting into beta', { skip
 
 test('a stableOnly installNow release moves stable 5.0.1 devices to 5.0.2', { skip: skipNoBrowser }, async () => {
   const c = copyProject(); const updatesPath = path.join(c.dir, 'updates.json');
-  const updates = JSON.parse(read(updatesPath)); const release = updates.find((r) => r.version === '5.0.2');
-  fs.writeFileSync(updatesPath, JSON.stringify(updates.filter((r) => r.version !== '5.0.2'), null, 1));
-  fs.rmSync(path.join(c.dir, 'releases', '5.0.2'), { recursive: true, force: true });
+  const updates = JSON.parse(read(updatesPath)); const release = Object.assign({}, updates.find((r) => r.version === '5.0.2')); delete release.installAfter;
+  const later = updates.filter((r) => r.beta || r.version === '5.0.2' || updateManager.newerThan({ version: r.version, beta: 0 }, { version: '5.0.2', beta: 0 })).map((r) => r.version); // (5.0.2 and anything after it: the device starts on 5.0.1)
+  fs.writeFileSync(updatesPath, JSON.stringify(updates.filter((r) => !later.includes(r.version)), null, 1));
+  for (const v of later) fs.rmSync(path.join(c.dir, 'releases', v), { recursive: true, force: true });
   const srv = await startServer({ cwd: c.dir, root: 'stable' });
   let ctx;
   try {
@@ -229,12 +235,45 @@ test('a stableOnly installNow release moves stable 5.0.1 devices to 5.0.2', { sk
     const { page, errors } = visitResult;
     assert.equal(await page.evaluate(() => PatOS.build.version), '5.0.1');
     fs.cpSync(path.join(ROOT, 'releases', '5.0.2'), path.join(c.dir, 'releases', '5.0.2'), { recursive: true });
-    const currentUpdates = JSON.parse(read(updatesPath)); currentUpdates.splice(1, 0, release);
+    const currentUpdates = JSON.parse(read(updatesPath)); currentUpdates.unshift(release);
     fs.writeFileSync(updatesPath, JSON.stringify(currentUpdates, null, 1));
     await page.evaluate(() => PatOS.updateManager.ask({ patosCheck: true }, 30000));
     await until(page, () => window.PatOS && PatOS.build && PatOS.build.version === '5.0.2', 60000);
     await ready(page); const st = await status(page);
     assert.equal(st.installed, '5.0.2'); assert.equal(st.channel, 'stable'); assert.equal(st.forced, '5.0.2');
+    assert.deepEqual(errors, []); await ctx.close(); ctx = null;
+  } finally { if (ctx) await ctx.close(); srv.stop(); c.remove(); }
+});
+
+// (5.1) "installAfter": the newest finished version is downloaded at once and PatOS restarts on it after the wait. A device that
+// never installed the version before it is offered only the newest (no notice for the older one).
+test('an installAfter release: a 5.0.3 device is told, keeps working, and restarts on 5.1.0 after the wait', { skip: skipNoBrowser }, async () => {
+  const c = copyProject(); const updatesPath = path.join(c.dir, 'updates.json');
+  const updates = JSON.parse(read(updatesPath)); const release = Object.assign({}, updates.find((r) => r.version === '5.1.0'), { installAfter: 8 });
+  assert.ok(release.installNow && release.stableOnly, '5.1.0 is a stable-only rollout');
+  const later = updates.filter((r) => r.beta || r.version === '5.1.0').map((r) => r.version);
+  fs.writeFileSync(updatesPath, JSON.stringify(updates.filter((r) => !later.includes(r.version)), null, 1));
+  for (const v of later) fs.rmSync(path.join(c.dir, 'releases', v), { recursive: true, force: true });
+  const srv = await startServer({ cwd: c.dir, root: 'stable' });
+  let ctx;
+  try {
+    const visitResult = await visit(srv); ctx = visitResult.ctx; const { page, errors } = visitResult;
+    assert.equal(await page.evaluate(() => PatOS.build.version), '5.0.3');
+    fs.cpSync(path.join(ROOT, 'releases', '5.1.0'), path.join(c.dir, 'releases', '5.1.0'), { recursive: true });
+    const now = JSON.parse(read(updatesPath)); now.unshift(release); fs.writeFileSync(updatesPath, JSON.stringify(now, null, 1));
+    const notices = await page.evaluate(async () => (await (await fetch('/api/notices', { cache: 'no-store' })).json()));
+    const n = notices.find((x) => x.id === 'install-5.1.0');
+    assert.ok(n && !n.countdown && !n.forceVersion, 'a notice without a countdown');
+    assert.deepEqual(n.buttons.map((x) => x.action), ['dismiss', 'stable:5.1.0']);
+    assert.ok(!notices.some((x) => /^install-5\.0\.3/.test(x.id)), 'nothing about 5.0.3 any more');
+    const t0 = Date.now();
+    await page.evaluate(() => PatOS.updateManager.ask({ patosCheck: true }, 30000));
+    const st = await until(page, async () => { const x = await PatOS.updateManager.ask({ patosVersion: true }, 5000); return x && x.pending === '5.1.0' && x; }, 30000); // (downloaded at once, in the background) assert.equal(st.forced, '5.1.0');
+    assert.equal(await page.evaluate(() => PatOS.build.version), '5.0.3', 'still on 5.0.3 during the wait');
+    await until(page, () => window.PatOS && PatOS.build && PatOS.build.version === '5.1.0', 60000);
+    assert.ok(Date.now() - t0 >= 7000, 'not before the wait is over');
+    await ready(page); const after = await status(page);
+    assert.equal(after.installed, '5.1.0'); assert.equal(after.channel, 'stable'); assert.equal(after.pending, null);
     assert.deepEqual(errors, []); await ctx.close(); ctx = null;
   } finally { if (ctx) await ctx.close(); srv.stop(); c.remove(); }
 });
@@ -407,7 +446,7 @@ test('restoring 1.0.0 keeps user data, exposes the account bridge, and stays pin
     assert.equal(accountResult.localStorage, JSON.stringify({ content: 'keep-this-too' }));
     assert.deepEqual(accountResult.indexedDb, { content: 'keep-this' });
 
-    addForcedRelease(c.dir, '5.0.3');
+    addForcedRelease(c.dir, NEXT);
     await page.evaluate(() => PatOS.updateManager.ask({ patosCheck: true }, 30000));
     st = await status(page);
     assert.equal(st.installed, '1.0.0', 'the service worker does not force the pinned historical device forward');
@@ -426,13 +465,13 @@ test('restoring 1.0.0 keeps user data, exposes the account bridge, and stays pin
     await page.unroute('**/api/notices');
     await page.evaluate(() => PatOS.update.check(true));
     await openSettings(page, 'update');
-    const manual = page.getByRole('button', { name: 'Update to PatOS 5.0.3' });
+    const manual = page.getByRole('button', { name: 'Update to PatOS ' + NEXT });
     await manual.waitFor({ timeout: 10000 });
     await manual.click();
-    await until(page, () => window.PatOS && PatOS.build && PatOS.build.version === '5.0.3', 60000);
+    await until(page, (v) => window.PatOS && PatOS.build && PatOS.build.version === v, 60000, NEXT);
     await ready(page);
     st = await status(page);
-    assert.equal(st.installed, '5.0.3', 'the person can manually leave the historical release');
+    assert.equal(st.installed, NEXT, 'the person can manually leave the historical release');
     assert.equal(st.pinned, false);
     assert.equal(await page.evaluate(() => localStorage.getItem('patos-historical-release')), null);
     assert.deepEqual(errors, []);
@@ -455,15 +494,15 @@ test('the browser-address recovery page lets a pinned 1.0.0 release install the 
     await page.waitForFunction(() => /Installed: PatOS 1\.0\.0/.test(document.querySelector('#installed').textContent), null, { timeout: 10000 });
     assert.match(await page.locator('#installed').innerText(), /Installed: PatOS 1\.0\.0/);
     const install = page.locator('#install-stable');
-    await page.waitForFunction(() => /PatOS 5\.0\.2/.test(document.querySelector('#install-stable').textContent) && !document.querySelector('#install-stable').disabled, null, { timeout: 10000 });
+    await page.waitForFunction((v) => document.querySelector('#install-stable').textContent.includes('PatOS ' + v) && !document.querySelector('#install-stable').disabled, NEWEST, { timeout: 10000 });
     await install.waitFor({ timeout: 10000 });
     page.once('dialog', (dialog) => dialog.accept());
     await install.click();
-    await until(page, () => window.PatOS && PatOS.build && PatOS.build.version === '5.0.2', 60000);
+    await until(page, (v) => window.PatOS && PatOS.build && PatOS.build.version === v, 60000, NEWEST);
     await ready(page);
 
     const st = await status(page);
-    assert.equal(st.installed, '5.0.2');
+    assert.equal(st.installed, NEWEST);
     assert.equal(st.pinned, false);
     assert.equal(await page.evaluate(() => localStorage.getItem('patos-historical-release')), null);
     assert.deepEqual(errors, []);
@@ -476,7 +515,7 @@ test('the browser-address recovery page can restore the supported 1.0.0 release 
   try {
     const { ctx, page, errors } = await visit(srv, { viewport: { width: 390, height: 844 } });
     await page.evaluate(() => PatOS.update.check(true));
-    assert.equal((await status(page)).installed, '5.0.2');
+    assert.equal((await status(page)).installed, NEWEST);
     await page.evaluate(async () => {
       localStorage.setItem('recovery-test-user-content', 'preserve-me');
       const db = await new Promise((resolve, reject) => {
@@ -495,8 +534,8 @@ test('the browser-address recovery page can restore the supported 1.0.0 release 
 
     await page.goto(srv.base + '/recovery');
     assert.equal(await page.evaluate(() => !!window.PatOS), false, 'recovery is independent of the desktop application');
-    await page.waitForFunction(() => /Installed: PatOS 5\.0\.2/.test(document.querySelector('#installed').textContent), null, { timeout: 10000 });
-    assert.match(await page.locator('#installed').innerText(), /Installed: PatOS 5\.0\.2/);
+    await page.waitForFunction((v) => document.querySelector('#installed').textContent.includes('Installed: PatOS ' + v), NEWEST, { timeout: 10000 });
+    assert.ok((await page.locator('#installed').innerText()).includes('Installed: PatOS ' + NEWEST));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'recovery fits a phone-width viewport');
     const restore = page.locator('[data-release-version="1.0.0"]');
     await restore.waitFor({ timeout: 10000 });

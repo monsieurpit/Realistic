@@ -441,13 +441,13 @@
 
       /* ----- adding music ----- */
       bAdd.onclick = async () => { const saved = await PatOS.importFiles('/Music', 'audio/*'); if (saved && saved.length) { PatOS.notify({ title: T('Music added'), body: saved.length + ' ' + T(saved.length === 1 ? 'song' : 'songs'), icon: 'music' }); view = 'recent'; renderSide(); renderMain(); } };
-      win.body.addEventListener('dragover', (e) => { if ([...(e.dataTransfer.types || [])].includes('Files')) { e.preventDefault(); win.body.classList.add('mu-drop'); } });
-      win.body.addEventListener('dragleave', (e) => { if (e.target === win.body || !win.body.contains(e.relatedTarget)) win.body.classList.remove('mu-drop'); });
-      win.body.addEventListener('drop', async (e) => {
-        win.body.classList.remove('mu-drop'); const files = [...(e.dataTransfer.files || [])].filter((f) => /^audio\//.test(f.type) || /\.(mp3|m4a|wav|ogg|aac|flac)$/i.test(f.name)); if (!files.length) return; e.preventDefault();
+      // (5.1) songs from the computer dropped on the window (js/dnd.js)
+      const isSong = (it) => !!it.file && (/^audio\//.test(it.file.type) || /\.(mp3|m4a|wav|ogg|aac|flac)$/i.test(it.file.name)) || (it.external && /^audio\//.test(it.mime || ''));
+      PatOS.dnd.target(win.body, { accepts: (items) => items.some(isSong), overClass: 'mu-drop', icon: 'music', async drop(items) {
+        const files = items.filter(isSong).map((it) => it.file); if (!files.length) return;
         let n = 0; for (const f of files) { const name = PatOS.fs.uniqueName('/Music', f.name); try { if (f.size > 4 * 1024 * 1024) await PatOS.fs.writeBlob('/Music/' + name, f); else PatOS.fs.write('/Music/' + name, await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); })); n++; } catch (er) { PatOS.notify({ title: T('Couldn’t add'), body: f.name + ' · ' + er.message, icon: 'music' }); } }
         if (n) { PatOS.notify({ title: T('Music added'), body: n + ' ' + T(n === 1 ? 'song' : 'songs'), icon: 'music' }); view = 'recent'; renderSide(); renderMain(); }
-      });
+      } });
       search.addEventListener('input', PatOS.debounce(() => { q = search.value.trim(); if (vizOn) { vizOn = false; bViz.classList.remove('on'); } if ((view === 'originals') && q) view = 'songs'; renderSide(); renderMain(); }, 150));
 
       /* ----- Up Next ----- */

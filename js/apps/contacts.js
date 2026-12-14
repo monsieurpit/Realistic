@@ -235,9 +235,9 @@
         { label: T('Merge Duplicates'), disabled: list.length < 2, action: mergeDuplicates }
       ], r.left - 150, r.bottom + 4); };
       q.addEventListener('input', renderList);
-      // drop a .vcf file on the window
-      win.body.addEventListener('dragover', (e) => { if ([...(e.dataTransfer.types || [])].includes('Files')) e.preventDefault(); });
-      win.body.addEventListener('drop', async (e) => { const fs = [...(e.dataTransfer.files || [])].filter((f) => /\.vcf$/i.test(f.name) || /vcard/.test(f.type)); if (!fs.length) return; e.preventDefault(); for (const f of fs) importText(await f.text()); });
+      // drop a contact card (.vcf) on the window, from the computer or from PatOS (5.1: js/dnd.js)
+      const isCard = (it) => (it.file ? /\.vcf$/i.test(it.file.name) || /vcard/.test(it.file.type) : it.path ? /\.vcf$/i.test(it.path) : it.external && it.type === 'file' && (/vcard/.test(it.mime || '') || !it.mime));
+      PatOS.dnd.target(win.body, { accepts: (items) => items.some(isCard), icon: 'contacts', async drop(items) { for (const it of items.filter(isCard)) { const f = await PatOS.dnd.fileOf(it); if (f) importText(await f.text()); } } });
       win.on('closed', () => { if (editing) leaveEdit(); });
       win._show = (id) => { const c = list.find((x) => x.id === id); if (c) { cur = id; editing = false; render(); PatOS.mobile && PatOS.mobile.detail && PatOS.mobile.detail(win, true, nameOf(c)); } };
       win._ct = { importFile, mergeDuplicates, add: () => bAdd.click() };

@@ -103,10 +103,9 @@
         ], r.left, r.bottom + 4);
       }
 
-      /* dropping files anywhere in the window sends them */
-      root.addEventListener('dragover', (e) => { if (L().linked() && e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); root.classList.add('drop'); } });
-      root.addEventListener('dragleave', () => root.classList.remove('drop'));
-      root.addEventListener('drop', (e) => { root.classList.remove('drop'); if (!L().linked() || !e.dataTransfer || !e.dataTransfer.files.length) return; e.preventDefault(); sendFiles([...e.dataTransfer.files]); });
+      /* dropping files anywhere in the window sends them: from the computer, or from PatOS (5.1: js/dnd.js); a pasted picture too */
+      PatOS.dnd.target(root, { accepts: ['file'], overClass: 'drop', paste: true, icon: 'patdrop', when: () => L().linked(),
+        async drop(items) { const fl = []; for (const it of items.slice(0, 20)) { const f = await PatOS.dnd.fileOf(it); if (f) fl.push(f); } if (fl.length) sendFiles(fl); } });
 
       paint(); L().now().catch(() => {});
     },

@@ -289,7 +289,11 @@
 
       ed.addEventListener('input', onInput);
       ed.addEventListener('paste', (e) => { const it = [...((e.clipboardData || {}).items || [])].find((x) => x.type.startsWith('image/')); if (it) { e.preventDefault(); readImage(it.getAsFile()); } });
-      ed.addEventListener('drop', (e) => { const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f && f.type.startsWith('image/')) { e.preventDefault(); readImage(f); } });
+      // (5.1) pictures dropped in, from the computer or from PatOS (js/dnd.js); text drops in as always
+      PatOS.dnd.target(ed, { accepts: ['image'], icon: 'notes', async drop(items, info) {
+        if (info.x != null && document.caretRangeFromPoint) { const r = document.caretRangeFromPoint(info.x, info.y); if (r && ed.contains(r.startContainer)) { const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } }
+        for (const it of items.slice(0, 10)) { const f = await PatOS.dnd.fileOf(it); if (f) readImage(f); }
+      } });
       q.addEventListener('input', () => { renderList(); highlightSearch(); });
       q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const first = listEl.querySelector('.nt-item'); if (first) first.click(); } if (e.key === 'Escape') { q.value = ''; renderList(); highlightSearch(); } });
       win.el.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'f' && document.activeElement !== q) { e.preventDefault(); q.focus(); q.select(); } });

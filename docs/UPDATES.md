@@ -27,7 +27,7 @@ beta being built reached everyone. Now **each version has its own files, and eac
 | `sw.js` | device (service worker) | saves each version in its own cache (`patos-<version>`), switches only when told, serves every file from the version the device runs. **The same file for every version** (it is not generated), so the browser never swaps versions by itself |
 | `js/updatemanager.js` | device (page) | asks the server what exists, compares with what this copy is (`PatOS.build`), asks the service worker to download and switch, tells the person. This is `PatOS.update`, which Settings › Software Update shows |
 | `releases/<version>/` | repository | the frozen files of a finished version. Never changes after it is made |
-| `updates.json` | repository | release metadata; `installNow` triggers a countdown rollout, and `stableOnly` leaves beta devices on their chosen channel, including when they opt in while a download is underway |
+| `updates.json` | repository | release metadata; `installNow` triggers a countdown rollout (`installAfter`, in seconds, replaces the 10-second countdown with a longer wait kept by the service worker), and `stableOnly` leaves beta devices on their chosen channel, including when they opt in while a download is underway |
 | the main folder | repository | the files of the beta being built (the live files) |
 
 `/recovery` is a standalone browser-address route for checking the installed release and switching between available versions when PatOS's desktop is unavailable. It uses the same service-worker verification and does not change frozen release files.

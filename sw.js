@@ -199,6 +199,7 @@ async function forceNow() {
   if (r.forceFrom) {
     if (!cur || cur.beta || String(cur.version) !== String(r.forceFrom)) return;
   } else if (state.channel !== 'beta' && (!cur || !newerVer({ version: r.version, beta: 0 }, cur))) return;
+  const after = Math.min(3600, Math.max(0, +r.installAfter || 0)) * 1000; // (5.1) "installAfter": seconds before the restart
   forcing = true;
   try {
     let m; try {
@@ -209,9 +210,10 @@ async function forceNow() {
     let skipped = false;
     await update((s) => {
       if (r.stableOnly && s.channel === 'beta') { skipped = true; return null; }
-      return Object.assign({}, s, { channel: 'stable', pending: m.id === s.installed ? null : m.id, pendingVer: m.id === s.installed ? null : verOf(m), pendingMigrate: false, pendingAuto: m.id !== s.installed, forced: r.version, pinned: false });
+      return Object.assign({}, s, { channel: 'stable', pending: m.id === s.installed ? null : m.id, pendingVer: m.id === s.installed ? null : verOf(m), pendingMigrate: false, pendingAuto: m.id !== s.installed, forced: r.version, pinned: false, forceAt: after && m.id !== s.installed ? Date.now() + after : null });
     });
     if (skipped) return;
+    if (after) { log('install later', { id: m.id, in: after }); scheduleDue(); return; } // (the notice from /api/notices says when; dueForce restarts)
     log('install now', { id: m.id });
     const cs = await self.clients.matchAll({ type: 'window' });
     // a page that can install this stable version manages its own countdown; older pages are restarted by the worker.
@@ -223,6 +225,24 @@ async function forceNow() {
     await Promise.all(old.map((c) => c.navigate(c.url).catch(() => {})));
   } finally { forcing = false; }
 }
+/* (5.1) the wait of an "installAfter" release is over: windows still on the old version restart on the new one (it was
+   downloaded when the wait began). Nothing happens if PatOS already started on it meanwhile (Update Now, or a reload), or if
+   the device went back on purpose. Checked by a timer and, since a worker can be stopped while it waits, on later requests too. */
+let dueTimer = 0, dueRunning = false;
+function scheduleDue() { clearTimeout(dueTimer); if (state && state.forceAt) dueTimer = setTimeout(() => { dueForce().catch(() => {}); }, Math.max(0, state.forceAt - Date.now()) + 500); }
+async function dueForce() {
+  await stateReady; if (dueRunning || !state || !state.forceAt || Date.now() < state.forceAt) return;
+  dueRunning = true;
+  try {
+    const go = !!state.pending && state.pending === state.forced && !state.useOld && !state.pinned; const id = state.pending;
+    await update((s) => (s.forceAt ? Object.assign({}, s, { forceAt: null }) : null));
+    if (!go) return;
+    log('install now', { id, waited: true });
+    const cs = await self.clients.matchAll({ type: 'window' });
+    await Promise.all(cs.map((c) => c.navigate(c.url).catch(() => {})));
+  } finally { dueRunning = false; }
+}
+stateReady.then(() => scheduleDue()).catch(() => {});
 async function setChannel(ch) {
   await prepare().catch(() => {}); if (!state) return;
   await update((s) => (s.channel === ch ? null : Object.assign({}, s, { channel: ch }, ch !== 'beta' && s.pending && !s.pendingMigrate ? { pending: null, pendingVer: null } : {}))); // a beta that was waiting is no longer wanted
@@ -288,7 +308,7 @@ self.addEventListener('message', (e) => {
         await setChannel(followBeta ? 'beta' : 'stable');
         await checkBeta().catch(() => {});
       }
-      if (d.patosCheck) { await checkBeta().catch(() => {}); await checkStable(true).catch(() => {}); e.waitUntil(forceNow().catch(() => {})); if (state.legacy && !state.pending) await prepare().catch(() => {}); }
+      if (d.patosCheck) { await checkBeta().catch(() => {}); await checkStable(true).catch(() => {}); e.waitUntil(forceNow().catch(() => {})); await dueForce().catch(() => {}); if (state.legacy && !state.pending) await prepare().catch(() => {}); }
       if (d.patosInstall) {
         log('install asked', { want: d.patosInstall });
         const want = d.patosInstall.beta ? 'beta' : String(d.patosInstall.id || '');
@@ -317,6 +337,7 @@ self.addEventListener('message', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
+  if (state && state.forceAt && Date.now() >= state.forceAt && !dueRunning) e.waitUntil(dueForce().catch(() => {}));
   if (url.pathname.startsWith('/__stdin/')) {
     e.respondWith(new Promise((res) => { const id = url.pathname.split('/')[2]; const st = stdin[id] = stdin[id] || { q: [], w: [] }; const ans = (t) => res(t == null ? new Response('', { status: 204 }) : new Response(t)); if (st.q.length) ans(st.q.shift()); else st.w.push(ans); }));
     return;

@@ -666,3 +666,27 @@ html.reduce-motion .window.desk-in-r, html.reduce-motion .window.desk-in-l { ani
 :root[data-theme="light"][data-wp-tone="dark"].lg-on .toast:not(.static):not(#_):not(#_):not(#_):not(#_) { --g-t: rgba(248,246,250,.78) !important; }
 :root[data-theme="light"][data-wp-tone="dark"] .toast:not(.static) .toast-text > div:not(.toast-app) { color: #3a3a3c; }
 :root[data-theme="light"][data-wp-tone="dark"] .toast:not(.static) .toast-app { color: #48484a; }
+
+/* ---------- 5.1 universal drag and drop (js/dnd.js) ---------- */
+.dnd-chip { display: inline-flex; align-items: center; gap: var(--sp-2); max-width: 260px; height: 36px; padding: 0 var(--sp-3) 0 6px; border-radius: var(--r-md); background: var(--menu); color: var(--text); border: 1px solid var(--border); box-shadow: 0 8px 24px rgba(0,0,0,.22); font: 600 13px var(--font); pointer-events: none; z-index: var(--z-system); }
+.dnd-chip.touch { position: fixed; left: 0; top: 0; }
+.dnd-chip-ic { width: 26px; height: 26px; flex: none; display: grid; place-items: center; } .dnd-chip-ic > * { width: 26px; height: 26px; } .dnd-chip-ic .sym { width: 18px; height: 18px; color: var(--accent); }
+.dnd-chip-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dnd-chip-n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: #fff; font-size: 12px; line-height: 20px; text-align: center; }
+.dnd-over { box-shadow: inset 0 0 0 2px var(--accent); background-color: color-mix(in srgb, var(--accent) 8%, transparent); border-radius: var(--r-sm); }
+#desktop.dnd-over { box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--accent) 70%, transparent); background-color: transparent; border-radius: 0; }
+.dock-item.dnd-over .dock-icon { transform: translateY(-6px) scale(1.08); transition: transform var(--dur-fast) var(--ease-out); }
+body.dnd-active #dock .dock-item:not(.dnd-can) .dock-icon { opacity: .35; filter: saturate(.4); transition: opacity var(--dur-fast); }
+.m2-drop-prev { display: grid; place-items: center; padding: var(--sp-4); } .m2-drop-prev img { max-width: 100%; max-height: 52vh; border-radius: var(--r-md); }
+/* 5.1 App Exposé (PatOS.mission.enter({ app })) */
+#mission.app .mc-hint { display: none; }
+.mc-app-head { position: absolute; top: 36px; left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: var(--sp-3); color: #fff; }
+.mc-app-head b { font-size: var(--fs-title3); font-weight: 700; } .mc-app-head span:last-child { font-size: var(--fs-sm); color: rgba(255,255,255,.7); }
+.mc-app-ic { width: 40px; height: 40px; } .mc-app-ic > * { width: 40px; height: 40px; }
+.mc-mins { position: absolute; left: 0; right: 0; bottom: calc(var(--dock, 50px) + 36px); display: flex; justify-content: center; flex-wrap: wrap; gap: var(--sp-2); padding: 0 var(--sp-5); }
+.mc-min { display: inline-flex; align-items: center; gap: var(--sp-2); max-width: 240px; height: var(--h-control); padding: 0 var(--sp-3); border-radius: var(--r-sm); border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.12); color: #fff; font: 600 13px var(--font); cursor: pointer; }
+.mc-min:hover { background: rgba(255,255,255,.22); } .mc-min span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mc-min .sym { width: 14px; height: 14px; }
+.mc-close { position: absolute; z-index: calc(var(--z-system) - 1); width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); background: rgba(30,30,30,.82); color: #fff; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+.mc-close:hover { background: var(--bad); } .mc-close .sym { width: 12px; height: 12px; }
+.window.mc-away { opacity: 0 !important; pointer-events: none !important; transition: opacity var(--dur-med) var(--ease-out); }
+.dock-item.dnd-over { box-shadow: none; background: none; }

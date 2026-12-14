@@ -3221,4 +3221,12 @@ window.PatOS.frStrings = {
     'Playback Speed': 'Vitesse de lecture',
     'Animate Daylight': 'Animer Daylight',
     'Fog drifts, the water moves and the lamps flicker. Uses more battery.': 'La brume dérive, l’eau bouge et les lampes scintillent. Utilise plus de batterie.',
+    // 5.1 drag and drop, App Exposé
+    'Open in Music': 'Ouvrir dans Musique',
+    'Open in Videos': 'Ouvrir dans Vidéos',
+    'Open in Slides': 'Ouvrir dans Présentations',
+    'Text Clipping': 'Coupure de texte',
+    'Send this picture?': 'Envoyer cette image?',
+    'Show All Windows': 'Afficher toutes les fenêtres',
+    'Minimized': 'Réduites',
 };

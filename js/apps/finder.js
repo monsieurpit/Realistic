@@ -178,19 +178,29 @@
       function sideItem(ic, label, path) {
         const it = h('div', { class: 'fd-si' + (cwd === path ? ' on' : '') }, h('span', { class: 'symw', html: S(ic) }), label);
         it.addEventListener('click', () => go(path));
-        if (path === '/.Trash' || path.startsWith('/')) { // (folders and the Trash take drops; views don't)
-          it.addEventListener('dragover', (e) => { e.preventDefault(); it.classList.add('drop'); });
-          it.addEventListener('dragleave', () => it.classList.remove('drop'));
-          it.addEventListener('drop', (e) => { e.preventDefault(); it.classList.remove('drop'); dropTo(e, path); });
-        }
+        if (path === '/.Trash' || path.startsWith('/')) dropTarget(it, () => path, 'drop'); // (folders and the Trash take drops; views don't)
         return it;
       }
-      function dropTo(e, path) {
-        const raw = e.dataTransfer.getData('text/patos-paths') || e.dataTransfer.getData('text/patos-path'); if (!raw) return;
-        const paths = raw.startsWith('[') ? JSON.parse(raw) : [raw];
-        paths.forEach((src) => { try { if (path === '/.Trash') { PatOS.fs.remove(src); } else if (PatOS.fs.dirname(src) !== path) PatOS.fs.move(src, path); } catch (er) { PatOS.notify({ title: PatOS.t('Cannot move'), body: er.message, icon: 'finder' }); } });
-        if (path === '/.Trash') PatOS.sound.trash();
+      /* (5.1) a folder that takes drops (js/dnd.js): PatOS files are moved there (Option/Alt: copied), files from the computer
+         and pasted pictures are saved there, text becomes a text clipping and a link a .url file */
+      function dropTo(items, path, info) {
+        const out = [];
+        return (async () => {
+          for (const it of items) {
+            try {
+              if (it.file) { out.push(...(await PatOS.dnd.save([it], path)).map((x) => x.path)); continue; }
+              if (it.path) { if (path === '/.Trash') { PatOS.fs.remove(it.path); continue; } if (PatOS.fs.dirname(it.path) === path && !info.copy) continue; out.push(info.copy ? PatOS.fs.copy(it.path, path) : PatOS.fs.move(it.path, path)); continue; }
+              if (path === '/.Trash') continue;
+              let host = ''; try { host = it.type === 'url' ? new URL(it.url).hostname.replace(/^www\./, '') : ''; } catch (e) {}
+              out.push(PatOS.fs.write(path + (path === '/' ? '' : '/') + PatOS.fs.uniqueName(path, it.type === 'url' ? (host || PatOS.t('Link')) + '.url' : PatOS.t('Text Clipping') + '.txt'), it.type === 'url' ? it.url : it.text));
+            } catch (er) { PatOS.notify({ title: PatOS.t(info.copy ? 'Cannot copy' : 'Cannot move'), body: er.message, icon: 'finder' }); }
+          }
+          if (path === '/.Trash') PatOS.sound.trash();
+          else if (out.length && path === here()) { if (info.from !== 'patos') OFtoast(out.length + ' ' + PatOS.t(out.length === 1 ? 'file added' : 'files added')); setTimeout(() => select(out.filter((x) => typeof x === 'string')), 100); }
+        })();
       }
+      const dropTarget = (el, pathOf, cls, more) => PatOS.dnd.target(el, Object.assign({ accepts: (items) => { const p = pathOf(); return items.filter((it) => p === '/.Trash' ? !!it.path : true).length > 0 && !items.some((it) => it.path && (p === it.path || p.startsWith(it.path + '/'))); },
+        overClass: cls, move: true, icon: 'finder', drop: (items, info) => dropTo(items, pathOf(), info) }, more || {}));
       function go(path, noHist) {
         // PatOS's own system folder can't be opened (js/firmware.js)
         if (PatOS.fs.isSystem && PatOS.fs.isSystem(path)) { try { PatOS.fs.list(path); } catch (e) { PatOS.alertBox(PatOS.t('You don’t have permission to see “System”'), PatOS.t('This folder is PatOS itself. It is protected so PatOS keeps working.'), { icon: 'finder' }); return; } }
@@ -323,7 +333,7 @@
         pathbar.innerHTML = '';
         if (!special()) {
           const parts = cwd === '/' ? [] : cwd.slice(1).split('/');
-          const crumb = (lbl, p) => { const c = h('button', { class: 'fd-crumb' }, h('span', { class: 'symw', html: S(p === '/' ? 'home' : 'folder') }), PatOS.t(lbl)); c.onclick = () => go(p); c.addEventListener('dragover', (e) => e.preventDefault()); c.addEventListener('drop', (e) => { e.preventDefault(); dropTo(e, p); }); return c; };
+          const crumb = (lbl, p) => { const c = h('button', { class: 'fd-crumb' }, h('span', { class: 'symw', html: S(p === '/' ? 'home' : 'folder') }), PatOS.t(lbl)); c.onclick = () => go(p); dropTarget(c, () => p); return c; };
           pathbar.appendChild(crumb(PatOS.settings.userName, '/'));
           parts.forEach((pt, k) => { pathbar.appendChild(h('span', { class: 'fd-sep' }, '›')); pathbar.appendChild(crumb(pt, '/' + parts.slice(0, k + 1).join('/'))); });
         }
@@ -372,7 +382,7 @@
         main.appendChild(h('div', { class: 'fd-store' }, bar, legend, free));
         // places
         main.appendChild(head(T('Places')));
-        main.appendChild(h('div', { class: 'fd-places' }, ...PLACES.filter((p) => p.path !== '/').map((p) => { const n = PatOS.fs.exists(p.path) ? PatOS.fs.list(p.path).length : 0; const b = h('button', { class: 'fd-place' }, h('span', { class: 'fd-pli', html: S(p.ic) }), h('b', {}, T(p.label)), h('small', {}, n + ' ' + T(n === 1 ? 'item' : 'items'))); b.onclick = () => go(p.path); b.addEventListener('dragover', (e) => e.preventDefault()); b.addEventListener('drop', (e) => { e.preventDefault(); dropTo(e, p.path); }); return b; })));
+        main.appendChild(h('div', { class: 'fd-places' }, ...PLACES.filter((p) => p.path !== '/').map((p) => { const n = PatOS.fs.exists(p.path) ? PatOS.fs.list(p.path).length : 0; const b = h('button', { class: 'fd-place' }, h('span', { class: 'fd-pli', html: S(p.ic) }), h('b', {}, T(p.label)), h('small', {}, n + ' ' + T(n === 1 ? 'item' : 'items'))); b.onclick = () => go(p.path); dropTarget(b, () => p.path); return b; })));
       }
       /* ---------- the Piles view: this folder (or these results) gathered by kind or by date ---------- */
       function renderPiles() {
@@ -449,13 +459,8 @@
         });
         el.addEventListener('dblclick', () => openItem(it));
         if (!isApp) {
-          el.draggable = true;
-          el.addEventListener('dragstart', (e) => { const paths = selected.has(it.path) ? [...selected] : [it.path]; e.dataTransfer.setData('text/patos-paths', JSON.stringify(paths)); e.dataTransfer.setData('text/patos-path', it.path); });
-          if (it.type === 'dir') {
-            el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('drop'); });
-            el.addEventListener('dragleave', () => el.classList.remove('drop'));
-            el.addEventListener('drop', (e) => { e.preventDefault(); e.stopPropagation(); el.classList.remove('drop'); dropTo(e, it.path); });
-          }
+          PatOS.dnd.source(el, () => (selected.has(it.path) ? [...selected] : [it.path]).filter((p) => PatOS.fs.exists(p)).map((p) => PatOS.actions.of(p)));
+          if (it.type === 'dir') dropTarget(el, () => it.path, 'drop');
         }
         el.addEventListener('contextmenu', (e) => {
           e.preventDefault(); e.stopPropagation(); if (!selected.has(it.path)) { select([it.path]); anchor = it.path; }
@@ -579,14 +584,7 @@
         window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
       });
       // drop files from the computer, or PatOS files, onto the folder
-      main.addEventListener('dragover', (e) => { if (!canWrite()) return; e.preventDefault(); main.classList.add('drop-in'); });
-      main.addEventListener('dragleave', (e) => { if (!main.contains(e.relatedTarget)) main.classList.remove('drop-in'); });
-      main.addEventListener('drop', async (e) => {
-        main.classList.remove('drop-in'); if (!canWrite()) return; e.preventDefault();
-        const files = [...((e.dataTransfer && e.dataTransfer.files) || [])];
-        if (files.length) { const out = await PatOS.importFileList(here(), files); if (out.length) { OFtoast(out.length + ' ' + PatOS.t(out.length === 1 ? 'file added' : 'files added')); setTimeout(() => select(out.map((x) => (typeof x === 'string' ? x : x && x.path)).filter(Boolean)), 100); } return; }
-        dropTo(e, here());
-      });
+      dropTarget(main, here, 'drop-in', { when: canWrite, paste: true });
       main.addEventListener('contextmenu', (e) => {
         if (e.target.closest('.fd-item, .fd-row') || cwd === 'apps' || cwd === 'tag') return;
         e.preventDefault();
@@ -620,7 +618,7 @@
         else if (e.key === 'a' && e.ctrlKey) { e.preventDefault(); select(list.map((x) => x.path)); }
         else if ((e.key === 'c' || e.key === 'C') && (e.ctrlKey || e.metaKey) && selected.size) { e.preventDefault(); copySel(false); }
         else if ((e.key === 'x' || e.key === 'X') && (e.ctrlKey || e.metaKey) && selected.size && canWrite()) { e.preventDefault(); copySel(true); }
-        else if ((e.key === 'v' || e.key === 'V') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); pasteHere(); }
+        else if ((e.key === 'v' || e.key === 'V') && (e.ctrlKey || e.metaKey)) { if (PatOS.fileClip.has()) { e.preventDefault(); pasteHere(); } } // (nothing copied in PatOS: the browser's paste goes on, and a picture is saved here, js/dnd.js)
         else if ((e.key === 'd' || e.key === 'D') && e.ctrlKey && selected.size && canWrite()) { e.preventDefault(); const out = [...selected].map((p) => PatOS.fs.copy(p, PatOS.fs.dirname(p))); setTimeout(() => select(out), 80); }
         else if (e.key === 'Escape' && selected.size) { select([]); anchor = null; }
         else if (e.key === 'Backspace' && cwd !== '/' && canWrite()) { e.preventDefault(); go(PatOS.fs.dirname(cwd)); }

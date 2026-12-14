@@ -226,17 +226,18 @@
         else if (e.key === '0') fit();
         else if (sel.size && /^Arrow/.test(e.key)) { e.preventDefault(); const d = e.shiftKey ? 40 : 8; const dx = e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0, dy = e.key === 'ArrowUp' ? -d : e.key === 'ArrowDown' ? d : 0; world.items.concat(world.zones).forEach((o) => { if (sel.has(o.id)) { o.x += dx; o.y += dy; } }); save(); schedule(); }
       });
-      // drops: files from Piles or the desktop, files from the computer, links and text
-      vp.addEventListener('dragover', (e) => { e.preventDefault(); vp.classList.add('drop'); });
-      vp.addEventListener('dragleave', () => vp.classList.remove('drop'));
-      vp.addEventListener('drop', async (e) => {
-        e.preventDefault(); vp.classList.remove('drop'); const p = toWorld(e.clientX, e.clientY);
-        const path = e.dataTransfer.getData('text/patos-path'); const txt = e.dataTransfer.getData('text/plain'); const fl = [...(e.dataTransfer.files || [])].slice(0, 20);
-        if (path && path[0] === '/' && PatOS.fs.exists(path)) { addItem({ kind: 'file', path, x: Math.round(p.x - 110), y: Math.round(p.y - 45), w: 220, h: /\.(png|jpe?g|gif|webp)$/i.test(path) ? 180 : 90 }); return; }
-        if (fl.length && PatOS.importFileList) { const saved = await PatOS.importFileList('/Downloads', fl).catch(() => []); (saved || []).forEach((sp, i) => { if (typeof sp === 'string') addItem({ kind: 'file', path: sp, x: Math.round(p.x + i * 30), y: Math.round(p.y + i * 30), w: 220, h: /\.(png|jpe?g|gif|webp)$/i.test(sp) ? 180 : 90 }); }); return; }
-        if (/^https?:\/\/\S+$/i.test((txt || '').trim())) { addItem({ kind: 'link', url: txt.trim(), x: Math.round(p.x - 120), y: Math.round(p.y - 45), w: 240, h: 90 }); return; }
-        if (txt) addItem({ kind: 'sticky', text: txt.slice(0, 4000), x: Math.round(p.x - 100), y: Math.round(p.y - 80), w: 200, h: 160 });
-      });
+      // drops: files from Piles or the desktop, files from the computer, links and text; a pasted picture too (5.1: js/dnd.js)
+      PatOS.dnd.target(vp, { accepts: ['file', 'folder', 'url', 'text'], overClass: 'drop', paste: true, icon: 'world',
+        async drop(items, info) {
+          const p = info.x != null ? toWorld(info.x, info.y) : toWorld(vp.getBoundingClientRect().left + vp.clientWidth / 2, vp.getBoundingClientRect().top + vp.clientHeight / 2);
+          const ready = await PatOS.dnd.save(items.slice(0, 20), '/Downloads');
+          ready.forEach((it, i) => {
+            const x = Math.round(p.x + i * 30), y = Math.round(p.y + i * 30);
+            if (it.path) addItem({ kind: 'file', path: it.path, x: x - 110, y: y - 45, w: 220, h: /\.(png|jpe?g|gif|webp)$/i.test(it.path) ? 180 : 90 });
+            else if (it.type === 'url') addItem({ kind: 'link', url: it.url, x: x - 120, y: y - 45, w: 240, h: 90 });
+            else if (it.text) addItem({ kind: 'sticky', text: it.text.slice(0, 4000), x: x - 100, y: y - 80, w: 200, h: 160 });
+          });
+        } });
 
       // ---------- the workspaces list ----------
       function drawSide() {

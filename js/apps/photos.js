@@ -324,10 +324,9 @@
       bImport.onclick = () => PatOS.importFiles('/Pictures', 'image/*');
       bSel.onclick = () => { selecting = !selecting; if (!selecting) sel.clear(); render(); };
       search.addEventListener('input', () => { query = search.value; render(); });
-      // drop pictures on the window to add them to Pictures
-      win.body.addEventListener('dragover', (e) => { if ([...(e.dataTransfer.types || [])].includes('Files')) { e.preventDefault(); win.body.classList.add('ph-drop'); } });
-      win.body.addEventListener('dragleave', (e) => { if (!win.body.contains(e.relatedTarget)) win.body.classList.remove('ph-drop'); });
-      win.body.addEventListener('drop', async (e) => { win.body.classList.remove('ph-drop'); const fs = [...(e.dataTransfer.files || [])].filter((f) => /^image\//.test(f.type)); if (!fs.length) return; e.preventDefault(); const out = await PatOS.importFileList('/Pictures', fs); PatOS.office && PatOS.office.toast && PatOS.office.toast(win, out.length + ' ' + T(out.length === 1 ? 'photo added' : 'photos added')); });
+      // drop pictures from the computer on the window, or paste a screenshot: they are added to Pictures (5.1: js/dnd.js)
+      PatOS.dnd.target(win.body, { accepts: (items) => items.some((it) => it.type === 'image' && (it.file || it.external)), overClass: 'ph-drop', paste: true, icon: 'photos',
+        async drop(items) { const out = await PatOS.dnd.save(items.filter((it) => it.file), '/Pictures'); if (out.length && PatOS.office && PatOS.office.toast) PatOS.office.toast(win, out.length + ' ' + T(out.length === 1 ? 'photo added' : 'photos added')); } });
       win.body.tabIndex = 0;
       win.body.addEventListener('keydown', (e) => {
         if (e.target.closest('input, textarea')) return;

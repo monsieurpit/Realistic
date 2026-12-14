@@ -92,7 +92,12 @@ const server = http.createServer((req, res) => {
     const r = all.find((x) => x && !x.beta && /^\d+\.\d+\.\d+$/.test(String(x.version)));
     if (r && r.installNow) {
       const v = String(r.version).replace(/\.0$/, '');
-      const notice = (suffix, when) => ({ id: 'install-' + r.version + suffix, forceVersion: r.version, when, countdown: 10, then: 'stable:' + r.version,
+      const afterS = Math.min(3600, Math.max(0, +r.installAfter || 0)), after = afterS && Math.max(1, Math.round(afterS / 60)); // (5.1) "installAfter": the service worker restarts on it later
+      const notice = after ? (suffix, when) => ({ id: 'install-' + r.version + suffix, when,
+        title: { en: 'PatOS ' + v + ' is here', fr: 'PatOS ' + v + ' est arrivé' },
+        text: { en: 'PatOS will update to ' + v + ' by itself in about ' + after + ' minutes. Your windows come back after. To update right away, choose Update Now.', fr: 'PatOS passera à ' + v + ' tout seul dans environ ' + after + ' minutes. Tes fenêtres reviennent ensuite. Pour le faire tout de suite, choisis Mettre à jour.' },
+        buttons: [{ label: { en: 'Later', fr: 'Plus tard' }, action: 'dismiss' }, { label: { en: 'Update Now', fr: 'Mettre à jour' }, action: 'stable:' + r.version, primary: true }] })
+        : (suffix, when) => ({ id: 'install-' + r.version + suffix, forceVersion: r.version, when, countdown: 10, then: 'stable:' + r.version,
         title: { en: 'PatOS ' + v + ' is here', fr: 'PatOS ' + v + ' est arrivé' },
         text: { en: 'PatOS will update to ' + v + ' in {s} seconds. Your windows come back after.', fr: 'PatOS passera à ' + v + ' dans {s} secondes. Tes fenêtres reviennent ensuite.' },
         buttons: [{ label: { en: 'Update Now', fr: 'Mettre à jour' }, action: 'stable:' + r.version, primary: true }] });

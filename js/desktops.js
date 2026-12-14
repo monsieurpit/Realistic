@@ -64,8 +64,9 @@
   }, true);
 
   /* Mission Control: the desktops along the top */
-  function bar() {
+  function bar(info) {
     const mc = document.getElementById('mission'); if (!mc) return;
+    if ((info && info.app) || (PatOS.mission && PatOS.mission.app)) { const old = mc.querySelector('.mc-spaces'); if (old) old.remove(); return; } // (App Exposé: one app's windows, no desktops)
     let b = mc.querySelector('.mc-spaces'); if (!b) { b = h('div', { class: 'mc-spaces' }); mc.prepend(b); }
     const items = Array.from({ length: count }, (_, i) => {
       const n = wins().filter((w) => deskOf(w) === i && !w.minimized).length;

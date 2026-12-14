@@ -21,6 +21,14 @@
   A.register({ id: 'paint.edit', app: 'paint', title: 'Edit in Paint', accepts: (o) => o.type === 'image' && !!o.path, order: 6, run: (o) => { PatOS.launch('paint', { path: o.path }); } });
   A.register({ id: 'preview.open', app: 'preview', title: 'Open in Preview', accepts: (o) => !!o.path && /\.(pdf|png|jpe?g|gif|webp)$/i.test(o.path), order: 7, run: (o) => { PatOS.launch('preview', { path: o.path }); } });
   A.register({ id: 'textedit.open', app: 'textedit', title: 'Open in TextEdit', accepts: (o) => !!o.path && /\.(txt|md|js|css|html|json|csv|py)$/i.test(o.path), order: 8, run: (o) => { PatOS.launch('textedit', { path: o.path }); } });
+  // (5.1) each app opens its own kind of file (also what dropping a file on its Dock icon does, js/dnd.js)
+  const opens = (id, app, title, re, args) => A.register({ id, app, title, accepts: (o) => !!o.path && re.test(o.path), order: 9, run: (o) => { PatOS.launch(app, args ? args(o.path) : { path: o.path }); } });
+  opens('music.open', 'music', 'Open in Music', /\.(mp3|m4a|wav|ogg|aac|flac)$/i);
+  opens('videos.open', 'videos', 'Open in Videos', /\.(mp4|webm|mov|m4v|ogv)$/i);
+  opens('docs.open', 'docs', 'Open in Docs', /\.pdoc$/i);
+  opens('sheets.open', 'sheets', 'Open in Sheets', /\.(psheet|csv)$/i);
+  opens('slides.open', 'slides', 'Open in Slides', /\.pslides$/i);
+  opens('calendar.import', 'calendar', 'Add to Calendar', /\.ics$/i, (p) => ({ ics: p }));
   A.register({ id: 'browser.open', app: 'browser', title: 'Open in Patoogle', accepts: ['url'], order: 3, run: (o) => { PatOS.launch('browser', { url: o.url }); } });
 
   // make something with it

@@ -646,6 +646,12 @@
       item.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!dockDrag.active) dockMenu(id, item); });
       item.addEventListener('pointerdown', (e) => dockPress(e, id, item));
       item.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); item.click(); } });
+      // (5.1) drop something on an app to open it there (js/dnd.js); apps that can't take it dim while it is dragged
+      PatOS.dnd.target(item, { accepts: (items) => items.some((it) => !!dockAction(id, it)), hint: true, icon: id,
+        async drop(items) {
+          const ready = await PatOS.dnd.save(items, '/Downloads');
+          for (const it of ready.slice(0, 20)) { const a = dockAction(id, it); if (a) { const r = await PatOS.actions.run(a.id, it); if (!r.ok) PatOS.notify({ title: PatOS.t('That didn’t work'), body: r.message, icon: id }); } }
+        } });
       return item;
     };
     pinned.forEach((id) => d.appendChild(mk(id)));
@@ -655,9 +661,19 @@
     const trash = h('div', { class: 'dock-item', 'data-app': 'trash' },
       h('div', { class: 'dock-label' }, 'Trash'), h('div', { class: 'dock-icon', html: PatOS.iconHTML('trash', full) }), h('div', { class: 'dock-dot' }));
     trash.addEventListener('click', () => PatOS.launch('finder', { path: '/.Trash' }));
+    PatOS.dnd.target(trash, { accepts: (items) => items.some((it) => it.path && !it.path.startsWith('/.Trash')), hint: true, icon: 'finder',
+      drop(items) { let n = 0; items.forEach((it) => { if (!it.path || it.path.startsWith('/.Trash')) return; try { PatOS.fs.remove(it.path); n++; } catch (e) { PatOS.notify({ title: PatOS.t('Cannot move'), body: e.message, icon: 'finder' }); } }); if (n) PatOS.sound.trash(); } });
     trash.addEventListener('contextmenu', (e) => { e.preventDefault(); const r = trash.getBoundingClientRect(); PatOS.menu([{ label: 'Open', action: () => PatOS.launch('finder', { path: '/.Trash' }) }, { label: 'Empty Trash', disabled: !full, action: () => { PatOS.fs.emptyTrash(); PatOS.sound.trash(); } }], r.left, r.top - 80); });
     d.appendChild(trash);
     applyDockSize();
+  }
+  /* what an app in the Dock does with something dropped on it: its own action for that kind of thing (Universal Actions,
+     js/actions-builtin.js), the one that opens it first */
+  function dockAction(id, it) {
+    if (!PatOS.actions || id === 'trash') return null;
+    // a file from the computer isn't saved yet: what kind it is (from its type) is enough to choose
+    const obj = it.path || !(it.external || it.file) ? it : { type: it.type, path: '/x.' + PatOS.dnd.extOf(it.mime || (it.file && it.file.type) || '', it.name || (it.file && it.file.name) || '') };
+    return PatOS.actions.for(obj).find((a) => a.app === id) || null;
   }
   /* ---------- rearrange the Dock: press and hold an icon, then drag it ----------
      Drop it somewhere else in the Dock to move it, or drag it up and away to remove it. */
@@ -742,6 +758,7 @@
     PatOS.menu([
       ...ws.map((w) => ({ label: w.title, action: () => PatOS.wm.restore(w) })),
       ws.length ? { divider: true } : null,
+      ws.length > 1 ? { label: 'Show All Windows', shortcut: 'Alt+↓', action: () => PatOS.mission.enter({ app: id }) } : null,
       { label: app.single && ws.length ? 'Show' : 'Open', action: () => PatOS.launch(id) },
       !app.single && !app.action ? { label: 'New Window', action: () => PatOS.launch(id) } : null,
       { label: pinned ? 'Remove from Dock' : 'Keep in Dock', action: () => {
@@ -1260,14 +1277,27 @@
   PatOS.mission = {
     on: false,
     toggle() { this.on ? this.exit() : this.enter(); },
-    enter() {
+    /* (5.1) App Exposé: enter({ app }) shows only that app's windows (from the Dock's menu, or Alt+↓ for the app in front),
+       its minimized ones along the bottom, and a × on each window to close it */
+    enter(opts) {
       const D = PatOS.desktops; // (5.0) only this desktop's windows; the desktops along the top (js/desktops.js)
-      const ws = PatOS.wm.windows.filter((w) => !w.minimized && (!D || D.here(w)));
-      if (!ws.length && !(D && D.count > 1)) { PatOS.notify({ title: 'Mission Control', body: 'No open windows.', icon: 'launchpad' }); return; }
-      this.on = true; closeMenus();
-      const mc = $('#mission'); mc.classList.remove('hidden');
+      const app = opts && opts.app && PatOS.apps[opts.app] ? opts.app : null;
+      const shown = (w) => !w.tabHidden && !w.profileHidden;
+      const ws = PatOS.wm.windows.filter((w) => !w.minimized && (!D || D.here(w)) && (!app || (w.app.id === app && shown(w))));
+      const mins = app ? PatOS.wm.windowsOf(app).filter((w) => w.minimized && shown(w)) : [];
+      if (app && !ws.length && !mins.length) return PatOS.launch(app);
+      if (!ws.length && !app && !(D && D.count > 1)) { PatOS.notify({ title: 'Mission Control', body: 'No open windows.', icon: 'launchpad' }); return; }
+      if (this.on) this.exit(true);
+      this.on = true; this.app = app; closeMenus();
+      const mc = $('#mission'); mc.classList.remove('hidden'); mc.classList.toggle('app', !!app);
+      mc.querySelectorAll('.mc-app-head, .mc-mins').forEach((x) => x.remove());
+      if (app) {
+        const a = PatOS.apps[app], n = ws.length + mins.length;
+        mc.prepend(h('div', { class: 'mc-app-head' }, h('span', { class: 'mc-app-ic', html: PatOS.iconHTML(a.icon || app) }), h('b', {}, a.name), h('span', {}, n + ' ' + PatOS.t(n === 1 ? 'window' : 'windows'))));
+        if (mins.length) mc.appendChild(h('div', { class: 'mc-mins', role: 'group', 'aria-label': PatOS.t('Minimized') }, ...mins.map((w) => h('button', { class: 'mc-min', onclick: (e) => { e.stopPropagation(); PatOS.mission.exit(); PatOS.wm.restore(w); PatOS.wm.focus(w); } }, h('span', { html: PatOS.sym('minus') }), h('span', {}, w.title)))));
+      }
       const n = Math.max(1, ws.length), cols = Math.ceil(Math.sqrt(n * (innerWidth / innerHeight) / 1.4)), rows = Math.ceil(n / cols);
-      const pad = 40, top = D ? 150 : 70, cw = (innerWidth - pad * 2) / cols, ch = (innerHeight - top - 110) / rows;
+      const pad = 40, top = app ? 110 : D ? 150 : 70, cw = (innerWidth - pad * 2) / cols, ch = (innerHeight - top - (mins.length ? 170 : 110)) / rows;
       ws.forEach((w, i) => {
         const r = w.rect(); const c = i % cols, ro = Math.floor(i / cols);
         const s = Math.min((cw - 30) / r.w, (ch - 40) / r.h, 1);
@@ -1291,14 +1321,23 @@
           addEventListener('pointermove', mv, true); addEventListener('pointerup', up, true);
         };
         w.el.addEventListener('pointerdown', w._mc, true);
+        if (app) { // a × to close it, at the scaled window's top left corner
+          const x = h('button', { class: 'mc-close', 'aria-label': PatOS.t('Close') + ' ' + w.title, title: PatOS.t('Close'), html: PatOS.sym('close') });
+          Object.assign(x.style, { left: Math.round(r.x + r.w / 2 + tx - r.w * s / 2 - 12) + 'px', top: Math.round(r.y + r.h / 2 + ty - r.h * s / 2 - 12) + 'px' });
+          x.addEventListener('click', (e) => { e.stopPropagation(); PatOS.mission.exit(); w.close(); setTimeout(() => { if (PatOS.wm.windowsOf(app).length) PatOS.mission.enter({ app }); }, 380); });
+          w.el.parentNode.appendChild(x); // (beside the windows: Mission Control's layer is under them)
+        }
       });
+      if (app) PatOS.wm.windows.forEach((w) => { if (!ws.includes(w) && !w.minimized) w.el.classList.add('mc-away'); }); // (the other apps step aside)
       document.body.classList.add('mission-on');
-      PatOS.emit('mission:enter');
+      PatOS.emit('mission:enter', { app });
     },
-    exit() {
-      if (!this.on) return; this.on = false; PatOS.emit('shell:motion', 450);
-      $('#mission').classList.add('hidden'); document.body.classList.remove('mission-on');
+    exit(quick) {
+      if (!this.on) return; this.on = false; this.app = null; if (!quick) PatOS.emit('shell:motion', 450);
+      const mc = $('#mission'); document.querySelectorAll('.mc-close').forEach((x) => x.remove()); mc.querySelectorAll('.mc-app-head, .mc-mins').forEach((x) => x.remove()); mc.classList.remove('app');
+      mc.classList.add('hidden'); document.body.classList.remove('mission-on');
       PatOS.wm.windows.forEach((w) => {
+        w.el.classList.remove('mc-away');
         if (w._mc) { w.el.removeEventListener('pointerdown', w._mc, true); w._mc = null; }
         w.el.style.transform = '';
         setTimeout(() => w.el.classList.remove('mc'), 350);
@@ -1338,10 +1377,16 @@
       if (!selected.has(it.path)) select(it.path, e.shiftKey || e.ctrlKey);
       const sx = e.clientX, sy = e.clientY, ox = el.offsetLeft, oy = el.offsetTop; let moved = false;
       el.setPointerCapture(e.pointerId);
-      const mv = (ev) => { if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return; moved = true; el.classList.add('dragging'); el.style.left = ox + ev.clientX - sx + 'px'; el.style.top = oy + ev.clientY - sy + 'px'; };
-      const up = (ev) => {
+      const items = () => (selected.has(it.path) ? [...selected] : [it.path]).filter((p) => PatOS.fs.exists(p)).map((p) => PatOS.actions.of(p));
+      const desk = $('#desktop');
+      const mv = (ev) => { if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return; moved = true; el.classList.add('dragging'); el.style.left = ox + ev.clientX - sx + 'px'; el.style.top = oy + ev.clientY - sy + 'px';
+        el.style.pointerEvents = 'none'; PatOS.dnd.overAt(ev.clientX, ev.clientY, items(), { except: [desk] }); el.style.pointerEvents = ''; }; // (5.1: what it is over says whether it takes it)
+      const up = async (ev) => {
         el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.classList.remove('dragging');
         if (!moved) return;
+        // (5.1) let go over something that takes files (an app in the Dock, a window that takes them, the Trash): it gets them
+        el.style.pointerEvents = 'none'; const dropped = await PatOS.dnd.dropAt(ev.clientX, ev.clientY, items(), { except: [desk], copy: ev.altKey }); el.style.pointerEvents = '';
+        if (dropped) { renderDesktop(); return; }
         // dropped onto the trash?
         const tr = PatOS.dock.iconRect('trash');
         if (tr && ev.clientX >= tr.left && ev.clientX <= tr.right && ev.clientY >= tr.top - 10 && ev.clientY <= tr.bottom) {
@@ -1424,9 +1469,22 @@
         { label: 'Mission Control', action: () => PatOS.mission.enter() }
       ], e.clientX, e.clientY);
     });
-    // files dragged in from the computer land on the desktop
-    desk.addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files') && !e.target.closest('.window')) e.preventDefault(); });
-    desk.addEventListener('drop', (e) => { const files = [...((e.dataTransfer && e.dataTransfer.files) || [])]; if (!files.length || e.target.closest('.window')) return; e.preventDefault(); PatOS.importFileList('/Desktop', files); });
+    // (5.1) the desktop takes drops (js/dnd.js): files from the computer or from PatOS, text (a text clipping), links (a .url
+    // file); and a picture pasted with no window in front (a screenshot) is saved on it
+    PatOS.dnd.target(desk, { accepts: ['file', 'folder', 'text', 'url'], paste: 'desktop', move: true, icon: 'finder', ignore: '.window, #dock-wrap, #menubar',
+      when: () => !PatOS.isMobile,
+      async drop(items, info) {
+        const out = [];
+        for (const it of items) {
+          if (it.file) { out.push(...(await PatOS.dnd.save([it], '/Desktop')).map((x) => x.path)); continue; }
+          if (it.path) { if (PatOS.fs.dirname(it.path) === '/Desktop') continue; out.push(info.copy ? PatOS.fs.copy(it.path, '/Desktop') : PatOS.fs.move(it.path, '/Desktop')); continue; }
+          const isUrl = it.type === 'url'; let host = ''; try { host = isUrl ? new URL(it.url).hostname.replace(/^www\./, '') : ''; } catch (e) {}
+          const name = PatOS.fs.uniqueName('/Desktop', isUrl ? (host || PatOS.t('Link')) + '.url' : PatOS.t('Text Clipping') + '.txt');
+          out.push(PatOS.fs.write('/Desktop/' + name, isUrl ? it.url : it.text));
+        }
+        // where it was let go is where it stays
+        if (info.x != null && out.length) { const pos = Object.assign({}, PatOS.settings.desktopPositions); out.filter((p) => typeof p === 'string').forEach((p, i) => { pos[PatOS.fs.basename(p)] = { x: Math.round((info.x - 44 + i * 16) / 8) * 8, y: Math.round((info.y - 40 + i * 16) / 8) * 8 }; }); PatOS.setSetting('desktopPositions', pos); }
+      } });
     // copy, cut and paste desktop icons when no window has the keyboard
     document.addEventListener('keydown', (e) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || PatOS.wm.active || e.target.closest('input, textarea, [contenteditable]') || !PatOS.loggedIn) return;
@@ -1772,6 +1830,8 @@
         if (s) { e.preventDefault(); PatOS.quickLook(s.dataset.path, [...document.querySelectorAll('.desk-icon')].map((x) => x.dataset.path)); return; }
       }
       if (e.key === 'F3' || (e.altKey && e.key === 'ArrowUp')) { e.preventDefault(); PatOS.mission.toggle(); return; }
+      // (5.1) App Exposé: every window of the app in front
+      if (e.altKey && e.key === 'ArrowDown' && !e.target.closest('input, textarea, select, [contenteditable]')) { const w = PatOS.wm.active; if (PatOS.mission.on && PatOS.mission.app) { e.preventDefault(); PatOS.mission.exit(); return; } if (w) { e.preventDefault(); PatOS.mission.enter({ app: w.app.id }); return; } }
       if (e.key === 'F4') { e.preventDefault(); PatOS.launchpad.toggle(); return; }
       if (!e.altKey || e.ctrlKey) return;
       const map = {

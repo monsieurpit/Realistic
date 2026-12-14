@@ -150,11 +150,9 @@
         const notes = PatOS.store.get('notes', []) || []; const chosen = new Set();
         PatOS.ui.sheet(win, { title: T('Add notes'), body: h('div', { class: 'gl-pick' }, ...notes.map((n) => h('label', { class: 'gl-pi' }, h('input', { type: 'checkbox', onchange: (e) => { if (e.target.checked) chosen.add(n.id); else chosen.delete(n.id); } }), h('span', {}, n.title || T('New Note'))))), actions: (close) => [h('button', { class: 'btn', onclick: close }, T('Cancel')), h('button', { class: 'btn primary', onclick: () => { G.add(gid, [...chosen].map((id) => ({ kind: 'note', noteId: id }))); close(); draw(); } }, T('Add'))] });
       }
-      main.addEventListener('dragover', (e) => { if (!cur() || cur().source) return; if ([...e.dataTransfer.types].some((t) => t === 'Files' || t === 'text/patos-path')) { e.preventDefault(); main.classList.add('drop'); } });
-      main.addEventListener('dragleave', () => main.classList.remove('drop'));
-      main.addEventListener('drop', async (e) => { main.classList.remove('drop'); if (!cur() || cur().source || [...e.dataTransfer.types].includes('text/gallery-item')) return; e.preventDefault();
-        const p = e.dataTransfer.getData('text/patos-path'); if (p && PatOS.fs.exists(p)) { G.add(gid, [{ kind: 'file', path: p }]); draw(); return; }
-        const fl = [...(e.dataTransfer.files || [])].slice(0, 50); if (fl.length) { const saved = await PatOS.importFileList('/Pictures', fl).catch(() => []); G.add(gid, (saved || []).filter((x) => typeof x === 'string').map((x) => ({ kind: 'file', path: x }))); draw(); } });
+      // (5.1) files dropped on a gallery you add to (from Piles, the desktop or the computer), or a pasted picture (js/dnd.js)
+      PatOS.dnd.target(main, { accepts: ['file'], overClass: 'drop', paste: true, icon: 'gallery', when: () => !!cur() && !cur().source,
+        async drop(items) { const ready = await PatOS.dnd.save(items.slice(0, 50), '/Pictures'); const add = ready.filter((x) => x.path).map((x) => ({ kind: 'file', path: x.path })); if (add.length) { G.add(gid, add); draw(); } } });
       async function newGallery() {
         const body = h('div', { class: 'gl-newb' }); const name = h('input', { class: 'field', value: T('My gallery'), maxlength: '60' });
         const src = h('select', { class: 'field' }, h('option', { value: '' }, T('Empty (you add things)')), h('option', { value: 'pictures' }, T('My Pictures folder')), ...(PatOS.data ? PatOS.data.collections().map((c) => h('option', { value: 'col:' + c.id }, T('Data collection') + ' · ' + c.name)) : []));
