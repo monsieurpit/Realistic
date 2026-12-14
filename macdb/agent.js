@@ -170,6 +170,35 @@ function rotateLog(file, max, keep) {
   return true;
 }
 
+/* (5.2) PatOS Data follows its own code: when the files in macdb/ change, it restarts on the new code by itself, so a release
+   that needs new server code never runs against old code. Only when it's safe:
+   - the change is committed (the files match git's last commit): an unfinished edit is never picked up;
+   - nothing changed for one more check (a checkout or pull in progress settles first);
+   - the new code loads, tried in a separate Node first: code that doesn't load is never started (it's logged, and the
+     current code keeps running);
+   then it stops the usual way (everything saved first), and run-data.sh starts it again on the new code within 5 s. */
+function codeStamp(dir) {
+  const h = crypto.createHash('sha256');
+  for (const n of fs.readdirSync(dir).filter((x) => x.endsWith('.js')).sort()) h.update(n + '\0').update(fs.readFileSync(path.join(dir, n)));
+  return h.digest('hex');
+}
+function codeWatch(opts) {
+  const dir = opts.dir || __dirname, every = opts.every || 60000;
+  const committed = opts.committed || (() => { try { return execFileSync('/usr/bin/git', ['-C', dir, 'status', '--porcelain', '--', '.'], { encoding: 'utf8', timeout: 10000, stdio: ['ignore', 'pipe', 'ignore'] }).trim() === ''; } catch (e) { return false; } });
+  const loads = opts.loads || (() => { try { execFileSync(process.execPath, ['-e', "for (const f of ['./store.js','./ops.js','./fallback.js','./agent.js']) require(f)"], { cwd: dir, timeout: 30000, stdio: 'ignore' }); return true; } catch (e) { return false; } });
+  const started = codeStamp(dir); let seen = started, told = '';
+  const check = () => {
+    let now; try { now = codeStamp(dir); } catch (e) { return 'unreadable'; }
+    if (now === started) { seen = now; return 'same'; }
+    if (now !== seen) { seen = now; return 'settling'; }
+    if (!committed()) return 'uncommitted';
+    if (!loads()) { if (told !== now) { told = now; (opts.log || log)('new code in macdb/ does not load: still running the current code'); } return 'broken'; }
+    (opts.log || log)('new code in macdb/: restarting on it'); opts.onUpdate(); return 'restart';
+  };
+  const t = opts.every === 0 ? null : setInterval(check, every); if (t && t.unref) t.unref();
+  return { check, stop: () => t && clearInterval(t) };
+}
+
 if (require.main === module) {
   if (!lock()) { log('already running'); process.exit(0); }
   const key = agentKey();
@@ -181,6 +210,7 @@ if (require.main === module) {
   let ending = false;
   const end = async (sig) => { if (ending) return; ending = true; log('stopping (' + sig + '), saving'); try { await a.stop(); } catch (e) { log(e && e.message); } process.exit(0); };
   process.on('SIGTERM', () => end('SIGTERM')); process.on('SIGINT', () => end('SIGINT')); process.on('SIGHUP', () => end('SIGHUP'));
+  codeWatch({ onUpdate: () => end('new code') });
   process.on('uncaughtException', (e) => { log('uncaught:', e && e.stack); a.store.flush().finally(() => process.exit(1)); });
 }
-module.exports = { Agent, latestCopy, pruneCopies, rotateLog };
+module.exports = { Agent, latestCopy, pruneCopies, rotateLog, codeWatch, codeStamp };
