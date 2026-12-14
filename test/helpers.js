@@ -32,7 +32,8 @@ async function startServer(opts) {
 async function withData(srv) {
   if (!process.env.__PATOS_DATA_DIR) return srv;
   const { Agent } = require('../macdb/agent.js');
-  const agent = new Agent({ root: process.env.__PATOS_DATA_DIR, relay: srv.base, key: process.env.PAT_AGENT_KEY, watch: false });
+  const agent = new Agent({ root: process.env.__PATOS_DATA_DIR, relay: srv.base, key: process.env.PAT_AGENT_KEY, watch: false,
+    fallback: process.env.__PATOS_FALLBACK_EMU ? { emulator: process.env.__PATOS_FALLBACK_EMU, project: 'demo-patos', stateFile: process.env.__PATOS_DATA_DIR + '-fallback.json' } : null });
   agent.start(); global.__patosData = agent;
   for (let i = 0; i < 100; i++) { try { if ((await (await fetch(srv.base + '/api/data/status')).json()).online) break; } catch (e) {} await new Promise((r) => setTimeout(r, 50)); }
   const stop = srv.stop; srv.stop = () => { agent.stop().catch(() => {}); if (global.__patosData === agent) global.__patosData = null; stop(); };

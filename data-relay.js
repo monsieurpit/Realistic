@@ -49,7 +49,10 @@ const streams = new Map(); // conn -> { res, uid, hb }
 const tokens = new Map(); // token -> { uid, username, exp }
 const hits = new Map();
 
-const online = () => !!mac.seen && Date.now() - mac.seen < 45000;
+// the Mac is there while it waits for work (an open request), or answered in the last 15 s (between two requests).
+// Then pages go through Firestore for Messages (5.0.3). PATOS_MAC_GRACE_MS: the tests make it shorter.
+const GRACE = Math.max(500, +process.env.PATOS_MAC_GRACE_MS || 15000);
+const online = () => !!poll || (!!mac.seen && Date.now() - mac.seen < GRACE);
 function over(key, n, ms) { const now = Date.now(); const l = (hits.get(key) || []).filter((t) => now - t < ms); l.push(now); hits.set(key, l); if (hits.size > 20000) hits.clear(); return l.length > n; }
 
 /* the Firebase Authentication emulator signs nothing: its tokens are only read, and only when FIREBASE_AUTH_EMULATOR_HOST
@@ -74,7 +77,7 @@ async function who(req) {
 /* ---------- to the Mac ---------- */
 function give() {
   if (!poll || !queue.length) return;
-  const p = poll; poll = null; clearTimeout(p.timer);
+  const p = poll; poll = null; clearTimeout(p.timer); mac.seen = Date.now(); // (the end of a wait counts as contact)
   let items = [], bytes = 0;
   while (queue.length && items.length < 300 && bytes < 32 * 1024 * 1024) { const it = queue.shift(); items.push(it); bytes += it.size || 200; }
   items = items.map((it) => { const o = Object.assign({}, it); delete o.size; if (o.k === 'call') { const g = given.get(o.id); if (g) g.handed = true; } return o; });
@@ -106,7 +109,7 @@ function macRestarted() {
 /* the Mac came back or went away: every page hears it at once (a page asks for its lists again and sends what it kept) */
 let macUp = false;
 function macState() { const on = online(); if (on === macUp) return; macUp = on; for (const s of streams.values()) write(s, { t: 'mac', online: on }); }
-setInterval(macState, 5000).unref?.();
+setInterval(macState, Math.min(5000, GRACE / 2)).unref?.();
 
 function write(s, msg) {
   if (!s || s.res.writableEnded) return;
@@ -129,8 +132,9 @@ async function handle(req, res, url) {
         const sys = String(req.headers['x-patos-sys'] || '').slice(0, 128); if (/^[A-Za-z0-9]{6,128}$/.test(sys)) mac.sys = sys;
         if (inst && inst !== mac.instance) { mac.instance = inst; macRestarted(); }
         if (poll) { const old = poll; poll = null; clearTimeout(old.timer); send(old.res, 200, { relay: RELAY, items: [] }); } // (one at a time)
-        const w = { res, timer: setTimeout(() => { if (poll === w) poll = null; if (!res.writableEnded) { res.writeHead(204); res.end(); } }, 25000) };
-        poll = w; req.on('close', () => { if (poll === w) { poll = null; clearTimeout(w.timer); } });
+        mac.seen = Date.now();
+        const w = { res, timer: setTimeout(() => { if (poll === w) { poll = null; mac.seen = Date.now(); } if (!res.writableEnded) { res.writeHead(204); res.end(); } }, 25000) };
+        poll = w; req.on('close', () => { if (poll === w) { poll = null; mac.seen = Date.now(); clearTimeout(w.timer); } });
         give(); // (what it takes is on its way: if the Mac starts again before answering, macRestarted answers it)
         return;
       }
@@ -184,5 +188,5 @@ async function handle(req, res, url) {
 /* the system account's uid, as the Mac said it (config/system in PatOS Data) */
 const sysUid = () => mac.sys;
 
-module.exports = { handle, ask, sysUid, online, _verify: null, _macAway: () => { mac.seen = 0; macState(); }, _state: () => ({ queue: queue.length, given: given.size, streams: streams.size, online: online(), mac: Object.assign({}, mac) }),
+module.exports = { handle, ask, sysUid, online, _verify: null, _macAway: () => { if (poll) { clearTimeout(poll.timer); try { poll.res.destroy(); } catch (e) {} poll = null; } mac.seen = 0; macState(); }, _state: () => ({ queue: queue.length, given: given.size, streams: streams.size, online: online(), mac: Object.assign({}, mac) }),
   _reset: () => { for (const s of streams.values()) { clearInterval(s.hb); try { s.res.end(); } catch (e) {} } streams.clear(); for (const j of given.values()) clearTimeout(j.timer); given.clear(); queue = []; if (poll) { clearTimeout(poll.timer); poll = null; } mac = { instance: '', seen: 0, sys: '' }; macUp = false; tokens.clear(); hits.clear(); } };

@@ -15,6 +15,7 @@ const { execFileSync } = require('child_process');
 const zlib = require('zlib');
 const { Store, toWire, fromFile } = require('./store.js');
 const { Data } = require('./ops.js');
+const { Fallback } = require('./fallback.js');
 
 const HOME = process.env.PAT_HOME || path.join(os.homedir(), 'Documents/Projects/PatIntelligence.nosync');
 const ROOT = process.env.PATOS_DATA || path.join(os.homedir(), 'Library/Mobile Documents/com~apple~CloudDocs/PatOS Data');
@@ -44,12 +45,15 @@ class Agent {
     this.data.push = (conn, msg) => { this.out.pushes.push({ conn, msg }); this._soon(); };
     this.store.on('error', (e) => log('saving failed:', e && e.message));
     this.store.on('warn', (m) => log(m));
+    // (5.0.3) Messages through Firestore while this Mac is away (fallback.js): opts.fallback = { keyFile, stateFile } or { emulator }
+    this.fallback = opts.fallback ? new Fallback(Object.assign({ data: this.data, store: this.store, log }, opts.fallback)) : null;
   }
   start() {
     fs.mkdirSync(this.o.root, { recursive: true });
     this.store.load(); if (this.o.watch !== false) this.store.watch();
     log('PatOS Data:', this.o.root, '·', this.store.docs.size, 'documents');
     if (this.o.copies) { this.copy('start'); this.copyT = setInterval(() => this.copy('hourly'), 3600000); this.copyT.unref?.(); }
+    if (this.fallback) this.fallback.start();
     this.loop();
   }
   /* a copy of everything, kept outside iCloud (opts.copies): when it starts, then each hour something changed.
@@ -69,7 +73,10 @@ class Agent {
     let wait = 1000;
     while (!this.stopped) {
       try {
-        const r = await fetch(this.o.relay + '/api/data/agent/next', { headers: this.headers(), signal: AbortSignal.timeout(40000) });
+        if (this.paused) { await sleep(100); continue; }
+        this.ctrl = new AbortController();
+        const r = await fetch(this.o.relay + '/api/data/agent/next', { headers: this.headers(), signal: AbortSignal.any([this.ctrl.signal, AbortSignal.timeout(40000)]) });
+        if (wait > 1000 && this.fallback) this.fallback.back(); // (reached again after a break: messages may have waited in Firestore)
         if (r.status === 204) { wait = 1000; continue; }
         if (r.status === 401 || r.status === 503) { log('the server says', r.status, (await r.text()).slice(0, 200)); await sleep(30000); continue; }
         if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -77,6 +84,7 @@ class Agent {
         this.take(j);
       } catch (e) {
         if (this.stopped) break;
+        if (this.paused) continue;
         log('server not reached:', e && e.message); await sleep(wait); wait = Math.min(30000, wait * 2);
       }
     }
@@ -124,7 +132,10 @@ class Agent {
       await sleep(500 * (i + 1));
     }
   }
-  async stop() { this.stopped = true; clearInterval(this.copyT); await this.store.close(); }
+  /* (tests) the Mac "away" without stopping it: it stops asking the server, until resume() */
+  pause() { this.paused = true; if (this.ctrl) this.ctrl.abort(); }
+  resume() { this.paused = false; }
+  async stop() { this.stopped = true; clearInterval(this.copyT); if (this.fallback) await this.fallback.stop(); await this.store.close(); }
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function writeAtomic(file, buf) {
@@ -163,7 +174,7 @@ if (require.main === module) {
   if (!lock()) { log('already running'); process.exit(0); }
   const key = agentKey();
   if (!key || key.length < 24) { log('no relay key (Keychain "Pat Intelligence" / "relay-key", or PAT_AGENT_KEY)'); process.exit(1); }
-  const a = new Agent({ root: ROOT, relay: relayUrl(), key, journal: path.join(HOME, 'PatOS Data Journal'), copies: process.env.PATOS_COPIES || path.join(path.dirname(ROOT), 'PatOS Data Copies') }); // (the journal stays on this Mac, tiny and emptied after each save; the copies go to iCloud beside PatOS Data, to keep the Mac's disk free)
+  const a = new Agent({ root: ROOT, relay: relayUrl(), key, journal: path.join(HOME, 'PatOS Data Journal'), fallback: { keyFile: path.join(HOME, 'firebase-admin.json'), stateFile: path.join(HOME, 'patos-data-fallback.json') }, copies: process.env.PATOS_COPIES || path.join(path.dirname(ROOT), 'PatOS Data Copies') }); // (the journal stays on this Mac, tiny and emptied after each save; the copies go to iCloud beside PatOS Data, to keep the Mac's disk free)
   a.start();
   const logFile = path.join(HOME, 'logs', 'patos-data.log'); rotateLog(logFile);
   setInterval(() => rotateLog(logFile), 3600e3).unref();

@@ -15,6 +15,7 @@
    into one that can never receive mail (name@patos.invalid). Nobody types it, and no mail is ever sent. The password is
    only ever given to Firebase Authentication, which keeps a salted hash, never the password itself. */
 import { initializeApp } from 'firebase/app';
+import { getFirestore, connectFirestoreEmulator, doc as fsDoc, getDoc, setDoc, collection, query, where, onSnapshot, serverTimestamp } from 'firebase/firestore';
 import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut as fbSignOut, onAuthStateChanged, deleteUser, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 
 const config = {
@@ -92,7 +93,7 @@ async function call(op, args, conn) {
     if (r.status === 401 && !fresh) { fresh = true; continue; } // (an old sign-in token: a fresh one, once)
     if (j && j.error === 'restart' && attempt < 2) continue; // (the Mac started again while it had this: once more)
     if (j && j.error === 'offline') setOnline(false); // (the Mac away: its return is heard on the stream)
-    if (j && j.error) { const code = CODES[j.error] || j.error; throw fail(code, j.message || WORDS[code] || code); }
+    if (j && j.error) { const code = CODES[j.error] || j.error; const e = fail(code, j.message || WORDS[code] || code); if (j.error === 'offline' || j.error === 'timeout') e.macAway = true; throw e; } // (macAway: the server is there, the Mac isn't: Messages go through Firestore)
     if (!r.ok) throw fail(r.status === 429 ? 'busy' : r.status === 413 ? 'big' : 'offline', r.status === 429 ? 'Too many requests. Wait a moment.' : r.status === 413 ? 'This is too big to save.' : WORDS.offline);
     return revive(j.v);
   }
@@ -151,7 +152,8 @@ function onPush(m) {
    ('patos:data-online': Messages, Sync and Game Center send what they kept) */
 function setOnline(on) {
   const was = live.online; live.online = on;
-  if (!on || was) return;
+  if (!on) { if (was) fbWatch(); return; } // (the Mac away: what waits in Firestore, live)
+  if (was) return;
   clearTimeout(live.retryT); live.retryT = null; live.retryWait = 0;
   for (const s of live.subs.values()) if (!s.conn) ask(s);
   try { window.dispatchEvent(new Event('patos:data-online')); } catch (e) {}
@@ -184,6 +186,74 @@ function listen(kind, args, cb, onError, opts) {
     if (live.conn && s.conn === live.conn) call('unsubscribe', [s.id], live.conn).catch(() => {});
     if (!live.subs.size) { clearTimeout(live.idleT); live.idleT = setTimeout(() => { if (!live.subs.size && live.ctrl) { live.ctrl.abort(); live.ctrl = null; live.conn = null; } }, 30000); }
   };
+}
+
+/* ---------- (5.0.3) Messages while the Mac is away: through Firestore ----------
+   When the server says the Mac (PatOS Data) isn't there, a message goes to Firestore instead: fallbackMessages/<id>
+   { cid, to (everyone in the chat), from, text, t, at, … }. firestore.rules lets only the people in that chat read it, and
+   only its sender write it; who is in a chat comes from fallback/<cid>, kept up to date by the Mac (macdb/fallback.js).
+   Everyone in the chat gets it live (one Firestore listener per page, only while something is waiting or the Mac is away).
+   When the Mac is back it moves them into PatOS Data with the same ids (nothing shows twice) and deletes them here.
+   The last conversations and messages a page saw are kept on this device, so a page opened while the Mac is away still
+   shows the chats. */
+const fb = { db: null, off: null, msgs: new Map(), subs: new Set(), members: new Map() };
+function fbDb() {
+  if (!fb.db) {
+    init(); fb.db = getFirestore(app);
+    const emu = typeof window !== 'undefined' ? window.__PATOS_FIREBASE_EMULATOR : null;
+    if (emu && emu.firestoreHost) connectFirestoreEmulator(fb.db, emu.firestoreHost, emu.firestorePort);
+  }
+  return fb.db;
+}
+const fbTell = () => fb.subs.forEach((f) => { try { f(); } catch (e) {} });
+function fbWatch() {
+  if (fb.off || !auth || !auth.currentUser || !fb.subs.size) return;
+  const uid = auth.currentUser.uid;
+  fb.off = onSnapshot(query(collection(fbDb(), 'fallbackMessages'), where('to', 'array-contains', uid)), (snap) => {
+    fb.msgs = new Map(snap.docs.map((d) => [d.id, Object.assign({ id: d.id }, d.data())])); fbTell();
+    if (live.online && !fb.msgs.size) fbUnwatch(); // (the Mac is back and took them all)
+  }, () => { if (fb.off) { fb.off(); fb.off = null; } });
+}
+function fbUnwatch() { if (fb.off) { fb.off(); fb.off = null; } if (fb.msgs.size) { fb.msgs = new Map(); fbTell(); } }
+async function fbSend(cid, me, text, id, img, extra) {
+  const db = fbDb(); let m = fb.members.get(cid);
+  if (!m || Date.now() - m.at > 10 * 60000) {
+    const d = await getDoc(fsDoc(db, 'fallback', cid)).catch(() => null);
+    if (!d || !d.exists()) throw fail('offline', WORDS.offline);
+    m = { to: d.data().members, at: Date.now() }; fb.members.set(cid, m);
+  }
+  const x = extra || {}; const data = { cid, to: m.to, from: me.uid, text: String(text == null ? '' : text), t: Date.now(), at: serverTimestamp() };
+  if (img) data.img = img;
+  for (const k of ['voice', 'dur', 'wave', 'sticker', 'reply', 'game']) if (x[k] != null) data[k] = x[k];
+  try { await setDoc(fsDoc(db, 'fallbackMessages', id), data); }
+  catch (e) { // (sent already: an earlier try went through after all)
+    const there = await getDoc(fsDoc(db, 'fallbackMessages', id)).catch(() => null);
+    if (!(there && there.exists() && there.data().from === me.uid)) throw fail(/permission/.test(String(e && e.code)) ? 'rules' : 'offline', /permission/.test(String(e && e.code)) ? WORDS.rules : WORDS.offline);
+  }
+  fbWatch();
+}
+/* what this device saw last (no photos or voice: they are big), for a page opened while the Mac is away */
+const cacheKey = (k) => 'patos-fb-' + ((auth && auth.currentUser && auth.currentUser.uid) || '') + '-' + k;
+const toCache = (v) => JSON.parse(JSON.stringify(v, (k, x) => (x instanceof Time ? { $t: x.ms } : x)));
+function cachePut(k, v) { try { localStorage.setItem(cacheKey(k), JSON.stringify(toCache(v))); } catch (e) {} }
+function cacheGet(k) { try { const v = JSON.parse(localStorage.getItem(cacheKey(k)) || 'null'); return v ? revive(v) : null; } catch (e) { return null; } }
+function cacheMsgs(cid, l) {
+  const slim = l.slice(-60).map((m) => { const o = Object.assign({}, m); if (typeof o.img === 'string' && o.img.length > 2000) delete o.img; if (typeof o.voice === 'string' && o.voice.length > 2000) delete o.voice; return o; });
+  cachePut('m-' + cid, slim);
+  let ids = cacheGet('m-list') || []; ids = [cid].concat(ids.filter((x) => x !== cid)); ids.slice(20).forEach((x) => { try { localStorage.removeItem(cacheKey('m-' + x)); } catch (e) {} }); cachePut('m-list', ids.slice(0, 20));
+}
+const tms = (x) => (x && x.toMillis ? x.toMillis() : +x || 0);
+const previewOf = (m) => (m.voice ? '🎤 Voice message' : m.sticker ? 'Sticker' : m.game ? '🎮 ' + ((m.game && m.game.label) || '') : (m.img ? '📷 ' : '') + (m.text || (m.img ? 'Photo' : ''))).slice(0, 130);
+const timeOf = (m) => new Time(tms(m.at) || m.t || Date.now());
+/* a conversation list or a chat, from the Mac, with what waits in Firestore added */
+function listenMerged(kind, args, cb, onError, merge, cacheAs) {
+  let mac = cacheAs ? cacheGet(cacheAs) : null, gotMac = false;
+  const out = () => { const l = merge(mac || []); if (gotMac || mac || l.length) cb(l); };
+  const tell = () => out();
+  fb.subs.add(tell); if (!live.online) fbWatch();
+  const off = listen(kind, args, (l) => { mac = l; gotMac = true; if (cacheAs) (cacheAs.startsWith('m-') ? cacheMsgs(cacheAs.slice(2), l) : cachePut(cacheAs, l)); out(); }, onError);
+  if (mac) setTimeout(out, 0); // (what this device saw last, until the Mac answers)
+  return () => { fb.subs.delete(tell); off(); if (!fb.subs.size) fbUnwatch(); };
 }
 function closeLive() { for (const s of live.subs.values()) s.conn = null; live.subs.clear(); if (live.ctrl) live.ctrl.abort(); live.ctrl = null; live.conn = null; }
 
@@ -301,13 +371,31 @@ const api = {
   /* ---------- messages ---------- */
   convId: (a, b) => (a < b ? a + '_' + b : b + '_' + a),
   /* all of someone's conversations, live; call the returned function to stop */
-  listenConversations(uid, cb, onError) { return listen('conversations', [uid], cb, (e) => { if (onError) onError(e); }); },
+  listenConversations(uid, cb, onError) {
+    return listenMerged('conversations', [uid], cb, (e) => { if (onError) onError(e); }, (l) => {
+      if (!fb.msgs.size) return l;
+      return l.map((c) => { // (a message that waits in Firestore is the newest one of its chat)
+        let last = null; for (const m of fb.msgs.values()) if (m.cid === c.id && tms(timeOf(m)) > tms(last ? timeOf(last) : c.lastMessageAt)) last = m;
+        return last ? Object.assign({}, c, { lastMessage: previewOf(last), lastMessageAt: timeOf(last), lastFrom: last.from }) : c;
+      });
+    }, 'c-' + uid);
+  },
   /* the newest messages of a conversation, live, oldest first */
-  listenMessages(cid, cb, onError, n) { return listen('messages', [cid, n || 100], cb, (e) => { if (onError) onError(e); }); },
+  listenMessages(cid, cb, onError, n) {
+    return listenMerged('messages', [cid, n || 100], cb, (e) => { if (onError) onError(e); }, (l) => {
+      const have = new Set(l.map((m) => m.id)); const extra = [];
+      for (const m of fb.msgs.values()) if (m.cid === cid && !have.has(m.id)) { const o = Object.assign({}, m, { at: timeOf(m) }); delete o.to; delete o.cid; extra.push(o); }
+      return extra.length ? l.concat(extra.sort((a, b) => tms(a.at) - tms(b.at))) : l;
+    }, 'm-' + cid);
+  },
   /* the first message to someone: a request they can accept or decline */
   requestChat: wrap(async (me, other, text, id, accepted) => { own(me); return call('requestChat', [{ uid: other.uid, username: other.username }, text, id, !!accepted]); }),
   /* a message: text, and maybe a photo (a small JPEG as a data address, under 400 KB) */
-  sendMessage: wrap(async (cid, me, text, id, img, extra) => { own(me); await call('sendMessage', [cid, text, id, img || null, extra || null]); }),
+  sendMessage: wrap(async (cid, me, text, id, img, extra) => {
+    own(me);
+    try { await call('sendMessage', [cid, text, id, img || null, extra || null]); }
+    catch (e) { if (!e.macAway) throw e; await fbSend(cid, me, text, id, img, extra); } // (5.0.3: the Mac away: through Firestore)
+  }),
   /* (4.1) your own message, in its first 15 minutes: new words, or unsent for both people */
   editMessage: wrap(async (cid, mid, text) => { await call('editMessage', [cid, mid, text]); }),
   unsendMessage: wrap(async (cid, mid) => { await call('unsendMessage', [cid, mid]); }),

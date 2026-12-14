@@ -290,31 +290,7 @@ const OPS = {
     ]);
     return { cid, existed: false, status: accepted ? 'accepted' : 'pending' };
   },
-  sendMessage(me, cid, text, id, img, extra) {
-    this.notBanned(me); const c = this.member(cid, me); must(typeof id === 'string' && ID.test(id), 'invalid');
-    must(c.status === 'accepted', 'rules', 'This conversation isn’t accepted yet.');
-    const p = 'conversations/' + cid + '/messages/' + id; const there = this.doc(p);
-    if (there) { must(there.from === me.uid); return true; } // (sent already: the outbox tried again)
-    text = String(text == null ? '' : text); must(text.length <= 2000, 'invalid', 'This message is too long.'); extra = extra || {};
-    const t = this.now(); const m = { from: me.uid, text, t: Date.now(), at: t };
-    if (img) { must(typeof img === 'string' && img.length > 30 && img.length <= 400000 && /^data:image\//.test(img), 'invalid', 'This photo can’t be sent.'); m.img = img; }
-    if (extra.voice) {
-      must(typeof extra.voice === 'string' && /^data:audio\/[a-z0-9.+-]+(;[a-z0-9=.+-]+)*;base64,/.test(extra.voice) && extra.voice.length <= 400000, 'invalid', 'This voice message can’t be sent.');
-      m.voice = extra.voice; m.dur = Math.max(0.1, Math.min(120, +extra.dur || 1));
-    }
-    if (extra.reply) { const r = extra.reply; m.reply = { id: String(r.id || '').slice(0, 64), text: String(r.text || '').slice(0, 140), from: String(r.from || '').slice(0, 128) }; }
-    if (m.voice && /^[0-9]{16,64}$/.test(String(extra.wave || ''))) m.wave = String(extra.wave);
-    if (/^[a-z0-9-]{1,32}$/.test(String(extra.sticker || ''))) m.sticker = String(extra.sticker);
-    if (extra.game) {
-      const g = extra.game; must(typeof g.id === 'string' && /^[a-z0-9-]{1,40}$/.test(g.id), 'invalid');
-      m.game = { id: g.id, score: Math.max(0, Math.min(100000000, Math.floor(+g.score || 0))), label: String(g.label || '').slice(0, 60) };
-      if (g.day != null) { must(/^[0-9]{8}$/.test(String(g.day)), 'invalid'); m.game.day = String(g.day); }
-    }
-    must(text.length > 0 || m.img || m.voice || m.game || m.sticker, 'invalid', 'Write a message.');
-    const preview = m.voice ? '🎤 Voice message' : m.sticker ? 'Sticker' : m.game ? '🎮 ' + m.game.label : (m.img ? '📷 ' : '') + (text || (m.img ? 'Photo' : ''));
-    this.W([{ op: 'set', path: p, data: m }, { op: 'update', path: 'conversations/' + cid, data: { lastMessage: preview.slice(0, 130), lastMessageAt: t, lastFrom: me.uid } }]);
-    return true;
-  },
+  sendMessage(me, cid, text, id, img, extra) { return this._sendMessage(me, cid, text, id, img, extra, 0); },
   editMessage(me, cid, mid, text) {
     this.notBanned(me); this.member(cid, me); must(typeof mid === 'string' && ID.test(mid), 'invalid');
     const p = 'conversations/' + cid + '/messages/' + mid; const m = this.doc(p);
@@ -630,4 +606,55 @@ const OPS = {
   blocked(me) { return this.s.list('blocks').filter((x) => x.data.from === me.uid).map((x) => x.data.to); }
 };
 
+/* one message into a conversation (sendMessage, and adoptFallback below): the same checks either way */
+Data.prototype._sendMessage = function (me, cid, text, id, img, extra, atMs) {
+  this.notBanned(me); const c = this.member(cid, me); must(typeof id === 'string' && ID.test(id), 'invalid');
+    must(c.status === 'accepted', 'rules', 'This conversation isn’t accepted yet.');
+    const p = 'conversations/' + cid + '/messages/' + id; const there = this.doc(p);
+    if (there) { must(there.from === me.uid); return true; } // (sent already: the outbox tried again)
+    text = String(text == null ? '' : text); must(text.length <= 2000, 'invalid', 'This message is too long.'); extra = extra || {};
+    // (atMs: a message sent through Firestore while the Mac was away keeps the time it was sent; never in the future)
+    const t = atMs ? new Ts(Math.min(Date.now(), Math.max(Date.now() - 30 * 864e5, Math.floor(atMs)))) : this.now(); const m = { from: me.uid, text, t: ms(t), at: t };
+    if (img) { must(typeof img === 'string' && img.length > 30 && img.length <= 400000 && /^data:image\//.test(img), 'invalid', 'This photo can’t be sent.'); m.img = img; }
+    if (extra.voice) {
+      must(typeof extra.voice === 'string' && /^data:audio\/[a-z0-9.+-]+(;[a-z0-9=.+-]+)*;base64,/.test(extra.voice) && extra.voice.length <= 400000, 'invalid', 'This voice message can’t be sent.');
+      m.voice = extra.voice; m.dur = Math.max(0.1, Math.min(120, +extra.dur || 1));
+    }
+    if (extra.reply) { const r = extra.reply; m.reply = { id: String(r.id || '').slice(0, 64), text: String(r.text || '').slice(0, 140), from: String(r.from || '').slice(0, 128) }; }
+    if (m.voice && /^[0-9]{16,64}$/.test(String(extra.wave || ''))) m.wave = String(extra.wave);
+    if (/^[a-z0-9-]{1,32}$/.test(String(extra.sticker || ''))) m.sticker = String(extra.sticker);
+    if (extra.game) {
+      const g = extra.game; must(typeof g.id === 'string' && /^[a-z0-9-]{1,40}$/.test(g.id), 'invalid');
+      m.game = { id: g.id, score: Math.max(0, Math.min(100000000, Math.floor(+g.score || 0))), label: String(g.label || '').slice(0, 60) };
+      if (g.day != null) { must(/^[0-9]{8}$/.test(String(g.day)), 'invalid'); m.game.day = String(g.day); }
+    }
+    must(text.length > 0 || m.img || m.voice || m.game || m.sticker, 'invalid', 'Write a message.');
+    const preview = m.voice ? '🎤 Voice message' : m.sticker ? 'Sticker' : m.game ? '🎮 ' + m.game.label : (m.img ? '📷 ' : '') + (text || (m.img ? 'Photo' : ''));
+    const newest = !atMs || ms(t) >= ms(c.lastMessageAt); // (an older message coming in late doesn't become the conversation's last one)
+    this.W([{ op: 'set', path: p, data: m }].concat(newest ? [{ op: 'update', path: 'conversations/' + cid, data: { lastMessage: preview.slice(0, 130), lastMessageAt: t, lastFrom: me.uid } }] : []));
+  return true;
+};
+/* (5.0.3) a message sent through Firestore while the Mac was away (fallbackMessages, agent.js): it goes in like any other,
+   with every check of sendMessage (a member, not banned, an accepted conversation, sizes), at the time it was sent.
+   Not an operation pages can ask for (it isn't in OPS). Returns false when it is refused (then it is only dropped). */
+Data.prototype.adoptFallback = function (f) {
+  try {
+    if (!f || typeof f.from !== 'string' || typeof f.cid !== 'string' || typeof f.id !== 'string') return false;
+    const c = this.doc('conversations/' + f.cid); const username = (c && c.usernames && c.usernames[f.from]) || '';
+    const extra = {}; for (const k of ['voice', 'dur', 'wave', 'sticker', 'reply', 'game']) if (f[k] != null) extra[k] = f[k];
+    this._sendMessage({ uid: f.from, username }, f.cid, f.text, f.id, f.img || null, extra, +f.t || Date.now());
+    return true;
+  } catch (e) { return false; }
+};
+/* (5.0.3) who may use a conversation's Firestore waiting room while the Mac is away: its people (not banned), for every
+   accepted conversation; agent.js copies it to Firestore (fallback/<cid>) when it changes */
+Data.prototype.fallbackMirror = function () {
+  const out = {};
+  for (const cid of this.s.ids('conversations')) {
+    const c = this.doc('conversations/' + cid); if (!c || c.status !== 'accepted' || !Array.isArray(c.members)) continue;
+    const members = c.members.filter((u) => typeof u === 'string' && !this.s.has('bans/' + u)).sort(); if (members.length < 2) continue;
+    out[cid] = { members, group: !!c.group, name: String(c.name || '').slice(0, 80), usernames: Object.fromEntries(members.map((u) => [u, String((c.usernames || {})[u] || '')])) };
+  }
+  return out;
+};
 module.exports = { Data, OPS, LISTEN, fail };

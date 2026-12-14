@@ -93,7 +93,7 @@
         try {
           if (it.kind === 'request') { await withTimeout(F.requestChat(me, it.other, it.text, it.id, PatOS.account.isSystem())); }
           else { try { await withTimeout(F.sendMessage(it.cid, me, it.text, it.id, it.img, it.extra)); } catch (e) { // (5.0) rules from before stickers and waveforms: send it without them
-              if (!(e && e.code === 'rules' && it.extra && (it.extra.wave || it.extra.sticker))) throw e; const x = Object.assign({}, it.extra); delete x.wave; delete x.sticker; await withTimeout(F.sendMessage(it.cid, me, it.text, it.id, it.img, x)); } if (PatOS.sound && PatOS.sound.play) PatOS.sound.play('sent'); push.message(it.cid); }
+              if (!(e && e.code === 'rules' && it.extra && (it.extra.wave || it.extra.sticker))) throw e; const x = Object.assign({}, it.extra); delete x.wave; delete x.sticker; await withTimeout(F.sendMessage(it.cid, me, it.text, it.id, it.img, x)); } if (PatOS.sound && PatOS.sound.play) PatOS.sound.play('sent'); push.message(it.cid, it.id); }
         } catch (e) {
           if (e && e.code === 'offline') break; // try again later
           let there = false; if (it.kind !== 'request') { try { there = await F.messageExists(it.cid, it.id); } catch (x) {} } // it may have gone through already
@@ -128,7 +128,7 @@
     /* signed out: this device stops getting this account's messages */
     async drop() { push.tok = null; push.on = false; if (!push.supported()) return; try { const reg = await push.reg(); const sub = reg && await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) {} },
     /* after sending: the server tells the other person's devices */
-    message(cid) { if (push.supported() && me) push.post('message', { cid }).catch(() => {}); },
+    message(cid, mid) { if (push.supported() && me) push.post('message', mid ? { cid, mid } : { cid }).catch(() => {}); }, // (mid: 5.0.3, a message that went through Firestore while the Mac was away)
     on: false, error: ''
   };
   /* asks for the Notifications permission (needs a click), then turns pushes on */

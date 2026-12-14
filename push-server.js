@@ -116,12 +116,32 @@ async function who(req) {
   }
   const c = await verifyIdToken(m[1]); return { uid: c.sub, token: m[1] };
 }
+/* (5.0.3) a message that waits in Firestore while the Mac is away (fallbackMessages/<mid>, readable only by the people in
+   its chat: the asker's own token is used, so the rules decide) and who is in that chat (fallback/<cid>) */
+async function waiting(cid, mid, token, emu) {
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(mid)) return null;
+  const base = (emu ? 'http://' + emu : 'https://firestore.googleapis.com') + '/v1/projects/' + encodeURIComponent(PROJECT()) + '/databases/(default)/documents/';
+  const get = async (p) => { const r = await fetch(base + p, { headers: { Authorization: 'Bearer ' + token } }); return r.ok ? (await r.json()).fields || {} : null; };
+  const [m, c] = await Promise.all([get('fallbackMessages/' + encodeURIComponent(mid)), get('fallback/' + encodeURIComponent(cid))]);
+  if (!m || !c) return null;
+  const sv = (x) => (x && (x.stringValue != null ? x.stringValue : x.timestampValue)) || '';
+  if (sv(m.cid) !== cid) return null;
+  const voice = !!m.voice, sticker = !!m.sticker, img = !!m.img; const text = sv(m.text);
+  return {
+    members: ((c.members && c.members.arrayValue && c.members.arrayValue.values) || []).map((v) => v.stringValue),
+    group: !!(c.group && c.group.booleanValue), name: sv(c.name), status: 'accepted', lastFrom: sv(m.from),
+    lastMessage: voice ? '🎤 Voice message' : sticker ? 'Sticker' : (img ? '📷 ' : '') + (text || (img ? 'Photo' : '')),
+    lastAt: Date.parse(sv(m.at)) || Number((m.t && m.t.integerValue) || 0) || Date.now(),
+    usernames: Object.fromEntries(Object.entries((c.usernames && c.usernames.mapValue && c.usernames.mapValue.fields) || {}).map(([k, v]) => [k, v.stringValue || '']))
+  };
+}
 /* a conversation, as the asker may see it: (5.0.3) from PatOS Data on the owner's Mac (data-relay.js; the Mac checks that
    the asker is in it), or from the Firestore emulator in tests */
-async function conversation(cid, token, uid) {
+async function conversation(cid, token, uid, mid) {
   const emu = (process.env.FIRESTORE_EMULATOR_HOST || '').trim();
   const relay = require('./data-relay.js');
-  if (!emu && relay.online()) { // (the Mac is there: PatOS Data has it; otherwise Firestore, where Messages go while the Mac is away)
+  if (mid && !relay.online()) { const w = await waiting(cid, mid, token, emu); if (w) return w; } // (5.0.3: sent through Firestore while the Mac was away)
+  if (relay.online()) { // (the Mac is there: PatOS Data has it; otherwise Firestore, where Messages go while the Mac is away)
     const r = await relay.ask({ uid, username: '' }, 'pushConversation', [cid]);
     if (r.error === 'rules' || r.error === 'invalid') throw fail(403, 'Not your conversation.');
     if (!r.error) return r.v;
@@ -171,7 +191,8 @@ async function handle(req, res, url) {
     if (p === '/api/push/unsubscribe') { if (b && typeof b.endpoint === 'string') { const l = load()[me.uid] || []; if (l.some((x) => x.endpoint === b.endpoint)) removeSub(b.endpoint); } return send(res, 200, { ok: true }); }
     if (p === '/api/push/message') {
       const cid = String((b && b.cid) || ''); if (!/^[\w-]{1,200}$/.test(cid)) return send(res, 400, { error: 'Bad request' });
-      const c = await conversation(cid, me.token, me.uid);
+      const mid = typeof (b && b.mid) === 'string' ? b.mid : '';
+      const c = await conversation(cid, me.token, me.uid, mid);
       if (!c.members.includes(me.uid) || c.status !== 'accepted' || c.lastFrom !== me.uid) return send(res, 200, { sent: 0 });
       if (!(Date.now() - c.lastAt < 120000) || recent.get(cid) === c.lastAt) return send(res, 200, { sent: 0 }); // only a message just sent, once
       recent.set(cid, c.lastAt); if (recent.size > 10000) recent.clear();
