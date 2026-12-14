@@ -410,7 +410,7 @@ PatOS.legalDocs = {
 ],
 [
 "Where your messages are kept",
-"Every conversation, its messages, and the photos, voice messages, replies, reactions and game challenges in it are stored in PatOS Data, so they are the same on all of your devices and reach the person you write to. Only the people in a conversation can read it through PatOS. While that computer can’t be reached, new messages wait in Google Firestore and are deleted from it as soon as they are moved to PatOS Data."
+"Every conversation, its messages, and the photos, voice messages, replies, reactions and game challenges in it are stored in PatOS Data, so they are the same on all of your devices and reach the person you write to. Only the people in a conversation can read it through PatOS. While the computer that holds PatOS Data can’t be reached, new messages wait in Google Firestore and are deleted from it as soon as they are moved to PatOS Data."
 ],
 [
 "Messages are not end-to-end encrypted",
@@ -443,7 +443,7 @@ PatOS.legalDocs = {
 ],
 [
 "Où vos messages sont conservés",
-"Chaque conversation, ses messages, ainsi que les photos, messages vocaux, réponses, réactions et défis de jeu qu’elle contient sont conservés dans PatOS Data, pour être les mêmes sur tous vos appareils et parvenir à la personne à qui vous écrivez. Seules les personnes d’une conversation peuvent la lire dans PatOS. Quand cet ordinateur est injoignable, les nouveaux messages attendent dans Google Firestore et en sont supprimés dès qu’ils sont déplacés dans PatOS Data."
+"Chaque conversation, ses messages, ainsi que les photos, messages vocaux, réponses, réactions et défis de jeu qu’elle contient sont conservés dans PatOS Data, pour être les mêmes sur tous vos appareils et parvenir à la personne à qui vous écrivez. Seules les personnes d’une conversation peuvent la lire dans PatOS. Quand l’ordinateur qui contient PatOS Data est injoignable, les nouveaux messages attendent dans Google Firestore et en sont supprimés dès qu’ils sont déplacés dans PatOS Data."
 ],
 [
 "Les messages ne sont pas chiffrés de bout en bout",

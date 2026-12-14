@@ -33,7 +33,7 @@ test('Legal & Regulatory: every document, the licenses, the card, both languages
   assert.equal(oss.find((o) => /^xterm\.js/.test(o[0]))[2], fs.readFileSync(path.join(ROOT, 'vendor/xterm/LICENSE'), 'utf8'), 'xterm.js (the Terminal, 4.3)');
   // honest about Messages
   await page.click('.st-lr-row:has-text("Messages")');
-  assert.match(await page.innerText('.st-lr-doc'), /not end-to-end encrypted[\s\S]*owner of the PatOS Firebase project/);
+  assert.match(await page.innerText('.st-lr-doc'), /not end-to-end encrypted[\s\S]*owner of PatOS can read them/);
   await page.click('.st-lr-back');
   // in French: the same documents, written in French
   await ev(() => { PatOS.setLanguage('fr'); PatOS.wm.windowsOf('settings')[0]._legal.list(); });
