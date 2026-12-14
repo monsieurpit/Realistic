@@ -973,6 +973,7 @@
     if (ext === 'patapp' && PatOS.patapps) return PatOS.patapps.installFromFile(path).catch((e) => PatOS.alertBox(PatOS.t('That didn’t work'), String(e.message || e), { icon: 'appstore' }));
     if (ext === 'patappproject' && PatOS.apps.pitstudio) return PatOS.launch('pitstudio', { importPath: path });
     if (ext === 'ics' && PatOS.apps.calendar) return PatOS.launch('calendar', { ics: path });
+    if (ext === 'showme') return PatOS.showme.play(path); // (5.2) a Show Me guide plays on this PatOS (js/showme.js)
     if (ext === 'py' && PatOS.apps.pitstudio) return PatOS.launch('pitstudio', { playground: { path } });
     if (kind === 'image') return PatOS.launch('photos', { path });
     if (kind === 'audio') return PatOS.launch('music', { path });

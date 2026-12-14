@@ -1,8 +1,8 @@
 [
   {
     "version": "5.2.0",
-    "beta": 5,
-    "shown": 5,
+    "beta": 6,
+    "shown": 6,
     "date": "2026-12-14",
     "title": {
       "en": "PatOS 5.2: Continuum",
@@ -22,7 +22,10 @@
         "Rewind and Branches now include your settings and each app's data (notes, reminders, calendar, contacts and more), not only files. Review shows a setting's value or an app's data before and now. Passwords are never included.",
         "When Pat does several things for you, like making folders, changing settings or adding reminders, his changes now wait in a branch. A notification, Review Pat’s changes, shows what he did: keep what you want or throw it all away. A single simple change is still just done. Settings › Pat & Intelligence turns this off.",
         "Fixed: cleaning up old Rewind moments could rarely remove part of the newest one.",
-        "The close, minimize and full screen buttons are a little bigger (24 pixels), so they're easier to hit."
+        "The close, minimize and full screen buttons are a little bigger (24 pixels), so they're easier to hit.",
+        "Show Me: choose Record a Guide… in the PatOS menu and do something as usual, like changing your wallpaper. PatOS writes down each step in words, never a video, and saves the guide in Documents › Show Me.",
+        "Open a guide, or send it to a friend, and it plays on their own screen: a card says what to do and a ring goes around the real button. It moves on when you do the step, or choose Do It for Me or Run All. What you type in a password field is never kept.",
+        "Shortcuts has a new step, Play a Show Me guide, that does a whole guide for you."
       ],
       "fr": [
         "Rewind : PatOS garde maintenant un moment de vos fichiers et fenêtres toutes les quelques minutes. Appuyez sur Alt+Z (ou choisissez Rewind… dans le menu PatOS) pour revenir en arrière : glissez le curseur vers un moment précédent et voyez ses fenêtres et chaque fichier modifié depuis.",
@@ -37,7 +40,10 @@
         "Rewind et les branches incluent maintenant vos réglages et les données de chaque app (notes, rappels, calendrier, contacts et plus), pas seulement les fichiers. La révision montre la valeur d’un réglage ou les données d’une app avant et maintenant. Les mots de passe ne sont jamais inclus.",
         "Quand Pat fait plusieurs choses pour vous, comme créer des dossiers, changer des réglages ou ajouter des rappels, ses changements attendent maintenant dans une branche. Une notification, Réviser les changements de Pat, montre ce qu’il a fait : gardez ce que vous voulez ou jetez tout. Un seul changement simple est encore fait directement. Réglages › Pat et Intelligence désactive cette option.",
         "Corrigé : le ménage des anciens moments de Rewind pouvait rarement effacer une partie du plus récent.",
-        "Les boutons fermer, réduire et plein écran sont un peu plus grands (24 pixels), pour être plus faciles à toucher."
+        "Les boutons fermer, réduire et plein écran sont un peu plus grands (24 pixels), pour être plus faciles à toucher.",
+        "Show Me : choisissez Enregistrer un guide… dans le menu PatOS et faites quelque chose comme d’habitude, par exemple changer votre fond d’écran. PatOS note chaque étape en mots, jamais en vidéo, et garde le guide dans Documents › Show Me.",
+        "Ouvrez un guide, ou envoyez-le à un ami, et il joue sur son propre écran : une carte dit quoi faire et un cadre entoure le vrai bouton. Il avance quand vous faites l’étape, ou choisissez Faites-le pour moi ou Tout faire. Ce que vous tapez dans un champ de mot de passe n’est jamais gardé.",
+        "Raccourcis a une nouvelle étape, Lire un guide Show Me, qui fait tout un guide pour vous."
       ]
     }
   },

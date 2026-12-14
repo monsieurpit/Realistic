@@ -265,6 +265,7 @@
         { divider: true },
         { label: 'Rewind…', shortcut: 'Alt+Z', action: () => PatOS.rewind && PatOS.rewind.show() },
         ...(PatOS.branches ? PatOS.branches.menuItems() : []), // (5.2) Branches: Try Something…, Review, Resume (js/branches.js)
+        PatOS.showmeRecording ? { label: 'Stop Recording Guide', action: () => PatOS.showme.stop() } : { label: 'Record a Guide…', action: () => PatOS.showme.record() }, // (5.2) Show Me (js/showme.js, loaded when used)
         { label: 'Force Quit…', action: () => PatOS.launch('activity') },
         { divider: true },
         { label: 'Sleep', action: () => PatOS.power.sleep() },
@@ -858,7 +859,7 @@
   /* =========================== LAUNCHPAD =========================== */
   const CATS = ['Apps', 'Office', '3D & Games', 'Utilities'];
   // (5.0) the welcome tour (js/tour.js, loaded when shown): once after making an account, and once after updating to 5.0
-  PatOS.lazyExports({ tour: 'js/tour.js' });
+  PatOS.lazyExports({ tour: 'js/tour.js', showme: 'js/showme.js' }); // (5.2) Show Me: recorded guides (js/showme.js)
   PatOS.welcome50 = () => PatOS.tour.open();
   let tourTimer = null, tourRequested = false;
   const requestWelcomeTour = () => {
