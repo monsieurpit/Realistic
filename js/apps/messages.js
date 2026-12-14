@@ -501,6 +501,7 @@
         const back = h('button', { class: 'm2-ibtn m2-back', 'aria-label': T('Back'), onclick: () => { win.el.classList.remove('m2-chat'); } }, '‹');
         const tools = h('div', { class: 'm2-htools' });
         if (c && c.status === 'accepted') {
+          if (!isSys(ouid) && PatOS.gc) tools.append(h('button', { class: 'm2-ibtn', title: T('Weekly Cup'), 'aria-label': T('Weekly Cup'), html: sym('trophy'), onclick: () => cupSheet(c) })); // (5.2)
           tools.append(h('button', { class: 'm2-ibtn' + (find ? ' on' : ''), title: T('Search in this chat'), 'aria-label': T('Search in this chat'), html: sym('search'), onclick: () => { find = find ? null : { q: '', i: 0 }; redraw(); if (find) setTimeout(() => { const f = main.querySelector('.m2-find input'); f && f.focus(); }, 0); } }),
             h('button', { class: 'm2-ibtn', title: T('More'), 'aria-label': T('More'), html: sym('more'), onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); PatOS.menu(chatMenu(c)().concat(god ? [{ divider: true }, { label: ver ? T('Remove Badge') : T('Verify'), action: () => C.verify(other, !ver).then(() => { drawSide(); drawMain(); }).catch(fail) }, { label: isBanned ? T('Unban') : T('Ban'), action: () => (isBanned ? unbanIt(other) : banIt(other)) }] : []), r.right - 180, r.bottom + 4); } }));
         } else if (god) tools.append(h('button', { class: 'btn small' + (isBanned ? '' : ' danger'), onclick: () => (isBanned ? unbanIt(other) : banIt(other)) }, isBanned ? T('Unban') : T('Ban')));
@@ -561,6 +562,7 @@
           .concat(C.isSystem() ? [] : [{ divider: true }, { label: T('Leave Group'), action: async () => { if (!(await PatOS.confirmBox(T('Leave this group?'), T('You won’t get its messages anymore. Someone who made the group can add you back.'), { ok: T('Leave'), icon: 'messages', danger: true }))) return; try { await C.leaveGroup(c.id); cur = null; C.close(); drawSide(); drawMain(); } catch (e) { fail(e); } } }]));
         const tools = h('div', { class: 'm2-htools' },
           h('button', { class: 'm2-ibtn' + (find ? ' on' : ''), title: T('Search in this chat'), 'aria-label': T('Search in this chat'), html: sym('search'), onclick: () => { find = find ? null : { q: '', i: 0 }; redraw(); if (find) setTimeout(() => { const f = main.querySelector('.m2-find input'); f && f.focus(); }, 0); } }),
+          h('button', { class: 'm2-ibtn', title: T('Weekly Cup'), 'aria-label': T('Weekly Cup'), html: sym('trophy'), onclick: () => cupSheet(c) }), // (5.2)
           h('button', { class: 'm2-ibtn', title: T('Group Members'), 'aria-label': T('Group Members'), html: sym('people'), onclick: () => membersSheet(c) }),
           h('button', { class: 'm2-ibtn', title: T('More'), 'aria-label': T('More'), html: sym('more'), onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); PatOS.menu(menu(), r.right - 190, r.bottom + 4); } }));
         main.appendChild(h('div', { class: 'm2-head' }, back, gav('md'), h('div', { class: 'm2-hn' }, h('b', { class: 'm2-name', translate: 'no' }, c.name), h('small', { class: typing ? 'typing' : '', translate: 'no' }, status)), tools));
@@ -689,6 +691,29 @@
           h('small', { class: 'm2-role' }, p.uid === c.owner ? T('Made the group') : isSys(p.uid) ? T('In every group') : p.uid === meUid() ? T('You') : ''),
           canManage(c) && p.uid !== meUid() && !isSys(p.uid) ? h('button', { class: 'btn small', onclick: async () => { if (!(await PatOS.confirmBox(T('Remove') + ' ' + who1(p.uid, p.username) + '?', T('They won’t get this group’s messages anymore.'), { ok: T('Remove'), icon: 'messages', danger: true }))) return; try { await C.removeFromGroup(c.id, p.uid); closeIt(); } catch (e) { fail(e); } } }, T('Remove')) : null))));
         const closeIt = sheet(c.name + ' · ' + c.members.length + ' ' + T('people'), body, canManage(c) && c.members.length < C.MAX_GROUP ? (close) => h('div', { class: 'm2-sh-foot' }, h('button', { class: 'btn primary', onclick: () => { close(); groupSheet(c); } }, T('Add People…'))) : null);
+      }
+
+      /* (5.2) the Weekly Cup: the people in this chat on this week's leaderboards. Each game ranks them; first, second and
+         third get 3, 2 and 1 points, and the most points wins the week. Last week's champion is shown too. */
+      function cupSheet(c) {
+        const gc = PatOS.gc, ui = PatOS.ui; const ids = (c.group ? c.members.map((p) => p.uid) : [meUid(), c.other.uid]).filter((u) => u && !isSys(u));
+        const wk = gc.weekOf(); const left = Math.max(1, Math.ceil((wk.ends - Date.now()) / 86400000));
+        const body = h('div', { class: 'm2-sh-body m2-cup' }, h('p', { class: 'm2-cup-when' }, T(left === 1 ? 'Ends tomorrow' : 'Ends in {n} days').replace('{n}', left) + ' · ' + T('first in a game: 3 points, second: 2, third: 1')), ui.progress(null, 'Loading'));
+        const nm = (p) => h('b', { translate: 'no' }, p.uid === meUid() ? T('You') : '@' + p.username);
+        const play = (x) => h('button', { class: 'btn small', onclick: () => { close(); PatOS.launch(x.app, x.app === 'games' ? { game: x.game } : {}); } }, T('Play Game'));
+        const close = sheet(T('Weekly Cup') + (c.group ? ' · ' + c.name : ''), body, (cl) => h('div', { class: 'm2-sh-foot' }, h('button', { class: 'btn', onclick: () => { cl(); challenge(c); } }, T('Send a Challenge')), h('button', { class: 'btn primary', onclick: () => cl() }, T('Done'))));
+        if (!gc.signedIn()) { body.lastChild.replaceWith(ui.empty({ icon: 'trophy', title: 'Sign in to see the Weekly Cup' })); return; }
+        Promise.all([gc.cup(ids), gc.cup(ids, 1)]).then(([now, last]) => {
+          if (!body.isConnected) return; body.lastChild.remove();
+          const champ = last && last.standings[0];
+          if (champ) body.appendChild(h('div', { class: 'm2-cup-champ' }, h('span', { class: 'm2-cup-ti', html: sym('trophy') }), h('span', { class: 'm2-cup-cl' }, T('Last week’s champion:') + ' ', nm(champ)), h('small', {}, champ.points + ' ' + T(champ.points === 1 ? 'point' : 'points'))));
+          if (!now || !now.games.length) { body.appendChild(ui.empty({ icon: 'trophy', title: 'No scores this week yet', text: c.group ? 'Play any game with a leaderboard and the group sees it here.' : 'Play any game with a leaderboard, and so can your friend.' })); return; }
+          body.appendChild(h('h4', { class: 'm2-cup-h' }, T('Standings')));
+          body.appendChild(h('ol', { class: 'm2-cup-list' }, ...now.standings.slice(0, 10).map((p, i) => h('li', { class: p.uid === meUid() ? 'me' : '' }, h('span', { class: 'm2-cup-n' + (i < 3 ? ' top' + (i + 1) : '') }, String(i + 1)), av(p.username, p.uid, 'sm'), nm(p), h('small', {}, p.points + ' ' + T(p.points === 1 ? 'point' : 'points'))))));
+          now.games.forEach((x) => body.appendChild(h('div', { class: 'm2-cup-game' },
+            h('div', { class: 'm2-cup-gh' }, h('b', {}, T(x.name)), play(x)),
+            h('ol', { class: 'm2-cup-list small' }, ...x.list.slice(0, 5).map((p, i) => h('li', { class: p.uid === meUid() ? 'me' : '' }, h('span', { class: 'm2-cup-n' + (i < 3 ? ' top' + (i + 1) : '') }, String(i + 1)), nm(p), h('small', {}, Number(p.score).toLocaleString(PatOS.locale))))))));
+        }).catch(() => { if (!body.isConnected) return; body.lastChild.replaceWith(ui.empty({ icon: 'trophy', title: 'The Weekly Cup isn’t available right now', text: 'Check your connection and try again.' })); });
       }
 
       /* ================= the composer ================= */

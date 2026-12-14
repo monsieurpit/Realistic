@@ -5,7 +5,10 @@
    - Stats and achievements are kept on this device (gcStats, gcAch) and synced like other settings.
    - Leaderboards: Firestore scores/{board}/players/{uid}, one best score each, that only goes up (see firestore.rules).
      Friends are the people you have a conversation with in Messages. Signed out, everything else still works.
-   - Daily challenge: the same 2048 for everyone each day (a seed from the date), with its own board. */
+   - Daily challenge: the same 2048 for everyone each day (a seed from the date), with its own board.
+   - (5.2) This week: every game with a leaderboard also has a board for the week (<game>-w<year><week>, ISO weeks, a
+     new one each Monday), so everyone gets a fresh shot. The Weekly Cup (Messages) ranks the people in a chat on those
+     boards: 3 points for first in a game, 2 for second, 1 for third. No server change: a board is any short name. */
 (function () {
   'use strict';
   const T = (s) => PatOS.t(s);
@@ -70,6 +73,15 @@
   const dayId = (d) => { d = d || new Date(); return '' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0'); };
   function seeded(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   const dailyKey = (game, id) => game === '2048' ? id : game + ':' + id; // (each game keeps its own best of the day; 2048 as before)
+  /* ---------- (5.2) the week: ISO week of the year (Monday to Sunday), local time ---------- */
+  function weekOf(d) {
+    d = d ? new Date(d) : new Date(); const t = new Date(d.getFullYear(), d.getMonth(), d.getDate()); const day = (t.getDay() + 6) % 7; // (Monday 0)
+    t.setDate(t.getDate() - day + 3); const year = t.getFullYear(); const jan4 = new Date(year, 0, 4);
+    const week = 1 + Math.round(((t - jan4) / 86400000 - 3 + ((jan4.getDay() + 6) % 7)) / 7);
+    const start = new Date(d.getFullYear(), d.getMonth(), d.getDate() - day); const end = new Date(start); end.setDate(start.getDate() + 7);
+    return { id: '' + year + String(week).padStart(2, '0'), start: start.getTime(), ends: end.getTime() };
+  }
+  const weekBoard = (game, back) => { const w = weekOf(Date.now() - (back || 0) * 7 * 86400000); return game + '-w' + w.id; };
   const seedOf = (id) => [...('patos-daily-' + id)].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
 
   /* ---------- leaderboards ---------- */
@@ -98,6 +110,7 @@
       if (r.win && r.level === 6) s.ev.big = (s.ev.big || 0) + 1;
       a[game] = s; store.set('gcStats', a);
       if (GAMES[game].board && score > 0 && score > before) post(game, score);
+      if (GAMES[game].board && score > 0) { const wb = weekBoard(game); const wk = store.get('gcWeekBest', {}) || {}; if (score > (wk[wb] || 0)) { const keep = {}; Object.keys(wk).filter((k) => k.endsWith(wb.slice(-7))).forEach((k) => { keep[k] = wk[k]; }); keep[wb] = score; store.set('gcWeekBest', keep); post(wb, score); } }
       if (r.daily) {
         const days = store.get('gcDailyDays', []) || []; if (!days.includes(r.daily)) store.set('gcDailyDays', days.concat([r.daily]).slice(-400));
         const key = dailyKey(game, r.daily); if (game !== '2048') s.ev.daily = (s.ev.daily || 0) + 1, a[game] = s, store.set('gcStats', a);
@@ -112,6 +125,20 @@
     /* (5.0) today's run of another game: its own seed, best and board */
     dailyFor(game) { const id = dayId(); const seed = seedOf(game + '-' + id); return { id, seed, rand: seeded(seed), best: (store.get('gcDailyBest', {}) || {})[dailyKey(game, id)] || 0, board: game + '-d' + id }; },
     dayId, seeded,
+    /* (5.2) this week's boards, and the Weekly Cup of a chat */
+    weekOf, weekBoard, weekBest: (game) => (store.get('gcWeekBest', {}) || {})[weekBoard(game)] || 0,
+    boardGames: () => Object.keys(GAMES).filter((g) => GAMES[g].board),
+    async scoresOf(board, uids) { const F = await cloud(); if (!F || !me()) return null; await flush(); return F.scoreOf(board, uids); },
+    /* everyone in uids on this week's boards (back = 1: last week): each game's ranking, and the Cup standings */
+    async cup(uids, back) {
+      const F = await cloud(); if (!F || !me()) return null; await flush();
+      uids = [...new Set(uids)].slice(0, 500); const games = [];
+      for (const g of gc.boardGames()) { const list = await F.scoreOf(weekBoard(g, back), uids); if (list && list.length) games.push({ game: g, name: GAMES[g].name, app: GAMES[g].app, list }); }
+      const pts = new Map();
+      games.forEach((x) => x.list.slice(0, 3).forEach((p, i) => { const o = pts.get(p.uid) || { uid: p.uid, username: p.username, points: 0, firsts: 0 }; o.points += 3 - i; if (!i) o.firsts++; pts.set(p.uid, o); }));
+      const standings = [...pts.values()].sort((a, b) => b.points - a.points || b.firsts - a.firsts || (a.username < b.username ? -1 : 1));
+      return { week: weekOf(Date.now() - (back || 0) * 7 * 86400000), games, standings };
+    },
     /* the boards: everyone's top scores, or you and your friends */
     signedIn: () => !!me(),
     async top(board, n) { const F = await cloud(); if (!F) return null; await flush(); return F.scoreTop(board, n || 50); },

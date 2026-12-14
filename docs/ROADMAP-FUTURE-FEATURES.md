@@ -10,6 +10,7 @@
 | O1 Rewind (flagship) | 5.2.0 beta 1 | First version: moments of the files and windows, restore one file, every file or the windows ([REWIND.md](REWIND.md)). Not yet: settings and app data, single paragraphs, the operation journal |
 | O2 Branches | 5.2.0 beta 2, finished in beta 5 | Files, settings and app data (never passwords); keep part, throw away, set aside and resume; Pat's multi-step jobs wait in a branch for your review ([BRANCHES.md](BRANCHES.md)) |
 | O4 Show Me | 5.2.0 beta 6 | Record steps in words, save as a .showme file, play as a live guide with a ring on the real control, Do It for Me, Run All, a Shortcuts step; passwords never kept ([SHOWME.md](SHOWME.md)). Not yet: drag and drop, scrolling |
+| I5 Game Center 2 (part) | 5.2.0 beta 7 | Weekly leaderboards for every board game, and the Weekly Cup in Messages chats (points per game, last week's champion) ([WEEKLY-CUP.md](WEEKLY-CUP.md)). Not yet: friends' activity, challenges across games |
 | O4 Show Me, C13 Writing Tools | later 5.2 betas | Not started |
 
 ## Context

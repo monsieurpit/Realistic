@@ -1,8 +1,8 @@
 [
   {
     "version": "5.2.0",
-    "beta": 6,
-    "shown": 6,
+    "beta": 7,
+    "shown": 7,
     "date": "2026-12-14",
     "title": {
       "en": "PatOS 5.2: Continuum",
@@ -25,7 +25,9 @@
         "The close, minimize and full screen buttons are a little bigger (24 pixels), so they're easier to hit.",
         "Show Me: choose Record a Guide… in the PatOS menu and do something as usual, like changing your wallpaper. PatOS writes down each step in words, never a video, and saves the guide in Documents › Show Me.",
         "Open a guide, or send it to a friend, and it plays on their own screen: a card says what to do and a ring goes around the real button. It moves on when you do the step, or choose Do It for Me or Run All. What you type in a password field is never kept.",
-        "Shortcuts has a new step, Play a Show Me guide, that does a whole guide for you."
+        "Shortcuts has a new step, Play a Show Me guide, that does a whole guide for you.",
+        "This Week: every game with a leaderboard (2048, Snake, Breakout, Orb Runner, Slither) now has a board for the week that starts over every Monday, so everyone gets a fresh shot. Games › Leaderboards opens on This Week; All Time is one click away.",
+        "Weekly Cup in Messages: press the trophy in any group chat (or a chat with a friend) to see who's winning the week. First place in a game gets 3 points, second 2, third 1, and the most points wins the Cup. You also see last week's champion and each game's ranking, with a Play button and Send a Challenge."
       ],
       "fr": [
         "Rewind : PatOS garde maintenant un moment de vos fichiers et fenêtres toutes les quelques minutes. Appuyez sur Alt+Z (ou choisissez Rewind… dans le menu PatOS) pour revenir en arrière : glissez le curseur vers un moment précédent et voyez ses fenêtres et chaque fichier modifié depuis.",
@@ -43,7 +45,9 @@
         "Les boutons fermer, réduire et plein écran sont un peu plus grands (24 pixels), pour être plus faciles à toucher.",
         "Show Me : choisissez Enregistrer un guide… dans le menu PatOS et faites quelque chose comme d’habitude, par exemple changer votre fond d’écran. PatOS note chaque étape en mots, jamais en vidéo, et garde le guide dans Documents › Show Me.",
         "Ouvrez un guide, ou envoyez-le à un ami, et il joue sur son propre écran : une carte dit quoi faire et un cadre entoure le vrai bouton. Il avance quand vous faites l’étape, ou choisissez Faites-le pour moi ou Tout faire. Ce que vous tapez dans un champ de mot de passe n’est jamais gardé.",
-        "Raccourcis a une nouvelle étape, Lire un guide Show Me, qui fait tout un guide pour vous."
+        "Raccourcis a une nouvelle étape, Lire un guide Show Me, qui fait tout un guide pour vous.",
+        "Cette semaine : chaque jeu avec un classement (2048, Snake, Breakout, Orb Runner, Slither) a maintenant un classement de la semaine qui recommence chaque lundi, pour que tout le monde ait sa chance. Jeux › Classements s’ouvre sur Cette semaine; Depuis toujours est à un clic.",
+        "Coupe de la semaine dans Messages : appuie sur le trophée dans un groupe (ou une conversation avec un ami) pour voir qui gagne la semaine. La première place dans un jeu donne 3 points, la deuxième 2, la troisième 1, et le plus de points gagne la Coupe. Tu vois aussi le champion de la semaine dernière et le classement de chaque jeu, avec Jouer et Envoyer un défi."
       ]
     }
   },

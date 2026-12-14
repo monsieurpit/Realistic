@@ -55,7 +55,7 @@
      (js/sync.js), without histories, caches and games. Never passwords, sign-in or keys. Each value is stored once, by
      its content ("j:" keys in the text store), so moments share what didn't change. */
   const NOT_DATA = new Set(['browserHistory', 'ytHistory', 'calcHistory', 'dictRecent', 'translateHist', 'focusHistory', 'fcStreak', 'linkRoom', 'spacesLinks', 'commonsJoined',
-    'gamesBest', 'gcAch', 'gcStats', 'gcDailyBest', 'gcDailyDays', 'solStats', 'sudokuBest', 'typingBest', 'tttScore', 'slitherBest', 'slitherSkin', 'slitherName',
+    'gamesBest', 'gcAch', 'gcStats', 'gcDailyBest', 'gcDailyDays', 'gcWeekBest', 'solStats', 'sudokuBest', 'typingBest', 'tttScore', 'slitherBest', 'slitherSkin', 'slitherName',
     'orbBest', 'orbWallet', 'orbOwned', 'orbBall', 'orbWorldMax', 'solGame', 'sudokuGame']);
   const SECRET = /password|passcode|pin$|token|secret|key$|^account|^sync|^link|vault/i;
   const KEY_APP = { notes: 'notes', noteFolders: 'notes', noteSort: 'notes', stickies: 'stickies', journal: 'journal', calendar: 'calendar', reminders: 'reminders', remLists: 'reminders',

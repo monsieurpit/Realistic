@@ -31,7 +31,7 @@
     // installed apps and what they saved, Messages (pinned and muted chats), Commons, Shared Spaces, PatDrop
     'patApps', 'patAppData', 'msgPinned', 'msgMuted', 'commonsJoined', 'spacesLinks', 'linkRoom',
     // Games: scores, achievements, Orb Runner's wallet and balls
-    'gamesBest', 'gcAch', 'gcStats', 'gcDailyBest', 'gcDailyDays', 'solStats', 'sudokuBest', 'typingBest', 'tttScore', 'slitherBest', 'slitherSkin', 'slitherName',
+    'gamesBest', 'gcAch', 'gcStats', 'gcDailyBest', 'gcDailyDays', 'gcWeekBest', 'solStats', 'sudokuBest', 'typingBest', 'tttScore', 'slitherBest', 'slitherSkin', 'slitherName',
     'orbBest', 'orbWallet', 'orbOwned', 'orbBall', 'orbWorldMax', 'solGame', 'sudokuGame'
   ]);
   const APP_PREFIX = ['pdfAnn:']; // (Preview's notes on a PDF, one key per file)

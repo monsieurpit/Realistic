@@ -324,7 +324,7 @@
       const side = h('div', { class: 'gm-sidewrap' }), main = h('div', { class: 'gm-main' });
       const body = h('div', { class: 'gm-body', tabindex: '0' });
       const root = h('div', { class: 'gm-root' }, side, main, body); win.body.appendChild(root);
-      let page = (args && args.page) || 'home', cur = null, game = null, isOver = false, board = '2048', who = 'friends';
+      let page = (args && args.page) || 'home', cur = null, game = null, isOver = false, board = '2048', who = 'friends', period = (args && args.period) || 'week';
       const visible = () => !document.hidden && PatOS.wm.active === win;
       const seenNew = () => PatOS.store.get('gcSeenNew', []) || [];
       const markSeen = (id) => { if (NEW[id] && !seenNew().includes(id)) PatOS.store.set('gcSeenNew', seenNew().concat([id])); };
@@ -417,14 +417,18 @@
       function leaderboards() {
         main.appendChild(header('Leaderboards'));
         const d = gc.daily(); const boardsList = BOARDS.concat([['2048-d' + d.id, 'Daily']]);
-        main.appendChild(h('div', { class: 'gm-bctl' }, ui.segmented(boardsList.map(([v, l]) => [v, T(l)]), board, (v) => { board = v; draw(); }), ui.segmented([['friends', T('Friends')], ['all', T('Everyone')]], who, (v) => { who = v; draw(); })));
+        const daily = /-d\d+$/.test(board); const wk = gc.weekOf(); const left = Math.max(1, Math.ceil((wk.ends - Date.now()) / 86400000));
+        main.appendChild(h('div', { class: 'gm-bctl' }, ui.segmented(boardsList.map(([v, l]) => [v, T(l)]), board, (v) => { board = v; draw(); }),
+          daily ? null : ui.segmented([['week', T('This Week')], ['ever', T('All Time')]], period, (v) => { period = v; draw(); }), // (5.2) a fresh board every Monday
+          ui.segmented([['friends', T('Friends')], ['all', T('Everyone')]], who, (v) => { who = v; draw(); })));
+        if (!daily && period === 'week') main.appendChild(h('p', { class: 'gm-bnote' }, T(left === 1 ? 'A new week starts tomorrow.' : 'A new week starts in {n} days.').replace('{n}', left)));
         const out = h('div', { class: 'gm-board' }); main.appendChild(out);
         if (!gc.signedIn()) { out.appendChild(ui.empty({ icon: 'chart', title: 'Sign in to see leaderboards', text: 'Your friends are the people you talk to in Messages.', action: PatOS.accountUI ? ['Sign In', () => PatOS.accountUI.open()] : null })); return; }
         out.appendChild(ui.progress(null, 'Loading'));
-        const want = board, w = who;
-        (w === 'friends' ? gc.friends(want) : gc.top(want, 50)).then((l) => {
-          if (want !== board || w !== who || !out.isConnected) return; out.innerHTML = '';
-          if (!l || !l.length) { out.appendChild(ui.empty({ icon: 'trophy', title: 'No scores yet', text: w === 'friends' ? 'Play, and your friends’ scores show up here.' : 'Be the first.' })); return; }
+        const want = board, w = who, per = period; const id = !daily && per === 'week' ? gc.weekBoard(want) : want;
+        (w === 'friends' ? gc.friends(id) : gc.top(id, 50)).then((l) => {
+          if (want !== board || w !== who || per !== period || !out.isConnected) return; out.innerHTML = '';
+          if (!l || !l.length) { out.appendChild(ui.empty({ icon: 'trophy', title: 'No scores yet', text: !daily && per === 'week' ? 'Nobody has played this week yet. Be the first.' : w === 'friends' ? 'Play, and your friends’ scores show up here.' : 'Be the first.' })); return; }
           const m = gc.me();
           out.appendChild(ui.group(l.map((x, i) => h('div', { class: 'gm-rank' + (m && x.uid === m.uid ? ' me' : '') }, h('span', { class: 'gm-rn' + (i < 3 ? ' top' + (i + 1) : '') }, String(i + 1)), ui.avatar(x.username), h('b', { translate: 'no' }, '@' + x.username), h('span', { class: 'gm-rs' }, fmtN(x.score))))));
         }).catch(() => { if (!out.isConnected) return; out.innerHTML = ''; out.appendChild(ui.empty({ icon: 'chart', title: 'Leaderboards aren’t available right now', text: 'Check your connection and try again.', action: ['Try Again', draw] })); });

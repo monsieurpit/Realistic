@@ -451,6 +451,13 @@
 .m2-sh-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 12px 6px 18px; } .m2-sh-head b { font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m2-sh-body { display: flex; flex-direction: column; gap: 6px; padding: 4px 16px 12px; min-height: 0; overflow: auto; } .m2-sh-body > .field { width: 100%; box-sizing: border-box; }
 .m2-sh-body .m2-h { display: flex; justify-content: space-between; padding: 8px 2px 2px; }
+/* (5.2) the Weekly Cup */
+.m2-cup { gap: 10px; } .m2-cup-when { margin: 0; font-size: 12px; color: var(--text2); }
+.m2-cup-champ { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-radius: var(--r-md); background: var(--card); font-size: 13px; } .m2-cup-ti { display: grid; flex: none; color: var(--accent); } .m2-cup-champ svg { width: 18px; height: 18px; } .m2-cup-cl { flex: 1; min-width: 0; } .m2-cup-champ small { flex: none; white-space: nowrap; color: var(--text2); }
+.m2-cup-h { margin: 4px 0 0; font-size: 13px; font-weight: 600; }
+.m2-cup-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; } .m2-cup-list li { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 8px; border-radius: var(--r-sm); font-size: 14px; } .m2-cup-list li.me { background: var(--hover); } .m2-cup-list small { margin-left: auto; color: var(--text2); font-variant-numeric: tabular-nums; } .m2-cup-list.small li { min-height: 28px; font-size: 13px; }
+.m2-cup-n { width: 20px; text-align: center; font-weight: 700; color: var(--text2); font-variant-numeric: tabular-nums; } .m2-cup-n.top1 { color: #c99a06; } .m2-cup-n.top2 { color: #8e8e93; } .m2-cup-n.top3 { color: #b0663a; }
+.m2-cup-game { padding: 8px 0 0; border-top: .5px solid var(--border); } .m2-cup-gh { display: flex; align-items: center; justify-content: space-between; padding: 0 8px 4px; }
 .m2-sh-count { font-variant-numeric: tabular-nums; color: var(--text3); font-weight: 500; }
 .m2-sh-list { display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow: auto; }
 .m2-pick { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; cursor: pointer; font-size: 13.5px; } .m2-pick:hover { background: var(--hover); }
