@@ -3274,6 +3274,7 @@ window.PatOS.frStrings = {
     "Put in Trash": "À la corbeille",
     /* (5.2) Branches */
     "Review": "Réviser",
+    "Try Something (Branches)": "Essayer quelque chose (Branches)",
     "Branch open": "Branche ouverte",
     "Untitled branch": "Branche sans titre",
     "file changed": "fichier modifié",

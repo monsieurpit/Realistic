@@ -3,7 +3,7 @@
 Try something on your files, then keep it, keep part of it, throw it away, or set it aside for later. The code is `js/branches.js`; it is built on Rewind ([REWIND.md](REWIND.md)).
 
 ## Using it
-- **Start:** PatOS menu › **Try Something…**, or Settings › Storage › Try something. Give the branch a name. Rewind keeps a moment ("Branch: name"), and the Pill shows "Trying: name" with a **Review** button.
+- **Start:** **Alt+Shift+Z**, PatOS menu › **Try Something…**, or Settings › Storage › Try something. Give the branch a name. Rewind keeps a moment ("Branch: name"), and the Pill shows "Trying: name" with a **Review** button. With a branch open, Alt+Shift+Z opens (and closes) Review.
 - **Work as usual.** Changes go to your real files right away; the branch only remembers where it started.
 - **Review** (the Pill, the PatOS menu, or Settings) shows:
   - a plain summary ("2 files changed · 1 file added · 1 file deleted");

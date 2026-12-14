@@ -147,10 +147,10 @@
   // the PatOS menu's entries (js/shell.js)
   function menuItems() {
     const s = state();
-    const out = [s.active ? { label: T('Review Branch “{name}”…').replace('{name}', s.active.name), action: review } : { label: T('Try Something…'), action: ask }];
+    const out = [s.active ? { label: T('Review Branch “{name}”…').replace('{name}', s.active.name), shortcut: 'Alt+Shift+Z', action: review } : { label: T('Try Something…'), shortcut: 'Alt+Shift+Z', action: ask }];
     if (!s.active) s.aside.slice(0, 5).forEach((b) => out.push({ label: T('Resume “{name}”').replace('{name}', b.name), action: async () => { const r = await resume(b.id); PatOS.notify({ title: T('Branch resumed'), body: b.name + (r.copies.length ? ' · ' + r.copies.length + ' ' + T(r.copies.length === 1 ? 'file changed since was kept as a copy' : 'files changed since were kept as copies') : ''), icon: 'finder', duration: 5000 }); } }));
     return out;
   }
 
-  PatOS.branches = { start, changes, summary, keep, discard, setAside, resume, forget, pinned, review, ask, close, menuItems, get active() { return state().active; }, get aside() { return state().aside.slice(); } };
+  PatOS.branches = { start, changes, summary, keep, discard, setAside, resume, forget, pinned, review, ask, close, menuItems, get active() { return state().active; }, get isOpen() { return !!ui; }, get aside() { return state().aside.slice(); } };
 })();

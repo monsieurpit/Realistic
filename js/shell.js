@@ -1835,6 +1835,8 @@
       // (5.1) App Exposé: every window of the app in front
       if (e.altKey && e.key === 'ArrowDown' && !e.target.closest('input, textarea, select, [contenteditable]')) { const w = PatOS.wm.active; if (PatOS.mission.on && PatOS.mission.app) { e.preventDefault(); PatOS.mission.exit(); return; } if (w) { e.preventDefault(); PatOS.mission.enter({ app: w.app.id }); return; } }
       if (e.key === 'F4') { e.preventDefault(); PatOS.launchpad.toggle(); return; }
+      // (5.2) Alt+Z Rewind, Alt+Shift+Z Branches (by the key itself: on a Mac, Alt+Z types Ω)
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyZ') { e.preventDefault(); if (e.shiftKey) { if (PatOS.branches) PatOS.branches.isOpen ? PatOS.branches.close() : PatOS.branches.ask(); } else if (PatOS.rewind) PatOS.rewind.toggle(); return; }
       if (!e.altKey || e.ctrlKey) return;
       const map = {
         w: () => w && w.close(),
@@ -1845,7 +1847,6 @@
         n: () => newWindow(w ? w.app.id : 'finder'),
         l: () => PatOS.launchpad.toggle(),
         f: () => w && (w.app.resizable === false ? null : w.toggleFullscreen()),
-        z: () => PatOS.rewind && PatOS.rewind.toggle(), // (5.2) Rewind
         t: () => PatOS.launch('terminal'),
         e: () => PatOS.launch('finder'),
         b: () => PatOS.launch('browser'),

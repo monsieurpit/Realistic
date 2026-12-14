@@ -965,7 +965,7 @@
             h('p', { class: 'st-note' }, T('Press Ctrl and + to make everything bigger (Ctrl and 0 to reset). On a Chromebook, ChromeVox reads the screen (Ctrl+Alt+Z).'))];
         },
         keyboard() {
-          const sc = [['Ctrl+Space / Alt+Space', 'Spotlight search'], ['Alt+L or F4', 'Launchpad'], ['Alt+↑ or F3', 'Mission Control'], ['Alt+W', 'Close window'], ['Alt+Q', 'Quit app'], ['Alt+M', 'Minimize'], ['Alt+F', 'Zoom window'], ['Alt+← / Alt+→', 'Tile window left / right'], ['Alt+N', 'New window'], ['Alt+`', 'Cycle windows'], ['Alt+T', 'Terminal'], ['Alt+E', 'Piles'], ['Alt+B', 'Patoogle browser'], ['Alt+,', 'Settings'], ['Alt+Esc', 'Lock screen'], ['Esc', 'Close menus & overlays']];
+          const sc = [['Ctrl+Space / Alt+Space', 'Spotlight search'], ['Alt+L or F4', 'Launchpad'], ['Alt+↑ or F3', 'Mission Control'], ['Alt+W', 'Close window'], ['Alt+Q', 'Quit app'], ['Alt+M', 'Minimize'], ['Alt+F', 'Zoom window'], ['Alt+← / Alt+→', 'Tile window left / right'], ['Alt+N', 'New window'], ['Alt+`', 'Cycle windows'], ['Alt+T', 'Terminal'], ['Alt+E', 'Piles'], ['Alt+B', 'Patoogle browser'], ['Alt+,', 'Settings'], ['Alt+Z', 'Rewind'], ['Alt+Shift+Z', 'Try Something (Branches)'], ['Alt+Esc', 'Lock screen'], ['Esc', 'Close menus & overlays']];
           return [h('h3', {}, 'Keyboard Shortcuts'), h('p', { class: 'st-note' }, ''), group(...sc.map(([k, d]) => row(d, h('kbd', {}, k))))];
         },
         storage() {

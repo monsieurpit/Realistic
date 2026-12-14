@@ -76,3 +76,22 @@ test('set a branch aside, change a file meanwhile, and resume it', { skip: skipN
   assert.deepEqual(d, { plan: 'v1', other: 'changed meanwhile' });
   await ctx.close();
 });
+
+test('Alt+Shift+Z starts a branch, then opens its review; Alt+Z (even typed as Ω on a Mac) opens Rewind', { skip: skipNoBrowser }, async () => {
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } }); const page = await ctx.newPage(); await boot(page, srv.base, { fresh: true });
+  await page.keyboard.press('Alt+Shift+KeyZ');
+  await page.waitForSelector('.dlg-layer input', { timeout: 5000 });
+  await page.waitForFunction(() => document.activeElement && document.activeElement.matches('.dlg-layer input'), null, { timeout: 5000 });
+  await page.keyboard.type('Shortcut test'); await page.keyboard.press('Enter');
+  await page.waitForFunction(() => PatOS.branches.active && PatOS.branches.active.name === 'Shortcut test', null, { timeout: 5000 });
+  const menu = await page.evaluate(() => PatOS.branches.menuItems()[0].shortcut);
+  assert.equal(menu, 'Alt+Shift+Z', 'the PatOS menu shows the shortcut');
+  await page.keyboard.press('Alt+Shift+KeyZ');
+  await page.waitForSelector('.br', { timeout: 5000 });
+  await page.keyboard.press('Alt+Shift+KeyZ');
+  await page.waitForFunction(() => !document.querySelector('.br'), null, { timeout: 5000 });
+  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Ω', code: 'KeyZ', altKey: true, bubbles: true })));
+  await page.waitForSelector('.rw:not(.br)', { timeout: 5000 });
+  assert.equal(await page.evaluate(() => PatOS.rewind.isOpen), true);
+  await ctx.close();
+});
