@@ -210,7 +210,7 @@ Each entry gives: what it does and who has it, then what PatOS lacks, then the P
 
 ---
 
-## Part 2: Original PatOS concepts (16)
+## Part 2: Original PatOS concepts (17)
 
 For each idea, "Already exists?" checks whether something similar exists elsewhere.
 
@@ -332,6 +332,25 @@ For each idea, "Already exists?" checks whether something similar exists elsewhe
 - **Already exists?** Self-hosting tools such as Nextcloud, but not part of any operating system.
 - **Evaluation:** Value 3, Wow 4, Build H. Operations, security and support burden. **Future.**
 
+**O17. Playing Now and Game Night** (added for 5.3, from what classmates use most: games, leaderboards, Messages)
+- **What it is:**
+  - **Playing Now:** your chats show who is in a game right now: "@lea is playing Orb Runner · World 4". Tap **Join** to open the same game: the same Daily Run, or the same Chess or Tic-Tac-Toe table. In Messages, a "Playing Now" row sits at the top of the chat list while friends are in a game.
+  - **Game Night:** in a group chat, schedule a session: a game, a time, and "who's in". Members answer In or Out on a card in the chat. PatOS reminds everyone 10 minutes before. At the start time, the card becomes a lobby with **Join**, and the scores of that session make a mini-Cup posted in the chat when it ends ("Game Night winner: @samuel").
+- **Already exists?**
+  - Discord, Steam and Xbox show what friends are playing and support game invites and events, but as separate apps or platforms.
+  - Game Center on Apple platforms has friends and invites, but no "now playing" status in Messages and no scheduled sessions.
+  - No desktop operating system puts it in its own Messages.
+- **How:**
+  - **Presence:** a small record per person on PatOS Data (game, world or table, started at), sent when a game starts and ends and every 60 s while playing. Friends listen to it like typing status. It is cleared on quit, sleep or after 2 minutes of silence.
+  - **Join:** games already accept a starting point (the Daily Run seed, `PatOS.launch(app, args)`). Two-player games (Chess, Tic-Tac-Toe, Connect Four) get a table id through the existing challenge cards, and moves go through the Live Space data path.
+  - **Game Night:** a new message kind (an event card) with RSVPs stored on the message, reminders through `alarms.js` on each member's device, and the session's scores read with `scoreOf` on a board named for the event (`<game>-e<id>`, already allowed). This reuses the Weekly Cup's scoring (5.2 beta 7).
+- **Privacy and school:**
+  - "Show what I'm playing" is a switch, on for friends only, and off with one tap in Settings › Privacy.
+  - Never shown to people you don't have an accepted chat with.
+  - A Focus mode (like School) hides it and silences Game Night reminders.
+- **Evaluation:** Value 5 (daily for gamers), Wow 4, Build M, both. Presence costs one small write a minute per player on the Mac's PatOS Data, so cap it and drop it when the Mac is away. Two-player Join needs the table sync to handle latency.
+- **Order inside 5.3:** Playing Now first (presence and Join for solo games), then Game Night, then Join for two-player tables (after Party Mode's input path, O8).
+
 ---
 
 ## Part 3: Improvements to existing PatOS features (11)
@@ -446,7 +465,7 @@ This is why the features belong together rather than being a grab bag.
 - **Explain Mode (O13).**
 
 ### Saved for later releases
-- **5.3 "Together":** Messages video and screen sharing (I1), real co-editing (I2), Party Mode with gamepad support (O8), Listen Together (I11), Focus Together (O10), Game Overlay (C17), Class Space (C20), Pill Relay (C12), Insert from phone (C23).
+- **5.3 "Together":** Playing Now and Game Night (O17), Messages video and screen sharing (I1), real co-editing (I2), Party Mode with gamepad support (O8), Listen Together (I11), Focus Together (O10), Game Overlay (C17), Class Space (C20), Pill Relay (C12), Insert from phone (C23).
 - **5.4+:**
   - the full Study Desk and school planner (O7, I4, I3);
   - Live Parts (O5);
