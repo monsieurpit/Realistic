@@ -549,6 +549,11 @@
                 row(T('Delete Reports Already Sent'), Object.assign(h('button', { class: 'btn', onclick: askDelete }, T('Delete')), { disabled: !sent }), sent ? T('{n} reports from this device, kept on the server for 90 days.').replace('{n}', sent) : T('None from this device.')),
                 row(T('About Analytics & Privacy'), h('button', { class: 'btn', onclick: () => { goPane('legal'); setTimeout(() => win._legal && win._legal.show('svc-analytics'), 60); } }, T('Read')))));
             }
+            // (5.3) Playing Now: friends see which game you're in (js/together.js); on unless turned off
+            out.appendChild(h('h3', {}, T('Friends')));
+            const gsw = h('button', { class: 'switch' + (S().shareGames !== false ? ' on' : ''), role: 'switch', 'aria-checked': String(S().shareGames !== false), 'aria-label': T('Show What I’m Playing') });
+            gsw.onclick = () => { PatOS.setSetting('shareGames', S().shareGames === false); paint(); };
+            out.appendChild(group(row(T('Show What I’m Playing'), gsw, T('Friends you chat with see the game you’re in, and can join you. Never while a Focus mode is on.'))));
             // Timeline: what PatOS remembers about what you do (js/timeline.js)
             out.appendChild(h('h3', {}, T('Timeline')));
             const days = h('select', { class: 'field', 'aria-label': T('Keep for'), onchange: (e) => PatOS.setSetting('timelineDays', +e.target.value) },

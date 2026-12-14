@@ -14,6 +14,10 @@
 | C17 Game Overlay | 5.2.0 beta 8 | Alt+G in any game: this week's standing, latest chats with a one-line reply and a challenge, Back to Game ([PROFILE-PICTURES.md](PROFILE-PICTURES.md)). Not yet: invites, volume, a gamepad button |
 | Profile pictures | 5.2.0 beta 8 | A selfie, a PatOS photo or one from the computer, shown everywhere and to everyone; a required card after the update with Use Default Picture ([PROFILE-PICTURES.md](PROFILE-PICTURES.md)) |
 | C13 Writing Tools | 5.3 or later | Not started |
+| O17 Playing Now | 5.3.0 beta 6 | Friends see the game you're in, with Join; Settings › Privacy; never during Focus ([TOGETHER-5.3.md](TOGETHER-5.3.md)). Not yet: Game Night, Join for two-player tables |
+| O10 Focus Together | 5.3.0 beta 6 | Sessions in any chat (study, work, read, create, play, hang out), shared timer, pings, messages held until the break, in the Pill |
+| I1 Messages calls (part) | 5.3.0 beta 6 | Voice and video, one-to-one and groups up to 8 (mesh, STUN). Not yet: screen sharing, captions, ringing with PatOS closed |
+| Reconnecting | 5.3.0 beta 6 | The live stream is watched (50 s), woken on screen and network, shorter waits, requests retried on 502/503/504 |
 | Pill upgrade (5.3 start) | 5.3.0 beta 1 | A new look, the Shelf (drop things on the Pill, drag them out later), quick controls (a timer, Do Not Disturb), a new best this week with your place among friends ([PILL-5.3.md](PILL-5.3.md)). Next: Pill Relay (C12), activities from your other devices |
 | Spotlight upgrade | 5.3.0 beta 3 | Tinted glass look; questions in plain words, English or French (weather, time anywhere); routines learned across every kind of result with a two-level Markov chain (items and their kinds), explained and reversible; files by kind, date and folder in plain words; quick keys; recent searches; percentages, days until, world clock, colors. No AI model ([SPOTLIGHT-5.3.md](SPOTLIGHT-5.3.md)). Next: actions with fields (C1) |
 

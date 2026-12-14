@@ -325,7 +325,7 @@
         boxMats.forEach((m, i) => { m.color.copy(L(a.b[i], b.b[i])); m.emissive.copy(tmp); });
       }
       function goWorld(i, instant) {
-        const from = worldOf(S.world), to = worldOf(i); S.world = i;
+        const from = worldOf(S.world), to = worldOf(i); S.world = i; if (PatOS.playingDetail) PatOS.playingDetail('orbrunner', PatOS.t('World') + ' ' + (i + 1)); // (5.3: Playing Now)
         if (instant) { applyColors(colorsOf(to), colorsOf(to), 1); drawSun(to.sun[0], to.sun[1]); decoKind = to.deco; shift = null; showProps(to.props); propK = 1; if (propsOff) { scene.remove(propsOff); propsOff = null; } return; }
         shift = { a: colorsOf(from), b: colorsOf(to), from, to, p: 0, frame: 0 };
         banner.innerHTML = ''; banner.append(h('small', {}, T('World') + ' ' + (i + 1)), h('b', {}, T(to.name)));

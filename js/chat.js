@@ -70,6 +70,7 @@
   function notify(c, body) {
     const mentioned = c.group && me && new RegExp('(^|\\W)@' + me.username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(String(body));
     if (api && api.muted && api.muted().includes(c.id) && !mentioned) return; // (a quiet chat; being @mentioned still comes through)
+    if (PatOS._togHold && PatOS._togHold(c, body)) return; // (5.3: in the focus part of a session together, messages wait until the break)
     try { PatOS.notify({ title: c.group ? c.name : PatOS.account.isSystem(c.other.uid) ? 'PatOS' : c.other.username, body: (c.group && !c.lastFromMe ? (PatOS.account.isSystem(c.lastFrom) ? 'PatOS' : c.lastFromName) + ': ' : '') + String(body).slice(0, 120), icon: 'messages', tag: 'msg-' + c.id, chat: c.id, priority: mentioned ? 'high' : undefined, onClick: () => PatOS.launch('messages', { chat: c.id }) }); if (PatOS.sound && PatOS.sound.pop) PatOS.sound.pop(); } catch (e) {}
   }
 
@@ -79,8 +80,10 @@
     loaded = false; prev.clear();
     offConv = F.listenConversations(me.uid, onConvs, (e) => { lastError = String(e.message || e); emit(); });
     flush(); push.sync();
+    // (5.3) Playing Now, sessions together and calls in Messages (js/together.js, loaded once signed in: calls must ring anywhere)
+    setTimeout(() => { try { if (me && PatOS.together) PatOS.together.start(); } catch (e) {} }, 1200);
   }
-  function stop() { push.drop(); if (offConv) offConv(); if (offMsg) offMsg(); offConv = offMsg = null; convs = []; msgs = []; current = null; loaded = false; me = null; emit(); }
+  function stop() { try { if (PatOS._togetherOn) PatOS.together.stop(); } catch (e) {} push.drop(); if (offConv) offConv(); if (offMsg) offMsg(); offConv = offMsg = null; convs = []; msgs = []; current = null; loaded = false; me = null; emit(); }
 
   /* ---------- sending (through an outbox, so nothing is lost offline) ---------- */
   const withTimeout = (p, t) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('timeout'), { code: 'offline' })), t || 20000))]);

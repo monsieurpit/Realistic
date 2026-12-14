@@ -91,6 +91,9 @@ async function call(op, args, conn) {
       j = await r.json().catch(() => null);
     } catch (e) { throw fail('offline', 'No internet right now.'); }
     if (r.status === 401 && !fresh) { fresh = true; continue; } // (an old sign-in token: a fresh one, once)
+    // (5.3) the server restarting (a new version going live): Railway answers 502/503/504 for a few seconds and the
+    // request never reached PatOS, so it is safe to send again: up to 5 times, about 20 s in all
+    if ((r.status === 502 || r.status === 503 || r.status === 504) && attempt < 5) { await new Promise((ok) => setTimeout(ok, Math.min(8000, 800 * 2 ** attempt) + Math.random() * 400)); continue; }
     if (j && j.error === 'restart' && attempt < 2) continue; // (the Mac started again while it had this: once more)
     if (j && j.error === 'offline') setOnline(false); // (the Mac away: its return is heard on the stream)
     if (j && j.error) { const code = CODES[j.error] || j.error; const e = fail(code, j.message || WORDS[code] || code); if (j.error === 'offline' || j.error === 'timeout') e.macAway = true; throw e; } // (macAway: the server is there, the Mac isn't: Messages go through Firestore)
@@ -102,7 +105,7 @@ async function call(op, args, conn) {
 /* ---------- PatOS Data: live lists ---------- */
 /* One stream per page. Each live list (a "sub") is asked for on it; the Mac sends the first snapshot, then what changed.
    When the stream breaks or the Mac starts again, every list is asked for again. */
-const live = { conn: null, ctrl: null, connecting: false, subs: new Map(), wait: 1000, retryT: null, idleT: null, n: 0, online: true };
+const live = { conn: null, ctrl: null, connecting: false, subs: new Map(), wait: 1000, retryT: null, idleT: null, n: 0, online: true, heard: 0, dog: null, againT: null };
 function subId() { return 's' + (++live.n).toString(36) + Math.random().toString(36).slice(2, 6); }
 function connect() {
   if (live.ctrl || live.connecting || !live.subs.size) return;
@@ -115,8 +118,12 @@ function connect() {
       if (!r.ok || !r.body) throw fail(r.status === 401 ? 'wrong' : 'offline', 'stream ' + r.status);
       live.connecting = false;
       const rd = r.body.getReader(); const dec = new TextDecoder(); let buf = '';
+      // (5.3) the server writes at least every 20 s; nothing for 50 s means the stream died without closing (a phone
+      // put to sleep, a connection cut by a server restart): it is dropped and made again
+      live.heard = Date.now(); clearInterval(live.dog);
+      live.dog = setInterval(() => { if (live.ctrl === ctrl && Date.now() - live.heard > 50000) { try { ctrl.abort(); } catch (e) {} } }, 10000);
       for (;;) {
-        const { value, done } = await rd.read(); if (done) break;
+        const { value, done } = await rd.read(); if (done) break; live.heard = Date.now();
         buf += dec.decode(value, { stream: true });
         let i; while ((i = buf.indexOf('\n\n')) >= 0) {
           const ev = buf.slice(0, i); buf = buf.slice(i + 2);
@@ -124,12 +131,24 @@ function connect() {
         }
       }
     } catch (e) { /* (closed, offline, signed out: tried again below) */ }
-    live.connecting = false; if (live.ctrl === ctrl) live.ctrl = null; live.conn = null;
+    live.connecting = false; if (live.ctrl === ctrl) { live.ctrl = null; clearInterval(live.dog); } live.conn = null;
     for (const s of live.subs.values()) s.conn = null;
     if (!live.subs.size || !auth || !auth.currentUser) return;
-    const w = live.wait; live.wait = Math.min(30000, live.wait * 2);
-    setTimeout(connect, w + Math.random() * 500);
+    const w = live.wait; live.wait = Math.min(10000, live.wait * 2); // (5.3: 10 s at most, was 30 s: back soon after a restart)
+    clearTimeout(live.againT); live.againT = setTimeout(connect, w + Math.random() * 500);
   })();
+}
+/* (5.3) back on screen, or back online: a stream that may have died while away is checked at once, not at the next try */
+function wake() {
+  if (!live.subs.size || !auth || !auth.currentUser) return;
+  live.wait = 1000;
+  if (live.ctrl && !live.connecting && Date.now() - (live.heard || 0) > 25000) { try { live.ctrl.abort(); } catch (e) {} return; } // (silent too long: made again)
+  if (!live.ctrl && !live.connecting) { clearTimeout(live.againT); connect(); }
+  if (live.retryT) { clearTimeout(live.retryT); live.retryT = null; live.retryWait = 0; for (const s of live.subs.values()) if (!s.conn) ask(s); }
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', wake); window.addEventListener('pageshow', wake); window.addEventListener('focus', wake);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
 }
 function onPush(m) {
   if (m.t === 'hello') { live.conn = m.conn; live.wait = 1000; setOnline(m.online !== false); for (const s of live.subs.values()) if (s.conn !== live.conn) ask(s); return; }
@@ -172,7 +191,7 @@ async function ask(s) {
 }
 /* the Mac away: lists are asked for again later, a little later each time (5 s … 1 min) */
 function retrySoon() {
-  if (live.retryT) return; const w = live.retryWait = Math.min(60000, (live.retryWait || 2500) * 2);
+  if (live.retryT) return; const w = live.retryWait = Math.min(20000, (live.retryWait || 2500) * 2); // (5.3: 20 s at most, was 1 min)
   live.retryT = setTimeout(() => { live.retryT = null; for (const s of live.subs.values()) if (!s.conn) ask(s); }, w + Math.random() * 2000);
 }
 /* a live list: cb(list) now and at each change; returns the function that stops it */
@@ -356,6 +375,27 @@ const api = {
   clearAnnouncement: wrap(async () => { await call('clearAnnouncement', []); }),
   verifiedList: op('verifiedList'),
   verify: wrap(async (me, uid, on) => { own(me); await call('verify', [uid, on]); }),
+  /* (5.3) Playing Now: what your friends are playing (cb(list of { id: uid, game, app, detail, name, t, since })), and yours */
+  listenPlaying(uids, cb, onError) { return listen('playing', [uids], cb, onError || (() => {})); },
+  playSet: wrap(async (me, p) => { own(me); return call('playSet', [p || null]); }),
+  /* (5.3) Together: the session in a chat (cb(null) or cb({ kind, focus, brk, rounds, start, by, members, pings })) */
+  listenTogether(cid, cb, onError) { return listen('together', [cid], cb, onError || (() => {}), { doc: true }); },
+  togStart: wrap(async (me, cid, o) => { own(me); return call('togStart', [cid, o]); }),
+  togJoin: wrap(async (me, cid) => { own(me); return call('togJoin', [cid]); }),
+  togLeave: wrap(async (me, cid) => { own(me); return call('togLeave', [cid]); }),
+  togEnd: wrap(async (me, cid) => { own(me); return call('togEnd', [cid]); }),
+  togPing: wrap(async (me, cid, kind) => { own(me); return call('togPing', [cid, kind]); }),
+  /* (5.3) calls in Messages: the calls in your chats (to ring), who is in one, and the connection details sent to you */
+  listenCalls(cb, onError) { return listen('callsMine', [], cb, onError || (() => {})); },
+  listenCallPeers(id, cb, onError) { return listen('callPeers', [id], cb, onError || (() => {})); },
+  listenCallSignals(id, cb, onError) { return listen('callSignals', [id], cb, onError || (() => {}), { added: true }); },
+  mcStart: wrap(async (me, cid, video) => { own(me); return call('mcStart', [cid, !!video]); }),
+  mcJoin: wrap(async (me, id, video) => { own(me); return call('mcJoin', [id, !!video]); }),
+  mcBeat: wrap(async (me, id, st) => { own(me); return call('mcBeat', [id, st]); }),
+  mcLeave: wrap(async (me, id) => { own(me); return call('mcLeave', [id]); }),
+  mcDecline: wrap(async (me, id) => { own(me); return call('mcDecline', [id]); }),
+  mcSignal: wrap(async (me, id, to, type, data) => { own(me); return call('mcSignal', [id, to, type, data]); }),
+  mcSignalDel: wrap(async (id, sid) => call('mcSignalDel', [id, sid])),
   /* (5.3) the Gold Medal: cb(null) or cb({ uid, username, at }), live; given or taken back by the system account */
   listenMedal(cb, onError) { return listen('medal', [], cb, onError || (() => {}), { doc: true }); },
   medalOf: op('medalOf'),

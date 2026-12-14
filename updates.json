@@ -1,9 +1,9 @@
 [
   {
     "version": "5.3.0",
-    "beta": 5,
+    "beta": 6,
     "date": "2026-12-14",
-    "shown": 5,
+    "shown": 6,
     "title": {
       "en": "PatOS 5.3: Together",
       "fr": "PatOS 5.3 : Ensemble"
@@ -22,7 +22,11 @@
         "“Clear Spotlight History” in Spotlight forgets your recent searches, quick keys and habits. Everything stays on this device.",
         "Ask Spotlight in plain words, in English or French: “weather Quebec City”, “temperature in Quebec”, “will it rain tomorrow in Montréal”, “fait-il froid à Québec”, “what time is it in Tokyo”. The answer shows right in Spotlight, in the language you typed.",
         "Spotlight learns your routines, across everything it finds: a question, a file, an app, a setting, a note, a site, a shortcut. When you often do the same things together, in order or not, the next ones show under “Usually Next”, with why (for example, after a PDF it offers the app you always open next, for any PDF). It needs a few repeats before it suggests anything, and “Don’t Suggest This” turns one off. No AI: it counts what you do, and old habits fade.",
-        "The Gold Medal: PatOS can give it to one person, the #1 PatOS Player. Everyone sees the medal next to their name in Messages and Commons, and a chat with them says who they are. It shows up and moves live, with no restart. Its holder can write messages of up to 4,000 characters."
+        "The Gold Medal: PatOS can give it to one person, the #1 PatOS Player. Everyone sees the medal next to their name in Messages and Commons, and a chat with them says who they are. It shows up and moves live, with no restart. Its holder can write messages of up to 4,000 characters.",
+        "Playing Now: while you play a game, friends you chat with see it at the top of Messages and in your chat (“Orb Runner · World 4”), with Join to open the same game. Turn it off in Settings › Privacy › Show What I’m Playing; it’s never shared during a Focus mode.",
+        "Together: start a session in any chat or group: study, work, read, create, play or just hang out. Everyone shares one timer with focus and breaks, shown in the chat and in the Pill. “I’m Stuck”, “Done” and “Keep Going” reach everyone right away; other messages wait until the break.",
+        "Calls in Messages: voice and video calls, one-to-one or in a group of up to 8. The call rings on everyone’s PatOS, with Accept and Decline; others in the chat can join later. Mute, camera on or off, and a smaller window while you do something else.",
+        "PatOS reconnects on its own: after an update of the PatOS server, or when your phone wakes up, messages and live data come back by themselves, without closing and reopening PatOS."
       ],
       "fr": [
         "La pilule PatOS a une nouvelle allure : une capsule plus épurée, et un aperçu des activités avec la date et l’heure, tes activités regroupées, et des commandes rapides.",
@@ -37,7 +41,11 @@
         "« Effacer l’historique de Spotlight » dans Spotlight oublie tes recherches récentes, tes raccourcis appris et tes habitudes. Tout reste sur cet appareil.",
         "Pose tes questions à Spotlight en mots simples, en français ou en anglais : « météo Québec », « température à Québec », « va-t-il pleuvoir demain à Montréal », « quelle heure est-il à Tokyo ». La réponse s’affiche directement dans Spotlight, dans la langue que tu as utilisée.",
         "Spotlight apprend tes routines, dans tout ce qu’il trouve : une question, un fichier, une app, un réglage, une note, un site, un raccourci. Quand tu fais souvent les mêmes choses ensemble, dans l’ordre ou non, les suivantes apparaissent sous « Souvent demandé ensuite », avec la raison (par exemple, après un PDF, il propose l’app que tu ouvres toujours ensuite, pour n’importe quel PDF). Il faut quelques répétitions avant qu’il suggère quoi que ce soit, et « Ne plus suggérer » en retire une. Sans IA : il compte ce que tu fais, et les vieilles habitudes s’effacent.",
-        "La médaille d’or : PatOS peut la remettre à une personne, le joueur nº 1 de PatOS. Tout le monde voit la médaille à côté de son nom dans Messages et Commons, et une conversation avec cette personne le dit. Elle apparaît et change de main en direct, sans redémarrer. La personne qui l’a peut écrire des messages de 4 000 caractères."
+        "La médaille d’or : PatOS peut la remettre à une personne, le joueur nº 1 de PatOS. Tout le monde voit la médaille à côté de son nom dans Messages et Commons, et une conversation avec cette personne le dit. Elle apparaît et change de main en direct, sans redémarrer. La personne qui l’a peut écrire des messages de 4 000 caractères.",
+        "En train de jouer : quand tu joues, les amis avec qui tu discutes le voient en haut de Messages et dans votre conversation (« Orb Runner · Monde 4 »), avec Rejoindre pour ouvrir le même jeu. Désactive-le dans Réglages › Confidentialité › Montrer à quoi je joue; ce n’est jamais partagé pendant un mode Concentration.",
+        "Ensemble : commence une session dans n’importe quelle conversation ou groupe : étudier, travailler, lire, créer, jouer ou juste relaxer. Tout le monde partage une minuterie avec concentration et pauses, affichée dans la conversation et dans la pilule. « Je bloque », « Terminé » et « Continue ! » arrivent tout de suite; les autres messages attendent la pause.",
+        "Appels dans Messages : appels vocaux et vidéo, à deux ou en groupe jusqu’à 8. L’appel sonne sur le PatOS de tout le monde, avec Accepter et Refuser; les autres peuvent se joindre plus tard. Couper le micro, activer ou désactiver la caméra, et une petite fenêtre pendant que tu fais autre chose.",
+        "PatOS se reconnecte tout seul : après une mise à jour du serveur PatOS, ou quand ton téléphone se réveille, les messages et les données en direct reviennent d’eux-mêmes, sans fermer et rouvrir PatOS."
       ]
     }
   },

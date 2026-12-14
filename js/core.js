@@ -236,6 +236,7 @@
 
   /* ---------- settings ---------- */
   const DEFAULTS = {
+    shareGames: true, // (5.3) Playing Now: friends see which game you're in (Settings › Privacy)
     userName: 'Pat',
     password: '',
     theme: 'dark',           // dark | light | auto

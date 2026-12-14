@@ -147,6 +147,9 @@
     me, flush
   };
   PatOS.gc = gc;
+  /* (5.3) Playing Now: a game says where you are in it ("World 4"); shown to your friends next to the game's name */
+  const details = {}; PatOS.playingDetail = (game, text) => { details[game] = String(text || '').slice(0, 60); PatOS.emit('playing:detail', game); };
+  PatOS.playingDetailOf = (game) => details[game] || '';
   addEventListener('online', () => flush());
   addEventListener('patos:data-online', () => flush()); // (5.0.3: the PatOS database on the Mac is back)
   PatOS.on && PatOS.on('chat:account', () => setTimeout(flush, 3000));

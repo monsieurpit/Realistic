@@ -244,6 +244,8 @@ class Store extends EventEmitter {
       if (a.length === 4 && a[2] === 'messages') return { key: 'c:' + d0, file: 'Messages.json', kind: 'coll', coll: 'conversations/' + d0 + '/messages', attach: true };
       return { key: 'c:' + d0, file: 'Other.json', kind: 'tree', base: 'conversations/' + d0 };
     }
+    // (5.3) Playing Now, sessions together and Messages calls live in memory only: they are about right now
+    if (c0 === 'playing' || c0 === 'together' || c0 === 'calls') return null;
     if (c0 === 'spaces') {
       if (a[2] === 'presence' || a[2] === 'calls') return null; // memory only
       return { key: 's:' + d0, file: 'Space.json', kind: 'tree', base: 'spaces/' + d0 };

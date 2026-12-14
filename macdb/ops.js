@@ -44,6 +44,20 @@ class Data {
   /* (5.3) the Gold Medal (medal/top: { uid, username, at, by }), and how long a message may be for this person */
   medalDoc() { const d = this.doc('medal/top'); return d && typeof d.uid === 'string' && UID.test(d.uid) ? d : null; }
   maxText(me) { const d = this.medalDoc(); return d && me && d.uid === me.uid ? 4000 : 2000; }
+  callOf(id, me) { must(typeof id === 'string' && ID.test(id), 'invalid'); const c = this.doc('calls/' + id); must(!!c, 'gone', 'This call ended.'); must(Array.isArray(c.members) && c.members.includes(me.uid), 'rules', 'Not your call.'); return c; }
+  /* (5.3) friends: an accepted one-to-one chat between the two (what Playing Now is shown to) */
+  friendsWith(a, b) { if (a === b) return false; const c = this.doc('conversations/' + [a, b].sort().join('_')); return !!(c && c.status === 'accepted' && Array.isArray(c.members) && c.members.includes(a) && c.members.includes(b)); }
+  /* (5.3) a chat that can have calls and sessions together: you are in it, and it is accepted (a group always is) */
+  openChat(cid, me) { const c = this.member(cid, me); must(c.group || c.status === 'accepted', 'rules', 'This conversation isn’t accepted yet.'); return c; }
+  /* (5.3) what is about right now and went quiet is removed: a game nobody reported for 150 s, a session past its end, a call with nobody left */
+  sweepNow() {
+    const now = Date.now(), del = [];
+    for (const x of this.s.list('playing')) if (!(now - (+x.data.t || 0) < 150000)) del.push({ op: 'delete', path: 'playing/' + x.id });
+    for (const x of this.s.list('together')) if (!(now < togEnd(x.data) + 60000)) del.push({ op: 'delete', path: 'together/' + x.id });
+    for (const x of this.s.list('calls')) { const fresh = this.s.list('calls/' + x.id + '/peers').some((p) => now - (+p.data.t || 0) < 45000); if (!fresh && now - (+x.data.t || 0) > 45000) this.deleteTree('calls/' + x.id); }
+    if (del.length) this.W(del);
+  }
+  _sweepSoon() { if (this._sweepT) return; this._sweepT = setInterval(() => { try { this.sweepNow(); } catch (e) {} }, 30000); if (this._sweepT.unref) this._sweepT.unref(); }
   banned(me) { return this.s.has('bans/' + me.uid); }
   notBanned(me) { must(!this.banned(me), 'banned', 'This account is banned.'); }
   doc(p) { return this.s.get(p); }
@@ -133,6 +147,10 @@ const sameOrder = (a, b) => !!a && a.length === b.length && a.every((x, i) => x 
 
 /* ---------------- what each live list shows, and who may see it ---------------- */
 const under = (prefix) => (p) => p === prefix || p.startsWith(prefix + '/');
+/* (5.3) when a session together ends: its rounds of focus and break, from its start */
+const togEnd = (d) => (+d.start || 0) + Math.max(1, +d.rounds || 1) * ((+d.focus || 25) + (+d.brk || 0)) * 60000;
+const TOG_KINDS = ['study', 'work', 'read', 'create', 'game', 'chill'];
+const GAME_ID = /^[a-z0-9-]{1,32}$/;
 const childOf = (coll) => (p) => p.startsWith(coll + '/') && p.split('/').length === coll.split('/').length + 1;
 const LISTEN = {
   /* (5.2) the profile pictures of these people (the ones in your chats), live */
@@ -155,6 +173,20 @@ const LISTEN = {
   announcement() {
     return { watch: (p) => p === 'announcements/current', items: () => { const d = this.doc('announcements/current'); return d ? [{ id: 'current', path: 'announcements/current', data: d }] : []; }, doc: true };
   },
+  /* (5.3) Playing Now: what these people are playing, only the ones you have an accepted chat with */
+  playing(me, uids) {
+    must(Array.isArray(uids), 'invalid'); const set = new Set(uids.filter((u) => typeof u === 'string' && UID.test(u) && this.friendsWith(me.uid, u)).slice(0, 300));
+    return { watch: (p) => p.startsWith('playing/') && set.has(p.slice(8)), items: () => [...set].map((u) => { const d = this.doc('playing/' + u); return d ? { id: u, path: 'playing/' + u, data: d } : null; }).filter(Boolean) };
+  },
+  /* (5.3) the session together in a chat (or none) */
+  together(me, cid) { this.member(cid, me); const p = 'together/' + cid; return { watch: (x) => x === p, items: () => { const d = this.doc(p); return d ? [{ id: 'now', path: p, data: d }] : []; }, doc: true }; },
+  /* (5.3) calls in your chats right now (to ring, and to show "Join"); their people are counted */
+  callsMine(me) {
+    return { watch: (p) => p.startsWith('calls/') && !p.includes('/signals/'), items: () => this.s.list('calls').filter((x) => Array.isArray(x.data.members) && x.data.members.includes(me.uid))
+      .map((x) => ({ id: x.id, path: 'calls/' + x.id, data: Object.assign({}, x.data, { peers: this.s.ids('calls/' + x.id + '/peers') }) })) };
+  },
+  callPeers(me, id) { this.callOf(id, me); const coll = 'calls/' + id + '/peers'; return { watch: (p) => p === 'calls/' + id || childOf(coll)(p), items: () => this.rows(coll) }; },
+  callSignals(me, id) { this.callOf(id, me); const coll = 'calls/' + id + '/signals'; return { watch: (p) => childOf(coll)(p), items: () => this.rows(coll, (d) => d.to === me.uid, 'at'), added: true }; },
   /* (5.3) the Gold Medal: who is the #1 PatOS Player right now (one person, or nobody), live for everyone */
   medal() {
     return { watch: (p) => p === 'medal/top', items: () => { const d = this.medalDoc(); return d ? [{ id: 'top', path: 'medal/top', data: d }] : []; }, doc: true };
@@ -267,6 +299,95 @@ const OPS = {
   clearAnnouncement(me) { must(this.isSys(me)); this.W([{ op: 'delete', path: 'announcements/current' }]); return true; },
   verifiedList() { return this.s.ids('verified'); },
   verify(me, uid, on) { must(this.isSys(me) && typeof uid === 'string' && UID.test(uid)); this.W([on ? { op: 'set', path: 'verified/' + uid, data: { at: this.now(), by: me.uid } } : { op: 'delete', path: 'verified/' + uid }]); return true; },
+  /* ----- (5.3) Playing Now: { game, app, detail } while a game is in front, null when it isn't (kept 150 s at most) ----- */
+  playSet(me, p) {
+    this.notBanned(me); this._sweepSoon(); const path = 'playing/' + me.uid;
+    if (!p) { this.W([{ op: 'delete', path }]); return true; }
+    must(typeof p === 'object' && GAME_ID.test(String(p.game || '')) && GAME_ID.test(String(p.app || '')), 'invalid', 'Bad game.');
+    const d = { game: String(p.game), app: String(p.app), detail: String(p.detail || '').slice(0, 60), name: me.username, t: Date.now() };
+    const cur = this.doc(path); if (cur && cur.game === d.game && cur.detail === d.detail && d.t - (+cur.t || 0) < 20000) return true; // (at most one write each 20 s)
+    if (!(cur && cur.game === d.game)) d.since = d.t; else d.since = cur.since || cur.t;
+    this.W([{ op: 'set', path, data: d }]); return true;
+  },
+
+  /* ----- (5.3) Together: a session in a chat, with a shared timer (rounds of focus and break), who is in, and pings ----- */
+  togStart(me, cid, o) {
+    this.notBanned(me); this.openChat(cid, me); this._sweepSoon(); o = o || {};
+    const p = 'together/' + cid; const cur = this.doc(p); if (cur && Date.now() < togEnd(cur)) return toWire(cur);
+    const kind = TOG_KINDS.includes(o.kind) ? o.kind : 'study';
+    const focus = [10, 15, 25, 30, 45, 50, 60, 90].includes(+o.focus) ? +o.focus : 25, brk = [0, 5, 10, 15].includes(+o.brk) ? +o.brk : 5;
+    const rounds = Math.max(1, Math.min(6, Math.floor(+o.rounds || 1)));
+    const d = { cid, kind, focus, brk, rounds, by: me.uid, byName: me.username, start: Date.now(), members: { [me.uid]: { name: me.username, at: Date.now() } }, pings: [] };
+    this.W([{ op: 'set', path: p, data: d }]); return toWire(d);
+  },
+  togJoin(me, cid) {
+    this.notBanned(me); this.openChat(cid, me); const p = 'together/' + cid; const cur = this.doc(p); must(cur && Date.now() < togEnd(cur), 'gone', 'This session ended.');
+    if (cur.members && cur.members[me.uid]) return true;
+    must(Object.keys(cur.members || {}).length < 50, 'invalid', 'This session is full.');
+    this.W([{ op: 'update', path: p, data: { ['members.' + me.uid]: { name: me.username, at: Date.now() } } }]); return true;
+  },
+  togLeave(me, cid) {
+    this.member(cid, me); const p = 'together/' + cid; const cur = this.doc(p); if (!cur || !(cur.members && cur.members[me.uid])) return true;
+    const left = Object.keys(cur.members).filter((u) => u !== me.uid);
+    if (!left.length) this.W([{ op: 'delete', path: p }]);
+    else { const m = Object.assign({}, cur.members); delete m[me.uid]; this.W([{ op: 'update', path: p, data: { members: m } }]); }
+    return true;
+  },
+  togEnd(me, cid) {
+    this.member(cid, me); const p = 'together/' + cid; const cur = this.doc(p); if (!cur) return true;
+    must(cur.by === me.uid || this.isSys(me) || Object.keys(cur.members || {}).every((u) => u === me.uid), 'rules', 'Only who started it can end it for everyone.');
+    this.W([{ op: 'delete', path: p }]); return true;
+  },
+  togPing(me, cid, kind) {
+    this.notBanned(me); this.member(cid, me); const p = 'together/' + cid; const cur = this.doc(p); must(cur && cur.members && cur.members[me.uid], 'rules', 'Join the session first.');
+    must(['stuck', 'done', 'cheer'].includes(kind), 'invalid');
+    const pings = (Array.isArray(cur.pings) ? cur.pings : []); const now = Date.now();
+    must(!pings.some((x) => x.from === me.uid && now - x.t < 20000), 'busy', 'Wait a moment.');
+    this.W([{ op: 'update', path: p, data: { pings: pings.concat([{ from: me.uid, name: me.username, kind, t: now }]).slice(-20) } }]); return true;
+  },
+
+  /* ----- (5.3) calls in Messages: one-to-one (2 people) or in a group (up to 8), video or voice, straight between browsers.
+     PatOS Data only passes the connection details along (in memory); the sound and the picture never go through it. ----- */
+  mcStart(me, cid, video) {
+    this.notBanned(me); const c = this.openChat(cid, me); this.sweepNow(); this._sweepSoon();
+    const there = this.s.list('calls').find((x) => x.data.cid === cid); if (there) { OPS.mcJoin.call(this, me, there.id, video); return there.id; }
+    const id = autoId(); const t = Date.now();
+    this.W([{ op: 'set', path: 'calls/' + id, data: { cid, group: !!c.group, members: c.members.slice(0, 1000), by: me.uid, byName: me.username, video: !!video, t, declined: {} } },
+      { op: 'set', path: 'calls/' + id + '/peers/' + me.uid, data: { name: me.username, video: !!video, muted: false, t } }]);
+    return id;
+  },
+  mcJoin(me, id, video) {
+    this.notBanned(me); const c = this.callOf(id, me); const peers = this.s.ids('calls/' + id + '/peers');
+    if (!peers.includes(me.uid)) must(peers.length < (c.group ? 8 : 2), 'invalid', 'This call is full.');
+    this.W([{ op: 'set', path: 'calls/' + id + '/peers/' + me.uid, data: { name: me.username, video: !!video, muted: false, t: Date.now() } }]); return true;
+  },
+  mcBeat(me, id, st) {
+    const c = this.callOf(id, me); const p = 'calls/' + id + '/peers/' + me.uid; const cur = this.doc(p); must(!!cur, 'gone', 'You left this call.'); st = st || {};
+    this.W([{ op: 'set', path: p, data: { name: me.username, video: !!st.video, muted: !!st.muted, t: Date.now() } }]); return !!c;
+  },
+  mcLeave(me, id) {
+    must(typeof id === 'string' && ID.test(id), 'invalid'); if (!this.doc('calls/' + id)) return true;
+    this.W([{ op: 'delete', path: 'calls/' + id + '/peers/' + me.uid }]);
+    const c = this.doc('calls/' + id); const left = this.s.ids('calls/' + id + '/peers');
+    // the last one out ends it; one-to-one, it is over as soon as one hangs up
+    if (!left.length || (c && !c.group)) this.deleteTree('calls/' + id);
+    return true;
+  },
+  mcDecline(me, id) {
+    const c = this.callOf(id, me);
+    if (!c.group) { this.deleteTree('calls/' + id); return true; } // (one-to-one: declined is over)
+    this.W([{ op: 'update', path: 'calls/' + id, data: { ['declined.' + me.uid]: true } }]); return true;
+  },
+  mcSignal(me, id, to, type, data) {
+    this.notBanned(me); const c = this.callOf(id, me);
+    must(typeof to === 'string' && to !== me.uid && c.members.includes(to) && ['offer', 'answer', 'ice', 'bye'].includes(type) && str(String(data || ''), 20000), 'invalid');
+    this.W([{ op: 'set', path: 'calls/' + id + '/signals/' + autoId(), data: { from: me.uid, to, type, data: String(data || ''), at: this.now() } }]); return true;
+  },
+  mcSignalDel(me, id, sid) {
+    must(typeof id === 'string' && ID.test(id) && ID.test(String(sid)), 'invalid'); const p = 'calls/' + id + '/signals/' + sid; const d = this.doc(p); if (!d) return true;
+    must(d.to === me.uid || d.from === me.uid); this.W([{ op: 'delete', path: p }]); return true;
+  },
+
   /* (5.3) the Gold Medal: only the system account gives it, to one person at a time (giving it again moves it);
      uid '' takes it back. Its holder may write longer messages (4,000 characters instead of 2,000). */
   medalOf() { const d = this.medalDoc(); return d ? toWire(d) : null; },

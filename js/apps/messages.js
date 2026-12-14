@@ -76,6 +76,55 @@
       const av = (name, uid, cls) => isSys(uid) ? (PatOS.avatars ? PatOS.avatars.apply(h('div', { class: 'msg-av sys' + (cls ? ' ' + cls : ''), translate: 'no' }, 'P'), uid) : h('div', { class: 'msg-av sys' + (cls ? ' ' + cls : ''), translate: 'no' }, 'P')) : (() => { const el = h('div', { class: 'msg-av' + (cls ? ' ' + cls : ''), translate: 'no' }, (name || '?').charAt(0).toUpperCase()); let x = 0; for (const ch of String(name)) x = (x * 31 + ch.charCodeAt(0)) % 360; el.style.setProperty('--h', x); if (uid && PatOS.avatars) PatOS.avatars.apply(el, uid); return el; })();
       const gav = (cls) => h('div', { class: 'msg-av grp' + (cls ? ' ' + cls : ''), html: sym('people'), 'aria-hidden': 'true' }); // (4.6) a group
       // a person's name: "PatOS" with the system badge for the system account, @name for everyone else
+      /* ---------- (5.3 Together) Playing Now, calls and sessions together (js/together.js) ---------- */
+      const TG = () => (PatOS._togetherOn ? PatOS.together : null);
+      let tgCid = null;
+      const tgWatch = (cid) => { const t = TG(); if (tgCid === cid) return; if (t && tgCid) t.unwatch(tgCid); tgCid = cid; if (t && cid) t.watch(cid); };
+      const callBtns = (c) => { const t = TG(); if (!t || !c || (!c.group && c.status !== 'accepted')) return [];
+        return [h('button', { class: 'm2-ibtn', title: T('Voice Call'), 'aria-label': T('Voice Call'), html: sym('phone'), onclick: () => t.startCall(c.id, false).catch(fail) }),
+          h('button', { class: 'm2-ibtn', title: T('Video Call'), 'aria-label': T('Video Call'), html: sym('video'), onclick: () => t.startCall(c.id, true).catch(fail) }),
+          h('button', { class: 'm2-ibtn m2-opt', title: T('Together'), 'aria-label': T('Together'), html: sym('together'), onclick: () => togSheet(c) })]; };
+      /* (5.3) on a phone the header keeps only the call buttons: the rest is in More */
+      const phoneMore = (c, play) => (document.documentElement.classList.contains('mobile') ? [{ divider: true }]
+        .concat(play && TG() ? [{ label: T('Join') + ' · ' + TG().gameName(play), action: () => TG().join(play) }] : [])
+        .concat(TG() ? [{ label: T('Together') + '…', action: () => togSheet(c) }] : []).concat(PatOS.gc && !(c.other && isSys(c.other.uid)) ? [{ label: T('Weekly Cup'), action: () => cupSheet(c) }] : []) : []);
+      const ago = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? T('just now') : m + ' ' + T('min ago'); };
+      const mmss = (ms) => { const x = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); };
+      function bands(c) { const box = h('div', { class: 'tg-bands' }); fillBands(box, c); return box; }
+      function fillBands(box, c) {
+        box.innerHTML = ''; box._tick = null; const t = TG(); if (!t || !c) return;
+        const inC = t.inCall(), k = t.callIn(c.id);
+        if (inC && inC.cid === c.id) box.appendChild(h('div', { class: 'tg-call-band', role: 'status' }, h('span', {}, T('You’re in a call in this chat.')), h('button', { class: 'btn small', onclick: () => t.show() }, T('Show'))));
+        else if (k) box.appendChild(h('div', { class: 'tg-call-band', role: 'status' }, h('span', {}, (k.video ? T('Video call') : T('Voice call')) + ' · ' + (k.peers || []).length + ' ' + T('in the call')), h('button', { class: 'btn small primary', onclick: () => t.startCall(c.id, k.video).catch(fail) }, T('Join Call'))));
+        const d = t.session(c.id); if (!d) return; const st = t.phase(d); if (st.phase === 'done') return;
+        const names = Object.keys(d.members || {}); const mineIn = t.joined() === c.id;
+        const line = () => (st0 => (st0.phase === 'focus' ? T('Focus') : T('Break')) + ' · ' + mmss(st0.left) + ' ' + T('left') + (st0.rounds > 1 ? ' · ' + T('Round') + ' ' + st0.round + '/' + st0.rounds : '') + ' · ' + names.length + ' ' + T('people in'))(t.phase(d));
+        const small = h('small', {}, line()); box._tick = () => { small.textContent = line(); };
+        const btn = (label, fn, cls) => h('button', { class: 'btn small' + (cls ? ' ' + cls : ''), onclick: () => Promise.resolve().then(fn).catch(fail) }, label);
+        const btns = mineIn ? [btn(T('I’m Stuck'), () => t.ping(c.id, 'stuck')), btn(T('Done'), () => t.ping(c.id, 'done')), btn(T('Keep Going'), () => t.ping(c.id, 'cheer')), btn(T('Leave'), () => t.leaveSession(c.id).then(() => fillBands(box, c)))]
+          .concat(d.by === (A.info() || {}).uid ? [btn(T('End for Everyone'), () => t.endSession(c.id).then(() => fillBands(box, c)), 'danger')] : [])
+          : [btn(T('Join'), () => t.joinSession(c.id).then(() => fillBands(box, c)), 'primary')];
+        const pings = (d.pings || []).filter((x) => Date.now() - x.t < 15 * 60000).slice(-3).map((x) => h('div', {}, '@' + x.name + ' ' + (x.kind === 'stuck' ? T('is stuck') : x.kind === 'done' ? T('is done') : T('says keep going')) + ' · ' + ago(x.t)));
+        box.appendChild(h('div', { class: 'tg-band', role: 'status' }, h('div', { class: 'tg-band-top' }, h('span', { html: sym('together') }), h('div', {}, h('b', {}, T(t.ING[d.kind] || 'Together')), small)),
+          pings.length ? h('div', { class: 'tg-pings' }, ...pings) : null, h('div', { class: 'tg-band-btns' }, ...btns)));
+      }
+      const refreshBands = () => { const box = main.querySelector('.tg-bands'); const c = cur ? C.find(cur) : null; if (box && c) fillBands(box, c); };
+      /* start a session together in this chat: what, how long, breaks, rounds */
+      function togSheet(c) {
+        const t = TG(); if (!t) return; const there = t.session(c.id);
+        if (there && t.phase(there).phase !== 'done') { if (t.joined() !== c.id) t.joinSession(c.id).then(refreshBands).catch(fail); return; }
+        const o = { kind: 'study', focus: 25, brk: 5, rounds: 2 };
+        const chips = (key, list, lab) => { const box = h('div', { class: 'tg-chips', role: 'group', 'aria-label': lab });
+          const paint = () => { box.innerHTML = ''; list.forEach(([v, l]) => box.appendChild(h('button', { class: 'btn small' + (o[key] === v ? ' primary' : ''), 'aria-pressed': String(o[key] === v), onclick: () => { o[key] = v; paint(); } }, l))); }; paint(); return box; };
+        const body = h('div', { class: 'tg-sheet' },
+          h('p', { class: 'su-status' }, T('Everyone in this chat can join. You share one timer; during focus, messages wait until the break.')),
+          h('label', {}, T('What')), chips('kind', Object.keys(t.KINDS).map((k) => [k, T(t.KINDS[k])]), T('What')),
+          h('label', {}, T('Focus')), chips('focus', [[15, '15 min'], [25, '25 min'], [45, '45 min'], [60, '60 min'], [90, '90 min']], T('Focus')),
+          h('label', {}, T('Break')), chips('brk', [[0, T('None')], [5, '5 min'], [10, '10 min'], [15, '15 min']], T('Break')),
+          h('label', {}, T('Rounds')), chips('rounds', [[1, '1'], [2, '2'], [3, '3'], [4, '4']], T('Rounds')));
+        PatOS.ui.sheet(win, { title: T('Start a Session Together'), body, actions: (close) => [h('button', { class: 'btn', onclick: close }, T('Cancel')), h('button', { class: 'btn primary', onclick: async () => {
+          close(); try { await t.startSession(c.id, o); C.send(c.id, T('Started a session together:') + ' ' + T(t.KINDS[o.kind]) + ', ' + o.focus + ' min × ' + o.rounds + '. ' + T('Join from the top of this chat.')); refreshBands(); } catch (e) { fail(e); } } }, T('Start'))] });
+      }
       /* (5.3) the system account gives the Gold Medal (one person at a time: giving it moves it) or takes it back */
       const medalItem = (other) => {
         const m = A.medal ? A.medal() : null; if (!A.giveMedal) return null;
@@ -183,6 +232,11 @@
         }
         const reqs = C.requests(), convs = C.conversations(), declined = C.declined(); const pins = C.pinned();
         if (FX()) listEl.appendChild(felixRow()); // (4.5: Félix, always at the top)
+        // (5.3) Playing Now: friends in a game right now, with Join
+        const plays = TG() ? TG().playingList() : [];
+        if (plays.length) { head('Playing Now'); plays.slice(0, 6).forEach((p) => { const cv = convs.find((x) => !x.group && x.other && x.other.uid === p.id);
+          listEl.appendChild(h('div', { class: 'm2-play' }, av(p.name, p.id, 'sm'), h('div', { role: 'button', tabindex: '0', style: { cursor: cv ? 'pointer' : '' }, onclick: () => cv && openConv(cv.id) }, h('b', { translate: 'no' }, '@' + p.name), h('small', {}, TG().gameName(p))),
+            h('button', { class: 'btn small', 'aria-label': T('Join') + ' @' + p.name, onclick: () => TG().join(p) }, T('Join')))); }); }
         if (reqs.length) { head('Requests'); reqs.forEach((c) => listEl.appendChild(row(c.other, c.last, { on: cur === c.id, unread: true, time: when(c.lastAt), onClick: () => openConv(c.id) }))); }
         const pinned = pins.map((id) => convs.find((c) => c.id === id)).filter(Boolean);
         if (pinned.length) { head('Pinned'); pinned.forEach((c) => listEl.appendChild(convRow(c))); }
@@ -529,16 +583,20 @@
         const ver = A.isVerified(ouid);
         // the header: who, what they are doing, and what you can do
         const typing = c && Date.now() - (c.otherTyping || 0) < 6000;
-        const status = isBanned ? T('Banned') : isSys(ouid) ? T('PatOS system account') : !c ? T('New message') : c.status === 'accepted' ? (typing ? T('typing…') : C.muted().includes(c.id) ? T('Muted') : '') : c.status === 'pending' ? (c.mine ? T('Request sent') : T('Wants to message you')) : T('Declined');
+        const play = TG() && TG().playing(ouid); main.dataset.play = play ? play.game + play.detail : ''; // (5.3 Playing Now)
+        const status = isBanned ? T('Banned') : isSys(ouid) ? T('PatOS system account') : !c ? T('New message') : c.status === 'accepted' ? (typing ? T('typing…') : play ? T('is playing') + ' ' + TG().gameName(play) : C.muted().includes(c.id) ? T('Muted') : '') : c.status === 'pending' ? (c.mine ? T('Request sent') : T('Wants to message you')) : T('Declined');
         const back = h('button', { class: 'm2-ibtn m2-back', 'aria-label': T('Back'), onclick: () => { win.el.classList.remove('m2-chat'); } }, '‹');
         const tools = h('div', { class: 'm2-htools' });
         if (c && c.status === 'accepted') {
-          if (!isSys(ouid) && PatOS.gc) tools.append(h('button', { class: 'm2-ibtn', title: T('Weekly Cup'), 'aria-label': T('Weekly Cup'), html: sym('trophy'), onclick: () => cupSheet(c) })); // (5.2)
+          if (play) tools.append(h('button', { class: 'm2-ibtn m2-opt', title: T('Join') + ' · ' + TG().gameName(play), 'aria-label': T('Join') + ' ' + TG().gameName(play), html: sym('game'), onclick: () => TG().join(play) })); // (5.3)
+          if (!isSys(ouid)) tools.append(...callBtns(c)); // (5.3 calls and sessions together)
+          if (!isSys(ouid) && PatOS.gc) tools.append(h('button', { class: 'm2-ibtn m2-opt', title: T('Weekly Cup'), 'aria-label': T('Weekly Cup'), html: sym('trophy'), onclick: () => cupSheet(c) })); // (5.2)
           tools.append(h('button', { class: 'm2-ibtn' + (find ? ' on' : ''), title: T('Search in this chat'), 'aria-label': T('Search in this chat'), html: sym('search'), onclick: () => { find = find ? null : { q: '', i: 0 }; redraw(); if (find) setTimeout(() => { const f = main.querySelector('.m2-find input'); f && f.focus(); }, 0); } }),
-            h('button', { class: 'm2-ibtn', title: T('More'), 'aria-label': T('More'), html: sym('more'), onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); PatOS.menu(chatMenu(c)().concat(god ? [{ divider: true }, { label: ver ? T('Remove Badge') : T('Verify'), action: () => C.verify(other, !ver).then(() => { drawSide(); drawMain(); }).catch(fail) }, medalItem(other), { label: isBanned ? T('Unban') : T('Ban'), action: () => (isBanned ? unbanIt(other) : banIt(other)) }] : []), r.right - 180, r.bottom + 4); } }));
+            h('button', { class: 'm2-ibtn', title: T('More'), 'aria-label': T('More'), html: sym('more'), onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); PatOS.menu(chatMenu(c)().concat(phoneMore(c, play)).concat(god ? [{ divider: true }, { label: ver ? T('Remove Badge') : T('Verify'), action: () => C.verify(other, !ver).then(() => { drawSide(); drawMain(); }).catch(fail) }, medalItem(other), { label: isBanned ? T('Unban') : T('Ban'), action: () => (isBanned ? unbanIt(other) : banIt(other)) }] : []), r.right - 180, r.bottom + 4); } }));
         } else if (god) tools.append(h('button', { class: 'btn small' + (isBanned ? '' : ' danger'), onclick: () => (isBanned ? unbanIt(other) : banIt(other)) }, isBanned ? T('Unban') : T('Ban')));
         main.appendChild(h('div', { class: 'm2-head' }, back, av(name, ouid, 'md'), h('div', { class: 'm2-hn' }, nameEl(ouid, name), status ? h('small', { class: typing ? 'typing' : '' }, status) : null), tools));
         // (5.3) the Gold Medal: whoever writes to its holder sees it
+        if (c && c.status === 'accepted') { tgWatch(c.id); main.appendChild(bands(c)); } else tgWatch(null); // (5.3) a call or a session together in this chat
         if (A.hasMedal && A.hasMedal(ouid)) main.appendChild(h('div', { class: 'm2-medal', role: 'note' }, PatOS.medalBadge(26), h('div', {}, h('b', {}, '@' + name + ' ' + T('is the #1 PatOS Player')), h('small', {}, T('Gold Medal, given by PatOS')))));
         // search in this chat
         let hits = [];
@@ -589,17 +647,19 @@
         const typing = Date.now() - (c.otherTyping || 0) < 6000;
         const status = groupStatus(c, typing);
         const back = h('button', { class: 'm2-ibtn m2-back', 'aria-label': T('Back'), onclick: () => { win.el.classList.remove('m2-chat'); } }, '‹');
-        const menu = () => chatMenu(c)().concat([{ divider: true },
+        const menu = () => chatMenu(c)().concat(phoneMore(c, null)).concat([{ divider: true },
           { label: T('Group Members…'), action: () => membersSheet(c) },
           { label: T('Rename Group…'), action: async () => { const n = await PatOS.ask(T('Rename Group'), c.name, { icon: 'messages', ok: T('Rename') }); if (n && n.trim()) C.renameGroup(c.id, n).catch(fail); } }]
           .concat(canManage(c) ? [{ label: T('Add People…'), action: () => groupSheet(c) }] : [])
           .concat(C.isSystem() ? [] : [{ divider: true }, { label: T('Leave Group'), action: async () => { if (!(await PatOS.confirmBox(T('Leave this group?'), T('You won’t get its messages anymore. Someone who made the group can add you back.'), { ok: T('Leave'), icon: 'messages', danger: true }))) return; try { await C.leaveGroup(c.id); cur = null; C.close(); drawSide(); drawMain(); } catch (e) { fail(e); } } }]));
         const tools = h('div', { class: 'm2-htools' },
           h('button', { class: 'm2-ibtn' + (find ? ' on' : ''), title: T('Search in this chat'), 'aria-label': T('Search in this chat'), html: sym('search'), onclick: () => { find = find ? null : { q: '', i: 0 }; redraw(); if (find) setTimeout(() => { const f = main.querySelector('.m2-find input'); f && f.focus(); }, 0); } }),
-          h('button', { class: 'm2-ibtn', title: T('Weekly Cup'), 'aria-label': T('Weekly Cup'), html: sym('trophy'), onclick: () => cupSheet(c) }), // (5.2)
-          h('button', { class: 'm2-ibtn', title: T('Group Members'), 'aria-label': T('Group Members'), html: sym('people'), onclick: () => membersSheet(c) }),
+          ...callBtns(c), // (5.3 calls and sessions together)
+          h('button', { class: 'm2-ibtn m2-opt', title: T('Weekly Cup'), 'aria-label': T('Weekly Cup'), html: sym('trophy'), onclick: () => cupSheet(c) }), // (5.2)
+          h('button', { class: 'm2-ibtn m2-opt', title: T('Group Members'), 'aria-label': T('Group Members'), html: sym('people'), onclick: () => membersSheet(c) }),
           h('button', { class: 'm2-ibtn', title: T('More'), 'aria-label': T('More'), html: sym('more'), onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); PatOS.menu(menu(), r.right - 190, r.bottom + 4); } }));
         main.appendChild(h('div', { class: 'm2-head' }, back, gav('md'), h('div', { class: 'm2-hn' }, h('b', { class: 'm2-name', translate: 'no' }, c.name), h('small', { class: typing ? 'typing' : '', translate: 'no' }, status)), tools));
+        tgWatch(c.id); main.appendChild(bands(c)); // (5.3)
         let hits = [];
         if (find) {
           const fi = h('input', { type: 'search', class: 'field', placeholder: T('Search in this chat'), value: find.q, 'aria-label': T('Search in this chat') }); const count = h('small', { class: 'm2-fcount' });
@@ -902,8 +962,11 @@
       const offs = [PatOS.on('chat', () => { if (!root.isConnected) return; drawSide(); const c = cur ? C.find(cur) : null; if (c && main.dataset.status !== c.status) redraw(); live(); }), // (a request accepted, declined...: what is being typed stays)
         PatOS.on('chat:messages', () => { if (root.isConnected && !main.querySelector('.m2-rbar, .m2-emo, .m2-plus')) redrawIfChanged(); else if (root.isConnected) redraw(); }),
         PatOS.on('account', () => { if (root.isConnected) fullPaint(); }),
+        PatOS.on('calls', () => { if (root.isConnected) refreshBands(); }), PatOS.on('together', () => { if (root.isConnected) refreshBands(); }), // (5.3)
+        PatOS.on('playing', () => { if (!root.isConnected) return; drawList(); const c = cur ? C.find(cur) : null; const p = c && !c.group && TG() && TG().playing(c.other.uid); if (c && !c.group && (p ? p.game + p.detail : '') !== (main.dataset.play || '')) redraw(); }),
         PatOS.on('felix', () => { if (!root.isConnected) return; drawSide(); if (cur === 'felix' && !fxBusy && PatOS.felix.unread() > 0) felixMain(); })];
-      win.on('closed', () => { offs.forEach((f) => f()); C.close(); if (rec) { rec.cancel = true; try { rec.mr.stop(); } catch (e) {} } });
+      const tgTick = setInterval(() => { const b = root.isConnected && main.querySelector('.tg-bands'); if (b && b._tick) b._tick(); }, 1000); // (5.3: a session's timer)
+      win.on('closed', () => { clearInterval(tgTick); tgWatch(null); offs.forEach((f) => f()); C.close(); if (rec) { rec.cancel = true; try { rec.mr.stop(); } catch (e) {} } });
       win._open = (id, mid) => { if (signedIn()) { openConv(id); if (mid) setTimeout(() => jumpTo(mid), 400); } }; // (5.0: Spotlight opens a chat on the message found)
       win._m = { reply: (mid) => { const c = C.find(cur); const m = C.messages().find((x) => x.id === mid); if (c && m) startReply(c, m); }, edit: (mid) => { const c = C.find(cur); const m = C.messages().find((x) => x.id === mid); if (c && m) startEdit(c, m); }, find: (q) => { find = { q, i: 0 }; redraw(); } };
       fullPaint();

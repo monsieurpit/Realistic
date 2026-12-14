@@ -249,3 +249,55 @@ test('(5.3) the Gold Medal: only PatOS gives it, one holder at a time, live for 
   pushed.length = 0; call(pat, 'giveMedal', ''); await tick();
   assert.equal(call(lea, 'medalOf'), null); assert.deepEqual(pushed[0].del, ['top'], 'taken back, live');
 });
+
+test('(5.3 Together) Playing Now: only friends see it, games only, kept in memory', async () => {
+  const { d, s, call, pushed, root } = world();
+  const r = call(lea, 'requestChat', { uid: B, username: 'sam' }, 'hi', 'request', false); call(sam, 'respond', r.cid, true);
+  d.openConn('cB', B); d.openConn('cC', C);
+  d.call(sam, 'subscribe', ['p', 'playing', [A, C]], 'cB'); d.call(noa, 'subscribe', ['q', 'playing', [A]], 'cC');
+  pushed.length = 0; assert.equal(call(lea, 'playSet', { game: 'orbrunner', app: 'orbrunner', detail: 'World 4' }), true); await tick();
+  const toSam = pushed.find((p) => p.sub === 'p'); assert.equal(toSam.set[0].id, A); assert.equal(toSam.set[0].detail, 'World 4');
+  assert.ok(!pushed.some((p) => p.sub === 'q'), 'noa has no chat with lea: sees nothing');
+  denied(() => call(lea, 'playSet', { game: 'Not A Game', app: 'x' }), 'invalid');
+  pushed.length = 0; call(lea, 'playSet', null); await tick(); assert.deepEqual(pushed.find((p) => p.sub === 'p').del, [A], 'gone when the game closes');
+  call(lea, 'playSet', { game: 'chess', app: 'chess' }); await s.flush();
+  const onDisk = []; (function walk(p) { for (const f of fs.readdirSync(p)) { const q = path.join(p, f); if (fs.statSync(q).isDirectory()) walk(q); else onDisk.push(fs.readFileSync(q, 'utf8')); } })(root);
+  assert.ok(!onDisk.some((t) => t.includes('"chess"')), 'never written to the PatOS Data folder');
+});
+
+test('(5.3 Together) sessions: anyone in the chat starts or joins, pings are rate-limited, the starter ends it', () => {
+  const { s, call } = world();
+  const r = call(lea, 'requestChat', { uid: B, username: 'sam' }, 'hi', 'request', false); const cid = r.cid;
+  denied(() => call(lea, 'togStart', cid, {}), 'rules'); // not accepted yet
+  call(sam, 'respond', cid, true);
+  const d0 = call(lea, 'togStart', cid, { kind: 'work', focus: 45, brk: 10, rounds: 9 });
+  assert.equal(d0.kind, 'work'); assert.equal(d0.focus, 45); assert.equal(d0.rounds, 6, 'rounds are capped');
+  assert.equal(call(sam, 'togStart', cid, { kind: 'chill' }).kind, 'work', 'one session per chat: starting again gives the one on');
+  denied(() => call(noa, 'togJoin', cid), 'rules');
+  call(sam, 'togJoin', cid); assert.deepEqual(Object.keys(s.get('together/' + cid).members).sort(), [A, B].sort());
+  denied(() => call(noa, 'togPing', cid, 'stuck'), 'rules');
+  call(sam, 'togPing', cid, 'stuck'); denied(() => call(sam, 'togPing', cid, 'stuck'), 'busy'); denied(() => call(lea, 'togPing', cid, 'shout'), 'invalid');
+  denied(() => call(sam, 'togEnd', cid), 'rules');
+  call(sam, 'togLeave', cid); assert.ok(s.has('together/' + cid)); call(lea, 'togEnd', cid); assert.ok(!s.has('together/' + cid));
+});
+
+test('(5.3 Together) calls: they ring the chat, only its people join, details only to the one they are for, one-to-one ends with a hang-up', async () => {
+  const { d, s, call, pushed } = world();
+  const r = call(lea, 'requestChat', { uid: B, username: 'sam' }, 'hi', 'request', false); const cid = r.cid;
+  denied(() => call(lea, 'mcStart', cid, true), 'rules');
+  call(sam, 'respond', cid, true);
+  d.openConn('cA', A); d.openConn('cB', B); d.call(sam, 'subscribe', ['calls', 'callsMine'], 'cB');
+  pushed.length = 0; const id = call(lea, 'mcStart', cid, true); await tick();
+  const ring = pushed.find((p) => p.sub === 'calls'); assert.equal(ring.set[0].cid, cid); assert.deepEqual(ring.set[0].peers, [A]); assert.equal(ring.set[0].video, true);
+  assert.equal(call(sam, 'mcStart', cid, true), id, 'starting in a chat with a call on joins it');
+  denied(() => call(noa, 'mcJoin', id, false), 'rules'); denied(() => d.call(noa, 'subscribe', ['x', 'callSignals', id], 'cA'));
+  d.call(lea, 'subscribe', ['sig', 'callSignals', id], 'cA'); pushed.length = 0;
+  call(sam, 'mcSignal', id, A, 'offer', '{"sdp":"x"}'); denied(() => call(sam, 'mcSignal', id, C, 'offer', '{}'), 'invalid'); denied(() => call(sam, 'mcSignal', id, A, 'hello', '{}'), 'invalid');
+  await tick(); const sig = pushed.find((p) => p.sub === 'sig'); assert.equal(sig.set[0].from, B); assert.equal(sig.set[0].type, 'offer');
+  call(sam, 'mcLeave', id); assert.ok(!s.has('calls/' + id), 'one-to-one: over when one hangs up');
+  const id2 = call(lea, 'mcStart', cid, false); call(sam, 'mcDecline', id2); assert.ok(!s.has('calls/' + id2), 'one-to-one: declined is over');
+  // a group: up to 8, a decline only marks that person
+  const gid = 'g_crewcallsabc'; call(lea, 'createGroup', gid, 'Crew', { [A]: 'lea', [B]: 'sam', [C]: 'noa', [SYS]: 'patos' }, 'hi');
+  const id3 = call(lea, 'mcStart', gid, false); call(noa, 'mcDecline', id3); assert.equal(s.get('calls/' + id3).declined[C], true);
+  call(sam, 'mcJoin', id3, false); call(lea, 'mcLeave', id3); assert.ok(s.has('calls/' + id3), 'a group call goes on'); call(sam, 'mcLeave', id3); assert.ok(!s.has('calls/' + id3), 'the last one out ends it');
+});
