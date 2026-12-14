@@ -1,8 +1,8 @@
 [
   {
     "version": "5.2.0",
-    "beta": 3,
-    "shown": 3,
+    "beta": 4,
+    "shown": 4,
     "date": "2026-12-14",
     "title": {
       "en": "PatOS 5.2: Continuum",
@@ -17,7 +17,8 @@
         "Branches: choose Try Something… in the PatOS menu (or Settings › Storage) to try anything on your files, like reorganizing a folder or rewriting a project. The Pill shows the open branch.",
         "Review the branch to see, in plain words, every file it changed, added or deleted, with before and now side by side. Keep the files you check and the rest go back, throw it all away, or set it aside and resume it later from the PatOS menu.",
         "Resuming a branch never overwrites a file you changed in the meantime: the branch's version is saved beside it.",
-        "Shortcuts: Alt+Shift+Z starts a branch (or reviews the open one), and Alt+Z opens Rewind, now also on a Mac keyboard. Both are listed in Settings › Keyboard."
+        "Shortcuts: Alt+Shift+Z starts a branch (or reviews the open one), and Alt+Z opens Rewind, now also on a Mac keyboard. Both are listed in Settings › Keyboard.",
+        "Windows have a smaller title bar: 34 pixels when it only shows the title (it was 52), 44 when the app puts its buttons in it. The close, minimize and full screen buttons are smaller and no longer sit in a capsule; close turns red when you point at it."
       ],
       "fr": [
         "Rewind : PatOS garde maintenant un moment de vos fichiers et fenêtres toutes les quelques minutes. Appuyez sur Alt+Z (ou choisissez Rewind… dans le menu PatOS) pour revenir en arrière : glissez le curseur vers un moment précédent et voyez ses fenêtres et chaque fichier modifié depuis.",
@@ -27,7 +28,8 @@
         "Branches : choisissez Essayer quelque chose… dans le menu PatOS (ou Réglages › Stockage) pour essayer n’importe quoi sur vos fichiers, comme réorganiser un dossier ou réécrire un projet. La Pill montre la branche ouverte.",
         "Révisez la branche pour voir, en mots simples, chaque fichier modifié, ajouté ou supprimé, avec avant et maintenant côte à côte. Gardez les fichiers cochés et les autres reviennent comme avant, jetez tout, ou mettez la branche de côté pour la reprendre plus tard depuis le menu PatOS.",
         "Reprendre une branche n’écrase jamais un fichier modifié entre-temps : la version de la branche est enregistrée à côté.",
-        "Raccourcis : Alt+Maj+Z commence une branche (ou révise celle qui est ouverte), et Alt+Z ouvre Rewind, maintenant aussi sur un clavier Mac. Les deux sont listés dans Réglages › Clavier."
+        "Raccourcis : Alt+Maj+Z commence une branche (ou révise celle qui est ouverte), et Alt+Z ouvre Rewind, maintenant aussi sur un clavier Mac. Les deux sont listés dans Réglages › Clavier.",
+        "Les fenêtres ont une barre de titre plus petite : 34 pixels quand elle montre seulement le titre (au lieu de 52), 44 quand l’app y place ses boutons. Les boutons fermer, réduire et plein écran sont plus petits et ne sont plus dans une capsule ; fermer devient rouge quand vous pointez dessus."
       ]
     }
   },

@@ -5,23 +5,22 @@
 :root { --g-close: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2.2 2.2l5.6 5.6M7.8 2.2L2.2 7.8' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E"); --g-min: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5h6' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E"); --g-max: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5.8 1.6h2.6v2.6M4.2 8.4H1.6V5.8M8.2 1.8L5.6 4.4M1.8 8.2l2.6-2.6' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E"); --g-restore: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M8.4 1.6L6 4M5.8 1.9V4.2h2.3M1.6 8.4L4 6M4.2 8.1V5.8H1.9' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E"); --patos-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 13.4'%3E%3Cpath d='M3.6 11.2V2.2h3.3a2.85 2.85 0 0 1 0 5.7H3.6' fill='none' stroke='white' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --mark-bg: linear-gradient(145deg, color-mix(in srgb, var(--accent) 78%, #fff), color-mix(in srgb, var(--accent) 70%, #bf5af2) 60%, color-mix(in srgb, var(--accent) 40%, #ff375f)); }
 
-/* ---------- window controls: one capsule with drawn glyphs ---------- */
-html:not(.mobile) .traffic { gap: 2px !important; padding: 3px; border-radius: 14px; background: color-mix(in srgb, var(--text) 7%, transparent);
-  box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--text) 11%, transparent); transition: background .25s, box-shadow .25s; }
-html:not(.mobile) .traffic .tl { width: 26px !important; height: 22px !important; border-radius: 10px; background: transparent !important; box-shadow: none !important;
-  color: var(--text); opacity: .6; display: grid; place-items: center; transition: background .18s, opacity .18s, color .18s, transform .25s var(--spring); }
+/* ---------- window controls (5.2): three small drawn buttons, no capsule; close turns red under the pointer ---------- */
+html:not(.mobile) .traffic { gap: 2px !important; padding: 0; border-radius: 8px; background: transparent; box-shadow: none; }
+html:not(.mobile) .traffic .tl { width: 22px !important; height: 22px !important; border-radius: 6px; background: transparent !important; box-shadow: none !important;
+  color: var(--text); opacity: .55; display: grid; place-items: center; transition: background .15s, opacity .15s, color .15s, transform .2s var(--spring); }
 html:not(.mobile) .traffic .tl::after { content: none !important; }
-html:not(.mobile) .traffic .tl::before { content: ""; width: 10px; height: 10px; background: currentColor; -webkit-mask: var(--g) center / contain no-repeat; mask: var(--g) center / contain no-repeat; }
+html:not(.mobile) .traffic .tl::before { content: ""; width: 9px; height: 9px; background: currentColor; -webkit-mask: var(--g) center / contain no-repeat; mask: var(--g) center / contain no-repeat; }
 .tl.close { --g: var(--g-close); } .tl.min { --g: var(--g-min); } .tl.max { --g: var(--g-max); } .window.maximized .tl.max { --g: var(--g-restore); }
-html:not(.mobile) .traffic:hover .tl { opacity: .85; }
-html:not(.mobile) .traffic .tl:hover { background: color-mix(in srgb, var(--text) 14%, transparent) !important; opacity: 1; }
+html:not(.mobile) .traffic:hover .tl { opacity: .8; }
+html:not(.mobile) .traffic .tl:hover { background: color-mix(in srgb, var(--text) 12%, transparent) !important; opacity: 1; }
 html:not(.mobile) .traffic .tl.close:hover { background: #ff453a !important; color: #fff; }
-html:not(.mobile) .traffic .tl:active { transform: scale(.86); }
-html:not(.mobile) .traffic .tl[disabled] { opacity: .22 !important; background: transparent !important; }
-html:not(.mobile) .window:not(.active) .traffic { background: transparent; box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--text) 8%, transparent); }
-html:not(.mobile) .window:not(.active) .traffic .tl { opacity: .38; }
-/* (apps without a title bar keep the capsule readable on their own background) */
-.tb-hidden .traffic { background: rgba(255,255,255,.1) !important; color: #fff; } .tb-hidden .traffic .tl { color: #fff !important; }
+html:not(.mobile) .traffic .tl:focus-visible { outline: none; box-shadow: var(--focus-ring) !important; opacity: 1; }
+html:not(.mobile) .traffic .tl:active { transform: scale(.88); }
+html:not(.mobile) .traffic .tl[disabled] { opacity: .2 !important; background: transparent !important; }
+html:not(.mobile) .window:not(.active) .traffic .tl { opacity: .32; }
+/* (apps without a title bar keep a capsule, so the buttons stay readable on their own background) */
+.tb-hidden .traffic { padding: 2px !important; border-radius: 9px !important; background: rgba(0,0,0,.22) !important; color: #fff; } .tb-hidden .traffic .tl { color: #fff !important; opacity: .85 !important; }
 
 /* ---------- the focused window wears your accent ---------- */
 /* (a thin ring, not a blurred glow: a large colored shadow had to be repainted on every frame of a window drag, which cost

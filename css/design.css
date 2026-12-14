@@ -3,13 +3,13 @@
    - Type: body 15px inside apps (comfortable, like a phone), titles 30px bold, headings 20/15px, captions 12px.
    - Spacing: 4 / 8 / 12 / 16 / 24 / 32 (--sp-1 … --sp-6); corners 8 / 12 / 18 (--r-sm/md/lg).
    - Components: controls are 32px tall; sidebar items 34px with 10px corners; list rows 44px; grouped lists have 14px
-     corners; toggles are phone-sized; the window toolbar is one 52px band.
+     corners; toggles are phone-sized; the title bar is 34px, or 44px when an app puts its controls in it (5.2).
    Apps keep their own layouts; what they share (buttons, fields, sidebars, lists, headings, toggles, toolbars) comes from here. */
 :root {
   --fs-cap: 12px; --fs-sm: 13px; --fs-body: 15px; --fs-head: 15px; --fs-title3: 20px; --fs-title2: 24px; --fs-title1: 30px; --fs-large: 34px;
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
   --r-sm: 8px; --r-md: 12px; --r-lg: 18px;
-  --h-control: 32px; --h-side: 34px; --h-row: 44px; --h-toolbar: 52px;
+  --h-control: 32px; --h-side: 34px; --h-row: 44px; --h-toolbar: 44px; --h-titlebar: 34px;
   /* 3.2: meaning, focus, motion and layers (one place; light and dark both work since they mix with the theme) */
   --ok: #30d158; --warn: #ff9f0a; --bad: #ff453a; --info: #0a84ff; --off: #8e8e93;
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent);
@@ -25,10 +25,14 @@
 .window .win-body :is(h2) { font-size: var(--fs-title3); font-weight: 700; letter-spacing: -.25px; line-height: 1.25; }
 .window .win-body :is(h3) { font-size: var(--fs-head); font-weight: 650; letter-spacing: -.1px; }
 .window .win-body small { font-size: var(--fs-cap); }
-.win-title { font-size: 14px; font-weight: 650; letter-spacing: -.1px; }
+.win-title { font-size: 13px; font-weight: 600; letter-spacing: -.05px; }
 
 /* ---------- the toolbar: one 52px band, traffic lights and controls centered in it ---------- */
-html:not(.mobile) .window:not(.tb-hidden) > .titlebar { height: var(--h-toolbar); padding: 0 var(--sp-3) 0 var(--sp-4); gap: var(--sp-3); }
+/* (5.2) the title bar: 34px when it only holds the title, 44px when the app puts its controls in it (was one 52px band) */
+html:not(.mobile) .window:not(.tb-hidden) > .titlebar { height: var(--h-toolbar); padding: 0 var(--sp-2) 0 var(--sp-2); gap: var(--sp-2); }
+html:not(.mobile) .window:not(.tb-hidden):not(.has-toolbar) > .titlebar:has(> .win-toolbar:empty) { height: var(--h-titlebar); }
+html:not(.mobile) .win-title { padding: 0 96px; }
+.window:not(.active) .win-title { opacity: .5; }
 html:not(.mobile) .tl { width: 13px; height: 13px; }
 
 /* ---------- controls: one height, one shape ---------- */
