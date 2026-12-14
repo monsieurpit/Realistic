@@ -350,7 +350,7 @@ PatOS.legalDocs = {
 ],
 [
 "What is saved to your account",
-"Your files and what you make in your apps (notes, calendar, reminders, contacts, installed apps and their data, and the rest), and the settings of Settings › General (your name, language and clock), are saved to your account in Google Firestore so they can follow you to your other devices. Your other settings (the Dock, the desktop, the wallpaper, the look, Software Update, the keyboard...) stay on each device. Before they leave your device they are encrypted with a key made from your password. The database holds only encrypted data, an account record, times and sizes. Files larger than about 9 MB stay on the device where they are."
+"Your files and what you make in your apps (notes, calendar, reminders, contacts, installed apps and their data, and the rest), and the settings of Settings › General (your name, language and clock), are saved to your account in PatOS Data, the PatOS database kept on the PatOS owner’s computer (in the owner’s Apple iCloud Drive) and reached through the PatOS server, so they can follow you to your other devices. Your other settings (the Dock, the desktop, the wallpaper, the look, Software Update, the keyboard...) stay on each device. Before they leave your device they are encrypted with a key made from your password. PatOS Data holds only encrypted data, an account record, times and sizes. Files larger than about 9 MB stay on the device where they are."
 ],
 [
 "There is no password reset",
@@ -379,7 +379,7 @@ PatOS.legalDocs = {
 ],
 [
 "Ce qui est enregistré dans votre compte",
-"Vos fichiers et ce que vous faites dans vos apps (notes, calendrier, rappels, contacts, apps installées et leurs données, et le reste), ainsi que les réglages de Réglages › Général (votre nom, la langue et l’horloge), sont enregistrés dans votre compte dans Google Firestore pour vous suivre sur vos autres appareils. Vos autres réglages (le Dock, le bureau, le fond d’écran, l’apparence, la Mise à jour logicielle, le clavier...) restent sur chaque appareil. Avant de quitter votre appareil, ils sont chiffrés avec une clé tirée de votre mot de passe. La base de données ne contient que des données chiffrées, une fiche de compte, des dates et des tailles. Les fichiers de plus d’environ 9 Mo restent sur l’appareil où ils se trouvent."
+"Vos fichiers et ce que vous faites dans vos apps (notes, calendrier, rappels, contacts, apps installées et leurs données, et le reste), ainsi que les réglages de Réglages › Général (votre nom, la langue et l’horloge), sont enregistrés dans votre compte dans PatOS Data, la base de données de PatOS conservée sur l’ordinateur du propriétaire de PatOS (dans son iCloud Drive d’Apple) et accessible par le serveur PatOS, pour vous suivre sur vos autres appareils. Vos autres réglages (le Dock, le bureau, le fond d’écran, l’apparence, la Mise à jour logicielle, le clavier...) restent sur chaque appareil. Avant de quitter votre appareil, ils sont chiffrés avec une clé tirée de votre mot de passe. PatOS Data ne contient que des données chiffrées, une fiche de compte, des dates et des tailles. Les fichiers de plus d’environ 9 Mo restent sur l’appareil où ils se trouvent."
 ],
 [
 "Il n’y a pas de réinitialisation du mot de passe",
@@ -410,11 +410,11 @@ PatOS.legalDocs = {
 ],
 [
 "Where your messages are kept",
-"Every conversation, its messages, and the photos, voice messages, replies, reactions and game challenges in it are stored in Google Firestore, so they are the same on all of your devices and reach the person you write to. The database rules let only the two people in a conversation read it."
+"Every conversation, its messages, and the photos, voice messages, replies, reactions and game challenges in it are stored in PatOS Data, so they are the same on all of your devices and reach the person you write to. Only the people in a conversation can read it through PatOS. While that computer can’t be reached, new messages wait in Google Firestore and are deleted from it as soon as they are moved to PatOS Data."
 ],
 [
 "Messages are not end-to-end encrypted",
-"Messages are stored as plain text so that the other person’s devices can read them. They are protected by the database rules from every other account, but they are not end-to-end encrypted: the owner of the PatOS Firebase project can see them in the Firebase console, and Google stores them on its servers. Do not use Messages for anything secret, such as passwords, bank details or private documents."
+"Messages are stored as plain text so that the other person’s devices can read them. They are protected from every other account, but they are not end-to-end encrypted: the owner of PatOS can read them on the computer that holds PatOS Data. Do not use Messages for anything secret, such as passwords, bank details or private documents."
 ],
 [
 "Photos and voice messages",
@@ -443,11 +443,11 @@ PatOS.legalDocs = {
 ],
 [
 "Où vos messages sont conservés",
-"Chaque conversation, ses messages, ainsi que les photos, messages vocaux, réponses, réactions et défis de jeu qu’elle contient sont conservés dans Google Firestore, pour être les mêmes sur tous vos appareils et parvenir à la personne à qui vous écrivez. Les règles de la base de données ne permettent qu’aux deux personnes d’une conversation de la lire."
+"Chaque conversation, ses messages, ainsi que les photos, messages vocaux, réponses, réactions et défis de jeu qu’elle contient sont conservés dans PatOS Data, pour être les mêmes sur tous vos appareils et parvenir à la personne à qui vous écrivez. Seules les personnes d’une conversation peuvent la lire dans PatOS. Quand cet ordinateur est injoignable, les nouveaux messages attendent dans Google Firestore et en sont supprimés dès qu’ils sont déplacés dans PatOS Data."
 ],
 [
 "Les messages ne sont pas chiffrés de bout en bout",
-"Les messages sont conservés en texte clair pour que les appareils de l’autre personne puissent les lire. Les règles de la base de données les protègent de tous les autres comptes, mais ils ne sont pas chiffrés de bout en bout : le propriétaire du projet Firebase de PatOS peut les voir dans la console Firebase, et Google les conserve sur ses serveurs. N’utilisez pas Messages pour quoi que ce soit de secret, comme des mots de passe, des renseignements bancaires ou des documents privés."
+"Les messages sont conservés en texte clair pour que les appareils de l’autre personne puissent les lire. Ils sont protégés de tous les autres comptes, mais ils ne sont pas chiffrés de bout en bout : le propriétaire de PatOS peut les lire sur l’ordinateur qui contient PatOS Data. N’utilisez pas Messages pour quoi que ce soit de secret, comme des mots de passe, des renseignements bancaires ou des documents privés."
 ],
 [
 "Photos et messages vocaux",
@@ -526,7 +526,7 @@ PatOS.legalDocs = {
 "body": [
 [
 "Shared Spaces",
-"A Shared Space is shared with the people its owner invites, each with a role (owner, admin, editor, commenter or viewer). What you put in a Space (files, comments, boards, notes, tasks) can be seen by its members, and is stored in Google Firestore. The database rules decide what each role may do."
+"A Shared Space is shared with the people its owner invites, each with a role (owner, admin, editor, commenter or viewer). What you put in a Space (files, comments, boards, notes, tasks) can be seen by its members, and is stored in PatOS Data. PatOS checks what each role may do."
 ],
 [
 "PatOS Live and voice calls",
@@ -547,7 +547,7 @@ PatOS.legalDocs = {
 "body": [
 [
 "Espaces partagés",
-"Un Espace partagé est partagé avec les personnes que son propriétaire invite, chacune avec un rôle (propriétaire, administrateur, éditeur, commentateur ou lecteur). Ce que vous mettez dans un Espace (fichiers, commentaires, tableaux, notes, tâches) peut être vu par ses membres et est conservé dans Google Firestore. Les règles de la base de données décident de ce que chaque rôle peut faire."
+"Un Espace partagé est partagé avec les personnes que son propriétaire invite, chacune avec un rôle (propriétaire, administrateur, éditeur, commentateur ou lecteur). Ce que vous mettez dans un Espace (fichiers, commentaires, tableaux, notes, tâches) peut être vu par ses membres et est conservé dans PatOS Data. PatOS vérifie de ce que chaque rôle peut faire."
 ],
 [
 "PatOS Live et appels vocaux",
@@ -574,7 +574,7 @@ PatOS.legalDocs = {
 ],
 [
 "Leaderboards",
-"If you are signed in, your best score in some games (2048, Snake, Breakout, Orb Runner, Slither and the daily challenge) is saved to a leaderboard in Google Firestore with your username. Everyone signed in to PatOS can see leaderboards. A score can only go up. Your friends are the people you have a conversation with in Messages."
+"If you are signed in, your best score in some games (2048, Snake, Breakout, Orb Runner, Slither and the daily challenge) is saved to a leaderboard in PatOS Data with your username. Everyone signed in to PatOS can see leaderboards. A score can only go up. Your friends are the people you have a conversation with in Messages."
 ],
 [
 "Fair play",
@@ -599,7 +599,7 @@ PatOS.legalDocs = {
 ],
 [
 "Classements",
-"Si vous êtes connecté, votre meilleur score dans certains jeux (2048, Snake, Breakout, Orb Runner, Slither et le défi du jour) est enregistré dans un classement dans Google Firestore avec votre nom d’utilisateur. Toute personne connectée à PatOS peut voir les classements. Un score ne peut que monter. Vos amis sont les personnes avec qui vous avez une conversation dans Messages."
+"Si vous êtes connecté, votre meilleur score dans certains jeux (2048, Snake, Breakout, Orb Runner, Slither et le défi du jour) est enregistré dans un classement dans PatOS Data avec votre nom d’utilisateur. Toute personne connectée à PatOS peut voir les classements. Un score ne peut que monter. Vos amis sont les personnes avec qui vous avez une conversation dans Messages."
 ],
 [
 "Jouer franc jeu",
