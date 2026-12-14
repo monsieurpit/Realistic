@@ -301,3 +301,13 @@ test('(5.3 Together) calls: they ring the chat, only its people join, details on
   const id3 = call(lea, 'mcStart', gid, false); call(noa, 'mcDecline', id3); assert.equal(s.get('calls/' + id3).declined[C], true);
   call(sam, 'mcJoin', id3, false); call(lea, 'mcLeave', id3); assert.ok(s.has('calls/' + id3), 'a group call goes on'); call(sam, 'mcLeave', id3); assert.ok(!s.has('calls/' + id3), 'the last one out ends it');
 });
+
+test('(5.3) admin panels: only the system account sets its own score exactly (it may go down; 0 removes it)', () => {
+  const { s, call } = world();
+  denied(() => call(lea, 'scoreSet', 'orbrunner', 10), 'rules');
+  call(pat, 'scoreSet', 'orbrunner', 5000); call(pat, 'scoreSet', 'orbrunner-w202651', 5000);
+  assert.equal(call(lea, 'scoreOf', 'orbrunner', [SYS])[0].score, 5000);
+  call(pat, 'scoreSet', 'orbrunner', 120); assert.equal(s.get('scores/orbrunner/players/' + SYS).score, 120, 'it can go down');
+  denied(() => call(pat, 'scoreSet', 'Bad Board', 1), 'invalid'); denied(() => call(pat, 'scoreSet', 'slither', -1), 'invalid');
+  call(pat, 'scoreSet', 'orbrunner', 0); assert.ok(!s.has('scores/orbrunner/players/' + SYS));
+});

@@ -575,18 +575,11 @@
           if (!Number.isSafeInteger(score) || score < 0 || score > 100000000) { scoreStatus.textContent = T('Enter a whole number from 0 to 100,000,000.'); return; }
           scoreSave.disabled = true; scoreStatus.textContent = T('Saving…');
           try {
-            const me = currentUser(); if (!me || !isSystem()) throw new Error(T('Sign in as the PatOS system account.'));
-            const cloud = await account.cloud(); let globalBest = await readGlobal();
-            if (score < globalBest.score) throw new Error(T('The global leaderboard score can only go up.') + ' ' + T('Current global best:') + ' ' + globalBest.score + '.');
-            if (score > globalBest.score || !globalBest.exists) {
-              const saved = await cloud.scorePut('orbrunner', { uid: me.uid, username: me.username }, score);
-              if (!saved) {
-                globalBest = await readGlobal();
-                if (score < globalBest.score) throw new Error(T('The global leaderboard score can only go up.') + ' ' + T('Current global best:') + ' ' + globalBest.score + '.');
-              }
-            }
+            if (!currentUser() || !isSystem()) throw new Error(T('Sign in as the PatOS system account.'));
+            // (5.3) everywhere: the all-time and this week's leaderboards, and the best that challenges and shares send
+            await PatOS.gc.adminSet('orbrunner', score);
             store.set('orbBest', score); S.best = score;
-            scoreStatus.textContent = T('Top score saved globally.');
+            scoreStatus.textContent = T('Top score saved everywhere: leaderboards, this week, and what you share.');
           } catch (e) { showError(scoreStatus, e); }
           finally { scoreSave.disabled = false; }
         };
@@ -599,11 +592,11 @@
         };
         overlay.append(
           h('div', { class: 'or-shop-top' }, h('button', { class: 'or-back', 'aria-label': T('Back'), onclick: () => { S.state = 'menu'; showOverlay('menu'); } }, '‹'), h('h2', {}, T('Admin Panel')), PatOS.systemBadge(16)),
-          h('section', { class: 'or-admin-group' }, h('label', {}, T('Top score'), scoreInput), h('small', {}, T('The global leaderboard score can only go up.')), scoreStatus, scoreSave),
+          h('section', { class: 'or-admin-group' }, h('label', {}, T('Top score'), scoreInput), h('small', {}, T('Sets your score on the leaderboards (all time and this week) and in what you share. It can go down too.')), scoreStatus, scoreSave),
           h('section', { class: 'or-admin-group' }, h('label', {}, T('Gem Number'), gemInput), h('small', {}, T('Your wallet follows your PatOS account across devices.')), gemStatus, gemSave)
         );
         readGlobal().then((best) => {
-          if (!scoreTouched && !scoreEdited && scoreInput.isConnected) scoreInput.value = String(Math.max(scoreInput.valueAsNumber || 0, best.score));
+          if (!scoreTouched && !scoreEdited && scoreInput.isConnected) scoreInput.value = String(best.exists ? best.score : (scoreInput.valueAsNumber || 0)); // (5.3: the score on the leaderboard, which may be lower now)
           if (!scoreTouched && scoreStatus.isConnected) scoreStatus.textContent = T('Global best') + ': ' + best.score;
         }).catch((e) => { if (!scoreTouched && scoreStatus.isConnected) scoreStatus.textContent = T('Could not read the global score.') + ' ' + String(e.message || e); });
       }

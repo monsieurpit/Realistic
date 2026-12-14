@@ -412,6 +412,8 @@ const api = {
   /* ---------- game leaderboards (4.1): a best score that only goes up ---------- */
   scorePut: wrap(async (board, me, score) => { own(me); return call('scorePut', [board, score]); }),
   scoreTop: op('scoreTop'),
+  /* (5.3) the system account's admin panels: its own score on a board, exactly (it may go down) */
+  scoreSet: wrap(async (board, me, score) => { own(me); return call('scoreSet', [board, score]); }),
   scoreOf: op('scoreOf'),
 
   /* ---------- messages ---------- */

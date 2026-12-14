@@ -1,9 +1,9 @@
 [
   {
     "version": "5.3.0",
-    "beta": 6,
+    "beta": 7,
     "date": "2026-12-14",
-    "shown": 6,
+    "shown": 7,
     "title": {
       "en": "PatOS 5.3: Together",
       "fr": "PatOS 5.3 : Ensemble"
@@ -26,7 +26,8 @@
         "Playing Now: while you play a game, friends you chat with see it at the top of Messages and in your chat (“Orb Runner · World 4”), with Join to open the same game. Turn it off in Settings › Privacy › Show What I’m Playing; it’s never shared during a Focus mode.",
         "Together: start a session in any chat or group: study, work, read, create, play or just hang out. Everyone shares one timer with focus and breaks, shown in the chat and in the Pill. “I’m Stuck”, “Done” and “Keep Going” reach everyone right away; other messages wait until the break.",
         "Calls in Messages: voice and video calls, one-to-one or in a group of up to 8. The call rings on everyone’s PatOS, with Accept and Decline; others in the chat can join later. Mute, camera on or off, and a smaller window while you do something else.",
-        "PatOS reconnects on its own: after an update of the PatOS server, or when your phone wakes up, messages and live data come back by themselves, without closing and reopening PatOS."
+        "PatOS reconnects on its own: after an update of the PatOS server, or when your phone wakes up, messages and live data come back by themselves, without closing and reopening PatOS.",
+        "Admin panels (PatOS system account): the score set in Orb Runner’s Admin Panel is now the real one everywhere: the leaderboards, this week’s board, the Weekly Cup, and what you share or challenge with. It can go down too. Slither has the same Admin Panel."
       ],
       "fr": [
         "La pilule PatOS a une nouvelle allure : une capsule plus épurée, et un aperçu des activités avec la date et l’heure, tes activités regroupées, et des commandes rapides.",
@@ -45,7 +46,8 @@
         "En train de jouer : quand tu joues, les amis avec qui tu discutes le voient en haut de Messages et dans votre conversation (« Orb Runner · Monde 4 »), avec Rejoindre pour ouvrir le même jeu. Désactive-le dans Réglages › Confidentialité › Montrer à quoi je joue; ce n’est jamais partagé pendant un mode Concentration.",
         "Ensemble : commence une session dans n’importe quelle conversation ou groupe : étudier, travailler, lire, créer, jouer ou juste relaxer. Tout le monde partage une minuterie avec concentration et pauses, affichée dans la conversation et dans la pilule. « Je bloque », « Terminé » et « Continue ! » arrivent tout de suite; les autres messages attendent la pause.",
         "Appels dans Messages : appels vocaux et vidéo, à deux ou en groupe jusqu’à 8. L’appel sonne sur le PatOS de tout le monde, avec Accepter et Refuser; les autres peuvent se joindre plus tard. Couper le micro, activer ou désactiver la caméra, et une petite fenêtre pendant que tu fais autre chose.",
-        "PatOS se reconnecte tout seul : après une mise à jour du serveur PatOS, ou quand ton téléphone se réveille, les messages et les données en direct reviennent d’eux-mêmes, sans fermer et rouvrir PatOS."
+        "PatOS se reconnecte tout seul : après une mise à jour du serveur PatOS, ou quand ton téléphone se réveille, les messages et les données en direct reviennent d’eux-mêmes, sans fermer et rouvrir PatOS.",
+        "Panneaux d’administration (compte système PatOS) : le score défini dans le panneau d’Orb Runner est maintenant le vrai partout : les classements, celui de la semaine, la Coupe de la semaine, et ce que tu partages ou envoies en défi. Il peut aussi baisser. Slither a le même panneau."
       ]
     }
   },

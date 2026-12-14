@@ -259,7 +259,39 @@
         const play = h('button', { class: 'btn primary sl-play' }, T('Play')); play.onclick = () => { prefs.name = name.value.trim() || 'Pat'; store.set('slitherName', prefs.name); start(); };
         name.addEventListener('keydown', (e) => { if (e.key === 'Enter') play.click(); });
         menu.appendChild(h('div', { class: 'sl-card' }, h('h1', {}, 'Slither'), name, h('div', { class: 'sl-skins' }, ...skinChips()), seg, play,
-          h('small', { class: 'sl-best' }, T('Best length') + ': ' + prefs.best), h('small', { class: 'sl-help' }, T(PatOS.isMobile ? 'Drag your finger to steer. Hold Boost to go faster.' : 'Move the mouse to steer. Hold click or Space to boost.'))));
+          h('small', { class: 'sl-best' }, T('Best length') + ': ' + prefs.best), h('small', { class: 'sl-help' }, T(PatOS.isMobile ? 'Drag your finger to steer. Hold Boost to go faster.' : 'Move the mouse to steer. Hold click or Space to boost.')),
+          isSystem() ? h('button', { class: 'btn small sl-admin-open', onclick: adminPanel }, PatOS.systemBadge(14), ' ', T('Admin Panel')) : null));
+      }
+      /* (5.3) the admin panel: the PatOS system account only. Sets its best length everywhere it shows: the all-time and
+         this week's leaderboards, and what challenges and shares send (PatOS.gc.adminSet; PatOS Data checks the account) */
+      const isSystem = () => !!(PatOS.account && PatOS.account.isSystem && PatOS.account.isSystem());
+      menu.addEventListener('contextmenu', (e) => { if (mode !== 'menu' || !isSystem()) return; e.preventDefault(); PatOS.menu([{ label: T('Admin Panel'), action: adminPanel }], e.clientX, e.clientY); });
+      function adminPanel() {
+        if (!isSystem()) return drawMenu();
+        menu.innerHTML = ''; menu.classList.remove('hidden');
+        const input = h('input', { class: 'field sl-admin-score', type: 'number', min: 0, max: 100000000, step: 1, value: prefs.best, 'aria-label': T('Best length') });
+        const status = h('p', { class: 'sl-help', role: 'status' }, T('Checking global best…'));
+        const save = h('button', { class: 'btn primary', 'data-sl-admin-save': '' }, T('Set Best Length'));
+        let edited = false; input.addEventListener('input', () => { edited = true; });
+        save.onclick = async () => {
+          const score = input.valueAsNumber;
+          if (!Number.isSafeInteger(score) || score < 0 || score > 100000000) { status.textContent = T('Enter a whole number from 0 to 100,000,000.'); return; }
+          save.disabled = true; status.textContent = T('Saving…');
+          try { await PatOS.gc.adminSet('slither', score); prefs.best = score; store.set('slitherBest', score); status.textContent = T('Top score saved everywhere: leaderboards, this week, and what you share.'); }
+          catch (e) { status.textContent = T('Save failed:') + ' ' + String((e && e.message) || e); }
+          finally { save.disabled = false; }
+        };
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') save.click(); });
+        menu.appendChild(h('div', { class: 'sl-card' }, h('h1', {}, T('Admin Panel')), h('small', { class: 'sl-help' }, PatOS.systemBadge(14), ' ', T('PatOS system account')),
+          h('label', { class: 'sl-help' }, T('Best length')), input,
+          h('small', { class: 'sl-help' }, T('Sets your score on the leaderboards (all time and this week) and in what you share. It can go down too.')), status, save,
+          h('button', { class: 'btn', onclick: drawMenu }, T('Back'))));
+        setTimeout(() => input.focus(), 30);
+        (async () => {
+          try { const m = PatOS.account.info(); const F = await PatOS.account.cloud(); const rows = await F.scoreOf('slither', [m.uid]); const r = (rows || []).find((x) => x.uid === m.uid);
+            if (!edited && input.isConnected && r) input.value = String(r.score); if (status.isConnected && status.textContent === T('Checking global best…')) status.textContent = T('Global best') + ': ' + (r ? r.score : 0); }
+          catch (e) { if (status.isConnected) status.textContent = T('Could not read the global score.'); }
+        })();
       }
       function start() {
         world = createWorld({ level: prefs.level }); world.spawnPlayer(prefs.name, prefs.skin); mode = 'play'; paused = false; menu.classList.add('hidden'); over.classList.add('hidden'); pointer = null; banner = null; stage.focus(); acc = 0; sync();

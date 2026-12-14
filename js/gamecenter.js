@@ -120,6 +120,21 @@
       checkAch(game); PatOS.emit && PatOS.emit('gc', { game, score, best: s.best, newBest: score > before && before > 0, newWeek, week: newWeek ? weekBoard(game) : null });
       return { best: s.best, newBest: score > before && before > 0 };
     },
+    /* (5.3) the system account's admin panels (Orb Runner, Slither): sets its best in a game exactly, everywhere it shows:
+       the all-time and this week's leaderboards (PatOS Data), and this device's best (what challenges and shares send) */
+    async adminSet(game, score) {
+      if (!GAMES[game] || !GAMES[game].board) throw new Error(T('This game has no leaderboard.'));
+      const m = me(); if (!m || !(PatOS.account.isSystem && PatOS.account.isSystem())) throw new Error(T('Sign in as the PatOS system account.'));
+      score = Math.floor(+score); if (!Number.isSafeInteger(score) || score < 0 || score > 100000000) throw new Error(T('Enter a whole number from 0 to 100,000,000.'));
+      const F = await PatOS.account.cloud(); if (!F || !F.scoreSet) throw new Error(T('Update PatOS to use this.'));
+      const wb = weekBoard(game);
+      await F.scoreSet(game, m, score); await F.scoreSet(wb, m, score);
+      const a = all(); const s = Object.assign({ plays: 0, best: 0, wins: 0, max: {}, sum: {}, ev: {} }, a[game]); s.best = score; a[game] = s; store.set('gcStats', a);
+      const wk = Object.assign({}, store.get('gcWeekBest', {}) || {}); wk[wb] = score; store.set('gcWeekBest', wk);
+      const p = Object.assign({}, pending()); delete p[game]; delete p[wb]; store.set('gcPending', p); // (an older, higher score waiting to be sent would undo it)
+      PatOS.emit && PatOS.emit('gc', { game, score, best: score, admin: true });
+      return { best: score, week: wb };
+    },
     /* another moment worth counting (a ball bought) */
     event(game, name) { const a = all(); const s = Object.assign({ plays: 0, best: 0, wins: 0, max: {}, sum: {}, ev: {} }, a[game]); s.ev = Object.assign({}, s.ev); s.ev[name] = (s.ev[name] || 0) + 1; a[game] = s; store.set('gcStats', a); checkAch(game); },
     daily: () => { const id = dayId(); return { id, game: '2048', rand: seeded(seedOf(id)), best: (store.get('gcDailyBest', {}) || {})[id] || 0, played: (store.get('gcDailyDays', []) || []).includes(id) }; },

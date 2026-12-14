@@ -88,13 +88,15 @@ test('Orb Runner: the shop, worlds, power-ups, and it all stays', { skip: skipNo
 
   await ev(() => PatOS.setLanguage('en'));
   await ev(() => {
-    window.__globalScore = null; window.__postedScore = null;
+    window.__globalScore = null; window.__sets = [];
     PatOS.account.signedIn = () => true;
     PatOS.account.info = () => ({ uid: 'system-test', username: 'patos' });
     PatOS.account.isSystem = () => true;
     PatOS.account.cloud = async () => ({
       scoreOf: async () => window.__globalScore === null ? [] : [{ uid: 'system-test', score: window.__globalScore }],
-      scorePut: async (board, me, score) => { window.__postedScore = { board, me, score }; window.__globalScore = score; return true; }
+      scorePut: async () => true,
+      // (5.3) the admin panel sets the score exactly, on the all-time and this week's boards
+      scoreSet: async (board, me, score) => { window.__sets.push({ board, me, score }); if (board === 'orbrunner') window.__globalScore = score; return true; }
     });
     PatOS.emit('account');
   });
@@ -103,19 +105,41 @@ test('Orb Runner: the shop, worlds, power-ups, and it all stays', { skip: skipNo
   await page.locator('.or-over.menu').click({ button: 'right', position: { x: 120, y: 120 } });
   await page.waitForFunction(() => [...document.querySelectorAll('#menu-layer .menu-item')].some((item) => item.textContent.includes('Admin Panel')));
   await adminMenuItem().click();
-  await page.locator('.or-admin-score').fill('0');
-  await page.click('[data-or-admin-score-save]');
-  await page.waitForFunction(() => window.__globalScore === 0);
   await page.locator('.or-admin-score').fill('4321');
   await page.click('[data-or-admin-score-save]');
   await page.waitForFunction(() => PatOS.store.get('orbBest') === 4321);
-  assert.deepEqual(await ev(() => [window.__globalScore, window.__postedScore]), [4321, { board: 'orbrunner', me: { uid: 'system-test', username: 'patos' }, score: 4321 }]);
+  const sets = await ev(() => window.__sets);
+  assert.deepEqual(sets.map((x) => x.board.replace(/-w\d+$/, '-w')), ['orbrunner', 'orbrunner-w'], 'the all-time and this week’s boards');
+  assert.ok(sets.every((x) => x.score === 4321 && x.me.uid === 'system-test'));
+  assert.equal(await ev(() => PatOS.gc.stats('orbrunner').best), 4321, 'what challenges and shares send');
+  // (5.3) it can go down too, everywhere
   await page.locator('.or-admin-score').fill('123');
   await page.click('[data-or-admin-score-save]');
-  await page.waitForFunction(() => document.querySelector('.or-admin-status').textContent.includes('Save failed'));
-  assert.equal(await ev(() => PatOS.store.get('orbBest')), 4321, 'a score below the global best is not applied');
+  await page.waitForFunction(() => PatOS.store.get('orbBest') === 123);
+  assert.equal(await ev(() => window.__globalScore), 123); assert.equal(await ev(() => PatOS.gc.stats('orbrunner').best), 123);
+  assert.ok(await ev(() => Object.values(PatOS.store.get('gcWeekBest', {})).includes(123)), 'this week');
   await page.locator('.or-admin-gems').fill('987');
   await page.click('[data-or-admin-gems-save]');
   assert.equal(await ev(() => PatOS.store.get('orbWallet')), 987);
+  assert.deepEqual(errors, []); await page.close();
+});
+
+test('(5.3) Slither’s admin panel: only the PatOS system account; sets the best length on the leaderboards and in what you share', async () => {
+  const page = await b.newPage({ viewport: { width: 1100, height: 760 } }); const errors = await boot(page, srv.base, { fresh: true });
+  const ev = (fn, arg) => page.evaluate(fn, arg);
+  await ev(() => { PatOS.account.isSystem = () => false; PatOS.launch('slither'); });
+  await page.waitForSelector('.sl-menu .sl-card');
+  assert.equal(await page.locator('.sl-admin-open').count(), 0, 'hidden from regular accounts');
+  await ev(() => {
+    window.__sets = []; PatOS.account.signedIn = () => true; PatOS.account.info = () => ({ uid: 'system-test', username: 'patos' }); PatOS.account.isSystem = () => true;
+    PatOS.account.cloud = async () => ({ scoreOf: async () => [{ uid: 'system-test', score: 40 }], scorePut: async () => true, scoreSet: async (board, me, score) => { window.__sets.push({ board, score }); return true; } });
+    PatOS.wm.closeAll(); PatOS.launch('slither');
+  });
+  await page.waitForSelector('.sl-admin-open'); await page.click('.sl-admin-open');
+  await page.waitForFunction(() => document.querySelector('.sl-admin-score') && document.querySelector('.sl-admin-score').value === '40');
+  await page.locator('.sl-admin-score').fill('2500'); await page.click('[data-sl-admin-save]');
+  await page.waitForFunction(() => PatOS.store.get('slitherBest') === 2500);
+  assert.deepEqual(await ev(() => window.__sets.map((x) => [x.board.replace(/-w\d+$/, '-w'), x.score])), [['slither', 2500], ['slither-w', 2500]]);
+  assert.equal(await ev(() => PatOS.gc.stats('slither').best), 2500);
   assert.deepEqual(errors, []); await page.close();
 });

@@ -407,6 +407,14 @@ const OPS = {
     if (cur && cur.score >= score) return false;
     this.W([{ op: 'set', path: p, data: { username: me.username, score, at: this.now() } }]); return true;
   },
+  /* (5.3) the system account's admin panels (Orb Runner, Slither): its own score on a board, set exactly (it may go down);
+     0 removes it from the board */
+  scoreSet(me, board, score) {
+    must(this.isSys(me), 'rules', 'Only the PatOS account can do this.'); must(typeof board === 'string' && BOARD.test(board), 'invalid', 'Bad leaderboard.');
+    score = Math.floor(+score); must(isInt(score) && score >= 0 && score <= 100000000, 'invalid', 'Bad score.');
+    const p = 'scores/' + board + '/players/' + me.uid;
+    this.W([score ? { op: 'set', path: p, data: { username: me.username, score, at: this.now() } } : { op: 'delete', path: p }]); return true;
+  },
   scoreTop(me, board, n) {
     must(typeof board === 'string' && BOARD.test(board), 'invalid');
     return this.s.list('scores/' + board + '/players').map((x) => ({ uid: x.id, username: x.data.username, score: x.data.score })).filter((x) => typeof x.score === 'number')

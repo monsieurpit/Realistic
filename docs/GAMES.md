@@ -39,6 +39,8 @@ Every game calls `PatOS.gc.report(game, { score, win, level, tile, world, gems, 
 - **Performance:** reusable pooled obstacles, pickups and burst particles reduce allocations during long runs; 3D antialiasing
   follows the existing Low/Automatic/High graphics setting.
 - **PatOS system account:** right-click the main menu to open the Admin Panel and set the wallet or top score. The wallet
+- **(5.3) The score is set everywhere:** Set Top Score writes the exact score (it may go down) to the all-time and this week's leaderboards (`scoreSet` in `macdb/ops.js`, system account only), and to this device's Game Center best, which challenges, shares and the Weekly Cup use (`PatOS.gc.adminSet`). Before 5.3.0 beta 7, it only changed the all-time board, only upwards, and the shared score stayed the old one.
+- **(5.3) Slither has the same Admin Panel** (system account only): the Admin Panel button on its start screen, or a right-click, sets the best length the same way.
   follows the account through Sync; the global leaderboard still enforces scores that only go up.
 
 ## Tests
