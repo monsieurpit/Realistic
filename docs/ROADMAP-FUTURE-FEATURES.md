@@ -15,7 +15,7 @@
 | Profile pictures | 5.2.0 beta 8 | A selfie, a PatOS photo or one from the computer, shown everywhere and to everyone; a required card after the update with Use Default Picture ([PROFILE-PICTURES.md](PROFILE-PICTURES.md)) |
 | C13 Writing Tools | 5.3 or later | Not started |
 | Pill upgrade (5.3 start) | 5.3.0 beta 1 | A new look, the Shelf (drop things on the Pill, drag them out later), quick controls (a timer, Do Not Disturb), a new best this week with your place among friends ([PILL-5.3.md](PILL-5.3.md)). Next: Pill Relay (C12), activities from your other devices |
-| Spotlight upgrade | 5.3.0 beta 2 | Tinted glass look; files by kind, date and folder in plain words; quick keys; recent searches; percentages, days until, world clock, colors. No AI model ([SPOTLIGHT-5.3.md](SPOTLIGHT-5.3.md)). Next: actions with fields (C1) |
+| Spotlight upgrade | 5.3.0 beta 3 | Tinted glass look; questions in plain words, English or French (weather, time anywhere); routines learned across every kind of result with a two-level Markov chain (items and their kinds), explained and reversible; files by kind, date and folder in plain words; quick keys; recent searches; percentages, days until, world clock, colors. No AI model ([SPOTLIGHT-5.3.md](SPOTLIGHT-5.3.md)). Next: actions with fields (C1) |
 
 ## Context
 5.1.0 "Unity" was released on 2026-12-14. It brought universal drag and drop (`js/dnd.js`), pasting screenshots everywhere, and App Exposé.

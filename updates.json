@@ -1,7 +1,7 @@
 [
   {
     "version": "5.3.0",
-    "beta": 2,
+    "beta": 3,
     "date": "2026-12-14",
     "shown": 1,
     "title": {
@@ -19,7 +19,9 @@
         "Find files in plain words: “pdf from last week”, “photos from yesterday”, “documents in Downloads”. Spotlight shows how it understood you, and lists the newest first.",
         "Quick keys: when you pick something after typing a few letters, Spotlight remembers it and puts it first next time. Recent searches come back when you open Spotlight.",
         "More instant answers in Spotlight: percentages (“15% of 80”, “20% off 50”), days until a date (“days until Christmas”), the time in another city (“time in Tokyo”), and colors (“#5e5ce6”).",
-        "“Clear Spotlight History” in Spotlight forgets your recent searches and quick keys. Everything stays on this device."
+        "“Clear Spotlight History” in Spotlight forgets your recent searches, quick keys and habits. Everything stays on this device.",
+        "Ask Spotlight in plain words, in English or French: “weather Quebec City”, “temperature in Quebec”, “will it rain tomorrow in Montréal”, “fait-il froid à Québec”, “what time is it in Tokyo”. The answer shows right in Spotlight, in the language you typed.",
+        "Spotlight learns your routines, across everything it finds: a question, a file, an app, a setting, a note, a site, a shortcut. When you often do the same things together, in order or not, the next ones show under “Usually Next”, with why (for example, after a PDF it offers the app you always open next, for any PDF). It needs a few repeats before it suggests anything, and “Don’t Suggest This” turns one off. No AI: it counts what you do, and old habits fade."
       ],
       "fr": [
         "La pilule PatOS a une nouvelle allure : une capsule plus épurée, et un aperçu des activités avec la date et l’heure, tes activités regroupées, et des commandes rapides.",
@@ -31,7 +33,9 @@
         "Trouve tes fichiers en mots simples : « pdf de la semaine dernière », « photos d’hier », « documents dans Téléchargements ». Spotlight montre ce qu’il a compris et affiche les plus récents en premier.",
         "Raccourcis appris : quand tu choisis quelque chose après avoir tapé quelques lettres, Spotlight s’en souvient et le met en premier la prochaine fois. Tes recherches récentes reviennent quand tu ouvres Spotlight.",
         "Plus de réponses instantanées dans Spotlight : les pourcentages (« 15 % de 80 », « 20 % rabais 50 »), les jours avant une date (« jours avant Noël »), l’heure dans une autre ville (« heure à Tokyo ») et les couleurs (« #5e5ce6 »).",
-        "« Effacer l’historique de Spotlight » dans Spotlight oublie tes recherches récentes et tes raccourcis appris. Tout reste sur cet appareil."
+        "« Effacer l’historique de Spotlight » dans Spotlight oublie tes recherches récentes, tes raccourcis appris et tes habitudes. Tout reste sur cet appareil.",
+        "Pose tes questions à Spotlight en mots simples, en français ou en anglais : « météo Québec », « température à Québec », « va-t-il pleuvoir demain à Montréal », « quelle heure est-il à Tokyo ». La réponse s’affiche directement dans Spotlight, dans la langue que tu as utilisée.",
+        "Spotlight apprend tes routines, dans tout ce qu’il trouve : une question, un fichier, une app, un réglage, une note, un site, un raccourci. Quand tu fais souvent les mêmes choses ensemble, dans l’ordre ou non, les suivantes apparaissent sous « Souvent demandé ensuite », avec la raison (par exemple, après un PDF, il propose l’app que tu ouvres toujours ensuite, pour n’importe quel PDF). Il faut quelques répétitions avant qu’il suggère quoi que ce soit, et « Ne plus suggérer » en retire une. Sans IA : il compte ce que tu fais, et les vieilles habitudes s’effacent."
       ]
     }
   },

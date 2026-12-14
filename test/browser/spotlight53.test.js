@@ -79,3 +79,29 @@ test('The bar is tinted glass: rounder, no glow; French labels', { skip: skipNoB
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test('Plain-word questions: weather and time answered inline, in the language typed; habits come along', { skip: skipNoBrowser }, async () => {
+  const page = await b.newPage({ viewport: { width: 1300, height: 800 } }); const errors = await boot(page, srv.base, { fresh: true });
+  await page.route('**/geocoding-api.open-meteo.com/**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ results: [{ name: 'Québec', latitude: 46.81, longitude: -71.21, timezone: 'America/Toronto', country_code: 'CA' }] }) }));
+  await page.route('**/api.open-meteo.com/**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ timezone: 'America/Toronto', current: { temperature_2m: 4.2, apparent_temperature: 1, weather_code: 63, wind_speed_10m: 22, wind_gusts_10m: 40, relative_humidity_2m: 88 },
+    daily: { time: ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17'], temperature_2m_max: [6, 2, 0, -3], temperature_2m_min: [1, -4, -6, -9], weather_code: [63, 73, 3, 0], precipitation_probability_max: [90, 70, 10, 0], sunrise: ['2026-12-14T07:28', '', '', ''], sunset: ['2026-12-14T16:07', '', '', ''] } }) }));
+  let rows = await type(page, 'Weather Quebec City'); await page.waitForTimeout(900);
+  rows = await page.$$eval('#spotlight .sp-res span', (l) => l.map((x) => x.textContent));
+  assert.equal(rows[0], 'Rain, 4° · Québec');
+  await type(page, 'quel temps fait-il à Québec'); await page.waitForTimeout(900);
+  assert.equal(await page.textContent('#spotlight .sp-res span'), 'Pluie, 4° · Québec');
+  await type(page, 'temperature in quebec'); await page.waitForTimeout(900);
+  assert.equal(await page.textContent('#spotlight .sp-res span'), '4° in Québec, feels like 1°');
+  // a habit: weather, then the temperature, then the wind, three times
+  await page.evaluate(() => { let t = 0; const real = Date.now; Date.now = () => real() + t; const M = PatOS.spotMind;
+    for (let i = 0; i < 3; i++) { M.seen('nl:wx.now', { place: 'quebec' }); t += 60e3; M.seen('nl:wx.temp', { place: 'quebec' }); t += 60e3; M.seen('nl:wx.wind', { place: 'quebec' }); t += 20 * 60e3; } });
+  await type(page, 'weather quebec'); await page.waitForTimeout(900);
+  const groups = await page.$$eval('#spotlight .sp-group', (l) => l.map((x) => x.textContent));
+  assert.ok(groups.includes('Usually Next'), groups.join('|'));
+  rows = await page.$$eval('#spotlight .sp-res span', (l) => l.map((x) => x.textContent));
+  assert.deepEqual(rows.slice(0, 3), ['Rain, 4° · Québec', '4° in Québec, feels like 1°', 'Wind 22 km/h, gusts 40 km/h · Québec']);
+  // a single word stays an ordinary search
+  rows = await type(page, 'temp'); assert.ok(!rows.some((r) => /°/.test(r)));
+  assert.deepEqual(errors, []);
+  await page.close();
+});

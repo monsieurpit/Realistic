@@ -859,7 +859,7 @@
   /* =========================== LAUNCHPAD =========================== */
   const CATS = ['Apps', 'Office', '3D & Games', 'Utilities'];
   // (5.0) the welcome tour (js/tour.js, loaded when shown): once after making an account, and once after updating to 5.0
-  PatOS.lazyExports({ tour: 'js/tour.js', showme: 'js/showme.js', gameOverlay: 'js/gameoverlay.js', avatarCard: 'js/avatarcard.js' }); // (5.2) the Game Overlay (Alt+G in a game) // (5.2) Show Me: recorded guides (js/showme.js)
+  PatOS.lazyExports({ tour: 'js/tour.js', showme: 'js/showme.js', gameOverlay: 'js/gameoverlay.js', avatarCard: 'js/avatarcard.js', spotMind: 'js/spotmind.js' }); // (5.3) Spotlight's understanding and memory (js/spotmind.js) // (5.2) the Game Overlay (Alt+G in a game) // (5.2) Show Me: recorded guides (js/showme.js)
   PatOS.welcome50 = () => PatOS.tour.open();
   let tourTimer = null, tourRequested = false;
   const requestWelcomeTour = () => {
@@ -1070,7 +1070,7 @@
     [/^(?:this month|ce mois ci|ce mois)$/, () => [monthStart(0), Infinity], 'This Month'], [/^(?:last month|le mois dernier|mois dernier)$/, () => [monthStart(-1), monthStart(0)], 'Last Month'],
     [/^(?:recent|recently|recents?|recentes?)$/, () => [dayStart(-7), Infinity], 'Recent']
   ];
-  const FILLER = new Set(['from', 'of', 'in', 'my', 'the', 'all', 'modified', 'made', 'created', 'edited', 'opened', 'files', 'file', 'mes', 'les', 'de', 'du', 'des', 'd', 'dans', 'modifies', 'modifiees', 'crees', 'creees', 'fichiers', 'fichier', 'mon', 'ma', 'la', 'le', 'show', 'find', 'montre', 'trouve', 'with', 'avec', 'that', 'qui']);
+  const FILLER = new Set(['i', 'that', 'where', 'is', 'are', 'was', 'were', 'j', 'ai', 'que', 'ou', 'sont', 'est', 'il', 'y', 'a', 'avait', 'saved', 'enregistres', 'got', 'recu', 'recus', 'from', 'of', 'in', 'my', 'the', 'all', 'modified', 'made', 'created', 'edited', 'opened', 'files', 'file', 'mes', 'les', 'de', 'du', 'des', 'd', 'dans', 'modifies', 'modifiees', 'crees', 'creees', 'fichiers', 'fichier', 'mon', 'ma', 'la', 'le', 'show', 'find', 'montre', 'trouve', 'with', 'avec', 'that', 'qui']);
   function scopeOf(raw) {
     let t = ' ' + fold(raw).replace(/['’]/g, ' ').replace(/[,;:?!]/g, ' ').replace(/\s+/g, ' ').trim() + ' '; if (t.length < 4) return null;
     const sc = { kinds: [], when: null, dir: null, words: [], chips: [] };
@@ -1079,6 +1079,7 @@
     const root = PatOS.fs.get('/'); const tops = root && root.children ? Object.keys(root.children).filter((k) => k[0] !== '.' && root.children[k].type === 'dir') : [];
     const m2 = / (?:in|dans|from|de) (?:my |mes |the |le |la |les )?([a-z0-9 ]+?) /.exec(t + ' ');
     if (m2) { const nm = m2[1].trim(); const hit = tops.find((k) => fold(k) === nm || fold(PatOS.t(k)) === nm || fold(k) === nm + 's'); if (hit) { sc.dir = '/' + hit; sc.chips.push(PatOS.t(hit)); t = t.replace(m2[0].trimEnd(), ' '); } }
+    if (!sc.dir && / (?:downloaded|telecharges?|telechargees?) /.test(t)) { const d = tops.find((k) => k === 'Downloads'); if (d) { sc.dir = '/' + d; sc.chips.push(PatOS.t(d)); t = t.replace(/ (?:downloaded|telecharges?|telechargees?) /, ' '); } }
     t.split(' ').filter(Boolean).forEach((w) => {
       const k = KINDS.find(([re]) => re.test(w)); if (k) { if (!sc.kinds.includes(k[1])) { sc.kinds.push(k[1]); sc.chips.unshift(k[2]); } return; }
       if (!FILLER.has(w)) sc.words.push(w);
@@ -1111,7 +1112,7 @@
   /* recent searches: what you searched for and then opened (Enter on one types it again) */
   const recentQ = () => PatOS.store.get('spRecentQ', []) || [];
   function rememberQ(q) { if (!q || q.length < 2 || q.length > 80) return; const l = recentQ().filter((x) => fold(x) !== fold(q)); l.unshift(q); PatOS.store.set('spRecentQ', l.slice(0, 8)); }
-  function forgetSpotlight() { PatOS.store.set('spQuick', {}); PatOS.store.set('spRecentQ', []); PatOS.store.set('spUsage', {}); }
+  function forgetSpotlight() { PatOS.spotMind.forget(); PatOS.store.set('spGeo', {}); PatOS.store.set('spQuick', {}); PatOS.store.set('spRecentQ', []); PatOS.store.set('spUsage', {}); }
   PatOS.spotlightMemory = { quick, recent: recentQ, forget: forgetSpotlight };
 
   /* ---------- matching: ignores accents and case, ranks better matches first, forgives one typo ---------- */
@@ -1184,17 +1185,19 @@
     { label: 'Clipboard History', kw: 'clipboard history paste copied copy presse papiers historique coller copie', icon: 'timeline', run: () => PatOS.timeline && setTimeout(() => PatOS.timeline.clipPanel(), 80) },
     { label: () => { const x = PatOS.handoff && PatOS.handoff.offer(); return x ? PatOS.t('Continue from') + ' ' + x.name + ': ' + x.title : 'Continue from Another Device'; }, kw: 'handoff continue other device iphone chromebook phone continuer appareil autre', icon: 'timeline', run: () => { const x = PatOS.handoff && PatOS.handoff.offer(); if (x) PatOS.handoff.open(x); else PatOS.notify({ title: PatOS.t('Nothing to continue'), body: PatOS.t('Use PatOS on another device with Sync on, and it shows up here.'), icon: 'timeline' }); } },
     { label: 'Pick Up Where You Left Off', kw: 'restore resume reopen windows moment last session timeline reprendre restaurer rouvrir fenetres', icon: 'timeline', run: () => { const T = PatOS.timeline; const m = T && (T.lastSession() || T.moments().slice(-1)[0]); if (m) T.restoreMoment(m); else PatOS.launch('timeline'); } },
-    { label: 'Clear Spotlight History', kw: 'clear forget spotlight history recent searches quick keys effacer oublier historique recherches recentes', icon: 'settings', run: () => { forgetSpotlight(); PatOS.notify({ title: PatOS.t('Spotlight history cleared'), body: PatOS.t('Recent searches and quick keys are forgotten.'), icon: 'settings' }); } }
+    { label: 'Clear Spotlight History', kw: 'clear forget spotlight history recent searches quick keys effacer oublier historique recherches recentes', icon: 'settings', run: () => { forgetSpotlight(); PatOS.notify({ title: PatOS.t('Spotlight history cleared'), body: PatOS.t('Recent searches, quick keys and habits are forgotten.'), icon: 'settings' }); } }
   ];
   const actLabel = (a) => PatOS.t(typeof a.label === 'function' ? a.label() : a.label);
 
-  function webSearch(q) {
+  function webSearch(q, lang) {
     if (PatOS.isOffline && PatOS.isOffline()) return PatOS.launch('browser', { url: q });
-    PatOS.openExternal('https://www.google.com/search?q=' + encodeURIComponent(q) + '&hl=' + (PatOS.lang === 'fr' ? 'fr' : 'en'));
+    PatOS.openExternal('https://www.google.com/search?q=' + encodeURIComponent(q) + '&hl=' + ((lang || PatOS.lang) === 'fr' ? 'fr' : 'en'));
   }
 
   function search(raw) {
     const q = fold(raw.trim()); const T = PatOS.t; const u = usage(); const out = [];
+    const M = PatOS.spotMind; const nl = M.understand(raw); // (5.3: a question in plain words, in French or English)
+    const nq = M.normalize(raw); const appQ = (/^(?:open|launch|start|run|ouvre|ouvrir|lance|lancer|demarre|demarrer)\s+(.+)$/.exec(nq) || [])[1] || ''; const bag = M.words(raw);
     const add = (group, key, sc, r) => { if (sc > 0) out.push(Object.assign({ group, key, score: sc + boost(u, key) }, r)); };
     // instant answers
     const cv = convert(raw);
@@ -1209,9 +1212,10 @@
       if (ip && !/^(app\.open|app\.suggest|app\.list)$/.test(ip.id)) out.push({ group: 'PatOS Intelligence', key: 'intel:' + ip.id, score: 990, label: ip.text.charAt(0).toUpperCase() + ip.text.slice(1), sub: T(ip.action.title), icon: 'pat', run: () => runIntel(raw, ip.action) });
     }
     out.push(...answers(raw));
+    if (nl) { const clock = nl.id === 'time' && out.find((r) => r.key === 'clock'); if (clock) Object.assign(clock, { learnKey: 'nl:time', nlPlace: nl.place }); else out.push(...M.rows(nl, () => { if ($('.sp-input').value === raw) render(raw); }, copyOut)); }
     // (5.3) files by kind, date and folder: "pdf from last week"
     spScope = null;
-    if (q.length >= 3) { if (!fileIndex) fileIndex = buildIndex(); const sc = scopeOf(raw); if (sc) { spScope = sc; const base = sc.when || sc.dir || sc.words.length ? 150 : 55;
+    if (q.length >= 3) { if (!fileIndex) fileIndex = buildIndex(); const sc = scopeOf(nq); if (sc) { spScope = sc; const base = sc.when || sc.dir || sc.words.length ? 150 : 55;
       scopedFiles(sc).forEach(({ f, n }, i) => out.push({ scoped: true, group: f.dir ? 'Folders' : 'Files', key: 'file:' + f.p, score: base - i * 0.5, filePath: f.p, label: f.name, sub: new Date(n.mtime || Date.now()).toLocaleDateString(PatOS.locale, { day: 'numeric', month: 'short' }) + ' · ' + PatOS.fs.dirname(f.p), iconHTML: PatOS.fileIconHTML(f.p, n), run: () => PatOS.openFile(f.p) })); } }
     const def = /^(?:define|definition|definir|définir|définition)\s+(.+)$/i.exec(raw.trim());
     if (def && PatOS.apps.dictionary) out.push({ group: 'Dictionary', key: 'def', score: 1000, label: T('Look up') + ' “' + def[1] + '”', icon: 'dictionary', run: () => PatOS.launch('dictionary', { word: def[1] }) });
@@ -1220,7 +1224,10 @@
       // hidden phone/web apps stay out of results, except Google's, which open with one click
       const a = PatOS.apps[id]; if (!a || a.mergedInto || (a.hidden && (id === 'extweb' || (a.external && a.external.cat !== 'Google')))) return; // (an app merged into another is found through that one's keywords)
       const nm = T(a.name);
-      const sc = Math.max(score(nm, q), score(a.name, q), score(a.keywords || '', q, true) * 0.75);
+      let sc = Math.max(score(nm, q), score(a.name, q), score(a.keywords || '', q, true) * 0.75);
+      // (5.3) "open the calculator", "I want to listen to music": the words of a sentence, one by one
+      if (appQ) sc = Math.max(sc, score(nm, fold(appQ)), score(a.name, fold(appQ)));
+      if (bag.length >= 2 && sc < 60) bag.forEach((w) => { const s1 = Math.max(score(nm, w, true), score(a.name, w, true), score(a.keywords || '', w, true) * 0.8); if (s1 >= 78) sc = Math.max(sc, s1 * 0.7); });
       add('Applications', 'app:' + id, sc, { appId: id, label: nm, icon: a.icon || id, run: () => PatOS.launch(id) });
     });
     // settings: the pages, and each setting on its own (it opens right on it)
@@ -1286,6 +1293,7 @@
     });
     // groups in order of their best match; instant answers first; a "top hit" when one result clearly wins
     // (5.3) one result per key (the scoped files can also match by name), then the quick key you taught it comes first
+    if (nl && nl.id !== 'time') { const k = out.findIndex((r) => r.group === 'PatOS Intelligence'); if (k >= 0) out.splice(k, 1); } // (the answer is right here)
     if (spScope && (spScope.when || spScope.dir)) { const k = out.findIndex((r) => r.group === 'PatOS Intelligence'); if (k >= 0) out.splice(k, 1); } // (the words were understood as a file search: the files answer it)
     const byKey = new Map(); out.forEach((r) => { const o = byKey.get(r.key); if (!o || o.score < r.score) byKey.set(r.key, r); }); out.length = 0; out.push(...byKey.values());
     const qk = quick()[q]; if (qk) { const r = out.find((x) => x.key === qk.key); if (r && r.score < 1000) { r.score += 60 + Math.min(20, qk.n * 4); r.quickKey = true; } }
@@ -1297,7 +1305,7 @@
     const top = res.length ? res[0].score : 0; if (top >= 60 && top < 1000) res = res.filter((r) => r.score >= top * 0.4 || r.scoped);
     const best = res[0];
     if (best && best.score < 1000 && best.score >= 70) res = [Object.assign({}, best, { group: 'Top Hit' })].concat(res.filter((r) => r !== best));
-    res.push({ group: 'Web', key: 'web', label: T('Search Google for') + ' “' + raw.trim() + '”', icon: 'browser', run: () => webSearch(raw.trim()) });
+    res.push({ group: 'Web', key: 'web', label: T('Search Google for') + ' “' + raw.trim() + '”', icon: 'browser', run: () => webSearch(raw.trim(), M.detect(raw).lang) });
     return res;
   }
   /* runs a command through PatOS Intelligence and says what happened (asks first when the action does) */
@@ -1323,9 +1331,18 @@
       });
       // (5.3) what you searched for before (Enter types it again)
       const rq = recentQ().slice(0, 3).map((x, i) => ({ group: 'Recent Searches', key: 'rq:' + i, fill: x, label: x, iconHTML: $('#mb-search').innerHTML, sub: PatOS.t('Search again') }));
-      spResults = rq.concat(spResults);
+      // (5.3) used something a moment ago: what usually comes next (js/spotmind.js)
+      const cur = PatOS.spotMind.current(); const ci = cur ? PatOS.spotMind._mem().info[cur] || {} : {};
+      const next = cur ? usualRows(cur, ci.label || cur, ci.place ? { place: ci.place, lang: PatOS.lang } : null) : [];
+      spResults = next.concat(rq, spResults.filter((x) => !next.some((u) => u.key === x.key)));
       if (!spResults.length) { sb.classList.remove('has'); const pv0 = $('.sp-preview'); if (pv0) pv0.remove(); return; }
-    } else { spResults = search(q); if (spFilter !== 'all') { const keep = SP_FILTERS[spFilter]; spResults = spResults.filter((r) => keep.includes(r.group)); } }
+    } else {
+      spResults = search(q); if (spFilter !== 'all') { const keep = SP_FILTERS[spFilter]; spResults = spResults.filter((r) => keep.includes(r.group)); }
+      spResults.forEach((r) => { if (r.raw === undefined) r.raw = q; });
+      // (5.3) what usually comes with the top result, right under it (learned, js/spotmind.js)
+      const top = spResults[0]; const tk = top && !top.pending && (top.learnKey || top.key);
+      if (tk && spFilter === 'all') { const us = usualRows(tk, top.label, PatOS.spotMind.understand(q)); if (us.length) spResults = [top].concat(us, spResults.slice(1).filter((x) => !us.some((u) => u.key === x.key))); }
+    }
     drawFilters(!!q);
     // (5.3) what the words were understood as: "PDF · Last Week · Downloads"
     if (q && spScope && spScope.chips.length) box.appendChild(h('div', { class: 'sp-scope', role: 'presentation' }, PatOS.t('Showing'), ...spScope.chips.map((c) => h('b', {}, PatOS.t(c)))));
@@ -1342,9 +1359,32 @@
     });
     sb.classList.add('has');
     preview(spResults[0]);
+    PatOS.spotMind.reading(spResults[0], spResults.filter((r) => r.group === 'Usually Next'));
+  }
+  /* (5.3) suggestions from Spotlight's memory, as rows. Any result can come back: the ones below have their own row;
+     anything else is found again by searching what was typed then and taking the same result, so whatever Spotlight
+     learns to find later is suggested with no code of its own. */
+  function usualRows(fromKey, fromLabel, nl) {
+    const M = PatOS.spotMind; const keepScope = spScope;
+    const out = M.suggest(fromKey, 3).map((s) => { const r = usualRow(s, fromKey, nl); return r ? Object.assign(r, { group: 'Usually Next', key: r.key || s.key, why: M.why(s, fromLabel), src: fromKey, raw: s.info.raw || '', score: 0 }) : null; }).filter(Boolean);
+    spScope = keepScope; return out;
+  }
+  function usualRow(s, src, nl) {
+    const T = PatOS.t, k = s.key, info = s.info || {};
+    if (k.startsWith('nl:')) return PatOS.spotMind.answerRow(k.slice(3), (nl && nl.place) || info.place || '', (nl && nl.lang) || PatOS.lang, () => render($('.sp-input').value), copyOut, false);
+    if (k.startsWith('app:')) { const id = k.slice(4), a = PatOS.apps[id]; return a ? { appId: id, label: T('Open') + ' ' + T(a.name), icon: a.icon || id, run: () => PatOS.launch(id) } : null; }
+    if (k.startsWith('file:')) { const p = k.slice(5), n = PatOS.fs.get(p); return n ? { filePath: p, label: PatOS.fs.basename(p), sub: PatOS.fs.dirname(p), iconHTML: PatOS.fileIconHTML(p, n), run: () => PatOS.openFile(p) } : null; }
+    if (k === 'do:reveal') { const p = src.startsWith('file:') ? src.slice(5) : null; return p && PatOS.fs.get(p) ? { key: k, label: T('Show in Piles') + ': ' + PatOS.fs.basename(p), icon: 'finder', run: () => PatOS.launch('finder', { path: PatOS.fs.dirname(p) }) } : null; }
+    if (!info.raw) return null;
+    const hit = search(info.raw).find((x) => (x.learnKey || x.key) === k && x.group !== 'Top Hit') || search(info.raw).find((x) => (x.learnKey || x.key) === k);
+    return hit ? Object.assign({}, hit) : null;
   }
   function go(r, reveal) {
     if (r.fill) { const inp = $('.sp-input'); inp.value = r.fill; render(r.fill); inp.focus(); return; }
+    if (r.pending) return;
+    // (5.3) everything used from Spotlight feeds its memory of your habits (js/spotmind.js): the result's key is enough
+    const lk = r.learnKey || r.key; if (lk) PatOS.spotMind.seen(lk, { label: r.label, raw: r.raw !== undefined ? r.raw : lastQ.trim(), place: r.nlPlace });
+    if (reveal && r.filePath) PatOS.spotMind.seen('do:reveal', { label: PatOS.t('Show in Piles') });
     PatOS.spotlight.hide();
     const lq = lastQ.trim(); const instant = /^(calc|cv|tm|web|def|date|clock|color)$/.test(r.key || '') || /^clip:/.test(r.key || '');
     if (r.key && !instant) { used(r.key); if (lq) { learn(fold(lq), r.key); rememberQ(lq); } }
@@ -1369,6 +1409,12 @@
   function preview(r) {
     let pv = $('.sp-preview'); if (!pv) { pv = h('div', { class: 'sp-preview' }); $('#spotlight .sp-box').appendChild(pv); }
     pv.innerHTML = ''; if (!r) return;
+    try { previewBody(r, pv); } finally {
+      // (5.3) a learned suggestion says why it is here, and can be turned off
+      if (r.why) pv.append(h('small', { class: 'sp-why' }, r.why), h('button', { class: 'btn sp-nosug', onmousedown: (e) => e.preventDefault(), onclick: () => { PatOS.spotMind.block(r.src, r.key); render($('.sp-input').value); } }, PatOS.t('Don’t Suggest This')));
+    }
+  }
+  function previewBody(r, pv) {
     const fq = fold(lastQ.trim());
     if (r.appId) { const a = PatOS.apps[r.appId]; pv.append(h('div', { class: 'sp-pv-ic', html: PatOS.iconHTML(a.icon || r.appId) }), h('b', {}, PatOS.t(a.name)), h('p', {}, PatOS.t(a.about || a.category || 'Apps')), h('small', {}, PatOS.wm.isRunning(r.appId) ? PatOS.t('Open now') : PatOS.t(a.category || 'Apps'))); return; }
     if (r.filePath) {
@@ -1419,6 +1465,8 @@ html.lg-on.lg-tinted #spotlight .sp-box:not(#_):not(#_):not(#_){--g-t:rgba(22,22
 #spotlight .sp-qk{margin-left:auto;flex:none;font:600 11px/1 var(--font,inherit);padding:4px 7px;border-radius:7px;background:rgba(255,255,255,.22);color:inherit}
 #spotlight .sp-res:not(.sel) .sp-qk{background:color-mix(in srgb,currentColor 12%,transparent)}
 #spotlight .sp-sw{display:block;width:22px;height:22px;margin:3px;border-radius:7px;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.25)}
+#spotlight .sp-pv-nl{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}#spotlight .sp-pv-nl p{margin:0;font-size:12.5px;color:var(--text2)}#spotlight .sp-pv-nl .sp-pv-big{margin-top:18px}
+#spotlight .sp-why{display:block;margin-top:12px;color:var(--text3);font-size:11.5px;line-height:1.35}#spotlight .sp-nosug{margin-top:6px;min-height:26px;padding:3px 10px;font-size:12px}
 #spotlight .sp-pv-col{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:18px}
 #spotlight .sp-pv-sw{width:96px;height:96px;border-radius:24px;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.25)}
 .mobile #spotlight .sp-box{border-radius:22px}
