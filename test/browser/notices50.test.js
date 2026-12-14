@@ -26,14 +26,10 @@ test('notices: who sees them, stable rollouts, buttons, a countdown, once per de
   assert.ok(inst, 'the latest stable release announces the stable-only rollout');
   assert.equal(betaInst, undefined, 'beta devices are not included in this rollout');
   assert.equal(inst.when.channel, 'stable'); assert.equal(inst.when.below, NEWEST); assert.equal(inst.when.atLeast, undefined);
-  if (NEWEST_REC.installAfter) { // (5.1) restarts by itself after the wait: no countdown, Later or Update Now
-    assert.equal(inst.forceVersion, undefined); assert.equal(inst.countdown, undefined);
-    assert.deepEqual(inst.buttons.map((x) => x.action), ['dismiss', 'stable:' + NEWEST]);
-    assert.match(inst.text.en, new RegExp('in about ' + Math.max(1, Math.round(NEWEST_REC.installAfter / 60)) + ' minutes'));
-  } else {
-    assert.equal(inst.forceVersion, NEWEST); assert.equal(inst.countdown, 10); assert.equal(inst.then, 'stable:' + NEWEST);
-    assert.match(inst.text.en, /\{s\} seconds/);
-  }
+  assert.equal(inst.forceVersion, NEWEST); assert.equal(inst.countdown, 10); assert.equal(inst.then, 'stable:' + NEWEST);
+  assert.match(inst.text.en, /\{s\} seconds/);
+  const waitMin = NEWEST_REC.installAfter ? Math.max(1, Math.round(NEWEST_REC.installAfter / 60)) : 0; // (5.1) "installAfter": a Wait button first
+  assert.deepEqual(inst.buttons.map((x) => x.action), (waitMin ? ['later:' + waitMin] : []).concat(['stable:' + NEWEST]));
   let notices = [
     { id: 'old-only', when: { below: '4.0.0' }, title: 'Not for you', text: 'x' },
     { id: 'hello', title: { en: 'Hello', fr: 'Salut' }, text: { en: 'Opens in {s} seconds', fr: 'Ouvre dans {s} secondes' }, countdown: 2, then: 'open:notes',

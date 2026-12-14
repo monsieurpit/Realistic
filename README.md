@@ -5,7 +5,7 @@ Linux, iPhone and Android. On a phone it turns into a phone OS.
 
 ![PatOS](assets/icon.svg)
 
-- **Released version:** 5.1.0 "Unity" (frozen in `releases/5.1.0`): universal drag and drop between apps, the desktop, Finder and the Dock, pasting screenshots anywhere, and App Exposé. Runs on PatOS Data like 5.0.3. Every stable device gets a notice and moves to it by itself 15 minutes later (or at once with Update Now); devices that never installed 5.0.3 go straight to 5.1. See [docs/DRAG-AND-DROP.md](docs/DRAG-AND-DROP.md).
+- **Released version:** 5.1.0 "Unity" (frozen in `releases/5.1.0`): universal drag and drop between apps, the desktop, Finder and the Dock, pasting screenshots anywhere, and App Exposé. Runs on PatOS Data like 5.0.3. Every stable device gets a 10-second notice (Update Now, or Wait 15 Minutes, after which it updates by itself); devices that never installed 5.0.3 go straight to 5.1. See [docs/DRAG-AND-DROP.md](docs/DRAG-AND-DROP.md).
 - **In beta:** nothing right now; the next beta starts from 5.1.0. Plan for what is left: [docs/ROADMAP-5.1.md](docs/ROADMAP-5.1.md).
 - **Languages:** English and French, everywhere.
 - **AI only if you ask for it:** Pat, search and the "smart" features are written rules you can read. **Pat Intelligence** (4.2, beta, off unless you request it) adds a language model that runs on PatOS's own computer, not at an AI company. See [docs/PAT-INTELLIGENCE.md](docs/PAT-INTELLIGENCE.md).

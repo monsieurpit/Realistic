@@ -3228,5 +3228,7 @@ window.PatOS.frStrings = {
     'Text Clipping': 'Coupure de texte',
     'Send this picture?': 'Envoyer cette image?',
     'Show All Windows': 'Afficher toutes les fenêtres',
+    'Update later': 'Mise à jour plus tard',
+    'PatOS will update in {n} minutes. Save what you’re doing.': 'PatOS se mettra à jour dans {n} minutes. Enregistre ce que tu fais.',
     'Minimized': 'Réduites',
 };

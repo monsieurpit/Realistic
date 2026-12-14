@@ -213,7 +213,7 @@ async function forceNow() {
       return Object.assign({}, s, { channel: 'stable', pending: m.id === s.installed ? null : m.id, pendingVer: m.id === s.installed ? null : verOf(m), pendingMigrate: false, pendingAuto: m.id !== s.installed, forced: r.version, pinned: false, forceAt: after && m.id !== s.installed ? Date.now() + after : null });
     });
     if (skipped) return;
-    if (after) { log('install later', { id: m.id, in: after }); scheduleDue(); return; } // (the notice from /api/notices says when; dueForce restarts)
+    if (after) scheduleDue(); // (if the person chooses "Wait", PatOS restarts on it when the wait is over: dueForce)
     log('install now', { id: m.id });
     const cs = await self.clients.matchAll({ type: 'window' });
     // a page that can install this stable version manages its own countdown; older pages are restarted by the worker.
@@ -295,6 +295,11 @@ self.addEventListener('message', (e) => {
   const d = e.data; if (!d) return;
   if (d.patosStdin) { const st = stdin[d.id] = stdin[d.id] || { q: [], w: [] }; if (st.w.length) st.w.shift()(d.text); else st.q.push(d.text); return; }
   const reply = (x) => { if (e.ports && e.ports[0]) e.ports[0].postMessage(x); };
+  if (d.patosLater) { // (5.1.1) "Wait N Minutes" on an install notice: the wait starts now
+    const ms = Math.min(60, Math.max(1, +d.patosLater.minutes || 15)) * 60000;
+    e.waitUntil(stateReady.then(() => update((s) => (s.pending && s.pending === s.forced ? Object.assign({}, s, { forceAt: Date.now() + ms }) : null))).then(() => { scheduleDue(); reply({ ok: true }); }).catch(() => reply({ ok: false })));
+    return;
+  }
   if (!(d.patosVersion || d.patosRollback || d.patosUseNewest || d.patosHello || d.patosCheck || d.patosInstall)) return;
   e.waitUntil((async () => {
     try {

@@ -31,8 +31,10 @@ minutes. Each notice is shown once per device (unless `"repeat": true`).
 same for copies too old to have notices: it downloads the version at once, shows a system notification (when allowed) and restarts
 those windows on it 10 seconds later. Once per device; never on a device that went back to an older version on purpose.
 
-**Install after a wait (5.1).** With `"installAfter": <seconds>` (at most 3600) next to `installNow`, the notice has no countdown:
-"PatOS will update to X by itself in about N minutes", with Later and Update Now. The service worker downloads the version at once,
-remembers when the wait ends (`forceAt`), and then restarts every window still on the old version (checked by a timer and on later
-requests, since a worker can be stopped while it waits). If PatOS already started on the new version, nothing happens. Only the
-newest finished version makes this notice, so a device that never installed the previous one goes straight to the newest.
+**Wait before installing (5.1).** With `"installAfter": <seconds>` (at most 3600) next to `installNow`, the 10-second notice
+gets a first button, "Wait N Minutes" (`later:<minutes>`), next to Update Now. The service worker downloads the version at once and
+remembers when the wait ends (`forceAt`); pressing Wait starts it again from that moment (copies from 5.1.1 on; older copies simply
+close the notice and keep the first deadline). When it is over, every window still on the old version restarts on the new one
+(checked by a timer and on later requests, since a worker can be stopped while it waits). If PatOS already started on the new
+version, nothing happens. Only the newest finished version makes this notice, so a device that never installed the previous one
+goes straight to the newest. Every finished version is released this way instead of the two-day quiet update.

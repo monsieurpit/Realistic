@@ -247,9 +247,11 @@ test('a stableOnly installNow release moves stable 5.0.1 devices to 5.0.2', { sk
 
 // (5.1) "installAfter": the newest finished version is downloaded at once and PatOS restarts on it after the wait. A device that
 // never installed the version before it is offered only the newest (no notice for the older one).
-test('an installAfter release: a 5.0.3 device is told, keeps working, and restarts on 5.1.0 after the wait', { skip: skipNoBrowser }, async () => {
+// (5.1) "installAfter": the newest finished version is downloaded at once and a 10-second countdown is shown, with a button to
+// wait first; after the wait, PatOS restarts on it. A device that never installed the version before it is offered only the newest.
+test('an installAfter release: a 5.0.3 device gets the countdown, can wait, and restarts on 5.1.0 when the wait is over', { skip: skipNoBrowser }, async () => {
   const c = copyProject(); const updatesPath = path.join(c.dir, 'updates.json');
-  const updates = JSON.parse(read(updatesPath)); const release = Object.assign({}, updates.find((r) => r.version === '5.1.0'), { installAfter: 8 });
+  const updates = JSON.parse(read(updatesPath)); const release = Object.assign({}, updates.find((r) => r.version === '5.1.0'), { installAfter: 25 });
   assert.ok(release.installNow && release.stableOnly, '5.1.0 is a stable-only rollout');
   const later = updates.filter((r) => r.beta || r.version === '5.1.0').map((r) => r.version);
   fs.writeFileSync(updatesPath, JSON.stringify(updates.filter((r) => !later.includes(r.version)), null, 1));
@@ -263,15 +265,19 @@ test('an installAfter release: a 5.0.3 device is told, keeps working, and restar
     const now = JSON.parse(read(updatesPath)); now.unshift(release); fs.writeFileSync(updatesPath, JSON.stringify(now, null, 1));
     const notices = await page.evaluate(async () => (await (await fetch('/api/notices', { cache: 'no-store' })).json()));
     const n = notices.find((x) => x.id === 'install-5.1.0');
-    assert.ok(n && !n.countdown && !n.forceVersion, 'a notice without a countdown');
-    assert.deepEqual(n.buttons.map((x) => x.action), ['dismiss', 'stable:5.1.0']);
+    assert.ok(n && n.countdown === 10 && n.forceVersion === '5.1.0', 'a 10-second countdown');
+    assert.deepEqual(n.buttons.map((x) => x.action), ['later:1', 'stable:5.1.0']);
     assert.ok(!notices.some((x) => /^install-5\.0\.3/.test(x.id)), 'nothing about 5.0.3 any more');
+    page.evaluate(() => PatOS.updateManager.ask({ patosCheck: true }, 30000)).catch(() => {});
+    await page.waitForSelector('.notice-layer[data-notice="install-5.1.0"]', { timeout: 30000 });
+    assert.match(await page.textContent('.notice-layer'), /in \d+ seconds/);
     const t0 = Date.now();
-    await page.evaluate(() => PatOS.updateManager.ask({ patosCheck: true }, 30000));
-    const st = await until(page, async () => { const x = await PatOS.updateManager.ask({ patosVersion: true }, 5000); return x && x.pending === '5.1.0' && x; }, 30000); // (downloaded at once, in the background) assert.equal(st.forced, '5.1.0');
-    assert.equal(await page.evaluate(() => PatOS.build.version), '5.0.3', 'still on 5.0.3 during the wait');
+    await page.click('.notice-layer button:has-text("Wait 1 Minute")');
+    await new Promise((r) => setTimeout(r, 12000));
+    assert.equal(await page.evaluate(() => PatOS.build.version), '5.0.3', 'waiting: the countdown no longer updates it');
+    const st = await status(page); assert.equal(st.pending, '5.1.0', 'downloaded, ready for when the wait is over');
     await until(page, () => window.PatOS && PatOS.build && PatOS.build.version === '5.1.0', 60000);
-    assert.ok(Date.now() - t0 >= 7000, 'not before the wait is over');
+    assert.ok(Date.now() - t0 >= 12000, 'not before the wait is over');
     await ready(page); const after = await status(page);
     assert.equal(after.installed, '5.1.0'); assert.equal(after.channel, 'stable'); assert.equal(after.pending, null);
     assert.deepEqual(errors, []); await ctx.close(); ctx = null;
