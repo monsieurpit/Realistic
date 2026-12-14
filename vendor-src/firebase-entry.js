@@ -216,6 +216,8 @@ function fbWatch() {
 }
 function fbUnwatch() { if (fb.off) { fb.off(); fb.off = null; } if (fb.msgs.size) { fb.msgs = new Map(); fbTell(); } }
 async function fbSend(cid, me, text, id, img, extra) {
+  // (5.3) a message longer than 2,000 characters (the Gold Medal's) waits on this device for the Mac: Firestore takes 2,000 at most
+  if (String(text == null ? '' : text).length > 2000) throw fail('offline', WORDS.offline);
   const db = fbDb(); let m = fb.members.get(cid);
   if (!m || Date.now() - m.at > 10 * 60000) {
     const d = await getDoc(fsDoc(db, 'fallback', cid)).catch(() => null);
@@ -354,6 +356,10 @@ const api = {
   clearAnnouncement: wrap(async () => { await call('clearAnnouncement', []); }),
   verifiedList: op('verifiedList'),
   verify: wrap(async (me, uid, on) => { own(me); await call('verify', [uid, on]); }),
+  /* (5.3) the Gold Medal: cb(null) or cb({ uid, username, at }), live; given or taken back by the system account */
+  listenMedal(cb, onError) { return listen('medal', [], cb, onError || (() => {}), { doc: true }); },
+  medalOf: op('medalOf'),
+  giveMedal: wrap(async (me, uid) => { own(me); await call('giveMedal', [uid || '']); }),
   /* (4.2) the signed-in person's current token, for PatOS's own server: no password, refreshed by Firebase when old */
   currentToken: wrap(async () => token()),
   /* a sign-in token for PatOS's own server (releasing a version); fresh: after asking the password again */

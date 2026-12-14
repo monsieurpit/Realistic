@@ -41,6 +41,9 @@ class Data {
   }
   sys() { return this.s.sysUid(); }
   isSys(me) { const s = this.sys(); return !!s && me.uid === s; }
+  /* (5.3) the Gold Medal (medal/top: { uid, username, at, by }), and how long a message may be for this person */
+  medalDoc() { const d = this.doc('medal/top'); return d && typeof d.uid === 'string' && UID.test(d.uid) ? d : null; }
+  maxText(me) { const d = this.medalDoc(); return d && me && d.uid === me.uid ? 4000 : 2000; }
   banned(me) { return this.s.has('bans/' + me.uid); }
   notBanned(me) { must(!this.banned(me), 'banned', 'This account is banned.'); }
   doc(p) { return this.s.get(p); }
@@ -152,6 +155,10 @@ const LISTEN = {
   announcement() {
     return { watch: (p) => p === 'announcements/current', items: () => { const d = this.doc('announcements/current'); return d ? [{ id: 'current', path: 'announcements/current', data: d }] : []; }, doc: true };
   },
+  /* (5.3) the Gold Medal: who is the #1 PatOS Player right now (one person, or nobody), live for everyone */
+  medal() {
+    return { watch: (p) => p === 'medal/top', items: () => { const d = this.medalDoc(); return d ? [{ id: 'top', path: 'medal/top', data: d }] : []; }, doc: true };
+  },
   spaces(me, uid) {
     must(uid === me.uid);
     return { watch: childOf('spaces'), items: () => this.rows('spaces', (d) => Array.isArray(d.memberIds) && d.memberIds.includes(me.uid)) };
@@ -260,6 +267,16 @@ const OPS = {
   clearAnnouncement(me) { must(this.isSys(me)); this.W([{ op: 'delete', path: 'announcements/current' }]); return true; },
   verifiedList() { return this.s.ids('verified'); },
   verify(me, uid, on) { must(this.isSys(me) && typeof uid === 'string' && UID.test(uid)); this.W([on ? { op: 'set', path: 'verified/' + uid, data: { at: this.now(), by: me.uid } } : { op: 'delete', path: 'verified/' + uid }]); return true; },
+  /* (5.3) the Gold Medal: only the system account gives it, to one person at a time (giving it again moves it);
+     uid '' takes it back. Its holder may write longer messages (4,000 characters instead of 2,000). */
+  medalOf() { const d = this.medalDoc(); return d ? toWire(d) : null; },
+  giveMedal(me, uid) {
+    must(this.isSys(me), 'rules', 'Only the PatOS account can do this.');
+    if (!uid) { this.W([{ op: 'delete', path: 'medal/top' }]); return true; }
+    must(typeof uid === 'string' && UID.test(uid) && uid !== me.uid, 'invalid', 'Pick someone else.');
+    const a = this.doc('accounts/' + uid); must(!!(a && a.username), 'invalid', 'This account doesn’t exist.');
+    this.W([{ op: 'set', path: 'medal/top', data: { uid, username: String(a.username).slice(0, 40), at: this.now(), by: me.uid } }]); return true;
+  },
 
   /* ----- game leaderboards: each person's best score per game, in their own Game Scores.json ----- */
   scorePut(me, board, score) {
@@ -300,7 +317,7 @@ const OPS = {
     this.notBanned(me); this.member(cid, me); must(typeof mid === 'string' && ID.test(mid), 'invalid');
     const p = 'conversations/' + cid + '/messages/' + mid; const m = this.doc(p);
     must(m && m.from === me.uid && !m.unsent && Date.now() < ms(m.at) + 15 * 60000, 'rules', 'You can only change your own message, in its first 15 minutes.');
-    must(str(text, 2000, 1), 'invalid', 'Write a message.');
+    must(str(text, this.maxText(me), 1), 'invalid', 'Write a message.');
     this.W([{ op: 'update', path: p, data: { text: String(text), edited: this.now() } }]); return true;
   },
   unsendMessage(me, cid, mid) {
@@ -633,7 +650,7 @@ Data.prototype._sendMessage = function (me, cid, text, id, img, extra, atMs) {
     must(c.status === 'accepted', 'rules', 'This conversation isn’t accepted yet.');
     const p = 'conversations/' + cid + '/messages/' + id; const there = this.doc(p);
     if (there) { must(there.from === me.uid); return true; } // (sent already: the outbox tried again)
-    text = String(text == null ? '' : text); must(text.length <= 2000, 'invalid', 'This message is too long.'); extra = extra || {};
+    text = String(text == null ? '' : text); must(text.length <= this.maxText(me), 'invalid', 'This message is too long.'); extra = extra || {};
     // (atMs: a message sent through Firestore while the Mac was away keeps the time it was sent; never in the future)
     const t = atMs ? new Ts(Math.min(Date.now(), Math.max(Date.now() - 30 * 864e5, Math.floor(atMs)))) : this.now(); const m = { from: me.uid, text, t: ms(t), at: t };
     if (img) { must(typeof img === 'string' && img.length > 30 && img.length <= 400000 && /^data:image\//.test(img), 'invalid', 'This photo can’t be sent.'); m.img = img; }

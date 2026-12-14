@@ -60,7 +60,7 @@
   const plain = (uid, name) => (isSys(uid) ? 'PatOS' : String(name || '?')); // (in "Block @…")
   const handle = (uid, name) => '@' + plain(uid, name);
   const seal = (uid) => (isSys(uid) ? PatOS.systemBadge(14) : isVer(uid) ? PatOS.systemBadge(14, 'verified') : null);
-  const nameOf = (uid, name) => [handle(uid, name), seal(uid)];
+  const nameOf = (uid, name) => [handle(uid, name), seal(uid), uid && ACC() && ACC().hasMedal && ACC().hasMedal(uid) ? PatOS.medalBadge(15) : null]; // (5.3) the Gold Medal
   const isOfficial = (c) => !!c && (c.id === OFFICIAL || c.cid === OFFICIAL);
   const comLabel = (c, name) => [name || c.name || c.cname, isOfficial(c) ? PatOS.systemBadge(15) : null];
 

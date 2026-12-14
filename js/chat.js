@@ -249,7 +249,7 @@
     send(cid, text, img, extra) {
       text = String(text || '').trim(); extra = extra && Object.keys(extra).length ? extra : undefined; if (!text && !img && !(extra && (extra.voice || extra.game || extra.sticker))) return; const c = convs.find((x) => x.id === cid);
       if (!c || c.status !== 'accepted') throw new Error(c && c.status === 'pending' ? T('Your message request is waiting for an answer.') : T('You can’t message this person right now.'));
-      setOutbox(outbox().concat([{ kind: 'msg', id: newId(), cid, text: text.slice(0, 2000), img: img || undefined, extra, t: Date.now() }])); emit('chat:messages'); flush();
+      setOutbox(outbox().concat([{ kind: 'msg', id: newId(), cid, text: text.slice(0, PatOS.account && PatOS.account.maxText ? PatOS.account.maxText() : 2000), img: img || undefined, extra, t: Date.now() }])); emit('chat:messages'); flush();
     },
     /* (4.1) your own message, in its first 15 minutes */
     canChange: (m) => !!(m && m.mine && !m.sending && !m.unsent && Date.now() - (m.at || m.t) < 15 * 60000),

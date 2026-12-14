@@ -76,7 +76,16 @@
       const av = (name, uid, cls) => isSys(uid) ? (PatOS.avatars ? PatOS.avatars.apply(h('div', { class: 'msg-av sys' + (cls ? ' ' + cls : ''), translate: 'no' }, 'P'), uid) : h('div', { class: 'msg-av sys' + (cls ? ' ' + cls : ''), translate: 'no' }, 'P')) : (() => { const el = h('div', { class: 'msg-av' + (cls ? ' ' + cls : ''), translate: 'no' }, (name || '?').charAt(0).toUpperCase()); let x = 0; for (const ch of String(name)) x = (x * 31 + ch.charCodeAt(0)) % 360; el.style.setProperty('--h', x); if (uid && PatOS.avatars) PatOS.avatars.apply(el, uid); return el; })();
       const gav = (cls) => h('div', { class: 'msg-av grp' + (cls ? ' ' + cls : ''), html: sym('people'), 'aria-hidden': 'true' }); // (4.6) a group
       // a person's name: "PatOS" with the system badge for the system account, @name for everyone else
-      const nameEl = (uid, username, tag) => h(tag || 'b', { class: 'm2-name', translate: 'no' }, A.display(uid, username), isSys(uid) ? PatOS.systemBadge(14) : A.isVerified(uid) ? PatOS.systemBadge(14, 'verified') : null);
+      /* (5.3) the system account gives the Gold Medal (one person at a time: giving it moves it) or takes it back */
+      const medalItem = (other) => {
+        const m = A.medal ? A.medal() : null; if (!A.giveMedal) return null;
+        if (m && m.uid === other.uid) return { label: T('Take Back Gold Medal'), action: () => A.giveMedal('').catch(fail) };
+        return { label: T('Give Gold Medal'), action: async () => {
+          if (m && !(await PatOS.confirmBox(T('Give the Gold Medal to') + ' @' + other.username + '?', T('Only one person holds it. It moves from') + ' @' + m.username + '.', { ok: T('Give Medal'), icon: 'messages' }))) return;
+          try { await A.giveMedal(other.uid); PatOS.notify({ title: T('Gold Medal given'), body: '@' + other.username + ' ' + T('is the #1 PatOS Player'), icon: 'messages' }); } catch (e) { fail(e); }
+        } };
+      };
+      const nameEl = (uid, username, tag) => h(tag || 'b', { class: 'm2-name', translate: 'no' }, A.display(uid, username), isSys(uid) ? PatOS.systemBadge(14) : A.isVerified(uid) ? PatOS.systemBadge(14, 'verified') : null, A.hasMedal && A.hasMedal(uid) ? PatOS.medalBadge(15) : null);
       let everyone = null, everyoneAt = 0; // the system account: every account
       const loadEveryone = async (force) => { if (!C.isSystem() || (!force && everyone && Date.now() - everyoneAt < 30000)) return; everyoneAt = Date.now(); try { everyone = await C.everyone(); } catch (e) { everyone = everyone || []; } drawList(); };
       const signedIn = () => A && A.signedIn();
@@ -136,7 +145,7 @@
       function archive(cid, on) { const a = Object.assign({}, archived()); if (on) a[cid] = Date.now(); else delete a[cid]; PatOS.store.set('msgArchived', a); if (on && cur === cid) { cur = null; C.close(); drawMain(); } drawSide(); }
       const isArchived = (c) => { const t = archived()[c.id]; return !!t && !(c.lastAt > t && !c.lastFromMe); };
       const drafts = () => PatOS.store.get('msgDrafts', {}) || {};
-      const saveDraft = PatOS.debounce((cid, v) => { const d = Object.assign({}, drafts()); if (v && v.trim()) d[cid] = v.slice(0, 2000); else delete d[cid]; PatOS.store.set('msgDrafts', d); if (listEl) drawList(); }, 400);
+      const saveDraft = PatOS.debounce((cid, v) => { const d = Object.assign({}, drafts()); if (v && v.trim()) d[cid] = v.slice(0, A.maxText ? A.maxText() : 2000); else delete d[cid]; PatOS.store.set('msgDrafts', d); if (listEl) drawList(); }, 400);
       function dropDraft(cid) { saveDraft(cid, ''); const d = Object.assign({}, drafts()); if (d[cid] != null) { delete d[cid]; PatOS.store.set('msgDrafts', d); } } // (at once: the redraw after sending must not bring it back)
       const WALLS = { none: [T('None'), ''], mist: [T('Mist'), '#8e9aaf'], sand: [T('Sand'), '#c2a887'], sage: [T('Sage'), '#8aa38b'], dusk: [T('Dusk'), '#7d6b99'], night: [T('Night'), '#2b3245'] };
       const wallOf = (cid) => (PatOS.store.get('msgWalls', {}) || {})[cid] || null;
@@ -526,9 +535,11 @@
         if (c && c.status === 'accepted') {
           if (!isSys(ouid) && PatOS.gc) tools.append(h('button', { class: 'm2-ibtn', title: T('Weekly Cup'), 'aria-label': T('Weekly Cup'), html: sym('trophy'), onclick: () => cupSheet(c) })); // (5.2)
           tools.append(h('button', { class: 'm2-ibtn' + (find ? ' on' : ''), title: T('Search in this chat'), 'aria-label': T('Search in this chat'), html: sym('search'), onclick: () => { find = find ? null : { q: '', i: 0 }; redraw(); if (find) setTimeout(() => { const f = main.querySelector('.m2-find input'); f && f.focus(); }, 0); } }),
-            h('button', { class: 'm2-ibtn', title: T('More'), 'aria-label': T('More'), html: sym('more'), onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); PatOS.menu(chatMenu(c)().concat(god ? [{ divider: true }, { label: ver ? T('Remove Badge') : T('Verify'), action: () => C.verify(other, !ver).then(() => { drawSide(); drawMain(); }).catch(fail) }, { label: isBanned ? T('Unban') : T('Ban'), action: () => (isBanned ? unbanIt(other) : banIt(other)) }] : []), r.right - 180, r.bottom + 4); } }));
+            h('button', { class: 'm2-ibtn', title: T('More'), 'aria-label': T('More'), html: sym('more'), onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); PatOS.menu(chatMenu(c)().concat(god ? [{ divider: true }, { label: ver ? T('Remove Badge') : T('Verify'), action: () => C.verify(other, !ver).then(() => { drawSide(); drawMain(); }).catch(fail) }, medalItem(other), { label: isBanned ? T('Unban') : T('Ban'), action: () => (isBanned ? unbanIt(other) : banIt(other)) }] : []), r.right - 180, r.bottom + 4); } }));
         } else if (god) tools.append(h('button', { class: 'btn small' + (isBanned ? '' : ' danger'), onclick: () => (isBanned ? unbanIt(other) : banIt(other)) }, isBanned ? T('Unban') : T('Ban')));
         main.appendChild(h('div', { class: 'm2-head' }, back, av(name, ouid, 'md'), h('div', { class: 'm2-hn' }, nameEl(ouid, name), status ? h('small', { class: typing ? 'typing' : '' }, status) : null), tools));
+        // (5.3) the Gold Medal: whoever writes to its holder sees it
+        if (A.hasMedal && A.hasMedal(ouid)) main.appendChild(h('div', { class: 'm2-medal', role: 'note' }, PatOS.medalBadge(26), h('div', {}, h('b', {}, '@' + name + ' ' + T('is the #1 PatOS Player')), h('small', {}, T('Gold Medal, given by PatOS')))));
         // search in this chat
         let hits = [];
         if (find && c) {
@@ -771,7 +782,7 @@
       }
       function drawInput(c) {
         const open = c && c.status === 'accepted';
-        const input = h('textarea', { class: 'msg-in', rows: '1', placeholder: editing ? T('Edit message') : T('Message'), maxlength: '2000', autocomplete: 'off', enterkeyhint: 'send', 'aria-label': T('Message') });
+        const input = h('textarea', { class: 'msg-in', rows: '1', placeholder: editing ? T('Edit message') : T('Message'), maxlength: String(A.maxText ? A.maxText() : 2000), autocomplete: 'off', enterkeyhint: 'send', 'aria-label': T('Message') });
         if (c && c.group && open) mentionPicker(c, input);
         if (c && !editing && drafts()[c.id]) { input.value = drafts()[c.id]; setTimeout(() => { autosize(input); input.dispatchEvent(new Event('input')); }, 0); }
         input.addEventListener('input', () => { if (c && !editing) saveDraft(c.id, input.value); autosize(input); if (open) C.typing(c.id); sendBtn.classList.toggle('ready', !!input.value.trim()); micBtn.hidden = !!input.value.trim() || !open || !!editing; sendBtn.hidden = !micBtn.hidden ? true : false; });

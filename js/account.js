@@ -104,7 +104,7 @@
     /* leave the account on this device; everything stays here, and nothing more is sent */
     async signOut() {
       try { if (F || window.PatFirebase) await (F || window.PatFirebase).signOut(); } catch (e) {}
-      if (offBan) { offBan(); offBan = null; } if (offAnn) { offAnn(); offAnn = null; } hideBan();
+      if (offBan) { offBan(); offBan = null; } if (offAnn) { offAnn(); offAnn = null; } if (offMedal) { offMedal(); offMedal = null; } hideBan();
       user = null; transport = null; PatOS.store.remove('accountInfo'); PatOS.store.remove('accountKey'); PatOS.store.remove('syncState');
       try { await PatOS.sync.clearAccount(); } catch (e) {}
       state = 'off'; emit(); PatOS.emit('chat:account');
@@ -121,6 +121,12 @@
     /* the system account (PatOS): its uid comes from config/system, which only the Firebase console can write */
     systemUid: () => PatOS.store.get('systemUid', ''),
     isVerified: (uid) => !!uid && PatOS.store.get('verifiedUids', []).includes(uid),
+    /* (5.3) the Gold Medal: the #1 PatOS Player (one person at a time, given by the system account), live */
+    medal: () => PatOS.store.get('topMedal', null),
+    hasMedal: (uid) => { const m = PatOS.store.get('topMedal', null); return !!(uid && m && m.uid === uid); },
+    /* how long a message may be: the Gold Medal's holder writes up to 4,000 characters (PatOS Data checks it too) */
+    maxText: () => (info() && api.hasMedal(info().uid) ? 4000 : 2000),
+    async giveMedal(uid) { if (!api.isSystem()) throw new Error(T('Only the PatOS account can do this.')); F = await PatOS.loadFirebase(); try { await F.giveMedal({ uid: info().uid, username: info().username }, uid || ''); } catch (e) { throw say(e); } },
     isSystem: (uid) => { const s = api.systemUid(); return !!s && (uid == null ? !!info() && info().uid === s : uid === s); },
     /* how a person's name is shown: the system account is "PatOS", everyone else @name */
     display: (uid, username) => (api.isSystem(uid) ? 'PatOS' : '@' + (username || '?')),
@@ -130,7 +136,16 @@
   PatOS.account = api;
 
   /* ---------- the system account and bans ---------- */
-  let offBan = null, banEl = null, offAnn = null;
+  let offBan = null, banEl = null, offAnn = null, offMedal = null;
+  /* (5.3) the Gold Medal, live: everyone's PatOS shows it (and stops showing it) as soon as it is given, no restart */
+  function setMedal(d) {
+    const was = PatOS.store.get('topMedal', null);
+    const m = d && d.uid ? { uid: String(d.uid), username: String(d.username || '') } : null;
+    if ((was && was.uid) === (m && m.uid) && (was && was.username) === (m && m.username)) return;
+    PatOS.store.set('topMedal', m); PatOS.emit('chat'); PatOS.emit('medal', m);
+    const i = info();
+    if (m && i && m.uid === i.uid && (!was || was.uid !== i.uid) && PatOS.notify) PatOS.notify({ title: T('You got the Gold Medal'), body: T('PatOS made you the #1 PatOS Player. You can now write messages up to 4,000 characters.'), icon: 'messages' });
+  }
   /* verified badges (given by PatOS) */
   async function loadVerified() { try { const l = await F.verifiedList(); PatOS.store.set('verifiedUids', l); PatOS.emit('chat'); } catch (e) {} }
   /* an announcement from PatOS: shown once to each person */
@@ -167,6 +182,8 @@
     offBan = F.listenBan(i.uid, (b) => { if (b) showBan(b); else hideBan(); });
     if (offAnn) offAnn();
     offAnn = F.listenAnnouncement(showAnnouncement);
+    if (offMedal) offMedal();
+    offMedal = F.listenMedal ? F.listenMedal(setMedal) : null;
     loadVerified();
     // the PatOS account always has its community, PatOS Official (made once; firestore.rules keeps its id and name for this account)
     if (api.isSystem() && F.comEnsureOfficial) F.comEnsureOfficial({ uid: i.uid, username: i.username }).catch(() => {});
@@ -196,6 +213,24 @@
     const el = document.createElement('span'); el.className = 'sys-badge'; el.setAttribute('role', 'img'); const lbl = T(kind === 'verified' ? 'Verified by PatOS' : 'PatOS system account'); el.setAttribute('aria-label', lbl); el.title = lbl;
     el.innerHTML = '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + (kind === 'verified' ? '#2aa8ff' : '#7d5cff') + '"/><stop offset="1" stop-color="' + (kind === 'verified' ? '#0a6cff' : '#ff4fa0') + '"/></linearGradient></defs>' +
       '<path d="M' + pts.join(' L') + 'Z" fill="url(#' + id + ')"/><path d="M7.4 12.3l3 3 6.2-6.4" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    return el;
+  };
+
+  const MEDAL_CSS = '.medal-badge{display:inline-flex;vertical-align:-3px;margin-left:4px;flex:none}.medal-badge svg{display:block}' +
+    '.m2-medal{display:flex;align-items:center;gap:10px;margin:8px 14px 0;padding:8px 12px;border-radius:12px;border:1px solid rgba(183,121,31,.35);background:rgba(242,193,78,.12)}' +
+    '.m2-medal .medal-badge{margin:0}.m2-medal>div{display:flex;flex-direction:column;min-width:0}.m2-medal b{font-size:13px;font-weight:650;color:var(--text)}.m2-medal small{font-size:11.5px;color:var(--text2)}' +
+    '.m2-name .medal-badge,.cm-name .medal-badge{vertical-align:-3px}';
+  /* (5.3) the Gold Medal: a gold disc with a struck "1" on a ribbon, drawn here in flat colours (no image, no emoji) */
+  PatOS.medalBadge = function (size) {
+    if (!document.getElementById('medal-css')) { const st = document.createElement('style'); st.id = 'medal-css'; st.textContent = MEDAL_CSS; document.head.appendChild(st); }
+    size = size || 16; const el = document.createElement('span'); el.className = 'medal-badge'; el.setAttribute('role', 'img');
+    const lbl = T('Gold Medal: #1 PatOS Player'); el.setAttribute('aria-label', lbl); el.title = lbl;
+    el.innerHTML = '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" aria-hidden="true">' +
+      '<path d="M5.2 1.5h4.6l3.4 7.3-3.6 1.7z" fill="#2f5fd0"/><path d="M18.8 1.5h-4.6l-3.4 7.3 3.6 1.7z" fill="#2049a8"/>' +
+      '<path d="M8.3 1.5h1.5l3.3 7.1-1.4.6z" fill="#e8eefc"/><path d="M15.7 1.5h-1.5l-3.3 7.1 1.4.6z" fill="#e8eefc" opacity=".85"/>' +
+      '<circle cx="12" cy="15.2" r="7.6" fill="#b7791f"/><circle cx="12" cy="15.2" r="6.4" fill="#f2c14e"/><circle cx="12" cy="15.2" r="4.9" fill="none" stroke="#c98a1c" stroke-width=".9"/>' +
+      '<path d="M10.4 13.2l2.2-1.4v6.6" fill="none" stroke="#8a5a0c" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="M7.6 12.4a5.2 5.2 0 0 1 3-2.4" fill="none" stroke="#fff3cf" stroke-width="1" stroke-linecap="round"/></svg>';
     return el;
   };
 

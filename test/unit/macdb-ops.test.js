@@ -224,3 +224,28 @@ test('(5.2) profile pictures: only your own (PatOS can remove one), a small imag
   await s.flush();
   const f = JSON.parse(fs.readFileSync(path.join(root, 'lea (' + A + ')', 'Profile.json'), 'utf8')); assert.equal(f.bio, 'new bio');
 });
+
+test('(5.3) the Gold Medal: only PatOS gives it, one holder at a time, live for everyone, and longer messages for its holder', async () => {
+  const { d, s, call, pushed } = world();
+  assert.equal(call(lea, 'medalOf'), null);
+  denied(() => call(lea, 'giveMedal', A), 'rules'); // only the system account
+  denied(() => call(pat, 'giveMedal', SYS), 'invalid'); // not to itself
+  denied(() => call(pat, 'giveMedal', 'NoSuchUser0000000000000001'), 'invalid');
+  // everyone sees it live
+  d.openConn('cB', B); d.call(sam, 'subscribe', ['md', 'medal'], 'cB');
+  assert.equal(pushed.length, 1); assert.deepEqual(pushed[0].set, [], 'nobody has it yet');
+  pushed.length = 0; call(pat, 'giveMedal', A); await tick();
+  assert.equal(pushed[0].set[0].uid, A); assert.equal(pushed[0].set[0].username, 'lea');
+  assert.equal(call(sam, 'medalOf').uid, A);
+  // its holder writes up to 4,000 characters; everyone else 2,000
+  const r = call(lea, 'requestChat', { uid: B, username: 'sam' }, 'hi', 'request', false); call(sam, 'respond', r.cid, true);
+  assert.equal(call(lea, 'sendMessage', r.cid, 'x'.repeat(3500), 'long1'), true);
+  denied(() => call(lea, 'sendMessage', r.cid, 'x'.repeat(4001), 'long2'), 'invalid');
+  denied(() => call(sam, 'sendMessage', r.cid, 'x'.repeat(2001), 'long3'), 'invalid');
+  assert.equal(call(lea, 'editMessage', r.cid, 'long1', 'y'.repeat(3000)), true);
+  // giving it again moves it; '' takes it back (and the limit goes back to 2,000)
+  call(pat, 'giveMedal', B); assert.equal(s.get('medal/top').uid, B);
+  denied(() => call(lea, 'sendMessage', r.cid, 'x'.repeat(2500), 'long4'), 'invalid');
+  pushed.length = 0; call(pat, 'giveMedal', ''); await tick();
+  assert.equal(call(lea, 'medalOf'), null); assert.deepEqual(pushed[0].del, ['top'], 'taken back, live');
+});
