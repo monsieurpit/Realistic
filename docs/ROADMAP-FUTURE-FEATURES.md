@@ -8,7 +8,8 @@
 | --- | --- | --- |
 | I10 storage: one record per file | 5.1.1 (forced update) | Done ([STORAGE.md](STORAGE.md)) |
 | O1 Rewind (flagship) | 5.2.0 beta 1 | First version: moments of the files and windows, restore one file, every file or the windows ([REWIND.md](REWIND.md)). Not yet: settings and app data, single paragraphs, the operation journal |
-| O4 Show Me, O2 Branches, C13 Writing Tools | later 5.2 betas | Not started |
+| O2 Branches | 5.2.0 beta 2 | First version: files only; keep part, throw away, set aside and resume ([BRANCHES.md](BRANCHES.md)). Not yet: Pat's multi-step jobs running in a branch |
+| O4 Show Me, C13 Writing Tools | later 5.2 betas | Not started |
 
 ## Context
 5.1.0 "Unity" was released on 2026-12-14. It brought universal drag and drop (`js/dnd.js`), pasting screenshots everywhere, and App Exposé.

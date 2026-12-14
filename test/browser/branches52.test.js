@@ -1,0 +1,78 @@
+/* (5.2) Branches: try something, then keep part of it, throw it away, or set it aside and resume it later (a file changed
+   in the meantime is kept, and the branch's version is saved beside it); the Pill shows the open branch; the review
+   screen lists the changes with checkboxes; and the moments a branch needs are never pruned. */
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const { startServer, browser, boot, skipNoBrowser } = require('../helpers');
+
+let srv, b;
+test.before(async () => { if (skipNoBrowser) return; srv = await startServer(); b = await browser(); });
+test.after(async () => { if (b) await b.close(); if (srv) srv.stop(); });
+
+test('keep part of a branch, or throw it all away', { skip: skipNoBrowser }, async () => {
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } }); const page = await ctx.newPage(); await boot(page, srv.base, { fresh: true });
+  const r = await page.evaluate(async () => {
+    PatOS.fs.write('/Documents/A.txt', 'a1'); PatOS.fs.write('/Documents/B.txt', 'b1'); PatOS.fs.write('/Documents/C.txt', 'c1');
+    await PatOS.branches.start('Reorganize');
+    PatOS.fs.write('/Documents/A.txt', 'a2'); PatOS.fs.write('/Documents/B.txt', 'b2'); PatOS.fs.remove('/Documents/C.txt'); PatOS.fs.write('/Documents/D.txt', 'd');
+    const ch = await PatOS.branches.changes();
+    const sum = PatOS.branches.summary(ch);
+    const chipText = (PatOS.pill.list().all.find((x) => x.id === 'x:branch') || {}).title;
+    const k = await PatOS.branches.keep(['/Documents/A.txt', '/Documents/D.txt']);
+    return { n: ch.length, sum, chipText, k, A: PatOS.fs.read('/Documents/A.txt'), B: PatOS.fs.read('/Documents/B.txt'), C: PatOS.fs.read('/Documents/C.txt'), D: PatOS.fs.read('/Documents/D.txt'), active: PatOS.branches.active, chipAfter: PatOS.pill.has('branch') };
+  });
+  assert.equal(r.n, 4); assert.equal(r.sum, '2 files changed · 1 file added · 1 file deleted');
+  assert.equal(r.chipText, 'Trying: Reorganize', 'the Pill shows the open branch');
+  assert.deepEqual([r.A, r.B, r.C, r.D], ['a2', 'b1', 'c1', 'd'], 'checked changes stay, the others go back');
+  assert.deepEqual(r.k, { kept: 2, undone: 2 });
+  assert.equal(r.active, null); assert.equal(r.chipAfter, false);
+  // throw away
+  const t = await page.evaluate(async () => {
+    await PatOS.branches.start('Experiment');
+    PatOS.fs.write('/Documents/A.txt', 'wild'); PatOS.fs.write('/Documents/E.txt', 'e');
+    await PatOS.branches.discard();
+    return { A: PatOS.fs.read('/Documents/A.txt'), E: PatOS.fs.exists('/Documents/E.txt'), trash: PatOS.fs.trashList().map((x) => x.name) };
+  });
+  assert.equal(t.A, 'a2'); assert.equal(t.E, false); assert.ok(t.trash.includes('E.txt'), 'a file made in the branch goes to the Trash');
+  // the review screen, from the chip
+  await page.evaluate(async () => { await PatOS.branches.start('Look'); PatOS.fs.write('/Documents/B.txt', 'b-new'); });
+  await page.evaluate(() => PatOS.branches.review());
+  await page.waitForSelector('.br .br-row', { timeout: 5000 });
+  await page.waitForSelector('.br .br-col pre', { timeout: 5000 });
+  const ui = await page.evaluate(() => ({ rows: document.querySelectorAll('.br .br-row').length, cols: [...document.querySelectorAll('.br .br-col pre')].map((x) => x.textContent), sub: document.querySelector('.br .rw-sub').textContent }));
+  assert.equal(ui.rows, 1); assert.deepEqual(ui.cols, ['b1', 'b-new'], 'before and now side by side'); assert.equal(ui.sub, '1 file changed');
+  await page.click('.br .br-row input'); // uncheck it
+  await page.click('.br .rw-acts .btn.primary');
+  await page.waitForFunction(() => !document.querySelector('.br') && PatOS.fs.read('/Documents/B.txt') === 'b1', null, { timeout: 5000 });
+  await ctx.close();
+});
+
+test('set a branch aside, change a file meanwhile, and resume it', { skip: skipNoBrowser }, async () => {
+  const ctx = await b.newContext(); const page = await ctx.newPage(); await boot(page, srv.base, { fresh: true });
+  const r = await page.evaluate(async () => {
+    PatOS.fs.write('/Documents/Plan.txt', 'v1'); PatOS.fs.write('/Documents/Other.txt', 'o1');
+    await PatOS.branches.start('Big idea');
+    PatOS.fs.write('/Documents/Plan.txt', 'branch plan'); PatOS.fs.write('/Documents/Other.txt', 'branch other'); PatOS.fs.write('/Documents/New.txt', 'new');
+    const b = await PatOS.branches.setAside();
+    const back = { plan: PatOS.fs.read('/Documents/Plan.txt'), other: PatOS.fs.read('/Documents/Other.txt'), nw: PatOS.fs.exists('/Documents/New.txt') };
+    PatOS.fs.write('/Documents/Other.txt', 'changed meanwhile');
+    // the moments a branch needs survive pruning, even very old ones
+    await PatOS.rewind.prune();
+    const listed = (await PatOS.rewind.list()).map((m) => m.t);
+    const menu = PatOS.branches.menuItems().map((i) => i.label);
+    const res = await PatOS.branches.resume(b.id);
+    return { back, listed, pins: [b.base, b.at], menu, res, plan: PatOS.fs.read('/Documents/Plan.txt'), other: PatOS.fs.read('/Documents/Other.txt'), copy: PatOS.fs.read('/Documents/Other (Big idea).txt'), nw: PatOS.fs.read('/Documents/New.txt'), active: PatOS.branches.active && PatOS.branches.active.name, aside: PatOS.branches.aside.length };
+  });
+  assert.deepEqual(r.back, { plan: 'v1', other: 'o1', nw: false }, 'setting aside puts everything back');
+  r.pins.forEach((t) => assert.ok(r.listed.includes(t), 'branch moment kept'));
+  assert.ok(r.menu.some((l) => l.includes('Big idea')), 'the PatOS menu offers to resume it');
+  assert.equal(r.plan, 'branch plan'); assert.equal(r.nw, 'new');
+  assert.equal(r.other, 'changed meanwhile', 'a file changed meanwhile is not overwritten');
+  assert.equal(r.copy, 'branch other', '…the branch version is saved beside it');
+  assert.equal(r.active, 'Big idea'); assert.equal(r.aside, 0);
+  // throwing the resumed branch away goes back to before resuming
+  const d = await page.evaluate(async () => { await PatOS.branches.discard(); return { plan: PatOS.fs.read('/Documents/Plan.txt'), other: PatOS.fs.read('/Documents/Other.txt') }; });
+  assert.deepEqual(d, { plan: 'v1', other: 'changed meanwhile' });
+  await ctx.close();
+});

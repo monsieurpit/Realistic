@@ -264,6 +264,7 @@
         { label: 'App Library (Launchpad)', action: () => PatOS.launchpad.show() },
         { divider: true },
         { label: 'Rewind…', shortcut: 'Alt+Z', action: () => PatOS.rewind && PatOS.rewind.show() },
+        ...(PatOS.branches ? PatOS.branches.menuItems() : []), // (5.2) Branches: Try Something…, Review, Resume (js/branches.js)
         { label: 'Force Quit…', action: () => PatOS.launch('activity') },
         { divider: true },
         { label: 'Sleep', action: () => PatOS.power.sleep() },

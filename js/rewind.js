@@ -77,10 +77,11 @@
     }
   }
   // what to keep: everything for a day, one an hour for a week, one a day for a month; then the oldest go first past the cap
-  function keepers(list, now) {
+  function keepers(list, now, pins) {
     const keep = new Set(), seen = new Set();
     list.slice().sort((a, b) => b.t - a.t).forEach((c) => {
       const age = now - c.t;
+      if (pins && pins.has(c.t)) { keep.add(c.t); return; } // (moments a branch needs: js/branches.js)
       if (age > 30 * DAY) return;
       if (age <= DAY || c.label) { keep.add(c.t); return; }
       const slot = age <= 7 * DAY ? 'h' + Math.floor(c.t / HOUR) : 'd' + Math.floor(c.t / DAY);
@@ -90,13 +91,13 @@
   }
   async function prune() {
     const d = await open(); if (!d) return;
-    const list = await all('cp'); const keep = keepers(list, Date.now());
+    const list = await all('cp'), pins = new Set(PatOS.branches ? PatOS.branches.pinned() : []), keep = keepers(list, Date.now(), pins);
     let gone = list.filter((c) => !keep.has(c.t)).map((c) => c.t), live = list.filter((c) => keep.has(c.t)).sort((a, b) => a.t - b.t);
     const used = new Set(), blobs = new Set();
     live.forEach((c) => files(c.tree, true).forEach((n) => { if (n.cref) used.add(n.cref); if (n.blob) blobs.add(n.blob); }));
     const tKeys = await all('text', true), drop = tKeys.filter((k) => !used.has(k));
     let bytes = 0; const texts = await all('text'); texts.forEach((v) => { bytes += (v || '').length * 2; });
-    if (bytes > MAX_BYTES && live.length > 1) { gone = gone.concat(live.slice(0, Math.ceil(live.length / 4)).map((c) => c.t)); setTimeout(() => prune(), 50); }
+    if (bytes > MAX_BYTES && live.length > 1) { gone = gone.concat(live.filter((c) => !pins.has(c.t)).slice(0, Math.ceil(live.length / 4)).map((c) => c.t)); setTimeout(() => prune(), 50); }
     if (gone.length || drop.length) {
       const tx = d.transaction(['cp', 'text'], 'readwrite');
       gone.forEach((t) => tx.objectStore('cp').delete(t)); drop.forEach((k) => { tx.objectStore('text').delete(k); textKeys && textKeys.delete(k); });
@@ -107,9 +108,10 @@
 
   /* ---------- reading moments ---------- */
   async function list() { return (await all('cp')).map((c) => ({ t: c.t, label: c.label, files: c.n, windows: (c.wins || []).length })).sort((a, b) => a.t - b.t); }
-  async function diff(t) {
+  async function diff(t, t2) { // (t2: compare with that moment instead of now)
     const cp = await getCp(t); if (!cp) return null;
-    const then = files(cp.tree), now = files(PatOS.fs.savedTree(true)), out = [];
+    const cp2 = t2 ? await getCp(t2) : null; if (t2 && !cp2) return null;
+    const then = files(cp.tree), now = files(cp2 ? cp2.tree : PatOS.fs.savedTree(true)), out = [];
     then.forEach((n, p) => { const c = now.get(p); if (!c) out.push({ path: p, kind: 'deleted' }); else if (!same(n, c)) out.push({ path: p, kind: 'changed' }); });
     now.forEach((n, p) => { if (!then.has(p)) out.push({ path: p, kind: 'added' }); });
     return out.sort((a, b) => a.path.localeCompare(b.path));

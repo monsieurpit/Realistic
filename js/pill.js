@@ -17,7 +17,8 @@
      the battery, the network, Do Not Disturb, and the microphone and camera (whichever app uses them, with Turn off).
 
    The SDK, for apps and Shortcuts:
-     const a = PatOS.pill.create({ id, app, title, sub, icon (a symbol name), progress (0..1, or 0..100), status, priority,
+     const a = PatOS.pill.create({ id, app, title, sub, icon (a symbol name), progress (0..1, or 0..100), status ('idle': open,
+                                   not working: no spinner), priority,
                                    endsAt (a countdown), actions: [{ id, label, icon, run }], onAction(id), open: { app, args },
                                    persist (comes back after a reload), doneMessage })
      a.update({...})  a.setProgress(p)  a.setPriority('critical'|'important'|'normal'|'background')  a.complete(msg)
@@ -70,7 +71,7 @@
     if (o.sub != null) a.sub = plain(o.sub, 120);
     if (o.icon != null) a.icon = /^[a-z]{2,16}$/.test(o.icon) && (!SYSTEM_ONLY.has(o.icon) || a.system) ? o.icon : '';
     if (o.progress !== undefined) { const p = o.progress == null ? null : +o.progress; a.progress = p == null || isNaN(p) ? null : Math.max(0, Math.min(1, p > 1 ? p / 100 : p)); }
-    if (o.status != null) a.status = /^(running|paused|warning|critical|done|failed)$/.test(o.status) ? o.status : 'running';
+    if (o.status != null) a.status = /^(running|paused|idle|warning|critical|done|failed)$/.test(o.status) ? o.status : 'running';
     if (o.priority != null) a.priority = o.priority;
     if (o.endsAt !== undefined) a.endsAt = +o.endsAt || null;
     if (o.autoEnd != null) a.autoEnd = o.autoEnd !== false;
@@ -122,8 +123,8 @@
       return {
         id: 'x:' + a.id, pri: priOf(a.priority) + (a.status === 'critical' ? 15 : a.status === 'warning' ? 5 : 0), app: a.app, title: a.title, sub: a.sub, tone,
         lead: a.icon && a.system ? glyph(a.icon, tone || '#fff') : appIcon(a.app) + (a.icon ? '<span class="pl-badge">' + sym(a.icon) + '</span>' : ''),
-        trail: left != null ? '<b class="pl-num">' + digits(clock(left)) + '</b>' : a.progress != null ? ring(a.progress, tone || 'var(--pl-accent)') + '<b class="pl-num">' + Math.round(a.progress * 100) + '%</b>' : a.status === 'paused' ? glyph('pause') : spin,
-        state: left != null ? clock(left) : a.progress != null ? Math.round(a.progress * 100) + '%' : T(a.status === 'paused' ? 'Paused' : 'Working…'), progress: a.progress, ticks: left != null,
+        trail: left != null ? '<b class="pl-num">' + digits(clock(left)) + '</b>' : a.progress != null ? ring(a.progress, tone || 'var(--pl-accent)') + '<b class="pl-num">' + Math.round(a.progress * 100) + '%</b>' : a.status === 'paused' ? glyph('pause') : a.status === 'idle' ? '' : spin,
+        state: left != null ? clock(left) : a.progress != null ? Math.round(a.progress * 100) + '%' : a.status === 'idle' ? a.sub : T(a.status === 'paused' ? 'Paused' : 'Working…'), progress: a.progress, ticks: left != null,
         actions: acts2.concat([{ icon: 'close', label: T('Dismiss'), run: () => dismiss(a.id), quiet: true }]),
         open: a.open ? () => (typeof a.open === 'function' ? a.open() : PatOS.launch(a.open.app || a.app, a.open.args || {})) : PatOS.apps[a.app] && a.app !== 'about' ? () => PatOS.launch(a.app) : null,
         big: a.progress != null || left != null ? () => { const p = a.progress != null ? a.progress : 0, el = Date.now() - a.started, eta = a.progress != null && p > 0.04 && p < 1 && el > 3000 ? el * (1 - p) / p : null;

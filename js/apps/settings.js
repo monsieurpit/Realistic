@@ -990,6 +990,7 @@
             PatOS.rewind ? (() => { const used = h('span', { class: 'st-val' }, '…'); PatOS.rewind.usage().then((u) => { used.textContent = u.moments + ' ' + T(u.moments === 1 ? 'moment' : 'moments') + ' · ' + PatOS.fmtBytes(u.bytes); }).catch(() => { used.textContent = '—'; });
               return group(row(T('Rewind'), toggle('rewind', () => PatOS.rewind.setOn(PatOS.settings.rewind)), T('Keeps a moment of your files and windows every few minutes, for 30 days, on this device only. Alt+Z opens it.')),
                 row(T('History'), h('div', { class: 'st-inline' }, used, h('button', { class: 'btn', onclick: () => PatOS.rewind.show() }, T('Open Rewind')))),
+                PatOS.branches ? row(T('Try something'), h('button', { class: 'btn', onclick: () => PatOS.branches.ask() }, T(PatOS.branches.active ? 'Review Branch…' : 'Try Something…')), T('Work on your files in a branch, then keep what you like or throw it away.')) : null,
                 row(T('Erase Rewind history'), h('button', { class: 'btn danger', onclick: async () => { if (await PatOS.confirmBox(T('Erase Rewind history?'), T('Every earlier moment is erased. Your files and windows now stay as they are.'), { ok: T('Erase'), danger: true, icon: 'settings' })) { await PatOS.rewind.erase(); render(); } } }, T('Erase…')))); })() : null];
         }
       };
