@@ -66,6 +66,9 @@ test('a picture from the computer becomes your avatar in Messages and Settings; 
   // Samuel had none and adds one
   await page.evaluate(() => window.__pic('sam', window.__dot('#264653')));
   await page.waitForFunction(() => { const el = document.querySelector('.msg-av[data-av-uid="sam"]'); return el && el.querySelector('img.av-pic'); });
+  // the PatOS account's badge shows its picture too (the system account can choose one)
+  await page.evaluate(() => window.__pic('sys', window.__dot('#5e5ce6')));
+  await page.waitForFunction(() => { const el = document.querySelector('.msg-av.sys[data-av-uid="sys"]'); return el && el.querySelector('img.av-pic'); });
   // Remove: back to the letter everywhere
   await page.evaluate(() => { PatOS.wm.windowsOf('messages')[0].focus && PatOS.wm.windowsOf('messages')[0].focus(); });
   await page.click('.m2-mypic'); await page.click('.m2-pic-opt:has-text("Use Default Picture")');

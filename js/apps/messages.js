@@ -73,7 +73,7 @@
       const msg = (title, body) => PatOS.alertBox(title, body, { icon: 'messages' });
       const fail = (e) => msg(T('That didn’t work'), String((e && e.message) || e));
       const isSys = (uid) => A && A.isSystem(uid);
-      const av = (name, uid, cls) => isSys(uid) ? h('div', { class: 'msg-av sys' + (cls ? ' ' + cls : ''), translate: 'no' }, 'P') : (() => { const el = h('div', { class: 'msg-av' + (cls ? ' ' + cls : ''), translate: 'no' }, (name || '?').charAt(0).toUpperCase()); let x = 0; for (const ch of String(name)) x = (x * 31 + ch.charCodeAt(0)) % 360; el.style.setProperty('--h', x); if (uid && PatOS.avatars) PatOS.avatars.apply(el, uid); return el; })();
+      const av = (name, uid, cls) => isSys(uid) ? (PatOS.avatars ? PatOS.avatars.apply(h('div', { class: 'msg-av sys' + (cls ? ' ' + cls : ''), translate: 'no' }, 'P'), uid) : h('div', { class: 'msg-av sys' + (cls ? ' ' + cls : ''), translate: 'no' }, 'P')) : (() => { const el = h('div', { class: 'msg-av' + (cls ? ' ' + cls : ''), translate: 'no' }, (name || '?').charAt(0).toUpperCase()); let x = 0; for (const ch of String(name)) x = (x * 31 + ch.charCodeAt(0)) % 360; el.style.setProperty('--h', x); if (uid && PatOS.avatars) PatOS.avatars.apply(el, uid); return el; })();
       const gav = (cls) => h('div', { class: 'msg-av grp' + (cls ? ' ' + cls : ''), html: sym('people'), 'aria-hidden': 'true' }); // (4.6) a group
       // a person's name: "PatOS" with the system badge for the system account, @name for everyone else
       const nameEl = (uid, username, tag) => h(tag || 'b', { class: 'm2-name', translate: 'no' }, A.display(uid, username), isSys(uid) ? PatOS.systemBadge(14) : A.isVerified(uid) ? PatOS.systemBadge(14, 'verified') : null);

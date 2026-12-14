@@ -47,7 +47,7 @@
       let ch = false; const t = Date.now();
       uids.forEach((u) => { const a = get(u), b = got[u] || null; if (a !== b) { ch = true; if (b) cache[u] = { img: b, seen: t }; else delete cache[u]; } else if (b) cache[u].seen = t; });
       if (ch) changed(); else save();
-    }, () => { watching = ''; });
+    }, () => { watching = ''; off = null; clearTimeout(timer); timer = setTimeout(resub, 15000); }); // (PatOS Data away or restarting: try again)
   }
   function stop() { if (off) off(); off = null; watching = ''; want.clear(); }
 
