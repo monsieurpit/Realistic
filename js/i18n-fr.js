@@ -3310,6 +3310,18 @@ window.PatOS.frStrings = {
     "Review Branch “{name}”…": "Réviser la branche « {name} »…",
     "Try Something…": "Essayer quelque chose…",
     "Record a Guide…": "Enregistrer un guide…",
+    /* (5.2) the Game Overlay */
+    "Game Overlay (in a game)": "Panneau de jeu (dans un jeu)",
+    "Game Overlay": "Panneau de jeu",
+    "Your best this week": "Ton meilleur cette semaine",
+    "Friends this week": "Amis cette semaine",
+    "No friend has played this week yet. A new week starts tomorrow.": "Aucun ami n’a encore joué cette semaine. Une nouvelle semaine commence demain.",
+    "No friend has played this week yet.": "Aucun ami n’a encore joué cette semaine.",
+    "Sign in to see your messages here.": "Connecte-toi pour voir tes messages ici.",
+    "No conversations yet.": "Aucune conversation pour l’instant.",
+    "Challenge sent": "Défi envoyé",
+    "Back to Game": "Retour au jeu",
+    "Open Messages": "Ouvrir Messages",
     /* (5.2) This week and the Weekly Cup */
     "This Week": "Cette semaine",
     "All Time": "Depuis toujours",

@@ -435,10 +435,10 @@
       }
 
       /* ---------- playing an arcade game ---------- */
-      function home0() { if (game && game.destroy) game.destroy(); game = null; cur = null; root.classList.remove('playing'); win.setTitle(T('Games')); title.textContent = ''; scoreEl.textContent = ''; bestEl.textContent = ''; bNew.style.display = 'none'; bBack.style.display = 'none'; body.innerHTML = ''; drawSide(); draw(); }
+      function home0() { if (game && game.destroy) game.destroy(); game = null; cur = null; win.el.removeAttribute('data-game'); root.classList.remove('playing'); win.setTitle(T('Games')); title.textContent = ''; scoreEl.textContent = ''; bestEl.textContent = ''; bNew.style.display = 'none'; bBack.style.display = 'none'; body.innerHTML = ''; drawSide(); draw(); }
       function start(g, opt) {
         if (game && game.destroy) game.destroy(); opt = opt || {};
-        cur = g; isOver = false; body.innerHTML = ''; root.classList.add('playing');
+        cur = g; isOver = false; body.innerHTML = ''; root.classList.add('playing'); win.el.setAttribute('data-game', g.id); // (5.2: the Game Overlay reads it)
         const name = opt.daily ? T('Daily Challenge') + ' · ' + T(g.name) : T(g.name);
         win.setTitle(name); title.textContent = name; bNew.style.display = ''; bBack.style.display = '';
         const stage = h('div', { class: 'gm-stage' }); body.appendChild(stage);

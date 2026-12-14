@@ -859,7 +859,7 @@
   /* =========================== LAUNCHPAD =========================== */
   const CATS = ['Apps', 'Office', '3D & Games', 'Utilities'];
   // (5.0) the welcome tour (js/tour.js, loaded when shown): once after making an account, and once after updating to 5.0
-  PatOS.lazyExports({ tour: 'js/tour.js', showme: 'js/showme.js' }); // (5.2) Show Me: recorded guides (js/showme.js)
+  PatOS.lazyExports({ tour: 'js/tour.js', showme: 'js/showme.js', gameOverlay: 'js/gameoverlay.js' }); // (5.2) the Game Overlay (Alt+G in a game) // (5.2) Show Me: recorded guides (js/showme.js)
   PatOS.welcome50 = () => PatOS.tour.open();
   let tourTimer = null, tourRequested = false;
   const requestWelcomeTour = () => {
@@ -1837,6 +1837,7 @@
       if (e.altKey && e.key === 'ArrowDown' && !e.target.closest('input, textarea, select, [contenteditable]')) { const w = PatOS.wm.active; if (PatOS.mission.on && PatOS.mission.app) { e.preventDefault(); PatOS.mission.exit(); return; } if (w) { e.preventDefault(); PatOS.mission.enter({ app: w.app.id }); return; } }
       if (e.key === 'F4') { e.preventDefault(); PatOS.launchpad.toggle(); return; }
       // (5.2) Alt+Z Rewind, Alt+Shift+Z Branches (by the key itself: on a Mac, Alt+Z types Ω)
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'KeyG' && PatOS.wm.active && document.querySelector('.window.active') && PatOS.gameOverlay.isGame(PatOS.wm.active)) { e.preventDefault(); PatOS.gameOverlay.toggle(); return; } // (5.2) the Game Overlay
       if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyZ') { e.preventDefault(); if (e.shiftKey) { if (PatOS.branches) PatOS.branches.isOpen ? PatOS.branches.close() : PatOS.branches.ask(); } else if (PatOS.rewind) PatOS.rewind.toggle(); return; }
       if (!e.altKey || e.ctrlKey) return;
       const map = {
