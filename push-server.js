@@ -120,11 +120,11 @@ async function who(req) {
    the asker is in it), or from the Firestore emulator in tests */
 async function conversation(cid, token, uid) {
   const emu = (process.env.FIRESTORE_EMULATOR_HOST || '').trim();
-  if (!emu) {
-    const r = await require('./data-relay.js').ask({ uid, username: '' }, 'pushConversation', [cid]);
+  const relay = require('./data-relay.js');
+  if (!emu && relay.online()) { // (the Mac is there: PatOS Data has it; otherwise Firestore, where Messages go while the Mac is away)
+    const r = await relay.ask({ uid, username: '' }, 'pushConversation', [cid]);
     if (r.error === 'rules' || r.error === 'invalid') throw fail(403, 'Not your conversation.');
-    if (r.error) throw fail(502, 'The database could not be read.');
-    return r.v;
+    if (!r.error) return r.v;
   }
   const base = emu ? 'http://' + emu : 'https://firestore.googleapis.com';
   const r = await fetch(base + '/v1/projects/' + encodeURIComponent(PROJECT()) + '/databases/(default)/documents/conversations/' + encodeURIComponent(cid), { headers: { Authorization: 'Bearer ' + token } });
