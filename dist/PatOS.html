@@ -9153,6 +9153,12 @@ PatOS.build = {"channel":"stable","version":"5.1.0","beta":0};
         if (!U.releases.some((r) => r.version === version && r.available)) await U.fetchReleases();
         return U.installStable(U.releases.find((r) => r.version === version && r.available), true);
       }
+      if (a.startsWith('later:')) { // (5.1.1) wait before an install: the service worker restarts on the new version afterwards
+        const minutes = Math.min(60, Math.max(1, parseInt(a.slice(6), 10) || 15));
+        await ask({ patosLater: { minutes } }, 5000).catch(() => {});
+        PatOS.notify({ title: T('Update later'), body: T('PatOS will update in {n} minutes. Save what you’re doing.').replace('{n}', String(minutes)), icon: 'about' });
+        return;
+      }
       if (a === 'restart') return PatOS.restartPatOS ? PatOS.restartPatOS({}) : location.reload();
       if (a.startsWith('open:')) { const [app, pane] = a.slice(5).split(':'); if (/^[a-z0-9-]{1,40}$/.test(app)) PatOS.launch(app, pane ? { pane } : undefined); return; }
       if (a.startsWith('url:')) { const u = a.slice(4); if (/^https:\/\//.test(u)) window.open(u, '_blank', 'noopener'); }
@@ -13596,6 +13602,8 @@ window.PatOS.frStrings = {
     'Text Clipping': 'Coupure de texte',
     'Send this picture?': 'Envoyer cette image?',
     'Show All Windows': 'Afficher toutes les fenêtres',
+    'Update later': 'Mise à jour plus tard',
+    'PatOS will update in {n} minutes. Save what you’re doing.': 'PatOS se mettra à jour dans {n} minutes. Enregistre ce que tu fais.',
     'Minimized': 'Réduites',
 };
 
