@@ -859,7 +859,7 @@
   /* =========================== LAUNCHPAD =========================== */
   const CATS = ['Apps', 'Office', '3D & Games', 'Utilities'];
   // (5.0) the welcome tour (js/tour.js, loaded when shown): once after making an account, and once after updating to 5.0
-  PatOS.lazyExports({ tour: 'js/tour.js', showme: 'js/showme.js', gameOverlay: 'js/gameoverlay.js' }); // (5.2) the Game Overlay (Alt+G in a game) // (5.2) Show Me: recorded guides (js/showme.js)
+  PatOS.lazyExports({ tour: 'js/tour.js', showme: 'js/showme.js', gameOverlay: 'js/gameoverlay.js', avatarCard: 'js/avatarcard.js' }); // (5.2) the Game Overlay (Alt+G in a game) // (5.2) Show Me: recorded guides (js/showme.js)
   PatOS.welcome50 = () => PatOS.tour.open();
   let tourTimer = null, tourRequested = false;
   const requestWelcomeTour = () => {

@@ -1,8 +1,8 @@
 [
   {
     "version": "5.2.0",
-    "beta": 7,
-    "shown": 7,
+    "beta": 8,
+    "shown": 8,
     "date": "2026-12-14",
     "title": {
       "en": "PatOS 5.2: Continuum",
@@ -27,7 +27,10 @@
         "Open a guide, or send it to a friend, and it plays on their own screen: a card says what to do and a ring goes around the real button. It moves on when you do the step, or choose Do It for Me or Run All. What you type in a password field is never kept.",
         "Shortcuts has a new step, Play a Show Me guide, that does a whole guide for you.",
         "This Week: every game with a leaderboard (2048, Snake, Breakout, Orb Runner, Slither) now has a board for the week that starts over every Monday, so everyone gets a fresh shot. Games › Leaderboards opens on This Week; All Time is one click away.",
-        "Weekly Cup in Messages: press the trophy in any group chat (or a chat with a friend) to see who's winning the week. First place in a game gets 3 points, second 2, third 1, and the most points wins the Cup. You also see last week's champion and each game's ranking, with a Play button and Send a Challenge."
+        "Weekly Cup in Messages: press the trophy in any group chat (or a chat with a friend) to see who's winning the week. First place in a game gets 3 points, second 2, third 1, and the most points wins the Cup. You also see last week's champion and each game's ranking, with a Play button and Send a Challenge.",
+        "Game Overlay: press Alt+G in any game to pause it and open a panel over it: your best this week and where your friends stand, your latest chats with a one-line reply, and Send a Challenge with your best score. Esc or Back to Game goes back where you were.",
+        "Profile pictures: in Messages, press your picture next to your name to take a selfie, choose one of your PatOS photos, or import one from your computer. It replaces your letter everywhere (Messages, Games, Settings, the lock screen) and everyone who sees you gets it within seconds.",
+        "After updating, PatOS asks you once to choose your profile picture. Use Default Picture keeps your letter, as before."
       ],
       "fr": [
         "Rewind : PatOS garde maintenant un moment de vos fichiers et fenêtres toutes les quelques minutes. Appuyez sur Alt+Z (ou choisissez Rewind… dans le menu PatOS) pour revenir en arrière : glissez le curseur vers un moment précédent et voyez ses fenêtres et chaque fichier modifié depuis.",
@@ -47,7 +50,10 @@
         "Ouvrez un guide, ou envoyez-le à un ami, et il joue sur son propre écran : une carte dit quoi faire et un cadre entoure le vrai bouton. Il avance quand vous faites l’étape, ou choisissez Faites-le pour moi ou Tout faire. Ce que vous tapez dans un champ de mot de passe n’est jamais gardé.",
         "Raccourcis a une nouvelle étape, Lire un guide Show Me, qui fait tout un guide pour vous.",
         "Cette semaine : chaque jeu avec un classement (2048, Snake, Breakout, Orb Runner, Slither) a maintenant un classement de la semaine qui recommence chaque lundi, pour que tout le monde ait sa chance. Jeux › Classements s’ouvre sur Cette semaine; Depuis toujours est à un clic.",
-        "Coupe de la semaine dans Messages : appuie sur le trophée dans un groupe (ou une conversation avec un ami) pour voir qui gagne la semaine. La première place dans un jeu donne 3 points, la deuxième 2, la troisième 1, et le plus de points gagne la Coupe. Tu vois aussi le champion de la semaine dernière et le classement de chaque jeu, avec Jouer et Envoyer un défi."
+        "Coupe de la semaine dans Messages : appuie sur le trophée dans un groupe (ou une conversation avec un ami) pour voir qui gagne la semaine. La première place dans un jeu donne 3 points, la deuxième 2, la troisième 1, et le plus de points gagne la Coupe. Tu vois aussi le champion de la semaine dernière et le classement de chaque jeu, avec Jouer et Envoyer un défi.",
+        "Panneau de jeu : appuie sur Alt+G dans n’importe quel jeu pour le mettre en pause et ouvrir un panneau par-dessus : ton meilleur score de la semaine et où en sont tes amis, tes dernières conversations avec une réponse en une ligne, et Envoyer un défi avec ton meilleur score. Échap ou Retour au jeu te ramène où tu étais.",
+        "Photos de profil : dans Messages, appuie sur ta photo à côté de ton nom pour prendre un selfie, choisir une de tes photos PatOS ou en importer une de ton ordinateur. Elle remplace ta lettre partout (Messages, Jeux, Réglages, l’écran verrouillé) et tous ceux qui te voient la reçoivent en quelques secondes.",
+        "Après la mise à jour, PatOS te demande une fois de choisir ta photo de profil. Utiliser la photo par défaut garde ta lettre, comme avant."
       ]
     }
   },

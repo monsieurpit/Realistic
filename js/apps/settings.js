@@ -859,7 +859,7 @@
           const acct = PatOS.account && PatOS.account.signedIn() ? PatOS.account.info() : null;
           const info = (k, v) => v ? row(k, h('span', { class: 'st-val st-wrapval' }, String(v))) : null;
           const made = acct && acct.at ? new Date(acct.at).toLocaleDateString() : '';
-          const who = h('div', { class: 'st-me' }, h('div', { class: 'lock-avatar st-me-av' }, S().userName.charAt(0).toUpperCase()), h('h2', {}, S().userName), h('p', {}, acct ? (PatOS.account.isSystem(acct.uid) ? h('span', { class: 'm2-name' }, 'PatOS', PatOS.systemBadge(13)) : '@' + acct.username) : T('Not signed in to a PatOS account')));
+          const who = h('div', { class: 'st-me' }, PatOS.avatars ? PatOS.avatars.mine(h('div', { class: 'lock-avatar st-me-av' }, S().userName.charAt(0).toUpperCase())) : h('div', { class: 'lock-avatar st-me-av' }, S().userName.charAt(0).toUpperCase()), h('h2', {}, S().userName), h('p', {}, acct ? (PatOS.account.isSystem(acct.uid) ? h('span', { class: 'm2-name' }, 'PatOS', PatOS.systemBadge(13)) : '@' + acct.username) : T('Not signed in to a PatOS account')));
           const go = (p) => { pane = p; cat = catOf(p) || cat; render(); PatOS.paneIn && PatOS.paneIn(main); if (MB && MB.detail) MB.detail(win, true, paneName(p)); };
           return [who,
             h('h3', {}, T('You')), group(
@@ -1024,7 +1024,7 @@
       function render(keepSearch) {
         side.innerHTML = '';
         const acct = PatOS.account && PatOS.account.signedIn() ? PatOS.account.info() : null;
-        side.appendChild(h('button', { class: 'st-card', onclick: () => goPane('me') }, h('div', { class: 'lock-avatar st-card-av' }, S().userName.charAt(0).toUpperCase()), h('div', { class: 'st-card-t' }, h('b', {}, S().userName), h('small', {}, acct ? (PatOS.account.isSystem(acct.uid) ? h('span', { class: 'm2-name' }, 'PatOS', PatOS.systemBadge(13)) : '@' + acct.username) : PatOS.t('Sign in'))), h('span', { class: 'st-card-go' }, '›')));
+        side.appendChild(h('button', { class: 'st-card', onclick: () => goPane('me') }, PatOS.avatars ? PatOS.avatars.mine(h('div', { class: 'lock-avatar st-card-av' }, S().userName.charAt(0).toUpperCase())) : h('div', { class: 'lock-avatar st-card-av' }, S().userName.charAt(0).toUpperCase()), h('div', { class: 'st-card-t' }, h('b', {}, S().userName), h('small', {}, acct ? (PatOS.account.isSystem(acct.uid) ? h('span', { class: 'm2-name' }, 'PatOS', PatOS.systemBadge(13)) : '@' + acct.username) : PatOS.t('Sign in'))), h('span', { class: 'st-card-go' }, '›')));
         side.appendChild(sqWrap); if (!keepSearch) { sq.value = filter; }
         drawSide();
         renderMain();

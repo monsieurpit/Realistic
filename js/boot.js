@@ -27,6 +27,7 @@
     lock.classList.remove('hidden', 'unlocking');
     $('.lock-name').textContent = s.userName;
     $('.lock-avatar').textContent = (s.userName || 'P').trim().charAt(0).toUpperCase();
+    if (PatOS.avatars) PatOS.avatars.mine($('.lock-avatar'));
     const pass = $('.lock-pass');
     pass.value = '';
     pass.placeholder = s.password ? 'Enter Password' : 'Press Enter to log in';

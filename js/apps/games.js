@@ -361,7 +361,7 @@
       function header(text, extra) { return h('div', { class: 'gm-head' }, h('h1', {}, T(text)), extra || null); }
       function player() {
         const m = gc.me(); const got = Object.keys(gc.unlocked()).length;
-        return h('button', { class: 'gm-player', onclick: () => go('achievements') }, ui.avatar(m ? m.username : 'P'),
+        return h('button', { class: 'gm-player', onclick: () => go('achievements') }, ui.avatar(m ? m.username : 'P', m && m.uid),
           h('span', {}, h('b', { translate: 'no' }, m ? '@' + m.username : T('Player')), h('small', {}, got + ' / ' + gc.ACH.length + ' ' + T('achievements'))));
       }
       function home() {
@@ -430,7 +430,7 @@
           if (want !== board || w !== who || per !== period || !out.isConnected) return; out.innerHTML = '';
           if (!l || !l.length) { out.appendChild(ui.empty({ icon: 'trophy', title: 'No scores yet', text: !daily && per === 'week' ? 'Nobody has played this week yet. Be the first.' : w === 'friends' ? 'Play, and your friends’ scores show up here.' : 'Be the first.' })); return; }
           const m = gc.me();
-          out.appendChild(ui.group(l.map((x, i) => h('div', { class: 'gm-rank' + (m && x.uid === m.uid ? ' me' : '') }, h('span', { class: 'gm-rn' + (i < 3 ? ' top' + (i + 1) : '') }, String(i + 1)), ui.avatar(x.username), h('b', { translate: 'no' }, '@' + x.username), h('span', { class: 'gm-rs' }, fmtN(x.score))))));
+          out.appendChild(ui.group(l.map((x, i) => h('div', { class: 'gm-rank' + (m && x.uid === m.uid ? ' me' : '') }, h('span', { class: 'gm-rn' + (i < 3 ? ' top' + (i + 1) : '') }, String(i + 1)), ui.avatar(x.username, x.uid), h('b', { translate: 'no' }, '@' + x.username), h('span', { class: 'gm-rs' }, fmtN(x.score))))));
         }).catch(() => { if (!out.isConnected) return; out.innerHTML = ''; out.appendChild(ui.empty({ icon: 'chart', title: 'Leaderboards aren’t available right now', text: 'Check your connection and try again.', action: ['Try Again', draw] })); });
       }
 

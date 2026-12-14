@@ -73,7 +73,7 @@
       const msg = (title, body) => PatOS.alertBox(title, body, { icon: 'messages' });
       const fail = (e) => msg(T('That didn’t work'), String((e && e.message) || e));
       const isSys = (uid) => A && A.isSystem(uid);
-      const av = (name, uid, cls) => isSys(uid) ? h('div', { class: 'msg-av sys' + (cls ? ' ' + cls : '') }, 'P') : (() => { const el = h('div', { class: 'msg-av' + (cls ? ' ' + cls : '') }, (name || '?').charAt(0).toUpperCase()); let x = 0; for (const ch of String(name)) x = (x * 31 + ch.charCodeAt(0)) % 360; el.style.setProperty('--h', x); return el; })();
+      const av = (name, uid, cls) => isSys(uid) ? h('div', { class: 'msg-av sys' + (cls ? ' ' + cls : ''), translate: 'no' }, 'P') : (() => { const el = h('div', { class: 'msg-av' + (cls ? ' ' + cls : ''), translate: 'no' }, (name || '?').charAt(0).toUpperCase()); let x = 0; for (const ch of String(name)) x = (x * 31 + ch.charCodeAt(0)) % 360; el.style.setProperty('--h', x); if (uid && PatOS.avatars) PatOS.avatars.apply(el, uid); return el; })();
       const gav = (cls) => h('div', { class: 'msg-av grp' + (cls ? ' ' + cls : ''), html: sym('people'), 'aria-hidden': 'true' }); // (4.6) a group
       // a person's name: "PatOS" with the system badge for the system account, @name for everyone else
       const nameEl = (uid, username, tag) => h(tag || 'b', { class: 'm2-name', translate: 'no' }, A.display(uid, username), isSys(uid) ? PatOS.systemBadge(14) : A.isVerified(uid) ? PatOS.systemBadge(14, 'verified') : null);
@@ -389,14 +389,14 @@
         } finally { URL.revokeObjectURL(url); }
       }
       /* (5.0) a selfie: the front camera, mirrored like a mirror, then Retake or Send */
-      async function selfie(done) {
+      async function selfie(done, okLabel) {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { fail(T('This browser can’t use a camera.')); return; }
         let stream; try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }); } catch (e) { fail(T('PatOS can’t use the camera. Allow it in your browser, then try again.')); return; }
         const video = h('video', { class: 'm2-cam-v', autoplay: '', muted: '', playsinline: '' }); video.muted = true; video.srcObject = stream;
         const shot = h('img', { class: 'm2-cam-v', alt: '', hidden: '' }); let blob = null;
         const stop = () => stream.getTracks().forEach((t) => t.stop());
         const shutter = h('button', { class: 'm2-cam-shutter', 'aria-label': T('Take Photo'), title: T('Take Photo') });
-        const retake = h('button', { class: 'btn', hidden: '' }, T('Retake')); const send = h('button', { class: 'btn primary', hidden: '' }, T('Send'));
+        const retake = h('button', { class: 'btn', hidden: '' }, T('Retake')); const send = h('button', { class: 'btn primary', hidden: '' }, okLabel || T('Send'));
         const body = h('div', { class: 'm2-cam' }, h('div', { class: 'm2-cam-frame' }, video, shot), h('div', { class: 'm2-cam-bar' }, retake, shutter, send));
         const closeIt = sheet(T('Take a Selfie'), body);
         const layer = body.closest('.m2-sheet'); new MutationObserver((_, o) => { if (!layer.isConnected) { stop(); o.disconnect(); if (shot.src) URL.revokeObjectURL(shot.src); } }).observe(root, { childList: true });
@@ -423,6 +423,29 @@
       const focusInput = () => { const f = () => { const i = main.querySelector('.msg-in'); if (i && document.activeElement !== i) i.focus(); }; f(); setTimeout(f, 0); };
       const autosize = (i) => { i.style.height = 'auto'; i.style.height = Math.min(140, i.scrollHeight) + 'px'; };
 
+      /* (5.2) your profile picture: a selfie, a PatOS photo or one from your computer; everyone sees it, everywhere (js/avatars.js) */
+      function picSheet(then) {
+        const AV = PatOS.avatars; if (!AV || !signedIn()) return;
+        const mine = A.info(); const status = h('p', { class: 'm2-pic-note', 'aria-live': 'polite' }, T('Your picture shows in Messages, Games and Settings, for everyone.'));
+        const big = av(mine.username, mine.uid, 'xl'); const file = h('input', { type: 'file', accept: 'image/*', hidden: '' });
+        const btn = (icon, label, fn, cls) => h('button', { class: 'm2-pic-opt' + (cls ? ' ' + cls : ''), onclick: fn }, h('span', { html: sym(icon), 'aria-hidden': 'true' }), label);
+        let busy = false;
+        const use = async (src) => {
+          if (busy) return; busy = true; status.textContent = T('Saving…');
+          try { await AV.set(src ? await AV.make(src) : null); status.textContent = src ? T('Your new picture is saved.') : T('You’re using the default picture.'); draw(); }
+          catch (e) { status.textContent = String((e && e.message) || e); } finally { busy = false; }
+        };
+        file.onchange = () => { const f = file.files && file.files[0]; file.value = ''; if (f) use(f); };
+        const opts = h('div', { class: 'm2-pic-opts' });
+        const draw = () => opts.replaceChildren(
+          btn('camera', T('Take a Selfie'), () => selfie((b) => picSheet(b), T('Use Photo'))),
+          btn('image', T('Choose from PatOS Photos'), () => fromPhotos((b) => picSheet(b))),
+          btn('folder', T('Import from Computer'), () => file.click()),
+          btn('person', T('Use Default Picture'), () => use(null)));
+        draw();
+        sheet(T('Profile Picture'), h('div', { class: 'm2-sh-body m2-pic' }, big, h('b', { class: 'm2-pic-name', translate: 'no' }, A.display(mine.uid, mine.username)), opts, status, file));
+        if (then) use(then);
+      }
       /* ================= (4.5) Félix: a contact whose conversation is kept on PatOS's Mac (js/felix.js) ================= */
       const FX = () => PatOS.felix && PatOS.felix.usable();
       const felixAv = (cls) => h('div', { class: 'msg-av felix' + (cls ? ' ' + cls : ''), style: { background: 'linear-gradient(160deg,#7d5cff,#ff4fa0)', color: '#fff' } }, 'F');
@@ -835,7 +858,7 @@
         const r = main.querySelector('.m2-plusbtn') ? main.querySelector('.m2-plusbtn').getBoundingClientRect() : { left: 40, top: 400 };
         PatOS.menu([{ header: T('Challenge with your best') }].concat(opts.map((o) => ({ label: o.label + ' · ' + Number(o.score).toLocaleString(PatOS.locale), action: () => { stick = true; C.send(c.id, '', null, { game: o }); } }))), r.left, r.top - 8 - (opts.length + 1) * 30);
       }
-      const fullPaint = () => { root.classList.toggle('m2-out', !signedIn()); who.innerHTML = ''; if (signedIn()) who.append(nameEl(A.info().uid, A.info().username, 'span')); if (!signedIn()) { cur = null; target = null; } drawSide(true); drawMain(); lastSig = shownSig(); };
+      const fullPaint = () => { root.classList.toggle('m2-out', !signedIn()); who.innerHTML = ''; if (signedIn()) who.append(h('button', { class: 'm2-mypic', title: T('Profile Picture'), 'aria-label': T('Profile Picture'), onclick: () => picSheet() }, av(A.info().username, A.info().uid, 'xs')), nameEl(A.info().uid, A.info().username, 'span')); if (!signedIn()) { cur = null; target = null; } drawSide(true); drawMain(); lastSig = shownSig(); };
       // draws the conversation again, keeping what is being typed (and where), unless a voice message is being recorded
       function redraw() {
         if (!(cur || target) || rec) return;

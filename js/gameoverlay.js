@@ -71,7 +71,7 @@ html.mobile .go-panel { width: 100%; }
       const name = c.group ? c.name : '@' + c.other.username;
       const last = (c.group && !c.lastFromMe && c.lastFromName ? c.lastFromName + ': ' : c.lastFromMe ? T('You') + ': ' : '') + (c.last || '');
       const box = h('div', { class: 'go-chat', 'data-cid': c.id });
-      const row = h('button', { class: 'go-row', 'aria-expanded': 'false', onclick: () => toggle() }, h('span', { class: 'go-av', 'aria-hidden': 'true' }, (c.group ? c.name : c.other.username).slice(0, 1).toUpperCase()),
+      const row = h('button', { class: 'go-row', 'aria-expanded': 'false', onclick: () => toggle() }, (() => { const el = h('span', { class: 'go-av', 'aria-hidden': 'true', translate: 'no' }, (c.group ? c.name : c.other.username).slice(0, 1).toUpperCase()); if (!c.group && c.other.uid && PatOS.avatars) PatOS.avatars.apply(el, c.other.uid); return el; })(),
         h('div', {}, h('b', { translate: 'no' }, name), h('span', {}, last)), c.unread ? h('i', { 'aria-label': T('Unread') }) : null);
       box.appendChild(row); sec.appendChild(box);
       let reply = null;

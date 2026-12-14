@@ -3,7 +3,7 @@
      ui.sidebar([ ui.item({ icon, label, count, on, onClick }), ui.heading('Tags'), ... ])
      ui.empty({ icon, title, text, action: [label, fn] })
      ui.group([ ui.row({ label, sub, control, onClick }) ])     ui.section('Title')
-     ui.badge(text, tone)  ui.avatar(name)  ui.progress(0..1 | null)  ui.kbd('Alt+K')  ui.search({ placeholder, onInput })
+     ui.badge(text, tone)  ui.avatar(name, uid?)  ui.progress(0..1 | null)  ui.kbd('Alt+K')  ui.search({ placeholder, onInput })
      ui.segmented([[value, label]], current, onChange)  ui.sheet(win, { title, body, actions: (close) => [buttons] })
    Every one gives a plain element back, keyboard-reachable, with its words for screen readers. */
 (function () {
@@ -25,7 +25,7 @@
       o.icon ? h('span', { html: sym(o.icon), 'aria-hidden': 'true' }) : null,
       h('span', { class: 'ui-row-l' }, h('span', {}, T(o.label)), o.sub ? h('small', {}, T(o.sub)) : null), o.control || (o.onClick ? h('span', { 'aria-hidden': 'true' }, '›') : null)),
     badge: (text, tone) => h('span', { class: 'ui-badge' + (tone ? ' ' + tone : '') }, String(text)),
-    avatar: (name) => { const n = String(name || '?'); const a = hue(n); const el = h('span', { class: 'ui-avatar', title: n, 'aria-hidden': 'true' }, n.replace(/^@/, '').charAt(0).toUpperCase()); el.style.setProperty('--av1', 'hsl(' + a + ' 85% 58%)'); el.style.setProperty('--av2', 'hsl(' + ((a + 40) % 360) + ' 80% 50%)'); return el; },
+    avatar: (name, uid) => { const n = String(name || '?'); const a = hue(n); const el = h('span', { class: 'ui-avatar', title: n, 'aria-hidden': 'true', translate: 'no' }, n.replace(/^@/, '').charAt(0).toUpperCase()); el.style.setProperty('--av1', 'hsl(' + a + ' 85% 58%)'); el.style.setProperty('--av2', 'hsl(' + ((a + 40) % 360) + ' 80% 50%)'); if (uid && PatOS.avatars) PatOS.avatars.apply(el, uid); return el; },
     progress: (p, label) => h('div', { class: 'ui-progress' + (p == null ? ' busy' : ''), role: 'progressbar', 'aria-label': label ? T(label) : null, 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': p == null ? null : String(Math.round(p * 100)) }, h('i', { style: { width: p == null ? '' : Math.round(p * 100) + '%' } })),
     kbd: (keys) => h('span', { class: 'ui-kbds' }, ...String(keys).split('+').map((k) => h('kbd', {}, k))),
     search(o) {

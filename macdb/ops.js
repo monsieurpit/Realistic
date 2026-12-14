@@ -132,6 +132,11 @@ const sameOrder = (a, b) => !!a && a.length === b.length && a.every((x, i) => x 
 const under = (prefix) => (p) => p === prefix || p.startsWith(prefix + '/');
 const childOf = (coll) => (p) => p.startsWith(coll + '/') && p.split('/').length === coll.split('/').length + 1;
 const LISTEN = {
+  /* (5.2) the profile pictures of these people (the ones in your chats), live */
+  avatars(me, uids) {
+    must(Array.isArray(uids), 'invalid'); const set = new Set(uids.filter((u) => typeof u === 'string' && UID.test(u)).slice(0, 500));
+    return { watch: (p) => p.startsWith('profiles/') && set.has(p.slice(9)), items: () => this.rows('profiles', (d, id) => set.has(id) && !!d.avatar).map((x) => ({ id: x.id, path: x.path, data: { img: x.data.avatar, at: x.data.avatarAt } })) };
+  },
   conversations(me, uid) {
     must(uid === me.uid);
     return { watch: childOf('conversations'), items: () => this.rows('conversations', (d) => Array.isArray(d.members) && d.members.includes(me.uid)) };
@@ -590,7 +595,23 @@ const OPS = {
   comReports(me, cid) { must(ID.test(String(cid)), 'invalid'); must(this.comMod(cid, me)); return this.s.list('communities/' + cid + '/reports').map((x) => toWire(Object.assign({ id: x.id }, x.data))); },
   comReportDone(me, cid, rid) { must(ID.test(String(cid)) && typeof rid === 'string' && /^[A-Za-z0-9_-]{1,200}$/.test(rid), 'invalid'); must(this.comMod(cid, me)); this.W([{ op: 'delete', path: 'communities/' + cid + '/reports/' + rid }]); return true; },
   profileGet(me, uid) { must(typeof uid === 'string' && UID.test(uid), 'invalid'); const d = this.doc('profiles/' + uid); return d ? toWire(d) : null; },
-  profileSet(me, bio) { this.notBanned(me); must(str(String(bio || ''), 300), 'invalid'); this.W([{ op: 'set', path: 'profiles/' + me.uid, data: { name: me.username, bio: String(bio || ''), updated: this.now() } }]); return true; },
+  profileSet(me, bio) { this.notBanned(me); must(str(String(bio || ''), 300), 'invalid'); const cur = this.doc('profiles/' + me.uid) || {}; this.W([{ op: 'set', path: 'profiles/' + me.uid, data: Object.assign(cur.avatar ? { avatar: cur.avatar, avatarAt: cur.avatarAt } : {}, { name: me.username, bio: String(bio || ''), updated: this.now() }) }]); return true; }, // (5.2: the picture stays)
+  /* (5.2) profile pictures: a small square picture (a data: URL, JPEG/WebP/PNG, made 160 px by PatOS) in your profile, seen
+     by everyone who sees your name; null removes it. The PatOS account can remove anyone's (moderation). */
+  avatarSet(me, img, uid) {
+    this.notBanned(me); const who = uid == null ? me.uid : uid;
+    must(typeof who === 'string' && UID.test(who) && (who === me.uid || this.isSys(me)), 'rules', 'You can’t change this picture.');
+    must(img === null || (typeof img === 'string' && img.length <= 40000 && /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/]+=*$/.test(img)), 'invalid', 'This picture can’t be used.');
+    must(who === me.uid || img === null, 'rules');
+    const cur = this.doc('profiles/' + who) || { name: who === me.uid ? me.username : '', bio: '' };
+    const data = Object.assign({}, cur, { updated: this.now() }); if (img) { data.avatar = img; data.avatarAt = this.now(); } else { delete data.avatar; data.avatarAt = this.now(); }
+    this.W([{ op: 'set', path: 'profiles/' + who, data }]); return true;
+  },
+  avatarsOf(me, uids) {
+    must(Array.isArray(uids), 'invalid'); const out = {};
+    [...new Set(uids)].filter((u) => typeof u === 'string' && UID.test(u)).slice(0, 500).forEach((u) => { const d = this.doc('profiles/' + u); if (d && d.avatar) out[u] = { img: d.avatar, at: ms(d.avatarAt) }; });
+    return out;
+  },
   follow(me, uid, on) {
     must(typeof uid === 'string' && UID.test(uid) && uid !== me.uid, 'invalid'); const p = 'follows/' + me.uid + '_' + uid;
     if (!on) { this.W([{ op: 'delete', path: p }]); return true; }

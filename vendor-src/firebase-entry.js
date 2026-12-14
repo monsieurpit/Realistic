@@ -477,6 +477,10 @@ const api = {
   comReportDone: wrap(async (cid, rid) => { await call('comReportDone', [cid, rid]); }),
   profileGet: op('profileGet'),
   profileSet: wrap(async (me, bio) => { own(me); await call('profileSet', [bio]); }),
+  // (5.2) profile pictures: yours (a small data: URL, or null to remove), the ones of these people, live
+  avatarSet: wrap(async (me, img, uid) => { if (uid == null) own(me); await call('avatarSet', uid == null ? [img] : [img, uid]); }),
+  avatarsOf: op('avatarsOf'),
+  avatarsListen(uids, cb, onError) { return listen('avatars', [uids], cb, (e) => { if (onError) onError(e); }); },
   follow: wrap(async (me, uid, on) => { own(me); await call('follow', [uid, !!on]); }),
   follows: op('follows'),
   /* blocking: they can't follow you anymore, and you stop seeing what they post (PatOS hides it) */

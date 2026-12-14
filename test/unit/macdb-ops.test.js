@@ -200,3 +200,27 @@ test('Commons: joining, the posting rate limit, moderators, PatOS Official kept 
   call(sam, 'follow', A, true); call(lea, 'block', B, true);
   assert.deepEqual(call(lea, 'follows', A).followers, []); denied(() => call(sam, 'follow', A, true));
 });
+
+test('(5.2) profile pictures: only your own (PatOS can remove one), a small image only, kept with your bio, and live for others', async () => {
+  const { d, s, call, pushed, root } = world();
+  const img = 'data:image/jpeg;base64,' + 'A'.repeat(800);
+  call(lea, 'profileSet', 'I like Orb Runner');
+  assert.equal(call(lea, 'avatarSet', img), true);
+  assert.equal(s.get('profiles/' + A).bio, 'I like Orb Runner', 'the bio stays');
+  call(lea, 'profileSet', 'new bio'); assert.equal(s.get('profiles/' + A).avatar, img, 'changing the bio keeps the picture');
+  denied(() => call(sam, 'avatarSet', img, A), 'rules'); // someone else's
+  denied(() => call(lea, 'avatarSet', 'data:image/svg+xml;base64,PHN2Zz4='), 'invalid'); // not a picture PatOS makes
+  denied(() => call(lea, 'avatarSet', 'data:image/jpeg;base64,' + 'A'.repeat(40001)), 'invalid'); // too big
+  denied(() => call(lea, 'avatarSet', 'https://example.com/a.png'), 'invalid');
+  assert.deepEqual(Object.keys(call(sam, 'avatarsOf', [A, B, 'not a uid'])), [A]);
+  // live: Sam sees Léa's new picture
+  d.openConn('cB', B); d.call(sam, 'subscribe', ['av', 'avatars', [A, C]], 'cB');
+  assert.equal(pushed[0].set[0].id, A); assert.equal(pushed[0].set[0].img, img);
+  pushed.length = 0; const img2 = 'data:image/webp;base64,' + 'B'.repeat(500); call(lea, 'avatarSet', img2); await tick();
+  assert.equal(pushed.find((p) => p.conn === 'cB').set[0].img, img2);
+  // PatOS removes it (moderation); Léa can remove her own too
+  assert.equal(call(pat, 'avatarSet', null, A), true); assert.equal(s.get('profiles/' + A).avatar, undefined);
+  denied(() => call(pat, 'avatarSet', img, A), 'rules'); // (PatOS can only remove one)
+  await s.flush();
+  const f = JSON.parse(fs.readFileSync(path.join(root, 'lea (' + A + ')', 'Profile.json'), 'utf8')); assert.equal(f.bio, 'new bio');
+});

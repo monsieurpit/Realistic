@@ -3210,6 +3210,7 @@ window.PatOS.frStrings = {
     'Convert money': 'Convertir de l’argent',
     'Look it up': 'Chercher',
     'Take a Selfie': 'Prendre un selfie',
+    'Profile Picture': 'Photo de profil', 'Your picture shows in Messages, Games and Settings, for everyone.': 'Votre photo s’affiche dans Messages, Jeux et Réglages, pour tout le monde.', 'Choose from PatOS Photos': 'Choisir dans Photos de PatOS', 'Import from Computer': 'Importer de l’ordinateur', 'Use Photo': 'Utiliser la photo', 'Your new picture is saved.': 'Votre nouvelle photo est enregistrée.', 'You’re using the default picture.': 'Vous utilisez la photo par défaut.', 'Use Default Picture': 'Utiliser la photo par défaut', 'The first letter of your name, in color': 'La première lettre de votre nom, en couleur', 'Choose Your Profile Picture': 'Choisissez votre photo de profil', 'Choose Profile Picture': 'Choisir la photo de profil', 'Your picture shows next to your name in Messages, Games and Settings, for everyone who sees you.': 'Votre photo s’affiche à côté de votre nom dans Messages, Jeux et Réglages, pour tous ceux qui vous voient.',
     'PatOS Photos': 'Photos de PatOS',
     'From This Device': 'De cet appareil',
     'Take Photo': 'Prendre la photo',

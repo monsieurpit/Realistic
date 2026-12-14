@@ -11,7 +11,9 @@
 | O2 Branches | 5.2.0 beta 2, finished in beta 5 | Files, settings and app data (never passwords); keep part, throw away, set aside and resume; Pat's multi-step jobs wait in a branch for your review ([BRANCHES.md](BRANCHES.md)) |
 | O4 Show Me | 5.2.0 beta 6 | Record steps in words, save as a .showme file, play as a live guide with a ring on the real control, Do It for Me, Run All, a Shortcuts step; passwords never kept ([SHOWME.md](SHOWME.md)). Not yet: drag and drop, scrolling |
 | I5 Game Center 2 (part) | 5.2.0 beta 7 | Weekly leaderboards for every board game, and the Weekly Cup in Messages chats (points per game, last week's champion) ([WEEKLY-CUP.md](WEEKLY-CUP.md)). Not yet: friends' activity, challenges across games |
-| O4 Show Me, C13 Writing Tools | later 5.2 betas | Not started |
+| C17 Game Overlay | 5.2.0 beta 8 | Alt+G in any game: this week's standing, latest chats with a one-line reply and a challenge, Back to Game ([PROFILE-PICTURES.md](PROFILE-PICTURES.md)). Not yet: invites, volume, a gamepad button |
+| Profile pictures | 5.2.0 beta 8 | A selfie, a PatOS photo or one from the computer, shown everywhere and to everyone; a required card after the update with Use Default Picture ([PROFILE-PICTURES.md](PROFILE-PICTURES.md)) |
+| C13 Writing Tools | later 5.2 betas | Not started |
 
 ## Context
 5.1.0 "Unity" was released on 2026-12-14. It brought universal drag and drop (`js/dnd.js`), pasting screenshots everywhere, and App Exposé.
