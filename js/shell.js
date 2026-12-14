@@ -951,7 +951,7 @@
   }
 
   /* =========================== SPOTLIGHT =========================== */
-  let spSel = 0, spResults = [];
+  let spSel = 0, spResults = [], spScope = null;
   /* (5.0) filters under the search field: Tab moves to the next one */
   let spFilter = 'all';
   const SP_FILTERS = { all: null, apps: ['Applications', 'Settings', 'Shortcuts', 'Actions'], files: ['Files', 'Folders', 'Notes', 'Captures'], messages: ['Messages', 'Contacts'], calendar: ['Calendar', 'Reminders'], web: ['Websites', 'Web'] };
@@ -964,11 +964,11 @@
   }
   PatOS.spotlight = {
     show() {
-      const sp = $('#spotlight'); sp.classList.remove('hidden');
+      const sp = $('#spotlight'); sp.classList.remove('hidden'); document.documentElement.classList.add('sp-open');
       const input = $('.sp-input'); input.value = ''; spFilter = 'all'; render('');
       setTimeout(() => input.focus(), 10);
     },
-    hide() { $('#spotlight').classList.add('hidden'); },
+    hide() { $('#spotlight').classList.add('hidden'); document.documentElement.classList.remove('sp-open'); },
     toggle() { $('#spotlight').classList.contains('hidden') ? this.show() : this.hide(); }
   };
   function calc(q) {
@@ -1004,6 +1004,115 @@
     }
     PatOS.notify({ title: PatOS.t('Timer started'), body: len, icon: 'clock' });
   };
+
+  /* ---------- (5.3) Spotlight: more instant answers, files by kind and date, quick keys, recent searches. No model:
+     everything here is plain rules, instant and offline. ---------- */
+  const num = (s) => parseFloat(String(s).replace(/\s/g, '').replace(',', '.'));
+  const fmtN = (v) => (+v.toPrecision(10)).toLocaleString(PatOS.locale, { maximumFractionDigits: 6 });
+  const CITIES = { tokyo: 'Asia/Tokyo', paris: 'Europe/Paris', london: 'Europe/London', londres: 'Europe/London', 'new york': 'America/New_York', 'los angeles': 'America/Los_Angeles', vancouver: 'America/Vancouver', toronto: 'America/Toronto', montreal: 'America/Toronto', quebec: 'America/Toronto', ottawa: 'America/Toronto', calgary: 'America/Edmonton', edmonton: 'America/Edmonton', winnipeg: 'America/Winnipeg', halifax: 'America/Halifax', chicago: 'America/Chicago', denver: 'America/Denver', miami: 'America/New_York', mexico: 'America/Mexico_City', 'sao paulo': 'America/Sao_Paulo', 'buenos aires': 'America/Argentina/Buenos_Aires', berlin: 'Europe/Berlin', madrid: 'Europe/Madrid', rome: 'Europe/Rome', lisbon: 'Europe/Lisbon', lisbonne: 'Europe/Lisbon', bruxelles: 'Europe/Brussels', brussels: 'Europe/Brussels', geneve: 'Europe/Zurich', geneva: 'Europe/Zurich', moscow: 'Europe/Moscow', moscou: 'Europe/Moscow', cairo: 'Africa/Cairo', 'le caire': 'Africa/Cairo', dakar: 'Africa/Dakar', johannesburg: 'Africa/Johannesburg', dubai: 'Asia/Dubai', delhi: 'Asia/Kolkata', mumbai: 'Asia/Kolkata', bangkok: 'Asia/Bangkok', singapore: 'Asia/Singapore', singapour: 'Asia/Singapore', 'hong kong': 'Asia/Hong_Kong', beijing: 'Asia/Shanghai', pekin: 'Asia/Shanghai', shanghai: 'Asia/Shanghai', seoul: 'Asia/Seoul', sydney: 'Australia/Sydney', auckland: 'Pacific/Auckland', honolulu: 'Pacific/Honolulu', anchorage: 'America/Anchorage', 'port-au-prince': 'America/Port-au-Prince', casablanca: 'Africa/Casablanca', alger: 'Africa/Algiers', tunis: 'Africa/Tunis' };
+  const MONTHS = ['jan', 'feb|fev', 'mar', 'apr|avr', 'may|mai', 'jun|juin', 'jul|juil', 'aug|aou', 'sep', 'oct', 'nov', 'dec'];
+  const HOLIDAYS = { christmas: [11, 25], noel: [11, 25], 'new year': [0, 1], 'jour de l an': [0, 1], halloween: [9, 31], valentine: [1, 14], 'saint valentin': [1, 14], 'st jean': [5, 24], 'saint jean': [5, 24], 'canada day': [6, 1], 'fete du canada': [6, 1] };
+  function dayOf(txt) {
+    const t = fold(txt).replace(/['’-]/g, ' ').replace(/\s+/g, ' ').replace(/^(?:the|le|la|l) /, '').replace(/[?.!]$/, '').trim();
+    const now = new Date(); const y = now.getFullYear(); let d = null;
+    for (const k in HOLIDAYS) if (t === k || t === k + 's' || t.startsWith(k + ' ')) { d = new Date(y, HOLIDAYS[k][0], HOLIDAYS[k][1]); break; }
+    let m;
+    if (!d && (m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t))) d = new Date(+m[1], +m[2] - 1, +m[3]);
+    if (!d) { // "march 3", "3 mars", "le 3 mars 2027"
+      m = /^(?:(\d{1,2}) ([a-z]+)|([a-z]+) (\d{1,2}))(?: (\d{4}))?$/.exec(t);
+      if (m) { const mn = m[2] || m[3], dd = +(m[1] || m[4]); const mi = MONTHS.findIndex((x) => x.split('|').some((p) => mn.startsWith(p))); if (mi >= 0 && dd >= 1 && dd <= 31) { d = new Date(m[5] ? +m[5] : y, mi, dd); if (!m[5] && d < new Date(y, now.getMonth(), now.getDate())) d.setFullYear(y + 1); } }
+    } else if (d < new Date(y, now.getMonth(), now.getDate()) && !/^\d{4}/.test(t)) d.setFullYear(y + 1);
+    return d && !isNaN(d) ? d : null;
+  }
+  function answers(raw) {
+    const s = raw.trim(); const T = PatOS.t; const out = []; let m;
+    const card = (group, key, label, big, copy, extra) => out.push(Object.assign({ group, key, score: 1000, label, icon: 'calculator', preview: () => h('div', { class: 'sp-pv-big' }, big), copy, run: () => copyOut(copy, label) }, extra || {}));
+    // percentages: "15% of 80", "15 % de 80", "20% off 50"
+    if ((m = /^(-?[\d.,]+)\s*%\s*(of|de|sur|off|rabais(?: sur| de)?)\s*(-?[\d\s.,]+)\$?$/i.exec(s))) {
+      const p = num(m[1]), b = num(m[3]); if (isFinite(p) && isFinite(b)) { const off = /off|rabais/i.test(m[2]); const v = off ? b * (1 - p / 100) : b * p / 100; card('Calculator', 'calc', s + ' = ' + fmtN(v), fmtN(v), String(+v.toPrecision(10))); }
+    }
+    // days until a date: "days until christmas", "jours avant le 3 mars"
+    if ((m = /^(?:how many days (?:until|till|to|before)|days? (?:until|till|to|before)|combien de jours (?:avant|jusqu[’']?(?:à|a|au))|jours? (?:avant|jusqu[’']?(?:à|a|au)))\s+(.+)$/i.exec(s))) {
+      const d = dayOf(m[1]); if (d) { const today = new Date(); today.setHours(0, 0, 0, 0); const n = Math.round((d - today) / 864e5);
+        const when = d.toLocaleDateString(PatOS.locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        const txt = n === 0 ? T('Today') : n + ' ' + T(Math.abs(n) === 1 ? 'day' : 'days');
+        out.push({ group: 'Dates', key: 'date', score: 1000, label: txt + ' · ' + when, icon: 'calendar', preview: () => h('div', {}, h('div', { class: 'sp-pv-big' }, String(n)), h('p', {}, T(Math.abs(n) === 1 ? 'day' : 'days') + ' · ' + when)), copy: String(n), run: () => copyOut(String(n), txt) }); }
+    }
+    // the time somewhere: "time in tokyo", "heure à Paris"
+    if ((m = /^(?:what time is it in|what's the time in|time in|current time in|quelle heure est[- ]il (?:à|a|au)|l[’']?heure (?:à|a|au)|heure (?:à|a|au))\s+(.+?)\??$/i.exec(s))) {
+      const city = fold(m[1]).replace(/-/g, ' ').replace(/[?.!]$/, '').trim(); const tz = CITIES[city] || CITIES[city.replace(/ /g, '-')];
+      if (tz) { const now = new Date(); const tm0 = now.toLocaleTimeString(PatOS.locale, { timeZone: tz, hour: 'numeric', minute: '2-digit' }); const day = now.toLocaleDateString(PatOS.locale, { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long' });
+        const off = Math.round((new Date(now.toLocaleString('en-US', { timeZone: tz })) - new Date(now.toLocaleString('en-US'))) / 36e5 * 2) / 2; const diff = off === 0 ? T('Same time as here') : (off > 0 ? '+' : '') + String(off).replace('.', PatOS.lang === 'fr' ? ',' : '.') + ' h';
+        const place = m[1].replace(/\?$/, '').trim(); const nice = place.charAt(0).toUpperCase() + place.slice(1);
+        out.push({ group: 'World Clock', key: 'clock', score: 1000, label: tm0 + ' · ' + nice, sub: day, icon: 'clock', preview: () => h('div', {}, h('div', { class: 'sp-pv-big' }, tm0), h('p', {}, nice + ' · ' + day), h('small', {}, diff)), copy: tm0, run: () => copyOut(tm0, tm0 + ' · ' + nice) }); }
+    }
+    // a color: "#5e5ce6" shows it, Enter copies it
+    if ((m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s))) {
+      let x = m[1]; if (x.length === 3) x = x.split('').map((c) => c + c).join(''); const hex = '#' + x.toUpperCase(); const r = parseInt(x.slice(0, 2), 16), g = parseInt(x.slice(2, 4), 16), b = parseInt(x.slice(4), 16); const rgb = 'rgb(' + r + ', ' + g + ', ' + b + ')';
+      out.push({ group: 'Color', key: 'color', score: 1000, label: hex + ' · ' + rgb, iconHTML: '<i class="sp-sw" style="background:' + hex + '"></i>', preview: () => h('div', { class: 'sp-pv-col' }, h('span', { class: 'sp-pv-sw', style: 'background:' + hex }), h('b', {}, hex), h('small', {}, rgb)), copy: hex, run: () => copyOut(hex, hex) });
+    }
+    return out;
+  }
+
+  /* files by kind, date and folder, in plain words: "pdf from last week", "photos d'hier", "images in Downloads" */
+  const KINDS = [
+    [/^(?:photos?|images?|pictures?|pics?|imgs?|screenshots?)$/, 'image', 'Images'], [/^pdfs?$/, 'pdf', 'PDF'], [/^(?:videos?|movies?|films?|clips?)$/, 'video', 'Videos'],
+    [/^(?:music|songs?|audio|chansons?|musique|sons?)$/, 'audio', 'Music'], [/^(?:docs?|documents?|texts?|textes?|essays?|textes)$/, 'doc', 'Documents'],
+    [/^(?:presentations?|slides?|diapos?|diaporamas?)$/, 'slides', 'Presentations'], [/^(?:spreadsheets?|sheets?|tableurs?|chiffriers?|csv)$/, 'sheet', 'Spreadsheets'], [/^(?:folders?|dossiers?|repertoires?)$/, 'folder', 'Folders']
+  ];
+  const EXT = { doc: /\.(pdoc|docx?|txt|md|rtf|odt|pdf)$/i, slides: /\.(pslides|pptx?|key|odp)$/i, sheet: /\.(psheet|xlsx?|csv|ods|numbers)$/i };
+  function dayStart(off) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + off); return +d; }
+  function weekStart(off) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + off * 7); return +d; }
+  function monthStart(off) { const d = new Date(); return +new Date(d.getFullYear(), d.getMonth() + off, 1); }
+  const DATES = [
+    [/^(?:today|aujourd hui|auj)$/, () => [dayStart(0), Infinity], 'Today'], [/^(?:yesterday|hier)$/, () => [dayStart(-1), dayStart(0)], 'Yesterday'],
+    [/^(?:this week|cette semaine)$/, () => [weekStart(0), Infinity], 'This Week'], [/^(?:last week|la semaine derniere|semaine derniere)$/, () => [weekStart(-1), weekStart(0)], 'Last Week'],
+    [/^(?:this month|ce mois ci|ce mois)$/, () => [monthStart(0), Infinity], 'This Month'], [/^(?:last month|le mois dernier|mois dernier)$/, () => [monthStart(-1), monthStart(0)], 'Last Month'],
+    [/^(?:recent|recently|recents?|recentes?)$/, () => [dayStart(-7), Infinity], 'Recent']
+  ];
+  const FILLER = new Set(['from', 'of', 'in', 'my', 'the', 'all', 'modified', 'made', 'created', 'edited', 'opened', 'files', 'file', 'mes', 'les', 'de', 'du', 'des', 'd', 'dans', 'modifies', 'modifiees', 'crees', 'creees', 'fichiers', 'fichier', 'mon', 'ma', 'la', 'le', 'show', 'find', 'montre', 'trouve', 'with', 'avec', 'that', 'qui']);
+  function scopeOf(raw) {
+    let t = ' ' + fold(raw).replace(/['’]/g, ' ').replace(/[,;:?!]/g, ' ').replace(/\s+/g, ' ').trim() + ' '; if (t.length < 4) return null;
+    const sc = { kinds: [], when: null, dir: null, words: [], chips: [] };
+    for (const [re, fn, name] of DATES) { const src = re.source.slice(4, -2); const m = new RegExp(' (?:' + src + ') ').exec(t); if (m) { sc.when = fn(); sc.chips.push(name); t = t.replace(m[0], ' '); break; } }
+    // "in Downloads" / "dans Téléchargements": a folder at the top of your files
+    const root = PatOS.fs.get('/'); const tops = root && root.children ? Object.keys(root.children).filter((k) => k[0] !== '.' && root.children[k].type === 'dir') : [];
+    const m2 = / (?:in|dans|from|de) (?:my |mes |the |le |la |les )?([a-z0-9 ]+?) /.exec(t + ' ');
+    if (m2) { const nm = m2[1].trim(); const hit = tops.find((k) => fold(k) === nm || fold(PatOS.t(k)) === nm || fold(k) === nm + 's'); if (hit) { sc.dir = '/' + hit; sc.chips.push(PatOS.t(hit)); t = t.replace(m2[0].trimEnd(), ' '); } }
+    t.split(' ').filter(Boolean).forEach((w) => {
+      const k = KINDS.find(([re]) => re.test(w)); if (k) { if (!sc.kinds.includes(k[1])) { sc.kinds.push(k[1]); sc.chips.unshift(k[2]); } return; }
+      if (!FILLER.has(w)) sc.words.push(w);
+    });
+    if (!sc.kinds.length && !sc.when) return null; // (a folder alone is a normal search: "in downloads" also finds the folder by name)
+    return sc;
+  }
+  function scopedFiles(sc) {
+    const out = [];
+    for (const f of fileIndex) {
+      if (sc.dir && !(f.p === sc.dir || f.p.startsWith(sc.dir + '/'))) continue; if (f.p === sc.dir) continue;
+      const n = PatOS.fs.get(f.p); if (!n) continue;
+      if (sc.kinds.length) { const kd = PatOS.fileKind(f.p, n); if (!sc.kinds.some((k) => (EXT[k] ? !f.dir && EXT[k].test(f.name) : k === kd))) continue; }
+      if (sc.when) { const mt = n.mtime || 0; if (mt < sc.when[0] || mt >= sc.when[1]) continue; }
+      let s = 1; if (sc.words.length) { s = Math.min(...sc.words.map((w) => score(f.name, w))); if (!s) continue; }
+      out.push({ f, n, s });
+    }
+    return out.sort((a, b) => (b.s - a.s) || ((b.n.mtime || 0) - (a.n.mtime || 0))).slice(0, 12);
+  }
+
+  /* quick keys: what you pick after typing a few letters is learned ("sa" → Safari-like apps, "dev" → that homework file),
+     and comes first the next time you type them */
+  const quick = () => PatOS.store.get('spQuick', {}) || {};
+  function learn(q, key) {
+    if (!q || q.length > 6 || !key) return; const all = quick(); const e = all[q];
+    all[q] = e && e.key === key ? { key, n: e.n + 1, t: Date.now() } : { key, n: 1, t: Date.now() };
+    const ks = Object.keys(all); if (ks.length > 80) ks.sort((a, b) => all[a].t - all[b].t).slice(0, ks.length - 80).forEach((k) => delete all[k]);
+    PatOS.store.set('spQuick', all);
+  }
+  /* recent searches: what you searched for and then opened (Enter on one types it again) */
+  const recentQ = () => PatOS.store.get('spRecentQ', []) || [];
+  function rememberQ(q) { if (!q || q.length < 2 || q.length > 80) return; const l = recentQ().filter((x) => fold(x) !== fold(q)); l.unshift(q); PatOS.store.set('spRecentQ', l.slice(0, 8)); }
+  function forgetSpotlight() { PatOS.store.set('spQuick', {}); PatOS.store.set('spRecentQ', []); PatOS.store.set('spUsage', {}); }
+  PatOS.spotlightMemory = { quick, recent: recentQ, forget: forgetSpotlight };
 
   /* ---------- matching: ignores accents and case, ranks better matches first, forgives one typo ---------- */
   const fold = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -1074,7 +1183,8 @@
     { label: 'Restart PatOS', kw: 'restart reload redemarrer recharger', icon: 'about', run: () => { PatOS._leaving = true; location.reload(); } },
     { label: 'Clipboard History', kw: 'clipboard history paste copied copy presse papiers historique coller copie', icon: 'timeline', run: () => PatOS.timeline && setTimeout(() => PatOS.timeline.clipPanel(), 80) },
     { label: () => { const x = PatOS.handoff && PatOS.handoff.offer(); return x ? PatOS.t('Continue from') + ' ' + x.name + ': ' + x.title : 'Continue from Another Device'; }, kw: 'handoff continue other device iphone chromebook phone continuer appareil autre', icon: 'timeline', run: () => { const x = PatOS.handoff && PatOS.handoff.offer(); if (x) PatOS.handoff.open(x); else PatOS.notify({ title: PatOS.t('Nothing to continue'), body: PatOS.t('Use PatOS on another device with Sync on, and it shows up here.'), icon: 'timeline' }); } },
-    { label: 'Pick Up Where You Left Off', kw: 'restore resume reopen windows moment last session timeline reprendre restaurer rouvrir fenetres', icon: 'timeline', run: () => { const T = PatOS.timeline; const m = T && (T.lastSession() || T.moments().slice(-1)[0]); if (m) T.restoreMoment(m); else PatOS.launch('timeline'); } }
+    { label: 'Pick Up Where You Left Off', kw: 'restore resume reopen windows moment last session timeline reprendre restaurer rouvrir fenetres', icon: 'timeline', run: () => { const T = PatOS.timeline; const m = T && (T.lastSession() || T.moments().slice(-1)[0]); if (m) T.restoreMoment(m); else PatOS.launch('timeline'); } },
+    { label: 'Clear Spotlight History', kw: 'clear forget spotlight history recent searches quick keys effacer oublier historique recherches recentes', icon: 'settings', run: () => { forgetSpotlight(); PatOS.notify({ title: PatOS.t('Spotlight history cleared'), body: PatOS.t('Recent searches and quick keys are forgotten.'), icon: 'settings' }); } }
   ];
   const actLabel = (a) => PatOS.t(typeof a.label === 'function' ? a.label() : a.label);
 
@@ -1098,6 +1208,11 @@
       const ip = PatOS.intel.parse(raw);
       if (ip && !/^(app\.open|app\.suggest|app\.list)$/.test(ip.id)) out.push({ group: 'PatOS Intelligence', key: 'intel:' + ip.id, score: 990, label: ip.text.charAt(0).toUpperCase() + ip.text.slice(1), sub: T(ip.action.title), icon: 'pat', run: () => runIntel(raw, ip.action) });
     }
+    out.push(...answers(raw));
+    // (5.3) files by kind, date and folder: "pdf from last week"
+    spScope = null;
+    if (q.length >= 3) { if (!fileIndex) fileIndex = buildIndex(); const sc = scopeOf(raw); if (sc) { spScope = sc; const base = sc.when || sc.dir || sc.words.length ? 150 : 55;
+      scopedFiles(sc).forEach(({ f, n }, i) => out.push({ scoped: true, group: f.dir ? 'Folders' : 'Files', key: 'file:' + f.p, score: base - i * 0.5, filePath: f.p, label: f.name, sub: new Date(n.mtime || Date.now()).toLocaleDateString(PatOS.locale, { day: 'numeric', month: 'short' }) + ' · ' + PatOS.fs.dirname(f.p), iconHTML: PatOS.fileIconHTML(f.p, n), run: () => PatOS.openFile(f.p) })); } }
     const def = /^(?:define|definition|definir|définir|définition)\s+(.+)$/i.exec(raw.trim());
     if (def && PatOS.apps.dictionary) out.push({ group: 'Dictionary', key: 'def', score: 1000, label: T('Look up') + ' “' + def[1] + '”', icon: 'dictionary', run: () => PatOS.launch('dictionary', { word: def[1] }) });
     // apps
@@ -1170,12 +1285,16 @@
       add('Websites', 'web:' + k, Math.max(score(x.title || '', q), score(host, q)) * 0.85, { label: x.title && x.title !== host ? x.title : host, sub: host, icon: 'browser', run: () => PatOS.launch('browser', { url: x.u }) });
     });
     // groups in order of their best match; instant answers first; a "top hit" when one result clearly wins
+    // (5.3) one result per key (the scoped files can also match by name), then the quick key you taught it comes first
+    if (spScope && (spScope.when || spScope.dir)) { const k = out.findIndex((r) => r.group === 'PatOS Intelligence'); if (k >= 0) out.splice(k, 1); } // (the words were understood as a file search: the files answer it)
+    const byKey = new Map(); out.forEach((r) => { const o = byKey.get(r.key); if (!o || o.score < r.score) byKey.set(r.key, r); }); out.length = 0; out.push(...byKey.values());
+    const qk = quick()[q]; if (qk) { const r = out.find((x) => x.key === qk.key); if (r && r.score < 1000) { r.score += 60 + Math.min(20, qk.n * 4); r.quickKey = true; } }
     const groups = {}; out.forEach((r) => (groups[r.group] = groups[r.group] || []).push(r));
     const LIMIT = { 'PatOS Intelligence': 1, Captures: 3, Clipboard: 3, Applications: 6, Settings: 5, Shortcuts: 3, Calendar: 3, Actions: 3, Files: 8, Folders: 4, Notes: 4, Reminders: 3, Contacts: 3, Passwords: 3, Websites: 4, Messages: 5 };
     const ordered = Object.entries(groups).map(([g, list]) => { list.sort((a, b) => b.score - a.score); return [g, list.slice(0, LIMIT[g] || 4)]; }).sort((a, b) => b[1][0].score - a[1][0].score);
     let res = [].concat(...ordered.map(([, l]) => l));
     // leave out weak guesses when there are good matches
-    const top = res.length ? res[0].score : 0; if (top >= 60 && top < 1000) res = res.filter((r) => r.score >= top * 0.4);
+    const top = res.length ? res[0].score : 0; if (top >= 60 && top < 1000) res = res.filter((r) => r.score >= top * 0.4 || r.scoped);
     const best = res[0];
     if (best && best.score < 1000 && best.score >= 70) res = [Object.assign({}, best, { group: 'Top Hit' })].concat(res.filter((r) => r !== best));
     res.push({ group: 'Web', key: 'web', label: T('Search Google for') + ' “' + raw.trim() + '”', icon: 'browser', run: () => webSearch(raw.trim()) });
@@ -1202,15 +1321,21 @@
         if (k.startsWith('app:')) { const id = k.slice(4); const a = PatOS.apps[id]; if (a) spResults.push({ group: 'Recent', key: k, appId: id, label: PatOS.t(a.name), icon: a.icon || id, run: () => PatOS.launch(id) }); }
         else { const p = k.slice(5); const n = PatOS.fs.get(p); if (n) spResults.push({ group: 'Recent', key: k, filePath: p, label: PatOS.fs.basename(p), sub: PatOS.fs.dirname(p), iconHTML: PatOS.fileIconHTML(p, n), run: () => PatOS.openFile(p) }); }
       });
+      // (5.3) what you searched for before (Enter types it again)
+      const rq = recentQ().slice(0, 3).map((x, i) => ({ group: 'Recent Searches', key: 'rq:' + i, fill: x, label: x, iconHTML: $('#mb-search').innerHTML, sub: PatOS.t('Search again') }));
+      spResults = rq.concat(spResults);
       if (!spResults.length) { sb.classList.remove('has'); const pv0 = $('.sp-preview'); if (pv0) pv0.remove(); return; }
     } else { spResults = search(q); if (spFilter !== 'all') { const keep = SP_FILTERS[spFilter]; spResults = spResults.filter((r) => keep.includes(r.group)); } }
     drawFilters(!!q);
+    // (5.3) what the words were understood as: "PDF · Last Week · Downloads"
+    if (q && spScope && spScope.chips.length) box.appendChild(h('div', { class: 'sp-scope', role: 'presentation' }, PatOS.t('Showing'), ...spScope.chips.map((c) => h('b', {}, PatOS.t(c)))));
     if (q && !spResults.length) { box.appendChild(h('div', { class: 'sp-none' }, PatOS.t('Nothing in') + ' ' + PatOS.t(SP_NAMES[spFilter]) + '. ' + PatOS.t('Press Tab for the next filter.'))); sb.classList.add('has'); const pv1 = $('.sp-preview'); if (pv1) pv1.remove(); return; }
     const fq = fold(q);
     let lastG = '';
     spResults.forEach((r, i) => {
       if (r.group !== lastG) { box.appendChild(h('div', { class: 'sp-group', role: 'presentation' }, PatOS.t(r.group))); lastG = r.group; }
       const row = h('div', { class: 'sp-res' + (i === 0 ? ' sel' : ''), role: 'option', id: 'sp-opt-' + i, 'aria-selected': String(i === 0) }, h('div', { class: 'sp-ri', html: r.iconHTML || PatOS.iconHTML(r.icon) }), markLabel(r.label, fq), r.passage ? h('small', { class: 'sp-pass' }, r.passage.before, h('mark', {}, r.passage.match), r.passage.after) : r.sub ? h('small', {}, r.sub) : null);
+      if (r.quickKey && i === 0) row.appendChild(h('kbd', { class: 'sp-qk', title: PatOS.t('Quick key') }, q));
       row.addEventListener('click', () => go(r));
       row.addEventListener('pointermove', () => { if (spSel !== i) setSel(i); });
       box.appendChild(row);
@@ -1219,8 +1344,10 @@
     preview(spResults[0]);
   }
   function go(r, reveal) {
+    if (r.fill) { const inp = $('.sp-input'); inp.value = r.fill; render(r.fill); inp.focus(); return; }
     PatOS.spotlight.hide();
-    if (r.key && !/^(calc|cv|tm|web|def)$/.test(r.key) && !/^clip:/.test(r.key)) used(r.key);
+    const lq = lastQ.trim(); const instant = /^(calc|cv|tm|web|def|date|clock|color)$/.test(r.key || '') || /^clip:/.test(r.key || '');
+    if (r.key && !instant) { used(r.key); if (lq) { learn(fold(lq), r.key); rememberQ(lq); } }
     if (reveal && r.filePath) return PatOS.launch('finder', { path: PatOS.fs.dirname(r.filePath) });
     r.run();
   }
@@ -1258,8 +1385,50 @@
     if (r.preview) { pv.appendChild(r.preview()); pv.appendChild(h('small', {}, PatOS.t('Press Enter to copy'))); return; }
     pv.append(h('div', { class: 'sp-pv-ic', html: r.iconHTML || PatOS.iconHTML(r.icon) }), h('b', {}, r.label), r.sub ? h('small', {}, r.sub) : null);
   }
+
+  /* (5.3) the Spotlight look of macOS 27: a slimmer, darker, rounder bar of tinted glass. Frosted enough to read over any
+     wallpaper, no glow. (Injected here: the CSS files are at their size budget.) */
+  const SP_CSS = `
+#spotlight .sp-box{top:15%;width:min(600px,calc(100vw - 32px));border-radius:26px;overflow:hidden;box-shadow:0 22px 60px rgba(0,0,0,.34),0 0 0 .5px rgba(0,0,0,.25)}
+#spotlight .sp-box.has{width:min(760px,calc(100vw - 32px));border-radius:24px}
+:root:not([data-theme="light"]) #spotlight .sp-box{box-shadow:0 22px 60px rgba(0,0,0,.5),0 0 0 .5px rgba(255,255,255,.14)}
+html:not(.lg-on) #spotlight .sp-box{background:color-mix(in srgb,var(--menu) 70%,#000 8%);backdrop-filter:blur(40px) saturate(1.6);-webkit-backdrop-filter:blur(40px) saturate(1.6)}
+:root[data-theme="light"]:not(.lg-on) #spotlight .sp-box{background:color-mix(in srgb,var(--menu) 92%,#fff)}
+html.lg-on #spotlight .sp-box:not(#_):not(#_):not(#_){--g-t:rgba(22,22,28,.6)!important;--g-b:24px!important;--g-s:1.5!important}
+html.lg-on.lg-tinted #spotlight .sp-box:not(#_):not(#_):not(#_){--g-t:rgba(22,22,28,.8)!important}
+:root[data-theme="light"].lg-on #spotlight .sp-box:not(#_):not(#_):not(#_){--g-t:rgba(242,242,246,.74)!important}
+:root[data-theme="light"].lg-on.lg-tinted #spotlight .sp-box:not(#_):not(#_):not(#_){--g-t:rgba(246,246,249,.88)!important}
+#spotlight .sp-row{height:52px;padding:0 18px;gap:12px}
+#spotlight .sp-icon{display:grid;place-items:center;opacity:.6}#spotlight .sp-icon svg{width:19px;height:19px}
+#spotlight .sp-input{font-size:20px;font-weight:400;letter-spacing:-.01em;color:inherit}
+#spotlight .sp-input::placeholder{color:var(--text3)}
+#spotlight .sp-box.has .sp-results{border-top:.5px solid color-mix(in srgb,currentColor 16%,transparent);padding:4px 8px 8px}
+#spotlight .sp-preview{border-color:color-mix(in srgb,currentColor 16%,transparent);border-width:.5px}
+#spotlight .sp-group{font-size:11.5px;font-weight:600;color:var(--text3);padding:10px 10px 4px}
+#spotlight .sp-res{height:40px;border-radius:12px;padding:0 10px;gap:12px;font-size:14px}
+#spotlight .sp-res:has(.sp-pass){height:auto;min-height:40px;padding-block:5px}
+#spotlight .sp-res.sel{background:var(--accent);color:#fff}
+#spotlight .sp-ri{width:28px;height:28px}
+#spotlight .sp-res>small:not(.sp-pass){flex:0 1 auto;min-width:0;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mobile #spotlight .sp-res>small:not(.sp-pass){max-width:38%}
+#spotlight .sp-filters{padding:0 14px 8px;gap:6px}
+#spotlight .sp-filters button{min-height:26px;padding:3px 12px;font-weight:500;background:color-mix(in srgb,currentColor 9%,transparent);color:inherit;opacity:.85}
+#spotlight .sp-filters button.on{background:color-mix(in srgb,currentColor 22%,transparent);color:inherit;opacity:1;font-weight:600}
+#spotlight .sp-scope{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px 2px;font-size:12px;color:var(--text2)}
+#spotlight .sp-scope b{padding:2px 9px;border-radius:999px;font-weight:600;color:inherit;background:color-mix(in srgb,currentColor 12%,transparent)}
+#spotlight .sp-qk{margin-left:auto;flex:none;font:600 11px/1 var(--font,inherit);padding:4px 7px;border-radius:7px;background:rgba(255,255,255,.22);color:inherit}
+#spotlight .sp-res:not(.sel) .sp-qk{background:color-mix(in srgb,currentColor 12%,transparent)}
+#spotlight .sp-sw{display:block;width:22px;height:22px;margin:3px;border-radius:7px;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.25)}
+#spotlight .sp-pv-col{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:18px}
+#spotlight .sp-pv-sw{width:96px;height:96px;border-radius:24px;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.25)}
+.mobile #spotlight .sp-box{border-radius:22px}
+.mobile #spotlight .sp-res{height:auto;min-height:46px}
+.mobile.sp-open #pill-wrap{display:none!important}
+`;
+  function spCss() { if (!document.getElementById('sp3-css')) document.head.appendChild(h('style', { id: 'sp3-css' }, SP_CSS)); }
   function setupSpotlight() {
     const input = $('.sp-input');
+    spCss();
     input.setAttribute('role', 'combobox'); input.setAttribute('aria-label', PatOS.t('Spotlight Search'));
     let timer = null;
     // (a search that took long on this computer, or a big index: wait for a short pause in the typing instead of searching
