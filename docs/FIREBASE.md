@@ -10,20 +10,16 @@ In the Firebase console, go to **Build > Authentication > Sign-in method > Email
 
 People never see or type an email. PatOS turns the username into an address that can never receive mail (`name@patos.invalid`), so there is nothing to verify and no reset email can be sent. Firebase keeps only a salted hash of each password.
 
-## 2. Firestore: closed
+## 2. Firestore: only Messages while the Mac is away
 
-Once 5.0.3 is live and the last Firestore data has been imported (see 4 below), the Firestore rules close everything:
+Once 5.0.3 is live and the last Firestore data has been imported (see 4 below), paste [`firestore.rules`](../firestore.rules) into **Firestore Database > Rules**. Everything is closed except two collections, used only while the Mac can't be reached:
 
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /{document=**} { allow read, write: if false; }
-  }
-}
-```
+* `fallback/{cid}`: who is in each accepted conversation (members, names, group). Only the Mac writes it, with the admin key (`macdb/fallback.js`); only a member can read it.
+* `fallbackMessages/{id}`: a message sent while the Mac was away. Only its sender can create it, and only to the exact members listed in `fallback/{cid}`, with the same size limits as PatOS Data. Only those members can read it. Nobody can change or delete it from a page.
 
-[`firestore.rules`](../firestore.rules) is kept for history only. Who may do what is now checked on the Mac, in [`macdb/ops.js`](../macdb/ops.js) (section 5).
+The Mac moves these messages into PatOS Data (same id, original time, all the usual checks) when it starts, every 2 minutes and when it reconnects, then deletes them from Firestore. Old PatOS versions (5.0.2 and earlier) still talk to Firestore, so once the rules are pasted they can't read or write anything there: they keep what is on the device and can't damage PatOS Data.
+
+Who may do what in PatOS Data is checked on the Mac, in [`macdb/ops.js`](../macdb/ops.js) (section 5).
 
 ## 3. PatOS Data on the Mac
 
@@ -57,7 +53,7 @@ iCloud Drive/PatOS Data/
 
 The website stays up. Anything that needs the database waits:
 
-* **Messages:** what you send waits in the device's outbox.
+* **Messages:** what you send goes through Firestore (section 2) and reaches the other people at once; if Firestore can't be reached either, it waits in the device's outbox.
 * **Sync:** unsaved items are kept and sent later.
 * **Game Center:** scores are kept and sent later.
 * **Live lists** (conversations, leaderboards, Spaces): they show what they had.
@@ -72,7 +68,7 @@ Do this right before the 5.0.3 deploy, so nothing written to Firestore in betwee
 2. Import it into an **empty** PatOS Data folder: `node macdb/tools/import-backup.js <export.json>`.
    `--merge` exists, but it only *adds* documents that are missing. It never replaces one that changed, such as a higher score, so it is not a way to catch up.
 3. Check it: `node macdb/tools/verify-import.js <export.json>`. It compares every document byte for byte and must end with "OK".
-4. Start the agent, deploy, publish the closed Firestore rules (section 2) and the 5.0.3 forced update together. A device still on 5.0.2 talks to Firestore until it installs 5.0.3, which takes about 10 seconds.
+4. Start the agent, deploy, publish the Firestore rules (section 2) and the 5.0.3 forced update together. A device still on 5.0.2 talks to Firestore until it installs 5.0.3, which takes about 10 seconds.
 
 ## 5. Who may do what (checked on the Mac, `macdb/ops.js`)
 

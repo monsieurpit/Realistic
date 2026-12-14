@@ -10,7 +10,7 @@ const { startServer, browser, boot } = require('../helpers');
 
 let server, srv, b;
 const tag = Date.now().toString(36).slice(-5);
-test.before(async () => { if (emu.skip) return; server = await emu.start(); srv = await startServer(); b = await browser(); }); // (current code: until 5.0.3 is frozen, the stable copy still talks to Firestore)
+test.before(async () => { if (emu.skip) return; server = await emu.start(); srv = await startServer(); b = await browser(); }); // (the files being built; the frozen 5.0.3 passes this too)
 test.after(async () => { if (b) await b.close(); if (srv) srv.stop(); if (server) server.stop(); });
 const EMU = { auth: 'http://127.0.0.1:9199', firestoreHost: '127.0.0.1', firestorePort: 8180, projectId: 'demo-patos' };
 async function person(name) {

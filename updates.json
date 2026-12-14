@@ -1,9 +1,9 @@
 [
   {
     "version": "5.1.0",
-    "beta": 13,
+    "beta": 14,
     "date": "2026-12-11",
-    "shown": 13,
+    "shown": 14,
     "title": {
       "en": "PatOS 5.1: Unity",
       "fr": "PatOS 5.1 : Unity"
@@ -15,7 +15,8 @@
         "Messages groups can grow to 1,000 people, with membership additions written in safe batches.",
         "The stable 5.0.1 rollout is limited to devices on 5.0.0; beta 11 opt-ins stay on the beta channel.",
         "Official system announcements now appear in a larger, more polished system notification. The announcement content stays in the existing message field, and the system account can create or clear it in Messages.",
-        "Added a frozen PatOS 1.0.0 historical release and a rollback path that preserves Firebase accounts and existing data."
+        "Added a frozen PatOS 1.0.0 historical release and a rollback path that preserves Firebase accounts and existing data.",
+        "PatOS Data: your data is kept in the PatOS database instead of Google Firestore (sign-in stays with Firebase); while it can’t be reached, messages go through Firebase and move over when it’s back. Legal pages updated to match."
       ],
       "fr": [
         "La récente refonte des icônes d’apps est annulée. Les anciennes icônes de PatOS sont rétablies dans tout le système.",
@@ -23,7 +24,37 @@
         "Les groupes Messages peuvent compter jusqu’à 1 000 personnes, avec des ajouts de membres effectués par lots sûrs.",
         "Le déploiement stable 5.0.1 est limité aux appareils sur 5.0.0 ; les utilisateurs optés pour la bêta 11 restent sur le canal bêta.",
         "Les annonces officielles du système apparaissent maintenant dans une notification système plus grande et soignée. Le contenu reste dans le champ de message existant, et le compte système peut créer ou retirer l’annonce dans Messages.",
-        "Ajout d’une version historique figée de PatOS 1.0.0 et d’un retour qui préserve les comptes Firebase et les données existantes."
+        "Ajout d’une version historique figée de PatOS 1.0.0 et d’un retour qui préserve les comptes Firebase et les données existantes.",
+        "PatOS Data : vos données sont conservées dans la base de données de PatOS au lieu de Google Firestore (la connexion reste chez Firebase); quand elle est injoignable, les messages passent par Firebase et sont déplacés à son retour. Les pages légales sont mises à jour en conséquence."
+      ]
+    }
+  },
+  {
+    "version": "5.0.3",
+    "date": "2026-12-14",
+    "installNow": true,
+    "stableOnly": true,
+    "shown": 1,
+    "title": {
+      "en": "PatOS 5.0.3: PatOS Data",
+      "fr": "PatOS 5.0.3 : PatOS Data"
+    },
+    "notes": {
+      "en": [
+        "Your files, Messages, Spaces, communities and leaderboard scores are now kept in PatOS Data, the PatOS database, instead of Google Firestore. Sign-in and passwords stay with Google Firebase.",
+        "If PatOS Data can’t be reached for a moment, Messages keeps working: new messages go through Firebase and move into PatOS Data as soon as it’s back.",
+        "When PatOS Data comes back, waiting messages, Sync and Game Center scores are sent right away.",
+        "Fixed: searching inside a conversation could stop Messages from showing it.",
+        "Fixed: a PatOS Live voice call could fail to connect.",
+        "The Privacy Policy and Legal & Regulatory pages now say where your data is kept."
+      ],
+      "fr": [
+        "Vos fichiers, Messages, Espaces, communautés et scores des classements sont maintenant conservés dans PatOS Data, la base de données de PatOS, au lieu de Google Firestore. La connexion et les mots de passe restent chez Google Firebase.",
+        "Si PatOS Data est injoignable un moment, Messages continue de fonctionner : les nouveaux messages passent par Firebase et sont déplacés dans PatOS Data dès son retour.",
+        "Au retour de PatOS Data, les messages en attente, la synchronisation et les scores de Game Center sont envoyés aussitôt.",
+        "Correction : chercher dans une conversation pouvait empêcher Messages de l’afficher.",
+        "Correction : un appel vocal PatOS Live pouvait ne pas se connecter.",
+        "La Politique de confidentialité et les Mentions légales et réglementaires indiquent maintenant où vos données sont conservées."
       ]
     }
   },
