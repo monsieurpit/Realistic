@@ -21,6 +21,9 @@ test('changes only Firestore made are taken; changes on both sides keep the Macâ
     assert.deepStrictEqual(r.remove.map((c) => c.path), ['usernames/bob']);
     assert.deepStrictEqual(r.conflicts.map((c) => [c.path, c.mac.bio, c.firestore.bio]), [['profiles/a', 'from the Mac', 'from 5.0.2']]);
     assert.strictEqual(plan(first, first, s).conflicts.length + plan(first, first, s).add.length, 0);
+    const shuffled = { documents: first.documents.map((d) => ({ path: d.path, fields: Object.fromEntries(Object.entries(d.fields).reverse()) })).concat([doc('fallback/x', { cid: 'x' })]) };
+    const r2 = plan(first, shuffled, s); // (the same documents, fields in another order, plus Firestore's own fallback copy: nothing to do)
+    assert.strictEqual(r2.add.length + r2.change.length + r2.remove.length, 0);
     await s.close();
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

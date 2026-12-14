@@ -12,19 +12,22 @@ const { Store, stable } = require('../store.js');
 const { convert } = require('./import-backup.js');
 
 const MEMORY_ONLY = (p) => /^spaces\/[^/]+\/presence\//.test(p);
+const NOT_DATA = (p) => /^fallback(Messages)?\//.test(p); // (Firestore's own: the Mac's copy of who is in each chat, and messages waiting for the Mac, which it moves itself)
+// the same document always gives the same string, whatever order Firestore gave its fields in
+const canon = (v) => (Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v));
 // what PatOS Data would keep of a document (memory-only fields such as "typing…" are not saved), as one comparable string
 function key(p, d) {
   if (d === undefined) return '';
   const w = Store.where(p); const o = Store.strip(JSON.parse(JSON.stringify(d, (k, v) => v)));
   if (w && w.strip) w.strip.forEach((f) => delete o[f]);
-  return stable(o);
+  return canon(JSON.parse(stable(o)));
 }
 function plan(first, later, store) {
   const A = new Map(convert(first).docs.map((d) => [d.path, d.data]));
   const B = new Map(convert(later).docs.map((d) => [d.path, d.data]));
   const res = { add: [], change: [], remove: [], conflicts: [], same: 0 };
   for (const p of new Set([...A.keys(), ...B.keys()])) {
-    if (MEMORY_ONLY(p)) continue;
+    if (MEMORY_ONLY(p) || NOT_DATA(p)) continue;
     const a = A.get(p), b = B.get(p), l = store.has(p) ? store.get(p) : undefined;
     const ka = key(p, a), kb = key(p, b), kl = key(p, l);
     if (ka === kb || kl === kb) { res.same++; continue; } // (Firestore didn't change it, or the Mac already has the same)
