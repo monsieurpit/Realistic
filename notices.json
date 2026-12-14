@@ -1,1 +1,12 @@
-[]
+[
+  {
+    "id": "beta-14-patos-data",
+    "title": { "en": "PatOS 5.1 beta 14 is here", "fr": "PatOS 5.1 bêta 14 est arrivée" },
+    "text": { "en": "PatOS will update to beta 14 in {s} seconds. Your account now uses PatOS Data. Your windows come back after.", "fr": "PatOS passera à la bêta 14 dans {s} secondes. Ton compte utilise maintenant PatOS Data. Tes fenêtres reviennent ensuite." },
+    "icon": "about",
+    "when": { "channel": "beta", "until": "2026-12-28T00:00:00Z" },
+    "countdown": 10,
+    "then": "update",
+    "buttons": [{ "label": { "en": "Update Now", "fr": "Mettre à jour" }, "action": "update", "primary": true }]
+  }
+]
