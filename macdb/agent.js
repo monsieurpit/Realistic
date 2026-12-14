@@ -163,7 +163,7 @@ if (require.main === module) {
   if (!lock()) { log('already running'); process.exit(0); }
   const key = agentKey();
   if (!key || key.length < 24) { log('no relay key (Keychain "Pat Intelligence" / "relay-key", or PAT_AGENT_KEY)'); process.exit(1); }
-  const a = new Agent({ root: ROOT, relay: relayUrl(), key, journal: path.join(HOME, 'PatOS Data Journal'), copies: path.join(HOME, 'PatOS Data Copies') }); // (both outside iCloud: PatIntelligence.nosync)
+  const a = new Agent({ root: ROOT, relay: relayUrl(), key, journal: path.join(HOME, 'PatOS Data Journal'), copies: process.env.PATOS_COPIES || path.join(path.dirname(ROOT), 'PatOS Data Copies') }); // (the journal stays on this Mac, tiny and emptied after each save; the copies go to iCloud beside PatOS Data, to keep the Mac's disk free)
   a.start();
   const logFile = path.join(HOME, 'logs', 'patos-data.log'); rotateLog(logFile);
   setInterval(() => rotateLog(logFile), 3600e3).unref();

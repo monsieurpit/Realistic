@@ -47,11 +47,11 @@ iCloud Drive/PatOS Data/
 
 ### Nothing lost, nothing half-written
 
-* **Journal.** Every change is written to a journal on disk (`PatIntelligence.nosync/PatOS Data Journal`, outside iCloud) *before* the page is told it worked. If the Mac loses power or the program is killed, the journal is replayed at the next start. A test kills the program 20 times in the middle of writing, and every confirmed change survives.
+* **Journal.** Every change is written to a journal on disk (`PatIntelligence.nosync/PatOS Data Journal`, on the Mac: it is tiny and emptied after every save) *before* the page is told it worked. If the Mac loses power or the program is killed, the journal is replayed at the next start. A test kills the program 20 times in the middle of writing, and every confirmed change survives.
 * **Whole files only.** Each file is written to a hidden temporary name, flushed to disk, then renamed. Nobody, including iCloud, ever sees half a file.
 * **Old iCloud copies are ignored.** iCloud can sometimes put back an older copy of a file. The program remembers what it wrote and ignores such a copy.
 * **Unreadable files** are moved aside (`.<name>.unreadable-<time>`), never deleted. Their data comes back from the latest copy (below) and the journal.
-* **Copies.** A compressed copy of everything is made at start and every hour when something changed, in `PatIntelligence.nosync/PatOS Data Copies`. It keeps the last 24 hours, then one per day for 14 days.
+* **Copies.** A compressed copy of everything is made at start and every hour when something changed, in iCloud Drive › `PatOS Data Copies` (beside PatOS Data, so they take no room on the Mac). It keeps the last 24 hours, then one per day for 14 days.
 
 ### When the Mac is off
 
