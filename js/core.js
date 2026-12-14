@@ -260,6 +260,7 @@
     iconStyle: 'auto',       // auto (follows light or dark mode) | dark | light: the tiles behind the app icons
     reopenWindows: true,
     rewind: true,            // (5.2) Rewind keeps moments of the files and windows (js/rewind.js, Settings › Storage)
+    patBranches: true,       // (5.2) Pat's changes to several things wait in a branch for your review (js/branches.js)
     timeline: true, timelineClips: true, timelineDays: 30,
     handoff: true,           // Handoff: continue on your other devices what you were doing (js/handoff.js)
     betaUpdates: false,      // Settings › Software Update › Beta updates

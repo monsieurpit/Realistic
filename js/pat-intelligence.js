@@ -174,6 +174,8 @@
     if (human()) { ctx.persona = 'human'; ctx.conversation = conversation(); if (speaksAsPatOS()) ctx.privileged = true; }
     const msgs = (history || []).slice(-12).concat([{ role: 'user', content: String(text).slice(0, 4000) }]);
     let meta = null;
+    const turn = PatOS.branches && !human() ? PatOS.branches.patTurn() : null; // (5.2: Pat's commands in this answer are one job, reviewed together)
+    try {
     for (let round = 0; round < 4; round++) {
       let tools = null; const done = await stream({ messages: msgs, ctx }, (ev) => {
         if (ev.type === 'wait') { if (ui.status) ui.status(ev.offline ? 'offline' : 'online'); return; }
@@ -190,6 +192,7 @@
         msgs.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(out.result).slice(0, 3500) });
       }
     }
+    } finally { if (turn) turn.end(); }
     ui.done(meta || {});
     return meta;
   }

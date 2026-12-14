@@ -373,6 +373,7 @@
   }
   const noCrypto = () => !(window.crypto && crypto.subtle && window.TextEncoder);
   const api = {
+    appKeys: () => [...APP_KEYS], appPrefixes: () => APP_PREFIX.slice(), // (5.2: what Rewind keeps of your apps' data, js/rewind.js)
     available: () => !noCrypto(),
     on: () => !!S,
     code() { const k = PatOS.store.get('syncKey', null); if (!k) return ''; try { return keyToCode(unb64(k)); } catch (e) { return ''; } },

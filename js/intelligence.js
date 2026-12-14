@@ -35,6 +35,7 @@
     shortcuts: ['Run and create shortcuts', 'Lancer et créer des raccourcis'],
     system: ['Focus, lock and other system controls', 'Concentration, verrouillage et autres contrôles']
   };
+  const CHANGES = new Set(['files.write', 'settings', 'calendar', 'reminders', 'notes', 'shortcuts', 'system']); // (kinds of action that can change something)
   const userPerms = () => PatOS.settings.intelPerms || {};
   const allowedKind = (k) => !k || userPerms()[k] !== false;
 
@@ -218,8 +219,11 @@
     const ask = typeof a.confirm === 'function' ? a.confirm(params || {}) : a.confirm;
     if (ask && !opts.confirmed) { const msg = typeof ask === 'string' ? ask : L('Are you sure? ', 'Êtes-vous sûr? ') + a.title + '?'; remember(a, { ok: null, status: 'asked', message: msg }, source, params);
       return { ok: null, status: 'confirm', message: msg, confirm: () => execute(id, params, Object.assign({}, opts, { confirmed: true })), decline: () => remember(a, { ok: null, status: 'declined', message: L('You said no: nothing was changed.', 'Tu as dit non : rien n’a changé.') }, source, params) }; }
+    // (5.2) Pat's changes happen in a branch, reviewed before they become real when there are several (js/branches.js)
+    const patEnd = PatOS.branches && /^pat/.test(String(source)) && CHANGES.has(a.permission) ? PatOS.branches.patStep(L(a.title, PatOS.t(a.title))) : null;
     let r; try { r = a.run(Object.assign({}, params), { source, context }); }
-    catch (e) { PatOS.errors && PatOS.errors.report(e, 'intelligence ' + a.id, { category: 'intelligence', severity: 'warning' }); return fail(a, L('That didn’t work: ', 'Ça n’a pas marché : ') + (e.message || e), source); }
+    catch (e) { if (patEnd) patEnd(); PatOS.errors && PatOS.errors.report(e, 'intelligence ' + a.id, { category: 'intelligence', severity: 'warning' }); return fail(a, L('That didn’t work: ', 'Ça n’a pas marché : ') + (e.message || e), source); }
+    if (patEnd) { if (r && typeof r.then === 'function') r.then(patEnd, patEnd); else patEnd(); }
     if (r && typeof r.then === 'function') { PatOS.emit('intel:start', { id: a.id, title: a.title, source }); } // (the Pill shows it while it works)
     if (r && typeof r.then === 'function') return r.then((x) => finish(a, x, source, params), (e) => fail(a, L('That didn’t work: ', 'Ça n’a pas marché : ') + (e && e.message || e), source));
     return finish(a, r, source, params);

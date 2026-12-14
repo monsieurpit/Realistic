@@ -18,7 +18,7 @@ The screen shows:
 - **Windows:** `PatOS.session.current()`: which app, which file, where the window was.
 - **Big files (videos, recordings):** referenced by their blob id. While a moment still uses a big file, `PatOS.fs.holdBlobs` keeps emptying the Trash from removing it.
 
-Moments are not kept for `/System`, the Trash, or hidden (dot) folders. Settings, app data and passwords are not part of a moment.
+Moments are not kept for `/System`, the Trash, or hidden (dot) folders. Since 5.2 beta 5, a moment also keeps your settings (except Rewind's own and secret ones) and each app's data (not histories or game data). Passwords are never part of a moment. Rewind can bring back a setting or an app's data like a file; the app's window reopens with it.
 
 ## When moments are kept
 - About 20 seconds after you log in.

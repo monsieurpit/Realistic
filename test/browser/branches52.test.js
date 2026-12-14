@@ -95,3 +95,63 @@ test('Alt+Shift+Z starts a branch, then opens its review; Alt+Z (even typed as �
   assert.equal(await page.evaluate(() => PatOS.rewind.isOpen), true);
   await ctx.close();
 });
+
+test('a branch covers settings and app data too, and passwords never', { skip: skipNoBrowser }, async () => {
+  const ctx = await b.newContext(); const page = await ctx.newPage(); await boot(page, srv.base, { fresh: true });
+  const r = await page.evaluate(async () => {
+    PatOS.setSetting('theme', 'dark'); PatOS.store.set('reminders', [{ id: 'r1', text: 'Study', done: false }]); PatOS.store.set('pwVault', { v: 2, items: ['before'] });
+    PatOS.fs.write('/Documents/Keep.txt', 'k1');
+    await PatOS.branches.start('Settings test');
+    PatOS.setSetting('theme', 'light'); PatOS.setSetting('dockSize', 70);
+    PatOS.store.set('reminders', [{ id: 'r1', text: 'Study', done: true }, { id: 'r2', text: 'Gym', done: false }]);
+    PatOS.store.set('pwVault', { v: 2, items: ['after'] });
+    PatOS.fs.write('/Documents/Keep.txt', 'k2');
+    const ch = await PatOS.branches.changes();
+    const sum = PatOS.branches.summary(ch);
+    const theme = ch.find((c) => c.path === 'setting:theme');
+    await PatOS.branches.review(); await new Promise((res) => setTimeout(res, 600)); // (the review screen shows settings and app data)
+    const rows = [...document.querySelectorAll('.br .br-row')].map((x) => x.textContent); PatOS.branches.close();
+    await PatOS.branches.keep(['/Documents/Keep.txt', 'setting:dockSize']);
+    return { rows, paths: ch.map((c) => c.path), sum, theme: theme && [theme.from, theme.to], after: { theme: PatOS.settings.theme, dock: PatOS.settings.dockSize, rem: PatOS.store.get('reminders').length, file: PatOS.fs.read('/Documents/Keep.txt'), pw: PatOS.store.get('pwVault').items[0] } };
+  });
+  assert.ok(r.paths.includes('setting:theme') && r.paths.includes('setting:dockSize') && r.paths.includes('data:reminders'), r.paths.join(' '));
+  assert.ok(!r.paths.some((p) => /pwVault|password/i.test(p)), 'passwords are never part of a branch');
+  assert.deepEqual(r.theme, ['dark', 'light']);
+  assert.ok(r.rows.some((t) => /Setting · Dark → Light|Setting · dark → light/i.test(t)), 'a setting row shows before and now: ' + r.rows.join(' | '));
+  assert.ok(r.rows.some((t) => /Reminders/.test(t)), 'an app data row names the app: ' + r.rows.join(' | '));
+  assert.equal(r.sum, '1 file changed · 2 settings changed · 1 app’s data changed');
+  assert.deepEqual(r.after, { theme: 'dark', dock: 70, rem: 1, file: 'k2', pw: 'after' }, 'unchecked settings and app data went back; checked ones stayed; passwords untouched');
+  await ctx.close();
+});
+
+test('Pat’s job with several changes waits in a branch for review; one simple change is just kept', { skip: skipNoBrowser }, async () => {
+  const ctx = await b.newContext(); const page = await ctx.newPage(); await boot(page, srv.base, { fresh: true });
+  const r = await page.evaluate(async () => {
+    const wait = (t) => new Promise((res) => setTimeout(res, t));
+    PatOS.setSetting('theme', 'dark');
+    // one simple change: kept, no branch left open
+    PatOS.intel.respond('create a folder called Solo', { source: 'pat' });
+    await wait(1800);
+    const single = { active: PatOS.branches.active, folder: PatOS.fs.exists('/Desktop/Solo') || PatOS.fs.exists('/Documents/Solo') || PatOS.fs.list('/').some((x) => x.name === 'Solo') };
+    // several changes in one job (as Pat Intelligence chains them in one answer)
+    const turn = PatOS.branches.patTurn();
+    PatOS.intel.respond('create a folder called Projects', { source: 'pat' });
+    await wait(1500); // (the model thinks between its commands)
+    PatOS.intel.respond('switch to light mode', { source: 'pat' });
+    turn.end();
+    await wait(1800);
+    const a = PatOS.branches.active, ch = a ? await PatOS.branches.changes() : [];
+    const pill = (PatOS.pill.list().all.find((x) => x.id === 'x:branch') || {}).title;
+    await PatOS.branches.discard();
+    return { single, byPat: a && a.byPat, name: a && a.name, kinds: ch.map((c) => c.path), pill, theme: PatOS.settings.theme, projects: PatOS.fs.list('/Desktop').concat(PatOS.fs.list('/Documents')).some((x) => x.name === 'Projects') };
+  });
+  assert.equal(r.single.active, null, 'one simple change: no branch to review');
+  assert.equal(r.byPat, true, 'Pat’s job opened a branch');
+  assert.match(r.name, /^Pat: /);
+  assert.ok(r.kinds.includes('setting:theme'), r.kinds.join(' '));
+  assert.ok(r.kinds.some((p) => p.endsWith('/Projects') || p.includes('Projects')) || r.kinds.length >= 2, 'the folder is part of it: ' + r.kinds.join(' '));
+  assert.equal(r.pill, r.name, 'the Pill shows it, waiting for review');
+  assert.equal(r.theme, 'dark', 'throwing it away undid Pat’s whole job');
+  assert.equal(r.projects, false);
+  await ctx.close();
+});

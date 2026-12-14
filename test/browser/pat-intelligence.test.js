@@ -205,3 +205,40 @@ test('(4.5) Félix in Messages: one conversation with Pat, his row and unread do
   await page.waitForFunction(() => document.querySelector('.m2-row[data-felix].on'), null, { timeout: 10000 });
   assert.deepEqual(errors, []); await page.close();
 });
+
+test('(5.2) the model’s commands in one answer are one job: they wait in a Pat branch for review, and Throw Away undoes them all', { skip: skipNoBrowser }, async () => {
+  const page = await b.newPage({ viewport: { width: 1280, height: 800 } }); const errors = await boot(page, srv.base, { fresh: true });
+  await page.route('**/api/pat/status', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"online":true}' }));
+  let round = 0;
+  await page.route('**/api/pat/chat', async (r) => {
+    round++;
+    const call = (id, command) => ({ type: 'tools', calls: [{ id, name: 'patos_command', arguments: { command } }], assistant: { role: 'assistant', content: '', tool_calls: [{ id, type: 'function', function: { name: 'patos_command', arguments: JSON.stringify({ command }) } }] } });
+    const ev = round === 1 ? [call('c1', 'create a folder called Science Fair')] : round === 2 ? [call('c2', 'turn on light mode')] : [{ type: 'delta', text: 'Done: a folder and light mode.' }, { type: 'done' }];
+    if (round === 2) await new Promise((res) => setTimeout(res, 1800)); // (the model takes a moment between its commands)
+    await r.fulfill({ status: 200, contentType: 'text/event-stream', body: ev.map((e) => 'data: ' + JSON.stringify(e) + '\n\n').join('') });
+  });
+  await page.evaluate(() => {
+    PatOS.setSetting('theme', 'dark'); PatOS.setSetting('patAIApproved', true); PatOS.setSetting('patIntelligence', true);
+    PatOS.account.signedIn = () => true; PatOS.account.info = () => ({ uid: 'test-uid', username: 'tester' }); PatOS.account.isSystem = () => false; PatOS.account.cloud = async () => ({ currentToken: async () => 'test-token', spacesListen: () => () => {}, invitesListen: () => () => {} });
+    PatOS.pat.open();
+  });
+  await page.waitForFunction(() => PatOS.patAI && PatOS.patAI.online(), null, { timeout: 10000 });
+  await page.fill('.pat3-in', 'Could you help me get set up for my science fair project, roughly speaking?'); await page.press('.pat3-in', 'Enter');
+  await page.waitForFunction(() => /Done: a folder/.test((document.querySelector('.pat3-ai:last-of-type .pat3-text') || {}).textContent || ''), null, { timeout: 15000 });
+  await page.waitForFunction(() => PatOS.branches.active && PatOS.branches.active.byPat, null, { timeout: 6000 });
+  const r = await page.evaluate(async () => {
+    await new Promise((res) => setTimeout(res, 1600)); // (the job settles)
+    const ch = await PatOS.branches.changes();
+    const notif = (PatOS.notifications && PatOS.notifications.list ? PatOS.notifications.list() : []).map((n) => n.title);
+    return { paths: ch.map((c) => c.path), theme: PatOS.settings.theme, notif };
+  });
+  assert.ok(r.paths.includes('setting:theme') && r.paths.some((p) => p.endsWith('/Science Fair')), 'both of the model’s changes are in one branch: ' + r.paths.join(' '));
+  assert.equal(r.theme, 'light');
+  await page.evaluate(() => PatOS.branches.review()); await page.waitForSelector('.br .br-row');
+  assert.equal(await page.evaluate(() => document.querySelectorAll('.br .br-row').length), 2);
+  assert.match(await page.textContent('.br .rw-title b'), /^Pat: /);
+  await page.evaluate(() => PatOS.branches.discard());
+  const after = await page.evaluate(() => ({ theme: PatOS.settings.theme, active: PatOS.branches.active, folder: PatOS.fs.list('/Documents').concat(PatOS.fs.list('/Desktop')).some((x) => x.name === 'Science Fair') }));
+  assert.deepEqual(after, { theme: 'dark', active: null, folder: false }, 'Throw Away undid the whole job');
+  assert.deepEqual(errors, []); await page.close();
+});

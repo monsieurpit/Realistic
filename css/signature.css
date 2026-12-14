@@ -7,7 +7,7 @@
 
 /* ---------- window controls (5.2): three small drawn buttons, no capsule; close turns red under the pointer ---------- */
 html:not(.mobile) .traffic { gap: 2px !important; padding: 0; border-radius: 8px; background: transparent; box-shadow: none; }
-html:not(.mobile) .traffic .tl { width: 22px !important; height: 22px !important; border-radius: 6px; background: transparent !important; box-shadow: none !important;
+html:not(.mobile) .traffic .tl { width: 24px !important; height: 24px !important; border-radius: 6px; background: transparent !important; box-shadow: none !important;
   color: var(--text); opacity: .55; display: grid; place-items: center; transition: background .15s, opacity .15s, color .15s, transform .2s var(--spring); }
 html:not(.mobile) .traffic .tl::after { content: none !important; }
 html:not(.mobile) .traffic .tl::before { content: ""; width: 9px; height: 9px; background: currentColor; -webkit-mask: var(--g) center / contain no-repeat; mask: var(--g) center / contain no-repeat; }

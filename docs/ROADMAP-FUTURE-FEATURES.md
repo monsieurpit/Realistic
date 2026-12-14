@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | I10 storage: one record per file | 5.1.1 (forced update) | Done ([STORAGE.md](STORAGE.md)) |
 | O1 Rewind (flagship) | 5.2.0 beta 1 | First version: moments of the files and windows, restore one file, every file or the windows ([REWIND.md](REWIND.md)). Not yet: settings and app data, single paragraphs, the operation journal |
-| O2 Branches | 5.2.0 beta 2 | First version: files only; keep part, throw away, set aside and resume ([BRANCHES.md](BRANCHES.md)). Not yet: Pat's multi-step jobs running in a branch |
+| O2 Branches | 5.2.0 beta 2, finished in beta 5 | Files, settings and app data (never passwords); keep part, throw away, set aside and resume; Pat's multi-step jobs wait in a branch for your review ([BRANCHES.md](BRANCHES.md)) |
 | O4 Show Me, C13 Writing Tools | later 5.2 betas | Not started |
 
 ## Context

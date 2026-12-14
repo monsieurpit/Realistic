@@ -227,6 +227,10 @@
           { const t = h('button', { class: 'switch' + (S().codeSuggestions !== false ? ' on' : ''), role: 'switch', 'data-key': 'codeSuggestions', 'aria-checked': String(S().codeSuggestions !== false), 'aria-label': T('Code suggestions') });
             t.onclick = () => { PatOS.setSetting('codeSuggestions', S().codeSuggestions === false); t.classList.toggle('on', S().codeSuggestions !== false); t.setAttribute('aria-checked', String(S().codeSuggestions !== false)); };
             out.append(h('h3', {}, T('Suggestions')), group(row(T('Code suggestions'), t, T('Pat completes your code in PitCode Studio. Tab accepts, Ctrl+Space asks.')))); }
+          // (5.2) Pat's bigger jobs wait in a branch for review (js/branches.js)
+          if (PatOS.branches) { const t = h('button', { class: 'switch' + (S().patBranches !== false ? ' on' : ''), role: 'switch', 'aria-checked': String(S().patBranches !== false), 'aria-label': T('Review Pat’s changes') });
+            t.onclick = () => { PatOS.setSetting('patBranches', S().patBranches === false); t.classList.toggle('on', S().patBranches !== false); t.setAttribute('aria-checked', String(S().patBranches !== false)); };
+            out.append(h('h3', {}, T('Branches')), group(row(T('Review Pat’s changes'), t, T('When Pat changes several things for one request, it works in a branch: you see everything it did and keep what you want.')))); }
           // workspaces: short rows; editing opens a sheet
           out.appendChild(h('h3', {}, T('Workspaces')));
           const editWs = (i) => {
@@ -988,7 +992,7 @@
               row(T('Erase all content and settings'), h('button', { class: 'btn danger', onclick: async () => { if (await PatOS.confirmBox(T('Erase PatOS?'), T('Everything in PatOS will be erased and it will start fresh. This cannot be undone.'), { ok: T('Erase'), danger: true, icon: 'settings' })) { await PatOS.store.clearAll(); PatOS._leaving = true; location.reload(); } } }, T('Erase PatOS…')))),
             // (5.2) Rewind: moments of the files and windows, kept on this device (js/rewind.js)
             PatOS.rewind ? (() => { const used = h('span', { class: 'st-val' }, '…'); PatOS.rewind.usage().then((u) => { used.textContent = u.moments + ' ' + T(u.moments === 1 ? 'moment' : 'moments') + ' · ' + PatOS.fmtBytes(u.bytes); }).catch(() => { used.textContent = '—'; });
-              return group(row(T('Rewind'), toggle('rewind', () => PatOS.rewind.setOn(PatOS.settings.rewind)), T('Keeps a moment of your files and windows every few minutes, for 30 days, on this device only. Alt+Z opens it.')),
+              return group(row(T('Rewind'), toggle('rewind', () => PatOS.rewind.setOn(PatOS.settings.rewind)), T('Keeps a moment of your files, settings, app data and windows every few minutes, for 30 days, on this device only. Alt+Z opens it.')),
                 row(T('History'), h('div', { class: 'st-inline' }, used, h('button', { class: 'btn', onclick: () => PatOS.rewind.show() }, T('Open Rewind')))),
                 PatOS.branches ? row(T('Try something'), h('button', { class: 'btn', onclick: () => PatOS.branches.ask() }, T(PatOS.branches.active ? 'Review Branch…' : 'Try Something…')), T('Work on your files in a branch, then keep what you like or throw it away.')) : null,
                 row(T('Erase Rewind history'), h('button', { class: 'btn danger', onclick: async () => { if (await PatOS.confirmBox(T('Erase Rewind history?'), T('Every earlier moment is erased. Your files and windows now stay as they are.'), { ok: T('Erase'), danger: true, icon: 'settings' })) { await PatOS.rewind.erase(); render(); } } }, T('Erase…')))); })() : null];
