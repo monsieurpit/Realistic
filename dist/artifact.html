@@ -6473,6 +6473,49 @@ body.dnd-active #dock .dock-item:not(.dnd-can) .dock-icon { opacity: .35; filter
 .window.mc-away { opacity: 0 !important; pointer-events: none !important; transition: opacity var(--dur-med) var(--ease-out); }
 .dock-item.dnd-over { box-shadow: none; background: none; }
 
+/* ---------- (5.2) Rewind: an earlier moment, its windows in miniature and what changed since (js/rewind.js) ---------- */
+.rw { position: fixed; inset: 0; z-index: 8800; display: grid; grid-template-rows: auto 1fr auto; gap: var(--sp-4); padding: var(--sp-5) var(--sp-6); box-sizing: border-box; background: var(--win-solid); color: var(--text); font: 400 var(--fs-body)/1.4 var(--font); }
+.rw-head { display: flex; align-items: center; gap: var(--sp-4); min-height: 44px; }
+.rw-title { display: flex; flex-direction: column; min-width: 0; } .rw-title b { font-size: var(--fs-title3); font-weight: 700; letter-spacing: -.25px; }
+.rw-sub { font-size: var(--fs-sm); color: var(--text2); }
+.rw-time { margin-left: auto; font-size: var(--fs-head); font-weight: 600; font-variant-numeric: tabular-nums; }
+.rw-body { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--sp-5); min-height: 0; }
+.rw-body > :only-child { grid-column: 1 / -1; }
+.rw-mini { position: relative; align-self: center; justify-self: center; width: 100%; max-height: 100%; border-radius: var(--r-md); background: var(--sidebar); box-shadow: inset 0 0 0 1px var(--border); overflow: hidden; }
+.rw-mini > .rw-note { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; }
+.rw-win { position: absolute; box-sizing: border-box; min-width: 24px; min-height: 16px; border-radius: 6px; background: var(--card, var(--win-solid)); box-shadow: 0 0 0 1px var(--border2), 0 2px 8px rgba(0,0,0,.18); overflow: hidden; }
+.rw-win.on { box-shadow: 0 0 0 2px var(--accent), 0 2px 8px rgba(0,0,0,.18); } .rw-win.min { opacity: .45; }
+.rw-bar { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 6px; font-size: var(--fs-cap); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--toolbar); border-bottom: 1px solid var(--border); }
+.rw-aic { flex: none; width: 14px; height: 14px; } .rw-aic > *, .rw-wic > * { width: 100%; height: 100%; }
+.rw-wic { position: absolute; left: 50%; top: calc(50% + 11px); width: min(48px, 40%); aspect-ratio: 1; transform: translate(-50%, -50%); opacity: .9; }
+.rw-panel { display: flex; flex-direction: column; min-height: 0; border-radius: var(--r-md); background: var(--sidebar); box-shadow: inset 0 0 0 1px var(--border); overflow: hidden; }
+.rw-h { padding: var(--sp-3) var(--sp-4) var(--sp-2); font-size: var(--fs-sm); font-weight: 650; color: var(--text2); }
+.rw-list { flex: 1 1 auto; min-height: 80px; overflow: auto; padding: 0 var(--sp-2) var(--sp-2); }
+.rw-row { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--h-row); padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); cursor: default; }
+.rw-row:hover { background: var(--hover); } .rw-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.rw-ic { flex: none; width: 28px; height: 28px; } .rw-ic > * { width: 100%; height: 100%; }
+.rw-nm { flex: 1; display: flex; flex-direction: column; min-width: 0; } .rw-nm b, .rw-nm small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-nm b { font-weight: 600; font-size: var(--fs-sm); } .rw-nm small { font-size: var(--fs-cap); color: var(--text2); }
+.rw.file .rw-pv { flex: 1 1 auto; }
+.rw-pv { flex: 0 1 40%; min-height: 0; overflow: auto; border-top: 1px solid var(--border); } .rw-pv:empty { display: none; }
+.rw-text { margin: 0; padding: var(--sp-3) var(--sp-4); font: 400 var(--fs-cap)/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; color: var(--text2); }
+.rw-note { margin: var(--sp-4); font-size: var(--fs-sm); color: var(--text2); }
+.rw-foot { display: flex; align-items: center; gap: var(--sp-5); }
+.rw-scrub { position: relative; flex: 1; display: flex; align-items: center; height: 44px; }
+.rw-range { width: 100%; margin: 0; accent-color: var(--accent); position: relative; z-index: 1; background: transparent; border-radius: var(--r-sm); }
+.rw-range:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.rw-ticks { position: absolute; left: 8px; right: 8px; top: 50%; height: 12px; transform: translateY(-50%); pointer-events: none; }
+.rw-ticks i { position: absolute; top: 0; width: 1px; height: 12px; background: var(--text3); }
+.rw-acts { display: flex; gap: var(--sp-2); flex: none; }
+.rw.empty .rw-foot { opacity: .6; }
+@media (max-width: 760px) {
+  .rw { padding: max(var(--sp-4), env(safe-area-inset-top)) var(--sp-4) max(var(--sp-4), env(safe-area-inset-bottom)); gap: var(--sp-3); }
+  .rw-time { display: none; } .rw-close { margin-left: auto; }
+  .rw-body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); gap: var(--sp-3); }
+  .rw-mini { max-height: 28vh; width: auto; height: 28vh; }
+  .rw-foot { flex-direction: column; align-items: stretch; gap: var(--sp-2); } .rw-acts { flex-direction: column-reverse; } .rw-acts > .btn { min-height: var(--tap); }
+}
+
 </style>
   <style>
 /* ================= PatOS signature =================
@@ -7669,6 +7712,7 @@ ${n.packages?`<script>${rr(n.packages)}<\/script>
     askFullscreen: true,
     iconStyle: 'auto',       // auto (follows light or dark mode) | dark | light: the tiles behind the app icons
     reopenWindows: true,
+    rewind: true,            // (5.2) Rewind keeps moments of the files and windows (js/rewind.js, Settings › Storage)
     timeline: true, timelineClips: true, timelineDays: 30,
     handoff: true,           // Handoff: continue on your other devices what you were doing (js/handoff.js)
     betaUpdates: false,      // Settings › Software Update › Beta updates
@@ -7923,7 +7967,7 @@ ${n.packages?`<script>${rr(n.packages)}<\/script>
     } else if (typeof n.content === 'string' && n.content.length) toMove++;
   })(root, '/');
   if (toMove && PatOS.store.idb) setTimeout(() => { try { saveFSNow(); } catch (e) { PatOS.errors.report(e, 'storage move to file records', { category: 'storage' }); } }, 2500); // (once: files saved by an older version)
-  const pendingBlobIds = new Set(); let gcBlobs = false;
+  const pendingBlobIds = new Set(); let gcBlobs = false, lastSaved = null, heldBlobs = new Set();
   function saveFSNow() {
     if (!PatOS.store.idb) { PatOS.store.set('fs', root); return; }
     const seen = new Set(), liveBlobs = new Set();
@@ -7947,14 +7991,14 @@ ${n.packages?`<script>${rr(n.packages)}<\/script>
     };
     const tree = slim(root);
     Object.keys(persistedFC).forEach((k) => { if (!seen.has(k)) { delete persistedFC[k]; delete fcPut[k]; fcDel.add(k); } });
-    PatOS.store.set('fs', tree);
+    PatOS.store.set('fs', tree); lastSaved = tree; // (Rewind keeps copies of these: never changed after this)
     if (gcBlobs) { gcBlobs = false; collectBlobs(liveBlobs); }
   }
   function collectBlobs(live) {
     if (!DBH) return;
     try {
       const tx = DBH.transaction('blobs', 'readwrite'), st = tx.objectStore('blobs'), req = st.getAllKeys();
-      req.onsuccess = () => req.result.forEach((k) => { if (!live.has(k) && !pendingBlobIds.has(k)) st.delete(k); });
+      req.onsuccess = () => req.result.forEach((k) => { if (!live.has(k) && !pendingBlobIds.has(k) && !heldBlobs.has(k)) st.delete(k); }); // (held: Rewind can still bring it back)
     } catch (e) {}
   }
   const saveFS = PatOS.debounce(saveFSNow, 250);
@@ -8161,6 +8205,12 @@ ${n.packages?`<script>${rr(n.packages)}<\/script>
       const key = n.blob || path + n.mtime; blobUrls[key] = blobUrls[key] || PatOS.fs.getBlob(path).then((b) => (b ? URL.createObjectURL(b) : null));
       return blobUrls[key];
     },
+    /* (5.2) for Rewind (js/rewind.js): the tree as last saved (names, details and "cref"), the text a record holds, a big
+       file's data by its id, and the big files emptying the Trash must keep because an earlier moment still has them */
+    savedTree(fresh) { if (fresh || !lastSaved) { try { saveFSNow(); } catch (e) { return null; } } return lastSaved; }, // (fresh: save first, so it has the last change)
+    textOf: (key) => (key in persistedFC ? persistedFC[key] : null),
+    blobById: (id) => new Promise((res) => { if (!DBH || !id) return res(null); try { const r = DBH.transaction('blobs').objectStore('blobs').get(id); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); } catch (e) { res(null); } }),
+    holdBlobs(ids) { heldBlobs = new Set(ids || []); },
     reset() { root = seedFS(); saveFSNow(); PatOS.emit('fs', { path: '/', dir: '/' }); }, // (saveFSNow also removes the old files' records)
     /* integrity: what loading found, the damaged copies kept, and a full check (nothing is changed by the check) */
     integrity: {
@@ -8968,8 +9018,8 @@ ${n.packages?`<script>${rr(n.packages)}<\/script>
 /* generated by build.js from updates.json: do not edit */
 PatOS.version = "5.1.1";
 PatOS.releases = [{"version":"5.1.1","date":"2026-12-14","installNow":true,"stableOnly":true,"shown":1,"title":{"en":"PatOS 5.1.1: Storage","fr":"PatOS 5.1.1 : Stockage"},"notes":{"en":["Your files are now saved one by one: changing a file only saves that file, so saving is faster and lighter, and two identical files take the space of one.","Settings › Diagnostics › Check your files now also checks that every saved file is exactly as PatOS saved it.","Older versions of PatOS can still read your files if you go back to one.","Choosing Wait 15 Minutes on an update notice now waits 15 minutes from when you choose it."],"fr":["Vos fichiers sont maintenant enregistrés un par un : modifier un fichier n’enregistre que ce fichier, donc l’enregistrement est plus rapide et plus léger, et deux fichiers identiques prennent la place d’un seul.","Réglages › Diagnostics › Vérifier vos fichiers vérifie maintenant aussi que chaque fichier enregistré est exactement tel que PatOS l’a enregistré.","Les anciennes versions de PatOS peuvent encore lire vos fichiers si vous y revenez.","Choisir Attendre 15 min sur un avis de mise à jour attend maintenant 15 minutes à partir de ce choix."]}},{"version":"5.1.0","date":"2026-12-14","installNow":true,"stableOnly":true,"installAfter":900,"shown":1,"title":{"en":"PatOS 5.1: Unity","fr":"PatOS 5.1 : Unity"},"more":true},{"version":"5.0.3","date":"2026-12-14","installNow":true,"stableOnly":true,"shown":1,"title":{"en":"PatOS 5.0.3: PatOS Data","fr":"PatOS 5.0.3 : PatOS Data"},"more":true},{"version":"5.0.2","date":"2026-12-11","installNow":true,"stableOnly":true,"shown":1,"title":{"en":"PatOS 5.0.2: System Announcements","fr":"PatOS 5.0.2 : Annonces système"},"more":true},{"version":"5.0.1","date":"2026-12-10","installNow":true,"forceFrom":"5.0.0","shown":1,"title":{"en":"PatOS 5.0.1 Stable","fr":"PatOS 5.0.1 stable"},"more":true},{"version":"5.0.0","date":"2026-12-08","installNow":true,"shown":34,"title":{"en":"PatOS 5.0: Daylight","fr":"PatOS 5.0 : Plein jour"},"more":true},{"version":"4.6.0","date":"2026-12-07","title":{"en":"PatOS 4.6: Living Worlds","fr":"PatOS 4.6 : Des mondes vivants"},"shown":43,"more":true},{"version":"4.5.0","date":"2026-11-26","title":{"en":"PatOS 4.5: Meet Félix","fr":"PatOS 4.5 : Voici Félix"},"shown":20,"more":true},{"version":"4.4.0","date":"2026-11-20","title":{"en":"PatOS 4.4: Faster","fr":"PatOS 4.4 : Plus rapide"},"more":true},{"version":"4.3.0","date":"2026-11-17","title":{"en":"PatOS 4.3: Terminal","fr":"PatOS 4.3 : Terminal"},"more":true},{"version":"4.2.0","date":"2026-11-17","title":{"en":"PatOS 4.2: Pat Intelligence","fr":"PatOS 4.2 : Pat Intelligence"},"more":true},{"version":"4.1.0","date":"2026-11-15","title":{"en":"PatOS 4.1: Messages, Games and a smoother desktop","fr":"PatOS 4.1 : Messages, Jeux et un bureau plus fluide"},"more":true},{"version":"4.0.2","date":"2026-11-13","title":{"en":"PatOS 4.0.2","fr":"PatOS 4.0.2"},"more":true},{"version":"4.0.1","date":"2026-11-13","title":{"en":"PatOS 4.0.1","fr":"PatOS 4.0.1"},"more":true},{"version":"4.0.0","date":"2026-11-13","title":{"en":"PatOS 4.0: Beyond the desktop","fr":"PatOS 4.0 : Au-delà du bureau"},"more":true},{"version":"3.3.0","date":"2026-11-13","title":{"en":"PatOS 3.3: Crystal","fr":"PatOS 3.3 : Cristal"},"more":true},{"version":"3.2.1","date":"2026-11-13","title":{"en":"PatOS 3.2.1","fr":"PatOS 3.2.1"},"more":true},{"version":"3.2.0","date":"2026-11-12","title":{"en":"PatOS 3.2: Messages","fr":"PatOS 3.2 : Messages"},"more":true},{"version":"3.1.0","date":"2026-11-12","title":{"en":"PatOS 3.1: Handoff","fr":"PatOS 3.1 : Continuité"},"more":true},{"version":"3.0.0","date":"2026-11-10","title":{"en":"PatOS 3: Prism","fr":"PatOS 3 : Prisme"},"more":true},{"version":"2.3.1","date":"2026-11-09","title":{"en":"Drawn glass icons","fr":"Des icônes dessinées en verre"},"more":true},{"version":"2.3.0","date":"2026-11-09","title":{"en":"Liquid Glass, everywhere","fr":"Liquid Glass, partout"},"more":true},{"version":"2.2.2","date":"2026-11-09","title":{"en":"Liquid Glass without the light bar","fr":"Liquid Glass sans la barre de lumière"},"more":true},{"version":"2.2.1","date":"2026-11-09","title":{"en":"Thick, clear Liquid Glass","fr":"Liquid Glass épais et clair"},"more":true},{"version":"2.2.0","date":"2026-11-09","title":{"en":"Liquid Glass, rebuilt","fr":"Liquid Glass, refait"},"more":true},{"version":"2.1.3","date":"2026-11-06","title":{"en":"PitCode Studio on iPhone","fr":"PitCode Studio sur iPhone"},"more":true},{"version":"2.1.2","date":"2026-11-06","title":{"en":"Importing projects, made sturdier","fr":"Importer des projets, en plus solide"},"more":true},{"version":"2.1.1","date":"2026-11-06","title":{"en":"Importing files on phones","fr":"Importer des fichiers sur téléphone"},"more":true},{"version":"2.1.0","date":"2026-11-05","title":{"en":"PatOS 2.1: Slither and a better Studio","fr":"PatOS 2.1 : Slither et un meilleur Studio"},"more":true},{"version":"2.0.0","date":"2026-11-05","title":{"en":"PatOS 2.0: Everywhere","fr":"PatOS 2.0 : partout"},"more":true},{"version":"1.7.0","date":"2026-11-04","title":{"en":"Better apps","fr":"De meilleures apps"},"more":true},{"version":"1.6.0","date":"2026-11-03","title":{"en":"Software Update","fr":"Mise à jour de logiciels"},"more":true},{"version":"1.5.0","date":"2026-11-03","title":{"en":"iPhone swipe up, Reminders in plain words","fr":"Balayage sur iPhone, Rappels en mots simples"},"more":true},{"version":"1.4.0","date":"2026-11-03","title":{"en":"Clock and Calculator","fr":"Horloge et Calculatrice"},"more":true},{"version":"1.3.0","date":"2026-11-03","title":{"en":"Finder and TextEdit","fr":"Finder et TextEdit"},"more":true},{"version":"1.2.0","date":"2026-11-03","title":{"en":"Faster start, smoother 3D","fr":"Démarrage plus rapide, 3D plus fluide"},"more":true},{"version":"1.1.0","date":"2026-11-03","title":{"en":"Security","fr":"Sécurité"},"more":true},{"version":"1.0.0","date":"2026-11-02","title":{"en":"Release of PatOS","fr":"Release of PatOS"},"more":true}];
-PatOS.beta = null;
-PatOS.build = {"channel":"stable","version":"5.1.1","beta":0};
+PatOS.beta = {"version":"5.2.0","beta":1,"shown":1,"date":"2026-12-14","title":{"en":"PatOS 5.2: Continuum","fr":"PatOS 5.2 : Continuum"},"notes":{"en":["Rewind: PatOS now keeps a moment of your files and windows every few minutes. Press Alt+Z (or choose Rewind… in the PatOS menu) to go back in time: drag the slider to an earlier moment and see its windows and every file that changed since.","Bring back one file, every file, or the windows that were open. Files made since then go to the Trash, never deleted, and PatOS keeps a moment just before, so you can rewind a rewind.","In Finder, right-click a file and choose Rewind This File… to see its earlier versions and restore one.","Moments stay on this device only: everything from the last day, one an hour for a week, then one a day for 30 days. Settings › Storage shows how much space Rewind uses, turns it off, or erases its history."],"fr":["Rewind : PatOS garde maintenant un moment de vos fichiers et fenêtres toutes les quelques minutes. Appuyez sur Alt+Z (ou choisissez Rewind… dans le menu PatOS) pour revenir en arrière : glissez le curseur vers un moment précédent et voyez ses fenêtres et chaque fichier modifié depuis.","Ramenez un fichier, tous les fichiers ou les fenêtres qui étaient ouvertes. Les fichiers créés depuis vont à la corbeille, jamais supprimés, et PatOS garde un moment juste avant, pour que vous puissiez annuler un retour en arrière.","Dans le Finder, faites un clic droit sur un fichier et choisissez Rewind sur ce fichier… pour voir ses versions précédentes et en restaurer une.","Les moments restent sur cet appareil seulement : tout ce qui date du dernier jour, un par heure pendant une semaine, puis un par jour pendant 30 jours. Réglages › Stockage montre l’espace utilisé par Rewind, le désactive ou efface son historique."]}};
+PatOS.build = {"channel":"beta","version":"5.2.0","beta":1,"shown":1};
 
 </script>
   <script type="patos/js">
@@ -13622,6 +13672,47 @@ window.PatOS.frStrings = {
     'Update later': 'Mise à jour plus tard',
     'PatOS will update in {n} minutes. Save what you’re doing.': 'PatOS se mettra à jour dans {n} minutes. Enregistre ce que tu fais.',
     'Minimized': 'Réduites',
+    /* (5.2) Rewind */
+    "Rewind": "Rewind",
+    "Rewind…": "Rewind…",
+    "Rewind This File…": "Rewind sur ce fichier…",
+    "Changes since then": "Changements depuis",
+    "Couldn’t restore": "Impossible de restaurer",
+    "Every file goes back to how it was at this moment. Files made since then go to the Trash. You can rewind this too.": "Chaque fichier redevient comme il était à ce moment. Les fichiers créés depuis vont à la corbeille. Tu peux aussi annuler ceci avec Rewind.",
+    "Files restored": "Fichiers restaurés",
+    "File restored": "Fichier restauré",
+    "Moved to the Trash": "Placé dans la corbeille",
+    "No windows were open.": "Aucune fenêtre n’était ouverte.",
+    "Nothing changed since then.": "Rien n’a changé depuis.",
+    "Reopen These Windows": "Rouvrir ces fenêtres",
+    "Restore All Files": "Restaurer tous les fichiers",
+    "Restore All": "Tout restaurer",
+    "Restore all files?": "Restaurer tous les fichiers?",
+    "Restore This Version": "Restaurer cette version",
+    "This file didn’t exist then.": "Ce fichier n’existait pas à ce moment.",
+    "couldn’t be restored": "n’ont pas pu être restaurés",
+    "{n} days ago": "il y a {n} jours",
+    "{n} h ago": "il y a {n} h",
+    "{n} min ago": "il y a {n} min",
+    "Added since": "Ajouté depuis",
+    "Same as now": "Identique à maintenant",
+    "Before Rewind": "Avant Rewind",
+    "No moments yet. PatOS keeps one every few minutes while you work.": "Aucun moment pour l’instant. PatOS en garde un toutes les quelques minutes pendant que tu travailles.",
+    "Rewind is off. Turn it on in Settings › Storage.": "Rewind est désactivé. Active-le dans Réglages › Stockage.",
+    "This file can’t be restored": "Ce fichier ne peut pas être restauré",
+    "This file’s data is no longer kept": "Les données de ce fichier ne sont plus gardées",
+    "This file’s text is no longer kept": "Le texte de ce fichier n’est plus gardé",
+    "A folder now has this name": "Un dossier porte maintenant ce nom",
+    "Unknown error": "Erreur inconnue",
+    "moment": "moment",
+    "moments": "moments",
+    "Open Rewind": "Ouvrir Rewind",
+    "Keeps a moment of your files and windows every few minutes, for 30 days, on this device only. Alt+Z opens it.": "Garde un moment de tes fichiers et fenêtres toutes les quelques minutes, pendant 30 jours, sur cet appareil seulement. Alt+Z l’ouvre.",
+    "Erase Rewind history": "Effacer l’historique Rewind",
+    "Erase Rewind history?": "Effacer l’historique Rewind?",
+    "Every earlier moment is erased. Your files and windows now stay as they are.": "Tous les moments précédents sont effacés. Tes fichiers et fenêtres restent comme ils sont maintenant.",
+    "Erase…": "Effacer…",
+    "Put in Trash": "À la corbeille",
 };
 
 </script>
@@ -16943,6 +17034,7 @@ window.PatOS.frStrings = {
         { label: 'Settings…', action: () => PatOS.launch('settings') },
         { label: 'App Library (Launchpad)', action: () => PatOS.launchpad.show() },
         { divider: true },
+        { label: 'Rewind…', shortcut: 'Alt+Z', action: () => PatOS.rewind && PatOS.rewind.show() },
         { label: 'Force Quit…', action: () => PatOS.launch('activity') },
         { divider: true },
         { label: 'Sleep', action: () => PatOS.power.sleep() },
@@ -18523,6 +18615,7 @@ window.PatOS.frStrings = {
         n: () => newWindow(w ? w.app.id : 'finder'),
         l: () => PatOS.launchpad.toggle(),
         f: () => w && (w.app.resizable === false ? null : w.toggleFullscreen()),
+        z: () => PatOS.rewind && PatOS.rewind.toggle(), // (5.2) Rewind
         t: () => PatOS.launch('terminal'),
         e: () => PatOS.launch('finder'),
         b: () => PatOS.launch('browser'),
@@ -24937,6 +25030,291 @@ html.mobile .tr-mini { bottom: 96px; }
 
 </script>
   <script type="patos/js">
+/* (5.2) Rewind: PatOS as it was at an earlier moment. Every few minutes while you work, PatOS keeps a moment: the files
+   (names and details from the saved tree, each text stored once by its content key) and the windows that were open.
+   Rewind (Alt+Z, the system menu, or "Rewind This File…" in Finder) shows a moment: its windows in miniature and what
+   changed since, and brings back one file, every file, or the windows.
+   It lives in its own database ("patos-rewind"), so older versions of PatOS never see it, and never leaves this device.
+   Kept: every moment of the last 24 hours, then one an hour for a week, then one a day for 30 days. */
+(function () {
+  'use strict';
+  const h = PatOS.h, T = (s) => PatOS.t(s);
+  const DB = 'patos-rewind', EVERY = 5 * 60 * 1000, HOUR = 3600e3, DAY = 24 * HOUR, MAX_BYTES = 150 * 1024 * 1024;
+  let dbp = null, textKeys = null, last = null, dirty = true, busy = null, queue = Promise.resolve();
+
+  /* ---------- the database ---------- */
+  function open() {
+    if (dbp) return dbp;
+    dbp = new Promise((res) => {
+      if (!window.indexedDB) return res(null);
+      let r; try { r = indexedDB.open(DB, 1); } catch (e) { return res(null); }
+      r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('cp')) d.createObjectStore('cp', { keyPath: 't' }); if (!d.objectStoreNames.contains('text')) d.createObjectStore('text'); };
+      r.onsuccess = () => { const d = r.result; d.onversionchange = () => { d.close(); dbp = null; }; res(d); };
+      r.onerror = () => res(null); r.onblocked = () => res(null);
+    });
+    return dbp;
+  }
+  const req = (q) => new Promise((res, rej) => { q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+  const done = (tx) => new Promise((res, rej) => { tx.oncomplete = () => res(); tx.onerror = tx.onabort = () => rej(tx.error); });
+  async function all(store, keysOnly) { const d = await open(); if (!d) return []; const st = d.transaction(store).objectStore(store); return req(keysOnly ? st.getAllKeys() : st.getAll()); }
+  async function getText(key) { const d = await open(); if (!d || !key) return null; const v = await req(d.transaction('text').objectStore('text').get(key)); return v == null ? null : v; }
+  async function getCp(t) { const d = await open(); return d ? (await req(d.transaction('cp').objectStore('cp').get(+t))) || null : null; }
+
+  /* ---------- reading a saved tree ---------- */
+  const skip = (path) => path === '/System' || path.startsWith('/System/') || path.split('/').some((p) => p.startsWith('.'));
+  function files(tree, withHidden) {
+    const out = new Map();
+    (function walk(n, p) {
+      if (!n) return;
+      if (n.type === 'dir') { for (const k of Object.keys(n.children || {})) walk(n.children[k], p === '/' ? '/' + k : p + '/' + k); return; }
+      if (withHidden || !skip(p)) out.set(p, n);
+    })(tree, '/');
+    return out;
+  }
+  const same = (a, b) => (a.cref || '') === (b.cref || '') && (a.blob || '') === (b.blob || '') && !!a.link === !!b.link;
+  function sig(tree, wins) { // (a moment identical to the last one is not kept twice)
+    let s = ''; files(tree, true).forEach((n, p) => { s += p + '\u0001' + (n.cref || n.blob || '') + '\u0002'; });
+    s += JSON.stringify((wins || []).map((w) => [w.app, w.args && (w.args.path || w.args.id || ''), w.x, w.y, w.w, w.h, w.min, w.max]));
+    let a = 0x811c9dc5, b = 7; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 2246822519); }
+    return s.length + '.' + (a >>> 0).toString(36) + '.' + (b >>> 0).toString(36);
+  }
+
+  /* ---------- keeping a moment ---------- */
+  function checkpoint(label) { // (one at a time, in order)
+    const run = queue.then(() => keep(label)); queue = run.catch(() => {}); busy = run; run.finally(() => { if (busy === run) busy = null; }).catch(() => {});
+    return run;
+  }
+  async function keep(label) {
+    {
+      const d = await open(); if (!d || !PatOS.fs.savedTree) return null;
+      const tree = PatOS.fs.savedTree(true); if (!tree) return null;
+      const wins = PatOS.session ? PatOS.session.current() : [];
+      const s = sig(tree, wins);
+      if (!label && last && last.sig === s) { dirty = false; return null; }
+      if (!textKeys) textKeys = new Set(await all('text', true));
+      const t = Math.max(Date.now(), last ? last.t + 1 : 0);
+      const tx = d.transaction(['cp', 'text'], 'readwrite'), texts = tx.objectStore('text');
+      files(tree, true).forEach((n, p) => {
+        if (!n.cref || textKeys.has(n.cref) || p.startsWith('/System/')) return;
+        const v = PatOS.fs.textOf(n.cref); if (v == null) return;
+        texts.put(v, n.cref); textKeys.add(n.cref);
+      });
+      const cp = { t, label: label || '', sig: s, tree, wins, n: files(tree).size };
+      tx.objectStore('cp').put(cp);
+      await done(tx);
+      last = { t, sig: s }; dirty = false;
+      PatOS.emit('rewind', { t });
+      prune().catch((e) => PatOS.errors && PatOS.errors.report(e, 'rewind prune', { category: 'storage' }));
+      return t;
+    }
+  }
+  // what to keep: everything for a day, one an hour for a week, one a day for a month; then the oldest go first past the cap
+  function keepers(list, now) {
+    const keep = new Set(), seen = new Set();
+    list.slice().sort((a, b) => b.t - a.t).forEach((c) => {
+      const age = now - c.t;
+      if (age > 30 * DAY) return;
+      if (age <= DAY || c.label) { keep.add(c.t); return; }
+      const slot = age <= 7 * DAY ? 'h' + Math.floor(c.t / HOUR) : 'd' + Math.floor(c.t / DAY);
+      if (!seen.has(slot)) { seen.add(slot); keep.add(c.t); }
+    });
+    return keep;
+  }
+  async function prune() {
+    const d = await open(); if (!d) return;
+    const list = await all('cp'); const keep = keepers(list, Date.now());
+    let gone = list.filter((c) => !keep.has(c.t)).map((c) => c.t), live = list.filter((c) => keep.has(c.t)).sort((a, b) => a.t - b.t);
+    const used = new Set(), blobs = new Set();
+    live.forEach((c) => files(c.tree, true).forEach((n) => { if (n.cref) used.add(n.cref); if (n.blob) blobs.add(n.blob); }));
+    const tKeys = await all('text', true), drop = tKeys.filter((k) => !used.has(k));
+    let bytes = 0; const texts = await all('text'); texts.forEach((v) => { bytes += (v || '').length * 2; });
+    if (bytes > MAX_BYTES && live.length > 1) { gone = gone.concat(live.slice(0, Math.ceil(live.length / 4)).map((c) => c.t)); setTimeout(() => prune(), 50); }
+    if (gone.length || drop.length) {
+      const tx = d.transaction(['cp', 'text'], 'readwrite');
+      gone.forEach((t) => tx.objectStore('cp').delete(t)); drop.forEach((k) => { tx.objectStore('text').delete(k); textKeys && textKeys.delete(k); });
+      await done(tx);
+    }
+    if (PatOS.fs.holdBlobs) PatOS.fs.holdBlobs([...blobs]); // (emptying the Trash keeps big files an earlier moment still has)
+  }
+
+  /* ---------- reading moments ---------- */
+  async function list() { return (await all('cp')).map((c) => ({ t: c.t, label: c.label, files: c.n, windows: (c.wins || []).length })).sort((a, b) => a.t - b.t); }
+  async function diff(t) {
+    const cp = await getCp(t); if (!cp) return null;
+    const then = files(cp.tree), now = files(PatOS.fs.savedTree(true)), out = [];
+    then.forEach((n, p) => { const c = now.get(p); if (!c) out.push({ path: p, kind: 'deleted' }); else if (!same(n, c)) out.push({ path: p, kind: 'changed' }); });
+    now.forEach((n, p) => { if (!then.has(p)) out.push({ path: p, kind: 'added' }); });
+    return out.sort((a, b) => a.path.localeCompare(b.path));
+  }
+  async function fileAt(t, path) { // { node, text } as it was, or null
+    const cp = await getCp(t); if (!cp) return null;
+    const n = files(cp.tree, true).get(path); if (!n) return null;
+    return { node: n, text: n.cref ? await getText(n.cref) : (n.content || '') };
+  }
+  async function versionsOf(path) {
+    const out = []; let prev = null;
+    (await all('cp')).sort((a, b) => a.t - b.t).forEach((c) => {
+      const n = files(c.tree, true).get(path); const k = n ? (n.cref || n.blob || 'empty') : null;
+      if (n && k !== prev) out.push({ t: c.t, size: n.size || 0 });
+      prev = k;
+    });
+    return out;
+  }
+
+  /* ---------- bringing things back ---------- */
+  function mkdirs(dir) {
+    const parts = dir.split('/').filter(Boolean); let p = '';
+    for (const x of parts) { p += '/' + x; if (!PatOS.fs.exists(p)) PatOS.fs.mkdir(p); }
+  }
+  async function restoreFile(t, path) {
+    if (skip(path)) throw new Error('This file can’t be restored');
+    const was = await fileAt(t, path);
+    if (!was) { if (PatOS.fs.exists(path)) PatOS.fs.remove(path); return 'trash'; } // (added since then: to the Trash, never deleted)
+    const meta = Object.assign({}, was.node); ['type', 'content', 'cref', 'cid', 'mtime', 'origin', 'children'].forEach((k) => delete meta[k]);
+    if (was.node.blob && !(await PatOS.fs.blobById(was.node.blob))) throw new Error('This file’s data is no longer kept');
+    if (!was.node.blob && was.node.cref && was.text == null) throw new Error('This file’s text is no longer kept');
+    const cur = PatOS.fs.get(path); if (cur && cur.type === 'dir') throw new Error('A folder now has this name');
+    mkdirs(PatOS.fs.dirname(path));
+    PatOS.fs.write(path, was.text || '', meta);
+    return 'restored';
+  }
+  async function restoreAll(t) {
+    const ch = await diff(t); if (!ch) return { restored: 0, failed: 0 };
+    if (ch.length) await checkpoint('Before Rewind');
+    let restored = 0, failed = 0;
+    for (const c of ch) { try { await restoreFile(t, c.path); restored++; } catch (e) { failed++; } }
+    return { restored, failed };
+  }
+  async function reopenWindows(t) { const cp = await getCp(t); return cp && cp.wins && cp.wins.length ? PatOS.session.reopen(cp.wins, { focusRunning: true }) : 0; }
+  async function usage() { const texts = await all('text'); let b = 0; texts.forEach((v) => { b += (v || '').length * 2; }); return { moments: (await all('cp', true)).length, texts: texts.length, bytes: b }; }
+  async function erase() {
+    const d = await open(); if (d) d.close(); dbp = null; textKeys = null; last = null; dirty = true;
+    await new Promise((res) => { const r = indexedDB.deleteDatabase(DB); r.onsuccess = r.onerror = r.onblocked = () => res(); });
+    if (PatOS.fs.holdBlobs) PatOS.fs.holdBlobs([]);
+  }
+  const on = () => PatOS.settings.rewind !== false;
+  function setOn(v) { PatOS.setSetting('rewind', !!v); if (v) setTimeout(() => checkpoint(), 500); }
+
+  /* ---------- when to keep a moment ---------- */
+  PatOS.on('fs', () => { dirty = true; });
+  ['wm:open', 'wm:close'].forEach((ev) => PatOS.on(ev, () => { dirty = true; }));
+  let started = false;
+  setInterval(() => {
+    if (!on() || !PatOS.loggedIn || document.hidden || busy) return;
+    if (!started) { started = true; all('cp').then((l) => { const z = l.sort((a, b) => b.t - a.t)[0]; if (z) last = { t: z.t, sig: z.sig }; return prune(); }).then(() => setTimeout(() => checkpoint(), 20000)).catch(() => {}); return; }
+    if (dirty && (!last || Date.now() - last.t >= EVERY)) checkpoint().catch((e) => PatOS.errors && PatOS.errors.report(e, 'rewind checkpoint', { category: 'storage' }));
+  }, 15000);
+
+  /* ---------- the Rewind screen ---------- */
+  let ui = null;
+  const ago = (t) => {
+    const s = Math.round((Date.now() - t) / 1000), d = new Date(t);
+    const when = d.toDateString() === new Date().toDateString() ? T('Today') : d.toLocaleDateString(PatOS.locale, { weekday: 'short', month: 'short', day: 'numeric' });
+    const rel = s < 60 ? T('just now') : s < 3600 ? T('{n} min ago').replace('{n}', Math.round(s / 60)) : s < 86400 ? T('{n} h ago').replace('{n}', Math.round(s / 3600)) : T('{n} days ago').replace('{n}', Math.round(s / 86400));
+    return { when: when + ', ' + d.toLocaleTimeString(PatOS.locale, { hour: 'numeric', minute: '2-digit' }), rel };
+  };
+  const KIND = { changed: 'Changed', deleted: 'Deleted', added: 'Added since' };
+
+  async function show(opts = {}) {
+    if (ui) close();
+    if (on()) await checkpoint().catch(() => {});
+    let moments = await list();
+    if (opts.path) { const v = await versionsOf(opts.path); moments = moments.filter((m) => v.some((x) => x.t === m.t)); }
+    const layer = h('div', { class: 'rw' + (opts.path ? ' file' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': T('Rewind') });
+    const time = h('div', { class: 'rw-time' }), sub = h('div', { class: 'rw-sub' });
+    const closeB = h('button', { class: 'btn rw-close', onclick: () => close() }, T('Done'));
+    const head = h('div', { class: 'rw-head' }, h('div', { class: 'rw-title' }, h('b', {}, opts.path ? T('Rewind') + ' · ' + PatOS.fs.basename(opts.path) : T('Rewind')), sub), time, closeB);
+    const mini = h('div', { class: 'rw-mini', 'aria-hidden': 'true' });
+    const listEl = h('div', { class: 'rw-list', role: 'list' }), pv = h('div', { class: 'rw-pv' });
+    const side = h('div', { class: 'rw-panel' }, h('div', { class: 'rw-h' }, T('Changes since then')), listEl, pv);
+    const range = h('input', { type: 'range', class: 'rw-range', min: 0, max: Math.max(0, moments.length - 1), step: 1, value: Math.max(0, moments.length - 1), 'aria-label': T('Moment') });
+    const ticks = h('div', { class: 'rw-ticks', 'aria-hidden': 'true' });
+    const winB = h('button', { class: 'btn' }, T('Reopen These Windows')), allB = h('button', { class: 'btn primary' }, T('Restore All Files'));
+    const foot = h('div', { class: 'rw-foot' }, h('div', { class: 'rw-scrub' }, ticks, range), h('div', { class: 'rw-acts' }, opts.path ? null : winB, allB));
+    layer.append(head, h('div', { class: 'rw-body' }, opts.path ? null : mini, side), foot);
+    document.body.appendChild(layer);
+    ui = { layer, onKey: null };
+
+    if (!moments.length) {
+      layer.classList.add('empty'); range.disabled = true; winB.disabled = allB.disabled = true;
+      time.textContent = ''; listEl.replaceChildren(h('p', { class: 'rw-note' }, T(on() ? 'No moments yet. PatOS keeps one every few minutes while you work.' : 'Rewind is off. Turn it on in Settings › Storage.')));
+    }
+    if (moments.length > 1) { const t0 = moments[0].t, span = Math.max(1, moments[moments.length - 1].t - t0); moments.forEach((m) => ticks.appendChild(h('i', { style: 'left:' + ((m.t - t0) / span * 100).toFixed(2) + '%' }))); }
+
+    let cur = null, token = 0;
+    async function go(i) {
+      const m = moments[i]; if (!m) return; const my = ++token; cur = m;
+      const a = ago(m.t); time.textContent = a.when; sub.textContent = a.rel + (m.label ? ' · ' + T(m.label) : '');
+      range.setAttribute('aria-valuetext', a.when);
+      const cp = await getCp(m.t); if (my !== token || !cp) return;
+      paintMini(mini, cp.wins || []);
+      let ch = await diff(m.t); if (my !== token) return;
+      if (opts.path) ch = ch.filter((c) => c.path === opts.path).concat(ch.some((c) => c.path === opts.path) ? [] : [{ path: opts.path, kind: 'same' }]);
+      allB.textContent = T(opts.path ? 'Restore This Version' : 'Restore All Files');
+      allB.disabled = !ch.some((c) => c.kind !== 'same'); winB.disabled = !(cp.wins || []).length;
+      pv.replaceChildren();
+      listEl.replaceChildren(...(ch.length ? ch.map((c) => row(c, m.t)) : [h('p', { class: 'rw-note' }, T('Nothing changed since then.'))]));
+      if (opts.path) preview(m.t, opts.path);
+    }
+    function row(c, t) {
+      const name = PatOS.fs.basename(c.path), dir = PatOS.fs.dirname(c.path);
+      const btn = c.kind === 'same' ? null : h('button', { class: 'btn sm', onclick: async (e) => { e.stopPropagation(); await one(t, c.path, btn); } }, T(c.kind === 'added' ? 'Put in Trash' : 'Restore'));
+      const el = h('div', { class: 'rw-row', role: 'listitem', tabindex: '0', onclick: () => preview(t, c.path), onkeydown: (e) => { if (e.key === 'Enter') preview(t, c.path); } },
+        h('span', { class: 'rw-ic', html: PatOS.fileIconHTML(name, PatOS.fs.get(c.path) || { type: 'file' }) }),
+        h('span', { class: 'rw-nm' }, h('b', {}, name), h('small', {}, T(c.kind === 'same' ? 'Same as now' : KIND[c.kind]) + ' · ' + dir)), btn);
+      return el;
+    }
+    async function one(t, path, btn) {
+      try { if (btn) btn.disabled = true; await checkpoint('Before Rewind'); const r = await restoreFile(t, path); PatOS.notify({ title: T(r === 'trash' ? 'Moved to the Trash' : 'File restored'), body: PatOS.fs.basename(path), icon: 'finder', duration: 3000 }); }
+      catch (e) { PatOS.notify({ title: T('Couldn’t restore'), body: T(e.message || 'Unknown error'), icon: 'finder', duration: 4000 }); }
+      go(+range.value);
+    }
+    async function preview(t, path) {
+      const f = await fileAt(t, path); pv.replaceChildren();
+      if (!f) return pv.appendChild(h('p', { class: 'rw-note' }, T('This file didn’t exist then.')));
+      if (f.node.blob || String(f.text).startsWith('data:')) return pv.appendChild(h('p', { class: 'rw-note' }, PatOS.fs.basename(path) + ' · ' + PatOS.fmtBytes(f.node.size || (f.text || '').length)));
+      pv.appendChild(h('pre', { class: 'rw-text' }, String(f.text || '').slice(0, 4000) || T('(empty)')));
+    }
+    function paintMini(box, wins) {
+      box.replaceChildren(); const W = innerWidth || 1, H = innerHeight || 1;
+      box.style.aspectRatio = W + ' / ' + H;
+      if (!wins.length) return box.appendChild(h('p', { class: 'rw-note' }, T('No windows were open.')));
+      wins.forEach((w) => {
+        const app = PatOS.apps[w.app] || {};
+        const r = w.max ? { x: 0, y: 28, w: W, h: H - 28 } : w;
+        const s = 'left:' + (r.x / W * 100).toFixed(2) + '%;top:' + (r.y / H * 100).toFixed(2) + '%;width:' + (r.w / W * 100).toFixed(2) + '%;height:' + (r.h / H * 100).toFixed(2) + '%';
+        box.appendChild(h('div', { class: 'rw-win' + (w.min ? ' min' : '') + (w.active ? ' on' : ''), style: s }, h('div', { class: 'rw-bar' }, h('span', { class: 'rw-aic', html: PatOS.iconHTML(app.icon || w.app) }), h('span', {}, w.title || app.name || w.app)), h('div', { class: 'rw-wic', html: PatOS.iconHTML(app.icon || w.app) })));
+      });
+    }
+    range.oninput = () => go(+range.value);
+    winB.onclick = async () => { if (!cur) return; const n = await reopenWindows(cur.t); close(); if (n) PatOS.notify({ title: T('Your windows are back'), body: n + ' ' + T(n === 1 ? 'window was reopened.' : 'windows were reopened.'), icon: 'about', duration: 3000 }); };
+    allB.onclick = async () => {
+      if (!cur) return;
+      if (opts.path) return one(cur.t, opts.path, allB);
+      const ok = await PatOS.confirmBox(T('Restore all files?'), T('Every file goes back to how it was at this moment. Files made since then go to the Trash. You can rewind this too.'), { ok: T('Restore All'), icon: 'finder' });
+      if (!ok) return; allB.disabled = true;
+      const r = await restoreAll(cur.t);
+      PatOS.notify({ title: T('Files restored'), body: r.restored + ' ' + T(r.restored === 1 ? 'file' : 'files') + (r.failed ? ' · ' + r.failed + ' ' + T('couldn’t be restored') : ''), icon: 'finder', duration: 4000 });
+      moments = await list(); go(+range.value);
+    };
+    ui.onKey = (e) => {
+      if (!ui || document.querySelector('.dlg-layer')) return;
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+      else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.target !== range && !e.target.closest('input, textarea')) { e.preventDefault(); range.value = Math.max(0, Math.min(moments.length - 1, +range.value + (e.key === 'ArrowLeft' ? -1 : 1))); go(+range.value); }
+    };
+    document.addEventListener('keydown', ui.onKey, true);
+    if (moments.length) { let i = moments.length - 1; if (opts.t) { const k = moments.findIndex((m) => m.t >= opts.t); if (k >= 0) i = k; } else if (moments.length > 1) i = moments.length - 2; range.value = i; go(i); }
+    setTimeout(() => (moments.length ? range : closeB).focus(), 30);
+    return layer;
+  }
+  function close() { if (!ui) return; document.removeEventListener('keydown', ui.onKey, true); ui.layer.remove(); ui = null; }
+  const toggle = (o) => (ui ? close() : show(o));
+
+  PatOS.rewind = { open, list, checkpoint, diff, fileAt, versionsOf, restoreFile, restoreAll, reopenWindows, usage, erase, setOn, prune, keepers, show, close, toggle, get on() { return on(); }, get isOpen() { return !!ui; } };
+})();
+
+</script>
+  <script type="patos/js">
 /* Handoff: pick up on this device what you were just doing on your other one.
    Each device keeps one small record, handoff:<device id>, of the window you are using there: which app, what is open in it
    (a file's path, a note's id, a website's address, a folder; never what is inside) and its title. Sync carries these records
@@ -28200,6 +28578,7 @@ html.mobile .tr-mini { bottom: 96px; }
           PatOS.menu([
             { label: PatOS.t('Open'), action: () => sel.forEach((p) => PatOS.openFile(p)) },
             { label: PatOS.t('Quick Look'), shortcut: 'Space', action: () => PatOS.quickLook(it.path, list.filter((x) => !x.app).map((x) => x.path)) },
+            it.type !== 'dir' && sel.length === 1 && PatOS.rewind ? { label: PatOS.t('Rewind This File…'), action: () => PatOS.rewind.show({ path: it.path }) } : null,
             { divider: true },
             { label: PatOS.t('Copy'), shortcut: 'Ctrl+C', action: () => copySel(false) },
             { label: PatOS.t('Cut'), shortcut: 'Ctrl+X', action: () => copySel(true) },
@@ -39168,7 +39547,12 @@ window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.dat
               row(T('Empty Trash'), h('button', { class: 'btn', onclick: () => { PatOS.fs.emptyTrash(); render(); } }, T('Empty'))),
               row(T('Back up everything'), h('button', { class: 'btn', onclick: exportAll }, T('Download backup…'))),
               row(T('Restore backup'), h('button', { class: 'btn', onclick: importAll }, T('Restore…'))),
-              row(T('Erase all content and settings'), h('button', { class: 'btn danger', onclick: async () => { if (await PatOS.confirmBox(T('Erase PatOS?'), T('Everything in PatOS will be erased and it will start fresh. This cannot be undone.'), { ok: T('Erase'), danger: true, icon: 'settings' })) { await PatOS.store.clearAll(); PatOS._leaving = true; location.reload(); } } }, T('Erase PatOS…'))))];
+              row(T('Erase all content and settings'), h('button', { class: 'btn danger', onclick: async () => { if (await PatOS.confirmBox(T('Erase PatOS?'), T('Everything in PatOS will be erased and it will start fresh. This cannot be undone.'), { ok: T('Erase'), danger: true, icon: 'settings' })) { await PatOS.store.clearAll(); PatOS._leaving = true; location.reload(); } } }, T('Erase PatOS…')))),
+            // (5.2) Rewind: moments of the files and windows, kept on this device (js/rewind.js)
+            PatOS.rewind ? (() => { const used = h('span', { class: 'st-val' }, '…'); PatOS.rewind.usage().then((u) => { used.textContent = u.moments + ' ' + T(u.moments === 1 ? 'moment' : 'moments') + ' · ' + PatOS.fmtBytes(u.bytes); }).catch(() => { used.textContent = '—'; });
+              return group(row(T('Rewind'), toggle('rewind', () => PatOS.rewind.setOn(PatOS.settings.rewind)), T('Keeps a moment of your files and windows every few minutes, for 30 days, on this device only. Alt+Z opens it.')),
+                row(T('History'), h('div', { class: 'st-inline' }, used, h('button', { class: 'btn', onclick: () => PatOS.rewind.show() }, T('Open Rewind')))),
+                row(T('Erase Rewind history'), h('button', { class: 'btn danger', onclick: async () => { if (await PatOS.confirmBox(T('Erase Rewind history?'), T('Every earlier moment is erased. Your files and windows now stay as they are.'), { ok: T('Erase'), danger: true, icon: 'settings' })) { await PatOS.rewind.erase(); render(); } } }, T('Erase…')))); })() : null];
         }
       };
       let filter = '';

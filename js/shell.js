@@ -263,6 +263,7 @@
         { label: 'Settings…', action: () => PatOS.launch('settings') },
         { label: 'App Library (Launchpad)', action: () => PatOS.launchpad.show() },
         { divider: true },
+        { label: 'Rewind…', shortcut: 'Alt+Z', action: () => PatOS.rewind && PatOS.rewind.show() },
         { label: 'Force Quit…', action: () => PatOS.launch('activity') },
         { divider: true },
         { label: 'Sleep', action: () => PatOS.power.sleep() },
@@ -1843,6 +1844,7 @@
         n: () => newWindow(w ? w.app.id : 'finder'),
         l: () => PatOS.launchpad.toggle(),
         f: () => w && (w.app.resizable === false ? null : w.toggleFullscreen()),
+        z: () => PatOS.rewind && PatOS.rewind.toggle(), // (5.2) Rewind
         t: () => PatOS.launch('terminal'),
         e: () => PatOS.launch('finder'),
         b: () => PatOS.launch('browser'),

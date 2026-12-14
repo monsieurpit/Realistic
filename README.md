@@ -6,7 +6,7 @@ Linux, iPhone and Android. On a phone it turns into a phone OS.
 ![PatOS](assets/icon.svg)
 
 - **Released version:** 5.1.1 (frozen in `releases/5.1.1`): 5.1 "Unity" (universal drag and drop, pasting screenshots anywhere, App Exposé) with the new storage: every file is saved as its own record named after its content, so an edit saves only that file and older versions can still read everything ([docs/STORAGE.md](docs/STORAGE.md)). Installs on every stable device after a 10-second notice. Releases normally offer Wait 15 Minutes next to Update Now (`installAfter`).
-- **In beta:** nothing right now; the next beta starts from 5.1.0. Plan for what is left: [docs/ROADMAP-5.1.md](docs/ROADMAP-5.1.md).
+- **In beta:** PatOS 5.2 "Continuum" (beta 1): Rewind. PatOS keeps a moment of your files and windows every few minutes; Alt+Z goes back to one and brings back a file, every file or the windows ([docs/REWIND.md](docs/REWIND.md)). Plan: [docs/ROADMAP-FUTURE-FEATURES.md](docs/ROADMAP-FUTURE-FEATURES.md).
 - **Languages:** English and French, everywhere.
 - **AI only if you ask for it:** Pat, search and the "smart" features are written rules you can read. **Pat Intelligence** (4.2, beta, off unless you request it) adds a language model that runs on PatOS's own computer, not at an AI company. See [docs/PAT-INTELLIGENCE.md](docs/PAT-INTELLIGENCE.md).
 

@@ -985,7 +985,12 @@
               row(T('Empty Trash'), h('button', { class: 'btn', onclick: () => { PatOS.fs.emptyTrash(); render(); } }, T('Empty'))),
               row(T('Back up everything'), h('button', { class: 'btn', onclick: exportAll }, T('Download backup…'))),
               row(T('Restore backup'), h('button', { class: 'btn', onclick: importAll }, T('Restore…'))),
-              row(T('Erase all content and settings'), h('button', { class: 'btn danger', onclick: async () => { if (await PatOS.confirmBox(T('Erase PatOS?'), T('Everything in PatOS will be erased and it will start fresh. This cannot be undone.'), { ok: T('Erase'), danger: true, icon: 'settings' })) { await PatOS.store.clearAll(); PatOS._leaving = true; location.reload(); } } }, T('Erase PatOS…'))))];
+              row(T('Erase all content and settings'), h('button', { class: 'btn danger', onclick: async () => { if (await PatOS.confirmBox(T('Erase PatOS?'), T('Everything in PatOS will be erased and it will start fresh. This cannot be undone.'), { ok: T('Erase'), danger: true, icon: 'settings' })) { await PatOS.store.clearAll(); PatOS._leaving = true; location.reload(); } } }, T('Erase PatOS…')))),
+            // (5.2) Rewind: moments of the files and windows, kept on this device (js/rewind.js)
+            PatOS.rewind ? (() => { const used = h('span', { class: 'st-val' }, '…'); PatOS.rewind.usage().then((u) => { used.textContent = u.moments + ' ' + T(u.moments === 1 ? 'moment' : 'moments') + ' · ' + PatOS.fmtBytes(u.bytes); }).catch(() => { used.textContent = '—'; });
+              return group(row(T('Rewind'), toggle('rewind', () => PatOS.rewind.setOn(PatOS.settings.rewind)), T('Keeps a moment of your files and windows every few minutes, for 30 days, on this device only. Alt+Z opens it.')),
+                row(T('History'), h('div', { class: 'st-inline' }, used, h('button', { class: 'btn', onclick: () => PatOS.rewind.show() }, T('Open Rewind')))),
+                row(T('Erase Rewind history'), h('button', { class: 'btn danger', onclick: async () => { if (await PatOS.confirmBox(T('Erase Rewind history?'), T('Every earlier moment is erased. Your files and windows now stay as they are.'), { ok: T('Erase'), danger: true, icon: 'settings' })) { await PatOS.rewind.erase(); render(); } } }, T('Erase…')))); })() : null];
         }
       };
       let filter = '';

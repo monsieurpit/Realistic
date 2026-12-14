@@ -259,6 +259,7 @@
     askFullscreen: true,
     iconStyle: 'auto',       // auto (follows light or dark mode) | dark | light: the tiles behind the app icons
     reopenWindows: true,
+    rewind: true,            // (5.2) Rewind keeps moments of the files and windows (js/rewind.js, Settings › Storage)
     timeline: true, timelineClips: true, timelineDays: 30,
     handoff: true,           // Handoff: continue on your other devices what you were doing (js/handoff.js)
     betaUpdates: false,      // Settings › Software Update › Beta updates
@@ -513,7 +514,7 @@
     } else if (typeof n.content === 'string' && n.content.length) toMove++;
   })(root, '/');
   if (toMove && PatOS.store.idb) setTimeout(() => { try { saveFSNow(); } catch (e) { PatOS.errors.report(e, 'storage move to file records', { category: 'storage' }); } }, 2500); // (once: files saved by an older version)
-  const pendingBlobIds = new Set(); let gcBlobs = false;
+  const pendingBlobIds = new Set(); let gcBlobs = false, lastSaved = null, heldBlobs = new Set();
   function saveFSNow() {
     if (!PatOS.store.idb) { PatOS.store.set('fs', root); return; }
     const seen = new Set(), liveBlobs = new Set();
@@ -537,14 +538,14 @@
     };
     const tree = slim(root);
     Object.keys(persistedFC).forEach((k) => { if (!seen.has(k)) { delete persistedFC[k]; delete fcPut[k]; fcDel.add(k); } });
-    PatOS.store.set('fs', tree);
+    PatOS.store.set('fs', tree); lastSaved = tree; // (Rewind keeps copies of these: never changed after this)
     if (gcBlobs) { gcBlobs = false; collectBlobs(liveBlobs); }
   }
   function collectBlobs(live) {
     if (!DBH) return;
     try {
       const tx = DBH.transaction('blobs', 'readwrite'), st = tx.objectStore('blobs'), req = st.getAllKeys();
-      req.onsuccess = () => req.result.forEach((k) => { if (!live.has(k) && !pendingBlobIds.has(k)) st.delete(k); });
+      req.onsuccess = () => req.result.forEach((k) => { if (!live.has(k) && !pendingBlobIds.has(k) && !heldBlobs.has(k)) st.delete(k); }); // (held: Rewind can still bring it back)
     } catch (e) {}
   }
   const saveFS = PatOS.debounce(saveFSNow, 250);
@@ -751,6 +752,12 @@
       const key = n.blob || path + n.mtime; blobUrls[key] = blobUrls[key] || PatOS.fs.getBlob(path).then((b) => (b ? URL.createObjectURL(b) : null));
       return blobUrls[key];
     },
+    /* (5.2) for Rewind (js/rewind.js): the tree as last saved (names, details and "cref"), the text a record holds, a big
+       file's data by its id, and the big files emptying the Trash must keep because an earlier moment still has them */
+    savedTree(fresh) { if (fresh || !lastSaved) { try { saveFSNow(); } catch (e) { return null; } } return lastSaved; }, // (fresh: save first, so it has the last change)
+    textOf: (key) => (key in persistedFC ? persistedFC[key] : null),
+    blobById: (id) => new Promise((res) => { if (!DBH || !id) return res(null); try { const r = DBH.transaction('blobs').objectStore('blobs').get(id); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); } catch (e) { res(null); } }),
+    holdBlobs(ids) { heldBlobs = new Set(ids || []); },
     reset() { root = seedFS(); saveFSNow(); PatOS.emit('fs', { path: '/', dir: '/' }); }, // (saveFSNow also removes the old files' records)
     /* integrity: what loading found, the damaged copies kept, and a full check (nothing is changed by the check) */
     integrity: {

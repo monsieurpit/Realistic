@@ -1,5 +1,29 @@
 [
   {
+    "version": "5.2.0",
+    "beta": 1,
+    "shown": 1,
+    "date": "2026-12-14",
+    "title": {
+      "en": "PatOS 5.2: Continuum",
+      "fr": "PatOS 5.2 : Continuum"
+    },
+    "notes": {
+      "en": [
+        "Rewind: PatOS now keeps a moment of your files and windows every few minutes. Press Alt+Z (or choose Rewind… in the PatOS menu) to go back in time: drag the slider to an earlier moment and see its windows and every file that changed since.",
+        "Bring back one file, every file, or the windows that were open. Files made since then go to the Trash, never deleted, and PatOS keeps a moment just before, so you can rewind a rewind.",
+        "In Finder, right-click a file and choose Rewind This File… to see its earlier versions and restore one.",
+        "Moments stay on this device only: everything from the last day, one an hour for a week, then one a day for 30 days. Settings › Storage shows how much space Rewind uses, turns it off, or erases its history."
+      ],
+      "fr": [
+        "Rewind : PatOS garde maintenant un moment de vos fichiers et fenêtres toutes les quelques minutes. Appuyez sur Alt+Z (ou choisissez Rewind… dans le menu PatOS) pour revenir en arrière : glissez le curseur vers un moment précédent et voyez ses fenêtres et chaque fichier modifié depuis.",
+        "Ramenez un fichier, tous les fichiers ou les fenêtres qui étaient ouvertes. Les fichiers créés depuis vont à la corbeille, jamais supprimés, et PatOS garde un moment juste avant, pour que vous puissiez annuler un retour en arrière.",
+        "Dans le Finder, faites un clic droit sur un fichier et choisissez Rewind sur ce fichier… pour voir ses versions précédentes et en restaurer une.",
+        "Les moments restent sur cet appareil seulement : tout ce qui date du dernier jour, un par heure pendant une semaine, puis un par jour pendant 30 jours. Réglages › Stockage montre l’espace utilisé par Rewind, le désactive ou efface son historique."
+      ]
+    }
+  },
+  {
     "version": "5.1.1",
     "date": "2026-12-14",
     "installNow": true,

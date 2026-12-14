@@ -470,6 +470,7 @@
           PatOS.menu([
             { label: PatOS.t('Open'), action: () => sel.forEach((p) => PatOS.openFile(p)) },
             { label: PatOS.t('Quick Look'), shortcut: 'Space', action: () => PatOS.quickLook(it.path, list.filter((x) => !x.app).map((x) => x.path)) },
+            it.type !== 'dir' && sel.length === 1 && PatOS.rewind ? { label: PatOS.t('Rewind This File…'), action: () => PatOS.rewind.show({ path: it.path }) } : null,
             { divider: true },
             { label: PatOS.t('Copy'), shortcut: 'Ctrl+C', action: () => copySel(false) },
             { label: PatOS.t('Cut'), shortcut: 'Ctrl+X', action: () => copySel(true) },
