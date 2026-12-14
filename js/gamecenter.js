@@ -110,13 +110,14 @@
       if (r.win && r.level === 6) s.ev.big = (s.ev.big || 0) + 1;
       a[game] = s; store.set('gcStats', a);
       if (GAMES[game].board && score > 0 && score > before) post(game, score);
-      if (GAMES[game].board && score > 0) { const wb = weekBoard(game); const wk = store.get('gcWeekBest', {}) || {}; if (score > (wk[wb] || 0)) { const keep = {}; Object.keys(wk).filter((k) => k.endsWith(wb.slice(-7))).forEach((k) => { keep[k] = wk[k]; }); keep[wb] = score; store.set('gcWeekBest', keep); post(wb, score); } }
+      let newWeek = false; // (5.3: the Pill says so)
+      if (GAMES[game].board && score > 0) { const wb = weekBoard(game); const wk = store.get('gcWeekBest', {}) || {}; if (score > (wk[wb] || 0)) { newWeek = true; const keep = {}; Object.keys(wk).filter((k) => k.endsWith(wb.slice(-7))).forEach((k) => { keep[k] = wk[k]; }); keep[wb] = score; store.set('gcWeekBest', keep); post(wb, score); } }
       if (r.daily) {
         const days = store.get('gcDailyDays', []) || []; if (!days.includes(r.daily)) store.set('gcDailyDays', days.concat([r.daily]).slice(-400));
         const key = dailyKey(game, r.daily); if (game !== '2048') s.ev.daily = (s.ev.daily || 0) + 1, a[game] = s, store.set('gcStats', a);
         const db = store.get('gcDailyBest', {}) || {}; if (score > (db[key] || 0)) { db[key] = score; store.set('gcDailyBest', db); post(game + '-d' + r.daily, score); }
       }
-      checkAch(game); PatOS.emit && PatOS.emit('gc', { game, score, best: s.best, newBest: score > before && before > 0 });
+      checkAch(game); PatOS.emit && PatOS.emit('gc', { game, score, best: s.best, newBest: score > before && before > 0, newWeek, week: newWeek ? weekBoard(game) : null });
       return { best: s.best, newBest: score > before && before > 0 };
     },
     /* another moment worth counting (a ball bought) */

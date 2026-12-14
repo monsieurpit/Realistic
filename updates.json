@@ -1,5 +1,31 @@
 [
   {
+    "version": "5.3.0",
+    "beta": 1,
+    "date": "2026-12-14",
+    "shown": 1,
+    "title": {
+      "en": "PatOS 5.3: Together",
+      "fr": "PatOS 5.3 : Ensemble"
+    },
+    "notes": {
+      "en": [
+        "The PatOS Pill has a new look: a cleaner capsule, and an Activity Overview with the date and time, your activities in one group, and quick controls.",
+        "Shelf: drag files, pictures, text or links onto the Pill to keep them there. Open the Pill (Alt+A) and drag them out into any app, Finder or the desktop when you need them. Click one to open it, or to copy its text.",
+        "Quick controls in the Pill: start a 1, 5, 10 or 25 minute timer, or turn Do Not Disturb on or off, even when nothing else is happening.",
+        "Game results in the Pill: a new best this week shows right away, with where it puts you among your friends. Click it to see the leaderboard.",
+        "Settings › Desktop & Multitasking › PatOS Pill turns the Shelf, quick controls and game results on or off."
+      ],
+      "fr": [
+        "La pilule PatOS a une nouvelle allure : une capsule plus épurée, et un aperçu des activités avec la date et l’heure, tes activités regroupées, et des commandes rapides.",
+        "Étagère : glisse des fichiers, des images, du texte ou des liens sur la pilule pour les garder. Ouvre la pilule (Alt+A) et glisse-les dans n’importe quelle app, le Finder ou le bureau quand tu en as besoin. Clique sur l’un d’eux pour l’ouvrir, ou pour copier son texte.",
+        "Commandes rapides dans la pilule : lance une minuterie de 1, 5, 10 ou 25 minutes, ou active Ne pas déranger, même quand rien d’autre ne se passe.",
+        "Résultats de jeux dans la pilule : un nouveau record de la semaine s’affiche tout de suite, avec ta place parmi tes amis. Clique dessus pour voir le classement.",
+        "Réglages › Bureau et multitâche › Pilule PatOS active ou désactive l’étagère, les commandes rapides et les résultats de jeux."
+      ]
+    }
+  },
+  {
     "version": "5.2.0",
     "date": "2026-12-14",
     "installNow": true,

@@ -411,12 +411,73 @@
       h('div', { class: 'pl-bubble' }, r.sub || ''),
       h('div', { class: 'pl-form' }, input, h('button', { class: 'pl-act main pl-send', 'aria-label': T('Send'), title: T('Send'), onclick: (e) => { e.stopPropagation(); send(); }, html: sym('send') })));
   }
+  /* (5.3) the Activity Overview: the date and time, what matters most, the rest in one group, the Shelf, what finished, and
+     quick controls (a timer, Do Not Disturb) so the Pill is useful even when nothing is happening */
   function overview(all) {
-    const main = all[0], rest = all.slice(1);
+    const main = all[0], rest = all.slice(1), now = new Date();
     const showHist = S().pillHistory !== false && hist.length;
-    return h('div', { class: 'pl-list' }, main ? mainCard(main) : h('div', { class: 'pl-none' }, T('Nothing is happening right now.')),
-      rest.length ? h('div', { class: 'pl-sec' }, h('small', {}, T('Activities')), ...rest.slice(0, 8).map(row)) : null,
-      showHist ? h('div', { class: 'pl-sec' }, h('small', {}, T('Recently finished'), h('button', { class: 'pl-clear', onclick: (e) => { e.stopPropagation(); hist = []; saveHist(); render(); } }, T('Clear'))), ...hist.slice(0, 4).map(histRow)) : null);
+    return h('div', { class: 'pl-list' },
+      h('div', { class: 'pl-top' }, h('span', {}, now.toLocaleDateString(PatOS.locale, { weekday: 'long', day: 'numeric', month: 'long' })), h('b', { class: 'pl-now' }, timeAt(now))),
+      main ? mainCard(main) : h('div', { class: 'pl-none' }, T('Nothing is happening right now.')),
+      rest.length ? h('div', { class: 'pl-sec' }, h('small', {}, T('Activities')), h('div', { class: 'pl-group' }, ...rest.slice(0, 8).map(row))) : null,
+      shelfOn() ? shelfSec() : null,
+      showHist ? h('div', { class: 'pl-sec' }, h('small', {}, T('Recently finished'), h('button', { class: 'pl-clear', onclick: (e) => { e.stopPropagation(); hist = []; saveHist(); render(); } }, T('Clear'))), h('div', { class: 'pl-group' }, ...hist.slice(0, 4).map(histRow))) : null,
+      S().pillQuick !== false ? quickBar() : null);
+  }
+
+  /* ---------- (5.3) the Shelf: drop files, pictures, text or links on the Pill; they wait there until you drag them out ---------- */
+  const SHELF_MAX = 12, SHELF_DIR = '/Documents/Shelf';
+  let shelf = PatOS.store.get('pillShelf', []) || [];
+  const shelfOn = () => S().pillShelf !== false;
+  const saveShelf = () => PatOS.store.set('pillShelf', shelf);
+  const shelfKey = (x) => x.path || x.url || 'text:' + x.text;
+  const shelfLive = () => shelf.filter((x) => !x.path || PatOS.fs.exists(x.path));
+  const SHELF_TYPES = ['file', 'image', 'document', 'folder', 'text', 'url'];
+  async function shelve(items) {
+    if (!shelfOn()) return;
+    if ((items || []).some((i) => i.file) && !PatOS.fs.exists(SHELF_DIR)) { try { PatOS.fs.mkdir(SHELF_DIR); } catch (e) {} }
+    const got = PatOS.dnd ? await PatOS.dnd.save(items, SHELF_DIR) : items;
+    const add = got.map((it) => it.path ? { type: it.type, path: it.path, name: PatOS.fs.basename(it.path) }
+      : it.type === 'url' && it.url ? { type: 'url', url: String(it.url).slice(0, 2000), name: String(it.url).replace(/^https?:\/\/(www\.)?/, '').slice(0, 80) }
+      : it.type === 'text' && it.text ? { type: 'text', text: String(it.text).slice(0, 20000), name: String(it.text).trim().split('\n')[0].slice(0, 80) || T('Text') } : null).filter(Boolean);
+    if (!add.length) return;
+    const keys = new Set(add.map(shelfKey)); shelf = add.concat(shelf.filter((x) => !keys.has(shelfKey(x)))).slice(0, SHELF_MAX); saveShelf();
+    flash({ kind: 'shelf', lead: glyph('download', '#fff'), title: T('On the Shelf'), sub: add.length === 1 ? add[0].name : T('{n} items').replace('{n}', add.length), status: 'done' });
+    schedule();
+  }
+  const itemOf = (x) => x.path ? (PatOS.actions ? PatOS.actions.of(x.path) : { type: 'file', path: x.path }) : x.type === 'url' ? { type: 'url', url: x.url } : { type: 'text', text: x.text };
+  function openShelf(x) {
+    if (x.path) { collapse(); PatOS.openFile(x.path); }
+    else if (x.type === 'url') { collapse(); PatOS.launch('browser', { url: x.url }); }
+    else { try { navigator.clipboard.writeText(x.text); } catch (e) {} flash({ kind: 'shelf', lead: glyph('copy', '#fff'), title: T('Copied'), sub: x.name }); collapse(); }
+  }
+  function tile(x) {
+    let face;
+    if (x.path && x.type === 'image') { face = h('img', { alt: '', draggable: 'false' }); PatOS.fs.blobURL(x.path).then((u) => { if (u) face.src = u; }); }
+    else face = h('span', { class: 'pl-tf', html: sym(x.type === 'url' ? 'link' : x.type === 'text' ? 'sticky' : x.type === 'folder' ? 'folder' : 'doc') });
+    const el = h('div', { class: 'pl-tile', role: 'button', tabindex: '0', title: x.name + (x.path ? '' : ''), 'aria-label': x.name, onclick: (e) => { e.stopPropagation(); openShelf(x); }, onkeydown: (e) => { if (e.key === 'Enter') { e.stopPropagation(); openShelf(x); } if (e.key === 'Delete' || e.key === 'Backspace') { e.stopPropagation(); shelf = shelf.filter((y) => y !== x); saveShelf(); render(); } } },
+      h('span', { class: 'pl-tface' + (x.type === 'image' ? ' pic' : '') }, face), h('span', { class: 'pl-tn' }, x.name),
+      h('button', { class: 'pl-tx', 'aria-label': T('Remove from Shelf'), title: T('Remove from Shelf'), html: sym('close'), onclick: (e) => { e.stopPropagation(); shelf = shelf.filter((y) => y !== x); saveShelf(); render(); } }));
+    if (PatOS.dnd) PatOS.dnd.source(el, () => [itemOf(x)]);
+    return el;
+  }
+  function shelfSec() {
+    const items = shelfLive();
+    return h('div', { class: 'pl-sec pl-shelf' }, h('small', {}, T('Shelf'), items.length ? h('button', { class: 'pl-clear', onclick: (e) => { e.stopPropagation(); shelf = []; saveShelf(); render(); } }, T('Clear')) : null),
+      items.length ? h('div', { class: 'pl-tiles' }, ...items.map(tile)) : h('div', { class: 'pl-empty' }, T('Drag files, pictures, text or links onto the Pill to keep them here.')));
+  }
+
+  /* ---------- (5.3) quick controls: start a timer, Do Not Disturb ---------- */
+  function quickBar() {
+    const x = tm(); const timing = x.running || (x.left > 0 && x.left < x.total);
+    const fm = PatOS.focus && PatOS.focus.current();
+    const start = (min) => { const y = { running: true, total: min * 60000, left: min * 60000, end: Date.now() + min * 60000, label: '' }; schedTm(y); saveTm(y); };
+    return h('div', { class: 'pl-quick' },
+      timing ? h('span', { class: 'pl-qnote' }, T('A timer is running')) : h('div', { class: 'pl-seg', role: 'group', 'aria-label': T('Start a timer') },
+        h('span', { class: 'pl-seg-i', html: sym('timer'), 'aria-hidden': 'true' }),
+        h('span', { class: 'pl-segs' }, ...[1, 5, 10, 25].map((m) => h('button', { class: 'pl-sg', 'aria-label': T('Start a timer') + ': ' + m + ' min', title: m + ' min', onclick: (e) => { e.stopPropagation(); start(m); } }, String(m)))),
+        h('span', { class: 'pl-seg-u', 'aria-hidden': 'true' }, 'min')),
+      PatOS.focus ? h('button', { class: 'pl-dnd' + (fm ? ' on' : ''), 'aria-pressed': String(!!fm), 'aria-label': T(fm ? fm.name : 'Do Not Disturb'), title: T(fm ? fm.name : 'Do Not Disturb'), onclick: (e) => { e.stopPropagation(); PatOS.focus.set(fm ? null : 'dnd'); schedule(); }, html: sym(fm ? fm.icon || 'moon' : 'moon') }) : null);
   }
 
   function build() {
@@ -426,6 +487,9 @@
     srLive = h('div', { class: 'pl-sr', 'aria-live': 'polite' });
     measure = h('div', { id: 'pill-measure', 'aria-hidden': 'true' });
     wrap.append(pill, side, srLive, measure); document.body.appendChild(wrap);
+    pill.dataset.drop = T('Keep on the Shelf');
+    if (PatOS.dnd) PatOS.dnd.target(pill, { accepts: (items) => shelfOn() && items.some((i) => SHELF_TYPES.includes(i.type)), hint: true, overClass: 'pl-over', ignore: '.pl-in, .pl-tile', drop: (items) => shelve(items.filter((i) => SHELF_TYPES.includes(i.type))) });
+    setInterval(() => { if (mode === 'expanded') schedule(); }, 20000);
     pill.addEventListener('pointerenter', () => { clearTimeout(leaveT); if (flashNow) { clearTimeout(flashT); } else if (mode === 'compact' && !PatOS.isMobile && S().pillHover !== false) hoverT = setTimeout(() => expand(false), 420); });
     pill.addEventListener('pointerleave', () => { clearTimeout(hoverT); if (flashNow) flashT = setTimeout(endFlash, 900); if (mode === 'expanded' && !pinned && S().pillAutoCollapse !== false) leaveT = setTimeout(collapse, 380); });
     let wheelAcc = 0, wheelT = 0, downX = null, swiped = false;
@@ -498,8 +562,9 @@
       mode = 'idle'; wrap.classList.add('show', 'idle'); wrap.classList.remove('flashing', 'two', 'urgent');
       wrap.className = wrap.className.replace(/\bfs-\w+/g, '').trim() + ' fs-' + (S().pillFs || 'important');
       pill.classList.remove('toned', 'has-p', 'ringing'); pill.style.setProperty('--pl-p', '0');
-      morph(h('div', { class: 'pl-idle' }), 'idle', false);
-      pill.setAttribute('aria-label', T('Activity Overview') + (hist.length ? ' · ' + hist.length + ' ' + T('finished recently') : ''));
+      const sn = shelfOn() ? shelfLive().length : 0;
+      morph(h('div', { class: 'pl-idle' + (sn ? ' has-shelf' : '') }, sn ? h('span', { class: 'pl-idle-shelf', 'aria-hidden': 'true' }, h('span', { html: sym('download') }), String(sn)) : null), 'idle:' + sn, false);
+      pill.setAttribute('aria-label', T('Activity Overview') + (hist.length ? ' · ' + hist.length + ' ' + T('finished recently') : '') + (sn ? ' · ' + T('Shelf') + ': ' + sn : ''));
       cancelAnimationFrame(barsRaf); barsRaf = 0; tick(); return;
     }
     wrap.classList.remove('idle');
@@ -518,7 +583,7 @@
       if (lastKey !== 'r:' + replyTo.kind) { morph(replyCard(replyTo), 'r:' + replyTo.kind, true); setTimeout(() => { const i = pill.querySelector('.pl-in'); if (i) i.focus(); }, 120); }
       wrap.classList.remove('two'); tick(); return;
     }
-    if (mode === 'expanded' && !flashNow) morph(overview(c.all), 'x:' + c.all.map((x) => x.id).join(',') + ':' + hist.length, true);
+    if (mode === 'expanded' && !flashNow) morph(overview(c.all), 'x:' + c.all.map((x) => x.id).join(',') + ':' + hist.length + ':' + shelf.length + ':' + new Date().getMinutes() + ':' + !!(PatOS.focus && PatOS.focus.current()) + ':' + tm().running, true);
     else morph(compactEl(it), flashNow ? 'f:' + (flashNow.kind || flashNow.title) : 'c:' + it.id, false);
     pill.setAttribute('aria-label', T('Activities') + ': ' + c.all.map((x) => x.title + (x.state ? ', ' + x.state : '')).join('; '));
     const two = mode === 'compact' && !flashNow && c.compact.length > 1 && S().pillBubble !== false;
@@ -556,6 +621,19 @@
   addEventListener('online', () => { flash({ kind: 'net', lead: glyph('wifi', TONE.done), title: T('Back online'), tone: TONE.done }); schedule(); });
   PatOS.on('alarm:fire', (x) => { if (x && (x.kind === 'timer' || x.kind === 'alarm')) addHist({ title: x.title, sub: T(x.kind === 'timer' ? 'Timer' : 'Alarm'), app: x.app || 'clock', status: 'done' }); schedule(); });
   PatOS.on('alarm:stop', schedule);
+  /* (5.3) a new best this week in a game, and where it puts you among your friends */
+  PatOS.on('gc', async (e) => {
+    if (!e || !e.newWeek || S().pillGames === false || !PatOS.gc) return;
+    const G = (PatOS.gc.GAMES || {})[e.game] || {}; let rank = null, n = 0;
+    try {
+      const l = await Promise.race([PatOS.gc.friends(e.week), new Promise((ok) => setTimeout(() => ok(null), 2500))]);
+      const m = PatOS.gc.me && PatOS.gc.me();
+      if (l && l.length > 1 && m) { const s = l.slice().sort((a, b) => b.score - a.score); const i = s.findIndex((x) => x.uid === m.uid); if (i >= 0) { rank = i + 1; n = s.length; } }
+    } catch (err) {}
+    flash({ kind: 'game', lead: appIcon(G.app || 'games'), title: T('New best this week'), tone: '#ffd60a', status: 'done', ms: 3600,
+      sub: (G.name || e.game) + ' · ' + Number(e.score).toLocaleString(PatOS.locale) + (rank ? ' · ' + T('#{r} of {n} friends').replace('{r}', rank).replace('{n}', n) : ''),
+      onClick: () => PatOS.launch(G.app || 'games', G.app === 'games' || !G.app ? { page: 'boards' } : {}) });
+  });
 
   /* notifications: messages and important ones come into the Pill (and still go to Notification Center) */
   function takeNotification(rec, n) {
@@ -589,6 +667,65 @@
     let p = 0; const t = setInterval(() => { p += 0.1; if (p >= 1) { clearInterval(t); a.complete(T('Done')); } else a.setProgress(p); }, 450);
   }
 
+  /* (5.3) Pill 2's look: precise, not loud. Pure black, a hairline rim and a soft shadow; color only in what it shows (never a
+     glow); a composed overview (date and time, the lead card, one group of activities with hairline rules, the Shelf as real
+     thumbnails, quick controls). Kept here so the CSS budget stays where it is. */
+  const CSS2 = `
+#pill { background: #000 !important; box-shadow: 0 1px 0 rgba(255,255,255,.04), 0 10px 28px -10px rgba(0,0,0,.6), inset 0 0 0 .5px rgba(255,255,255,.12) !important; }
+#pill.expanded { border-radius: 30px; box-shadow: 0 28px 70px -14px rgba(0,0,0,.7), 0 2px 10px rgba(0,0,0,.35), inset 0 0 0 .5px rgba(255,255,255,.14) !important; }
+#pill.toned { box-shadow: 0 10px 28px -10px rgba(0,0,0,.6), inset 0 0 0 .5px color-mix(in srgb, var(--pl-tone) 55%, rgba(255,255,255,.12)) !important; }
+#pill::after, #pill.toned::after { box-shadow: none !important; height: 2px; }
+#pill.ringing { animation: plRing2 1.1s ease-in-out infinite; } @keyframes plRing2 { 50% { box-shadow: 0 10px 28px -10px rgba(0,0,0,.6), inset 0 0 0 1.5px var(--pl-tone); } }
+#pill.pl-success::before { display: none; }
+#pill-side { box-shadow: 0 8px 20px -8px rgba(0,0,0,.6), inset 0 0 0 .5px rgba(255,255,255,.14); }
+.pl-dot { box-shadow: none; }
+#pill-measure.big { width: min(404px, calc(100vw - 24px)); }
+.pl-list { padding: 14px 14px 12px; gap: 10px; }
+.pl-top { display: flex; align-items: baseline; justify-content: space-between; padding: 0 4px; font-size: 12px; color: rgba(255,255,255,.55); font-weight: 500; }
+.pl-top span::first-letter { text-transform: uppercase; } .pl-now { font-size: 12px; font-weight: 600; color: rgba(255,255,255,.85); font-variant-numeric: tabular-nums; }
+.pl-card { padding: 2px 2px 4px; }
+.pl-head .pl-t b { font-size: 15.5px; letter-spacing: -.2px; }
+.pl-sec { margin-top: 0; gap: 6px; }
+.pl-sec > small { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; color: rgba(255,255,255,.5); padding: 0 4px; }
+.pl-group { display: flex; flex-direction: column; border-radius: 16px; background: rgba(255,255,255,.06); overflow: hidden; }
+.pl-group > .pl-arow { border-radius: 0; padding: 8px 10px; } .pl-group > .pl-arow + .pl-arow { box-shadow: inset 0 .5px 0 rgba(255,255,255,.09); }
+.pl-group > .pl-arow:hover, .pl-group > .pl-arow:focus-visible { background: rgba(255,255,255,.06); }
+.pl-act { background: rgba(255,255,255,.11); } .pl-act:hover { background: rgba(255,255,255,.18); }
+.pl-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pl-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 8px 4px 6px; border-radius: 14px; cursor: pointer; transition: background .15s, transform .3s var(--pl-spring, ease); }
+.pl-tile:hover, .pl-tile:focus-visible { background: rgba(255,255,255,.08); outline: none; } .pl-tile:active { transform: scale(.95); }
+.pl-tface { width: 44px; height: 44px; border-radius: 11px; display: grid; place-items: center; background: rgba(255,255,255,.1); color: rgba(255,255,255,.85); overflow: hidden; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.12); }
+.pl-tface.pic { background: #1c1c1e; } .pl-tface img { width: 100%; height: 100%; object-fit: cover; display: block; } .pl-tf .sym { width: 20px; height: 20px; }
+.pl-tn { max-width: 100%; font-size: 11px; color: rgba(255,255,255,.75); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-tx { position: absolute; top: 2px; right: 6px; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: #3a3a3c; color: #fff; display: grid; place-items: center; cursor: pointer; opacity: 0; transition: opacity .15s; }
+.pl-tx .sym { width: 10px; height: 10px; stroke-width: 2.6; } .pl-tile:hover .pl-tx, .pl-tile:focus-within .pl-tx { opacity: 1; } .mobile .pl-tx { opacity: 1; }
+.pl-empty { padding: 10px 12px; border-radius: 14px; border: 1px dashed rgba(255,255,255,.16); font-size: 12px; line-height: 1.4; color: rgba(255,255,255,.5); text-align: center; }
+.pl-quick { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; margin-top: 2px; box-shadow: inset 0 .5px 0 rgba(255,255,255,.1); }
+.pl-seg { display: flex; align-items: center; gap: 4px; min-width: 0; } .pl-seg-i { display: grid; place-items: center; width: 22px; color: #ff9f0a; } .pl-seg-i .sym { width: 15px; height: 15px; }
+.pl-chip { height: 28px; padding: 0 10px; border: 0; border-radius: 14px; background: rgba(255,255,255,.1); color: #fff; font: 600 12px/1 inherit; font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; transition: background .15s, transform .3s var(--pl-spring, ease); }
+.pl-chip:hover { background: rgba(255,255,255,.18); } .pl-chip:active { transform: scale(.93); } .pl-chip:focus-visible, .pl-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pl-segs { display: inline-flex; height: 30px; padding: 2px; border-radius: 15px; background: rgba(255,255,255,.1); box-sizing: border-box; }
+.pl-sg { min-width: 34px; height: 26px; padding: 0 8px; border: 0; border-radius: 13px; background: none; color: #fff; font: 600 12.5px/1 inherit; font-variant-numeric: tabular-nums; cursor: pointer; transition: background .15s, transform .3s var(--pl-spring, ease); }
+.pl-sg + .pl-sg { box-shadow: inset .5px 0 0 rgba(255,255,255,.12); } .pl-sg:hover { background: rgba(255,255,255,.16); box-shadow: none; } .pl-sg:active { transform: scale(.9); } .pl-sg:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pl-seg-u { font-size: 12px; font-weight: 500; color: rgba(255,255,255,.5); margin-left: 4px; }
+.pl-dnd { flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: rgba(255,255,255,.1); color: #fff; display: grid; place-items: center; cursor: pointer; transition: background .15s, transform .3s var(--pl-spring, ease); }
+.pl-dnd .sym { width: 15px; height: 15px; } .pl-dnd:hover { background: rgba(255,255,255,.18); } .pl-dnd:active { transform: scale(.9); } .pl-dnd:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pl-dnd.on { background: #fff; color: #000; }
+.pl-qnote { font-size: 12px; color: rgba(255,255,255,.5); }
+.pl-idle.has-shelf { display: flex; align-items: center; justify-content: flex-end; padding-right: 10px; box-sizing: border-box; }
+.pl-idle-shelf { display: inline-flex; align-items: center; gap: 3px; font: 600 11px/1 inherit; color: rgba(255,255,255,.7); font-variant-numeric: tabular-nums; } .pl-idle-shelf .sym { width: 11px; height: 11px; }
+#pill.dnd-can:not(.expanded) { width: 212px !important; height: 34px !important; border-radius: 17px; transition: width .4s var(--pl-spring, ease), height .4s var(--pl-spring, ease); }
+#pill.dnd-can:not(.expanded) .pl-c { opacity: 0; }
+#pill.dnd-can:not(.expanded)::before { content: attr(data-drop); position: absolute; inset: 0; display: grid; place-items: center; font: 600 12.5px/1 inherit; color: rgba(255,255,255,.8); }
+#pill.pl-over:not(.expanded) { width: 236px !important; height: 40px !important; border-radius: 20px; box-shadow: 0 10px 28px -10px rgba(0,0,0,.6), inset 0 0 0 1.5px rgba(255,255,255,.55) !important; }
+#pill.pl-over:not(.expanded)::before { color: #fff; }
+#pill.expanded.pl-over { box-shadow: 0 28px 70px -14px rgba(0,0,0,.7), inset 0 0 0 1.5px rgba(255,255,255,.5) !important; }
+.mobile .pl-tiles { grid-template-columns: repeat(3, 1fr); }
+.pl-c.fresh .pl-group > .pl-arow, .pl-c.fresh .pl-tile { animation: plRise .52s var(--pl-spring, ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .pl-c.fresh .pl-group > .pl-arow, .pl-c.fresh .pl-tile { animation: none !important; } #pill.dnd-can { transition: none !important; } }
+html.reduce-motion :is(.pl-c.fresh .pl-group > .pl-arow, .pl-c.fresh .pl-tile) { animation: none !important; }`;
+  document.head.appendChild(h('style', { id: 'pill2-css' }, CSS2));
+
   PatOS.pill = {
     create: (o) => create(o, false), update, complete, fail, dismiss,
     setProgress: (id, p) => update(id, { progress: p }), setPriority: (id, p) => update(id, { priority: p }),
@@ -597,6 +734,7 @@
     has: (id) => acts.has(String(id)),
     dismissApp: (app) => { [...acts.values()].filter((a) => a.app === app && !a.system).forEach((a) => dismiss(a.id)); }, // (its app was force-quit)
     flash, notify: takeNotification, expand: () => expand(true), collapse, render, preview,
+    shelf: () => shelfLive().map((x) => Object.assign({}, x)), shelve, clearShelf: () => { shelf = []; saveShelf(); schedule(); },
     history: () => hist.slice(), clearHistory: () => { hist = []; saveHist(); schedule(); },
     get state() { return { mode, items: shown.map((x) => x.id), flash: flashNow ? flashNow.title : null }; },
     // everything the Pill would show now, most important first, and what fits in the capsule (tests, Settings)

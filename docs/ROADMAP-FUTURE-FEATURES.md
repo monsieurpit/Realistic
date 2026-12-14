@@ -13,7 +13,8 @@
 | I5 Game Center 2 (part) | 5.2.0 beta 7 | Weekly leaderboards for every board game, and the Weekly Cup in Messages chats (points per game, last week's champion) ([WEEKLY-CUP.md](WEEKLY-CUP.md)). Not yet: friends' activity, challenges across games |
 | C17 Game Overlay | 5.2.0 beta 8 | Alt+G in any game: this week's standing, latest chats with a one-line reply and a challenge, Back to Game ([PROFILE-PICTURES.md](PROFILE-PICTURES.md)). Not yet: invites, volume, a gamepad button |
 | Profile pictures | 5.2.0 beta 8 | A selfie, a PatOS photo or one from the computer, shown everywhere and to everyone; a required card after the update with Use Default Picture ([PROFILE-PICTURES.md](PROFILE-PICTURES.md)) |
-| C13 Writing Tools | later 5.2 betas | Not started |
+| C13 Writing Tools | 5.3 or later | Not started |
+| Pill upgrade (5.3 start) | 5.3.0 beta 1 | A new look, the Shelf (drop things on the Pill, drag them out later), quick controls (a timer, Do Not Disturb), a new best this week with your place among friends ([PILL-5.3.md](PILL-5.3.md)). Next: Pill Relay (C12), activities from your other devices |
 
 ## Context
 5.1.0 "Unity" was released on 2026-12-14. It brought universal drag and drop (`js/dnd.js`), pasting screenshots everywhere, and App Exposé.

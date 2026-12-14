@@ -41,6 +41,7 @@
     const m = me(); if (!m || !PatOS.account.available || !PatOS.account.available()) return;
     want.add(m.uid); const uids = [...want].slice(-500); const key = m.uid + ':' + uids.join(','); if (key === watching) return;
     let F; try { F = await PatOS.account.cloud(); } catch (e) { return; }
+    if (!F || typeof F.avatarsListen !== 'function') return; // (a data layer without profile pictures)
     if (off) off(); watching = key;
     off = F.avatarsListen(uids, (items) => {
       const got = {}; (items || []).forEach((x) => { if (x && x.id && x.img) got[x.id] = x.img; });
