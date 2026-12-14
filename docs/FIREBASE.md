@@ -69,6 +69,7 @@ Do this right before the 5.0.3 deploy, so nothing written to Firestore in betwee
    `--merge` exists, but it only *adds* documents that are missing. It never replaces one that changed, such as a higher score, so it is not a way to catch up.
 3. Check it: `node macdb/tools/verify-import.js <export.json>`. It compares every document byte for byte and must end with "OK".
 4. Start the agent, deploy, publish the Firestore rules (section 2) and the 5.0.3 forced update together. A device still on 5.0.2 talks to Firestore until it installs 5.0.3, which takes about 10 seconds.
+5. Devices still on 5.0.2 keep writing to Firestore until they install 5.0.3 or the rules are published. Once the rules are published, catch up: make a second export, stop the agent, run `node macdb/tools/catch-up.js <first export> <second export>` (`--dry` first to see what it would do), and start the agent again. It takes what changed only in Firestore, never overwrites a document the Mac changed, and writes anything changed on both sides to `<second export>-conflicts.json`.
 
 ## 5. Who may do what (checked on the Mac, `macdb/ops.js`)
 
