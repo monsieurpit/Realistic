@@ -160,7 +160,7 @@ const LISTEN = {
   activity(me, sid) { this.spaceMember(sid, me); return { watch: (p) => p === 'spaces/' + sid || childOf('spaces/' + sid + '/activity')(p), items: () => this.rows('spaces/' + sid + '/activity', null, 'at', true, 50) }; },
   presence(me, sid) { this.spaceMember(sid, me); return { watch: (p) => p === 'spaces/' + sid || childOf('spaces/' + sid + '/presence')(p), items: () => this.rows('spaces/' + sid + '/presence') }; },
   live(me, pathArr) {
-    const coll = livePath(pathArr); const sid = coll.split('/')[1]; this.spaceMember(sid, me);
+    const coll = livePath(pathArr, true); const sid = coll.split('/')[1]; this.spaceMember(sid, me);
     return { watch: (p) => p === 'spaces/' + sid || childOf(coll)(p), items: () => this.rows(coll) };
   },
   signals(me, sid, cid) {
@@ -172,7 +172,8 @@ const LISTEN = {
 };
 Data.prototype.spaceMember = function (sid, me) { must(typeof sid === 'string' && ID.test(sid), 'invalid'); must(this.isMember(sid, me), 'rules', 'You are not in this space.'); };
 /* a live collection inside a space: boards, boards/<id>/items, notes, notes/<id>/blocks, tasks, calls, calls/<id>/peers */
-function livePath(a) {
+function livePath(a, read) {
+  if (read && Array.isArray(a) && a.length === 3 && a[2] === 'presence' && a[0] === 'spaces' && typeof a[1] === 'string' && ID.test(a[1])) return a.join('/'); // (read only: who is here)
   must(Array.isArray(a) && a.length >= 3 && a.length <= 5 && a.every((x) => typeof x === 'string' && ID.test(x)), 'invalid', 'Bad list.');
   must(a[0] === 'spaces', 'invalid', 'Bad list.');
   const shape = a.slice(2).map((x, i) => (i % 2 ? '*' : x)).join('/');
@@ -213,7 +214,9 @@ const OPS = {
   syncRead(me, uid, sinceMs, n) {
     must(uid === me.uid); n = Math.max(1, Math.min(500, +n || 100)); const since = +sinceMs || 0;
     const all = this.rows('accounts/' + uid + '/records', (d) => ms(d.at) >= since, 'at');
-    let cut = Math.min(n, all.length); // (never stop between two items saved at the same instant: the next read starts at that instant)
+    let cut = Math.min(n, all.length), bytes = 0; // (and about 8 MB at most, so an answer always fits through the server)
+    for (let i = 0; i < cut; i++) { bytes += String(all[i].data.data || '').length; if (bytes > 8 * 1024 * 1024 && i > 0) { cut = i; break; } }
+    // (never stop between two items saved at the same instant: the next read starts just after it)
     while (cut < all.length && ms(all[cut].data.at) === ms(all[cut - 1].data.at)) cut++;
     const page = all.slice(0, cut);
     const records = page.map((x) => (x.data.del ? { rid: x.id, t: x.data.t, deleted: true } : { rid: x.id, t: x.data.t, iv: x.data.iv || '', data: String(x.data.data || '') }));
@@ -554,8 +557,9 @@ const OPS = {
     }
     return out;
   },
-  comJoin(me, cid) {
+  comJoin(me, cid, asMember) {
     this.notBanned(me); must(typeof cid === 'string' && ID.test(cid) && this.s.has('communities/' + cid), 'gone', 'This community is gone.');
+    must(asMember !== true || this.comPublic(cid), 'rules', 'This community is private: ask to join.');
     must(!this.comBanned(cid, me), 'rules', 'You were banned from this community.'); if (this.comRole(cid, me.uid)) return true;
     this.W([{ op: 'set', path: 'communities/' + cid + '/members/' + me.uid, data: { name: me.username, role: this.comPublic(cid) ? 'member' : 'pending', at: this.now(), lastPost: new Ts(0) } }]); return true;
   },

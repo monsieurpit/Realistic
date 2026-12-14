@@ -25,7 +25,10 @@
    - Edited by hand (or by another Mac through iCloud): a changed .json file is read again and the change goes out to
      PatOS like any other (a score changed in Game Scores.json updates the leaderboards that are open). A file that
      disappears is NOT taken as "delete" (iCloud moves files around); to delete data, edit the file.
-   - Memory only, never written: "typing…", who is in a Space right now (presence), and voice calls. */
+   - Memory only, never written: "typing…", who is in a Space right now (presence), and voice calls.
+   - Nothing confirmed is lost: each change goes to a journal (opts.journal, outside iCloud) and is flushed to disk before
+     the page hears it worked; at start the journal is replayed. A file that can't be read is moved aside (never deleted)
+     and its data comes back from the newest copy (opts.recover; agent.js makes them hourly) and the journal. */
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -101,6 +104,9 @@ class Store extends EventEmitter {
     this.written = new Map();   // absolute file -> hash of what we last wrote or read
     this.dirs = new Map();      // container key ('u:<uid>', 'c:<cid>', 's:<sid>', 'm:<cid>') -> folder name now on disk
     this.timer = null; this.first = 0; this.flushing = null; this.watcher = null; this.reloadTimer = null; this.reloadSet = new Set();
+    this.history = new Map();   // absolute file -> the last hashes we wrote (an older copy coming back is not a hand edit)
+    this.broken = [];           // files that could not be read when loading (moved aside; see load)
+    this.jfd = null;            // the journal (opts.journal: a folder outside iCloud), see _journal
   }
 
   /* ---------- the tree ---------- */
@@ -133,9 +139,54 @@ class Store extends EventEmitter {
       if (before !== undefined && stable(before) === stable(next)) continue;
       this._put(p, next); changed.push(p);
     }
+    if (changed.length) this._journal(changed); // (on disk before anyone is told it's saved)
     for (const p of changed) this._mark(p);
     if (changed.length) { this._schedule(); this.emit('change', changed); }
     return changed;
+  }
+
+  /* ---------- the journal: every change, on disk at once ----------
+     The files are written a moment after a change (many changes become one write). So that nothing confirmed is ever lost
+     in that moment (the Mac turned off, the process killed), each change is first added to a journal file, outside
+     iCloud, and forced to the disk. When the files have been written, the journal is emptied; when PatOS Data starts, what
+     the journal still holds is put back (load). Each line is the documents as they are after a change: putting a line back
+     twice gives the same thing. "Typing…" and other memory-only things aren't journaled. */
+  _jpath(name) { return path.join(this.opts.journal, name); }
+  _jopen() { if (this.jfd === null && this.opts.journal) { fs.mkdirSync(this.opts.journal, { recursive: true }); this.jfd = fs.openSync(this._jpath('journal.jsonl'), 'a'); } return this.jfd; }
+  _persisted(p, d) { const w = Store.where(p); if (!w) return undefined; if (d === undefined) return null; if (!w.strip) return d; const o = Object.assign({}, d); w.strip.forEach((f) => delete o[f]); return o; }
+  _journal(paths) {
+    if (!this.opts.journal) return;
+    const docs = [];
+    for (const p of paths) {
+      const d = this._persisted(p, this.docs.get(p)); if (d === undefined) continue; // (memory only)
+      const key = stable(d), last = this._jlast || (this._jlast = new Map());
+      if (last.get(p) === key) continue; // (only a memory-only field changed, like "typing…")
+      last.set(p, key); if (last.size > 50000) last.clear();
+      docs.push([p, d === null ? null : toWire(d)]);
+    }
+    if (!docs.length) return;
+    const fd = this._jopen(); const line = Buffer.from(JSON.stringify(docs) + '\n');
+    let off = 0; while (off < line.length) off += fs.writeSync(fd, line, off);
+    if (this.held) { this.unsynced = true; return; } // (a batch: one flush to disk at its end, see hold)
+    this._jsync(fd);
+  }
+  _jsync(fd) { try { fs.fdatasyncSync(fd); } catch (e) { fs.fsyncSync(fd); } }
+  /* a batch of changes (agent.js: what the server handed over at once): the journal goes to the disk once, at release(),
+     instead of after each change. Whoever applied them must not say "saved" before release() returns. */
+  hold() { this.held = (this.held || 0) + 1; }
+  release() {
+    this.held = Math.max(0, (this.held || 0) - 1);
+    if (!this.held && this.unsynced) { this.unsynced = false; if (this.jfd !== null) this._jsync(this.jfd); }
+  }
+  /* what the journal holds (put back at load): [[path, data|null]], in order; a line cut short by a crash is skipped
+     (it was never confirmed: the answer is only sent once the line is on the disk) */
+  _jread() {
+    const out = [];
+    for (const name of ['journal.writing.jsonl', 'journal.jsonl']) {
+      let text = ''; try { text = fs.readFileSync(this._jpath(name), 'utf8'); } catch (e) { continue; }
+      for (const line of text.split('\n')) { if (!line) continue; try { for (const [p, d] of JSON.parse(line)) out.push([p, d]); } catch (e) { this.emit('warn', 'journal: a line cut short, skipped'); } }
+    }
+    return out;
   }
   static okPath(p) { const a = String(p).split('/'); return a.length % 2 === 0 && a.length >= 2 && a.every(safeId); }
   static strip(o) { for (const k of Object.keys(o)) { if (o[k] === DELETE) delete o[k]; else if (o[k] && typeof o[k] === 'object' && !isTs(o[k]) && !Array.isArray(o[k])) Store.strip(o[k]); } return o; }
@@ -263,9 +314,16 @@ class Store extends EventEmitter {
   async flush() {
     if (this.flushing) { await this.flushing; if (!this.dirty.size && !this._relabelSoon) return; }
     clearTimeout(this.timer); this.timer = null; this.first = 0;
+    let rotated = false;
+    if (this.opts.journal && (this.jfd !== null || fs.existsSync(this._jpath('journal.jsonl')))) { // (what is in the journal now is what this write puts in the files)
+      if (this.jfd !== null) { if (this.unsynced) { this.unsynced = false; this._jsync(this.jfd); } fs.closeSync(this.jfd); this.jfd = null; }
+      const cur = this._jpath('journal.jsonl'), old = this._jpath('journal.writing.jsonl');
+      try { if (fs.existsSync(old)) { fs.appendFileSync(old, fs.readFileSync(cur)); fs.unlinkSync(cur); } else fs.renameSync(cur, old); rotated = true; } // (a write that failed before: both stay until one works)
+      catch (e) { if (e.code !== 'ENOENT') throw e; }
+    }
     this.flushing = (async () => {
       if (this._relabelSoon) { this._relabelSoon = false; this._relabel(); }
-      const keys = [...this.dirty]; this.dirty.clear();
+      const keys = [...this.dirty]; this.dirty.clear(); this._failedKeys = keys;
       for (const fk of keys) {
         const [key, file] = fk.split('|');
         const abs = key === 'shared' ? path.join(this.root, file) : path.join(this.root, this.dirOf(key), file);
@@ -285,7 +343,8 @@ class Store extends EventEmitter {
         if (key !== 'shared' && !this.dirs.has(key)) this.dirs.set(key, this.dirOf(key));
       }
     })();
-    try { await this.flushing; } finally { this.flushing = null; }
+    try { await this.flushing; } catch (e) { for (const k of this._failedKeys || []) this.dirty.add(k); this.flushing = null; setTimeout(() => this._schedule(), 2000); throw e; } // (tried again: the journal keeps everything meanwhile) finally { this.flushing = null; }
+    if (rotated) { try { fs.unlinkSync(this._jpath('journal.writing.jsonl')); } catch (e) {} }
     if (this.dirty.size) this._schedule();
   }
   _write(abs, text, once) {
@@ -294,9 +353,11 @@ class Store extends EventEmitter {
     if (once && fs.existsSync(abs)) { this.written.set(abs, h); return; } // (an attachment never changes once written)
     fs.mkdirSync(path.dirname(abs), { recursive: true });
     const tmp = path.join(path.dirname(abs), '.' + path.basename(abs) + '.' + process.pid + '.tmp');
-    fs.writeFileSync(tmp, text); fs.renameSync(tmp, abs);
-    this.written.set(abs, h);
+    const fd = fs.openSync(tmp, 'w'); try { fs.writeSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); } // (all on the disk, then put in place at once)
+    fs.renameSync(tmp, abs);
+    this.written.set(abs, h); this._remember(abs, h);
   }
+  _remember(abs, h) { let l = this.history.get(abs); if (!l) this.history.set(abs, l = []); if (l[l.length - 1] !== h) l.push(h); if (l.length > 30) l.shift(); }
   /* folders whose name should change (a group renamed, an account that became the system account) */
   _relabel() {
     for (const [key, cur] of [...this.dirs]) {
@@ -318,18 +379,39 @@ class Store extends EventEmitter {
     const walk = (dir, rel, depth) => {
       let list; try { list = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
       for (const e of list) {
-        if (e.name.startsWith('.')) continue;
+        if (e.name.startsWith('.')) { if (e.isFile() && /\.tmp$/.test(e.name)) { try { fs.unlinkSync(path.join(dir, e.name)); } catch (x) {} } continue; } // (a write cut short: the real file is still whole)
         const a = path.join(dir, e.name), r = rel ? path.join(rel, e.name) : e.name;
         if (e.isDirectory()) { if (e.name !== 'Attachments' && depth < 4) walk(a, r, depth + 1); }
         else if (e.name.endsWith('.json')) files.push(r);
       }
     };
     walk(this.root, '', 0);
+    this.broken = [];
     for (const rel of files) this._readFile(rel, false);
+    // a file that can't be read is never written over: it is moved aside (hidden, next to it), and what it held comes back
+    // from the last copy (opts.recover, see the agent's snapshots), then from the journal
+    for (const rel of this.broken) {
+      const abs = path.join(this.root, rel), aside = path.join(path.dirname(abs), '.' + path.basename(abs) + '.unreadable-' + Date.now());
+      try { fs.renameSync(abs, aside); this.emit('warn', 'could not read ' + rel + ': moved aside as ' + path.basename(aside)); } catch (e) {}
+    }
+    if (this.broken.length && typeof this.opts.recover === 'function') {
+      const want = new Set(this.broken.map((rel) => { const l = this._locate(rel); return l ? l.key + '|' + l.file : ''; }));
+      let n = 0;
+      for (const [p, d] of this.opts.recover() || []) { const w = Store.where(p); if (w && want.has(w.key + '|' + w.file) && !this.docs.has(p)) { this._put(p, d); this._mark(p); n++; } }
+      this.emit('warn', 'recovered ' + n + ' documents of unreadable files from the last copy');
+    }
+    if (this.opts.journal) { // what was confirmed but maybe not yet in the files
+      const j = this._jread(); const seen = new Set();
+      for (const [p, d] of j) { if (!Store.okPath(p)) continue; if (d === null) this._drop(p); else this._put(p, fromWire(d)); seen.add(p); }
+      for (const p of seen) this._mark(p);
+      if (seen.size) { this.emit('warn', 'journal: ' + seen.size + ' documents put back'); this._schedule(); }
+    }
     this._relabelSoon = true; // (folder names follow the names inside, e.g. after an import)
     this.emit('loaded', this.docs.size);
     return this.docs.size;
   }
+  /* every saved document, for a copy: [[path, file form]] */
+  dump() { const out = []; for (const [p, d] of this.docs) { const x = this._persisted(p, d); if (x) out.push([p, toFile(x)]); } return out; }
   /* which container a relative file path belongs to: { key, file } or null (not ours) */
   _locate(rel) {
     const parts = rel.split(path.sep);
@@ -382,8 +464,11 @@ class Store extends EventEmitter {
     let text; try { text = fs.readFileSync(abs, 'utf8'); } catch (e) { return []; }
     const h = hash(text);
     if (live && this.written.get(abs) === h) return []; // our own write
-    let value; try { value = JSON.parse(text); } catch (e) { this.emit('warn', 'not valid JSON, left as is: ' + rel); return []; }
-    this.written.set(abs, h);
+    // (5.0.3) an older copy of what this store wrote coming back (iCloud putting back an old version) is not a change:
+    // what is here is written again
+    if (live && (this.history.get(abs) || []).includes(h)) { const loc2 = this._locate(rel); this.emit('warn', 'an older copy of ' + rel + ' came back: kept what is newer'); this.written.delete(abs); this.dirty.add(loc2.key + '|' + loc2.file); this._schedule(); return []; }
+    let value; try { value = JSON.parse(text); } catch (e) { if (!live) this.broken.push(rel); this.emit('warn', 'not valid JSON, left as is: ' + rel); return []; }
+    this.written.set(abs, h); this._remember(abs, h);
     if (loc.key !== 'shared' && !this.dirs.has(loc.key)) this.dirs.set(loc.key, loc.dir);
     const docs = this._explode(loc, value, path.join(this.root, loc.dir));
     if (!live) { for (const [p, d] of docs) this._put(p, d); return []; }

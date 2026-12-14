@@ -1,62 +1,101 @@
-# PatOS accounts and Messages: Firebase setup
+# PatOS accounts and data: Firebase sign-in, PatOS Data on the Mac
 
-PatOS accounts (a username and a password, no email), saving everything to the cloud, and Messages between people use **Firebase** (your project `patos-92a43`). You need to do three things once in the Firebase console. After that it just works.
+Since **5.0.3**, Firebase (project `patos-92a43`) only handles **accounts**: usernames, passwords and signing in (Firebase Authentication). Everything else lives in **PatOS Data**, a folder on the owner's Mac in iCloud Drive. That covers saved items, Messages, leaderboards, Spaces, Live, Commons, profiles, bans and announcements.
 
-## 1. Turn on sign-in with Email/Password
+This change came from Firestore's daily quota (50,000 reads and 20,000 writes on the free plan), which PatOS kept running into.
 
-Firebase console, **Build > Authentication > Get started > Sign-in method > Email/Password > Enable** (leave "Email link" off).
+## 1. Sign-in (Firebase console, once)
 
-People never see or type an email. PatOS turns the username into a name that can never receive mail (`name@patos.invalid`), so there is nothing to verify and nobody can be reached by a password-reset email. Passwords are handled only by Firebase Authentication, which keeps a salted hash, never the password.
+In the Firebase console, go to **Build > Authentication > Sign-in method > Email/Password > Enable**. Leave "Email link" off.
 
-## 2. Publish the database rules
+People never see or type an email. PatOS turns the username into an address that can never receive mail (`name@patos.invalid`), so there is nothing to verify and no reset email can be sent. Firebase keeps only a salted hash of each password.
 
-Firebase console, **Build > Firestore Database > Rules**. Replace everything with the contents of [`firestore.rules`](../firestore.rules) and press **Publish**. (The rules you had, `allow read, write: if false`, close everything, so accounts and messages cannot work until you do this.)
+## 2. Firestore: closed
 
-What the rules allow, in plain words:
+Once 5.0.3 is live and the last Firestore data has been imported (see 4 below), the Firestore rules close everything:
 
-| Where | Who can do what |
-| --- | --- |
-| `usernames/{name}` | Anyone signed in can look names up (that is search). You can only claim *your own* name (it must match your sign-in), once, and only you can release it. |
-| `accounts/{uid}` and everything under it (`records`, `chunks`) | Only that person, and only well-formed items. This is where everything you save goes. |
-| `conversations/{id}` | Only the two people in it. A first message makes a **request**; only the person asked can accept or decline it. |
-| `conversations/g_{id}` (groups) | Only the people in it. Whoever makes a group can only put in their friends (people with an accepted conversation with them), up to 10 people, and the system account (PatOS) is always in it: it can't be left out, leave or be removed. Anyone in it renames it or leaves; whoever made it (or PatOS) adds friends and removes people. |
-| `conversations/{id}/messages` | Only the two people can read; a message can only be written by its sender, 2000 characters at most, with the server's time. Messages are never edited or deleted. Before a request is accepted, the person who asked can send only that one first message. |
-| `spaces/{sid}` and `files`, `comments`, `activity` | Shared Spaces: only members, by role (owner > admin > editor > commenter > viewer). Saves need the next revision. |
-| `spaces/{sid}/presence/{uid}` | PatOS Live, who is here: members see it; you only write your own. |
-| `spaces/{sid}/boards`, `notes`, `tasks` (and `items`, `blocks`) | PatOS Live: members read; editors and up write. Every write must be exactly the next revision, signed with your own account, with checked sizes, positions and colours. A task can only be given to a member. |
-| `spaces/{sid}/calls/{cid}`, `peers`, `signals` | PatOS Live voice: members who can comment start, join and end calls. A signal (how two browsers connect) is readable only by the two people it is between; the sound itself goes browser to browser. |
-| `communities/{cid}` | PatOS Commons: public ones are found and read by anyone signed in; private ones only by members. Made by you as its owner; changed by moderators; deleted by the owner (or the system account). |
-| `communities/{cid}/members/{uid}` | You join a public one yourself, or ask for a private one (`pending`); a moderator lets you in. Only the owner makes moderators; nobody becomes owner; a banned person can't join. |
-| `communities/{cid}/posts` (and `likes`) | Members post; announcements and challenges only moderators; an entry only while its challenge is open; shared things are only desktops, galleries or Studio widgets (data, not code), 150 KB at most. **One post every 20 seconds** per person per community (checked by the server). Authors and moderators delete. |
-| `communities/{cid}/bans`, `reports` | Moderators ban (never the owner). Anyone who can read a post can report it once; only moderators read reports. |
-| `profiles/{uid}`, `follows`, `blocks` | Anyone signed in reads profiles and follows; you write only your own. Nobody can follow someone who blocked them, and blocking removes the follows both ways. Your blocks are seen only by you. |
-| everything else | closed |
-
-If you ever change what PatOS stores, change the rules to match, then run `npm run test:cloud` (below) to check them.
-
-## 3. (Only if you want) check the project settings
-
-* **Authorized domains** (Authentication > Settings): not needed for username and password sign-in.
-* **Indexes:** none needed. Every query uses one field.
-* **Costs:** the project is on the free **Spark** plan, which has hard limits and never charges. The limits that matter: 50,000 reads and 20,000 writes a day, 1 GiB stored. Saving everything for two or three people fits easily. If you ever hit them, saving pauses until the next day and PatOS keeps working on each device.
-
-## How it works
-
-* The Firebase code is bundled into `vendor/firebase.js` (global `PatFirebase`, source in `vendor-src/firebase-entry.js`). It loads only when someone has an account, so PatOS opens and works offline without it. To rebuild it after changing the source or updating the package: `npm run build:firebase`.
-* **Saved things:** Sync (the same engine as before) saves every file, list and setting to `accounts/{uid}/records`, with the content in `chunks` (pieces under 1 MB). Everything is **encrypted on the device** with a key made from the password (PBKDF2, 250,000 rounds), so the database holds scrambled bytes. The key is kept on each signed-in device so saving can run without asking again. Because of this there is **no password reset** and no change-password: if the password is lost, the cloud copy can't be opened (what is on the devices stays).
-* **What is saved to the account (4.1: like a phone's cloud):** every file and photo, and what you make in your apps: notes, calendar, reminders, contacts, flashcards, albums, playlists, bookmarks and history, saved news and books, weather places, game scores and achievements, the apps you installed and their data, your projects, captures, Shortcuts and the rest; and the settings of **Settings › General** (your name, language, 24-hour clock, seconds, reopening windows, asking for full screen). The list is `APP_KEYS` and `GENERAL_SETTINGS` in `js/sync.js`; anything not on it never leaves the device.
-* **Not saved to the account:** every other setting, which belongs to each device: the Dock and its size, where icons sit on the desktop, widgets, panels and profiles, the windows you had open, the wallpaper and the look (theme, accent, Liquid Glass), Software Update (beta updates), the keyboard, sounds, notifications, accessibility, privacy, 3D quality and the device layout (phone or computer). Also files over about 9 MB (videos, recordings: Firebase's free plan has no file storage), the password vault (it is locked to one device; use a backup with a master password), the lock-screen password, caches that are made again by themselves, and the account key itself.
-* **Accounts made before 4.1** held some of those (the Dock, desktop places, the look, open windows). A device on 4.1 reads the account once more, finds them and removes them for good (`syncPrune` in `vendor-src/firebase-entry.js`): the item and its pieces are deleted, without a "deleted" mark, so a device still on an older PatOS keeps its own copy. A device that has signed in on a new device asks for its own look and wallpaper during setup.
-* **Messages are not hidden from the database.** The other person has to read them, so they are stored as plain text, readable only by the two people in the conversation (and by you, as the owner of the Firebase project, in the console). Notifications arrive while PatOS is open.
-* **Username rules:** 3 to 20 letters (lowercase), numbers or underscores.
-
-## Testing the rules without touching your real project
-
-The tests run against the Firebase **emulator** on your machine (Java and `firebase-tools` needed, see `test/cloud/emulator.js`):
-
-```sh
-npm i -g firebase-tools        # once
-npm run test:cloud             # rules + sign up, sign in, sync, offline, messages, requests, delete account
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} { allow read, write: if false; }
+  }
+}
 ```
 
-They are not part of `npm test` (CI has no emulator).
+[`firestore.rules`](../firestore.rules) is kept for history only. Who may do what is now checked on the Mac, in [`macdb/ops.js`](../macdb/ops.js) (section 5).
+
+## 3. PatOS Data on the Mac
+
+```
+iCloud Drive/PatOS Data/
+  <username> (<uid>)/                Account.json, Profile.json, Game Scores.json, Following.json, Blocked.json,
+                                     Ban.json (only when banned), Saved Items/<id>.json (encrypted on the device)
+  Shared/System/                     System Account.json, Announcements.json, Verified.json, Usernames.json
+  Shared/Conversations/<name> (<id>)/  Conversation.json, Messages.json, Attachments/ (photos, voice messages)
+  Shared/Spaces/<name> (<id>)/Space.json, Shared/Spaces/Invitations.json
+  Shared/Communities/<name> (<id>)/Community.json
+```
+
+* **Readable files.** Each file is plain JSON. You can edit one by hand, for example a score in `Game Scores.json`: the change is picked up and open leaderboards update. A file that disappears is not treated as a delete (iCloud moves files around). To delete data, edit the file.
+* **The program:** [`macdb/agent.js`](../macdb/agent.js), started at login by `run-data.sh` (set up by `pat-intelligence/install.sh`) and restarted if it stops. Its log is `PatIntelligence.nosync/logs/patos-data.log`.
+* **How pages reach it.** The Mac connects out to the PatOS server ([`data-relay.js`](../data-relay.js)), using the same key as Pat Intelligence (`PAT_AGENT_KEY`).
+  * Pages send their requests to the server (`/api/data/call`). The Mac takes them, answers, and the server passes the answer back.
+  * Each page keeps one live connection (`/api/data/stream`) that carries the changes to whatever it is showing.
+  * Nothing on the Mac is open to the internet.
+* **The Mac's key never reaches the pages.** Pages prove who they are with their Firebase sign-in token, which the server checks before anything reaches the Mac.
+
+### Nothing lost, nothing half-written
+
+* **Journal.** Every change is written to a journal on disk (`PatIntelligence.nosync/PatOS Data Journal`, outside iCloud) *before* the page is told it worked. If the Mac loses power or the program is killed, the journal is replayed at the next start. A test kills the program 20 times in the middle of writing, and every confirmed change survives.
+* **Whole files only.** Each file is written to a hidden temporary name, flushed to disk, then renamed. Nobody, including iCloud, ever sees half a file.
+* **Old iCloud copies are ignored.** iCloud can sometimes put back an older copy of a file. The program remembers what it wrote and ignores such a copy.
+* **Unreadable files** are moved aside (`.<name>.unreadable-<time>`), never deleted. Their data comes back from the latest copy (below) and the journal.
+* **Copies.** A compressed copy of everything is made at start and every hour when something changed, in `PatIntelligence.nosync/PatOS Data Copies`. It keeps the last 24 hours, then one per day for 14 days.
+
+### When the Mac is off
+
+The website stays up. Anything that needs the database waits:
+
+* **Messages:** what you send waits in the device's outbox.
+* **Sync:** unsaved items are kept and sent later.
+* **Game Center:** scores are kept and sent later.
+* **Live lists** (conversations, leaderboards, Spaces): they show what they had.
+
+When the Mac comes back, the server tells every open page at once. Pages ask for their lists again, and the outbox, Sync and scores go out right away, without waiting for a timer.
+
+## 4. Moving data from Firestore (once, at the switch)
+
+Do this right before the 5.0.3 deploy, so nothing written to Firestore in between is missed:
+
+1. Export everything: `node macdb/tools/firestore-export.js`. It uses the admin key in `PatIntelligence.nosync`, which never goes in the repo or in iCloud, and writes the export there.
+2. Import it into an **empty** PatOS Data folder: `node macdb/tools/import-backup.js <export.json>`.
+   `--merge` exists, but it only *adds* documents that are missing. It never replaces one that changed, such as a higher score, so it is not a way to catch up.
+3. Check it: `node macdb/tools/verify-import.js <export.json>`. It compares every document byte for byte and must end with "OK".
+4. Start the agent, deploy, publish the closed Firestore rules (section 2) and the 5.0.3 forced update together. A device still on 5.0.2 talks to Firestore until it installs 5.0.3, which takes about 10 seconds.
+
+## 5. Who may do what (checked on the Mac, `macdb/ops.js`)
+
+| What | Who can do what |
+| --- | --- |
+| Usernames | Anyone signed in can look names up (search). You claim only your own name, once. |
+| Saved items (Sync) | Only that person. They are encrypted on the device with a key made from the password, so PatOS Data holds scrambled bytes. |
+| Conversations and messages | Only the people in them. A first message is a **request** that only the person asked can accept or decline. A message is written only by its sender (2,000 characters at most). Sending the same message twice saves it once. |
+| Groups | Only the people in them. The system account (PatOS) is always in a group and can't be left out or removed. Whoever made the group (or PatOS) adds and removes people. |
+| Shared Spaces and Live | Only members, by role (owner > admin > editor > commenter > viewer). A save must carry the next revision, so two people never silently overwrite each other. Presence and voice calls are kept in memory only. A voice signal is readable only by the two people it is between. |
+| Commons | Public communities are open to anyone signed in; private ones to members only. A private one has to be asked to join. Moderators handle posts, bans and reports. |
+| Profiles, follows, blocks | Anyone signed in reads profiles and follows. You write only your own. Blocks are seen only by you. |
+| Leaderboards | You save only your own best score, and a best score only goes up. |
+| System account | Bans, announcements, verified badges. |
+
+## How it works on the page
+
+* `vendor/firebase.js` (global `PatFirebase`, source `vendor-src/firebase-entry.js`, rebuilt with `npm run build:firebase`) holds Firebase sign-in plus the PatOS Data client. It loads only for someone with an account, so PatOS opens and works offline without it.
+* **Saved to the account:** files, photos and app data (the list is `APP_KEYS` and `GENERAL_SETTINGS` in `js/sync.js`). Device settings (Dock, wallpaper, look, windows…) stay on each device.
+* **Messages are not hidden from the database.** The other person has to read them, so they are stored as plain text in PatOS Data on the Mac.
+* **Username rules:** 3 to 20 characters: lowercase letters, numbers or underscores.
+
+## Tests
+
+* `node --test test/unit/macdb-store.test.js`, `macdb-ops.test.js`, `macdb-durability.test.js` and `data-relay.test.js` test the files, the rules, the kill-and-replay checks, and the server and Mac together.
+* `npm run test:cloud` runs the browser tests against the Firebase **Authentication** emulator (no Java needed), with a PatOS Data agent on a temporary folder. It needs `firebase-tools` (see `test/cloud/emulator.js`).

@@ -29,7 +29,7 @@ test.before(async () => {
   if (emu.skip) return; server = await emu.start();
   svc = http.createServer((req, res) => { const ch = []; req.on('data', (c) => ch.push(c)); req.on('end', () => { got.push({ url: req.url, headers: req.headers, body: Buffer.concat(ch) }); res.writeHead(/gone/.test(req.url) ? 410 : 201); res.end(); }); });
   await new Promise((r) => svc.listen(0, '127.0.0.1', r)); svcPort = svc.address().port;
-  Object.assign(process.env, { FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9199', FIRESTORE_EMULATOR_HOST: '127.0.0.1:8180', FIREBASE_PROJECT_ID: 'demo-patos', PATOS_DATA: DATA, PUSH_ALLOW_HOSTS: '127.0.0.1:' + svcPort, PUSH_SUBJECT: 'https://patos.test' });
+  Object.assign(process.env, { FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9199', FIREBASE_PROJECT_ID: 'demo-patos', PATOS_DATA: DATA, PUSH_ALLOW_HOSTS: '127.0.0.1:' + svcPort, PUSH_SUBJECT: 'https://patos.test' });
   srv = await startServer(); b = await browser();
 });
 test.after(async () => { if (b) await b.close(); if (srv) srv.stop(); if (svc) svc.close(); if (server) server.stop(); });

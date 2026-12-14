@@ -449,6 +449,7 @@
   PatOS.on('store:set', (k) => { if (!S || applying) return; if (isKV(k)) { touch(k); (CHATTY.has(k) ? kickSlow : kick)(); } else if (k === 'settings') { touch('settings'); kick(); } });
   PatOS.on('fs', () => { if (S && !applying) kick(); });
   addEventListener('online', () => { if (S) kick(); });
+  addEventListener('patos:data-online', () => { if (S) kick(); }); // (5.0.3: the PatOS database on the Mac is back)
   document.addEventListener('visibilitychange', () => { if (S && !document.hidden) kick(); });
   setInterval(() => { if (S && !document.hidden && navigator.onLine !== false) cycle(); }, 3 * 60 * 1000);
 

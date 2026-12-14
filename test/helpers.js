@@ -22,10 +22,21 @@ async function startServer(opts) {
   let err = ''; child.stderr.on('data', (d) => { err += d; });
   const base = 'http://localhost:' + port;
   for (let i = 0; i < 100; i++) {
-    try { const r = await fetch(base + '/api/ping'); if (r.ok) return { base, port, stop: () => child.kill() }; } catch (e) {}
+    try { const r = await fetch(base + '/api/ping'); if (r.ok) return withData({ base, port, stop: () => child.kill() }); } catch (e) {}
     await new Promise((r) => setTimeout(r, 100));
   }
   child.kill(); throw new Error('server did not start: ' + err);
+}
+/* (5.0.3) the cloud tests (test/cloud/emulator.js) also run PatOS Data: a Mac agent (macdb/agent.js) on a throw-away folder,
+   answering this server, like the owner's Mac answers the real one. Its store is global.__patosData while it runs. */
+async function withData(srv) {
+  if (!process.env.__PATOS_DATA_DIR) return srv;
+  const { Agent } = require('../macdb/agent.js');
+  const agent = new Agent({ root: process.env.__PATOS_DATA_DIR, relay: srv.base, key: process.env.PAT_AGENT_KEY, watch: false });
+  agent.start(); global.__patosData = agent;
+  for (let i = 0; i < 100; i++) { try { if ((await (await fetch(srv.base + '/api/data/status')).json()).online) break; } catch (e) {} await new Promise((r) => setTimeout(r, 50)); }
+  const stop = srv.stop; srv.stop = () => { agent.stop().catch(() => {}); if (global.__patosData === agent) global.__patosData = null; stop(); };
+  srv.data = agent; return srv;
 }
 /* A throw-away copy of PatOS (to change its files, add a release or bump a beta without touching the real ones). Remove it with the returned remove(). */
 function copyProject() {
@@ -48,6 +59,7 @@ async function boot(page, base, opts) {
   await page.evaluate((o) => { if (o.fresh) localStorage.clear(); if (o.policy !== false) localStorage.setItem('patos-policy', JSON.stringify({ version: o.POLICY, at: Date.now() })); localStorage.setItem('patos:setupDone', 'true'); localStorage.setItem('patos:seenWelcome', 'true'); localStorage.setItem('patos:iosHint', 'true'); if (!o.welcome50) { localStorage.setItem('patos:welcome50', 'true'); localStorage.setItem('patos:tour50', 'true'); } }, Object.assign({ POLICY }, opts));
   await page.goto(base + '/');
   await page.waitForFunction(() => window.PatOS && PatOS.boot && PatOS.fs, null, { timeout: 20000 });
+  if (process.env.__PATOS_DATA_DIR && opts.tour !== true) await page.evaluate(() => { PatOS.welcome50 = () => {}; }); // (cloud tests: the 5.0 welcome tour, tested in test/browser/tour50.test.js, would cover the apps)
   if (opts.login !== false) { await page.waitForSelector('#lock:not(.hidden)', { timeout: 20000 }); await page.evaluate(() => PatOS.boot.login()); await page.waitForTimeout(600); }
   return errors;
 }

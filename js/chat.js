@@ -86,9 +86,10 @@
   const withTimeout = (p, t) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('timeout'), { code: 'offline' })), t || 20000))]);
   async function flush() {
     if (flushing || !F || !me || navigator.onLine === false) return;
-    flushing = true;
+    flushing = true; const tried = new Set();
     try {
-      for (const it of outbox()) {
+      for (;;) { // (5.0.3: until nothing is left, also what was sent while this was going: it used to wait for the next try, 20 s later)
+        const it = outbox().find((x) => !tried.has(x.key || x.id)); if (!it) break; tried.add(it.key || it.id);
         try {
           if (it.kind === 'request') { await withTimeout(F.requestChat(me, it.other, it.text, it.id, PatOS.account.isSystem())); }
           else { try { await withTimeout(F.sendMessage(it.cid, me, it.text, it.id, it.img, it.extra)); } catch (e) { // (5.0) rules from before stickers and waveforms: send it without them
@@ -307,6 +308,7 @@
 
   PatOS.on('chat:account', () => { if (PatOS.account.signedIn()) start(); else stop(); });
   addEventListener('online', () => flush());
+  addEventListener('patos:data-online', () => flush()); // (5.0.3: the PatOS database on the Mac is back)
   setInterval(() => { if (me) flush(); }, 20000);
   if (PatOS.account && PatOS.account.signedIn() && PatOS.account.available()) setTimeout(start, 2500);
 })();

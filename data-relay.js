@@ -52,11 +52,19 @@ const hits = new Map();
 const online = () => !!mac.seen && Date.now() - mac.seen < 45000;
 function over(key, n, ms) { const now = Date.now(); const l = (hits.get(key) || []).filter((t) => now - t < ms); l.push(now); hits.set(key, l); if (hits.size > 20000) hits.clear(); return l.length > n; }
 
+/* the Firebase Authentication emulator signs nothing: its tokens are only read, and only when FIREBASE_AUTH_EMULATOR_HOST
+   is set (the tests; never on the real server), like push-server.js */
+const emulated = () => !!(process.env.FIREBASE_AUTH_EMULATOR_HOST || '').trim();
+async function emulatorClaims(token) {
+  const c = JSON.parse(Buffer.from(String(token).split('.')[1] || '', 'base64url').toString('utf8'));
+  if (!c || typeof c.sub !== 'string' || !c.sub || c.aud !== (process.env.FIREBASE_PROJECT_ID || 'patos-92a43').trim()) throw new Error('no');
+  return c;
+}
 /* the account a request is for (its token checked; kept until it expires) */
 async function who(req) {
   const token = bearer(req); if (!token || token.length > 4096) return null;
   const c = tokens.get(token); if (c && c.exp > Date.now()) return c;
-  let claims; try { claims = await (module.exports._verify || admin.verifyIdToken)(token); } catch (e) { return null; }
+  let claims; try { claims = await (module.exports._verify || (emulated() ? emulatorClaims : admin.verifyIdToken))(token); } catch (e) { return null; }
   const email = String(claims.email || '').toLowerCase();
   const me = { uid: claims.sub, username: /@patos\.invalid$/.test(email) ? email.replace(/@patos\.invalid$/, '') : '', exp: Math.min(claims.exp * 1000, Date.now() + 3600000) };
   if (tokens.size > 5000) { const now = Date.now(); for (const [k, v] of tokens) if (v.exp <= now) tokens.delete(k); if (tokens.size > 5000) tokens.clear(); }
@@ -95,6 +103,11 @@ function macRestarted() {
   for (const s of streams.values()) write(s, { t: 'resub' });
 }
 
+/* the Mac came back or went away: every page hears it at once (a page asks for its lists again and sends what it kept) */
+let macUp = false;
+function macState() { const on = online(); if (on === macUp) return; macUp = on; for (const s of streams.values()) write(s, { t: 'mac', online: on }); }
+setInterval(macState, 5000).unref?.();
+
 function write(s, msg) {
   if (!s || s.res.writableEnded) return;
   if (s.res.writableLength > 16 * 1024 * 1024) { try { s.res.destroy(); } catch (e) {} return; } // (a page that stopped reading: it connects again)
@@ -110,7 +123,7 @@ async function handle(req, res, url) {
     if (p === '/api/data/agent/next' || p === '/api/data/agent/out') {
       if (!AGENT_KEY() || AGENT_KEY().length < 24) return send(res, 503, { error: 'PAT_AGENT_KEY is not set on this server (24 characters or more).' });
       if (!sameKey(bearer(req), AGENT_KEY())) return send(res, 401, { error: 'Wrong key' });
-      mac.seen = Date.now();
+      mac.seen = Date.now(); macState();
       if (p === '/api/data/agent/next' && req.method === 'GET') {
         const inst = String(req.headers['x-patos-instance'] || '').slice(0, 64);
         const sys = String(req.headers['x-patos-sys'] || '').slice(0, 128); if (/^[A-Za-z0-9]{6,128}$/.test(sys)) mac.sys = sys;
@@ -171,5 +184,5 @@ async function handle(req, res, url) {
 /* the system account's uid, as the Mac said it (config/system in PatOS Data) */
 const sysUid = () => mac.sys;
 
-module.exports = { handle, ask, sysUid, online, _verify: null, _state: () => ({ queue: queue.length, given: given.size, streams: streams.size, online: online(), mac: Object.assign({}, mac) }),
-  _reset: () => { for (const s of streams.values()) { clearInterval(s.hb); try { s.res.end(); } catch (e) {} } streams.clear(); for (const j of given.values()) clearTimeout(j.timer); given.clear(); queue = []; if (poll) { clearTimeout(poll.timer); poll = null; } mac = { instance: '', seen: 0, sys: '' }; tokens.clear(); hits.clear(); } };
+module.exports = { handle, ask, sysUid, online, _verify: null, _macAway: () => { mac.seen = 0; macState(); }, _state: () => ({ queue: queue.length, given: given.size, streams: streams.size, online: online(), mac: Object.assign({}, mac) }),
+  _reset: () => { for (const s of streams.values()) { clearInterval(s.hb); try { s.res.end(); } catch (e) {} } streams.clear(); for (const j of given.values()) clearTimeout(j.timer); given.clear(); queue = []; if (poll) { clearTimeout(poll.timer); poll = null; } mac = { instance: '', seen: 0, sys: '' }; macUp = false; tokens.clear(); hits.clear(); } };

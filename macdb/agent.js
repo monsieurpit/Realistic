@@ -12,7 +12,8 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { execFileSync } = require('child_process');
-const { Store, toWire } = require('./store.js');
+const zlib = require('zlib');
+const { Store, toWire, fromFile } = require('./store.js');
 const { Data } = require('./ops.js');
 
 const HOME = process.env.PAT_HOME || path.join(os.homedir(), 'Documents/Projects/PatIntelligence.nosync');
@@ -37,7 +38,7 @@ function lock() {
 class Agent {
   constructor(opts) {
     this.o = opts; this.instance = crypto.randomBytes(8).toString('hex'); this.relay = ''; this.stopped = false;
-    this.store = new Store(opts.root, { watch: opts.watch !== false });
+    this.store = new Store(opts.root, { watch: opts.watch !== false, journal: opts.journal, recover: () => (opts.copies ? latestCopy(opts.copies) : []) });
     this.data = new Data(this.store);
     this.out = { results: [], pushes: [] }; this.posting = Promise.resolve(); this.pushT = null;
     this.data.push = (conn, msg) => { this.out.pushes.push({ conn, msg }); this._soon(); };
@@ -48,7 +49,20 @@ class Agent {
     fs.mkdirSync(this.o.root, { recursive: true });
     this.store.load(); if (this.o.watch !== false) this.store.watch();
     log('PatOS Data:', this.o.root, '·', this.store.docs.size, 'documents');
+    if (this.o.copies) { this.copy('start'); this.copyT = setInterval(() => this.copy('hourly'), 3600000); this.copyT.unref?.(); }
     this.loop();
+  }
+  /* a copy of everything, kept outside iCloud (opts.copies): when it starts, then each hour something changed.
+     Kept: every copy of the last 24 hours, then one a day for 14 days. */
+  copy(why) {
+    try {
+      if (why !== 'start' && this.store.verN === this.copiedAt) return;
+      this.copiedAt = this.store.verN;
+      const docs = this.store.dump();
+      const name = 'PatOS Data ' + new Date().toISOString().replace(/:/g, '-').replace(/\..+/, '') + '.json.gz';
+      writeAtomic(path.join(this.o.copies, name), zlib.gzipSync(JSON.stringify({ at: new Date().toISOString(), count: docs.length, docs })));
+      pruneCopies(this.o.copies);
+    } catch (e) { log('copy failed:', e && e.message); }
   }
   headers() { return { Authorization: 'Bearer ' + this.o.key, 'X-PatOS-Instance': this.instance, 'X-PatOS-Sys': this.data.sys() || '' }; }
   async loop() {
@@ -70,6 +84,11 @@ class Agent {
   /* a batch from the server, in order */
   take(j) {
     if (j.relay && j.relay !== this.relay) { if (this.relay) log('the server started again'); this.relay = j.relay; this.data.closeAll(); }
+    this.store.hold(); // (one flush to disk for the whole batch, before any answer leaves: release() below, then _soon)
+    try { this._take(j); } finally { this.store.release(); }
+    this._soon(0);
+  }
+  _take(j) {
     for (const it of Array.isArray(j.items) ? j.items : []) {
       try {
         if (it.k === 'open') this.data.openConn(it.conn, it.uid);
@@ -83,7 +102,6 @@ class Agent {
         }
       } catch (e) { log('item failed:', e && e.message); }
     }
-    this._soon(0);
   }
   /* answers and live-list changes go out together, in order (after the live lists looked at what changed) */
   _soon(ms) {
@@ -106,19 +124,52 @@ class Agent {
       await sleep(500 * (i + 1));
     }
   }
-  async stop() { this.stopped = true; await this.store.close(); }
+  async stop() { this.stopped = true; clearInterval(this.copyT); await this.store.close(); }
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function writeAtomic(file, buf) {
+  fs.mkdirSync(path.dirname(file), { recursive: true }); const tmp = file + '.tmp';
+  const fd = fs.openSync(tmp, 'w'); try { fs.writeSync(fd, buf); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  fs.renameSync(tmp, file);
+}
+const copiesIn = (dir) => { try { return fs.readdirSync(dir).filter((f) => /^PatOS Data .+\.json\.gz$/.test(f)).sort(); } catch (e) { return []; } };
+/* the newest copy that can be read: [[path, data]] */
+function latestCopy(dir) {
+  for (const f of copiesIn(dir).reverse()) { try { const j = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir, f))).toString('utf8')); log('recovering from', f); return j.docs.map(([p, d]) => [p, fromFile(d)]); } catch (e) {} }
+  return [];
+}
+function pruneCopies(dir, now) {
+  now = now || Date.now(); const days = new Set();
+  for (const f of copiesIn(dir).reverse()) { // newest first
+    const t = Date.parse(f.slice(11, 30).replace(/T(\d\d)-(\d\d)-(\d\d)/, 'T$1:$2:$3') + 'Z'); if (!isFinite(t)) continue;
+    const age = now - t, day = f.slice(11, 21);
+    if (age < 24 * 3600e3) continue;
+    if (age < 14 * 24 * 3600e3 && !days.has(day)) { days.add(day); continue; }
+    try { fs.unlinkSync(path.join(dir, f)); } catch (e) {}
+  }
+}
+
+/* the log (run-data.sh appends to it and keeps it open): past 5 MB it is copied to .1 (.2, .3 shift) and emptied in place */
+function rotateLog(file, max, keep) {
+  max = max || 5 * 1024 * 1024; keep = keep || 3;
+  let size = 0; try { size = fs.statSync(file).size; } catch (e) { return false; }
+  if (size <= max) return false;
+  for (let i = keep - 1; i >= 1; i--) { try { fs.renameSync(file + '.' + i, file + '.' + (i + 1)); } catch (e) {} }
+  try { fs.copyFileSync(file, file + '.1'); fs.truncateSync(file, 0); } catch (e) { return false; }
+  return true;
+}
 
 if (require.main === module) {
   if (!lock()) { log('already running'); process.exit(0); }
   const key = agentKey();
   if (!key || key.length < 24) { log('no relay key (Keychain "Pat Intelligence" / "relay-key", or PAT_AGENT_KEY)'); process.exit(1); }
-  const a = new Agent({ root: ROOT, relay: relayUrl(), key });
+  const a = new Agent({ root: ROOT, relay: relayUrl(), key, journal: path.join(HOME, 'PatOS Data Journal'), copies: path.join(HOME, 'PatOS Data Copies') }); // (both outside iCloud: PatIntelligence.nosync)
   a.start();
+  const logFile = path.join(HOME, 'logs', 'patos-data.log'); rotateLog(logFile);
+  setInterval(() => rotateLog(logFile), 3600e3).unref();
   let ending = false;
   const end = async (sig) => { if (ending) return; ending = true; log('stopping (' + sig + '), saving'); try { await a.stop(); } catch (e) { log(e && e.message); } process.exit(0); };
   process.on('SIGTERM', () => end('SIGTERM')); process.on('SIGINT', () => end('SIGINT')); process.on('SIGHUP', () => end('SIGHUP'));
   process.on('uncaughtException', (e) => { log('uncaught:', e && e.stack); a.store.flush().finally(() => process.exit(1)); });
 }
-module.exports = { Agent };
+module.exports = { Agent, latestCopy, pruneCopies, rotateLog };

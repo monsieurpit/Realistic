@@ -44,6 +44,10 @@ test('Sync: only your own saved items; newest wins; reading never splits items s
   const seen = []; let since = 0; for (let i = 0; i < 20; i++) { const r = call(lea, 'syncRead', A, since, 1); seen.push(...r.records.map((x) => x.rid)); since = r.last; if (!r.more) break; }
   assert.deepEqual(seen.sort(), ['r1', 'r2', 'za', 'zb', 'zc']);
   call(lea, 'syncWrite', A, [{ rid: 'r2', t: 9, deleted: true }]); assert.equal(call(lea, 'syncRead', A, 0, 100).records.find((x) => x.rid === 'r2').deleted, true);
+  // big items: a page stays around 8 MB (at least one item), and every item still comes once
+  const big = 'B'.repeat(3 * 1024 * 1024); call(lea, 'syncWrite', A, [1, 2, 3, 4, 5].map((i) => ({ rid: 'big' + i, t: 1, iv: 'iv', data: big })));
+  const pages = [], sizes = []; since = 0; for (let i = 0; i < 20; i++) { const r = call(lea, 'syncRead', A, since, 100); pages.push(r.records.length); sizes.push(r.records.reduce((n, x) => n + (x.data || '').length, 0)); since = r.last; if (!r.more) break; }
+  assert.ok(Math.max(...sizes) <= 8 * 1024 * 1024, 'page sizes: ' + sizes); assert.equal(pages.reduce((a, b) => a + b, 0), 10);
   assert.equal(call(lea, 'syncPrune', A, ['r1', 'nope']), 1);
   call(pat, 'ban', A, 'lea', 'spam'); denied(() => call(lea, 'syncWrite', A, [{ rid: 'r9', t: 1, iv: '', data: 'x' }]), 'banned');
   call(lea, 'syncWipe', A); assert.equal(s.ids('accounts/' + A + '/records').length, 0);

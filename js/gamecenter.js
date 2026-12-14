@@ -78,7 +78,7 @@
   const pending = () => store.get('gcPending', {}) || {};
   async function flush() {
     const p = pending(); const boards = Object.keys(p); if (!boards.length) return; const F = await cloud(); const m = me(); if (!F || !m) return;
-    for (const b of boards) { try { await F.scorePut(b, { uid: m.uid, username: m.username }, p[b]); const q = pending(); if (q[b] === p[b]) { delete q[b]; store.set('gcPending', q); } } catch (e) { if (!/offline|network|unavailable/i.test(String(e.code || e.message))) { const q = pending(); delete q[b]; store.set('gcPending', q); } } }
+    for (const b of boards) { try { await F.scorePut(b, { uid: m.uid, username: m.username }, p[b]); const q = pending(); if (q[b] === p[b]) { delete q[b]; store.set('gcPending', q); } } catch (e) { if (!/offline|network|unavailable|busy/i.test(String(e.code || e.message))) { const q = pending(); delete q[b]; store.set('gcPending', q); } } }
   }
   function post(board, score) { const p = pending(); if ((p[board] || 0) >= score) return; p[board] = score; store.set('gcPending', p); flush(); }
   const friendIds = () => { try { return (PatOS.chat && PatOS.chat.conversations ? PatOS.chat.conversations() : []).filter((c) => c.status === 'accepted').map((c) => c.other.uid); } catch (e) { return []; } };
@@ -120,5 +120,6 @@
   };
   PatOS.gc = gc;
   addEventListener('online', () => flush());
+  addEventListener('patos:data-online', () => flush()); // (5.0.3: the PatOS database on the Mac is back)
   PatOS.on && PatOS.on('chat:account', () => setTimeout(flush, 3000));
 })();

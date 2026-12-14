@@ -266,7 +266,10 @@
           for (const u of ids) if (!call.peers.has(u) && my < u) { const pc = peerFor(u); const o = await pc.createOffer(); await pc.setLocalDescription(o); F.signalSend(me(), sid, id, u, 'offer', JSON.stringify(o)).catch(() => {}); }
           [...call.peers.keys()].filter((u) => !ids.includes(u)).forEach(drop); drawMain();
         }, () => {}));
-        call.offs.push(F.signalsListen(me(), sid, id, async (l) => {
+        // (5.0.3) one signal at a time, in order: a connection detail handled while the offer is still being applied is refused and lost
+        let signalQ = Promise.resolve();
+        call.offs.push(F.signalsListen(me(), sid, id, (l) => { signalQ = signalQ.then(() => takeSignals(l)).catch(() => {}); }, () => {}));
+        async function takeSignals(l) {
           for (const s of l) {
             if (!call) return; F.signalDelete(sid, id, s.id).catch(() => {});
             try {
@@ -277,7 +280,7 @@
             } catch (e) {}
           }
           drawMain();
-        }, () => {}));
+        }
         open({ kind: 'call' });
       }
       async function hangUp() {

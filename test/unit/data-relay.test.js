@@ -121,6 +121,20 @@ test('the Mac starting again: pages are told to ask for their lists again, and n
   sa.close(); await ag2.stop();
 });
 
+test('a page hears at once when the Mac comes back or goes away, and a call takes a few milliseconds', async () => {
+  relay._reset();
+  const sa = await stream(tA); assert.equal(sa.hello.online, false, 'no Mac yet');
+  const ag = await agent(); ag.start();
+  await sa.wait((m) => m.t === 'mac' && m.online === true, 3000);
+  await call(tA, 'claim', [A, 'lea']);
+  const times = []; for (let i = 0; i < 60; i++) { const t0 = process.hrtime.bigint(); assert.equal((await call(tA, 'ping', [])).v != null, true); times.push(Number(process.hrtime.bigint() - t0) / 1e6); }
+  times.sort((x, y) => x - y); const mid = times[30];
+  assert.ok(mid < 40, 'a call through the server and the Mac took ' + mid.toFixed(1) + ' ms (middle of 60)');
+  relay._macAway();
+  await sa.wait((m) => m.t === 'mac' && m.online === false, 3000);
+  sa.close(); await ag.stop();
+});
+
 test('many pages at once', async () => {
   relay._reset();
   const ag = await agent(); ag.start(); await until(() => relay.online());

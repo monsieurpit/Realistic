@@ -7,7 +7,8 @@
 #   2. llama.cpp (the folder you give, or the latest macOS arm64 release)
 #   3. the models: Ministral 3 8B (Q4_K_M, 5.2 GB) and bge-m3 (0.6 GB), then pat-intelligence-v1 made from Ministral
 #   4. config.json: the PatOS server address and a new secret key (put the same key in Railway as PAT_AGENT_KEY)
-#   5. it starts when you log in: a LaunchAgent, or (when ~/Library/LaunchAgents cannot be written, on a standard account)
+#   5. PatOS Data (5.0.3): macdb/agent.js keeps PatOS's database in iCloud Drive › PatOS Data (same key, kept running)
+#   6. it starts when you log in: a LaunchAgent, or (when ~/Library/LaunchAgents cannot be written, on a standard account)
 #      a small "Pat Intelligence" app in your Login Items. Either way it loads the model only when someone talks to Pat
 set -e
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -96,6 +97,18 @@ while true; do
 done
 RUN
 chmod +x "$H/run.sh"
+# PatOS Data (5.0.3): the database on this Mac, kept running the same way (its own script: run.sh stops at once when Pat runs)
+cat > "$H/run-data.sh" <<RUN
+#!/bin/sh
+# PatOS Data: keeps macdb/agent.js running (made by install.sh). Its folder: iCloud Drive › PatOS Data
+pgrep -f "macdb/agent.js" >/dev/null && exit 0
+export PAT_HOME="$H"
+while true; do
+  "$H/node/bin/node" "$REPO/macdb/agent.js" >> "$H/logs/patos-data.log" 2>&1
+  sleep 5
+done
+RUN
+chmod +x "$H/run-data.sh"
 PL="$HOME/Library/LaunchAgents/ca.patos.pat-intelligence.plist"
 if mkdir -p "$HOME/Library/LaunchAgents" 2>/dev/null && [ -w "$HOME/Library/LaunchAgents" ]; then
   # a LaunchAgent, when this account may write its LaunchAgents folder
@@ -115,6 +128,23 @@ if mkdir -p "$HOME/Library/LaunchAgents" 2>/dev/null && [ -w "$HOME/Library/Laun
 PLIST
   launchctl bootout "gui/$(id -u)" "$PL" 2>/dev/null || true
   launchctl bootstrap "gui/$(id -u)" "$PL"
+  PD="$HOME/Library/LaunchAgents/ca.patos.patos-data.plist"
+  cat > "$PD" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>ca.patos.patos-data</string>
+  <key>ProgramArguments</key><array><string>$H/node/bin/node</string><string>$REPO/macdb/agent.js</string></array>
+  <key>EnvironmentVariables</key><dict><key>PAT_HOME</key><string>$H</string></dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ProcessType</key><string>Interactive</string>
+  <key>StandardOutPath</key><string>$H/logs/patos-data.log</string>
+  <key>StandardErrorPath</key><string>$H/logs/patos-data.log</string>
+</dict></plist>
+PLIST
+  launchctl bootout "gui/$(id -u)" "$PD" 2>/dev/null || true
+  launchctl bootstrap "gui/$(id -u)" "$PD"
 else
   # the LaunchAgents folder can't be written (it belongs to another account, and this one isn't an administrator):
   # a small "Pat Intelligence" app that starts run.sh silently, added to this account's Login Items
@@ -122,7 +152,7 @@ else
   # ready yet at login, and a login item inside it then silently never starts. It waits up to 10 min for run.sh.
   mkdir -p "$HOME/Applications"; APP="$HOME/Applications/Pat Intelligence.app"
   rm -rf "$APP" "$H/Pat Intelligence.app"
-  osacompile -o "$APP" -e "do shell script \"for i in \$(seq 120); do [ -x '$H/run.sh' ] && break; sleep 5; done; nohup '$H/run.sh' >/dev/null 2>&1 &\"" >/dev/null
+  osacompile -o "$APP" -e "do shell script \"for i in \$(seq 120); do [ -x '$H/run.sh' ] && break; sleep 5; done; nohup '$H/run.sh' >/dev/null 2>&1 & nohup '$H/run-data.sh' >/dev/null 2>&1 &\"" >/dev/null
   /usr/libexec/PlistBuddy -c "Add :LSUIElement bool true" "$APP/Contents/Info.plist" 2>/dev/null || true
   xattr -cr "$APP" 2>/dev/null; codesign --force --deep -s - "$APP" 2>/dev/null || true
   osascript -e 'tell application "System Events" to if exists login item "Pat Intelligence" then delete login item "Pat Intelligence"' >/dev/null 2>&1 || true
@@ -132,10 +162,12 @@ else
     echo "· Couldn't add it to Login Items by itself. Add it once: System Settings › General › Login Items › + › $APP"
   fi
   nohup "$H/run.sh" >/dev/null 2>&1 &
+  nohup "$H/run-data.sh" >/dev/null 2>&1 &
 fi
 sleep 3
 echo
 echo "Pat Intelligence is running (it loads the model only when someone talks to Pat)."
 echo "Last step, on Railway › your PatOS service › Variables, add:"
 echo "  PAT_AGENT_KEY = $KEY"
+echo "PatOS Data: iCloud Drive › PatOS Data (log: $H/logs/patos-data.log)"
 echo "Logs: $H/logs/pat-intelligence.log · Test on this Mac: curl -s http://127.0.0.1:11435/status"

@@ -278,7 +278,7 @@
           const same = (a, b) => a && b && a.from === b.from && a.mine === b.mine && !a.unsent && !b.unsent;
           const joinPrev = !gap && same(prev, m) && m.t - prev.t < 5 * 60000;
           const joinNext = same(m, next) && next.t - m.t < 5 * 60000 && sameDay(m.t, next.t) && next.t - m.t <= 45 * 60000;
-          const el = bubble(c, m, joinPrev && joinNext ? 'mid' : joinPrev ? 'last' : joinNext ? 'first' : 'solo'); if (find && find.q && !hits.includes(m.id)) el.classList.add('dim');
+          const el = bubble(c, m, joinPrev && joinNext ? 'mid' : joinPrev ? 'last' : joinNext ? 'first' : 'solo'); if (find && find.q && !(m.text && String(m.text).toLowerCase().includes(find.q.toLowerCase()))) el.classList.add('dim'); // (what doesn't match the search is dimmed)
           list.appendChild(el); prev = m;
         });
       }
@@ -564,7 +564,7 @@
         const list = h('div', { class: 'm2-msgs', role: 'log', 'aria-live': 'polite' }); paintWall(list, c);
         const ms = C.messages(); olderButton(list);
         if (find && find.q) hits = ms.filter((m) => m.text && m.text.toLowerCase().includes(find.q.toLowerCase())).map((m) => m.id);
-        if (!ms.length) list.appendChild(h('div', { class: 'm2-hello' }, gav('lg'), h('b', { class: 'm2-name', translate: 'no' }, c.name), h('p', { translate: 'no' }, names.join(', '))));
+        if (!ms.length) list.appendChild(h('div', { class: 'm2-hello' }, gav('lg'), h('b', { class: 'm2-name', translate: 'no' }, c.name), h('p', { translate: 'no' }, c.members.filter((p) => p.uid !== meUid()).map((p) => who1(p.uid, p.username)).join(', '))));
         thread(list, c, ms);
         if (find && main._findCount) main._findCount.textContent = hits.length ? (Math.min(find.i, hits.length - 1) + 1) + ' / ' + hits.length : (find.q ? T('No results') : '');
         // "Seen by" under your last message

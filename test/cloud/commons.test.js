@@ -90,10 +90,7 @@ test('Commons: profiles, follows and blocks', { skip: emu.skip }, async () => {
 
 /* 4.1: PatOS Official, the system account's community. Its id and its name are kept for that account by the rules; the counts
    Commons ranks with (members, followers, likes) are counted by the database. */
-async function setSystem(uid) {
-  const r = await fetch('http://127.0.0.1:' + emu.ports.firestore + '/v1/projects/demo-patos/databases/(default)/documents/config/system', { method: 'PATCH', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { uid: { stringValue: uid } } }) });
-  assert.ok(r.ok, 'the console can write config/system: ' + r.status);
-}
+async function setSystem(uid) { await emu.setSystem(uid); } // (5.0.3: config/system in PatOS Data, on the Mac)
 test('PatOS Official: only the PatOS account can make it or take its name; members, followers and likes are counted', { skip: emu.skip }, async () => {
   const P = await person('pz'), U = await person('pu'), X = await person('px');
   await setSystem(P.uid);

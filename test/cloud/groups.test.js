@@ -10,7 +10,7 @@ const { startServer, browser, boot } = require('../helpers');
 
 let server, srv, b;
 const tag = Date.now().toString(36).slice(-5);
-test.before(async () => { if (emu.skip) return; server = await emu.start(); srv = await startServer({ root: 'stable' }); b = await browser(); });
+test.before(async () => { if (emu.skip) return; server = await emu.start(); srv = await startServer(); b = await browser(); }); // (current code: until 5.0.3 is frozen, the stable copy still talks to Firestore)
 test.after(async () => { if (b) await b.close(); if (srv) srv.stop(); if (server) server.stop(); });
 const EMU = { auth: 'http://127.0.0.1:9199', firestoreHost: '127.0.0.1', firestorePort: 8180, projectId: 'demo-patos' };
 async function person(name) {
@@ -18,12 +18,12 @@ async function person(name) {
   const page = await ctx.newPage(); const errors = await boot(page, srv.base, { fresh: true });
   const u = name + tag; await page.evaluate(async (u) => { await PatOS.account.signUp(u, 'a long password 1'); }, u);
   await page.waitForFunction(() => PatOS.chat.ready(), null, { timeout: 20000 });
-  await page.waitForSelector('#tour50 .tr-card', { timeout: 8000 }); await page.keyboard.press('Escape');
+  if (await page.$('#tour50 .tr-card')) await page.keyboard.press('Escape'); // (the cloud tests turn the welcome tour off)
   const ev = (fn, arg) => page.evaluate(fn, arg);
   return { ctx, page, ev, errors, name: u, uid: await ev(() => PatOS.account.info().uid) };
 }
 const until = (P, fn, arg, ms) => P.page.waitForFunction(fn, arg, { timeout: ms || 15000, polling: 200 });
-const setSystem = async (uid) => { const r = await fetch('http://127.0.0.1:8180/v1/projects/demo-patos/databases/(default)/documents/config/system', { method: 'PATCH', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { uid: { stringValue: uid } } }) }); assert.ok(r.ok); };
+const setSystem = (uid) => emu.setSystem(uid); // (5.0.3: config/system in PatOS Data, on the Mac)
 const refreshSys = (P) => P.ev(async () => { const F = await PatOS.account.cloud(); F._sys = null; PatOS.store.set('systemUid', await F.systemUid()); });
 async function friends(A, B) {
   const cid = await A.ev(async (o) => PatOS.chat.request(o, 'hey'), { uid: B.uid, username: B.name });
@@ -126,7 +126,7 @@ test('Groups: friends and PatOS in one chat, and the rules hold', { skip: emu.sk
   // the New Group sheet: name, friends to tick, PatOS noted, Create disabled until both are there
   await A.ev(() => { PatOS.wm.closeAll(); PatOS.launch('messages'); }); await A.page.waitForSelector('.m2-top');
   await A.page.click('.m2-topb button[aria-label="New Group"]'); await A.page.waitForSelector('.m2-sheet .m2-pick');
-  assert.equal(await A.page.$eval('.m2-sheet .m2-pick', (l) => l.length), 10, 'his ten friends');
+  assert.equal(await A.page.$$eval('.m2-sheet .m2-pick', (l) => l.length), 10, 'his ten friends');
   assert.ok(await A.page.$eval('.m2-sh-foot .btn.primary', (x) => x.disabled), 'nothing picked yet');
   await A.page.fill('.m2-sheet input[aria-label="Group name"]', 'Study'); await A.page.click('.m2-sheet .m2-pick');
   assert.equal(await A.page.$eval('.m2-sh-foot .btn.primary', (x) => x.disabled), false);
