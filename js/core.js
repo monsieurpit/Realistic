@@ -492,17 +492,27 @@
     PatOS.store.set('fsCleaned2', true); PatOS.store.set('fs', root);
   }
 
-  /* big file contents are saved as separate records, so a small edit doesn't re-save every picture */
+  /* (5.1.1) every file's text is saved as its own record in the database ('fc'), named after its content ("h:" + a 106-bit
+     fingerprint and the length), so two identical files share one record, an edit only writes the file that changed, and the
+     saved tree ('fs') holds names and details only. The tree points to a record with "cref", which every PatOS since 3.2 already
+     understands, so going back to an older version still finds every file (it may put small files back inside the tree, and
+     this version moves them out again). Older records with random names are renamed by content the first time they are saved. */
   if (!root.children.Videos) root.children.Videos = { type: 'dir', children: {}, mtime: now() };
-  const FCLOAD = window.__FC || {};
+  const FCLOAD = window.__FC || {}; let toMove = 0;
+  // a fingerprint of a file's text: two 53-bit hashes with different seeds, plus the length (a clash is also checked below)
+  const cyrb = (str, seed) => { let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed; for (let i = 0; i < str.length; i++) { const ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909); return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36); };
+  const contentKey = (str) => 'h:' + str.length.toString(36) + '.' + cyrb(str, 1) + '.' + cyrb(str, 7);
+  const isContentKey = (k) => typeof k === 'string' && (k.startsWith('h:') || k.startsWith('u:'));
   (function rehydrate(n, p) {
     if (n.type === 'dir') { Object.keys(n.children).forEach((k) => rehydrate(n.children[k], (p === '/' ? '' : p) + '/' + k)); return; }
     if (n.cref) {
       // the content of a big file lives in its own record: if that record is gone, say so (it can come back from a snapshot)
       if (FCLOAD[n.cref] == null) { integrity.load.problems.push({ path: p, what: 'content missing' }); if (integrity.load.state === 'ok') integrity.load.state = 'missing'; PatOS.errors.report(new Error('The content of a file is missing: ' + p.split('/').pop()), 'storage load', { severity: 'error', category: 'storage', recovered: false }); }
       n.content = FCLOAD[n.cref] != null ? FCLOAD[n.cref] : ''; n.cid = n.cref; delete n.cref; persistedFC[n.cid] = n.content;
-    }
+      if (!isContentKey(n.cid)) toMove++;
+    } else if (typeof n.content === 'string' && n.content.length) toMove++;
   })(root, '/');
+  if (toMove && PatOS.store.idb) setTimeout(() => { try { saveFSNow(); } catch (e) { PatOS.errors.report(e, 'storage move to file records', { category: 'storage' }); } }, 2500); // (once: files saved by an older version)
   const pendingBlobIds = new Set(); let gcBlobs = false;
   function saveFSNow() {
     if (!PatOS.store.idb) { PatOS.store.set('fs', root); return; }
@@ -511,11 +521,16 @@
       if (n.type === 'dir') { const out = Object.assign({}, n, { children: {} }); for (const k of Object.keys(n.children)) out.children[k] = slim(n.children[k]); return out; }
       const out = Object.assign({}, n);
       if (n.blob) liveBlobs.add(n.blob);
-      if (typeof n.content === 'string' && n.content.length > 4096) {
-        if (!n.cid || seen.has(n.cid)) n.cid = PatOS.uid() + PatOS.uid();
-        seen.add(n.cid);
-        if (persistedFC[n.cid] !== n.content) { persistedFC[n.cid] = n.content; fcPut[n.cid] = n.content; }
-        out.content = ''; out.cref = n.cid;
+      if (typeof n.content === 'string' && n.content.length) {
+        let key = n.cid;
+        if (!isContentKey(key) || persistedFC[key] !== n.content) { // new, changed, or saved by an older version
+          key = contentKey(n.content);
+          if (key in persistedFC && persistedFC[key] !== n.content) key = 'u:' + PatOS.uid() + PatOS.uid(); // (a clash: never shared)
+          n.cid = key;
+        }
+        seen.add(key);
+        if (!(key in persistedFC)) { persistedFC[key] = n.content; fcPut[key] = n.content; fcDel.delete(key); }
+        out.content = ''; out.cref = key;
       }
       delete out.cid;
       return out;
@@ -736,7 +751,7 @@
       const key = n.blob || path + n.mtime; blobUrls[key] = blobUrls[key] || PatOS.fs.getBlob(path).then((b) => (b ? URL.createObjectURL(b) : null));
       return blobUrls[key];
     },
-    reset() { root = seedFS(); PatOS.store.set('fs', root); PatOS.emit('fs', { path: '/', dir: '/' }); },
+    reset() { root = seedFS(); saveFSNow(); PatOS.emit('fs', { path: '/', dir: '/' }); }, // (saveFSNow also removes the old files' records)
     /* integrity: what loading found, the damaged copies kept, and a full check (nothing is changed by the check) */
     integrity: {
       load: () => JSON.parse(JSON.stringify(integrity.load)),
@@ -745,7 +760,15 @@
       damagedTree: (i) => { const d = (PatOS.store.get('fsDamaged', []) || [])[i || 0]; return d ? d.tree : null; },
       forgetDamaged: () => PatOS.store.remove('fsDamaged'),
       async check() {
-        const t0 = performance.now(); const r = inspectTree(clone(root), false); const out = { t: Date.now(), files: r.files, dirs: r.dirs, problems: r.problems.slice(), bigFiles: 0, bigMissing: 0, stored: 0 };
+        const t0 = performance.now(); const r = inspectTree(clone(root), false); const out = { t: Date.now(), files: r.files, dirs: r.dirs, problems: r.problems.slice(), bigFiles: 0, bigMissing: 0, stored: 0, records: 0, recordsBad: 0 };
+        // (5.1.1) each saved file record still matches its fingerprint (a record changed on disk is reported, never "fixed")
+        if (DBH) {
+          const recs = await new Promise((res) => { try { const o = {}; const c = DBH.transaction('fc').objectStore('fc').openCursor(); c.onsuccess = () => { const cur = c.result; if (cur) { o[cur.key] = cur.value; cur.continue(); } else res(o); }; c.onerror = () => res(null); } catch (e) { res(null); } });
+          if (recs) {
+            const where = {}; (function walk(n, p) { if (n.type === 'dir') { Object.keys(n.children).forEach((k) => walk(n.children[k], (p === '/' ? '' : p) + '/' + k)); return; } if (n.cid) where[n.cid] = p; })(root, '/');
+            Object.keys(recs).forEach((k) => { out.records++; if (String(k).startsWith('h:') && (typeof recs[k] !== 'string' || contentKey(recs[k]) !== k)) { out.recordsBad++; out.problems.push({ path: where[k] || k, what: 'saved content does not match its fingerprint' }); } });
+          }
+        }
         let have = null;
         if (DBH) have = await new Promise((res) => { try { const q = DBH.transaction('blobs').objectStore('blobs').getAllKeys(); q.onsuccess = () => res(new Set(q.result)); q.onerror = () => res(null); } catch (e) { res(null); } });
         (function walk(n, p) { if (n.type === 'dir') { Object.keys(n.children).forEach((k) => walk(n.children[k], (p === '/' ? '' : p) + '/' + k)); return; }

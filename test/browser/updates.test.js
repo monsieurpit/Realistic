@@ -253,7 +253,7 @@ test('an installAfter release: a 5.0.3 device gets the countdown, can wait, and 
   const c = copyProject(); const updatesPath = path.join(c.dir, 'updates.json');
   const updates = JSON.parse(read(updatesPath)); const release = Object.assign({}, updates.find((r) => r.version === '5.1.0'), { installAfter: 25 });
   assert.ok(release.installNow && release.stableOnly, '5.1.0 is a stable-only rollout');
-  const later = updates.filter((r) => r.beta || r.version === '5.1.0').map((r) => r.version);
+  const later = updates.filter((r) => r.beta || r.version === '5.1.0' || updateManager.newerThan({ version: r.version, beta: 0 }, { version: '5.1.0', beta: 0 })).map((r) => r.version); // (5.1.0 and after)
   fs.writeFileSync(updatesPath, JSON.stringify(updates.filter((r) => !later.includes(r.version)), null, 1));
   for (const v of later) fs.rmSync(path.join(c.dir, 'releases', v), { recursive: true, force: true });
   const srv = await startServer({ cwd: c.dir, root: 'stable' });

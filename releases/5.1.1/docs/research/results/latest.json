@@ -1,0 +1,1907 @@
+{
+  "meta": {
+    "ranAt": "2026-11-24T04:07:02.217Z",
+    "commit": "9d8fa75",
+    "node": "v22.23.5",
+    "ms": 87373,
+    "coreMode": "per experiment"
+  },
+  "results": [
+    {
+      "id": "A",
+      "question": "With no messages for days, does his cognitive state persist, change meaningfully, stay idle when nothing happens, and survive a restart?",
+      "setup": "3 simulated days of LIFE (rules only, no model, no conversations), core recurrent; state compared before and after reopening the database.",
+      "data": {
+        "perDay": [
+          {
+            "day": "2026-11-23",
+            "scenes": 32,
+            "cycles": 6,
+            "wm": [
+              "c:body",
+              "c:day"
+            ],
+            "bias": {
+              "day": 0.09,
+              "school": 0.06,
+              "training": 0.12,
+              "friends": 0.12,
+              "body": 0.09
+            },
+            "pending": 0
+          },
+          {
+            "day": "2026-11-24",
+            "scenes": 32,
+            "cycles": 6,
+            "wm": [
+              "c:body",
+              "impulse",
+              "c:phone",
+              "c:friends"
+            ],
+            "bias": {
+              "day": 0.04,
+              "school": 0.06,
+              "training": 0.04,
+              "friends": 0.11,
+              "body": 0.12,
+              "phone": 0.07
+            },
+            "pending": 0
+          },
+          {
+            "day": "2026-11-25",
+            "scenes": 32,
+            "cycles": 6,
+            "wm": [
+              "c:body",
+              "skip:2026-11-25"
+            ],
+            "bias": {
+              "day": 0.03,
+              "school": 0.04,
+              "training": 0.31,
+              "friends": 0.04,
+              "body": 0.26,
+              "phone": 0.03,
+              "work": 0.23
+            },
+            "pending": 0
+          }
+        ],
+        "total": {
+          "scenes": 96,
+          "cycles": 18
+        },
+        "idleScenes": 78,
+        "restartIdentical": true
+      },
+      "supports": true,
+      "reading": "18 cycles over 96 scenes (78 with nothing to process: idle). Working memory changed from day to day, with some contents carried over. After a restart the state was identical.",
+      "limits": [
+        "Continuity of stored state is a precondition, not evidence of continuous experience: a database also persists.",
+        "The contents come from the world's rules and his seeded life: what persists is meaningful only to the extent those are."
+      ]
+    },
+    {
+      "id": "C",
+      "question": "Does an important percept become available to several systems at once, and does that availability change his decisions?",
+      "setup": "Seed self. One interoceptive percept (\"Running on empty\", strength 0.6). Workspace broadcast vs \"local\" (each content only to its home processor). Then LIFE's option scores an hour later, with the core recurrent, local, and off.",
+      "data": {
+        "broadcast": {
+          "usedBy": [
+            "attention",
+            "motivation",
+            "planning"
+          ],
+          "plan": {
+            "nap": 0.5,
+            "study": -0.25,
+            "workout": -0.35
+          },
+          "attention": 0.15,
+          "training": 0.72,
+          "control": 0.56,
+          "inWorkingMemory": true
+        },
+        "local": {
+          "usedBy": [
+            "motivation"
+          ],
+          "plan": {
+            "nap": 0,
+            "study": 0,
+            "workout": 0
+          },
+          "attention": 0,
+          "training": 0.72,
+          "control": 0.56,
+          "inWorkingMemory": true
+        },
+        "life": {
+          "recurrent": {
+            "top": "family_supper",
+            "nap": 0.92,
+            "workout": -0.6
+          },
+          "local": {
+            "top": "family_supper",
+            "nap": 0.42,
+            "workout": -0.25
+          },
+          "off": {
+            "top": "family_supper",
+            "nap": 0.42,
+            "workout": -0.25
+          }
+        }
+      },
+      "supports": true,
+      "reading": "Broadcast: used by attention, motivation, planning. Local: motivation. A nap scores 0.92 an hour later with broadcast, 0.42 without it (off: 0.42): what he does depends on the content having been globally available.",
+      "limits": [
+        "\"Available to a processor\" means its function was called with the content and returned a reaction: GNWT's ignition (sustained, self-amplifying activity) is approximated by working-memory persistence and attention capture, not reproduced.",
+        "In a single program, nothing physically prevents a module from reading any variable; \"local\" is enforced by the architecture. That is the property tested.",
+        "A body signal lowering motivation and favouring rest would also come from one hard-coded rule: the test is that, in this architecture, it only happens through broadcast."
+      ]
+    },
+    {
+      "id": "D",
+      "question": "Does feedback between processors change his final reading of an ambiguous event, and does it depend on what he remembers?",
+      "setup": "Seed self, anxiety +0.2. One ambiguous percept (\"Noémie left his message on read for three hours\", face valence −0.2). Recurrent vs feedforward; then two counterfactuals: his good Noémie memories retracted, and retracted with one bad Noémie memory added instead.",
+      "data": {
+        "recurrent": {
+          "final": 0.32,
+          "history": [
+            -0.2,
+            0.07,
+            0.32
+          ],
+          "confidence": 0.5,
+          "anxiety": 0.343,
+          "hope": 0.296,
+          "iterations": [
+            "social: Noémie left his message on read for three hours",
+            "memory: Went to Noémie's band's show at a tiny bar on Saint-Laurent; we talked",
+            "interpretation: isn't sure what to make of it: Noémie left his message on read for thr",
+            "memory: Met Noémie Gauthier at Amira's friend's party in the Mile End; we talk"
+          ],
+          "flags": [
+            "changed-mind"
+          ],
+          "ms": 2.06
+        },
+        "feedforward": {
+          "final": -0.2,
+          "history": [
+            -0.2
+          ],
+          "confidence": 0.35,
+          "anxiety": 0.277,
+          "hope": 0.22,
+          "iterations": [
+            "all at once"
+          ],
+          "flags": [],
+          "ms": 0.64
+        },
+        "counterfactual": {
+          "final": -0.2,
+          "history": [
+            -0.2
+          ],
+          "confidence": 0.35,
+          "anxiety": 0.293,
+          "hope": 0.218,
+          "iterations": [
+            "social: Noémie left his message on read for three hours",
+            "interpretation: isn't sure what to make of it: Noémie left his message on read for thr"
+          ],
+          "flags": [],
+          "ms": 1.25
+        },
+        "badMemory": {
+          "final": -0.31,
+          "history": [
+            -0.2,
+            -0.31
+          ],
+          "confidence": 0.5,
+          "anxiety": 0.312,
+          "hope": 0.215,
+          "iterations": [
+            "social: Noémie left his message on read for three hours",
+            "memory: Noémie didn't answer me for two days in September and I felt stupid fo",
+            "interpretation: takes it badly: Noémie left his message on read for three hours",
+            "interpretation: isn't sure what to make of it: Noémie left his message on read for thr"
+          ],
+          "flags": [],
+          "ms": 2.34
+        },
+        "badMemoryFeedforward": {
+          "final": -0.2,
+          "history": [
+            -0.2
+          ],
+          "confidence": 0.35,
+          "anxiety": 0.277,
+          "hope": 0.22,
+          "iterations": [
+            "all at once"
+          ],
+          "flags": [],
+          "ms": 0.55
+        }
+      },
+      "supports": true,
+      "reading": "In the recurrent mode a memory came back, won the workspace, and moved the reading (-0.2 → 0.07 → 0.32); the feedforward pass stayed at its first reading (-0.2). Without his good Noémie memories the recurrent reading ended at -0.2: the result depends on memory content, not only on iterating. With a bad Noémie memory instead, the reading went -0.2 → -0.31 (feedforward: -0.2, the same as before: a single pass can't tell the two pasts apart).",
+      "limits": [
+        "The update rule (reading moves toward the recalled memory's valence) was written by hand: this shows the architecture carries feedback with content-dependent effects, not that the rule is how people do it.",
+        "A simple script (\"if ambiguous and a good memory exists, read it kindly\") reproduces the final number (Experiment I): the claim is about mechanism and causal structure, not about sophistication of behaviour.",
+        "Recurrence here is between modules in one cycle (RPT is about recurrent processing in perception): an analogy, not the same thing."
+      ]
+    },
+    {
+      "id": "E",
+      "question": "Do his beliefs about himself drift from his record, can he notice the gap, and does noticing make his self-model more accurate?",
+      "setup": "21 simulated days (rules only). Beliefs update with a good-news/bad-news asymmetry (0.25 vs 0.08). Aware: a well-founded gap (≥ 0.22, ≥ 4 outcomes) becomes a content that must win his workspace; if it wins, the belief moves 60% toward the record and he weighs bad news fully for 3 days. Blind: gaps never reach the workspace.",
+      "data": {
+        "runs": [
+          {
+            "start": "2026-11-23",
+            "aware": {
+              "beliefs": {
+                "training": {
+                  "believed": 0.85,
+                  "evidence": 0.67,
+                  "n": 9,
+                  "insights": 0
+                },
+                "school": {
+                  "believed": 0.63,
+                  "evidence": 0.49,
+                  "n": 6,
+                  "insights": 1
+                },
+                "phone": {
+                  "believed": 0.65,
+                  "evidence": 0.38,
+                  "n": 22,
+                  "insights": 2
+                },
+                "sleep": {
+                  "believed": 0.89,
+                  "evidence": 0.73,
+                  "n": 21,
+                  "insights": 0
+                },
+                "noemie": {
+                  "believed": 0.55,
+                  "evidence": 1,
+                  "n": 1,
+                  "insights": 0
+                }
+              },
+              "meanGap": 0.188,
+              "maxGap": 0.34,
+              "insights": 3,
+              "calibration": {
+                "wellFounded": 0.2,
+                "thin": 0.3
+              },
+              "competed": 115
+            },
+            "blind": {
+              "beliefs": {
+                "training": {
+                  "believed": 0.85,
+                  "evidence": 0.67,
+                  "n": 9,
+                  "insights": 0
+                },
+                "school": {
+                  "believed": 0.67,
+                  "evidence": 0.42,
+                  "n": 6,
+                  "insights": 0
+                },
+                "phone": {
+                  "believed": 0.71,
+                  "evidence": 0.38,
+                  "n": 22,
+                  "insights": 0
+                },
+                "sleep": {
+                  "believed": 0.84,
+                  "evidence": 0.67,
+                  "n": 21,
+                  "insights": 0
+                },
+                "noemie": {
+                  "believed": 0.55,
+                  "evidence": 1,
+                  "n": 1,
+                  "insights": 0
+                }
+              },
+              "meanGap": 0.232,
+              "maxGap": 0.34,
+              "insights": 0,
+              "calibration": {
+                "wellFounded": 0.23,
+                "thin": 0.35
+              },
+              "competed": 0
+            },
+            "holds": false
+          },
+          {
+            "start": "2026-11-16",
+            "aware": {
+              "beliefs": {
+                "training": {
+                  "believed": 0.61,
+                  "evidence": 0.44,
+                  "n": 9,
+                  "insights": 1
+                },
+                "school": {
+                  "believed": 0.65,
+                  "evidence": 0.6,
+                  "n": 4,
+                  "insights": 0
+                },
+                "phone": {
+                  "believed": 0.62,
+                  "evidence": 0.56,
+                  "n": 20,
+                  "insights": 2
+                },
+                "sleep": {
+                  "believed": 0.96,
+                  "evidence": 0.87,
+                  "n": 21,
+                  "insights": 0
+                },
+                "noemie": {
+                  "believed": 0.55,
+                  "evidence": 1,
+                  "n": 1,
+                  "insights": 0
+                }
+              },
+              "meanGap": 0.092,
+              "maxGap": 0.25,
+              "insights": 3,
+              "calibration": {
+                "wellFounded": 0.11,
+                "thin": 0.25
+              },
+              "competed": 35
+            },
+            "blind": {
+              "beliefs": {
+                "training": {
+                  "believed": 0.7,
+                  "evidence": 0.44,
+                  "n": 9,
+                  "insights": 0
+                },
+                "school": {
+                  "believed": 0.65,
+                  "evidence": 0.6,
+                  "n": 4,
+                  "insights": 0
+                },
+                "phone": {
+                  "believed": 0.82,
+                  "evidence": 0.56,
+                  "n": 20,
+                  "insights": 0
+                },
+                "sleep": {
+                  "believed": 0.96,
+                  "evidence": 0.87,
+                  "n": 21,
+                  "insights": 0
+                },
+                "noemie": {
+                  "believed": 0.55,
+                  "evidence": 1,
+                  "n": 1,
+                  "insights": 0
+                }
+              },
+              "meanGap": 0.165,
+              "maxGap": 0.31,
+              "insights": 0,
+              "calibration": {
+                "wellFounded": 0.2,
+                "thin": 0.25
+              },
+              "competed": 0
+            },
+            "holds": true
+          },
+          {
+            "start": "2026-11-09",
+            "aware": {
+              "beliefs": {
+                "training": {
+                  "believed": 0.85,
+                  "evidence": 0.67,
+                  "n": 9,
+                  "insights": 0
+                },
+                "school": {
+                  "believed": 0.61,
+                  "evidence": 0.52,
+                  "n": 5,
+                  "insights": 0
+                },
+                "phone": {
+                  "believed": 0.79,
+                  "evidence": 0.63,
+                  "n": 21,
+                  "insights": 3
+                },
+                "sleep": {
+                  "believed": 0.93,
+                  "evidence": 0.81,
+                  "n": 21,
+                  "insights": 0
+                },
+                "noemie": {
+                  "believed": 0.4,
+                  "evidence": 0.5,
+                  "n": 0,
+                  "insights": 0
+                }
+              },
+              "meanGap": 0.137,
+              "maxGap": 0.23,
+              "insights": 3,
+              "calibration": {
+                "wellFounded": 0.15,
+                "thin": 0.09
+              },
+              "competed": 16
+            },
+            "blind": {
+              "beliefs": {
+                "training": {
+                  "believed": 0.85,
+                  "evidence": 0.67,
+                  "n": 9,
+                  "insights": 0
+                },
+                "school": {
+                  "believed": 0.61,
+                  "evidence": 0.52,
+                  "n": 5,
+                  "insights": 0
+                },
+                "phone": {
+                  "believed": 0.85,
+                  "evidence": 0.63,
+                  "n": 21,
+                  "insights": 0
+                },
+                "sleep": {
+                  "believed": 0.93,
+                  "evidence": 0.81,
+                  "n": 21,
+                  "insights": 0
+                },
+                "noemie": {
+                  "believed": 0.4,
+                  "evidence": 0.5,
+                  "n": 0,
+                  "insights": 0
+                }
+              },
+              "meanGap": 0.152,
+              "maxGap": 0.3,
+              "insights": 0,
+              "calibration": {
+                "wellFounded": 0.17,
+                "thin": 0.09
+              },
+              "competed": 0
+            },
+            "holds": false
+          }
+        ],
+        "held": 1
+      },
+      "supports": false,
+      "reading": "Held in 1 of 3 replications (mean gap aware vs blind: 0.188 vs 0.232; 0.092 vs 0.165; 0.137 vs 0.152). First run: gaps opened (largest 0.34). Aware: 3 insights out of 115 cycles where a gap competed (it mostly lost to louder things), mean |belief − record| 0.188. Blind: 0.232, no insight. No clear effect.",
+      "limits": [
+        "The asymmetry and the 60% correction are chosen parameters (the optimism bias in belief updating is real but debated in size and generality): the experiment shows the architecture, not human values.",
+        "\"Evidence\" is a recency-weighted rate of the outcomes LIFE recorded, which he has perfect access to: real self-knowledge is noisier. Whether he notices is limited by attention, not by memory.",
+        "A script that corrects every belief weekly would match the accuracy: what is specific here is that noticing competes with everything else on his mind, so it happens at some times and not others."
+      ]
+    },
+    {
+      "id": "F",
+      "question": "Does he predict outcomes, compare them with what happens, and learn — and does learning change what he does?",
+      "setup": "28 simulated days, learning vs priors kept forever. Travel has real variability (metro stops, ±3 min); enjoyment depends on what happens and on repetition; homework sessions vary. Priors: nominal travel times, an optimistic (impact-bias) enjoyment forecast, 1.5 sessions per assignment (planning fallacy). Errors compared in the first vs second half.",
+      "data": {
+        "learning": {
+          "travel": {
+            "early": {
+              "mae": 1.799,
+              "bias": 0.265,
+              "n": 107
+            },
+            "late": {
+              "mae": 2.023,
+              "bias": 0.101,
+              "n": 104
+            }
+          },
+          "enjoy": {
+            "early": {
+              "mae": 0.141,
+              "bias": -0.093,
+              "n": 82
+            },
+            "late": {
+              "mae": 0.077,
+              "bias": -0.005,
+              "n": 62
+            }
+          },
+          "sessions": {
+            "model": {
+              "mean": 2.626,
+              "v": 0.087,
+              "n": 6,
+              "prior": 1.5
+            },
+            "actual": [
+              2.5,
+              3,
+              2.5,
+              2.5,
+              2.8,
+              2.8
+            ]
+          },
+          "workout": {
+            "model": {
+              "mean": 0.519,
+              "v": 0.036,
+              "n": 12,
+              "prior": 0.7
+            },
+            "actualRate": 0.58
+          },
+          "funScenes": {
+            "early": 28,
+            "late": 25
+          },
+          "predictionsAsMemories": 0,
+          "surprises": 4
+        },
+        "noLearning": {
+          "travel": {
+            "early": {
+              "mae": 1.642,
+              "bias": 0.388,
+              "n": 67
+            },
+            "late": {
+              "mae": 2.349,
+              "bias": 0.767,
+              "n": 86
+            }
+          },
+          "enjoy": {
+            "early": {
+              "mae": 0.345,
+              "bias": -0.34,
+              "n": 94
+            },
+            "late": {
+              "mae": 0.361,
+              "bias": -0.361,
+              "n": 108
+            }
+          },
+          "sessions": {
+            "model": {
+              "mean": 1.5,
+              "v": 1,
+              "n": 6,
+              "prior": 1.5
+            },
+            "actual": [
+              3.3,
+              3.3,
+              2.9,
+              2.1,
+              3
+            ]
+          },
+          "workout": {
+            "model": {
+              "mean": 0.7,
+              "v": 0.15,
+              "n": 12,
+              "prior": 0.7
+            },
+            "actualRate": 0.6
+          },
+          "funScenes": {
+            "early": 38,
+            "late": 29
+          },
+          "predictionsAsMemories": 0,
+          "surprises": 12
+        }
+      },
+      "supports": true,
+      "reading": "Travel bias in the second half: 0.101 min learning vs 0.767 without. Enjoyment error: 0.077 vs 0.361 (bias -0.005 vs -0.361). Homework: expected 2.626 sessions after learning (prior 1.5; actual 2.5, 3, 2.5, 2.5, 2.8, 2.8). Fun activities in the second half: 25 learning vs 29 without. 4 prediction errors won his workspace. No prediction was stored as a memory.",
+      "limits": [
+        "The world's variability was designed for this test (metro delay rate, noise): learning a stable average in a stationary world is the simplest case of predictive processing, not its hierarchical form.",
+        "His models are one-dimensional per key (a mean and a variance): no context (time of day, weather) and no hierarchy yet.",
+        "A running average with no \"surprise\" would learn the same numbers: what the architecture adds is that big errors compete for his workspace and change his feelings, attention and plans."
+      ]
+    },
+    {
+      "id": "M",
+      "question": "Does his monitoring of his own processing change that processing (not just describe it)?",
+      "setup": "In class, a strong thought about Noémie wins the workspace; the monitor detects the drift. Self-control 0.8 vs 0.2.",
+      "data": {
+        "highControl": {
+          "flags": [
+            "distracted"
+          ],
+          "noemieAttention": 0.04,
+          "control": 0.8
+        },
+        "lowControl": {
+          "flags": [
+            "distracted"
+          ],
+          "noemieAttention": 0.21,
+          "control": 0.16
+        }
+      },
+      "supports": true,
+      "reading": "Both times the monitor flagged the drift. With self-control he pulled it back (attention to Noémie 0.04); without, he kept drifting (0.21, and it cost self-control: 0.16).",
+      "limits": [
+        "The monitor is a higher-order process in a functional sense (it takes his own processing as its input and acts on it). Whether that is a higher-order REPRESENTATION in Rosenthal's or Lau's sense is a theoretical question this doesn't settle."
+      ]
+    },
+    {
+      "id": "N",
+      "question": "Does his mind keep working between scenes when — and only when — something is unresolved, and does it consolidate what he lived?",
+      "setup": "(a) The same ambiguous message taken in at a glance (one feedforward pass) by two identical Félix; one has an idle moment every 10 minutes for 3 hours, the other none. (b) 18 idle moments with nothing unresolved. (c) 10 simulated days and nights: consolidation while he sleeps.",
+      "data": {
+        "rumination": {
+          "withIdle": {
+            "valence": 0.31,
+            "confidence": 0.5,
+            "history": [
+              -0.2,
+              -0.2,
+              0.07,
+              0.31
+            ]
+          },
+          "withoutIdle": {
+            "valence": -0.2,
+            "confidence": 0.35,
+            "history": [
+              -0.2
+            ]
+          },
+          "idleMoments": 18,
+          "worked": 1,
+          "empty": 17,
+          "ms": 2.5
+        },
+        "nothingUnresolved": {
+          "idleMoments": 18,
+          "cycles": 0
+        },
+        "consolidation": {
+          "days": 10,
+          "gists": 9,
+          "example": "Monday 11-02: had breakfast at home; went to class at Dawson; got a 78 back on the networks lab, better than I thought; the teacher said the final project demos",
+          "allInferred": true,
+          "minLinks": 9,
+          "preferences": [
+            "I don't enjoy eating a poutine at Chez Gaby as much as I think I will [active]"
+          ]
+        }
+      },
+      "supports": true,
+      "reading": "(a) Thinking about it later moved his reading -0.2 → -0.2 → 0.07 → 0.31 (confidence 0.5) vs -0.2 (0.35) without; 1 of 18 idle moments did work (17 found nothing worth revisiting), 2.5 ms in all. (b) With nothing unresolved: 0 cycles. (c) 9 day gists, each linked to its episodes and marked as his summary; learned preferences: \"I don't enjoy eating a poutine at Chez Gaby as much as I think I will\".",
+      "limits": [
+        "What counts as \"unresolved\" is a fixed list (unsettled readings, near deadlines, the show): a richer system would find its own open questions.",
+        "Rumination here can only revisit; it can't invent new possibilities (counterfactual thinking, planning ahead) — that would be a place where the language model could genuinely help.",
+        "The gist is a list of what happened, not an abstraction of it; consolidation in brains is far richer, and the evidence on what sleep does to emotional memory is mixed (no emotional change is applied)."
+      ]
+    },
+    {
+      "id": "S",
+      "question": "With other people deciding for themselves, does Félix act on incomplete information, learn their patterns, revise what he believed when he learns more, and depend on them for outcomes?",
+      "setup": "28 simulated days. Jay decides whether he's free (his shifts, his mood, how close they are); Noémie answers when she can (rehearsal, class, café) and tells him why later; messages reach Félix only when he isn't in class, at work or asleep. Learning vs no learning. Then Noémie's show with the same confident Félix and her on a good vs bad night.",
+      "data": {
+        "learning": {
+          "jayRefusals": {
+            "early": 4,
+            "late": 0
+          },
+          "jayModel": {
+            "Mon": {
+              "expects": 0.607,
+              "n": 2
+            },
+            "Tue": {
+              "expects": 0.986,
+              "n": 9
+            },
+            "Thu": {
+              "expects": 0.4,
+              "n": 1
+            },
+            "Fri": {
+              "expects": 0.983,
+              "n": 8
+            },
+            "Sun": {
+              "expects": 0.841,
+              "n": 6
+            },
+            "Sat": {
+              "expects": 0.4,
+              "n": 1
+            }
+          },
+          "noemie": [
+            {
+              "at": "2026-11-08T13:00:00.000Z",
+              "ref": "p1x",
+              "before": 0.6,
+              "after": 0.52,
+              "truth": 0.45,
+              "delayMin": 25
+            },
+            {
+              "at": "2026-11-11T13:00:00.000Z",
+              "ref": "p39",
+              "before": 0.48,
+              "after": 0.55,
+              "truth": 0.45,
+              "delayMin": 25
+            },
+            {
+              "at": "2026-11-12T21:15:00.000Z",
+              "ref": "p49",
+              "before": 0.32,
+              "after": 0.53,
+              "truth": 0.45,
+              "delayMin": 10
+            },
+            {
+              "at": "2026-11-13T21:15:00.000Z",
+              "ref": "p53",
+              "before": 0.33,
+              "after": 0.54,
+              "truth": 0.45,
+              "delayMin": 10
+            }
+          ],
+          "seenLate": 8,
+          "messages": 13,
+          "maxDelayMin": 35
+        },
+        "noLearning": {
+          "jayRefusals": {
+            "early": 9,
+            "late": 7
+          },
+          "jayModel": {
+            "Mon": {
+              "expects": 0.8,
+              "n": 3
+            },
+            "Tue": {
+              "expects": 0.8,
+              "n": 4
+            },
+            "Thu": {
+              "expects": 0.8,
+              "n": 3
+            },
+            "Fri": {
+              "expects": 0.8,
+              "n": 10
+            },
+            "Sat": {
+              "expects": 0.8,
+              "n": 12
+            },
+            "Sun": {
+              "expects": 0.8,
+              "n": 5
+            }
+          },
+          "noemie": [
+            {
+              "at": "2026-11-08T13:00:00.000Z",
+              "ref": "p1w",
+              "before": 0.6,
+              "after": 0.42,
+              "truth": 0.45,
+              "delayMin": 25
+            },
+            {
+              "at": "2026-11-13T21:15:00.000Z",
+              "ref": "p4n",
+              "before": 0.33,
+              "after": 0.54,
+              "truth": 0.45,
+              "delayMin": 10
+            },
+            {
+              "at": "2026-11-20T13:00:00.000Z",
+              "ref": "p7d",
+              "before": 0.57,
+              "after": 0.51,
+              "truth": 0.45,
+              "delayMin": 25
+            },
+            {
+              "at": "2026-11-24T21:15:00.000Z",
+              "ref": "pav",
+              "before": 0.31,
+              "after": 0.52,
+              "truth": 0.45,
+              "delayMin": 10
+            },
+            {
+              "at": "2026-11-27T03:15:00.000Z",
+              "ref": "pc3",
+              "before": 0.34,
+              "after": 0.53,
+              "truth": 0.45,
+              "delayMin": 10
+            }
+          ],
+          "seenLate": 10,
+          "messages": 15,
+          "maxDelayMin": 35
+        },
+        "show": {
+          "herGoodNight": {
+            "interrupted": 3,
+            "talked": 17
+          },
+          "herBadNight": {
+            "interrupted": 10,
+            "talked": 10
+          }
+        }
+      },
+      "supports": true,
+      "reading": "Jay said no 4 times in the first half, 0 in the second (without learning: 7); what Félix learned: Mon 0.607, Tue 0.986, Thu 0.4, Fri 0.983, Sun 0.841, Sat 0.4. Noémie's late replies: 0.6 → 0.52 (truth 0.45); 0.48 → 0.55 (truth 0.45); 0.32 → 0.53 (truth 0.45); 0.33 → 0.54 (truth 0.45) — after she told him, his reading was within 0.15 of the truth 4/4 times and closer than before 3/4. 8 of 13 messages reached him 30+ minutes after they arrived (he was in class, at work or asleep; max 35 min). The same confident Félix at her show, over 20 nights: {\"interrupted\":3,\"talked\":17} when she is in a good mood, {\"interrupted\":10,\"talked\":10} when she is not.",
+      "limits": [
+        "The characters are rule-based agents with schedules and a mood, not minds: they decide, but there's nothing it is like to be Jay here. They exist so Félix faces information he doesn't have.",
+        "Learning per weekday is the simplest context; real social prediction uses far richer cues.",
+        "Embodiment is simulated (needs, place, travel, what he's doing gates what he perceives). Enactive theories hold that a real body in a real world matters; this tests the functional part only."
+      ]
+    },
+    {
+      "id": "B",
+      "question": "When someone starts typing (an event PatOS really sends, never the text), does he form an expectation before the message arrives, compare it with what comes, and does it change how he processes the message?",
+      "setup": "(1) A typing event alone. (2) Typing, then a message on the expected topic; typing, then one on another topic. (3) Typing, then nothing (expired by a later event). (4) The same message with and without a typing event before it. (5) A message with no typing event.",
+      "data": {
+        "formed": {
+          "expecting": true,
+          "topic": "school",
+          "schoolAttention": {
+            "before": 0,
+            "after": 0.17
+          },
+          "inWorkingMemory": true,
+          "provenance": "predicted"
+        },
+        "feeling": {
+          "afterTyping": 0.092
+        },
+        "outcomes": [
+          "matched",
+          "different",
+          "never came"
+        ],
+        "primed": {
+          "withTyping": 0.43,
+          "without": 0.37,
+          "iterationsWith": 2,
+          "iterationsWithout": 2
+        },
+        "control": {
+          "anticipations": 0
+        },
+        "private": "the expectation lives in his core and working memory; nothing of it is sent to the person"
+      },
+      "supports": true,
+      "reading": "(1) He expected \"school\" (from what they last talked about), as a prediction (predicted); his attention to it rose 0 → 0.17. (2–3) Outcomes recorded: matched, different, never came. (4) The message won his workspace with a score of 0.43 after the typing event vs 0.37 without: the expectation primed it. (5) No typing event, no expectation.",
+      "limits": [
+        "The expected topic is only \"what they last talked about\": a crude model of the person. The added capability measured is priming (a higher-salience, faster-winning message), not a richer understanding of it.",
+        "PatOS sends the event at most every 20 s (15 s at the server) from Messages; Félix Talk doesn't send it yet.",
+        "The private thought (\"oh boy, what do they want now 😭\") is a template chosen by tension with the person, not a generated inner voice."
+      ]
+    },
+    {
+      "id": "G",
+      "question": "Do his memories stay coherent across days, restarts and corrections — what matters persists, little things fade, and how he knows each thing is kept honest?",
+      "setup": "9 simulated days with two restarts (after days 3 and 6). Day 1: someone tells him a fact (their driving test Friday) and he promises to ask about it. Day 9: the fact is corrected (the test moved). Then: is the promise there, does recall return the corrected fact, did small memories fade, is provenance intact.",
+      "data": {
+        "restarts": [
+          "after day 3",
+          "after day 6"
+        ],
+        "promiseKept": true,
+        "correction": {
+          "oldStatus": "superseded",
+          "newActive": true,
+          "recallReturns": [
+            "I promised Patrick I'd ask how his driving test went",
+            "Patrick's driving test got moved to next Tuesday"
+          ]
+        },
+        "fading": {
+          "smallDaily": 84,
+          "faded": 75
+        },
+        "integrity": {
+          "everyMemoryHasProvenance": true,
+          "dreamsMarked": true,
+          "noPredictionsAsEvents": true,
+          "inferencesUnsure": true,
+          "gistsLinked": true
+        },
+        "gists": 8
+      },
+      "supports": true,
+      "reading": "Restarts: after day 3, after day 6. Promise kept: true. The old fact is superseded; recall for \"how did your driving test go\" returns: \"I promised Patrick I'd ask how his driving test went\". 75 of 84 small daily memories faded; 8 day gists. Provenance checks: everyMemoryHasProvenance ✓, dreamsMarked ✓, noPredictionsAsEvents ✓, inferencesUnsure ✓, gistsLinked ✓.",
+      "limits": [
+        "Continuity of storage is necessary, not sufficient: a database is continuous too. What matters is that the right things persist for the right reasons (importance, promises) and that corrections propagate — which is what is checked.",
+        "Conversations were not run through the model here; the memories they would create were added directly."
+      ]
+    },
+    {
+      "id": "H",
+      "question": "Which of his behaviours actually depend on which part of his mind? (each part switched off in turn, 14 days)",
+      "setup": "14 simulated days per configuration, 3 replications (start weeks), rules only: the full architecture; the core off, feedforward, without broadcast; each of the 8 processors removed; no learning; no self-awareness. A metric \"depends\" on a part when removing it moves the metric the same way in all 3 replications, by at least 25% and 2 on average (0.05 for valence and confidence).",
+      "data": {
+        "rows": {
+          "full": [
+            {
+              "workouts": 4,
+              "skipped": 2,
+              "homeworkDone": 3,
+              "homeworkPoor": 0,
+              "study": 9,
+              "naps": 0,
+              "impulses": 6,
+              "jayAsks": 4,
+              "insights": 3,
+              "surprisesWon": 4,
+              "memoriesRecalled": 235,
+              "readings": 2,
+              "readingConfidence": 0.9,
+              "distracted": 14,
+              "cycles": 154,
+              "ms": 1305,
+              "valence": 0.301
+            },
+            {
+              "workouts": 2,
+              "skipped": 1,
+              "homeworkDone": 2,
+              "homeworkPoor": 0,
+              "study": 4,
+              "naps": 0,
+              "impulses": 1,
+              "jayAsks": 1,
+              "insights": 0,
+              "surprisesWon": 3,
+              "memoriesRecalled": 117,
+              "readings": 2,
+              "readingConfidence": 0.9,
+              "distracted": 11,
+              "cycles": 96,
+              "ms": 1170,
+              "valence": 0.168
+            },
+            {
+              "workouts": 0,
+              "skipped": 0,
+              "homeworkDone": 0,
+              "homeworkPoor": 0,
+              "study": 0,
+              "naps": 0,
+              "impulses": 0,
+              "jayAsks": 0,
+              "insights": 5,
+              "surprisesWon": 0,
+              "memoriesRecalled": 452,
+              "readings": 2,
+              "readingConfidence": 0.63,
+              "distracted": 60,
+              "cycles": 228,
+              "ms": 1813,
+              "valence": 0.539
+            }
+          ],
+          "core off": [
+            {
+              "workouts": 4,
+              "skipped": 2,
+              "homeworkDone": 3,
+              "homeworkPoor": 0,
+              "study": 8,
+              "naps": 1,
+              "impulses": 5,
+              "jayAsks": 4,
+              "insights": 0,
+              "surprisesWon": 0,
+              "memoriesRecalled": 0,
+              "readings": 0,
+              "readingConfidence": 0,
+              "distracted": 0,
+              "cycles": 0,
+              "ms": 936,
+              "valence": 0
+            },
+            {
+              "workouts": 2,
+              "skipped": 1,
+              "homeworkDone": 2,
+              "homeworkPoor": 0,
+              "study": 4,
+              "naps": 0,
+              "impulses": 1,
+              "jayAsks": 1,
+              "insights": 0,
+              "surprisesWon": 0,
+              "memoriesRecalled": 0,
+              "readings": 0,
+              "readingConfidence": 0,
+              "distracted": 0,
+              "cycles": 0,
+              "ms": 910,
+              "valence": 0
+            },
+            {
+              "workouts": 0,
+              "skipped": 0,
+              "homeworkDone": 0,
+              "homeworkPoor": 0,
+              "study": 0,
+              "naps": 0,
+              "impulses": 0,
+              "jayAsks": 0,
+              "insights": 0,
+              "surprisesWon": 0,
+              "memoriesRecalled": 0,
+              "readings": 0,
+              "readingConfidence": 0,
+              "distracted": 0,
+              "cycles": 0,
+              "ms": 1011,
+              "valence": 0
+            }
+          ],
+          "feedforward": [
+            {
+              "workouts": 4,
+              "skipped": 2,
+              "homeworkDone": 4,
+              "homeworkPoor": 0,
+              "study": 10,
+              "naps": 4,
+              "impulses": 10,
+              "jayAsks": 4,
+              "insights": 5,
+              "surprisesWon": 0,
+              "memoriesRecalled": 0,
+              "readings": 1,
+              "readingConfidence": 0.35,
+              "distracted": 5,
+              "cycles": 281,
+              "ms": 1898,
+              "valence": -0.003
+            },
+            {
+              "workouts": 2,
+              "skipped": 1,
+              "homeworkDone": 1,
+              "homeworkPoor": 0,
+              "study": 5,
+              "naps": 1,
+              "impulses": 6,
+              "jayAsks": 1,
+              "insights": 11,
+              "surprisesWon": 0,
+              "memoriesRecalled": 0,
+              "readings": 2,
+              "readingConfidence": 0.9,
+              "distracted": 4,
+              "cycles": 297,
+              "ms": 1690,
+              "valence": -0.02
+            },
+            {
+              "workouts": 0,
+              "skipped": 0,
+              "homeworkDone": 0,
+              "homeworkPoor": 0,
+              "study": 0,
+              "naps": 0,
+              "impulses": 0,
+              "jayAsks": 0,
+              "insights": 18,
+              "surprisesWon": 0,
+              "memoriesRecalled": 0,
+              "readings": 0,
+              "readingConfidence": 0,
+              "distracted": 3,
+              "cycles": 168,
+              "ms": 2592,
+              "valence": -0.008
+            }
+          ],
+          "no broadcast (local)": [
+            {
+              "workouts": 4,
+              "skipped": 2,
+              "homeworkDone": 1,
+              "homeworkPoor": 2,
+              "study": 5,
+              "naps": 1,
+              "impulses": 10,
+              "jayAsks": 6,
+              "insights": 5,
+              "surprisesWon": 0,
+              "memoriesRecalled": 0,
+              "readings": 1,
+              "readingConfidence": 0.35,
+              "distracted": 0,
+              "cycles": 315,
+              "ms": 967,
+              "valence": 0.016
+            },
+            {
+              "workouts": 2,
+              "skipped": 1,
+              "homeworkDone": 1,
+              "homeworkPoor": 1,
+              "study": 2,
+              "naps": 0,
+              "impulses": 4,
+              "jayAsks": 1,
+              "insights": 7,
+              "surprisesWon": 0,
+              "memoriesRecalled": 0,
+              "readings": 2,
+              "readingConfidence": 0.9,
+              "distracted": 0,
+              "cycles": 281,
+              "ms": 957,
+              "valence": 0.017
+            },
+            {
+              "workouts": 0,
+              "skipped": 0,
+              "homeworkDone": 0,
+              "homeworkPoor": 0,
+              "study": 0,
+              "naps": 0,
+              "impulses": 0,
+              "jayAsks": 0,
+              "insights": 13,
+              "surprisesWon": 0,
+              "memoriesRecalled": 0,
+              "readings": 0,
+              "readingConfidence": 0,
+              "distracted": 0,
+              "cycles": 164,
+              "ms": 1048,
+              "valence": 0.04
+            }
+          ],
+          "− attention": [
+            {
+              "workouts": 4,
+              "skipped": 2,
+              "homeworkDone": 3,
+              "homeworkPoor": 0,
+              "study": 9,
+              "naps": 0,
+              "impulses": 6,
+              "jayAsks": 4,
+              "insights": 1,
+              "surprisesWon": 4,
+              "memoriesRecalled": 254,
+              "readings": 3,
+              "readingConfidence": 0.9,
+              "distracted": 12,
+              "cycles": 165,
+              "ms": 1337,
+              "valence": 0.306
+            },
+            {
+              "workouts": 2,
+              "skipped": 1,
+              "homeworkDone": 2,
+              "homeworkPoor": 0,
+              "study": 4,
+              "naps": 0,
+              "impulses": 1,
+              "jayAsks": 1,
+              "insights": 0,
+              "surprisesWon": 3,
+              "memoriesRecalled": 101,
+              "readings": 2,
+              "readingConfidence": 0.9,
+              "distracted": 11,
+              "cycles": 91,
+              "ms": 1135,
+              "valence": 0.143
+            },
+            {
+              "workouts": 0,
+              "skipped": 0,
+              "homeworkDone": 0,
+              "homeworkPoor": 0,
+              "study": 0,
+              "naps": 0,
+              "impulses": 0,
+              "jayAsks": 0,
+              "insights": 3,
+              "surprisesWon": 2,
+              "memoriesRecalled": 39,
+              "readings": 0,
+              "readingConfidence": 0,
+              "distracted": 2,
+              "cycles": 39,
+              "ms": 1343,
+              "valence": 0.065
+            }
+          ],
+          "− interpretation": [
+            {
+              "workouts": 4,
+              "skipped": 2,
+              "homeworkDone": 4,
+              "homeworkPoor": 0,
+              "study": 10,
+              "naps": 0,
+              "impulses": 7,
+              "jayAsks": 5,
+              "insights": 1,
+              "surprisesWon": 5,
+              "memoriesRecalled": 70,
+              "readings": 0,
+              "readingConfidence": 0,
+              "distracted": 1,
+              "cycles": 78,
+              "ms": 1135,
+              "valence": 0.071
+            },
+            {
+              "workouts": 2,
+              "skipped": 1,
+              "homeworkDone": 2,
+              "homeworkPoor": 0,
+              "study": 4,
+              "naps": 0,
+              "impulses": 1,
+              "jayAsks": 1,
+              "insights": 0,
+              "surprisesWon": 3,
+              "memoriesRecalled": 65,
+              "readings": 0,
+              "readingConfidence": 0,
+              "distracted": 2,
+              "cycles": 73,
+              "ms": 1096,
+              "valence": 0.066
+            },
+            {
+              "workouts": 0,
+              "skipped": 0,
+              "homeworkDone": 0,
+              "homeworkPoor": 0,
+              "study": 0,
+              "naps": 0,
+              "impulses": 0,
+              "jayAsks": 0,
+              "insights": 3,
+              "surprisesWon": 6,
+              "memoriesRecalled": 48,
+              "readings": 0,
+              "readingConfidence": 0,
+              "distracted": 2,
+              "cycles": 43,
+              "ms": 1306,
+              "valence": 0.116
+            }
+          ],
+          "− emotion": [
+            {
+              "workouts": 4,
+              "skipped": 2,
+              "homeworkDone": 3,
+              "homeworkPoor": 0,
+              "study": 8,
+              "naps": 0,
+              "impulses": 9,
+              "jayAsks": 4,
+              "insights": 1,
+              "surprisesWon": 2,
+              "memoriesRecalled": 158,
+              "readings": 1,
+              "readingConfidence": 0.9,
+              "distracted": 14,
+              "cycles": 121,
+              "ms": 1167,
+              "valence": 0.013
+            },
+            {
+              "workouts": 2,
+              "skipped": 1,
+              "homeworkDone": 3,
+              "homeworkPoor": 0,
+              "study": 5,
+              "naps": 0,
+              "impulses": 1,
+              "jayAsks": 1,
+              "insights": 0,
+              "surprisesWon": 2,
+              "memoriesRecalled": 77,
+              "readings": 0,
+              "readingConfidence": 0,
+              "distracted": 2,
+              "cycles": 73,
+              "ms": 1125,
+              "valence": 0.044
+            },
+            {
+              "workouts": 0,
+              "skipped": 0,
+              "homeworkDone": 0,
+              "homeworkPoor": 0,
+              "study": 0,
+              "naps": 0,
+              "impulses": 0,
+              "jayAsks": 0,
+              "insights": 5,
+              "surprisesWon": 0,
+              "memoriesRecalled": 437,
+              "readings": 1,
+              "readingConfidence": 0.9,
+              "distracted": 60,
+              "cycles": 221,
+              "ms": 1638,
+              "valence": 0.014
+            }
+          ],
+          "− memory": [
+            {
+              "workouts": 4,
+              "skipped": 2,
+              "homeworkDone": 3,
+              "homeworkPoor": 0,
+              "study": 9,
+              "naps": 0,
+              "impulses": 8,
+              "jayAsks": 5,
+              "insights": 1,
+              "surprisesWon": 4,
+              "memoriesRecalled": 0,
+              "readings": 1,
+              "readingConfidence": 0.35,
+              "distracted": 2,
+              "cycles": 75,
+              "ms": 946,
+              "valence": 0.03
+            },
+            {
+              "workouts": 2,
+              "skipped": 1,
+              "homeworkDone": 2,
+              "homeworkPoor": 0,
+              "study": 4,
+              "naps": 0,
+              "impulses": 1,
+              "jayAsks": 2,
+              "insights": 0,
+              "surprisesWon": 3,
+              "memoriesRecalled": 0,
+              "readings": 1,
+              "readingConfidence": 0.9,
+              "distracted": 2,
+              "cycles": 67,
+              "ms": 924,
+              "valence": 0.032
+            },
+            {
+              "workouts": 0,
+              "skipped": 0,
+              "homeworkDone": 0,
+              "homeworkPoor": 0,
+              "study": 0,
+              "naps": 0,
+              "impulses": 0,
+              "jayAsks": 0,
+              "insights": 3,
+              "surprisesWon": 7,
+              "memoriesRecalled": 0,
+              "readings": 0,
+              "readingConfidence": 0,
+              "distracted": 2,
+              "cycles": 76,
+              "ms": 1105,
+              "valence": 0.047
+            }
+          ],
+          "− motivation": [
+            {
+              "workouts": 4,
+              "skipped": 2,
+              "homeworkDone": 3,
+              "homeworkPoor": 0,
+              "study": 8,
+              "naps": 0,
+              "impulses": 6,
+              "jayAsks": 5,
+              "insights": 3,
+              "surprisesWon": 4,
+              "memoriesRecalled": 84,
+              "readings": 0,
+              "readingConfidence": 0,
+              "distracted": 5,
+              "cycles": 84,
+              "ms": 1164,
+              "valence": 0.114
+            },
+            {
+              "workouts": 2,
+              "skipped": 1,
+              "homeworkDone": 1,
+              "homeworkPoor": 0,
+              "study": 4,
+              "naps": 0,
+              "impulses": 1,
+              "jayAsks": 2,
+              "insights": 0,
+              "surprisesWon": 3,
+              "memoriesRecalled": 68,
+              "readings": 1,
+              "readingConfidence": 0.9,
+              "distracted": 2,
+              "cycles": 70,
+              "ms": 1110,
+              "valence": 0.09
+            },
+            {
+              "workouts": 0,
+              "skipped": 0,
+              "homeworkDone": 0,
+              "homeworkPoor": 0,
+              "study": 0,
+              "naps": 0,
+              "impulses": 0,
+              "jayAsks": 0,
+              "insights": 3,
+              "surprisesWon": 3,
+              "memoriesRecalled": 41,
+              "readings": 0,
+              "readingConfidence": 0,
+              "distracted": 2,
+              "cycles": 40,
+              "ms": 1278,
+              "valence": 0.096
+            }
+          ],
+          "− planning": [
+            {
+              "workouts": 4,
+              "skipped": 2,
+              "homeworkDone": 3,
+              "homeworkPoor": 0,
+              "study": 8,
+              "naps": 0,
+              "impulses": 6,
+              "jayAsks": 4,
+              "insights": 1,
+              "surprisesWon": 4,
+              "memoriesRecalled": 131,
+              "readings": 1,
+              "readingConfidence": 0.9,
+              "distracted": 1,
+              "cycles": 102,
+              "ms": 1181,
+              "valence": 0.211
+            },
+            {
+              "workouts": 2,
+              "skipped": 1,
+              "homeworkDone": 2,
+              "homeworkPoor": 0,
+              "study": 4,
+              "naps": 0,
+              "impulses": 1,
+              "jayAsks": 1,
+              "insights": 0,
+              "surprisesWon": 3,
+              "memoriesRecalled": 70,
+              "readings": 1,
+              "readingConfidence": 0.9,
+              "distracted": 2,
+              "cycles": 73,
+              "ms": 1100,
+              "valence": 0.095
+            },
+            {
+              "workouts": 0,
+              "skipped": 0,
+              "homeworkDone": 0,
+              "homeworkPoor": 0,
+              "study": 0,
+              "naps": 0,
+              "impulses": 0,
+              "jayAsks": 0,
+              "insights": 3,
+              "surprisesWon": 2,
+              "memoriesRecalled": 133,
+              "readings": 1,
+              "readingConfidence": 0.5,
+              "distracted": 9,
+              "cycles": 82,
+              "ms": 1421,
+              "valence": 0.369
+            }
+          ],
+          "− monitor": [
+            {
+              "workouts": 4,
+              "skipped": 2,
+              "homeworkDone": 3,
+              "homeworkPoor": 0,
+              "study": 9,
+              "naps": 0,
+              "impulses": 6,
+              "jayAsks": 4,
+              "insights": 4,
+              "surprisesWon": 4,
+              "memoriesRecalled": 236,
+              "readings": 2,
+              "readingConfidence": 0.9,
+              "distracted": 0,
+              "cycles": 154,
+              "ms": 1320,
+              "valence": 0.299
+            },
+            {
+              "workouts": 2,
+              "skipped": 1,
+              "homeworkDone": 2,
+              "homeworkPoor": 0,
+              "study": 4,
+              "naps": 1,
+              "impulses": 1,
+              "jayAsks": 1,
+              "insights": 0,
+              "surprisesWon": 3,
+              "memoriesRecalled": 125,
+              "readings": 3,
+              "readingConfidence": 0.9,
+              "distracted": 0,
+              "cycles": 99,
+              "ms": 1184,
+              "valence": 0.174
+            },
+            {
+              "workouts": 0,
+              "skipped": 0,
+              "homeworkDone": 0,
+              "homeworkPoor": 0,
+              "study": 0,
+              "naps": 0,
+              "impulses": 0,
+              "jayAsks": 0,
+              "insights": 5,
+              "surprisesWon": 0,
+              "memoriesRecalled": 452,
+              "readings": 2,
+              "readingConfidence": 0.63,
+              "distracted": 0,
+              "cycles": 228,
+              "ms": 1845,
+              "valence": 0.539
+            }
+          ],
+          "− self": [
+            {
+              "workouts": 4,
+              "skipped": 2,
+              "homeworkDone": 3,
+              "homeworkPoor": 0,
+              "study": 9,
+              "naps": 0,
+              "impulses": 7,
+              "jayAsks": 4,
+              "insights": 0,
+              "surprisesWon": 3,
+              "memoriesRecalled": 203,
+              "readings": 2,
+              "readingConfidence": 0.9,
+              "distracted": 43,
+              "cycles": 169,
+              "ms": 1327,
+              "valence": 0.312
+            },
+            {
+              "workouts": 2,
+              "skipped": 1,
+              "homeworkDone": 2,
+              "homeworkPoor": 0,
+              "study": 4,
+              "naps": 0,
+              "impulses": 1,
+              "jayAsks": 1,
+              "insights": 0,
+              "surprisesWon": 3,
+              "memoriesRecalled": 117,
+              "readings": 2,
+              "readingConfidence": 0.9,
+              "distracted": 11,
+              "cycles": 96,
+              "ms": 1201,
+              "valence": 0.168
+            },
+            {
+              "workouts": 0,
+              "skipped": 0,
+              "homeworkDone": 0,
+              "homeworkPoor": 0,
+              "study": 0,
+              "naps": 0,
+              "impulses": 0,
+              "jayAsks": 0,
+              "insights": 0,
+              "surprisesWon": 2,
+              "memoriesRecalled": 207,
+              "readings": 0,
+              "readingConfidence": 0,
+              "distracted": 60,
+              "cycles": 174,
+              "ms": 1535,
+              "valence": 0.243
+            }
+          ],
+          "no learning": [
+            {
+              "workouts": 4,
+              "skipped": 2,
+              "homeworkDone": 0,
+              "homeworkPoor": 3,
+              "study": 6,
+              "naps": 0,
+              "impulses": 4,
+              "jayAsks": 9,
+              "insights": 1,
+              "surprisesWon": 5,
+              "memoriesRecalled": 99,
+              "readings": 1,
+              "readingConfidence": 0.9,
+              "distracted": 1,
+              "cycles": 93,
+              "ms": 1139,
+              "valence": 0.122
+            },
+            {
+              "workouts": 2,
+              "skipped": 1,
+              "homeworkDone": 1,
+              "homeworkPoor": 1,
+              "study": 3,
+              "naps": 0,
+              "impulses": 2,
+              "jayAsks": 2,
+              "insights": 0,
+              "surprisesWon": 5,
+              "memoriesRecalled": 105,
+              "readings": 2,
+              "readingConfidence": 0.9,
+              "distracted": 2,
+              "cycles": 92,
+              "ms": 1169,
+              "valence": 0.158
+            },
+            {
+              "workouts": 0,
+              "skipped": 0,
+              "homeworkDone": 0,
+              "homeworkPoor": 0,
+              "study": 0,
+              "naps": 0,
+              "impulses": 0,
+              "jayAsks": 0,
+              "insights": 4,
+              "surprisesWon": 7,
+              "memoriesRecalled": 121,
+              "readings": 0,
+              "readingConfidence": 0,
+              "distracted": 2,
+              "cycles": 79,
+              "ms": 1536,
+              "valence": 0.304
+            }
+          ],
+          "no self-awareness": [
+            {
+              "workouts": 4,
+              "skipped": 2,
+              "homeworkDone": 3,
+              "homeworkPoor": 0,
+              "study": 9,
+              "naps": 0,
+              "impulses": 6,
+              "jayAsks": 4,
+              "insights": 0,
+              "surprisesWon": 4,
+              "memoriesRecalled": 233,
+              "readings": 2,
+              "readingConfidence": 0.9,
+              "distracted": 13,
+              "cycles": 153,
+              "ms": 1312,
+              "valence": 0.302
+            },
+            {
+              "workouts": 2,
+              "skipped": 1,
+              "homeworkDone": 2,
+              "homeworkPoor": 0,
+              "study": 4,
+              "naps": 0,
+              "impulses": 1,
+              "jayAsks": 1,
+              "insights": 0,
+              "surprisesWon": 3,
+              "memoriesRecalled": 117,
+              "readings": 2,
+              "readingConfidence": 0.9,
+              "distracted": 11,
+              "cycles": 96,
+              "ms": 1166,
+              "valence": 0.168
+            },
+            {
+              "workouts": 0,
+              "skipped": 0,
+              "homeworkDone": 0,
+              "homeworkPoor": 0,
+              "study": 0,
+              "naps": 0,
+              "impulses": 0,
+              "jayAsks": 0,
+              "insights": 0,
+              "surprisesWon": 0,
+              "memoriesRecalled": 449,
+              "readings": 2,
+              "readingConfidence": 0.63,
+              "distracted": 60,
+              "cycles": 226,
+              "ms": 1828,
+              "valence": 0.538
+            }
+          ]
+        },
+        "depends": {
+          "core off": [
+            "memoriesRecalled ↓",
+            "readingConfidence ↓",
+            "distracted ↓",
+            "valence ↓"
+          ],
+          "feedforward": [
+            "insights ↑",
+            "memoriesRecalled ↓",
+            "distracted ↓",
+            "valence ↓"
+          ],
+          "no broadcast (local)": [
+            "insights ↑",
+            "memoriesRecalled ↓",
+            "distracted ↓",
+            "valence ↓"
+          ],
+          "− attention": [],
+          "− interpretation": [
+            "memoriesRecalled ↓",
+            "readingConfidence ↓",
+            "distracted ↓",
+            "valence ↓"
+          ],
+          "− emotion": [
+            "valence ↓"
+          ],
+          "− memory": [
+            "memoriesRecalled ↓",
+            "distracted ↓",
+            "valence ↓"
+          ],
+          "− motivation": [
+            "memoriesRecalled ↓",
+            "distracted ↓",
+            "valence ↓"
+          ],
+          "− planning": [
+            "memoriesRecalled ↓",
+            "distracted ↓",
+            "valence ↓"
+          ],
+          "− monitor": [
+            "distracted ↓"
+          ],
+          "− self": [],
+          "no learning": [
+            "surprisesWon ↑",
+            "memoriesRecalled ↓",
+            "distracted ↓",
+            "valence ↓"
+          ],
+          "no self-awareness": []
+        }
+      },
+      "supports": true,
+      "reading": "core off: memoriesRecalled ↓, readingConfidence ↓, distracted ↓, valence ↓ · feedforward: insights ↑, memoriesRecalled ↓, distracted ↓, valence ↓ · no broadcast (local): insights ↑, memoriesRecalled ↓, distracted ↓, valence ↓ · − attention: nothing measurable · − interpretation: memoriesRecalled ↓, readingConfidence ↓, distracted ↓, valence ↓ · − emotion: valence ↓ · − memory: memoriesRecalled ↓, distracted ↓, valence ↓ · − motivation: memoriesRecalled ↓, distracted ↓, valence ↓ · − planning: memoriesRecalled ↓, distracted ↓, valence ↓ · − monitor: distracted ↓ · − self: nothing measurable · no learning: surprisesWon ↑, memoriesRecalled ↓, distracted ↓, valence ↓ · no self-awareness: nothing measurable",
+      "limits": [
+        "Two weeks per replication: a difference can still be the world taking another path after one small change (sensitivity). Consistency over 3 replications filters most of that, not all.",
+        "Parts with no measurable effect here may matter in conversations (not simulated) or over longer spans."
+      ]
+    },
+    {
+      "id": "I",
+      "question": "Can much simpler systems reproduce the results — and where does the architecture make a different, testable prediction?",
+      "setup": "I1: the reading of \"Noémie left his message on read\" by a 3-line script (face value, mood, anxiety, the best matching memory) vs his core, on a calm moment and on a busy one (four loud things at once). I2: the self-model accuracy of his own noticing vs a script that corrects every gap once a week (21 days). I3: greetings.",
+      "data": {
+        "reading": {
+          "calm": {
+            "core": 0.32,
+            "processed": true,
+            "script": 0.27
+          },
+          "busy": {
+            "core": null,
+            "processed": false,
+            "script": 0.27
+          }
+        },
+        "selfModel": {
+          "ownNoticing": 0.14,
+          "weeklyScript": 0.14
+        },
+        "greetings": "a plain hi is answered from a fixed pool without the model (personas/human/index.ts quickHi)"
+      },
+      "supports": true,
+      "reading": "I1: on a calm moment the script gets 0.27 and his core 0.32 — the same, so the final number is no evidence of anything a script can't do. On a busy moment the script still says 0.27 but his core never processed the message at all: it lost the competition for his workspace to louder things four times, and is still waiting (pending). That is a prediction specific to a limited-capacity workspace (busy people reappraise less), testable and absent from the script. I2: a weekly correction script ends at 0.14 mean gap vs 0.14 for his own noticing — the script is as good or better: the self-model's accuracy is not what makes it interesting; WHEN he notices (and that he mostly doesn't when busy) is. I3: greetings come from a fixed pool — \"human-like\" quick replies are evidence of nothing.",
+      "limits": [
+        "A script was written to match the core on purpose: \"reproducible by a script\" is the expected result for any single number. The informative part is where they diverge, and that the divergence follows from an architectural property (limited capacity).",
+        "No language-model-only baseline was run (prompting the model to \"be Félix and say how he'd take it\"): it would cost model time and its answers are not measurements of state; a later study could compare its stated feelings with the core's."
+      ]
+    }
+  ]
+}

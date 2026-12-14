@@ -1,5 +1,30 @@
 [
   {
+    "version": "5.1.1",
+    "date": "2026-12-14",
+    "installNow": true,
+    "stableOnly": true,
+    "shown": 1,
+    "title": {
+      "en": "PatOS 5.1.1: Storage",
+      "fr": "PatOS 5.1.1 : Stockage"
+    },
+    "notes": {
+      "en": [
+        "Your files are now saved one by one: changing a file only saves that file, so saving is faster and lighter, and two identical files take the space of one.",
+        "Settings › Diagnostics › Check your files now also checks that every saved file is exactly as PatOS saved it.",
+        "Older versions of PatOS can still read your files if you go back to one.",
+        "Choosing Wait 15 Minutes on an update notice now waits 15 minutes from when you choose it."
+      ],
+      "fr": [
+        "Vos fichiers sont maintenant enregistrés un par un : modifier un fichier n’enregistre que ce fichier, donc l’enregistrement est plus rapide et plus léger, et deux fichiers identiques prennent la place d’un seul.",
+        "Réglages › Diagnostics › Vérifier vos fichiers vérifie maintenant aussi que chaque fichier enregistré est exactement tel que PatOS l’a enregistré.",
+        "Les anciennes versions de PatOS peuvent encore lire vos fichiers si vous y revenez.",
+        "Choisir Attendre 15 min sur un avis de mise à jour attend maintenant 15 minutes à partir de ce choix."
+      ]
+    }
+  },
+  {
     "version": "5.1.0",
     "date": "2026-12-14",
     "installNow": true,
