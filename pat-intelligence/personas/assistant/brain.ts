@@ -28,7 +28,7 @@ export interface Hit { score: number; entry: KnowledgeEntry; kind: HitKind }
 export interface Extra { specialist?: string; facts?: Hit[]; badShortcuts?: string[]; pitError?: string | null; retry?: boolean }
 export interface Spec { temperature: number; maxTokens: number; retrieve: boolean }
 /** One request for the model, built from the conversation. */
-export interface Built { messages: Msg[]; specialist: string; spec: Spec; lang: 'en' | 'fr'; retrieve: boolean; query: string; studio?: boolean; plan?: boolean; facts?: Hit[] }
+export interface Built { messages: Msg[]; specialist: string; spec: Spec; lang: 'en' | 'fr'; retrieve: boolean; query: string; studio?: boolean; plan?: boolean; facts?: Hit[]; projectLanguage?: string }
 export type Lang = 'en' | 'fr';
 interface KnowledgeBase { entries: KnowledgeEntry[]; vec: Int8Array; scale: Float32Array; dim: number; words: Map<string, number[]>; kind: Uint8Array; newest: { v: number[]; t: string } | null }
 interface QcEntry { w: string; fr: string; en: string; g: string; ex?: string }
@@ -556,7 +556,7 @@ function build(history: Msg[], ctx?: Ctx, extra?: Extra): Built {
   // detailed answers (Settings › Pat Intelligence › Responses): more room, the same specialist
   const sp = ctx.length === 'detailed' ? Object.assign({}, spec, { maxTokens: Math.round(spec.maxTokens * 2.5) }) : spec;
   alternate(msgs);
-  if (studio) return { messages: msgs, specialist: 'studio', spec: { temperature: 0.2, maxTokens: 2000, retrieve: false }, lang, retrieve: false, query: text, studio: true, plan: ctx.plan === true };
+  if (studio) return { messages: msgs, specialist: 'studio', spec: { temperature: 0.2, maxTokens: 2000, retrieve: false }, lang, retrieve: false, query: text, studio: true, plan: ctx.plan === true, projectLanguage: ctx.project && ctx.project.language };
   return { messages: msgs, specialist: specId, spec: sp, lang, retrieve: spec.retrieve, query: text };
 }
 

@@ -5,8 +5,9 @@
      0  the human persona's chat prompt (most messages)        1  the tone read (shot / nice / other)
      2  the greeting read                                     3  the small checks (router, sense, loyalty), reflection
      4  his other jobs (roast, search, question, PC…: they start with his identity too)
-     5  the original assistant (Pat, PatCode): llm.ts uses it when no slot is given */
-export const SLOT = { chat: 0, tone: 1, greet: 2, other: 3, jobs: 4, assistant: 5 } as const;
+     5  the original assistant (Pat, PatCode): llm.ts uses it when no slot is given
+     6  (§27, only when adapters are loaded: -np 7) Pat's messages that use a subject adapter */
+export const SLOT = { chat: 0, tone: 1, greet: 2, other: 3, jobs: 4, assistant: 5, adapter: 6 } as const;
 
 export function slotFor(system: string): number {
   const s = String(system || '');

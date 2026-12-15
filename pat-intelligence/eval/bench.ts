@@ -2,6 +2,7 @@
    routing, specialists, knowledge search, tools, swear check), grades the answers, and measures speed and memory.
      node pat-intelligence/eval/bench.ts --name v1                              the current model (config.json's)
      node pat-intelligence/eval/bench.ts --name v2 --lora path/to/adapter.gguf  the same model with a LoRA adapter
+     node pat-intelligence/eval/bench.ts --name pc --adapters pitcode=a.gguf [--force-adapter pitcode]  per-subject adapters (§27)
      node pat-intelligence/eval/bench.ts --name gemma --model path/to/other.gguf
      node pat-intelligence/eval/bench.ts --compare a.json b.json ...           one report comparing earlier runs
    Options: --attach (use the running service: the model in config.json, its live rules) · --questions file (default questions.ts) · --args "llama-server options for this model" · --only cat1,cat2 · --ids id1,id2 · --seed 7 · --port 11450 · --out folder (default: train/reports in PAT_HOME,
@@ -130,6 +131,10 @@ async function run() {
   if (arg('model')) env.PAT_MODEL = path.resolve(arg('model'));
   if (arg('args')) env.PAT_LLAMA_ARGS = arg('args');
   if (arg('lora') !== undefined) env.PAT_LORA = arg('lora') ? path.resolve(arg('lora')) : '';
+  // (§27) per-subject adapters, routed like the real service (--adapters pitcode=file.gguf); --force-adapter pitcode puts it on every
+  // message (the worst case: what the adapter does to everything else)
+  if (arg('adapters') !== undefined) env.PAT_ADAPTERS = String(arg('adapters') || '').split(',').map((p) => { const i = p.indexOf('='); return i > 0 ? p.slice(0, i) + '=' + path.resolve(p.slice(i + 1)) : ''; }).filter(Boolean).join(',');
+  if (arg('force-adapter')) env.PAT_ADAPTER_FORCE = arg('force-adapter');
   const base = vm(); const swap0 = base.swapMB;
   // --attach: use the running Pat Intelligence service (its test API on 11435) instead of a second copy: one model in
   // memory, not two (people using Pat meanwhile just wait their turn)
@@ -155,7 +160,7 @@ async function run() {
     // first words, on a few short questions, once the model is loaded (as when Pat was opened first)
     const ttft = []; for (const q of ['Why is the sky blue?', 'Comment ça va?', 'How do I open Spotlight in PatOS?', 'tell me a joke']) ttft.push(await firstWords(port, { q, lang: /ça/.test(q) ? 'fr' : 'en' }));
     clearInterval(sampler); clearInterval(pTimer);
-    const sum = summarize(name, results, { loadMs, ttft, peak, base, swap0, model: env.PAT_MODEL || 'config.json', lora: env.PAT_LORA || null, seed });
+    const sum = summarize(name, results, { loadMs, ttft, peak, base, swap0, model: env.PAT_MODEL || 'config.json', lora: env.PAT_LORA || env.PAT_ADAPTERS || null, force: env.PAT_ADAPTER_FORCE || null, seed });
     fs.mkdirSync(OUT, { recursive: true }); const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
     const file = path.join(OUT, 'bench-' + name + '-' + stamp);
     fs.writeFileSync(file + '.json', JSON.stringify({ summary: sum, results }, null, 1)); fs.writeFileSync(file + '.md', report([{ summary: sum, results }]));

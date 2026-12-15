@@ -4,7 +4,7 @@
 # for about an hour (loud fans), never while a training run is going (TRAINING marker), and stops before the nightly
 # PatCode loop (3 a.m.).
 #   sh pat-intelligence/eval/night-baseline.sh v1                       today's model (config.json)
-#   sh pat-intelligence/eval/night-baseline.sh pitcode-r16 path/to.gguf the same model with an adapter
+#   sh pat-intelligence/eval/night-baseline.sh pitcode-r16 pitcode=path/to.gguf   v1 + that adapter, routed like the service
 #   (--now as a third argument runs it in the daytime anyway)
 # Reports: PAT_HOME/train/reports/bench-<name>-s<seed>-*.json / .md, and night-<name>-<date>.log
 set -u
@@ -14,8 +14,12 @@ NODE="$HOME_DIR/node/bin/node"; ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; BEN
 LOG="$HOME_DIR/train/reports/night-$NAME-$(date +%Y-%m-%d).log"; mkdir -p "$HOME_DIR/train/reports"
 H=$(date +%H)
 if [ "$NOW" != "--now" ] && [ "$H" -ge 7 ] && [ "$H" -lt 22 ]; then echo "night only (22:00-7:00), or pass --now" >&2; exit 2; fi
-[ -e "$HOME_DIR/TRAINING" ] && { echo "a training run is going: not now" >&2; exit 2; }
-LORA_ARGS=""; [ -n "$LORA" ] && LORA_ARGS="--lora $LORA"
+[ -e "$HOME_DIR/train/TRAINING" ] && { echo "a training run is going: not now" >&2; exit 2; }
+# the M4's GPU holds one copy of the model: the live one is paused (PatOS answers the classic way) while the test copy runs
+touch "$HOME_DIR/train/TRAINING"; trap 'rm -f "$HOME_DIR/train/TRAINING"' EXIT
+i=0; while curl -s -m 3 http://127.0.0.1:11435/status 2>/dev/null | grep -q '"chat":true' && [ $i -lt 30 ]; do sleep 5; i=$((i + 1)); done
+LORA_ARGS=""; [ -n "$LORA" ] && LORA_ARGS="--adapters $LORA"
+[ -z "$LORA" ] && export PAT_ADAPTERS="" # (no adapter named: plain v1, even once config.json has adapters)
 {
   echo "== $NAME · $(date) · lora: ${LORA:-none}"
   for SEED in 1 2 3; do

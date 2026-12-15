@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import { slotFor } from './slots.ts';
 import { Model, MAX_IDLE_SECONDS } from './model.ts';
 import { log, HOME, type Config } from '../config.ts';
+import { adapterSpecs, loraArgs, type AdapterSpec } from './adapters.ts';
 
 export interface Runtime {
   cfg: () => Config;
@@ -20,6 +21,8 @@ export interface Runtime {
   stop(): void;
   /** (Félix plan 6.6) the World Persona and Félix take turns on the chat model (inference/turns.ts) */
   turns: Turns;
+  /** (§27) the per-subject adapters loaded at scale 0, in llama.cpp's order, and whether an always-on "lora" comes first */
+  adapters: AdapterSpec[]; legacyLora: boolean;
 }
 
 export function createRuntime(cfg: () => Config): Runtime {
@@ -40,7 +43,10 @@ export function createRuntime(cfg: () => Config): Runtime {
   // as another slot ran (measured: 0 tokens reused instead of 1,495).
   // (the language evaluation's copy uses its own slot folder: it never reads or writes the real service's prepared prompts)
   const slotDir = process.env.PAT_SLOT_DIR || path.join(HOME, 'cache', 'slots'); fs.mkdirSync(slotDir, { recursive: true }); // (4.5: prepared prompts kept on disk between loads)
-  const chat = new Model(C.modelName || 'pat-intelligence-v1', ['-m', C.model, '-c', String(C.ctx * 2), '-np', '6', '-kvu', '--slot-save-path', slotDir, '-fa', 'on', '--cache-type-k', 'q8_0', '--cache-type-v', 'q8_0', '--jinja', '--cache-ram', '0', '--spec-type', 'ngram-simple'].concat(C.lora ? ['--lora', C.lora] : [], C.llamaArgs || [], common), C.chatPort, cfg);
+  // (§27) per-subject adapters, each loaded at scale 0 and turned on per request (inference/adapters.ts); with them, a 7th slot
+  // keeps adapter requests' prompts apart (a slot whose adapters change loses its cache). Without them: the same arguments as before
+  const adapters = adapterSpecs(C.adapters, (m) => log(m)); if (adapters.length) log('adapters (off until their subject): ' + adapters.map((a) => a.name).join(', '));
+  const chat = new Model(C.modelName || 'pat-intelligence-v1', ['-m', C.model, '-c', String(C.ctx * 2), '-np', adapters.length ? '7' : '6', '-kvu', '--slot-save-path', slotDir, '-fa', 'on', '--cache-type-k', 'q8_0', '--cache-type-v', 'q8_0', '--jinja', '--cache-ram', '0', '--spec-type', 'ngram-simple'].concat(loraArgs(C.lora, adapters), C.llamaArgs || [], common), C.chatPort, cfg);
   chat.keepSlots = [0, 1, 2, 4, 5]; chat.slotDir = slotDir; // (Félix's chat, his quick reads, his other jobs, Pat: inference/slots.ts)
   const embed = new Model('bge-m3', ['-m', C.embedModel, '--embedding', '--pooling', 'cls', '-c', '1024', '-ub', '1024', '-np', '1'].concat(common), C.embedPort, cfg);
   // (language evaluation, PAT_ATTACH_MODELS=1: use the model servers the real service runs, instead of loading a second copy
@@ -64,5 +70,5 @@ export function createRuntime(cfg: () => Config): Runtime {
     beating = true;
     try { await fetch(chat.url('/v1/chat/completions'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(30000), body: JSON.stringify({ messages: hotPrompt, max_tokens: 1, cache_prompt: true, id_slot: slotFor(String((hotPrompt[0] && hotPrompt[0].role === 'system' && hotPrompt[0].content) || '')) }) }); } catch { /* a missed beat */ } finally { beating = false; }
   }, 2 * 60000); beat.unref();
-  return { turns: new Turns(), cfg, chat, embed, embedText, keepHot: (m) => { hotPrompt = m; }, stop: () => { clearInterval(beat); chat.stop(); embed.stop(); log('models stopped'); } };
+  return { turns: new Turns(), adapters, legacyLora: !!C.lora, cfg, chat, embed, embedText, keepHot: (m) => { hotPrompt = m; }, stop: () => { clearInterval(beat); chat.stop(); embed.stop(); log('models stopped'); } };
 }
