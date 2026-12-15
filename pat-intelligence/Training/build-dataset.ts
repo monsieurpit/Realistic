@@ -370,4 +370,4 @@ function main() {
   console.log(JSON.stringify(manifest, null, 1));
 }
 if (import.meta.main) main();
-export { check, tooClose };
+export { check, tooClose, tools, patos, pitcode, example, say, call, toolPair, pitOk, ctxFor, rnd, pick, int, shuffle };
