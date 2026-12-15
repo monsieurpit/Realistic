@@ -325,7 +325,7 @@ kind Pet { setup(name) => { me.name = name }  hello() => "Hi {me.name}" } (every
 Lists: pit l = [1, 2] · l[0] · l.size · l.add(x) · l.keep((x) => x > 1) · l.map((x) => x * 2) · l.sum() · l.part(0, 2) · l.isEmpty · l.sort() · l.join(", ")
 Text: t.size · t.upper() · t.lower() · t.trim() · t.split(",") · t.has("a") · "a" + "b" · Maps: pit m = {name: "Ann"} · m.name · m["name"]
 attempt { } rescue e { say e.message }
-PATOS APPS (.pitx): pit state = store({count: 0}) (changing state.x redraws) · components: App() => <main><h1>{state.count}</h1><button onClick={() => change(1)}>+1</button></main> · draw(App) at the end · lists in markup: {items.map((it) => <li>{it}</li>)} · inputs: <input value={state.text} onInput={(e) => state.text = e.target.value}/>
+PATOS APPS (.pitx): pit state = store({count: 0}) (changing state.x redraws) · components: App() => <main><h1>{state.count}</h1><button onClick={() => change(1)}>+1</button></main> · draw(App) at the end · lists in markup: {items.map((it) => <li>{it}</li>)} · inputs: typed(e) => { state.text = e.target.value } then <input value={state.text} onInput={typed}/> (never = inside markup)
 The PatOS SDK through js.patos (every call is async: use wait): js.patos.storage.get("k") / .set("k", v) / .remove("k") (no permission) · js.patos.notify({title, body}) (notifications) · js.patos.files.write(path, text) / .read(path) / .list() (files) · js.patos.clipboard.write(t) (clipboard) · js.patos.camera.snapshot() (camera) · js.patos.window.setTitle(t) · js.patos.app.name
 A COMPLETE WORKING APP (PatCode's Counter template, styled by the PatOS look in styles.pitoss: copy this shape):
 // main.pitx
