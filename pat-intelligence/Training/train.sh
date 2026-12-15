@@ -12,7 +12,7 @@
 #   - train/TRAINING exists, so the Pat Intelligence service doesn't load its model (PatOS answers the classic way). It is
 #     removed on every exit: normal end, error, Ctrl-C, kill (trap EXIT)
 #   - training starts only once the live model is verified unloaded, and only on a dataset check_dataset.py passed
-#   - a watchdog samples memory every 10 s; it stops training once (not repeatedly) if swap grows by more than 1.5 GB, free
+#   - a watchdog samples memory every 10 s; it stops training once (not repeatedly) if swap grows by more than 3 GB, free
 #     memory falls under 10 %, or the validation loss got worse two evaluations in a row (early stopping). It then waits
 #     for MLX to exit by itself (2 minutes), and only then forces it
 H="${PAT_HOME:-$HOME/Documents/Projects/PatIntelligence.nosync}"; T="$H/train"
@@ -96,7 +96,7 @@ stop() { [ -n "$STOP" ] && return; STOP="$1"; STOPAT=$(date +%s); echo "STOPPING
 while kill -0 "$PID" 2>/dev/null; do
   S=$(swap); F=$(freep); echo "$(date +%H:%M:%S),$S,$F" >> "$RUN/memory.csv"
   if [ -z "$STOP" ]; then
-    [ -n "$S" ] && [ "$(echo "$S - $S0 > 1536" | bc)" = 1 ] && stop "swap grew from ${S0} MB to ${S} MB"
+    [ -n "$S" ] && [ "$(echo "$S - $S0 > 3072" | bc)" = 1 ] && stop "swap grew from ${S0} MB to ${S} MB"
     [ -n "$F" ] && [ "$F" -lt 10 ] && stop "free memory at ${F}%"
     [ -n "$STOP_HOUR" ] && [ "$(date +%H)" -eq "$STOP_HOUR" ] && stop "morning: ${STOP_HOUR}:00, Pat is back for the day (resume next night)"
     # validation losses so far (the log's table, colors removed): early stopping after two worse ones in a row
