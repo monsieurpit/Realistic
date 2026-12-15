@@ -15,7 +15,7 @@ run, out = sys.argv[1], sys.argv[2]
 assert version("mlx_lm") == "0.32.2", "mlx_lm %s: the data order was only checked for 0.32.2" % version("mlx_lm")
 cfg = {}
 for line in open(os.path.join(run, "config.yaml")):
-    m = re.match(r'^(\w+): (.*)$', line.rstrip())
+    m = re.match(r'^\s*(\w+): (.*)$', line.rstrip())
     if m: cfg[m.group(1)] = m.group(2).strip().strip('"')
 data, seed, iters, acc = cfg["data"], int(cfg["seed"]), int(cfg["iters"]), int(cfg["grad_accumulation_steps"])
 assert int(cfg["batch_size"]) == 1, "only batch size 1 is planned here"

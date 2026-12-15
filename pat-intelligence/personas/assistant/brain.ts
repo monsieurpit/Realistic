@@ -109,6 +109,11 @@ const SPECIALISTS: Record<'chat' | 'question' | 'maths' | 'writing' | 'code' | '
 
 /* ---------- PitCode, the language PatOS apps are written in: it is young, so no model knows it. When code is about PitCode,
    this goes in the notes with the documents found (from PitCode's own GUIDE, which its tests check) ---------- */
+/** the tools an ordinary (not forced, not PatCode) request offers: answer.ts sends exactly these, and the training datasets put
+    exactly these in every example (build-dataset.ts), so an adapter learns on the prompt it will be given */
+export function requestTools(query: string, specialist: string): typeof TOOLS {
+  return TOOLS.filter((t) => !((aboutPatOS(query) || specialist === 'helper') && t.function.name === 'lookup') && !(isQuestionOnly(query) && t.function.name === 'patos_command'));
+}
 /** a message about PitCode (the code specialist then adds the cheat sheet below) */
 export const PIT_RE = /\bpit(?:code)?\b|\.pit(?:x|oss)?\b|pitoss/i;
 const PITCODE = `PITCODE CHEAT SHEET (use these words, not JavaScript's):

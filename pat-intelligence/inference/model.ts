@@ -2,7 +2,14 @@
    Nothing is loaded until someone talks to Pat; after idleSeconds without a message the process is stopped, so the model uses
    no memory the rest of the time. idleSeconds 0, or "keepLoaded": true in config.json, keep it for the maximum: 15 minutes. */
 import { spawn, type ChildProcess } from 'node:child_process';
-import { log, wait, type Config } from '../config.ts';
+import fs from 'node:fs';
+import path from 'node:path';
+import { log, wait, HOME, type Config } from '../config.ts';
+
+/** (§27) a training run owns the GPU while train/TRAINING exists: no model of the live service loads, and a loaded one is
+    unloaded within seconds once it is idle (two 5 GB models at once swap). Every caller goes through Model.ensure, so this holds
+    for Pat, Félix, his life, the racer and the preload alike. The benchmark's own copy (PAT_NO_RELAY) is what's being tested. */
+export function trainingOwnsGpu(): boolean { return !process.env.PAT_NO_RELAY && fs.existsSync(path.join(HOME, 'train', 'TRAINING')); }
 
 /** at most 15 minutes loaded without a message (Patrick, 4.5): idleSeconds, and "keepLoaded"/0 mean the 15 minutes */
 export const MAX_IDLE_SECONDS = 15 * 60;
@@ -29,6 +36,7 @@ export class Model {
   url(p: string): string { return 'http://127.0.0.1:' + this.port + p; }
   async healthy(): Promise<boolean> { try { const r = await fetch(this.url('/health'), { signal: AbortSignal.timeout(1500) }); return r.ok; } catch { return false; } }
   async ensure(): Promise<void> {
+    if (!this.external && trainingOwnsGpu()) throw new Error(this.name + ' not loaded: a training run is using the GPU (train/TRAINING)');
     if (this.external) { if (await this.healthy()) return; throw new Error(this.name + ' (attached) is not running on port ' + this.port); }
     if (this.timer) clearTimeout(this.timer);
     if (this.proc && !this.starting) return;
@@ -46,6 +54,8 @@ export class Model {
     })().finally(() => { this.starting = null; });
     return this.starting;
   }
+  /** (§27) checked every 10 s: the marker appeared and nothing is generating: unload now, not after the idle minutes */
+  private watch = setInterval(() => { if (this.proc && !this.starting && !this.busy && !this.external && trainingOwnsGpu()) { log('unloading', this.name, '(a training run needs the GPU)'); this.stop(); } }, 10000).unref();
   hold(): void { this.busy++; if (this.timer) clearTimeout(this.timer); this.lastUse = Date.now(); }
   release(): void { this.busy = Math.max(0, this.busy - 1); this.idle(); }
   /** when it was last used for a real answer (the keep-hot heartbeat only runs for 15 minutes after that) */

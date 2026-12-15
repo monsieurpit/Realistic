@@ -142,7 +142,7 @@ export async function generate(rt: Runtime, b: brain.Built, emit: Emit | null, t
   if (tools && b.studio) { body.tools = brain.STUDIO_TOOLS.filter((t) => (b.plan ? brain.PLAN_TOOLS.has(t.function.name) : t.function.name !== 'propose_plan')); body.tool_choice = force === 'required' ? 'required' : 'auto'; /* (the mid-task retry really forces a tool: 'auto' here let Pat write words again) */ body.parallel_tool_calls = false; } // (PatCode: one step at a time)
   else if (tools && force === 'calculator') { body.tools = brain.TOOLS.filter((t) => t.function.name === 'calculator'); body.tool_choice = 'required'; }
   else if (tools && force) { body.tools = brain.TOOLS.filter((t) => !(brain.aboutPatOS(b.query) && t.function.name === 'lookup')); body.tool_choice = 'required'; }
-  else if (tools) { body.tools = brain.TOOLS.filter((t) => !((brain.aboutPatOS(b.query) || b.specialist === 'helper') && t.function.name === 'lookup') && !(brain.isQuestionOnly(b.query) && t.function.name === 'patos_command')); body.tool_choice = 'auto'; } // (PatOS isn't on Wikipedia)
+  else if (tools) { body.tools = brain.requestTools(b.query, b.specialist); body.tool_choice = 'auto'; } // (PatOS isn't on Wikipedia)
   const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), b.studio ? 300000 : 90000); // (a whole file can take a few minutes)
   const r = await fetch(chat.url('/v1/chat/completions'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ac.signal });
   if (!r.ok || !r.body) { clearTimeout(timer); throw new Error('model ' + r.status + ' ' + (await r.text()).slice(0, 200)); }

@@ -40,12 +40,12 @@ function ctxFor(lang) {
   const d = new Date(Date.UTC(2026, int(0, 11), int(1, 28), int(11, 23), int(0, 59)));
   return { lang, user: pick(NAMES), now: d.toISOString(), tz: pick(TZ), device: pick(['desktop', 'desktop', 'phone']) };
 }
-function toolsFor(text) { return brain.aboutPatOS(text) ? brain.TOOLS.filter((t) => t.function.name !== 'lookup') : brain.TOOLS; }
+// (the tool list of an ordinary request, exactly as answer.ts sends it: brain.requestTools)
 /* history: [{ role, content, tool_calls?, tool_call_id? }] ending with what PatOS sends; target: the assistant message to learn */
 function example(kind, lang, history, target, extra?) {
   const b = brain.build(history, ctxFor(lang), extra || {});
   const q = history.filter((m) => m.role === 'user').pop().content;
-  return { kind, lang, q, messages: b.messages.concat([target]), tools: toolsFor(q) };
+  return { kind, lang, q, messages: b.messages.concat([target]), tools: brain.requestTools(q, b.specialist) };
 }
 const say = (content) => ({ role: 'assistant', content });
 // arguments written like the model writes them, and like llama.cpp gives them back in the history: {"city": "Ottawa"}
