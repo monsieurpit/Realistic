@@ -20,7 +20,7 @@ REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 NAME="${1:?run name}"; ITERS="${2:?iterations}"; shift 2
 RUN="$T/runs/$NAME"; BASE="$T/base/Ministral-3-8B-Instruct-2512-4bit"
 DATA="${DATA:-$T/data}"; LAYERS="${LAYERS:-16}"; STOP_HOUR="${STOP_HOUR:-}"
-MAXLEN=2304; ACC=8
+MAXLEN="${MAXLEN:-2304}"; ACC=8   # patos datasets need MAXLEN=2816 (French prompts are longer)
 [ -f "$BASE/config.json" ] || { echo "Missing the base model: $BASE"; exit 1; }
 [ -f "$DATA/train.jsonl" ] || { echo "Build the dataset first: node pat-intelligence/Training/build-datasets.ts"; exit 1; }
 [ -e "$RUN" ] && { echo "$RUN already exists: pick another run name (runs are never overwritten)"; exit 1; }

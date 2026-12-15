@@ -1,5 +1,6 @@
 /* The PitCode dataset: everything PitCode itself can vouch for.
      - gold tasks written for training (gold-pitcode.ts), each one passed by its test, its output or the checker
+     - gold apps (gold-apps.ts): whole small .pitx apps, checked together with their rules.pit and its hidden test
      - the docs' code (GUIDE, cookbook, tutorials, pitoss, spec, reference), the example programs and the test programs
      - PitCode's own word list (src/help.ts), the JavaScript → PitCode table and the errors guide, as questions and answers
      - "what does this print?": deterministic programs, run twice by PitCode, the output it really printed
@@ -9,10 +10,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ex, user, say, fence, rng, pitCheck, pitRun, pitTest, PIT, type Ex } from './common.ts';
-import { GOLD } from './gold-pitcode.ts';
+import { GOLD as GOLD_TASKS } from './gold-pitcode.ts';
+import { GOLD_APPS } from './gold-apps.ts';
+import { WORDS_FR, ERRORS_FR } from './gold-fr.ts';
 import { pitcode as legacyPitcode } from '../build-dataset.ts';
 
 const R = rng(20261215);
+const GOLD = GOLD_TASKS.concat(GOLD_APPS);
 const CODE = { specialist: 'code' };
 const langOf = (f: string) => f.endsWith('.pitx') ? 'pitx' : f.endsWith('.pitoss') ? 'pitoss' : 'pit';
 const unlink = (s: string) => s.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
@@ -26,7 +30,7 @@ function gold(out: Ex[], report: string[]) {
     let ok = true;
     if (g.kind === 'module') ok = pitTest({ ...g.files, 'gold_test.pit': g.test! });
     else if (g.kind === 'program') ok = pitRun(g.files['main.pit'], g.input) === g.expect;
-    else ok = pitCheck(g.files) === null;
+    else ok = pitCheck(g.files) === null && (!g.test || pitTest({ ...g.files, 'rules_test.pit': g.test }));
     if (!ok) { report.push('gold failed: ' + g.id); continue; }
     const body = names.map((n) => (names.length > 1 || g.kind === 'module' ? n + ':\n' : '') + fence(g.files[n], langOf(n))).join('\n');
     g.en.forEach((q) => out.push(ex('pitcode-gold', 'gold:' + g.id, 'en', [user(q)], say(body + '\n' + g.noteEn), CODE, 'gold')));
@@ -52,7 +56,7 @@ function helpEntries(): { word: string; group: string; usage: string; text: stri
   }
   return out;
 }
-function reference(out: Ex[]) {
+function reference(out: Ex[], report: string[]) {
   const entries = helpEntries();
   for (const e of entries) {
     const what = e.group === 'METHOD' ? '.' + e.word : e.word;
@@ -60,6 +64,12 @@ function reference(out: Ex[]) {
     const a = fence(e.usage) + '\n' + sentence(e.text) + (e.js ? ' In JavaScript, that’s ' + e.js + '.' : '');
     out.push(ex('pitcode-word', 'word:' + e.group + ':' + e.word, 'en', [user(R.pick(qs))], say(a), CODE, 'help.ts'));
     if (e.js && !/^not needed/.test(e.js) && e.js.length < 40) out.push(ex('pitcode-word', 'word:' + e.group + ':' + e.word, 'en', [user(R.pick([`What’s the PitCode for ${e.js}?`, `How do I write ${e.js} in PitCode?`, `I know JavaScript: what replaces ${e.js} in PitCode?`]))], say(`PitCode uses ${what}: ` + e.usage + '\n' + sentence(e.text)), CODE, 'help.ts'));
+  }
+  // Québec French explanations written by hand (gold-fr.ts); the usage line has to be PitCode's own
+  for (const w of WORDS_FR) {
+    const e = entries.find((x) => x.word === w.word && x.usage === w.usage);
+    if (!e) { report.push('fr word left out (not in help.ts): ' + w.word); continue; }
+    out.push(ex('pitcode-word', 'word:' + e.group + ':' + e.word, 'fr', [user(w.q)], say(fence(e.usage) + '\n' + w.a), CODE, 'gold-fr'));
   }
   // the JavaScript → PitCode tables
   const js = fs.readFileSync(path.join(PIT, 'docs', 'javascript.md'), 'utf8');
@@ -146,11 +156,22 @@ function mutate(p: Prog, out: Ex[], stats: Record<string, number>) {
   }
 }
 
+/* ---------- 5. checker errors explained in Québec French (gold-fr.ts): the real message, a fix that passes ---------- */
+function errorsFr(out: Ex[], report: string[]) {
+  for (const g of ERRORS_FR) {
+    const name = g.name || 'main.pit'; const err = pitCheck({ [name]: g.bad });
+    if (!err || pitCheck({ [name]: g.good }) !== null) { report.push('fr error left out: ' + g.id); continue; }
+    const msg = err.split('\n')[0].replace(/^[\w.]+:/, 'ligne ');
+    out.push(ex('pitcode-fix', 'frerr:' + g.id, 'fr', [user(R.pick(ASK_FR) + '\n' + fence(g.bad, langOf(name)) + '\n' + msg)], say(g.a + '\n' + fence(g.good, langOf(name))), CODE, 'gold-fr'));
+  }
+}
+
 /* ---------- build ---------- */
 export function build(): { examples: Ex[]; report: string[]; stats: Record<string, number> } {
   const out: Ex[] = []; const report: string[] = []; const stats: Record<string, number> = {};
   gold(out, report);
-  reference(out);
+  reference(out, report);
+  errorsFr(out, report);
   // the existing docs / examples / tasks (build-dataset.ts), with a family each
   const legacy = legacyPitcode();
   legacy.out.forEach((e: Ex) => { const code = (/```pit\n([\s\S]*?)```/.exec(e.messages[e.messages.length - 1].content || '') || [])[1] || e.q; e.family = 'legacy:' + code.trim().slice(0, 200); e.source = 'build-dataset'; out.push(e); });

@@ -10,7 +10,7 @@ import { finalize, OUTROOT } from './datasets/common.ts';
 
 const SUBJECTS: Record<string, { load: () => Promise<any>; notes: Record<string, unknown>; maxTokens?: number }> = {
   pitcode: { load: () => import('./datasets/pitcode.ts'), notes: { adapter: 'pitcode', judge: 'PitCode checker, tests and runs (release/pitcode-cli.js)' } },
-  patos: { load: () => import('./datasets/patos.ts'), notes: { adapter: 'patos', rule: 'answers come from the FACTS in the prompt; Félix, roadmaps and internals left out' } },
+  patos: { load: () => import('./datasets/patos.ts'), notes: { adapter: 'patos', rule: 'answers come from the FACTS in the prompt; Félix, roadmaps and internals left out' }, maxTokens: 2816 },
   swe: { load: () => import('./datasets/swe.ts'), notes: { adapter: 'swe', source: 'PatOS js/** and pat-intelligence/** (no Félix, tests or evals)' } },
   general: { load: () => import('./datasets/general.ts'), notes: { adapter: 'general', caution: 'a general adapter made v2 robotic (§27): ship only if it beats v1 on every bench category' } },
   studio: { load: () => import('./datasets/studio.ts'), notes: { adapter: 'pitcode (optional extra)', contaminates: 'eval/patcode-nightly.ts: these are its own tasks; judge with a held-out PitCode test instead' }, maxTokens: 8192 },

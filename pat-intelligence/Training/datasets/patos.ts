@@ -9,12 +9,13 @@
 import { ex, user, say, rng, type Ex } from './common.ts';
 import * as brain from '../../personas/assistant/brain.ts';
 import { patos as legacyPatos } from '../build-dataset.ts';
+import { PATOS_FR } from './gold-fr.ts';
 
 const R = rng(20261216);
-const KEEP = /^(PatOS|PatOS NewUser|PatOS Settings|PatOS APP SDK|PatOS LIQUID GLASS|PatOS TERMINAL|PatOS GAMES|PatOS TIMELINE|PatOS STORAGE|PatOS UPDATES|PatOS NATIVE APP|PatOS PITCODE UI DESIGN|PatOS DESIGN SYSTEM)$/;
-const NEVER = /felix|félix|\blife\b|firebase|railway|roadmap|report|security|analytics|secret|password|\bkeys?\b|admin|audit|patrick/i;
+export const KEEP = /^(PatOS|PatOS NewUser|PatOS Settings|PatOS APP SDK|PatOS LIQUID GLASS|PatOS TERMINAL|PatOS GAMES|PatOS TIMELINE|PatOS STORAGE|PatOS UPDATES|PatOS NATIVE APP|PatOS PITCODE UI DESIGN|PatOS DESIGN SYSTEM)$/;
+export const NEVER = /felix|félix|\blife\b|firebase|railway|roadmap|report|security|analytics|secret|password|\bkeys?\b|admin|audit|patrick/i;
 
-function clean(x: string): string | null {
+export function clean(x: string): string | null {
   if (/```|^\s*\|/m.test(x) && x.replace(/```[\s\S]*?```/g, '').replace(/^\s*\|.*$/gm, '').trim().length < 120) return null; // mostly code or a table
   let s = x.replace(/```[\s\S]*?```/g, ' ').replace(/^\s*\|.*$/gm, ' ').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/\*\*|__|`/g, '').replace(/^#+ .*$/gm, ' ').replace(/^\s*[-*] /gm, '').replace(/\s*\n\s*/g, ' ').replace(/\s+/g, ' ').trim();
@@ -57,6 +58,17 @@ export function build(): { examples: Ex[]; stats: Record<string, number> } {
       bump('not in facts');
     }
   }
+  // Québec French, written by hand (gold-fr.ts): same facts, French answer; left out if the entry no longer says what the answer relies on
+  PATOS_FR.forEach((g, n) => {
+    const i = idx.find((k) => kb.entries[k].id === g.id || kb.entries[k].id.replace(/-\d+$/, '') === g.id);
+    if (i === undefined) { bump('fr left out: entry gone (' + g.id + ')'); return; }
+    const missing = g.needs.filter((w) => !kb.entries[i].x.includes(w));
+    if (missing.length) { bump('fr left out: entry changed (' + g.id + ': ' + missing.join(', ') + ')'); return; }
+    const fam = 'kb:' + kb.entries[i].id.replace(/-\d+$/, '');
+    g.q.forEach((q) => out.push(ex('patos-grounded', fam, 'fr', [user(q)], say(g.a), { facts: R.shuffle([hit(i, 0.74), ...others(i, 2).map((j) => hit(j, 0.6))]) }, 'gold-fr')));
+    bump('grounded fr');
+    if (n % 3 === 0) { out.push(ex('patos-not-in-facts', fam, 'fr', [user(g.q[0])], say(R.pick(['Je vois pas ça dans ce que j’ai sur PatOS, pis j’aime mieux pas deviner. Essaie de le chercher dans Spotlight, ou regarde dans Réglages.', 'J’ai pas les détails là-dessus. Spotlight ou Réglages devraient te le montrer.'])), { facts: others(i, 3).map((j) => hit(j, 0.55)) }, 'gold-fr')); bump('not in facts fr'); }
+  });
   // apps that don't exist
   const real = new Set(kb.entries.filter((e: any) => /^PatOS app: /.test(e.t)).map((e: any) => e.t.slice(11).toLowerCase()));
   const FAKE = ['Spreadsheet Pro', 'PatTube', 'Budgeteer', 'Gallery Max', 'StudyBuddy', 'CloudDrive', 'PatPay', 'Recipe Box', 'Fitness Coach', 'Pixel Painter', 'Dictaphone', 'PatMail', 'VPN', 'Torrent', 'Antivirus', 'PatStore Plus', 'Task Killer', 'Screen Mirror', 'Flashlight', 'Translator Pro', 'Bank', 'PatDocs', 'Smart Home', 'Podcast Studio', 'Movie Maker'];
