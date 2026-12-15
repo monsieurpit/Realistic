@@ -960,9 +960,11 @@
       // (5.0.3) what the conversation shows; a change from the cloud redraws only when this changed (a "typing…" elsewhere, a
       // read receipt that moves nothing, the same messages again: nothing is drawn, so scrolling and typing are never interrupted)
       let lastSig = '';
+      // (5.3 beta 13) a photo, voice message, sticker or game is part of what's shown: the copy this device keeps leaves photos and
+      // voice out (they are big), so the live copy that brings them must draw again even when the words are the same
       const shownSig = () => { const c = cur ? C.find(cur) : null; if (!c) return String(cur || '') + '|' + String(target && target.uid || '');
         return [c.id, c.status, String(c.otherSeen || 0)].join('|') + '|' +
-          C.messages().map((m) => [m.id, m.text, m.unsent ? 1 : 0, m.edited ? 1 : 0, m.sending ? 1 : 0, m.failed ? 1 : 0, JSON.stringify(m.reactions || {})].join('\u0001')).join('\u0002'); };
+          C.messages().map((m) => [m.id, m.text, (m.img || '').length, (m.voice || '').length, m.sticker || '', m.game ? JSON.stringify(m.game) : '', m.unsent ? 1 : 0, m.edited ? 1 : 0, m.sending ? 1 : 0, m.failed ? 1 : 0, JSON.stringify(m.reactions || {})].join('\u0001')).join('\u0002'); };
       const redrawIfChanged = () => { if (shownSig() !== lastSig) redraw(); };
       // "typing…" and "Seen" change without new messages: update them in place
       const live = () => {

@@ -31,3 +31,22 @@ test('Messages 5.3: a chat photo loads once and its picture is reused when the t
   await page.evaluate(() => PatOS.wm.closeAll()); await page.waitForTimeout(300);
   assert.deepEqual(errors, []); await page.close();
 });
+
+test('Messages 5.3: a photo that arrives after the copy kept on this device (which leaves photos out) shows, not an empty bubble', { skip: skipNoBrowser }, async () => {
+  const page = await b.newPage({ viewport: { width: 1300, height: 760 } }); const errors = await boot(page, srv.base, { fresh: true });
+  await page.route('**/api/unfurl?**', (r) => r.fulfill({ contentType: 'application/json', body: '{"error":"offline"}' }));
+  await page.addScriptTag({ content: FAKE });
+  // first the kept copy: the photo message is there, without its picture (as the data client caches it)
+  await page.evaluate(() => {
+    window.__fakeChat(); const real = PatOS.chat.messages; let live = false;
+    PatOS.chat.messages = () => real().map((m) => (live || !m.img ? m : Object.assign({}, m, { img: '' })));
+    window.__goLive = () => { live = true; PatOS.emit('chat:messages'); };
+    PatOS.wm.closeAll(); PatOS.launch('messages', { chat: 'c_lea' });
+  });
+  await page.waitForSelector('.m2 .m2-msgs .msg-b'); await page.waitForTimeout(400);
+  assert.equal(await page.$$eval('.m2 .m2-msgs .m2-img', (l) => l.length), 0, 'the kept copy has no picture');
+  // then the live copy from PatOS Data, with the same messages and words, brings the picture
+  await page.evaluate(() => window.__goLive());
+  await page.waitForFunction(() => { const i = document.querySelector('.m2 .m2-msgs .m2-img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 5000 });
+  assert.deepEqual(errors, []); await page.close();
+});
