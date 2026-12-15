@@ -1,4 +1,4 @@
-/* PatOS app icons: gradient squircles with hand-drawn SVG glyphs */
+/* PatOS app icons: the 5.3 flat set ("PatOS Flat", the GLASS table below) and the older glyph set used as a fallback */
 (function () {
   'use strict';
   const S = (inner, vb) => `<svg viewBox="${vb || '0 0 64 64'}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
@@ -222,68 +222,66 @@
     return d + 'Z' + circ(cx, cy, hole);
   }
   // the near-black tile (dark icons): lit from above, no drawn edge
-  const DARK_TILE = 'linear-gradient(165deg, #262629 0%, #141416 50%, #080809 100%)';
-  const tileOf = (c) => `linear-gradient(165deg, ${mix(c, '#ffffff', .12)} 0%, ${c} 52%, ${mix(c, '#000000', .14)} 100%)`;
-  const WHITE = '#fbfbfc';
+  const DARK_TILE = 'linear-gradient(180deg, #2c2c30 0%, #1a1a1d 55%, #111113 100%)';
+  const tileOf = (c) => `linear-gradient(180deg, ${mix(c, '#ffffff', .22)} 0%, ${c} 55%, ${mix(c, '#000000', .12)} 100%)`; // one hue, lit from above
+  const WHITE = '#ffffff';
   const SHADOW = { dark: .5, color: .3, light: .2 };
 
-  /* the painter: env.surface is what the object sits on ('dark' graphite, a 'color' tile, or a 'light' white tile); env.hero
-     is true when a colored app's object takes the app's color (dark icons). on = the object's color, ink = its details. */
+  /* the painter (5.3, "PatOS Liquid Glass"): clean shapes made of glass, one recipe for every icon.
+       - a raised shape is a piece of frosted glass: solid at the top, letting its tile show through toward the bottom, its
+         edges catching light on two opposite sides (upper left and lower right, drawn inside the shape like a real glass rim),
+         and one soft shadow straight under it (the same shadow everywhere)
+       - a cord is a glass tube: a light line runs along it
+       - glass pieces are translucent: their colors mix where they overlap (multiplied on white, added on graphite)
+       - a sphere is a soft dome, lit at the top; printed details (lines, text) stay flat
+       - no thickness edges, chamfers, colored glows, brushed metal or multi-stop "materials"
+     env.surface is what the drawing sits on ('dark' graphite, a 'color' tile, or a 'light' white tile); env.hero is true when
+     a colored app's drawing takes the app's color (dark icons). on = the drawing's main color, ink2 = its details. */
   function painter(id, env) {
-    const P = 'gi-' + id.replace(/[^a-z0-9]/gi, '') + '-', S = env.surface, so = SHADOW[S];
-    let defs = '', sh = '', bo = '', k = 0, inG = 0;
-    const lin = (stops, x2 = '.85', y2 = '1', x1 = '.15', y1 = '0') => { const i = P + (k++); defs += `<linearGradient id="${i}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${stops.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}"${a != null ? ` stop-opacity="${a}"` : ''}/>`).join('')}</linearGradient>`; return `url(#${i})`; };
-    const sideOf = (c) => mix(c, '#000000', avgOf(c) > 200 ? .22 : .36);
-    const shade = (d, fr, z, amt) => { sh += inG ? `<path d="${d}"${fr} fill="#000" opacity="${(so * amt).toFixed(2)}"/>` : `<path d="${d}"${fr} fill="#000" opacity="${(so * amt).toFixed(2)}" transform="translate(${(z * .45 + .5).toFixed(2)} ${(z + 1.2).toFixed(2)})"/>`; };
-    // a solid object: its edge (thickness z), its face (lighter toward the light), a chamfer on the lit rim, its shadow
+    const P = 'gi-' + id.replace(/[^a-z0-9]/gi, '') + '-', S = env.surface, dk = S === 'dark';
+    let defs = '', k = 0;
+    const fr = (o) => (o && o.evenodd ? ' fill-rule="evenodd"' : '');
+    const lin = (stops, x2 = '0', y2 = '1', x1 = '0', y1 = '0') => { const i = P + (k++); defs += `<linearGradient id="${i}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${stops.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}"${a != null ? ` stop-opacity="${a}"` : ''}/>`).join('')}</linearGradient>`; return `url(#${i})`; };
+    // lit from above, inside its own hue
+    const lit = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? lin(avgOf(c) > 225 ? [[0, c, .97], [1, c, S === 'light' ? .9 : .74]] : [[0, mix(c, '#ffffff', .22), 1], [1, c, .86]]) : c);
+    const SH = ` filter="url(#${P}s)"`, RIM = `url(#${P}r)`;
+    const rim = (d, o = {}) => { const i = P + (k++); defs += `<clipPath id="${i}"><path d="${d}"${fr(o)}/></clipPath>`;
+      return `<path d="${d}"${fr(o)} fill="none" stroke="${RIM}" stroke-width="${(o.rw || 1.35) * 2}" stroke-linejoin="round" clip-path="url(#${i})"/>`; };
     function slab(d, col, o = {}) {
-      const z = o.z != null ? o.z : 1.6, fr = o.evenodd ? ' fill-rule="evenodd"' : '';
-      const face = o.face || lin([[0, mix(col, '#ffffff', avgOf(col) > 225 ? 0 : .14)], [.55, col], [1, mix(col, '#000000', avgOf(col) > 225 ? .07 : .12)]]);
-      if (o.shadow !== 0) shade(d, fr, z, o.shadow || 1);
-      let s = z ? `<path d="${d}"${fr} fill="${o.side || sideOf(col)}" transform="translate(0 ${z})"/>` : '';
-      s += `<path d="${d}"${fr} fill="${face}"/>`;
-      if (o.bevel !== 0) s += `<path d="${d}"${fr} fill="none" stroke="${lin([[0, '#fff', o.bevel || (avgOf(col) > 200 ? .9 : avgOf(col) < 80 ? (S === 'dark' ? .62 : .42) : .38)], [.42, '#fff', 0]], '.7', '1', '0')}" stroke-width=".7" stroke-linejoin="round"/>`;
-      return s;
+      const raised = o.shadow !== 0 && o.z !== 0;
+      return `<path d="${d}"${fr(o)} fill="${o.face && !String(o.face).startsWith('url') ? o.face : lit(col)}"${raised ? SH : ''}/>` + (o.bevel === 0 ? '' : rim(d, o));
     }
-    const metalFace = () => lin([[0, '#f1f3f6'], [.36, '#b3b9c2'], [.6, '#e2e5ea'], [1, '#858c96']], '1', '.65', '0');
-    const goldFace = () => lin([[0, '#ffe9a8'], [.38, '#e0ad45'], [.62, '#f7d47c'], [1, '#a9761f']], '1', '.65', '0');
-    const metal = (d, o = {}) => slab(d, '#aab0b9', Object.assign({ face: metalFace(), side: '#5d646e', bevel: .6 }, o));
-    const gold = (d, o = {}) => slab(d, '#e0ad45', Object.assign({ face: goldFace(), side: '#8a5f17', bevel: .6 }, o));
-    const paper = (d, o = {}) => slab(d, '#f5f4f0', Object.assign({ z: .9, side: '#cbc8bf', face: lin([[0, '#ffffff'], [.6, '#f6f5f1'], [1, '#e9e7e1']]) }, o));
-    // tinted glass: no thickness, its colors mix where pieces overlap (multiplied on light tiles, added on dark ones)
+    const fill = (d, col, o = {}) => `<path d="${d}" fill="${col}"${fr(o)}${o.op ? ` opacity="${o.op}"` : ''}/>`;
+    const metal = (d, o = {}) => slab(d, dk ? '#a7acb4' : '#c3c8d0', o);
+    const gold = (d, o = {}) => slab(d, '#f5c542', o);
+    const paper = (d, o = {}) => slab(d, '#ffffff', Object.assign({ bevel: 0 }, o)) + (S === 'light' ? `<path d="${d}" fill="none" stroke="#000" stroke-opacity=".08" stroke-width="1"/>` : '');
+    // glass: translucent, colors mix where pieces overlap, a rim of light on top
     function tint(d, col, o = {}) {
-      if (o.shadow !== 0) shade(d, '', .4, .45);
-      const blend = S === 'dark' ? 'screen' : S === 'light' ? 'multiply' : 'normal';
-      return `<path d="${d}" fill="${lin([[0, mix(col, '#ffffff', .2)], [1, mix(col, '#000000', .06)]])}" opacity="${o.a || (S === 'dark' ? .82 : .86)}" style="mix-blend-mode:${blend}"/>`;
+      const blend = dk ? 'screen' : S === 'light' ? 'multiply' : 'normal';
+      return `<path d="${d}" fill="${lit(col)}" opacity="${o.a || (dk ? .85 : .88)}" style="mix-blend-mode:${blend}"/>` + rim(d, { rw: .7 });
     }
-    // a domed sphere (paint, a ball, a lens): lit at its upper left, darker toward its far side
     function sphere(cx, cy, r, col, o = {}) {
       const i = P + (k++);
-      defs += `<radialGradient id="${i}" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="${mix(col, '#ffffff', .32)}"/><stop offset=".55" stop-color="${col}"/><stop offset="1" stop-color="${mix(col, '#000000', .3)}"/></radialGradient>`;
-      if (o.shadow !== 0) shade(circ(cx, cy, r), '', r * .25, .9);
-      return `<path d="${circ(cx, cy, r)}" fill="url(#${i})"/>`;
+      defs += `<radialGradient id="${i}" cx=".5" cy=".28" r=".8"><stop offset="0" stop-color="${mix(col, '#ffffff', .35)}"/><stop offset=".6" stop-color="${col}"/><stop offset="1" stop-color="${mix(col, '#000000', .15)}"/></radialGradient>`;
+      return `<path d="${circ(cx, cy, r)}" fill="url(#${i})"${o.shadow === 0 ? '' : SH}/>` + (r > 3 ? rim(circ(cx, cy, r), { rw: .8 }) : '');
     }
-    // printed lines (no shadow); lift: 1 gives them a little shadow (clock hands, a road on a map)
-    const ink = (d, col, w, o = {}) => { if (o.lift) sh += `<path d="${d}" fill="none" stroke="#000" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${(so * .8).toFixed(2)}" transform="translate(.6 1.1)"/>`; return `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${o.op ? ` opacity="${o.op}"` : ''}/>`; };
-    const fill = (d, col, o = {}) => `<path d="${d}" fill="${col}"${o.evenodd ? ' fill-rule="evenodd"' : ''}${o.op ? ` opacity="${o.op}"` : ''}/>`;
-    // a raised cord (a snake, a pencil line, braces): an edge under it, a face shaded across the whole icon, a shadow
-    function rope(d, col, w, o = {}) {
-      const z = o.z != null ? o.z : 1.1, face = lin([[0, mix(col, '#ffffff', .16)], [1, mix(col, '#000000', .14)]], '64', '64', '0', '0');
-      const gi = defs.lastIndexOf('<linearGradient'); defs = defs.slice(0, gi) + defs.slice(gi).replace('<linearGradient ', '<linearGradient gradientUnits="userSpaceOnUse" ');
-      const cap = ' stroke-linecap="round" stroke-linejoin="round" fill="none"';
-      sh += `<path d="${d}"${cap} stroke="#000" stroke-width="${w}" opacity="${(so * .9).toFixed(2)}" transform="translate(${(z * .45 + .5).toFixed(2)} ${(z + 1).toFixed(2)})"/>`;
-      return `<path d="${d}"${cap} stroke="${sideOf(col)}" stroke-width="${w}" transform="translate(0 ${z})"/><path d="${d}"${cap} stroke="${face}" stroke-width="${w}"/>`;
+    const ink = (d, col, w, o = {}) => `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${o.op ? ` opacity="${o.op}"` : ''}${o.lift ? SH : ''}/>`;
+    // a raised cord: lit across the whole icon, the same soft shadow
+    function rope(d, col, w) {
+      const i = P + (k++);
+      defs += `<linearGradient id="${i}" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="56"><stop offset="0" stop-color="${mix(col, '#ffffff', .2)}"/><stop offset="1" stop-color="${mix(col, '#000000', .1)}"/></linearGradient>`;
+      const cap = ' fill="none" stroke-linecap="round" stroke-linejoin="round"';
+      return `<path d="${d}"${cap} stroke="url(#${i})" stroke-width="${w}" stroke-opacity=".92"${SH}/><path d="${d}"${cap} stroke="#fff" stroke-opacity="${avgOf(col) > 225 ? .9 : .4}" stroke-width="${(w * .32).toFixed(2)}" transform="translate(0 ${(-w * .17).toFixed(2)})"/>`;
     }
-    const groove = (d, w = 1.2, col = '#000') => `<path d="${d}" fill="none" stroke="#fff" stroke-width="${w}" stroke-linecap="round" opacity=".45" transform="translate(0 .6)"/><path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" opacity=".28"/>`;
+    const groove = (d, w = 1.2, col = '#000') => ink(d, col, w, { op: .22 });
     const text = (x, y, size, col, str, o = {}) => `<text x="${x}" y="${y}" font-size="${size}" font-family="${o.serif ? 'Georgia,\'Times New Roman\',serif' : 'system-ui,-apple-system,\'Segoe UI\',sans-serif'}" font-weight="${o.w || 700}" fill="${col}" text-anchor="middle"${o.ls ? ` letter-spacing="${o.ls}"` : ''}>${String(str).replace(/[<&"]/g, '')}</text>`;
-    // a colored object on graphite lights the tile under it a little (dark icons only)
-    const bounce = (col, cx, cy, rx, ry) => { if (S === 'dark') bo += `<path d="${ell(cx, cy, rx, ry)}" fill="${col}" opacity=".3"/>`; return ''; };
-    // a turned group: its shadows turn with it but still fall down and to the right
-    function g(t, fn) { const s0 = sh; sh = ''; inG++; const b = fn(); inG--; const inner = sh; sh = s0 + (inner ? `<g transform="translate(1.2 2.6) ${t}">${inner}</g>` : ''); return `<g transform="${t}">${b}</g>`; }
-    const done = (body) => `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><defs>${defs}<filter id="${P}s" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.25"/></filter>${bo ? `<filter id="${P}b" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="5"/></filter>` : ''}</defs>${bo ? `<g filter="url(#${P}b)">${bo}</g>` : ''}<g filter="url(#${P}s)">${sh}</g>${body}</svg>`;
+    const g = (t, fn) => `<g transform="${t}">${fn()}</g>`;
+    const done = (body) => `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><defs>${defs}` +
+      `<filter id="${P}s" filterUnits="userSpaceOnUse" x="-8" y="-8" width="80" height="80"><feDropShadow dx="0" dy="1.3" stdDeviation="1.3" flood-color="#000" flood-opacity="${dk ? .45 : S === 'color' ? .22 : .16}"/></filter>` +
+      `<linearGradient id="${P}r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${dk ? .7 : .95}"/><stop offset=".38" stop-color="#fff" stop-opacity="0"/><stop offset=".66" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="${dk ? .5 : .8}"/></linearGradient></defs>${body}</svg>`;
     const C = env.C || '#8e8e93';
-    return { slab, metal, gold, paper, tint, sphere, ink, fill, rope, groove, text, bounce, g, done, lin, dark: S === 'dark', surface: S, C, hero: !!env.hero,
-      on: env.hero ? C : WHITE, ink2: env.hero ? '#ffffff' : mix(C, '#000000', .06) };
+    return { slab, metal, gold, paper, tint, sphere, ink, fill, rope, groove, text, bounce: () => '', g, done, lin,
+      dark: dk, surface: S, C, hero: !!env.hero, on: env.hero ? C : WHITE, ink2: env.hero ? '#ffffff' : C };
   }
   /* an app icon: t is its tile ('w' white, a color, or { both: color } for a tile kept in every mode); fn(p, arg) draws it */
   const app = (t, fn, o = {}) => ({ bg: 'tile', t, tile: o.tile, svg: fn });
@@ -294,45 +292,33 @@
   // the content is printed in the app's color
   const officePage = (p, col) => p.paper(PAGE2, { z: 1.2 }) + p.slab(FOLD2, '#dedbd3', { z: 0, shadow: 0, bevel: 0 }) + p.slab(rr(19, 6.5, 10, 13, 2.2), col, { z: 1, shadow: .6 }) + p.bounce(col, 32, 46, 14, 7);
   const filePage = (p) => p.paper(PAGE, { z: 1 }) + p.slab(FOLD, '#dedbd3', { z: 0, shadow: 0, bevel: 0 });
-  const PAL = { blue: '#2f7cf6', sky: '#3fa9f5', green: '#2fbf5b', mint: '#2ec4a6', teal: '#1fb5b0', yellow: '#f7c43b', orange: '#f5922a', red: '#ee4a3f', pink: '#ef4a72', purple: '#9b5cf0', indigo: '#5b5bdc', brown: '#a87b55' };
+  const PAL = { blue: '#0a84ff', sky: '#2fb4f5', green: '#30c956', mint: '#00c4b4', teal: '#10b4cc', yellow: '#ffc21a', orange: '#ff9500', red: '#ff3b30', pink: '#ff2d55', purple: '#a35bf0', indigo: '#5e5ce6', brown: '#a2845e' }; // bright system colors
   const BUBBLE = 'M32 12C19.8 12 10 19.8 10 29.5c0 5.6 3.3 10.6 8.4 13.8-.4 3-2 5.7-4.4 7.7 4.4.4 8.6-1 11.6-3.7 2 .5 4.2.7 6.4.7 12.2 0 22-7.8 22-17.5S44.2 12 32 12z';
   const CLOUD = 'M21 49a10 10 0 0 1-1.2-19.9A13 13 0 0 1 44.6 26 11.5 11.5 0 0 1 44.5 49z';
 
   const GLASS = {
-    // Finder: a friendly folder, its back panel behind a raised front with a face
-    finder: app(PAL.blue, (p) => p.done(
-      p.slab('M12 21a5 5 0 0 1 5-5h9.5l4.5 4.5H47a5 5 0 0 1 5 5V45a5 5 0 0 1-5 5H17a5 5 0 0 1-5-5z', p.hero ? mix(p.C, '#000000', .25) : '#cfdcf3', { z: 0, bevel: 0 }) +
-      p.slab(rr(12, 25, 40, 26, 5), p.on, { z: 1.8 }) + p.bounce(p.C, 32, 46, 18, 7) +
-      p.ink('M26.5 33v3.6M37.5 33v3.6', p.ink2, 2.6) + p.ink('M25 42q7 4.6 14 0', p.ink2, 2.3))),
-    // Launchpad: nine enamel keys in a tidy grid, one color each
-    launchpad: app('w', (p) => { let s = ''; ['#ee4a3f', '#f5922a', '#f7c43b', '#2fbf5b', '#2ec4a6', '#3fa9f5', '#2f7cf6', '#7a5cf0', '#e8457c'].forEach((c, i) => { s += p.slab(rr(12.5 + (i % 3) * 13.5, 12 + Math.floor(i / 3) * 13.5, 11.5, 11.5, 3.4), c, { z: 1.3 }); }); return p.done(s); }),
+    // Finder: a folder seen from the front, its back panel in a lighter shade and a handle line on the front
+    finder: app(PAL.blue, (p) => p.done(p.fill('M12 20a4 4 0 0 1 4-4h9.5l4 4H48a4 4 0 0 1 4 4v2H12z', p.hero ? mix(p.C, '#ffffff', .45) : mix(p.C, '#ffffff', .55)) +
+      p.slab(rr(12, 24, 40, 25, 4.5), p.on) + p.ink('M27 32h10', p.ink2, 3.2))),
+    // Launchpad: a calm grid of nine tiles in one neutral color
+    launchpad: app('w', (p) => { let s = ''; for (let i = 0; i < 9; i++) s += p.slab(rr(13 + (i % 3) * 13.5, 13 + Math.floor(i / 3) * 13.5, 11, 11, 3.4), ['#ff5a4f', '#ff9f0a', '#ffc21a', '#30c956', '#00c4b4', '#2fb4f5', '#0a84ff', '#7d6bff', '#ff4f8b'][i]); return p.done(s); }),
     // the browser: a magnifier, a ceramic ring around a tinted lens, on a brushed-metal handle
     browser: app(PAL.purple, (p) => p.done(
       p.metal('M37.4 40.6l3.4-3.4 11.8 11.8a2.4 2.4 0 0 1-3.4 3.4z', { z: 1.2 }) +
-      p.tint(circ(28, 28, 10.5), p.hero ? mix(p.C, '#ffffff', .25) : '#e9dcff', { a: p.dark ? .6 : .55 }) +
-      p.slab(circ(28, 28, 15) + circ(28, 28, 10.5), p.on, { evenodd: 1, z: 1.8 }) + p.bounce(p.C, 30, 40, 14, 6) +
-      p.ink('M22 25.5a7 7 0 0 1 4.6-4.6', '#ffffff', 1.6, { op: .7 }))),
+      p.slab(circ(28, 28, 15) + circ(28, 28, 10.5), p.on, { evenodd: 1, z: 1.8 }) + p.bounce(p.C, 30, 40, 14, 6))),
     messages: app(PAL.green, (p) => p.done(p.slab(BUBBLE, p.on, { z: 1.8 }) + p.bounce(p.C, 32, 44, 18, 7) +
       [23, 32, 41].map((x) => p.fill(circ(x, 30, 2.5), p.ink2)).join(''))),
     // Notes: a pad of paper under a blue binding, ruled in pale blue
     notes: app('w', (p) => p.done(p.paper(rr(14, 11, 36, 43, 5), { z: 1.2 }) +
       p.slab('M19 11h26a5 5 0 0 1 5 5v5H14v-5a5 5 0 0 1 5-5z', PAL.blue, { z: 0, shadow: 0 }) + p.groove('M14 21h36', .8) +
-      [29, 35, 41, 47].map((y) => p.ink(`M19 ${y}h26`, '#bcd0ee', 1.2)).join(''))),
-    // TextEdit: a sheet set at an angle with a real pencil across it (cedar tip, graphite, metal ferrule, eraser)
-    textedit: app('w', (p) => {
-      const R = (x, y) => { const a = -52 * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [40 + x * c - y * s, 28 + x * s + y * c]; };
-      const pc = (pts) => poly(pts.map(([x, y]) => R(x, y)));
-      return p.done(p.g('rotate(-6 30 33)', () => p.paper(rr(13, 11, 30, 42, 3.5), { z: 1 }) + [20, 26, 32, 38, 44].map((y, i) => p.ink(`M18 ${y}h${i === 4 ? 12 : 20}`, '#c3c8d0', 1.3)).join('')) +
-        p.slab(pc([[-11, -3.2], [10, -3.2], [10, 3.2], [-11, 3.2]]), PAL.orange, { z: 1.2 }) + p.ink(poly([R(-11, 0), R(10, 0)]).replace('z', ''), mix(PAL.orange, '#000000', .2), .7, { op: .6 }) +
-        p.slab(pc([[-11, -3.2], [-17.5, 0], [-11, 3.2]]), '#e8c79c', { z: 1.2, shadow: .6 }) + p.fill(pc([[-15.2, -1.1], [-17.5, 0], [-15.2, 1.1]]), '#3a3a3c') +
-        p.metal(pc([[10, -3.2], [12.8, -3.2], [12.8, 3.2], [10, 3.2]]), { z: 1.2, shadow: 0 }) + p.slab(pc([[12.8, -3.2], [16.2, -3.2], [17, -2.4], [17, 2.4], [16.2, 3.2], [12.8, 3.2]]), '#f08a9b', { z: 1.2, shadow: 0 }));
-    }),
-    // Calculator: a graphite device, a display and enamel keys (the last column orange)
-    calculator: app('w', (p) => { let s = p.slab(rr(15, 9, 34, 46, 6.5), '#3a3d44', { z: 1.8 }) + p.slab(rr(19, 13, 26, 9.5, 2.2), '#1f2422', { z: 0, shadow: 0, bevel: 0 }) + p.text(42.5, 20.6, 7, '#e9ece6', '128', { w: 500 }).replace('text-anchor="middle"', 'text-anchor="end"');
-      for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) s += p.slab(rr(19 + c * 6.8, 26.5 + r * 6.9, 5.4, 5.4, 1.6), c === 3 ? PAL.orange : r === 0 ? '#a7abb3' : '#60656f', { z: .8, shadow: .35 });
-      return p.done(s); }),
+      [30, 37, 44].map((y) => p.ink(`M20 ${y}h24`, '#a9bfe0', 2.2)).join(''))),
+    // TextEdit: a page of text with a pencil across it
+    textedit: app('w', (p) => p.done(p.paper(rr(14, 10, 30, 44, 4)) + [19, 25, 31, 37, 43].map((y, i) => p.ink(`M19.5 ${y}h${i === 4 ? 10 : 19}`, p.dark ? '#8e939b' : '#a3a8b0', 2.2)).join('') +
+      p.g('rotate(38 44 34)', () => p.fill(rr(41, 15, 6.4, 27, 1.2), PAL.orange) + p.fill('M41 42h6.4l-3.2 7z', '#ecc99a') + p.fill('M42.9 46.2h2.6l-1.3 2.8z', '#2c2c2e') + p.fill('M42.4 11h3.6a1.2 1.2 0 0 1 1.2 1.2V15H41v-2.8a1.2 1.2 0 0 1 1.2-1.2z', '#f08a9b')))),
+    // Calculator: the four operations, nothing else
+    calculator: app(PAL.orange, (p) => p.done(p.rope('M17 23h12M23 17v12M35 23h12M37.8 37.8l8.4 8.4M46.2 37.8l-8.4 8.4M17 39h12M17 45h12', p.on, 3.8))),
     // Terminal: a dark window with a green prompt
-    terminal: app('w', (p) => p.done(p.slab(rr(10, 14, 44, 36, 6.5), '#23272b', { z: 1.8 }) + [16, 20, 24].map((x) => p.fill(circ(x, 19, 1.3), '#5c636b')).join('') + p.groove('M10 23h44', .7) +
+    terminal: app('w', (p) => p.done(p.slab(rr(10, 14, 44, 36, 6.5), (p.dark ? '#3a3a3f' : '#23272b'), { z: 1.8 }) + [16, 20, 24].map((x) => p.fill(circ(x, 19, 1.3), '#5c636b')).join('') + p.groove('M10 23h44', .7) +
       p.ink('M18 31l6 5-6 5', '#43d17a', 2.8) + p.ink('M28 42h12', '#43d17a', 2.8))),
     // Calendar: a paper page under a red header, today's weekday and date
     calendar: app('w', (p) => { const day = new Date().getDate(), wkd = new Date().toLocaleDateString(undefined, { weekday: 'short' }).toUpperCase().replace('.', '');
@@ -344,10 +330,10 @@
       return p.done(p.metal(circ(32, 32, 22), { z: 1.8 }) + p.slab(circ(32, 32, 18.6), '#fbfbfa', { z: 0, shadow: 0, bevel: 0, face: p.lin([[0, '#f2f2f0'], [1, '#ffffff']]) }) + t +
         p.g(`rotate(${h} 32 32)`, () => p.ink('M32 33V22.5', '#1d1d1f', 2.8, { lift: 1 })) + p.g(`rotate(${m} 32 32)`, () => p.ink('M32 33V17', '#1d1d1f', 1.9, { lift: 1 })) + p.sphere(32, 32, 2, PAL.orange, { shadow: 0 })); }),
     // Weather: a domed sun behind a raised cloud
-    weather: app('#3d8eff', (p) => p.done(p.sphere(24, 25, 10, '#f7c43b') + p.bounce('#f7c43b', 24, 28, 12, 9) + p.slab(CLOUD, '#f6f8fb', { z: 1.6 }))),
+    weather: app('#1f8fff', (p) => p.done(p.sphere(24, 25, 10, '#f7c43b') + p.bounce('#f7c43b', 24, 28, 12, 9) + p.slab(CLOUD, '#f6f8fb', { z: 1.6 }))),
     music: app(PAL.pink, (p) => p.done(p.slab('M26 15l22-5.2v30a6.6 5.6 0 1 1-3.4-4.8V19l-15.2 3.6v22.5a6.6 5.6 0 1 1-3.4-4.8z', p.on, { z: 1.8 }) + p.bounce(p.C, 32, 48, 16, 6))),
-    // Photos: an aperture of eight tinted-glass petals, turned like a pinwheel; their colors mix where they overlap
-    photos: app('w', (p) => { let s = ''; ['#f5922a', '#f7c43b', '#8acb4a', '#2fbf8b', '#3fa9f5', '#5b6fe6', '#a35ce0', '#ef4a72'].forEach((c, i) => { s += p.g(`rotate(${i * 45} 32 32)`, () => p.tint(ell(35.2, 20.6, 6.4, 10.8), c)); }); return p.done(s); }),
+    // Photos: a picture frame with hills and a sun cut out of it
+    photos: app('#ff6252', (p) => p.done(p.slab(rr(11, 15, 42, 34, 7), p.on) + p.fill('M16 44l10.5-12 7 8 5.5-6.5L48 44z', p.ink2) + p.fill(circ(41.5, 25, 3.8), p.hero ? '#ffffff' : '#ffc21a'))),
     // Paint: a cream palette (thumb hole and all) with four domes of paint
     paint: app('w', (p) => p.done(p.slab('M32 11C19 11 10 20 10 31c0 10.5 8.5 19 19 19 4 0 5.2-3.2 3.2-6-2.2-3 0-6.4 4-6.4H42c6.6 0 12-4.4 12-11.2C54 17.4 44.6 11 32 11z' + circ(41, 39, 3.6), '#eccfa6', { evenodd: 1, z: 1.8 }) +
       p.sphere(20.5, 28, 3.8, PAL.red) + p.sphere(26.5, 19.5, 3.8, PAL.yellow) + p.sphere(37, 18, 3.8, PAL.green) + p.sphere(45.5, 25, 3.8, PAL.blue))),
@@ -356,21 +342,21 @@
       p.metal(circ(32, 35, 11), { z: 1 }) + p.slab(circ(32, 35, 8), '#1c2130', { z: 0, shadow: 0, bevel: 0 }) + p.sphere(32, 35, 4.6, '#2f6fd6', { shadow: 0 }) + p.ink('M28.6 31.8a4.6 4.6 0 0 1 3-1.6', '#fff', 1.1, { op: .7 }) +
       p.slab(rr(43, 24, 6, 3.6, 1.2), PAL.yellow, { z: 0, shadow: 0 }))),
     // Reminders: three enamel rings (the first checked) and their printed lines
-    reminders: app('w', (p) => p.done([[20, PAL.blue], [32, PAL.red], [44, PAL.orange]].map(([y, c], i) => (i === 0 ? p.slab(circ(18, y, 4.6), c, { z: 1 }) + p.ink(`M15.8 ${y}l1.6 1.7 3-3.4`, '#fff', 1.4) : p.slab(circ(18, y, 4.6) + circ(18, y, 2.8), c, { evenodd: 1, z: 1 })) + p.ink(`M27 ${y}h21`, '#c4c7ce', 2.2)).join(''))),
+    reminders: app('w', (p) => p.done([[20, PAL.blue], [32, PAL.red], [44, PAL.orange]].map(([y, c], i) => (i === 0 ? p.slab(circ(18, y, 4.6), c, { z: 1 }) + p.ink(`M15.8 ${y}l1.6 1.7 3-3.4`, '#fff', 1.4) : p.slab(circ(18, y, 4.6) + circ(18, y, 2.8), c, { evenodd: 1, z: 1 })) + p.ink(`M27 ${y}h21`, p.dark ? '#6e737b' : '#b0b4bc', 2.8)).join(''))),
     // Settings: a machined gear with a darker hub
     settings: app('w', (p) => p.done(p.metal(gear(32, 32, 10, 21.5, 16.8, 6.6), { evenodd: 1, z: 2 }) + p.slab(circ(32, 32, 10.5) + circ(32, 32, 6.6), '#737a85', { evenodd: 1, z: 0, shadow: 0, bevel: .3 }))),
     // Activity: a dark monitor with a grid and a green pulse
-    activity: app('w', (p) => p.done(p.slab(rr(10, 14, 44, 36, 6.5), '#1e2622', { z: 1.8 }) + [24, 32, 40].map((y) => p.ink(`M14 ${y}h36`, '#2f3d36', .7)).join('') + [21, 32, 43].map((x) => p.ink(`M${x} 18v28`, '#2f3d36', .7)).join('') +
+    activity: app('w', (p) => p.done(p.slab(rr(10, 14, 44, 36, 6.5), (p.dark ? '#3a3a3f' : '#1e2622'), { z: 1.8 }) + [24, 32, 40].map((y) => p.ink(`M14 ${y}h36`, '#2f3d36', .7)).join('') + [21, 32, 43].map((x) => p.ink(`M${x} 18v28`, '#2f3d36', .7)).join('') +
       p.ink('M14 33h8l4-10 6 19 5-13 3 4h10', '#43d17a', 2.4))),
     // Orb Runner: a ball rolling down a pink lane
-    orbrunner: app('#4b38c9', (p) => p.done(p.slab('M25.5 34h13l14 20H11.5z', '#ef5d9c', { z: 1.2 }) + p.ink('M32 36v16M29 37.5l-4.6 15M35 37.5l4.6 15', '#b8336f', 1, { op: .6 }) +
+    orbrunner: app('#5b3fe0', (p) => p.done(p.slab('M25.5 34h13l14 20H11.5z', '#ef5d9c', { z: 1.2 }) +
       p.bounce('#38c8f0', 32, 30, 12, 6) + p.sphere(32, 24, 9, '#38bff0'))),
     // Studio: an isometric cube, three faces in three values of one light
     studio: app('#2f6bff', (p) => { const top = p.hero ? mix(p.C, '#ffffff', .4) : '#ffffff', left = p.hero ? p.C : '#dfe5f1', right = p.hero ? mix(p.C, '#000000', .32) : '#b8c3d7';
       p.slab('M32 11l18 10v22L32 53 14 43V21z', '#000', { z: 0, bevel: 0, face: 'none' });
       return p.done(p.slab('M14 21l18 10v22L14 43z', left, { z: 0, shadow: 0, bevel: 0 }) + p.slab('M50 21L32 31v22l18-10z', right, { z: 0, shadow: 0, bevel: 0 }) + p.slab('M32 11l18 10-18 10-18-10z', top, { z: 0, shadow: 0, bevel: .7 }) + p.bounce(p.C, 32, 50, 16, 5)); }),
     // Tic-tac-toe: an engraved board, red cords for X, blue rings for O
-    tictactoe: app('w', (p) => p.done(p.groove('M25.5 12v40M38.5 12v40M12 25.5h40M12 38.5h40', 1.8, '#3a3d44') +
+    tictactoe: app('w', (p) => p.done(p.ink('M25.5 13v38M38.5 13v38M13 25.5h38M13 38.5h38', p.dark ? '#5a5e66' : '#c7cad1', 2.4) +
       p.rope('M15.5 15.5l7 7M22.5 15.5l-7 7M41.5 41.5l7 7M48.5 41.5l-7 7', PAL.red, 3) +
       p.slab(circ(45, 19, 4.4) + circ(45, 19, 2.4), PAL.blue, { evenodd: 1, z: 1.1 }) + p.slab(circ(19, 45, 4.4) + circ(19, 45, 2.4), PAL.blue, { evenodd: 1, z: 1.1 }))),
     about: app(PAL.blue, (p) => p.done(p.slab(circ(32, 32, 20), p.on, { z: 1.8 }) + p.bounce(p.C, 32, 46, 16, 6) + p.ink('M32 29.5v12', p.ink2, 4.2) + p.fill(circ(32, 22.5, 2.7), p.ink2))),
@@ -388,9 +374,9 @@
     // the App Store: a shopping bag with a printed star
     appstore: app(PAL.blue, (p) => p.done(p.rope('M24 23v-3a8 8 0 0 1 16 0v3', p.hero ? mix(p.C, '#ffffff', .35) : '#dbe4f3', 2.4, { z: .6 }) + p.slab('M14 23h36l-3 25a5 5 0 0 1-5 4.4H22a5 5 0 0 1-5-4.4z', p.on, { z: 1.8 }) + p.bounce(p.C, 32, 48, 16, 6) + p.fill(star(32, 37, 6.4, 2.8), p.ink2))),
     // Code: raised angle brackets and a slash
-    code: app('#3f45b8', (p) => p.done(p.rope('M24 22l-9.5 10 9.5 10M40 22l9.5 10-9.5 10', p.hero ? mix(p.C, '#ffffff', .45) : WHITE, 3.8) + p.rope('M35.5 18l-7 28', '#62d0ff', 3.4) + p.bounce('#62d0ff', 32, 40, 10, 6))),
+    code: app('#4a4fd8', (p) => p.done(p.rope('M24 22l-9.5 10 9.5 10M40 22l9.5 10-9.5 10', p.hero ? mix(p.C, '#ffffff', .45) : WHITE, 3.8) + p.rope('M35.5 18l-7 28', '#62d0ff', 3.4) + p.bounce('#62d0ff', 32, 40, 10, 6))),
     // Piano: black lacquer, ivory keys and ebony sharps
-    piano: app('w', (p) => { let s = p.slab(rr(9, 16, 46, 32, 5), '#1f1f22', { z: 1.8 }); for (let i = 0; i < 6; i++) s += p.slab(rr(12.2 + i * 6.65, 19, 6.05, 26, 1.4), '#f6f5f1', { z: .7, shadow: 0, bevel: .4 });
+    piano: app('w', (p) => { let s = p.slab(rr(9, 16, 46, 32, 5), (p.dark ? '#3a3a3f' : '#1f1f22'), { z: 1.8 }); for (let i = 0; i < 6; i++) s += p.slab(rr(12.2 + i * 6.65, 19, 6.05, 26, 1.4), '#f6f5f1', { z: .7, shadow: 0, bevel: .4 });
       [1, 2, 4, 5].forEach((i) => { s += p.slab(rr(12.2 + i * 6.65 - 2.2, 19, 3.8, 15, 1), '#141416', { z: .8, shadow: .7, bevel: .25 }); }); return p.done(s); }),
     // Flashcards: two cards fanned out, a star on the front one
     flashcards: app(PAL.purple, (p) => { const back = p.hero ? p.C : '#e3d6fb', front = p.hero ? PAL.orange : WHITE, mark = p.hero ? '#ffffff' : PAL.orange;
@@ -404,7 +390,7 @@
     stickies: app('w', (p) => p.done(p.g('rotate(8 32 32)', () => p.slab(rr(19, 13, 32, 32, 2), '#f5a3c2', { z: .7 })) +
       p.slab('M12 14h34v24L36 48H12z', '#f7d24a', { z: .9 }) + p.slab('M36 48V38h10z', '#e2b026', { z: 0, shadow: 0, bevel: 0 }) + [22, 28, 34].map((y, i) => p.ink(`M17 ${y}h${i === 2 ? 14 : 24}`, '#c4951a', 1.2, { op: .55 })).join(''))),
     // Dictionary: a bound book (page edges showing), a serif Aa and a ribbon
-    dictionary: app('#a7322c', (p) => { const cover = p.hero ? p.C : '#f4ede0', letter = p.hero ? '#e9c46a' : p.C;
+    dictionary: app('#c4382f', (p) => { const cover = p.hero ? p.C : '#f4ede0', letter = p.hero ? '#e9c46a' : p.C;
       return p.done(p.paper(rr(17, 13, 32, 40, 3), { z: .8 }) + p.slab(rr(13, 10, 32, 40, 4), cover, { z: 1.4 }) + p.text(29, 37, 17, letter, 'Aa', { serif: 1, w: 700 }) +
         p.gold('M37 10h5v15l-2.5-2-2.5 2z', { z: 0, shadow: .4 }) + p.bounce(p.C, 30, 48, 16, 6)); }),
     contacts: app(PAL.brown, (p) => p.done(p.slab(circ(32, 24, 8.6), p.on, { z: 1.4 }) + p.slab('M15 51c1.5-9.5 8-14.5 17-14.5s15.5 5 17 14.5z', p.on, { z: 1.6 }) + p.bounce(p.C, 32, 50, 16, 5))),
@@ -414,45 +400,41 @@
     preview: app('w', (p) => p.done(p.g('rotate(-8 32 32)', () => p.paper(rr(11, 14, 30, 36, 3), { z: .9 }) + p.fill(rr(14, 17, 24, 24, 1.5), '#a9c9ea')) +
       p.paper(rr(22, 17, 30, 35, 3), { z: 1.1 }) + p.fill(rr(25, 20, 24, 24, 1.5), '#86c0f2') + p.fill('M25 44l8-10 6 6 4-4 6 8z', '#3aa75a') + p.fill(circ(43, 26, 2.8), '#f7c43b'))),
     // Chess: an ivory pawn on its base (walnut tile)
-    chess: app('#8a5a35', (p) => p.done(p.slab('M32 11a6.5 6.5 0 0 0-3.8 11.8C25.6 25 24.6 28.4 24.6 31h14.8c0-2.6-1-6-3.6-8.2A6.5 6.5 0 0 0 32 11zM23 47c0-6 3.6-11.4 5.8-14.6h6.4C37.4 35.6 41 41 41 47z', '#f4eee2', { z: 1.6 }) +
+    chess: app('#a0683c', (p) => p.done(p.slab('M32 11a6.5 6.5 0 0 0-3.8 11.8C25.6 25 24.6 28.4 24.6 31h14.8c0-2.6-1-6-3.6-8.2A6.5 6.5 0 0 0 32 11zM23 47c0-6 3.6-11.4 5.8-14.6h6.4C37.4 35.6 41 41 41 47z', '#f4eee2', { z: 1.6 }) +
       p.slab(rr(18, 47, 28, 6, 2.5), '#e7dfcf', { z: 1.4 }))),
     // Slither: a lime snake coiling over its tile
-    slither: app('#1f7a3d', (p) => p.done(p.rope('M14 47c8 0 8-10 16-10s8 10 16 0c4-5 2-14-6-16-6-1.5-10 3-14 1', '#8fdc5e', 5.2, { z: 1.4 }) + p.sphere(26, 22, 4.4, '#8fdc5e') + p.fill(circ(25, 21, 1.1), '#1d1d1f'))),
-    // Circuit: a dark ribbon of track looping over a racing-red tile, its kerb in white, and Léo's yellow car on it
-    circuit: app('#c8322b', (p) => p.done(p.rope('M16 44c-5-6-3-17 5-21l10-5c6-3 14-2 17 4 3 5 0 9-5 10-5 1-7 5-4 9 2 4 7 3 9 7 1 4-3 7-8 7H23c-3 0-5-1-7-3z', '#2a2c31', 6.4, { z: 1.4 }) +
-      p.ink('M16 44c-5-6-3-17 5-21l10-5c6-3 14-2 17 4 3 5 0 9-5 10-5 1-7 5-4 9 2 4 7 3 9 7 1 4-3 7-8 7H23c-3 0-5-1-7-3z', '#f2f2f2', 1, { op: .75 }) +
-      p.slab(rr(24, 51, 3, 6, .6), '#f2f2f2', { z: .6, shadow: 0 }) + p.sphere(43, 22, 3.8, '#ffd60a'))),
+    slither: app('#22a04a', (p) => p.done(p.rope('M14 47c8 0 8-10 16-10s8 10 16 0c4-5 2-14-6-16-6-1.5-10 3-14 1', '#8fdc5e', 5.2, { z: 1.4 }) + p.sphere(26, 22, 4.4, '#8fdc5e') + p.fill(circ(25, 21, 1.1), '#1d1d1f'))),
+    // Circuit: a closed track with a start line and a yellow car on it
+    circuit: app('#e6352b', (p) => p.done(p.rope(rr(13, 18, 38, 28, 14), p.on, 5) + p.fill(rr(30.5, 42.5, 3, 7, .6), p.dark ? '#1c1c1e' : p.C) + p.sphere(46, 24.5, 4.2, '#ffd60a'))),
     // Screenshot: white viewfinder corners and a metal-ringed red button (graphite tile in every mode)
     screenshot: app({ both: '#3a3d44' }, (p) => p.done(p.rope('M15 24v-9h9M40 15h9v9M49 40v9h-9M24 49h-9v-9', WHITE, 3.2, { z: .8 }) + p.metal(circ(32, 32, 10)) + p.sphere(32, 32, 7, PAL.red, { shadow: 0 }))),
     // Grapher: graph paper, axes and two raised curves
-    grapher: app('#1c3f8f', (p) => { let s = ''; for (let v = 12; v <= 52; v += 8) s += p.ink(`M${v} 10v44M10 ${v}h44`, '#ffffff', .6, { op: .14 });
-      return p.done(s + p.ink('M10 36h44M28 10v44', '#ffffff', 1, { op: .45 }) + p.rope('M10 44c6 0 8-24 14-24s8 28 14 28 8-16 14-16', '#f7c43b', 2.8) + p.rope('M10 24c10 4 30 4 44 20', '#ff7aa8', 2.4)); }),
+    grapher: app('#2453c9', (p) => p.done(p.ink('M12 36h40M26 12v40', '#ffffff', 1.6, { op: .45 }) + p.ink('M12 44c6 0 8-24 14-24s8 28 14 28 6-14 12-14', '#f7c43b', 3.2) + p.ink('M12 25c10 4 28 5 40 18', '#ff7aa8', 3))),
     // Focus: a crescent moon and two small stars
     focus: app(PAL.indigo, (p) => p.done(p.slab('M38 11a21 21 0 1 0 15 30A17 17 0 0 1 38 11z', p.on, { z: 1.8 }) + p.bounce(p.C, 30, 46, 16, 6) + p.fill(star(47, 18, 2.6, 1.1), p.on) + p.fill(star(51, 27, 1.8, .8), p.on))),
     // Journal: a notebook with a colored spine, ruled lines and a gold ribbon
-    journal: app('#f06f5f', (p) => { const book = p.on, spine = p.hero ? mix(p.C, '#000000', .2) : p.C;
+    journal: app('#ff7a59', (p) => { const book = p.on, spine = p.hero ? mix(p.C, '#000000', .2) : p.C;
       return p.done(p.slab(rr(15, 9, 34, 46, 5), book, { z: 1.6 }) + p.slab('M20 9h4v46h-4a5 5 0 0 1-5-5V14a5 5 0 0 1 5-5z', spine, { z: 0, shadow: 0, bevel: .3 }) +
-        [24, 30, 36].map((y, i) => p.ink(`M29 ${y}h${i === 2 ? 9 : 14}`, p.hero ? '#ffffff' : mix(p.C, '#ffffff', .35), 1.4, { op: p.hero ? .6 : 1 })).join('') + p.gold('M40 9h5v15l-2.5-2-2.5 2z', { z: 0, shadow: .4 }) + p.bounce(p.C, 32, 50, 16, 5)); }),
+        [24, 30, 36].map((y, i) => p.ink(`M29 ${y}h${i === 2 ? 9 : 14}`, p.hero ? '#ffffff' : mix(p.C, '#ffffff', .35), 2.4, { op: p.hero ? .7 : 1 })).join('') + p.gold('M40 9h5v15l-2.5-2-2.5 2z', { z: 0, shadow: .4 }) + p.bounce(p.C, 32, 50, 16, 5)); }),
     // Sudoku: a paper board, a printed grid and a few numbers
-    sudoku: app('w', (p) => p.done(p.paper(rr(11, 11, 42, 42, 5), { z: 1.2 }) + p.ink('M25 13v38M39 13v38M13 25h38M13 39h38', '#3a3d44', 1.4) +
-      [[18, 22, '5', '#1d1d1f'], [32, 22, '3', PAL.blue], [46, 36, '7', '#1d1d1f'], [18, 50, '9', PAL.blue], [32, 36, '1', '#1d1d1f']].map(([x, y, n, c]) => p.text(x, y, 9, c, n, { w: 600 })).join(''))),
+    sudoku: app('w', (p) => p.done(p.paper(rr(11, 11, 42, 42, 6)) + p.ink('M25 13v38M39 13v38M13 25h38M13 39h38', p.dark ? '#6e737b' : '#3a3d44', 2) +
+      [[18, 22.5, '5', '#1d1d1f'], [32, 36.5, '3', PAL.blue], [46, 50.5, '7', '#1d1d1f']].map(([x, y, n, c]) => p.text(x, y, 12, c, n, { w: 600 })).join(''))),
     // News: a folded newspaper, a headline picture and columns
-    news: app(PAL.red, (p) => p.done(p.paper(rr(12, 13, 40, 38, 4), { z: 1.2 }) + p.fill(rr(17, 19, 14, 11, 1.5), PAL.red) + p.ink('M35 20h12M35 25h12M35 30h9M17 36h30M17 41h30M17 46h20', '#9aa0aa', 1.6))),
+    news: app(PAL.red, (p) => p.done(p.paper(rr(12, 13, 40, 38, 4), { z: 1.2 }) + p.fill(rr(17, 19, 14, 11, 1.5), PAL.red) + p.ink('M35 20.5h12M35 27h9M17 37h30M17 44h20', '#9aa0aa', 2.4))),
     // Books: an open book, two raised pages on a spine
     books: app(PAL.orange, (p) => p.done(p.slab('M32 18c-6-4-13-4-20-2v32c7-2 14-2 20 2z', p.on, { z: 1.4 }) + p.slab('M32 18c6-4 13-4 20-2v32c-7-2-14-2-20 2z', p.hero ? mix(p.C, '#000000', .08) : '#f1f1f3', { z: 1.4 }) + p.bounce(p.C, 32, 50, 18, 5) +
       p.ink('M32 18v32', p.hero ? mix(p.C, '#000000', .3) : '#cfd2d8', .8))),
     // Radio: a broadcast, a domed center and two pairs of raised arcs
     radio: app(PAL.pink, (p) => p.done(p.rope('M24 24a11 11 0 0 0 0 16M40 24a11 11 0 0 1 0 16M18 18a20 20 0 0 0 0 28M46 18a20 20 0 0 1 0 28', p.on, 3.2) + p.sphere(32, 32, 5.2, p.hero ? p.C : '#f4f4f6') + p.bounce(p.C, 32, 38, 14, 6))),
     // Videos: a dark screen with a white play button
-    videos: app('w', (p) => p.done(p.slab(rr(9, 15, 46, 32, 6.5), '#22252c', { z: 1.8 }) + p.slab('M27.5 23.5v17a1.2 1.2 0 0 0 1.8 1l13.8-8.5a1.2 1.2 0 0 0 0-2L29.3 22.5a1.2 1.2 0 0 0-1.8 1z', WHITE, { z: .8 }))),
+    videos: app('w', (p) => p.done(p.slab(rr(9, 15, 46, 32, 6.5), (p.dark ? '#3a3a3f' : '#22252c'), { z: 1.8 }) + p.slab('M27.5 23.5v17a1.2 1.2 0 0 0 1.8 1l13.8-8.5a1.2 1.2 0 0 0 0-2L29.3 22.5a1.2 1.2 0 0 0-1.8 1z', WHITE, { z: .8 }))),
     // Solitaire: two playing cards on felt, a spade and a heart
-    solitaire: app('#1f8a4c', (p) => p.done(p.g('rotate(-12 32 34)', () => p.paper(rr(12, 14, 24, 34, 3.5), { z: .9 }) + p.fill('M21 26c-2.6 3-6.2 5-6.2 8 0 2.4 3 3.4 5 1.6l-1 4.4h4.4l-1-4.4c2 1.8 5 .8 5-1.6 0-3-3.6-5-6.2-8z', '#1d1d1f')) +
+    solitaire: app('#1fa356', (p) => p.done(p.g('rotate(-12 32 34)', () => p.paper(rr(12, 14, 24, 34, 3.5), { z: .9 }) + p.fill('M21 26c-2.6 3-6.2 5-6.2 8 0 2.4 3 3.4 5 1.6l-1 4.4h4.4l-1-4.4c2 1.8 5 .8 5-1.6 0-3-3.6-5-6.2-8z', '#1d1d1f')) +
       p.g('rotate(8 32 34)', () => p.paper(rr(27, 15, 24, 34, 3.5), { z: 1 }) + p.fill('M39 27.5c-2.4-3.4-7-1.6-6.2 1.8.5 2.4 3.6 4.4 6.2 7.2 2.6-2.8 5.7-4.8 6.2-7.2.8-3.4-3.8-5.2-6.2-1.8z', PAL.red)))),
-    // Passwords: a gold key (its tile stays yellow in every mode)
-    passwords: app({ both: '#f2b81f' }, (p) => p.done(p.gold(circ(24, 38, 11) + circ(24, 38, 5), { evenodd: 1, z: 1.8, face: p.lin([[0, '#fff6d8'], [.5, '#f6e2a6'], [1, '#d4b05a']]) }) + p.gold('M31.5 31.5l15-15 3.6 3.6-2.6 2.6 3 3-3 3-3-3-2.4 2.4-3 3z', { z: 1.6, face: p.lin([[0, '#fff6d8'], [.5, '#f6e2a6'], [1, '#d4b05a']]) }))),
-    // Pat: a ceramic speech bubble with Pat's spark (Pat's violet tile in every mode)
-    pat: app({ both: '#9a55f2' }, (p) => p.done(p.slab(BUBBLE, WHITE, { z: 1.8 }) + p.fill('M32 19.5l2.6 6.4 6.4 2.6-6.4 2.6L32 37.5l-2.6-6.4-6.4-2.6 6.4-2.6z', p.lin([[0, '#8a5cff'], [1, '#e04fa0']], '1', '1', '0', '0')))
-      , { tile: 'linear-gradient(160deg, #8f62ff 0%, #a552ec 55%, #c94aa8 100%)' }),
+    // Passwords: a key, in white on its yellow tile (kept in every mode)
+    passwords: app({ both: '#ffb81f' }, (p) => p.done(p.slab(circ(24, 38, 10.5) + circ(24, 38, 4.6), WHITE, { evenodd: 1 }) + p.slab('M30.6 30.4l15.4-15.4 3.8 3.8-2.6 2.6 3 3-3 3-3-3-2.4 2.4 3 3-3 3-3-3-4.4 4.4z', WHITE))),
+    // Pat: a speech bubble with Pat's spark (Pat's violet tile in every mode)
+    pat: app({ both: '#9b51f5' }, (p) => p.done(p.slab(BUBBLE, WHITE) + p.fill('M32 19.5l2.6 6.4 6.4 2.6-6.4 2.6L32 37.5l-2.6-6.4-6.4-2.6 6.4-2.6z', '#9a55f2'))),
     // PatDrop: a water drop with an arrow
     patdrop: app(PAL.teal, (p) => p.done(p.slab('M32 10c8 10 16 18 16 27a16 16 0 0 1-32 0c0-9 8-17 16-27z', p.on, { z: 1.8 }) + p.bounce(p.C, 32, 50, 14, 5) + p.ink('M32 28v14M26 37l6 6 6-6', p.ink2, 2.6))),
     // Shortcuts: two tinted-glass tiles turned on their corners, overlapping
@@ -461,10 +443,10 @@
     games: app(PAL.purple, (p) => p.done(p.slab('M20 20h24c7 0 11 6 12 14l1 6c.6 4.6-4.6 7.2-7.8 4L44 38H20l-5.2 6c-3.2 3.2-8.4.6-7.8-4l1-6C9 26 13 20 20 20z', p.on, { z: 1.8 }) + p.bounce(p.C, 32, 46, 18, 6) +
       p.ink('M20 26.5v9M15.5 31h9', p.ink2, 2.6) + p.sphere(42, 28, 2.6, PAL.green) + p.sphere(47.5, 33, 2.6, PAL.red))),
     // Scanner: a page with a cyan scan line passing over it (the one light that is the subject)
-    scanner: app('w', (p) => p.done(p.paper(rr(15, 9, 34, 46, 4), { z: 1.2 }) + [18, 24, 30, 42, 48].map((y, i) => p.ink(`M20 ${y}h${i === 4 ? 14 : 24}`, '#c3c8d0', 1.3)).join('') +
-      p.bounce('#22c8e8', 32, 36, 22, 4) + p.ink('M10 35h44', '#22c8e8', 2.4) + p.ink('M10 35h44', '#bff4ff', .8))),
+    scanner: app('w', (p) => p.done(p.paper(rr(15, 9, 34, 46, 4), { z: 1.2 }) + [18, 25, 43, 50].map((y, i) => p.ink(`M20 ${y}h${i === 3 ? 14 : 24}`, p.dark ? '#8e939b' : '#b4b9c2', 2.2)).join('') +
+      p.bounce('#22c8e8', 32, 36, 22, 4) + p.ink('M10 35h44', '#22c8e8', 3))),
     // PitCode Studio: raised braces around a gold bead
-    pitstudio: app('#0e6a7e', (p) => p.done(p.rope('M25 15c-4 0-5.5 2-5.5 5.5v5c0 2.5-1.2 4.5-4.5 6.5 3.3 2 4.5 4 4.5 6.5v5c0 3.5 1.5 5.5 5.5 5.5M39 15c4 0 5.5 2 5.5 5.5v5c0 2.5 1.2 4.5 4.5 6.5-3.3 2-4.5 4-4.5 6.5v5c0 3.5-1.5 5.5-5.5 5.5', p.hero ? '#5fe3c8' : WHITE, 3) +
+    pitstudio: app('#0e8aa0', (p) => p.done(p.rope('M25 15c-4 0-5.5 2-5.5 5.5v5c0 2.5-1.2 4.5-4.5 6.5 3.3 2 4.5 4 4.5 6.5v5c0 3.5 1.5 5.5 5.5 5.5M39 15c4 0 5.5 2 5.5 5.5v5c0 2.5 1.2 4.5 4.5 6.5-3.3 2-4.5 4-4.5 6.5v5c0 3.5-1.5 5.5-5.5 5.5', p.hero ? '#5fe3c8' : WHITE, 3) +
       p.sphere(32, 32, 4.6, '#f2bd4b') + p.bounce('#5fe3c8', 32, 40, 14, 6))),
     // PatOS's own office apps: a page each in its color (they are not Google's: their own pages, not lookalike logos)
     docs: app('w', (p) => p.done(officePage(p, '#3b7cff') + p.ink('M20 27h22M20 33h22M20 39h22M20 45h14', '#3b7cff', 1.9))),

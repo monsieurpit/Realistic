@@ -123,15 +123,15 @@ test('an older PatOS on Silk moves to Fold once, and choosing Silk again sticks'
   await page.close();
 });
 
-test('light app icons are painted for a white tile (solid colors), and switching back paints the dark ones again', { skip: skipNoBrowser }, async () => {
+test('light app icons are painted for a white tile (clean glass), and switching back paints the dark ones again', { skip: skipNoBrowser }, async () => {
   const page = await b.newPage({ viewport: { width: 1366, height: 768 } }); const errors = await boot(page, srv.base, { fresh: true });
   const r = await page.evaluate(async () => {
     const wait = (ms) => new Promise((res) => setTimeout(res, ms));
-    const src = () => document.querySelector('#dock .dock-item[data-app="photos"] .gi-img').src; // (an app without a color of its own: white in Light, dark glass in Dark)
+    const src = () => document.querySelector('#dock .dock-item[data-app="notes"] .gi-img').src; // (an app without a color of its own: white in Light, dark glass in Dark)
     PatOS.setSetting('theme', 'dark'); PatOS.setSetting('iconStyle', 'dark'); await wait(300); const dark = src();
     PatOS.setSetting('iconStyle', 'light'); await wait(300); const light = src();
     PatOS.setSetting('iconStyle', 'dark'); await wait(300); const back = src();
-    return { changed: dark !== light, back: back === dark, solid: /mix-blend-mode%3Amultiply/.test(light) && /mix-blend-mode%3Ascreen/.test(dark) }; // (4.2 beta 8 icons: Photos' tinted-glass petals multiply on a white tile, add up on graphite)
+    return { changed: dark !== light, back: back === dark, solid: /feDropShadow/.test(light) && /feDropShadow/.test(dark) && !/feGaussianBlur|feSpecularLighting/.test(light + dark) }; // (5.3 glass icons: one soft drop shadow, no old blur or emboss filters)
   });
   assert.deepEqual(r, { changed: true, back: true, solid: true });
   assert.deepEqual(errors, []); await page.close();
@@ -143,22 +143,22 @@ test('one-color apps get a tile of their own color with a white drawing in Light
     const wait = (ms) => new Promise((res) => setTimeout(res, ms));
     PatOS.setSetting('theme', 'dark'); PatOS.setSetting('iconStyle', 'light'); await wait(300);
     const tile = (app) => document.querySelector('#dock .dock-item[data-app="' + app + '"] .icon-tile');
-    const music = tile('music'), photos = tile('photos');
+    const music = tile('music'), photos = tile('notes');
     const out = { musicColored: music.classList.contains('colored'), musicBg: music.style.background, photosColored: photos.classList.contains('colored'),
-      musicWhite: /stop-color%3D%22%23fbfbfc/.test(music.querySelector('img').src), saturation: getComputedStyle(music.querySelector('.gi-img')).filter }; // (the ceramic white of the 4.2 beta 8 icons)
+      musicWhite: /stop-color%3D%22%23ffffff/.test(music.querySelector('img').src), saturation: getComputedStyle(music.querySelector('.gi-img')).filter }; // (5.3: a white drawing lit from above)
     PatOS.setSetting('iconStyle', 'auto'); PatOS.setSetting('theme', 'light'); await wait(400);
     out.autoLight = document.documentElement.classList.contains('icons-color') && !document.documentElement.classList.contains('icons-dark');
     PatOS.setSetting('theme', 'dark'); await wait(400);
     out.autoDark = document.documentElement.classList.contains('icons-dark');
-    out.darkMusicColored = tile('music').classList.contains('colored'); out.darkPatColored = /class="icon-tile gi colored/.test(PatOS.iconHTML('pat')); out.darkPhotosBg = getComputedStyle(tile('photos')).backgroundImage;
+    out.darkMusicColored = tile('music').classList.contains('colored'); out.darkPatColored = /class="icon-tile gi colored/.test(PatOS.iconHTML('pat')); out.darkPhotosBg = getComputedStyle(tile('notes')).backgroundImage;
     out.darkPhotosStops = [...out.darkPhotosBg.matchAll(/rgb\((\d+), (\d+), (\d+)\)/g)].map((m) => m.slice(1).map(Number));
     return out;
   });
   assert.equal(r.musicColored, true); assert.match(r.musicBg, /gradient/); assert.equal(r.musicWhite, true, 'Music’s note is white on its red tile');
-  assert.equal(r.saturation, 'saturate(1.16)', 'app icon artwork gets a subtle color boost');
-  assert.equal(r.photosColored, false, 'Photos keeps a white tile');
+  assert.equal(r.saturation, 'none', 'icons get no extra color boost');
+  assert.equal(r.photosColored, false, 'Notes keeps a white tile');
   assert.equal(r.autoLight, true); assert.equal(r.autoDark, true);
-  assert.equal(r.darkMusicColored, false, 'Dark: Music is on the dark tile with its red note, like most apps'); assert.equal(r.darkPatColored, true, 'a few keep their colored tile in Dark (Pat)'); assert.doesNotMatch(r.darkPhotosBg, /255, 255, 255/, 'Photos is on the dark glass in Dark');
+  assert.equal(r.darkMusicColored, false, 'Dark: Music is on the dark tile with its red note, like most apps'); assert.equal(r.darkPatColored, true, 'a few keep their colored tile in Dark (Pat)'); assert.doesNotMatch(r.darkPhotosBg, /255, 255, 255/, 'Notes is on the dark glass in Dark');
   assert.equal(r.darkPhotosStops.length, 3); assert.ok(r.darkPhotosStops.every((stop) => Math.max(...stop) <= 48), 'dark icon tiles stay near black ' + JSON.stringify(r.darkPhotosStops)); assert.ok(Math.max(...r.darkPhotosStops[0]) > Math.max(...r.darkPhotosStops[2]), 'dark icon tiles keep a subtle top-lit gradient');
   assert.deepEqual(errors, []); await page.close();
 });

@@ -144,3 +144,12 @@ html[data-wp-tone="light"] .mh-app > span { color: #1d1d1f; text-shadow: 0 0 6px
 html.reduce-motion #handoff-card { animation: none; }
 @keyframes hoInTop { from { opacity: 0; transform: translateY(-14px) scale(.96); } }
 .mobile #handoff-card { animation-name: hoInTop; }
+
+/* ---------- 5.3: app icons ("PatOS Glass", js/icons.js) ----------
+   The drawings carry their own light (a rim and one soft shadow) and the tiles are one hue lit from above, so the tile adds
+   nothing on top: no gloss, no extra saturation. The white
+   tile is white with only the faintest falloff; the soft shadow under the tile stays (it sits the icon on the desktop). */
+.icon-tile.gi::after { display: none !important; }
+.icon-tile.gi > .gi-img { filter: none; }
+html.icons-color:not(.icons-dark) .icon-tile.gi:not(.flat):not(.colored) { background: linear-gradient(180deg, #ffffff 0%, #f5f6f8 100%) !important; }
+:root:not([data-theme="light"]).icons-color:not(.icons-dark) .icon-tile.gi:not(.flat):not(.colored) { background: linear-gradient(180deg, #f2f3f5 0%, #e9eaee 100%) !important; }
