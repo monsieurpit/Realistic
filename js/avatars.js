@@ -15,7 +15,7 @@
   style.textContent = '.has-pic{position:relative;overflow:hidden}.has-pic>.av-pic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}' +
     /* Messages: your picture in the toolbar, and the Profile Picture sheet */
     '.m2-who{display:inline-flex;align-items:center}.m2-mypic{all:unset;cursor:pointer;border-radius:50%;display:inline-grid;vertical-align:middle;margin-right:6px}.m2-mypic:focus-visible{outline:2px solid var(--accent);outline-offset:2px}' +
-    '.m2-mypic .msg-av{width:24px;height:24px;font-size:11px;font-weight:700;background:linear-gradient(150deg,hsl(var(--h,210) 80% 62%),hsl(calc(var(--h,210) + 40) 75% 48%))}' +
+    '.m2-mypic .msg-av{width:24px;height:24px;font-size:11px;font-weight:600;background:hsl(var(--h,210) 48% 46%)}' +
     '.m2 .msg-av.xl,.m2-pic .msg-av.xl{width:96px;height:96px;font-size:38px}.m2-pic{align-items:center;text-align:center;gap:8px;padding-top:8px}.m2-pic-name{font-size:15px}' +
     '.m2-pic-opts{align-self:stretch;display:flex;flex-direction:column;gap:2px;margin-top:4px}.m2-pic-opt{all:unset;display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;cursor:pointer;font-size:13.5px;text-align:left}' +
     '.m2-pic-opt:hover{background:var(--hover)}.m2-pic-opt:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.m2-pic-opt .sym{width:18px;height:18px;color:var(--accent)}.m2-pic-opt.danger,.m2-pic-opt.danger .sym{color:#ff453a}' +
