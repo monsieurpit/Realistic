@@ -3,6 +3,8 @@
 # model as pat-intelligence-v1 (Ministral 3 8B Instruct 2512). The base weights are never changed; v1 stays as it is.
 #   sh pat-intelligence/Training/train.sh <run name> <iterations> [more mlx_lm lora options]
 #   e.g. sh pat-intelligence/Training/train.sh smoke 24 --val-batches 6
+#   DATA=<dataset folder> (default train/data; e.g. train/datasets/pitcode-<date>-<hash>) · LAYERS=16 · STOP_HOUR=7 (stops
+#   cleanly at that hour, checkpoints kept, so Pat is back for the day; resume with --resume-adapter-file)
 # Everything goes in PAT_HOME/train/runs/<run name> (outside the repo): config, log, memory samples, a checkpoint at every
 # validation (evals.csv lists each one's validation loss; select-adapter.sh picks the best with the benchmark).
 # Options checked against mlx-lm 0.32.2 (mlx_lm/lora.py CONFIG_DEFAULTS, tuner/utils.py build_schedule, tuner/trainer.py).
@@ -17,13 +19,14 @@ H="${PAT_HOME:-$HOME/Documents/Projects/PatIntelligence.nosync}"; T="$H/train"
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 NAME="${1:?run name}"; ITERS="${2:?iterations}"; shift 2
 RUN="$T/runs/$NAME"; BASE="$T/base/Ministral-3-8B-Instruct-2512-4bit"
+DATA="${DATA:-$T/data}"; LAYERS="${LAYERS:-16}"; STOP_HOUR="${STOP_HOUR:-}"
 MAXLEN=2304; ACC=8
 [ -f "$BASE/config.json" ] || { echo "Missing the base model: $BASE"; exit 1; }
-[ -f "$T/data/train.jsonl" ] || { echo "Build the dataset first: node pat-intelligence/Training/build-dataset.ts"; exit 1; }
+[ -f "$DATA/train.jsonl" ] || { echo "Build the dataset first: node pat-intelligence/Training/build-datasets.ts"; exit 1; }
 [ -e "$RUN" ] && { echo "$RUN already exists: pick another run name (runs are never overwritten)"; exit 1; }
 
 # 1. the dataset: everything fits in MAXLEN tokens and is masked exactly on its answer (mlx_lm would truncate silently)
-"$T/venv/bin/python" -I "$REPO/pat-intelligence/Training/check_dataset.py" "$BASE" "$T/data" "$MAXLEN" 2>/dev/null || { echo "Dataset check failed: not training"; exit 1; }
+"$T/venv/bin/python" -I "$REPO/pat-intelligence/Training/check_dataset.py" "$BASE" "$DATA" "$MAXLEN" 2>/dev/null || { echo "Dataset check failed: not training"; exit 1; }
 
 # 2. the schedule counts optimizer updates (one every ACC iterations), not iterations
 UPD=$(( (ITERS + ACC - 1) / ACC ))
@@ -34,11 +37,11 @@ mkdir -p "$RUN"
 cat > "$RUN/config.yaml" <<YAML
 model: "$BASE"
 train: true
-data: "$T/data"
+data: "$DATA"
 fine_tune_type: lora
 optimizer: adamw
 mask_prompt: true
-num_layers: 16
+num_layers: $LAYERS
 batch_size: 1
 grad_accumulation_steps: $ACC
 iters: $ITERS
@@ -62,8 +65,8 @@ lora_parameters:
   scale: 2.0
   dropout: 0.05
 YAML
-cp "$T/data/manifest.json" "$RUN/dataset-manifest.json"
-shasum -a 256 "$T/data/"*.jsonl > "$RUN/dataset-sha256.txt"
+cp "$DATA/manifest.json" "$RUN/dataset-manifest.json"
+shasum -a 256 "$DATA/"*.jsonl > "$RUN/dataset-sha256.txt"
 
 # 3. the marker, removed whatever happens from here on
 PID=""
@@ -95,6 +98,7 @@ while kill -0 "$PID" 2>/dev/null; do
   if [ -z "$STOP" ]; then
     [ -n "$S" ] && [ "$(echo "$S - $S0 > 1536" | bc)" = 1 ] && stop "swap grew from ${S0} MB to ${S} MB"
     [ -n "$F" ] && [ "$F" -lt 10 ] && stop "free memory at ${F}%"
+    [ -n "$STOP_HOUR" ] && [ "$(date +%H)" -eq "$STOP_HOUR" ] && stop "morning: ${STOP_HOUR}:00, Pat is back for the day (resume next night)"
     # validation losses so far (the log's table, colors removed): early stopping after two worse ones in a row
     sed 's/\x1b\[[0-9;]*m//g' "$RUN/log.txt" | sed -n 's/^ *\([0-9][0-9]*\) *val \([0-9.][0-9.]*\).*/\1,\2/p' > "$RUN/evals.tmp"
     if [ "$(wc -l < "$RUN/evals.tmp")" -gt "$(($(wc -l < "$RUN/evals.csv") - 1))" ]; then
