@@ -390,6 +390,19 @@
         asking.get(u).then(fill, () => box.remove());
         return box;
       }
+      /* (5.3) chat photos are decoded once: a photo arrives as a data URL inside its message, and a new <img> made from it on
+         every redraw (a new message, a reaction, a read receipt) decoded the whole picture again. Each photo's <img> element is
+         made once and moved into the new bubble, so redraws reuse the loaded picture instead of starting over (photos that
+         never finished loading while the chat kept updating). Kept for the window's life (the 200 most recent). */
+      const photoCache = new Map();
+      function photoEl(m) {
+        const key = m.id + ':' + m.img.length; let el = photoCache.get(key);
+        if (el && !(el.isConnected && !el.closest('.m2-msgs'))) { photoCache.delete(key); photoCache.set(key, el); return el; }
+        el = h('img', { class: 'm2-img', src: m.img, alt: T('Photo'), decoding: 'async', onclick: (e) => { e.stopPropagation(); viewPhoto(m.img); } });
+        photoCache.set(key, el); if (photoCache.size > 200) photoCache.delete(photoCache.keys().next().value);
+        return el;
+      }
+      win.on('closed', () => photoCache.clear());
       function bubble(c, m, pos) {
         const mine = m.mine;
         if (m.unsent) return h('div', { class: 'm2-mw ' + (mine ? 'me' : 'them') + ' ' + pos, 'data-mid': m.id }, h('div', { class: 'msg-b unsent' }, mine ? T('You unsent a message') : (c.group ? memberName(c, m.from) : '@' + c.other.username) + ' ' + T('unsent a message')));
@@ -397,7 +410,7 @@
         if (m.reply) parts.push(h('button', { class: 'm2-quote', onclick: (e) => { e.stopPropagation(); jumpTo(m.reply.id); } }, h('b', {}, nameOf(c, m.reply.from)), h('span', {}, m.reply.text || T('Photo'))));
         const stk = m.sticker && sticker(m.sticker); const sName = stk ? stkName(STK.find((x) => x[0] === m.sticker)[1]) : '';
         if (stk) parts.push(h('img', { class: 'm2-sticker', src: stk, alt: T('Sticker') + ': ' + sName, title: sName, draggable: 'false' }));
-        if (m.img) parts.push(h('img', { class: 'm2-img', src: m.img, alt: T('Photo'), loading: 'lazy', onclick: (e) => { e.stopPropagation(); viewPhoto(m.img); } }));
+        if (m.img) parts.push(photoEl(m));
         if (m.voice) parts.push(voicePlayer(m));
         if (m.game) parts.push(gameCard(m, c));
         if (m.text && !stk) parts.push(h('span', { class: 'm2-txt', translate: 'no' }, find && find.q ? highlight(m.text, find.q) : c.group ? mentions(linkify(m.text)) : linkify(m.text)));
