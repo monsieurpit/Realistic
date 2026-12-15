@@ -18,6 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import * as brain from '../personas/assistant/brain.ts';
 import BENCH from '../eval/questions.ts';
 const ROOT = path.join(import.meta.dirname, '..', '..');
@@ -315,7 +316,11 @@ function seeds() {
 const SECRET = /(sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,}|ghp_[A-Za-z0-9]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY|[A-Za-z0-9]{40}(?![A-Za-z0-9]))/;
 const PERSONAL = /([A-Za-z0-9._%+-]+@(?!example\.com)[A-Za-z0-9.-]+\.[a-z]{2,}|\b\d{3}[-. ]\d{3}[-. ]\d{4}\b|patrickhoule)/i;
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 2);
-const benchQ = BENCH.map((b) => new Set(norm(b.q || b.messages[b.messages.length - 1].content)));
+// the held-out PitCode test (eval/pitcode-heldout.cjs) is guarded like the benchmark: its questions and its solutions
+const HELDOUT = createRequire(import.meta.url)('../eval/pitcode-heldout.cjs');
+const benchQ = BENCH.concat(HELDOUT).map((b) => new Set(norm(b.q || b.messages[b.messages.length - 1].content)));
+const heldoutCode = HELDOUT.map((h) => String(h.ref || '').replace(/\s+/g, ' ').trim()).filter((c) => c.length >= 24);
+function hasHeldoutCode(ex) { const t = JSON.stringify(ex.messages.slice(1)).replace(/\\n/g, ' ').replace(/\s+/g, ' '); return heldoutCode.some((c) => t.includes(c)); }
 function tooClose(q) { const w = new Set(norm(q)); if (w.size < 2) return false; return benchQ.some((b) => { let i = 0; w.forEach((x) => { if (b.has(x)) i++; }); return i / Math.max(w.size, b.size) >= 0.6; }); }
 function check(ex) {
   const t = ex.messages[ex.messages.length - 1]; const answer = t.content || '';
@@ -323,6 +328,7 @@ function check(ex) {
   if (/\p{Extended_Pictographic}/u.test(answer.replace(/[✓✗•©®™↔→←↑↓€]/g, ''))) return 'emoji';
   const all = JSON.stringify(ex.messages.slice(1)); if (SECRET.test(all)) return 'looks like a secret'; if (PERSONAL.test(all)) return 'personal data';
   if (tooClose(ex.q)) return 'too close to a benchmark question';
+  if (hasHeldoutCode(ex)) return 'contains a held-out test solution';
   if (answer && !t.tool_calls && !/```/.test(answer) && answer.length > 25 && brain.detectLang(answer, ex.lang) !== ex.lang) return 'wrong language';
   if (/\*\*|^#+ /m.test(answer)) return 'markdown';
   if (/\b(mec|meuf|kiff\w*|ouf|chelou|bagnole|fringues|relou|zarbi|vachement|ouais|nickel|mon pote)\b/i.test(answer)) return 'France slang';
