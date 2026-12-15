@@ -21,6 +21,8 @@
     if (!out.time) take(/\s(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)(?=\s)/i, (m) => { let hh = +m[1]; const mm = +(m[2] || 0); if (hh > 12 || mm > 59) return false; if (m[3][0].toLowerCase() === 'p' && hh < 12) hh += 12; if (m[3][0].toLowerCase() === 'a' && hh === 12) hh = 0; out.time = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); });
     if (!out.time) take(/\s(\d{1,2})h(\d{2})?(?=\s)/i, (m) => { const hh = +m[1], mm = +(m[2] || 0); if (hh > 23 || mm > 59) return false; out.time = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); });
     if (!out.time) take(/\s(\d{1,2}):(\d{2})(?=\s)/, (m) => { const hh = +m[1], mm = +m[2]; if (hh > 23 || mm > 59) return false; out.time = m[1].padStart(2, '0') + ':' + m[2]; });
+    // "in 2 hours", "dans 30 minutes": a day and a time (5.3: these were left in the text)
+    if (!out.time) take(/\s(?:in|dans)\s+(\d{1,3})\s*(hours?|hrs?|heures?|minutes?|mins?)(?=\s)/i, (m) => { const n = +m[1]; if (!n) return false; const d = new Date(+now + n * (/^(h)/i.test(m[2]) ? 3600000 : 60000)); out.due = day(d); out.time = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); });
     take(/\s(tonight|ce soir)(?=\s)/i, () => { out.due = day(now); if (!out.time) out.time = '19:00'; });
     if (!out.due) take(/\s(day after tomorrow|après-demain|apres-demain)(?=\s)/i, () => { out.due = day(plus(2)); });
     if (!out.due) take(/\s(today|aujourd['’]hui|auj)(?=\s)/i, () => { out.due = day(now); });

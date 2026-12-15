@@ -71,9 +71,12 @@
         keyEls.push(k); kb.appendChild(k);
       }
       // white keys sit side by side; black keys are placed over the line between two whites
+      // on a narrow window (a phone) only C to E shows, so the keys stay wide enough to hit (5.3)
+      let shown = COUNT;
       function place() {
-        const whites = keyEls.filter((k) => k.classList.contains('w')).length; let w = 0;
-        keyEls.forEach((k, i) => { if (k.classList.contains('w')) { k.style.left = (w / whites * 100) + '%'; k.style.width = (100 / whites) + '%'; w++; } else { k.style.left = (w / whites * 100) + '%'; k.style.width = (100 / whites * 0.6) + '%'; } });
+        keyEls.forEach((k, i) => { k.hidden = i >= shown; });
+        const whites = keyEls.filter((k, i) => i < shown && k.classList.contains('w')).length; let w = 0;
+        keyEls.forEach((k, i) => { if (i >= shown) return; if (k.classList.contains('w')) { k.style.left = (w / whites * 100) + '%'; k.style.width = (100 / whites) + '%'; w++; } else { k.style.left = (w / whites * 100) + '%'; k.style.width = (100 / whites * 0.6) + '%'; } });
       }
       function drawLabels() {
         keyEls.forEach((k, i) => {
@@ -82,7 +85,7 @@
           k.querySelector('.pnx-nn').textContent = i % 12 === 0 ? 'C' + (octave + Math.floor(i / 12)) : '';
           k.setAttribute('aria-label', NAMES[n % 12] + (Math.floor(n / 12) - 1));
         });
-        octLabel.textContent = 'C' + octave + ' – F' + (octave + 2);
+        octLabel.textContent = 'C' + octave + ' – ' + (shown < COUNT ? 'E' + (octave + 1) : 'F' + (octave + 2));
       }
       function light(n, on) { const k = keyEls[n - base()]; if (k) k.classList.toggle('down', on); }
       const pointerNote = new Map();
@@ -199,10 +202,11 @@
       };
       const onBlur = () => { down.forEach((k) => { const i = KEYS.indexOf(k); if (i >= 0) noteOff(base() + i); }); down.clear(); pedalKey = false; drawSus(); };
       document.addEventListener('keydown', onKey); document.addEventListener('keyup', onKeyUp); window.addEventListener('blur', onBlur);
-      PatOS.on && PatOS.on('wm:focus', (w) => { if (w !== win) onBlur(); });
+      win.on('closed', PatOS.on('wm:focus', (w) => { if (w !== win) onBlur(); })); // (5.3: it was never removed)
       win.on('closed', () => { document.removeEventListener('keydown', onKey); document.removeEventListener('keyup', onKeyUp); window.removeEventListener('blur', onBlur); stopPlay(); if (rec && rec.on) stopRec(); clearInterval(recT); [...voices.keys()].forEach((n) => kill(n, 0.05)); });
 
       win.body.appendChild(h('div', { class: 'pnx' }, takesEl, h('div', { class: 'pnx-kbwrap' }, kb)));
+      if (window.ResizeObserver) { const ro = new ResizeObserver(() => { const n = kb.clientWidth && kb.clientWidth < 560 ? 17 : COUNT; if (n !== shown) { shown = n; place(); drawLabels(); } }); ro.observe(kb); win.on('closed', () => ro.disconnect()); }
       place(); drawSeg(); drawLabels(); drawLabelBtn(); drawSus(); drawTakes(); bDown.disabled = octave <= 2; bUp.disabled = octave >= 6;
       win.piano = { noteOn, noteOff, startRec, stopRec, play, stopPlay, shift, get octave() { return octave; }, get recording() { return !!(rec && rec.on); }, base };
     }

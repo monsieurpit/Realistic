@@ -12,6 +12,9 @@
     "test:ci": "node --test --test-concurrency=1 \"test/unit/*.test.js\" \"test/browser/*.test.js\"",
     "build:firebase": "node scripts/build-firebase.js",
     "test:cloud": "node --test --test-concurrency=1 \"test/cloud/*.test.js\"",
+    "test:full": "npm run test:full:patos; s=$?; npm run test:full:pat || s=1; exit $s",
+    "test:full:patos": "node --test --test-concurrency=1 --test-reporter=spec test/full/patos-full.test.js",
+    "test:full:pat": "node --test --test-reporter=spec test/full/pat-intelligence-full.test.js",
     "baseline": "node scripts/baseline.js",
     "typecheck": "tsc --noEmit -p pat-intelligence && tsc --noEmit -p pat-intelligence/tsconfig.tools.json"
   },

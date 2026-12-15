@@ -76,7 +76,7 @@
       }
       function showGallery(a) { const was = album; album = 'g:'; const g = ensureGl(a); if (!g) { album = was; return; } album = 'g:' + (g.gid || ''); selecting = false; sel.clear(); render(); const n = (PatOS.gallery.list().find((x) => x.id === g.gid) || {}).name; if (n) win.setTitle(n); }
       win._gallery = { open: (id) => showGallery({ id }), present: (i) => ensureGl() && gl.present(i), importText: (t) => { const id = ensureGl().importText(t); showGallery({ id }); return id; }, packed: () => ensureGl().packed(), get gid() { return gl ? gl.gid : null; } };
-      PatOS.on('gallery', () => { if (!win.closed) renderSide(); });
+      win.on('closed', PatOS.on('gallery', () => { if (!win.closed) renderSide(); })); // (5.3: it was never removed)
       if (PatOS.mobile && PatOS.mobile.stack) { /* the phone shows the album chips over the grid, no stack needed */ }
 
       function userImages() {

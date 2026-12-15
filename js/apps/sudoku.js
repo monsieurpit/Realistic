@@ -105,6 +105,8 @@
           const r = Math.floor(i / 9), col = i % 9, v = st.val[i];
           const peer = sel >= 0 && (r === sr || col === sc || (Math.floor(r / 3) === Math.floor(sr / 3) && Math.floor(col / 3) === Math.floor(sc / 3)));
           c.className = 'sd-cell' + (st.puz[i] ? ' given' : '') + (i === sel ? ' sel' : peer ? ' peer' : '') + (v && sv && v === sv && i !== sel ? ' same' : '') + (v && v !== st.sol[i] ? ' wrong' : '');
+          // (5.3) every cell has a name for VoiceOver: its place and what's in it
+          c.setAttribute('aria-label', (PatOS.lang === 'fr' ? 'Rangée ' + (r + 1) + ', colonne ' + (col + 1) + ', ' + (v || 'vide') : 'Row ' + (r + 1) + ', column ' + (col + 1) + ', ' + (v || 'empty')));
           if (v) c.textContent = v;
           else { c.innerHTML = ''; if (st.notes[i].length) { const g = h('div', { class: 'sd-notes' }); for (let n = 1; n <= 9; n++) g.appendChild(h('span', {}, st.notes[i].includes(n) ? String(n) : '')); c.appendChild(g); } }
         });

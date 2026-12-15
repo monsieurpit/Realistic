@@ -291,7 +291,7 @@
 .notes-ed h1 { font-size: 26px; margin: 4px 0 6px; } .notes-ed h2 { font-size: 19px; margin: 10px 0 4px; }
 .nt-table { border-collapse: collapse; margin: 6px 0; } .nt-table td { border: 1px solid var(--border2); padding: 5px 10px; min-width: 70px; }
 .tb-gap { width: 10px; }
-.mobile .nf-side { width: auto; flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border); flex: 0 0 auto; } .mobile .nf-side .fd-sh, .mobile .nf-side .nf-count { display: none; } .mobile .nf-side .fd-si { flex: 0 0 auto; border-radius: 16px; background: var(--hover); } .mobile .nf-new { margin: 0; white-space: nowrap; }
+.mobile .nf-side { width: auto; flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border); flex: 0 0 auto; } .mobile .nf-side .fd-sh, .mobile .nf-side .nf-count { display: none; } .mobile .nf-side .fd-si { flex: 0 0 auto; border-radius: 16px; background: var(--hover); } .mobile .nf-side .fd-si.on { background: color-mix(in srgb, var(--accent) 78%, #000); } .mobile .nf-new { margin: 0; white-space: nowrap; }
 
 /* Reminders, pro */
 .rm-wrap { flex: 1; display: flex; min-height: 0; }

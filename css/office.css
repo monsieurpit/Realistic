@@ -361,7 +361,7 @@ mark.dx-hit { background: #fff2a8; color: inherit; border-radius: 2px; } mark.dx
 .pb-tab.on { box-shadow: 0 -1px 4px rgba(0,0,0,.08); }
 .pb-tab:not(.on) + .pb-tab:not(.on)::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 1px; background: var(--border2); }
 .pb-tab.dragging { opacity: .4; }
-.pb-tab .br-tx { opacity: 0; } .pb-tab:hover .br-tx, .pb-tab.on .br-tx { opacity: .65; }
+.pb-tab .br-tx { opacity: 0; } .mobile .br-tx { width: 26px; height: 26px; flex: none; } .mobile .pb-tab .br-tx { opacity: .65; } .pb-tab:hover .br-tx, .pb-tab.on .br-tx { opacity: .65; }
 .br-tic.spin { display: block !important; background: none !important; border: 2px solid var(--hover2); border-top-color: var(--accent); border-radius: 50%; width: 14px; height: 14px; animation: spin .7s linear infinite; }
 .pb-newtab { align-self: center; margin-left: 4px; }
 .pb-nav { gap: 4px; padding: 6px 10px; }
@@ -741,7 +741,7 @@ html.reduce-motion .gg-pop { transition: none; }
 .gr-side .gr-row.bad { border-color: rgba(255,69,58,.5); }
 .gr-line { display: flex; align-items: center; gap: 6px; }
 .gr-num { font-size: 10.5px; color: var(--text3); width: 14px; text-align: right; flex: none; }
-.gr-dot { border: 2px solid transparent; padding: 0; cursor: pointer; }
+.gr-dot { border: 2px solid transparent; padding: 0; cursor: pointer; } .mobile .gr-dot, .real-phone .gr-dot { width: 24px; height: 24px; }
 .gr-dot:disabled { cursor: default; background: transparent !important; opacity: .45; }
 .gr-in { font: 14px var(--mono, ui-monospace, monospace); }
 .gr-del { flex: none; opacity: .55; } .gr-del:hover { opacity: 1; }
@@ -1023,7 +1023,7 @@ html.reduce-motion .mem-inner, html.reduce-motion .g2-tile { transition: none; }
 .clk-city { position: relative; }
 .clk-cx { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,.16); color: #fff; font-size: 15px; line-height: 1; opacity: 0; transition: opacity .15s; }
 .clk-city:hover .clk-cx, .clk-cx:focus-visible { opacity: 1; }
-.mobile .clk-cx, .real-phone .clk-cx { opacity: .8; }
+.mobile .clk-cx, .real-phone .clk-cx { opacity: .8; width: 30px; height: 30px; min-height: 30px; top: 4px; right: 4px; flex: none; }
 .clk-pick { position: absolute; inset: 0; z-index: 5; background: rgba(0,0,0,.55); display: grid; place-items: start center; padding: 24px 16px; }
 .clk-pcard { width: min(440px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 10px; background: #1d1e24; border-radius: 18px; padding: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
 .clk-phead { display: flex; align-items: center; justify-content: space-between; }

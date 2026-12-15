@@ -490,4 +490,6 @@
     }
   });
   PatOS.mathParse = parse;
+  // one expression of x, evaluated (used by the tests and Pat's quick math)
+  PatOS.mathEval = (src, x) => build(parse(src).left, { params: new Set(), paramVals: {}, funcs: {}, deg: () => false })({ x: +x || 0, y: 0, t: 0, L: {} });
 })();

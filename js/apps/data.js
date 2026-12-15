@@ -139,7 +139,7 @@
         const ro = new ResizeObserver(() => { size(); paint(); }); ro.observe(wrap);
         const off = () => { cancelAnimationFrame(raf); ro.disconnect(); }; win.on('closed', off); wrap._off = off;
       }
-      PatOS.on('data', PatOS.debounce(() => { if (win.closed) return; draw(); }, 200));
+      win.on('closed', PatOS.on('data', PatOS.debounce(() => { if (win.closed) return; draw(); }, 200))); // (5.3: it was never removed)
       win._data = { open: (v) => { view = v; draw(); }, select, get view() { return view; } };
       draw();
     },

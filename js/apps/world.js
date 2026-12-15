@@ -255,7 +255,7 @@
       }
       win.on('closed', () => { [...pinned.keys()].forEach(unpin); mountedW.forEach((um) => um()); mountedW.clear(); cancelAnimationFrame(raf); });
       win.on('resize', () => schedule());
-      PatOS.on('world', () => { const d = load(); const fresh = d.list.find((w) => w.id === world.id); if (fresh && fresh.updated > world.updated) { world = fresh; els.forEach((el) => el.remove()); els.clear(); schedule(); } drawSide(); });
+      win.on('closed', PatOS.on('world', () => { const d = load(); const fresh = d.list.find((w) => w.id === world.id); if (fresh && fresh.updated > world.updated) { world = fresh; els.forEach((el) => el.remove()); els.clear(); schedule(); } drawSide(); })); // (5.3: it was never removed)
       win._world = { get world() { return world; }, get view() { return view; }, addItem, addZone: (z) => { const zz = Object.assign({ id: uid(), name: 'Zone', x: 0, y: 0, w: 600, h: 400, color: COLORS[4], folder: null }, z); world.zones.push(zz); save(); schedule(); return zz.id; }, pin, unpin, removeIds, select: (ids) => { sel = new Set(ids); schedule(); }, fit, zoomAt, open: openWorld, rendered: () => els.size, openApps, dropOnZone };
       drawSide(); applyView(); if (!world.items.length) { view = { x: 60, y: 60, z: 1 }; applyView(); }
     },

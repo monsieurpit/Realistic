@@ -910,10 +910,11 @@
     show() {
       const lp = $('#launchpad'); const input = $('.lp-search', lp);
       input.value = ''; this.render('');
+      clearTimeout(this._hideT); // (5.3: opened again right after closing, the close's timer hid it)
       lp.classList.remove('hidden'); requestAnimationFrame(() => lp.classList.add('in'));
       setTimeout(() => input.focus(), 50);
     },
-    hide() { const lp = $('#launchpad'); lp.classList.remove('in'); setTimeout(() => lp.classList.add('hidden'), 220); },
+    hide() { const lp = $('#launchpad'); lp.classList.remove('in'); clearTimeout(this._hideT); this._hideT = setTimeout(() => lp.classList.add('hidden'), 220); },
     toggle() { if (PatOS.isMobile && PatOS.mobile) return PatOS.mobile.goHome(); $('#launchpad').classList.contains('hidden') ? this.show() : this.hide(); },
     render(q) {
       const grid = $('.lp-grid');
@@ -1707,7 +1708,7 @@ html.lg-on.lg-tinted #spotlight .sp-box:not(#_):not(#_):not(#_){--g-t:rgba(22,22
       } });
     // copy, cut and paste desktop icons when no window has the keyboard
     document.addEventListener('keydown', (e) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || PatOS.wm.active || e.target.closest('input, textarea, [contenteditable]') || !PatOS.loggedIn) return;
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || PatOS.wm.active || (e.target instanceof Element && e.target.closest('input, textarea, [contenteditable]')) || !PatOS.loggedIn) return; // (5.3: a key sent to the page itself has no closest)
       const k = e.key.toLowerCase();
       if ((k === 'c' || k === 'x') && selected.size) { e.preventDefault(); PatOS.fileClip.set([...selected], k === 'x'); }
       else if (k === 'v' && PatOS.fileClip.has()) { e.preventDefault(); PatOS.fileClip.paste('/Desktop'); }

@@ -46,9 +46,10 @@
     launch(win, args) {
       win.el.classList.add('has-toolbar');
       let tab = 'discover', q = '';
-      const seg = h('div', { class: 'seg' });
+      // (5.3) the tabs shrink and scroll so the search field is never pushed out of a narrow window
+      const seg = h('div', { class: 'seg', style: { minWidth: 0, flex: '0 1 auto', overflowX: 'auto', scrollbarWidth: 'none' } });
       [['discover', 'Discover'], ['phone', 'Phone & Web'], ['office', 'Office'], ['games', '3D & Games'], ['community', 'Community'], ['develop', 'Develop'], ['all', 'All Apps']].forEach(([k, l]) => seg.appendChild(h('button', { class: 'tab', 'data-k': k, onclick: () => { tab = k; render(); } }, l)));
-      const search = h('input', { class: 'field', placeholder: 'Search apps', style: { width: '170px' } });
+      const search = h('input', { class: 'field', placeholder: 'Search apps', 'aria-label': 'Search apps', style: { width: '170px', flex: '0 1 170px', minWidth: '96px' } });
       search.oninput = () => { q = search.value.toLowerCase(); render(); };
       win.toolbar.append(seg, h('div', { style: { flex: 1 } }), search);
       win.toolbar.style.justifyContent = 'flex-start'; win.toolbar.style.paddingLeft = '76px';

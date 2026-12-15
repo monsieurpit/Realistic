@@ -327,6 +327,9 @@ html.reduce-transparency.lg-on :is(#dock, .mh-dock, .asw-row, .widget, .lp-searc
   background: var(--win-solid) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
 }
 html.reduce-transparency.lg-on { --g-text: var(--text); --g-text-shadow: none; }
+/* Launchpad covers the screen: with Reduce Transparency it is solid (its labels are white, so dark) (5.3) */
+html.reduce-transparency #launchpad { background: rgb(30, 30, 34) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+@media (prefers-reduced-transparency: reduce) { #launchpad { background: rgb(30, 30, 34) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } }
 html.reduce-transparency.lg-on #menubar { background: var(--win-solid); color: var(--text); text-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 html.reduce-transparency.lg-on:not(.mobile) .window:not(.tb-hidden) > .titlebar { background: var(--win-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
 @media (prefers-reduced-transparency: reduce) {
@@ -657,3 +660,6 @@ html.lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency) .toast:not(.stat
 /* light mode: notifications and Control Center use dark words, which a clear pane can't hold over a dark wallpaper; they get
    a frosted, milky body instead (frosted glass, the way a phone shows notifications in light mode) */
 :root[data-theme="light"].lg-on.lg-refract:not(.lg-tinted):not(.reduce-transparency) :is(.cc-tile, .toast:not(.static)):not(#_):not(#_):not(#_) { --g-t: rgba(255,255,255,.58) !important; --g-b: 14px !important; }
+/* (5.3) Notification Center's list sits on the wallpaper, not over a window: in light mode over a dark wallpaper it needs
+   more body, or its dark words (and "No new notifications") sink into the dark glass */
+:root[data-theme="light"][data-wp-tone="dark"].lg-on:not(.lg-tinted):not(.reduce-transparency) #notif-center .nc-list:not(#_):not(#_):not(#_) { --g-t: rgba(248,248,250,.62) !important; }

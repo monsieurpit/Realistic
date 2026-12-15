@@ -42,6 +42,18 @@ npm i -D playwright && npx playwright install chromium
 | `cloud/live`, `cloud/live-app`, `cloud/commons`, `cloud/commons-app` | PatOS Live and Commons against the real rules in the emulator; the apps with two people, a real WebRTC call |
 | other files | `finder`, `windows`, `shortcuts`, `settings`, `security`, `backup`, `sync`, `patapps`, `patdrop`, `studio`, `slither`, `textedit`, `updates`, `perf`, `phone`, `devicelab`, `lazy`, `utilities` cover what their names say; `cloud/` needs the Firestore emulator and runs with `npm run test:cloud` (not part of `npm test`) |
 
+## Full suite (`test/full/`)
+
+```
+npm run test:full          # PatOS first, then Pat Intelligence
+npm run test:full:patos    # about 1,650 tests, 25 to 30 minutes
+npm run test:full:pat      # Pat Intelligence only (needs Pat running on the Mac; skipped otherwise)
+```
+
+`full/patos-full.test.js` checks the whole system in 12 sections: every file parses and exists, the server, every app in four setups (desktop English light, desktop French dark, iPhone English dark, iPhone French light) with an audit for controls off the edge, without a name, overlapping, cut off, left in English, hard to read or too small to tap, leaks after closing an app, Spotlight finding every app, every setting saved and reset, 120 random file sequences checked against a model, the engines (calculator, spreadsheet, grapher, units, durations, reminders, the sanitizer and Markdown against 16 attacks, calendar, contact and zip round trips), Liquid Glass in five modes with the text measured against the pixels behind it, windows, the shell and the phone. Run one section with `--test-name-pattern="^8\."`.
+
+`full/pat-intelligence-full.test.js` runs last because the model takes memory and the GPU: the service, English and French, facts and honesty, safety (no secrets, no harm) and odd inputs. It never talks to Félix.
+
 ## Quality baseline (not a test)
 
 ```

@@ -46,7 +46,9 @@
   function parseList(text) {
     const rows = String(text).replace(/\r/g, '').split('\n').map((l) => l.trim()).filter(Boolean); if (!rows.length) return [];
     const sep = rows.some((l) => l.includes('\t')) ? '\t' : rows.every((l) => l.includes(';')) ? ';' : rows.every((l) => /\s[-–—]\s/.test(l)) ? /\s[-–—]\s/ : ',';
-    return rows.map((l) => { const i = typeof sep === 'string' ? l.indexOf(sep) : l.search(sep); if (i < 0) return null; const len = typeof sep === 'string' ? sep.length : l.match(sep)[0].length; return [l.slice(0, i).trim(), l.slice(i + len).trim()]; }).filter((r) => r && (r[0] || r[1]));
+    // a line without the list's separator tries the others, so a pasted list that mixes "a - b" and "c: d" keeps every card (5.3)
+    const ANY = /\t|\s[-–—]\s|:\s|;|,/;
+    return rows.map((l) => { let i = typeof sep === 'string' ? l.indexOf(sep) : l.search(sep), len = i < 0 ? 0 : typeof sep === 'string' ? sep.length : l.match(sep)[0].length; if (i < 0) { const m = l.match(ANY); if (!m) return null; i = m.index; len = m[0].length; } return [l.slice(0, i).trim(), l.slice(i + len).trim()]; }).filter((r) => r && (r[0] || r[1]));
   }
   PatOS.flashParse = parseList;
 

@@ -138,6 +138,7 @@ html.lg-on.mobile #spotlight .sp-box:not(#_) { --g-b: 26px !important; --g-t: rg
 .mobile .st-side { width: auto; display: flex; gap: 6px; overflow-x: auto; padding: 8px 10px; border-right: 0; border-bottom: 1px solid var(--border); flex: 0 0 auto; scrollbar-width: none; }
 
 .mobile .st-si { flex: 0 0 auto; width: auto; border-radius: 18px; background: var(--hover); padding: 0 12px; height: 34px; }
+.mobile .st-si.on { background: color-mix(in srgb, var(--accent) 78%, #000); color: #fff; }
 .mobile .st-main { padding: 14px 16px 30px; }
 .mobile .st-row { flex-wrap: wrap; }
 .mobile .st-range input { width: 130px; }
@@ -152,7 +153,7 @@ html.lg-on.mobile #spotlight .sp-box:not(#_) { --g-b: 26px !important; --g-t: rg
 .mobile .mu-time { order: 5; flex-basis: 100%; } .mobile .mu-vol, .mobile .mu-bar > span { display: none; } .mobile .mu-info { display: block; flex: 1; }
 .mobile .win-body:has(.pt-wrap) { flex-direction: column-reverse; }
 .mobile .pt-tools { width: auto; flex-direction: row; overflow-x: auto; border-right: 0; border-top: 1px solid var(--border); padding: 6px; flex: 0 0 auto; }
-.mobile .pt-sw { display: flex; } .mobile .pt-size { writing-mode: horizontal-tb; direction: ltr; width: 90px; height: 20px; } .mobile .pt-sep { width: 1px; height: 30px; margin: 0 4px; }
+.mobile .pt-sw { display: flex; flex: none; } .mobile .pt-tools > * { flex-shrink: 0; } .mobile .pt-c { flex: none; width: 26px; height: 26px; } .mobile .pt-size { writing-mode: horizontal-tb; direction: ltr; width: 90px; height: 20px; } .mobile .pt-sep { width: 1px; height: 30px; margin: 0 4px; }
 .mobile .br-bm { display: none; }
 .mobile .br-nav .tbtn:nth-child(3), .mobile .br-nav .tbtn:nth-child(4) { display: none; }
 .mobile .br-tab { min-width: 90px; }
@@ -205,7 +206,9 @@ html.real-phone { --mtop: var(--sat); --app-top: var(--sat); }
 /* (4.1) the PatOS Pill on a phone: the phone's own Dynamic Island (or PatOS's drawn one) is already at the top, so the Pill
    only shows while something is going on (a timer, music, a download), floating just under the app's title bar */
 .mobile #pill-wrap.idle, .mobile.m-switching #pill-wrap, .mobile.m-covered #pill-wrap { display: none !important; }
-.mobile.m-in-app #pill-wrap { top: calc(var(--app-top) + 50px); }
+.mobile.m-in-app #pill-wrap { top: calc(var(--app-top) + 9px); }
+/* in an app the Pill sits in the app bar, where the title is, so it never covers the app's own toolbar (5.3) */
+.mobile.m-in-app:has(#pill-wrap.show:not(.idle)):not(.m-switching):not(.m-covered) .mab-title { visibility: hidden; }
 .mobile:not(.m-in-app) #pill-wrap { top: calc(var(--mtop) + 6px); }
 .mobile.m-kb #m-indicator span { opacity: 0 !important; }
 html.mobile.m-kb { --app-bottom: 0px; }
@@ -235,7 +238,7 @@ html.mobile.m-kb { --app-bottom: 0px; }
 .mobile .mab-left span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mobile .mab-left:active, .mobile .mab-more:active { opacity: .45; }
 .mobile .mab-title { font: 600 17px -apple-system, system-ui, sans-serif; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 56vw; color: var(--text); }
-.mobile .force-dark .mab-title { color: #fff; }
+.mobile .force-dark .mab-title { color: #fff; } .mobile .stk-win .mab-title { color: rgba(0,0,0,.62); }
 .mobile .win-toolbar { order: 0 !important; flex: 0 0 auto !important; display: flex; align-items: center; gap: 6px; padding: 0 8px 8px !important; justify-content: flex-start !important; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
 .mobile .win-toolbar > [style*="flex: 1"], .mobile .win-toolbar > [style*="flex:1"] { flex: 0 0 4px !important; }
 .mobile .win-toolbar .field { max-width: 60vw; }
