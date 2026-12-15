@@ -58,28 +58,38 @@ function helpEntries(): { word: string; group: string; usage: string; text: stri
 }
 function reference(out: Ex[], report: string[]) {
   const entries = helpEntries();
+  // one example per word (templated answers in bulk taught short, robotic replies: quality over quantity). The usage line is a
+  // pattern ("pit name = value"), not a program: it goes inline, and a fenced block only when it is real PitCode the checker passes
+  const frWords = new Set(WORDS_FR.map((w) => w.word + '\u0000' + w.usage));
   for (const e of entries) {
+    if (frWords.has(e.word + '\u0000' + e.usage)) continue; // (this word has a hand-written Québec French example instead)
     const what = e.group === 'METHOD' ? '.' + e.word : e.word;
-    const qs = [`What does ${what} do in PitCode?`, `PitCode: how do I use ${what}?`, `Explain ${what} in PitCode`];
-    const a = fence(e.usage) + '\n' + sentence(e.text) + (e.js ? ' In JavaScript, that’s ' + e.js + '.' : '');
-    out.push(ex('pitcode-word', 'word:' + e.group + ':' + e.word, 'en', [user(R.pick(qs))], say(a), CODE, 'help.ts'));
-    if (e.js && !/^not needed/.test(e.js) && e.js.length < 40) out.push(ex('pitcode-word', 'word:' + e.group + ':' + e.word, 'en', [user(R.pick([`What’s the PitCode for ${e.js}?`, `How do I write ${e.js} in PitCode?`, `I know JavaScript: what replaces ${e.js} in PitCode?`]))], say(`PitCode uses ${what}: ` + e.usage + '\n' + sentence(e.text)), CODE, 'help.ts'));
+    const usage = pitCheck({ 'main.pit': e.usage }) === null ? fence(e.usage) : '`' + e.usage + '`';
+    const fromJs = e.js && !/^not needed/.test(e.js) && e.js.length < 40 && R.r() < 0.4;
+    const q = fromJs ? R.pick([`What’s the PitCode for ${e.js}?`, `How do I write ${e.js} in PitCode?`, `I know JavaScript: what replaces ${e.js} in PitCode?`]) : R.pick([`What does ${what} do in PitCode?`, `PitCode: how do I use ${what}?`, `Explain ${what} in PitCode`]);
+    const a = usage + '\n' + sentence(e.text) + (e.js && !fromJs ? ' In JavaScript, that’s ' + e.js + '.' : '');
+    out.push(ex('pitcode-word', 'word:' + e.group + ':' + e.word, 'en', [user(q)], say(a), CODE, 'help.ts'));
   }
   // Québec French explanations written by hand (gold-fr.ts); the usage line has to be PitCode's own
   for (const w of WORDS_FR) {
     const e = entries.find((x) => x.word === w.word && x.usage === w.usage);
     if (!e) { report.push('fr word left out (not in help.ts): ' + w.word); continue; }
-    out.push(ex('pitcode-word', 'word:' + e.group + ':' + e.word, 'fr', [user(w.q)], say(fence(e.usage) + '\n' + w.a), CODE, 'gold-fr'));
+    out.push(ex('pitcode-word', 'word:' + e.group + ':' + e.word, 'fr', [user(w.q)], say((pitCheck({ 'main.pit': e.usage }) === null ? fence(e.usage) : '`' + e.usage + '`') + '\n' + w.a), CODE, 'gold-fr'));
   }
   // the JavaScript → PitCode tables
   const js = fs.readFileSync(path.join(PIT, 'docs', 'javascript.md'), 'utf8');
   for (const l of js.split('\n')) {
-    const m = /^\| (.+?) \| (.+?) \|$/.exec(l); if (!m || /^-+$|^JavaScript$/.test(m[1].replace(/[| ]/g, '')) || /^---/.test(m[1])) continue;
-    const j = unlink(m[1]).trim(), p = unlink(m[2]).trim(); if (j === 'JavaScript' || !j || !p || j === p || j.length > 45 || /\(a proposal|TypeScript\)/.test(j)) continue;
+    if (!/^\|.*\|$/.test(l)) continue;
+    const cols = l.slice(1, -1).split(' | ').map((c) => unlink(c).replace(/\*([^*]+)\*/g, '$1').replace(/\\\|/g, '|').trim()); // (a 3-column row keeps only its first two; \| is a | in code)
+    const [j, p] = cols; if (!j || !p || /^-+$/.test(j.replace(/[ :]/g, '')) || j === 'JavaScript' || j.length > 45 || /\(a proposal|TypeScript\)/.test(j)) continue;
+    const codeOf = (x: string) => (x.match(/`[^`]+`/g) || []).join(' ');
+    if (j.replace(/`/g, '').trim() === p.replace(/`/g, '').trim() || /^(the )?same\b/i.test(p) || (codeOf(p) && codeOf(j) === codeOf(p) && !/[a-z]{4}/i.test(p.replace(/`[^`]*`/g, '')))) continue; // (the same in both languages: nothing to teach)
     const fam = 'js:' + j;
-    const prose = p.replace(/`[^`]*`/g, ' ').replace(/[^A-Za-z ]/g, ' ').split(/\s+/).filter((w) => w.length > 3 && !/^(nil|true|false)$/.test(w));
-    out.push(ex('pitcode-js', fam, 'en', [user(R.pick([`What’s ${j} from JavaScript in PitCode?`, `In PitCode, what do I write instead of JavaScript’s ${j}?`, `PitCode equivalent of ${j}?`]))], say(/^not needed/.test(p) ? `In PitCode, ${j} is ${p}.` : `In PitCode, JavaScript’s ${j} becomes ${p}.`), CODE, 'javascript.md'));
-    if (!prose.length) out.push(ex('pitcode-js', fam, 'fr', [user(R.pick([`C’est quoi ${j} de JavaScript en PitCode?`, `En PitCode, j’écris quoi à la place de ${j} (JavaScript)?`]))], say(`En PitCode, à la place de ${j}, on écrit ${p}.`), CODE, 'javascript.md'));
+    const prose = p.replace(/`[^`]*`/g, ' ').replace(/[^A-Za-zÀ-ÿ ]/g, ' ').split(/\s+/).filter((w) => w.length > 1 && !/^(nil|true|false)$/.test(w));
+    // one example per concept: French when the answer is only code (nothing English to leave in), else English
+    const jProse = j.replace(/`[^`]*`/g, ' ').replace(/\([^)]*\)/g, ' ').replace(/[^A-Za-z ]/g, ' ').split(/\s+/).filter((w) => w.length > 1);
+    if (!prose.length && !jProse.length && R.r() < 0.5) out.push(ex('pitcode-js', fam, 'fr', [user(R.pick([`C’est quoi ${j} de JavaScript en PitCode?`, `En PitCode, j’écris quoi à la place de ${j} (JavaScript)?`]))], say(`En PitCode, à la place de ${j}, on écrit ${p}.`), CODE, 'javascript.md'));
+    else out.push(ex('pitcode-js', fam, 'en', [user(R.pick([`What’s ${j} from JavaScript in PitCode?`, `In PitCode, what do I write instead of JavaScript’s ${j}?`, `PitCode equivalent of ${j}?`]))], say(/^not needed/.test(p) ? `In PitCode, ${j} is ${p}.` : `In PitCode, JavaScript’s ${j} becomes ${p}.`), CODE, 'javascript.md'));
   }
   // the errors guide: what a message means and how to fix it
   const er = fs.readFileSync(path.join(PIT, 'docs', 'errors.md'), 'utf8');

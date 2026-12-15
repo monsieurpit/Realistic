@@ -55,6 +55,19 @@ export function pitTest(files: Record<string, string>): boolean {
   return inDir(files, (dir) => { try { const o = node(['test'], dir); return !/\bfail/i.test(o) || /\b0 fail/i.test(o); } catch { return false; } });
 }
 
+/** every PitCode block an answer teaches must be real PitCode: no checker mistake and no warning (a block named "x.pit:" keeps
+    its name, so a multi-file app is checked as one). Null when clean or when the answer has no PitCode block; else why. */
+export function answerCodeProblem(text: string): string | null {
+  const re = /(?:^|\n)(?:([\w./-]+\.(?:pit|pitx|pitoss)):?\s*\n)?```(pit|pitx|pitoss|pitcode)\n([\s\S]*?)\n```/g;
+  const files: Record<string, string> = {}; let k = 0; let m;
+  while ((m = re.exec(String(text || '')))) files[m[1] || ('block' + (k++) + '.' + (m[2] === 'pitcode' ? 'pit' : m[2]))] = m[3];
+  if (!Object.keys(files).length) return null;
+  return inDir(files, (dir) => {
+    let out = ''; try { out = node(['check', ...Object.keys(files)], dir); } catch (e: any) { return 'code in the answer fails the PitCode checker'; }
+    return /[1-9]\d* warnings?/.test(out) ? 'code in the answer has PitCode warnings' : null;
+  });
+}
+
 /* ---------- versioned output ---------- */
 const sha = (s: string | Buffer) => crypto.createHash('sha256').update(s).digest('hex');
 const git = (dir: string) => { try { return execFileSync('git', ['-C', dir, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { return null; } };
@@ -76,6 +89,7 @@ export function finalize(domain: string, all: Ex[], notes: Record<string, any> =
   const kept: Ex[] = []; const seen = new Set<string>(); const seenAnswer = new Map<string, number>();
   for (const e of all) {
     const why = check(e); if (why) { bump(why); continue; }
+    { const lastMsg = e.messages[e.messages.length - 1]; const bad = typeof lastMsg.content === 'string' ? answerCodeProblem(lastMsg.content) : null; if (bad) { bump(bad); continue; } }
     const last = e.messages[e.messages.length - 1]; const ans = JSON.stringify(last.tool_calls || last.content);
     const k = normCode(e.q) + '\u0000' + normCode(ans); if (seen.has(k)) { bump('duplicate'); continue; } seen.add(k);
     // near-duplicates: the same long answer taught more than 3 times (paraphrased questions are fine, a wall of copies isn't)
