@@ -39,21 +39,40 @@ test('PAT_ADAPTERS for the benchmark copy', () => {
   assert.deepEqual(a.parseAdapterEnv(''), {});
 });
 
-test('routing: PatCode and PitCode questions get the PitCode adapter, nothing else does', () => {
+test('routing: only the prompt the PitCode adapter was trained on gets it (code specialist + cheat sheet)', () => {
   const loaded = ['pitcode'];
-  assert.equal(a.subjectFor({ studio: true, query: 'make a todo app' }, { project: { language: 'pitcode' } }, loaded), 'pitcode');
-  assert.equal(a.subjectFor({ specialist: 'code', query: 'How do I loop in PitCode?' }, undefined, loaded), 'pitcode');
-  assert.equal(a.subjectFor({ specialist: 'code', query: 'fix my styles.pitoss' }, undefined, loaded), 'pitcode');
+  assert.equal(a.subjectFor({ specialist: 'code', pitcode: true, query: 'How do I loop in PitCode?' }, undefined, loaded), 'pitcode');
+  assert.equal(a.subjectFor({ specialist: 'code', pitcode: false, query: 'my patcode project' }, undefined, loaded), null, 'no cheat sheet in the prompt: plain v1');
   assert.equal(a.subjectFor({ specialist: 'code', query: 'fix this javascript bug' }, undefined, loaded), null, 'no swe adapter loaded: plain v1');
-  assert.equal(a.subjectFor({ specialist: 'chat', query: 'hey pat' }, undefined, loaded), null);
+  assert.equal(a.subjectFor({ specialist: 'chat', pitcode: true, query: 'hey pat' }, undefined, loaded), null);
+  assert.equal(a.subjectFor({ specialist: 'question', query: 'what is PitCode?' }, undefined, loaded), null, 'other specialists never get it');
   assert.equal(a.subjectFor({ specialist: 'question', query: 'where is dark mode?', facts: [{ kind: 'patos', score: 0.8 }] }, undefined, loaded), null);
-  assert.equal(a.subjectFor({ studio: true, query: 'add a button' }, { project: { language: 'web' } }, loaded), null, 'an HTML + JavaScript project is not PitCode');
+});
+
+test('routing: PatCode (multi-turn tool calls) only for an adapter loaded with studio', () => {
+  const loaded = ['pitcode'];
+  assert.equal(a.subjectFor({ studio: true, query: 'make a todo app' }, { project: { language: 'pitcode' } }, loaded), null, 'off by default: not trained on PatCode');
+  assert.equal(a.subjectFor({ studio: true, query: 'make a todo app' }, { project: { language: 'pitcode' } }, loaded, undefined, ['pitcode']), 'pitcode');
+  assert.equal(a.subjectFor({ studio: true, query: 'add a button' }, { project: { language: 'web' } }, loaded, undefined, ['pitcode']), null, 'an HTML + JavaScript project is not PitCode');
+  assert.equal(a.adapterSpecs({ pitcode: P })[0].studio, false);
+  assert.equal(a.adapterSpecs({ pitcode: { file: P, studio: true } })[0].studio, true);
+});
+
+test('brain.build marks exactly the prompts that carry the PitCode cheat sheet', () => {
+  const brain = require('../../pat-intelligence/personas/assistant/brain.ts');
+  const b = (q, extra) => brain.build([{ role: 'user', content: q }], { lang: 'en' }, extra);
+  for (const [q, sp] of [['Write a PitCode program that prints 1 to 5', 'code'], ['fix my styles.pitoss', 'code'], ['Write a JavaScript function that adds two numbers', 'code'], ['what is PitCode?', 'question'], ['hi', 'chat']]) {
+    const x = b(q, { specialist: sp }); const sheet = x.messages.some((m) => /PITCODE CHEAT SHEET/.test(String(m.content)));
+    assert.equal(!!x.pitcode, sheet, q);
+  }
+  assert.equal(b('Write a PitCode program that prints 1 to 5', { specialist: 'code' }).pitcode, true);
+  assert.equal(b('Write a JavaScript function that adds two numbers', { specialist: 'code' }).pitcode, false);
 });
 
 test('routing with every adapter: each subject to its own, general only outside code', () => {
   const loaded = ['pitcode', 'swe', 'patos', 'general'];
   assert.equal(a.subjectFor({ specialist: 'code', query: 'fix this javascript bug' }, undefined, loaded), 'swe');
-  assert.equal(a.subjectFor({ studio: true, query: 'add a button' }, { project: { language: 'web' } }, loaded), 'swe');
+  assert.equal(a.subjectFor({ studio: true, query: 'add a button' }, { project: { language: 'web' } }, loaded, undefined, ['swe']), 'swe');
   assert.equal(a.subjectFor({ specialist: 'question', query: 'where is dark mode?', facts: [{ kind: 'patos', score: 0.7 }] }, undefined, loaded), 'patos');
   assert.equal(a.subjectFor({ specialist: 'question', query: 'why is the sky blue?', facts: [{ kind: 'patos', score: 0.3 }] }, undefined, loaded), 'general');
   assert.equal(a.subjectFor({ specialist: 'chat', query: 'hey' }, undefined, loaded), 'general');

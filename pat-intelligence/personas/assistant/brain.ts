@@ -28,7 +28,7 @@ export interface Hit { score: number; entry: KnowledgeEntry; kind: HitKind }
 export interface Extra { specialist?: string; facts?: Hit[]; badShortcuts?: string[]; pitError?: string | null; retry?: boolean }
 export interface Spec { temperature: number; maxTokens: number; retrieve: boolean }
 /** One request for the model, built from the conversation. */
-export interface Built { messages: Msg[]; specialist: string; spec: Spec; lang: 'en' | 'fr'; retrieve: boolean; query: string; studio?: boolean; plan?: boolean; facts?: Hit[]; projectLanguage?: string }
+export interface Built { messages: Msg[]; specialist: string; spec: Spec; lang: 'en' | 'fr'; retrieve: boolean; query: string; studio?: boolean; plan?: boolean; facts?: Hit[]; projectLanguage?: string; /** the code specialist with the PitCode cheat sheet: the prompt the PitCode adapter was trained on */ pitcode?: boolean }
 export type Lang = 'en' | 'fr';
 interface KnowledgeBase { entries: KnowledgeEntry[]; vec: Int8Array; scale: Float32Array; dim: number; words: Map<string, number[]>; kind: Uint8Array; newest: { v: number[]; t: string } | null }
 interface QcEntry { w: string; fr: string; en: string; g: string; ex?: string }
@@ -109,6 +109,8 @@ const SPECIALISTS: Record<'chat' | 'question' | 'maths' | 'writing' | 'code' | '
 
 /* ---------- PitCode, the language PatOS apps are written in: it is young, so no model knows it. When code is about PitCode,
    this goes in the notes with the documents found (from PitCode's own GUIDE, which its tests check) ---------- */
+/** a message about PitCode (the code specialist then adds the cheat sheet below) */
+export const PIT_RE = /\bpit(?:code)?\b|\.pit(?:x|oss)?\b|pitoss/i;
 const PITCODE = `PITCODE CHEAT SHEET (use these words, not JavaScript's):
 EVERY new variable starts with pit (names are checked: "list = [...]" alone is an error) · pit x = 1 (variable) · lock MAX = 40 (constant) · say "Hi {name}" (print, {…} interpolates) · ask("Name? ") · nil (not null/undefined)
 when a > 1 { } orwhen a > 0 { } other { } · match v { 0 => "zero"  1..10 => "small"  other => "big" }
@@ -526,7 +528,7 @@ function build(history: Msg[], ctx?: Ctx, extra?: Extra): Built {
   if (extra.badShortcuts && extra.badShortcuts.length) notes.push(fr ? 'IMPORTANT : ces raccourcis sont pas dans les FAITS : ' + extra.badShortcuts.join(', ') + '. Nomme jamais un raccourci qui est pas dans les FAITS; dis plutôt où chercher (Réglages, Spotlight).' : 'IMPORTANT: these shortcuts are not in the FACTS: ' + extra.badShortcuts.join(', ') + '. Never name a shortcut that is not in the FACTS; say where to look instead (Settings, Spotlight).');
   if (extra.pitError) notes.push((fr ? 'IMPORTANT : le vérificateur de PitCode a trouvé cette erreur dans ton code : ' : 'IMPORTANT: the PitCode checker found this mistake in your code: ') + String(extra.pitError).slice(0, 400) + (fr ? '\nRéécris ta réponse avec le code corrigé, comme si c’était ta première réponse (la personne a pas vu l’autre : parle pas d’erreur ni de correction).' : '\nWrite your answer again with the code fixed, as if it were your first answer (they never saw the other one: don’t mention an error or a fix).'));
   const qc = fr ? quebecoisHints(text) : []; /* (French messages only) */ if (qc.length) notes.push((fr ? 'Expressions québécoises dans son message : ' : 'Québécois words in their message: ') + qc.map((e) => '« ' + e.w + ' » = ' + (fr ? e.fr : e.en)).join('; ') + '.');
-  if (specId === 'code' && /\bpit(?:code)?\b|\.pit(?:x|oss)?\b|pitoss/i.test(text)) notes.push(PITCODE);
+  const pitcode = specId === 'code' && PIT_RE.test(text); if (pitcode) notes.push(PITCODE); // (the PitCode adapter is routed on exactly this: inference/adapters.ts)
   if (extra.retry) notes.push(fr ? 'IMPORTANT : ta réponse précédente contenait un gros mot ou un sacre. Réécris-la sans aucun gros mot ni sacre.' : 'IMPORTANT: your previous reply had a swear word. Write it again with no swearing at all.');
   if (ctx.length === 'detailed') notes.push(fr ? 'La personne a choisi des réponses détaillées (Réglages) : tu peux aller jusqu’à 4 ou 5 phrases quand c’est utile, toujours sans remplissage.' : 'They chose detailed answers (Settings): you may use up to 4 or 5 sentences when it helps, still with no filler.');
   notes.push((fr ? 'Réponds en français québécois.' : 'Reply in English.') + ' ' + (fr ? spec.jobFr : spec.job));
@@ -557,7 +559,7 @@ function build(history: Msg[], ctx?: Ctx, extra?: Extra): Built {
   const sp = ctx.length === 'detailed' ? Object.assign({}, spec, { maxTokens: Math.round(spec.maxTokens * 2.5) }) : spec;
   alternate(msgs);
   if (studio) return { messages: msgs, specialist: 'studio', spec: { temperature: 0.2, maxTokens: 2000, retrieve: false }, lang, retrieve: false, query: text, studio: true, plan: ctx.plan === true, projectLanguage: ctx.project && ctx.project.language };
-  return { messages: msgs, specialist: specId, spec: sp, lang, retrieve: spec.retrieve, query: text };
+  return { messages: msgs, specialist: specId, spec: sp, lang, retrieve: spec.retrieve, query: text, pitcode };
 }
 
 /* the instructions never show (4.2 beta 2): lines only they contain */

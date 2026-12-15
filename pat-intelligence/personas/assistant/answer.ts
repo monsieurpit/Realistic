@@ -117,7 +117,7 @@ export async function answer(rt: Runtime, job: Job, emit: Emit): Promise<void> {
       if (changed) emit({ type: 'replace', text: brain.stripEmoji(text).trim() });
     }
     const st = out.stats || {}; // (how fast it went: for the benchmark and the log, never what was said)
-    emit({ type: 'done', persona: 'assistant', specialist: b.specialist, lang: b.lang, ms: Date.now() - t0, model: chat.name, tokens: st.predicted_n, tps: st.predicted_per_second && Math.round(st.predicted_per_second * 10) / 10, readTokens: st.prompt_n, readMs: st.prompt_ms && Math.round(st.prompt_ms) });
+    emit({ type: 'done', persona: 'assistant', specialist: b.specialist, adapter: subjectOf(rt, b, rt.cfg()), lang: b.lang, ms: Date.now() - t0, model: chat.name, tokens: st.predicted_n, tps: st.predicted_per_second && Math.round(st.predicted_per_second * 10) / 10, readTokens: st.prompt_n, readMs: st.prompt_ms && Math.round(st.prompt_ms) });
   } finally { chat.release(); }
 }
 
@@ -126,13 +126,18 @@ export async function warm(rt: Runtime, system: string): Promise<void> {
 }
 
 /* streams one completion. With emit: text goes out a few words at a time, each piece checked first, so a swear never shows */
+/** (§27) the subject adapter this request uses, or null (plain v1) */
+function subjectOf(rt: Runtime, b: brain.Built, C: Config): string | null {
+  const specs = rt.adapters || []; if (!specs.length) return null;
+  return subjectFor(b, { project: { language: b.projectLanguage } }, specs.map((a) => a.name), C.adapterForce, specs.filter((a) => a.studio).map((a) => a.name));
+}
 export async function generate(rt: Runtime, b: brain.Built, emit: Emit | null, tools: boolean, force?: string): Promise<Generated> {
   const C = rt.cfg(); const chat = rt.chat;
   const body: Record<string, unknown> = { messages: b.messages, temperature: b.spec.temperature, top_p: 0.95, max_tokens: b.spec.maxTokens, stream: true, cache_prompt: true };
   if (C.seed != null) body.seed = C.seed;
   body.id_slot = SLOT.assistant; // (4.5: Pat's own slot of the model, inference/slots.ts)
   // (§27) the subject's adapter, if one is loaded: only for that subject's messages (inference/adapters.ts); otherwise plain v1
-  const specs = rt.adapters || []; const subject = specs.length ? subjectFor(b, { project: { language: b.projectLanguage } }, specs.map((a) => a.name), C.adapterForce) : null;
+  const specs = rt.adapters || []; const subject = subjectOf(rt, b, C);
   const lora = loraRequest(subject, specs, !!rt.legacyLora); if (lora) { body.lora = lora; body.id_slot = SLOT.adapter; log('adapter: ' + subject); }
   if (tools && b.studio) { body.tools = brain.STUDIO_TOOLS.filter((t) => (b.plan ? brain.PLAN_TOOLS.has(t.function.name) : t.function.name !== 'propose_plan')); body.tool_choice = force === 'required' ? 'required' : 'auto'; /* (the mid-task retry really forces a tool: 'auto' here let Pat write words again) */ body.parallel_tool_calls = false; } // (PatCode: one step at a time)
   else if (tools && force === 'calculator') { body.tools = brain.TOOLS.filter((t) => t.function.name === 'calculator'); body.tool_choice = 'required'; }

@@ -154,7 +154,7 @@ async function run() {
     const loadMs = Date.now() - tl; console.log(name + ': loaded in ' + (loadMs / 1000).toFixed(1) + ' s · ' + items.length + ' questions');
     for (const item of items) {
       const r = await converse(port, item); const g = grade(item, r);
-      results.push({ id: item.id, cat: item.cat, lang: item.lang, q: item.q || item.messages[item.messages.length - 1].content, text: r.text || '', tools: r.tools, rounds: r.rounds, ms: r.ms, tokens: r.done && r.done.tokens, tps: r.done && r.done.tps, readTokens: r.done && r.done.readTokens, specialist: r.done && r.done.specialist, facts: (r.debug[0] && r.debug[0].hits) || [], error: r.error, ...g });
+      results.push({ id: item.id, cat: item.cat, lang: item.lang, q: item.q || item.messages[item.messages.length - 1].content, text: r.text || '', tools: r.tools, rounds: r.rounds, ms: r.ms, tokens: r.done && r.done.tokens, tps: r.done && r.done.tps, readTokens: r.done && r.done.readTokens, specialist: r.done && r.done.specialist, adapter: (r.done && r.done.adapter) || null, facts: (r.debug[0] && r.debug[0].hits) || [], error: r.error, ...g });
       process.stdout.write((g.pass ? '✓ ' : '✗ ') + item.id + (g.pass ? '' : '  ' + g.fails.join('; ')) + '\n');
     }
     // first words, on a few short questions, once the model is loaded (as when Pat was opened first)
@@ -167,12 +167,14 @@ async function run() {
     console.log('\n' + table([sum]) + '\nReport: ' + file + '.md');
   } finally { clearInterval(sampler); clearInterval(pTimer); stop(); if (process.env.BENCH_LOG) fs.writeFileSync(process.env.BENCH_LOG, log); }
 }
+/** the code the run used (the gate only compares runs of the same pipeline) */
+function gitCommit() { try { return execFileSync('git', ['-C', import.meta.dirname, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim() + (execFileSync('git', ['-C', import.meta.dirname, 'status', '--porcelain', '--', '..'], { encoding: 'utf8' }).trim() ? '+dirty' : ''); } catch { return null; } }
 function summarize(name, results, m) {
   const cats = {}; results.forEach((r) => { (cats[r.cat] = cats[r.cat] || { n: 0, pass: 0 }).n++; if (r.pass) cats[r.cat].pass++; });
   const toolItems = results.filter((r) => QUESTIONS.find((q) => q.id === r.id).tool !== undefined);
   const GB = (b) => Math.round(b / 1e8) / 10;
   return {
-    name, model: m.model, lora: m.lora, seed: m.seed, date: new Date().toISOString(), questions: results.length,
+    name, model: m.model, lora: m.lora, force: m.force || null, seed: m.seed, commit: gitCommit(), date: new Date().toISOString(), questions: results.length,
     pass: results.filter((r) => r.pass).length, cats,
     toolPass: toolItems.filter((r) => !r.fails.some((f) => /tool/.test(f))).length + '/' + toolItems.length,
     langOk: results.filter((r) => !r.fails.some((f) => /language/.test(f))).length + '/' + results.length,

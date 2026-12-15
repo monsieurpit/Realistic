@@ -105,7 +105,8 @@ test('each kind of prompt keeps its own slot of the model (the chat prompt is ne
   assert.equal(slotFor('You read a text message sent to You (Félix).'), SLOT.tone);
   assert.equal(slotFor('You read a short text conversation. Decide what the LAST message from User is doing.'), SLOT.greet);
   assert.equal(slotFor('Classify a text message'), SLOT.other);
-  assert.equal(new Set(Object.values(SLOT)).size, 6);
+  assert.equal(new Set(Object.values(SLOT)).size, 7, 'six slots, plus the adapter slot (§27, only used with -np 7)');
+  assert.equal(SLOT.adapter, 6, 'the adapter slot is the last one: -np 6 without adapters never uses it');
 });
 
 test('Project LIFE: scenes every 45 minutes by day, once an hour at night (never 01:30–04:30), each 15 minutes long', async () => {

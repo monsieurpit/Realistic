@@ -8,7 +8,10 @@
    Rollback: remove "adapters" from config.json, and the server starts exactly as before. */
 import fs from 'node:fs';
 
-export interface AdapterSpec { name: string; file: string; scale: number }
+/** studio: also used in PatCode (multi-turn tool calls). Off unless config.json says so ("studio": true) or PAT_ADAPTER_STUDIO=1:
+    the PitCode adapter is trained on single answers of the code specialist only, so PatCode is outside what it learned until the
+    studio benchmark shows it helps there */
+export interface AdapterSpec { name: string; file: string; scale: number; studio: boolean }
 /** the subjects, in the order their adapters are loaded (llama.cpp numbers adapters in that order) */
 export const SUBJECTS = ['pitcode', 'swe', 'patos', 'general'] as const;
 
@@ -21,9 +24,10 @@ export function adapterSpecs(conf: unknown, warn: (m: string) => void = () => {}
     const file = typeof v === 'string' ? v : String((v as { file?: string }).file || '');
     const raw = typeof v === 'object' ? Number((v as { scale?: number }).scale ?? 1) : 1;
     const scale = Number.isFinite(raw) && raw > 0 && raw <= 2 ? raw : 1;
+    const studio = (typeof v === 'object' && (v as { studio?: boolean }).studio === true) || process.env.PAT_ADAPTER_STUDIO === '1';
     if (/[:,]/.test(file)) { warn('adapter ' + name + ' left out: its path has a ":" or ","'); continue; }
     if (!fs.existsSync(file)) { warn('adapter ' + name + ' left out: no file at ' + file); continue; }
-    out.push({ name, file, scale });
+    out.push({ name, file, scale, studio });
   }
   for (const k of Object.keys(conf as object)) if (!(SUBJECTS as readonly string[]).includes(k)) warn('adapter "' + k + '" ignored: not a known subject (' + SUBJECTS.join(', ') + ')');
   return out;
@@ -44,15 +48,15 @@ export function loraArgs(legacy: string | undefined, specs: AdapterSpec[]): stri
   return a;
 }
 
-const PITCODE = /\bpit(?:code)?\b|\.pit(?:x|oss)?\b|pitoss|patcode/i;
-/** which subject a message belongs to, or null (plain v1). Only subjects that have an adapter loaded can be chosen. */
-export function subjectFor(m: { studio?: boolean; specialist?: string; query?: string; facts?: Array<{ kind?: string; score?: number }> }, ctx: { project?: { language?: string } } | undefined, loaded: string[], force?: string): string | null {
+/** which subject a message belongs to, or null (plain v1). Only subjects that have an adapter loaded can be chosen.
+    pitcode: exactly the prompt it was trained on, the code specialist with the PitCode cheat sheet (brain.build sets m.pitcode);
+    PatCode only for adapters loaded with studio (studioOk). */
+export function subjectFor(m: { studio?: boolean; specialist?: string; query?: string; pitcode?: boolean; facts?: Array<{ kind?: string; score?: number }> }, ctx: { project?: { language?: string } } | undefined, loaded: string[], force?: string, studioOk: string[] = []): string | null {
   const has = (n: string) => loaded.includes(n);
   if (force) return has(force) ? force : null;
-  const q = String(m.query || '');
   let want: string | null = null;
-  if (m.studio) want = ctx && ctx.project && ctx.project.language === 'web' ? 'swe' : 'pitcode'; // (PatCode: PitCode, unless the project is HTML + JavaScript)
-  else if (m.specialist === 'code') want = PITCODE.test(q) ? 'pitcode' : 'swe';
+  if (m.studio) { want = ctx && ctx.project && ctx.project.language === 'web' ? 'swe' : 'pitcode'; if (!studioOk.includes(want)) return null; } // (PatCode: PitCode, unless the project is HTML + JavaScript)
+  else if (m.specialist === 'code') want = m.pitcode ? 'pitcode' : 'swe';
   else if ((m.facts || []).some((f) => f.kind === 'patos' && (f.score ?? 0) >= 0.5)) want = 'patos';
   if (want && has(want)) return want;
   return has('general') && !m.studio && m.specialist !== 'code' ? 'general' : null;

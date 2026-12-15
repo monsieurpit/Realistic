@@ -5,6 +5,7 @@
 # PatCode loop (3 a.m.).
 #   sh pat-intelligence/eval/night-baseline.sh v1                       today's model (config.json)
 #   sh pat-intelligence/eval/night-baseline.sh pitcode-r16 pitcode=path/to.gguf   v1 + that adapter, routed like the service
+#   FORCE_ADAPTER=pitcode sh …/night-baseline.sh pitcode-r16-forced pitcode=path/to.gguf   the adapter forced on every message (diagnostic)
 #   (--now as a third argument runs it in the daytime anyway)
 # Reports: PAT_HOME/train/reports/bench-<name>-s<seed>-*.json / .md, and night-<name>-<date>.log
 set -u
@@ -19,6 +20,7 @@ if [ "$NOW" != "--now" ] && [ "$H" -ge 7 ] && [ "$H" -lt 22 ]; then echo "night 
 touch "$HOME_DIR/train/TRAINING"; trap 'rm -f "$HOME_DIR/train/TRAINING"' EXIT
 i=0; while curl -s -m 3 http://127.0.0.1:11435/status 2>/dev/null | grep -q '"chat":true' && [ $i -lt 30 ]; do sleep 5; i=$((i + 1)); done
 LORA_ARGS=""; [ -n "$LORA" ] && LORA_ARGS="--adapters $LORA"
+[ -n "${FORCE_ADAPTER:-}" ] && LORA_ARGS="$LORA_ARGS --force-adapter $FORCE_ADAPTER" # (the diagnostic run C: the adapter on every message)
 [ -z "$LORA" ] && export PAT_ADAPTERS="" # (no adapter named: plain v1, even once config.json has adapters)
 {
   echo "== $NAME · $(date) · lora: ${LORA:-none}"
