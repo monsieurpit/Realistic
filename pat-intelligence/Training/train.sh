@@ -4,7 +4,11 @@
 #   sh pat-intelligence/Training/train.sh <run name> <iterations> [more mlx_lm lora options]
 #   e.g. sh pat-intelligence/Training/train.sh smoke 24 --val-batches 6
 #   DATA=<dataset folder> (default train/data; e.g. train/datasets/pitcode-<date>-<hash>) · LAYERS=16 · STOP_HOUR=7 (stops
-#   cleanly at that hour, checkpoints kept, so Pat is back for the day; resume with --resume-adapter-file)
+#   cleanly at that hour, checkpoints kept, so Pat is back for the day)
+#   Resuming a stopped run: train/venv/bin/python -I pat-intelligence/Training/resume_plan.py <stopped run> <plan dir>, then
+#   RESUME=<plan dir> sh pat-intelligence/Training/train.sh <new run name> 0   (the examples it had not reached, from its checkpoint,
+#   at the learning rate it had reached: mlx_lm's own resume would start the schedule and the data order over)
+#   Before and after every run, verify-base.sh checks the original model is byte-for-byte what it was.
 # Everything goes in PAT_HOME/train/runs/<run name> (outside the repo): config, log, memory samples, a checkpoint at every
 # validation (evals.csv lists each one's validation loss; select-adapter.sh picks the best with the benchmark).
 # Options checked against mlx-lm 0.32.2 (mlx_lm/lora.py CONFIG_DEFAULTS, tuner/utils.py build_schedule, tuner/trainer.py).
@@ -22,6 +26,14 @@ RUN="$T/runs/$NAME"; BASE="$T/base/Ministral-3-8B-Instruct-2512-4bit"
 DATA="${DATA:-$T/data}"; LAYERS="${LAYERS:-16}"; STOP_HOUR="${STOP_HOUR:-}"
 MAXLEN="${MAXLEN:-2304}"; ACC=8   # patos datasets need MAXLEN=2816 (French prompts are longer)
 [ -f "$BASE/config.json" ] || { echo "Missing the base model: $BASE"; exit 1; }
+sh "$REPO/pat-intelligence/Training/verify-base.sh" || { echo "The base model is not the original: not training"; exit 1; }
+LR=1.0e-4; LR0=1.0e-6; LREND=1.0e-6; RESUME_ARGS=""
+if [ -n "${RESUME:-}" ]; then
+  [ -f "$RESUME/resume.json" ] || { echo "RESUME=$RESUME has no resume.json (make it with resume_plan.py)"; exit 1; }
+  rj() { "$T/venv/bin/python" -I -c "import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])" "$RESUME/resume.json" "$1"; }
+  DATA="$RESUME"; ITERS=$(rj left); LR=$(rj lr_reached); LREND=$(rj lr_end); RESUME_ARGS="--resume-adapter-file $(rj checkpoint)"
+  echo "Resuming $(rj from) at its iteration $(rj done): $ITERS iterations left, learning rate $LR"
+fi
 [ -f "$DATA/train.jsonl" ] || { echo "Build the dataset first: node pat-intelligence/Training/build-datasets.ts"; exit 1; }
 [ -e "$RUN" ] && { echo "$RUN already exists: pick another run name (runs are never overwritten)"; exit 1; }
 
@@ -31,6 +43,7 @@ MAXLEN="${MAXLEN:-2304}"; ACC=8   # patos datasets need MAXLEN=2816 (French prom
 # 2. the schedule counts optimizer updates (one every ACC iterations), not iterations
 UPD=$(( (ITERS + ACC - 1) / ACC ))
 WARM=$(( UPD >= 40 ? UPD / 15 : 0 ))            # ~7 % warm-up on a real run; none on a few-step smoke test
+[ -n "$RESUME_ARGS" ] && WARM=3                  # (a resumed run: the optimizer state is new, so 3 updates back up to the rate it had)
 EVAL=$(( ITERS >= 400 ? 192 : ITERS / 2 ))       # validation (and a checkpoint) every 192 iterations = 24 updates (a full validation takes ~7 min)
 [ "$EVAL" -lt 1 ] && EVAL=1
 mkdir -p "$RUN"
@@ -45,12 +58,12 @@ num_layers: $LAYERS
 batch_size: 1
 grad_accumulation_steps: $ACC
 iters: $ITERS
-learning_rate: 1.0e-4
+learning_rate: $LR
 lr_schedule:
   name: cosine_decay
   warmup: $WARM
-  warmup_init: 1.0e-6
-  arguments: [1.0e-4, $(( UPD - WARM > 1 ? UPD - WARM : 1 )), 1.0e-6]
+  warmup_init: $LR0
+  arguments: [$LR, $(( UPD - WARM > 1 ? UPD - WARM : 1 )), $LREND]
 steps_per_report: 8
 steps_per_eval: $EVAL
 save_every: $EVAL
@@ -67,6 +80,9 @@ lora_parameters:
 YAML
 cp "$DATA/manifest.json" "$RUN/dataset-manifest.json"
 shasum -a 256 "$DATA/"*.jsonl > "$RUN/dataset-sha256.txt"
+[ -n "${RESUME:-}" ] && cp "$RESUME/resume.json" "$RUN/resume.json"
+# what made this run: code, libraries, base model (so a result can be reproduced or explained later)
+{ echo "repo $(git -C "$REPO" rev-parse --short HEAD)$(git -C "$REPO" status --porcelain -- pat-intelligence | grep -q . && echo +dirty)"; "$T/venv/bin/python" -I -c "from importlib.metadata import version as v; print('mlx', v('mlx')); print('mlx_lm', v('mlx_lm')); print('transformers', v('transformers'))"; cat "$H/train/checksums-full.txt"; } > "$RUN/env.txt" 2>&1
 
 # 3. the marker, removed whatever happens from here on
 PID=""
@@ -87,7 +103,7 @@ echo "Training $NAME: $ITERS iterations = $UPD updates (warm-up $WARM), validati
 # -u: the log is written as it happens (buffered, it lagged up to an hour behind and early stopping read old numbers)
 # set -m: a job started with & in a script ignores SIGINT; with job control it doesn't (and stop() sends SIGTERM anyway)
 set -m
-PYTHONUNBUFFERED=1 "$T/venv/bin/python" -u -m mlx_lm lora -c "$RUN/config.yaml" "$@" > "$RUN/log.txt" 2>&1 &
+PYTHONUNBUFFERED=1 "$T/venv/bin/python" -u -m mlx_lm lora -c "$RUN/config.yaml" $RESUME_ARGS "$@" > "$RUN/log.txt" 2>&1 &
 PID=$!
 
 # 5. the watchdog: one stop at most, then wait for MLX to finish by itself
@@ -114,6 +130,9 @@ done
 wait "$PID"; CODE=$?; PID=""
 rm -f "$RUN/evals.tmp"
 echo "exit=$CODE stop=${STOP:-none}" >> "$RUN/log.txt"
+sh "$REPO/pat-intelligence/Training/verify-base.sh" >> "$RUN/log.txt" 2>&1 || echo "WARNING: the base model changed during the run (see $RUN/log.txt)"
+# the best checkpoint by validation loss (select-adapter.sh still decides with the benchmark)
+[ -s "$RUN/evals.csv" ] && sort -t, -k2 -g "$RUN/evals.csv" | grep -v "^iter" | head -1 > "$RUN/best-val.txt"
 if [ -n "$STOP" ]; then echo "Stopped ($STOP); MLX exited with $CODE. Checkpoints kept: $(ls "$RUN/adapters" | grep -c safetensors)"
 elif [ "$CODE" -ne 0 ]; then echo "Training failed (exit $CODE): see $RUN/log.txt"
 else echo "Done: $(ls "$RUN/adapters" | grep -c safetensors) checkpoints; validation losses in $RUN/evals.csv; pick the best with select-adapter.sh"; fi
