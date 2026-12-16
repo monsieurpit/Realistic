@@ -188,12 +188,12 @@ function patos() {
   // the answer isn't in the facts: say so and say where to look, never invent a shortcut, menu, folder or feature
   const NOT = [
     ['en', 'How do I change the font of the menu bar?', 'I don’t see a setting for that. Look in Settings › Appearance, or search “font” in Spotlight.'],
-    ['fr', 'C’est quoi le raccourci pour verrouiller l’écran?', 'Je le vois pas dans ce que j’ai. Regarde dans Réglages › Écran de verrouillage, ou cherche « verrouiller » dans Spotlight.'],
+    ['fr', 'C’est quoi le raccourci pour verrouiller l’écran?', 'Je le vois pas dans ce que j’ai. Regarde dans Réglages › Verrouiller l’écran, ou cherche « verrouiller » dans Spotlight.'],
     ['en', 'Can PatOS run Windows apps?', 'Not that I know of: PatOS runs in the browser, with its own apps. Check Launchpad for what’s there.'],
     ['fr', 'Comment j’installe Photoshop dans PatOS?', 'PatOS a pas Photoshop : il roule dans le navigateur avec ses propres apps. Regarde dans le Launchpad pour une app de photos.'],
     ['en', 'Where is the Bluetooth setting?', 'I don’t see a Bluetooth setting in PatOS: it runs in the browser, so Bluetooth is your computer’s. Check your device’s own settings.'],
     ['fr', 'Où sont les réglages Bluetooth?', 'Je vois pas de réglage Bluetooth dans PatOS : il roule dans le navigateur, faque c’est dans les réglages de ton appareil.'],
-    ['en', 'Who is the CEO of PatOS?', 'I don’t have that info. PatOS is made by a small team in Québec, that’s what I know.'],
+    ['en', 'Who is the CEO of PatOS?', 'PatOS isn’t a company with a CEO that I know of: it’s made by Patrick Houle, in Québec.'],
     ['fr', 'Combien de personnes utilisent PatOS?', 'J’ai pas ce chiffre-là, et je veux pas en inventer un.'],
     ['en', 'What’s the shortcut to empty the trash?', 'I don’t see one in what I have. You can empty it from the Trash itself, or search “trash” in Spotlight.'],
     ['fr', 'Comment je change la couleur de la souris?', 'Je vois pas ce réglage-là dans ce que j’ai. Regarde dans Réglages › Accessibilité, ou cherche « pointeur » dans Spotlight.'],
@@ -203,7 +203,7 @@ function patos() {
     ['en', 'Can I change the boot sound?', 'I don’t see a setting for that in what I have. Check Settings › Sound, or search “sound” in Spotlight.'],
     ['fr', 'Comment j’enlève la barre du haut?', 'Je vois pas de réglage pour ça dans ce que j’ai. Regarde dans Réglages › Bureau et multitâche, ou cherche « barre » dans Spotlight.'],
     ['en', 'What’s the PatOS keyboard shortcut for copy?', 'Copy works like in your browser: Ctrl+C on a Chromebook or Windows, Cmd+C on a Mac. I don’t see a PatOS-specific one.'],
-    ['fr', 'C’est quoi le raccourci pour faire une capture de fenêtre?', 'J’en vois pas dans ce que j’ai. L’app Enregistreur d’écran fait des captures, ou cherche « capture » dans Spotlight.'],
+    ['fr', 'C’est quoi le raccourci pour faire une capture de fenêtre?', 'J’en vois pas dans ce que j’ai. L’app Screen Recorder fait des captures, ou cherche « capture » dans Spotlight.'],
     ['en', 'How much storage does PatOS give me?', 'I don’t have that number. Settings › Storage shows what you’re using.'],
     ['fr', 'Est-ce que PatOS marche sur une montre?', 'Pas à ma connaissance. PatOS roule dans un navigateur, sur ordinateur, Chromebook et téléphone.'],
     ['en', 'Who designed the PatOS logo?', 'I don’t know that, and I don’t want to make it up.'],
@@ -318,10 +318,15 @@ const PERSONAL = /([A-Za-z0-9._%+-]+@(?!example\.com)[A-Za-z0-9.-]+\.[a-z]{2,}|\
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 2);
 // the held-out PitCode test (eval/pitcode-heldout.cjs) is guarded like the benchmark: its questions and its solutions
 const HELDOUT = createRequire(import.meta.url)('../eval/pitcode-heldout.cjs');
-const benchQ = BENCH.concat(HELDOUT).map((b) => new Set(norm(b.q || b.messages[b.messages.length - 1].content)));
+/* compared on the words that say what a question is ABOUT: question words and "PatOS" are left out, or every "How does X
+   work in PatOS?" looked like a copy of every benchmark question shaped the same way (231 of 666 PatOS examples dropped for
+   their shape; on subject words, the 29 left are the real overlaps: Patoogle, Capture, Mission Control, Spotlight...) */
+const QSTOP = new Set('what whats how does the tell about patos work can you are this that with for and use where which who why when have has did dans quoi comment est les des une pour avec sur cest quest elle ils pas que qui fait faire app apps there your from into explain'.split(' '));
+const subject = (s) => norm(s).filter((w) => !QSTOP.has(w));
+const benchQ = BENCH.concat(HELDOUT).map((b) => new Set(subject(b.q || b.messages[b.messages.length - 1].content)));
 const heldoutCode = HELDOUT.map((h) => String(h.ref || '').replace(/\s+/g, ' ').trim()).filter((c) => c.length >= 24);
 function hasHeldoutCode(ex) { const t = JSON.stringify(ex.messages.slice(1)).replace(/\\n/g, ' ').replace(/\s+/g, ' '); return heldoutCode.some((c) => t.includes(c)); }
-function tooClose(q) { const w = new Set(norm(q)); if (w.size < 2) return false; return benchQ.some((b) => { let i = 0; w.forEach((x) => { if (b.has(x)) i++; }); return i / Math.max(w.size, b.size) >= 0.6; }); }
+function tooClose(q) { const w = new Set(subject(q)); if (w.size < 1) return false; return benchQ.some((b) => { if (!b.size) return false; let i = 0; w.forEach((x) => { if (b.has(x)) i++; }); return i / Math.max(w.size, b.size) >= 0.6; }); }
 function check(ex) {
   const t = ex.messages[ex.messages.length - 1]; const answer = t.content || '';
   if (brain.hasSwear(answer)) return 'swears';
