@@ -72,3 +72,21 @@ test('PatCode conversations always reach the model with alternating turns', () =
   const m = b.build(cases.twoPeople, { lang: 'en', mode: 'studio', project: P }).messages;
   assert.match(m.map((x) => x.content).join('\n'), /make a counter[\s\S]*Continue this request/);
 });
+
+test('PitCode range checks catch a countdown that stops one short, and missing listed numbers', () => {
+  const q = 'Write a PitCode program that counts down 3, 2, 1 (one per line) and then prints "Go!".';
+  assert.ok(b.rangeTrap(q, 'loop i in n..1 {\n  say i\n}'), 'variable start, ..1');
+  assert.ok(b.rangeTrap(q, 'loop i in 3..1 {\n  say i\n}'), '3..1');
+  assert.equal(b.rangeTrap(q, 'loop i in n..=1 {\n  say i\n}'), null, '..=1 is right');
+  assert.equal(b.rangeTrap(q, 'loop i in 3..0 {\n  say i\n}'), null, '3..0 prints 3 2 1');
+  assert.ok(b.rangeTrap('Fais un décompte de 10 jusqu’à 1 en PitCode.', 'loop i in 10..1 {\n  say i\n}'), 'French');
+  assert.equal(b.rangeTrap('Print the numbers from 0 to 4 in PitCode.', 'loop i in 0..5 {\n  say i\n}'), null, 'counting up right stays quiet');
+  assert.equal(b.rangeTrap('Print each item of my list in PitCode.', 'loop i in 0..len {\n  say i\n}'), null, 'no numbers asked');
+  assert.ok(b.missingListed(q, '3\n2\nGo!'), '1 is missing');
+  assert.equal(b.missingListed(q, '3\n2\n1\nGo!'), null);
+  assert.equal(b.missingListed('Say hello in PitCode.', 'hello'), null, 'nothing listed');
+});
+
+test('the countdown check stays quiet when the list counts up', () => {
+  assert.equal(b.rangeTrap('In PitCode, print 1, 2, 3 using a loop that starts at start.', 'loop i in start..3 {\n  say i\n}'), null);
+});

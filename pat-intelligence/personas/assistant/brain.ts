@@ -682,6 +682,22 @@ function safeArgs(name: string, args: Args | null | undefined): Args | null {
 function rangeTrap(question: string, code: string): string | null {
   const q = String(question || ''); const ends = [...q.matchAll(/(?:\bto|jusqu.?à|(?:^|\s)à|through|until|-)\s*(\d+)/gi)].map((m) => m[1]);
   for (const m of String(code || '').matchAll(/(\d+)\s*\.\.(?!=)\s*(\d+)/g)) if (ends.includes(m[2]) && +m[2] > +m[1]) return 'the range ' + m[1] + '..' + m[2] + ' stops at ' + (+m[2] - 1) + ' (.. leaves out the end): to include ' + m[2] + ', write ' + m[1] + '..=' + m[2];
+  // counting down (2026-12-16): "3, 2, 1" / "down to 1" / "jusqu'à 1" asked, the code says start..1 (a number or a variable above it): it stops at 2
+  const lists = [...q.matchAll(/\d+(?:\s*,\s*\d+){2,}/g)].map((m) => m[0].split(/\s*,\s*/)).filter((l) => l.every((n, i) => !i || +n < +l[i - 1]));  // only lists going down
+  const down = /count(?:s|ing)?\s*down|countdown|d[ée]compte|à rebours|backwards?|à l.envers|en ordre inverse/i.test(q) || lists.length > 0;
+  const listed = lists.map((l) => l[l.length - 1]);
+  const lows = ends.concat(listed);
+  if (down) for (const m of String(code || '').matchAll(/([A-Za-z_]\w*|\d+)\s*\.\.(?!=)\s*(\d+)/g)) if (lows.includes(m[2]) && (!/^\d+$/.test(m[1]) || +m[1] > +m[2])) return 'the range ' + m[1] + '..' + m[2] + ' counts down to ' + (+m[2] + 1) + ' (.. leaves out the end, going down too): to include ' + m[2] + ', write ' + m[1] + '..=' + m[2];
+  return null;
+}
+
+/* the question lists the numbers to print ("3, 2, 1"): every one of them must be in what the program printed, in that order */
+function missingListed(question: string, printed: string): string | null {
+  const out = String(printed || '').match(/-?\d+(?:\.\d+)?/g) || [];
+  for (const m of String(question || '').matchAll(/\d+(?:\s*,\s*\d+){2,}/g)) {
+    const want = m[0].split(/\s*,\s*/); let at = 0;
+    for (const w of want) { const i = out.indexOf(w, at); if (i < 0) return 'the question asks for ' + want.join(', ') + ' but the program never printed ' + w; at = i + 1; }
+  }
   return null;
 }
 
@@ -750,4 +766,4 @@ const findBlock = (src: string, old: string): Found => {
         };
 const reindent = (text: string, indent: string): string => { const L = String(text).split('\n'); const ind = L.filter((l) => l.trim()).map((l) => (l.match(/^\s*/) || [''])[0].length); const m = ind.length ? Math.min(...ind) : 0; return L.map((l) => l.trim() ? indent + l.slice(m) : l).join('\n'); };
 
-export { alternate, PLAN_TOOLS, jsToPit, findBlock, reindent, wrapMarkupAssign, loadErrorsGuide, errorFixes, undoRedeclare, wantsAction, needsCalculator, fenceCode, rangeTrap, STUDIO_TOOLS, safeArgs, clean, compact, personalAnswer, quebecize, unknownShortcuts, dropSentences, shorten, isQuestionOnly, leaks, KEEP_IT, toolFromText, TOOL_TEXT_START, pitBlocks, versionOf, stripEmoji, aboutPatOS, IDENTITY_EN, IDENTITY_FR, SPECIALISTS, route, detectLang, hasSwear, cleanSwears, TOOLS, TOOL_NAMES, build, search, loadKnowledge, unloadKnowledge, quebecoisHints, tokens };
+export { alternate, PLAN_TOOLS, jsToPit, findBlock, reindent, wrapMarkupAssign, loadErrorsGuide, errorFixes, undoRedeclare, wantsAction, needsCalculator, fenceCode, rangeTrap, missingListed, STUDIO_TOOLS, safeArgs, clean, compact, personalAnswer, quebecize, unknownShortcuts, dropSentences, shorten, isQuestionOnly, leaks, KEEP_IT, toolFromText, TOOL_TEXT_START, pitBlocks, versionOf, stripEmoji, aboutPatOS, IDENTITY_EN, IDENTITY_FR, SPECIALISTS, route, detectLang, hasSwear, cleanSwears, TOOLS, TOOL_NAMES, build, search, loadKnowledge, unloadKnowledge, quebecoisHints, tokens };

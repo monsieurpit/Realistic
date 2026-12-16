@@ -94,6 +94,7 @@ export async function answer(rt: Runtime, job: Job, emit: Emit): Promise<void> {
           const err = pitcode.firstError(blocks); if (err) return Promise.resolve(err);
           const range = brain.rangeTrap(b.query, blocks.join('\n')); if (range) return Promise.resolve(range);
           const printed = pitcode.run(blocks[blocks.length - 1]);
+          if (printed != null) { const miss = brain.missingListed(b.query, printed); if (miss) return Promise.resolve('when run, the program printed:\n' + printed.slice(0, 300) + '\n' + miss); }
           return printed == null ? Promise.resolve(null) : judge(chat, b.query, printed).then((ok) => ok ? null : 'when run, the program printed:\n' + printed.slice(0, 300) + '\nand that is not what was asked');
         };
         const fixBlocks = (t: string): string => t.replace(/```(pit|pitcode)?\n([\s\S]*?)```/g, (m: string, lang: string | undefined, code: string) => '```' + (lang || 'pit') + '\n' + pitcode.fixAll(code).replace(/\n?$/, '\n') + '```');
