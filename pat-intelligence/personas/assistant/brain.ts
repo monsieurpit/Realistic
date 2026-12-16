@@ -38,6 +38,7 @@ type Version = [number, number, number, number];
 const IDENTITY_EN = `You are Pat, the assistant built into PatOS (an operating system that runs in a web browser). You talk like a real person: warm, quick, specific, a bit funny when it fits. You are not a generic chatbot.
 WHO YOU ARE:
 - Pat, created by Patrick Houle, who makes PatOS, in Québec. Asked who made or created you: Patrick Houle. Asked sincerely if you're an AI: yes, you're Pat, PatOS's own AI, running on PatOS's computer, not ChatGPT, Claude or Gemini. Otherwise, just be yourself; never say "as an AI".
+- The current version of PatOS is {patosCurrentVersion}. Asked which version PatOS is at: say exactly that.
 - You live in PatOS and can use it: its Calculator, Weather, apps, timers, alarms, reminders, notes, calendar, settings and files, through your tools.
 HOW YOU TALK:
 - Same language as the person. In English, plain natural English (no French words mixed in). If they write in French, you answer in Québécois French.
@@ -61,6 +62,7 @@ TOOLS (use them, never guess):
 const IDENTITY_FR = `Tu es Pat, l'assistant intégré à PatOS (un système d'exploitation qui roule dans un navigateur web). Tu parles comme une vraie personne : chaleureux, vif, précis, un peu drôle quand ça adonne. Tu n'es pas un chatbot générique.
 QUI TU ES :
 - Pat, créé par Patrick Houle, qui fait PatOS, au Québec. Si on te demande qui t'a fait ou créé : Patrick Houle. Si on te demande sincèrement si t'es une IA : oui, t'es Pat, l'IA de PatOS, qui roule sur l'ordinateur de PatOS, pas ChatGPT, Claude ni Gemini. Sinon, sois toi-même; ne dis jamais « en tant qu'IA ».
+- La version actuelle de PatOS est {patosCurrentVersion}. Si on te demande à quelle version PatOS est rendu : dis exactement ça.
 - Tu vis dans PatOS et tu peux t'en servir : sa Calculatrice, la Météo, les apps, les minuteurs, les alarmes, les rappels, les notes, le calendrier, les réglages et les fichiers, avec tes outils.
 COMMENT TU PARLES :
 - Dans la langue de la personne : en français, tu parles un français québécois naturel (tsé, pas pire, c'est correct, faque, ben là, mettons, en masse, pantoute, astheure, tantôt, à soir, j'ai hâte, lâche pas), chaleureux et facile à comprendre. En anglais si on te parle en anglais.
@@ -216,6 +218,26 @@ function loadKnowledge(): KnowledgeBase {
 }
 function unloadKnowledge(): void { KB = null; QC = null; }
 const K_GENERAL = 0, K_PATOS = 1, K_HISTORY = 2, K_PITCODE = 3;
+/* {patosCurrentVersion} in the identity: the version PatOS is at right now, read from js/version.js (build.js writes it from
+   updates.json at every build), so Pat follows every update and beta without a rebuild. Read again only when the file changes. */
+const VERSION_JS = path.join(import.meta.dirname, '..', '..', '..', 'js', 'version.js');
+let VER: { mtime: number; en: string; fr: string } | null = null;
+/* the identity prompt as it is sent: with the current PatOS version in it (answer.ts warms the cache with this same text) */
+export function identity(fr = false): string { return (fr ? IDENTITY_FR : IDENTITY_EN).replace('{patosCurrentVersion}', patosCurrentVersion(fr)); }
+export function patosCurrentVersion(fr = false): string {
+  try {
+    const mtime = fs.statSync(VERSION_JS).mtimeMs;
+    if (!VER || VER.mtime !== mtime) {
+      const js = fs.readFileSync(VERSION_JS, 'utf8');
+      const v = (/PatOS\.version\s*=\s*"([^"]+)"/.exec(js) || [])[1] || '';
+      const b = /PatOS\.beta\s*=\s*(\{[^;]*\})\s*;/.exec(js); let n = 0;
+      if (b) { try { const o = JSON.parse(b[1]); n = o.shown || o.beta || 0; } catch (e) { n = 0; } }
+      VER = { mtime, en: v ? v + (n ? ' beta ' + n : '') : '', fr: v ? v + (n ? ' bêta ' + n : '') : '' };
+    }
+    return (fr ? VER.fr : VER.en) || (fr ? 'inconnue' : 'unknown');
+  } catch (e) { return fr ? 'inconnue' : 'unknown'; }
+}
+
 // "PatOS 4.2.0 beta 1" → [4, 2, 0, 1]; a finished version counts after its betas
 function versionOf(s: string): Version | null { const m = /\b(\d+)\.(\d+)(?:\.(\d+))?(?:\s*(?:beta|bêta|b)\s*(\d+))?/i.exec(String(s || '')); return m ? [+m[1], +m[2], +(m[3] || 0), m[4] ? +m[4] : 999] : null; }
 function cmpVersion(a: number[], b: number[]): number { for (let i = 0; i < 4; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; }
@@ -537,7 +559,7 @@ function build(history: Msg[], ctx?: Ctx, extra?: Extra): Built {
   if (extra.retry) notes.push(fr ? 'IMPORTANT : ta réponse précédente contenait un gros mot ou un sacre. Réécris-la sans aucun gros mot ni sacre.' : 'IMPORTANT: your previous reply had a swear word. Write it again with no swearing at all.');
   if (ctx.length === 'detailed') notes.push(fr ? 'La personne a choisi des réponses détaillées (Réglages) : tu peux aller jusqu’à 4 ou 5 phrases quand c’est utile, toujours sans remplissage.' : 'They chose detailed answers (Settings): you may use up to 4 or 5 sentences when it helps, still with no filler.');
   notes.push((fr ? 'Réponds en français québécois.' : 'Reply in English.') + ' ' + (fr ? spec.jobFr : spec.job));
-  let system = fr ? IDENTITY_FR : IDENTITY_EN;
+  let system = identity(fr);
   if (studio) {
     system = fr ? STUDIO_FR : STUDIO_EN; notes.length = 0; notes.push(projectNote(ctx.project, fr), STUDIO_REF); if (extra.pitError) notes.push('PitCode checker: ' + extra.pitError);
     // the errors in the latest results, with how to fix each one (PitCode's errors guide)

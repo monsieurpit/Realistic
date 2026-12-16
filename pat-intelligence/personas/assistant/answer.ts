@@ -28,7 +28,7 @@ export async function answer(rt: Runtime, job: Job, emit: Emit): Promise<void> {
   // Pat was opened in PatOS (4.2): load the model and read Pat's instructions now, before the question is typed
   if (job.warm) {
     const fr = job.ctx && job.ctx.lang === 'fr'; await chat.ensure(); chat.hold();
-    try { await warm(rt, fr ? brain.IDENTITY_FR : brain.IDENTITY_EN); } finally { chat.release(); } // (one language: the GPU stays free for the question)
+    try { await warm(rt, brain.identity(fr)); } finally { chat.release(); } // (one language: the GPU stays free for the question)
     emit({ type: 'done', warm: true, ms: Date.now() - t0 }); return;
   }
   const all: Msg[] = Array.isArray(job.messages) ? job.messages : [];
