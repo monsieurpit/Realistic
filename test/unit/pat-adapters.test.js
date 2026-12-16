@@ -85,8 +85,24 @@ test('forcing one adapter on every message (the worst-case benchmark)', () => {
 
 test('the request names only its adapter (others stay at 0), and keeps an always-on lora at 1', () => {
   const specs = a.adapterSpecs({ pitcode: P, swe: S, general: G });
-  assert.equal(a.loraRequest(null, specs, false), null, 'no subject: no lora field, plain v1');
+  assert.equal(a.loraRequest(null, specs, false), null, 'no subject: nothing to switch on (the defaults below keep it plain v1)');
   assert.deepEqual(a.loraRequest('swe', specs, false), [{ id: 1, scale: 1 }]);
   assert.deepEqual(a.loraRequest('swe', specs, true), [{ id: 0, scale: 1 }, { id: 2, scale: 1 }]);
   assert.equal(a.loraRequest('patos', specs, false), null, 'not loaded');
+});
+
+/* Measured 2026-12-16 on llama.cpp build 12426: --lora-init-without-apply still leaves an adapter at scale 1, and a request
+   without a "lora" field uses that scale. So the adapters must be switched off by default when the model loads. */
+test('every adapter is off by default (an always-on lora stays at 1), set and checked when the model loads', () => {
+  const specs = a.adapterSpecs({ pitcode: P, swe: S, general: G });
+  assert.deepEqual(a.loraDefaults([], false), [], 'no adapters: nothing to set (the server runs exactly as before)');
+  assert.deepEqual(a.loraDefaults(specs, false), [{ id: 0, scale: 0 }, { id: 1, scale: 0 }, { id: 2, scale: 0 }]);
+  assert.deepEqual(a.loraDefaults(specs, true), [{ id: 0, scale: 1 }, { id: 1, scale: 0 }, { id: 2, scale: 0 }, { id: 3, scale: 0 }]);
+  const src = (f) => fs.readFileSync(path.join(__dirname, '..', '..', 'pat-intelligence', f), 'utf8');
+  assert.match(src('inference/runtime.ts'), /chat\.loraDefaults = loraDefaults\(adapters, !!C\.lora\)/, 'the chat model gets the defaults');
+  const model = src('inference/model.ts');
+  assert.match(model, /\/lora-adapters'\), \{ method: 'POST'/, 'set right after loading');
+  assert.match(model, /not serving with them/, 'and checked: a model whose adapters stay on is stopped, never used');
+  assert.ok(model.indexOf("'/lora-adapters'") < model.indexOf("log(this.name, 'ready in'"), 'before the model counts as ready');
+  assert.match(src('personas/assistant/answer.ts'), /else if \(specs\.length\) body\.lora = loraDefaults\(/, 'Pat\'s other messages say scale 0 explicitly too');
 });

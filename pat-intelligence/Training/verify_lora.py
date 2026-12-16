@@ -61,6 +61,8 @@ for p in PROMPTS:
     for t in set(a) & set(b):
         dl.append(b[t] - a[t]); dm.append(float(m1[p][t] - m0[p][t]))
 dl, dm = np.array(dl), np.array(dm)
+if len(dl) < 30:  # (2026-12-16: a real adapter amplified x10 changed every top token, nothing was compared, and the run went on)
+    print("FAIL: only %d tokens to compare: amplify less (a trained adapter: 1 or 2; the tiny test adapter: 20)" % len(dl)); sys.exit(1)
 c = float(np.corrcoef(dl, dm)[0, 1])
 print("tokens compared: %d · mean |change| llama.cpp %.3f, MLX %.3f · correlation %.3f" % (len(dl), np.abs(dl).mean(), np.abs(dm).mean(), c))
 print("OK: the GGUF adapter does what the MLX adapter does" if c >= 0.9 else "FAIL: the converted adapter does not match")

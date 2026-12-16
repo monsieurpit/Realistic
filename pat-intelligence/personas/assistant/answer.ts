@@ -3,7 +3,7 @@
    person's device. Moved here unchanged from server.js in 4.5 (only typed): its identity, rules and checks are brain.ts.
    It shares the loaded model with the human persona, and nothing else: no memories, no emotions, no persona files. */
 import { SLOT } from '../../inference/slots.ts';
-import { subjectFor, loraRequest } from '../../inference/adapters.ts';
+import { subjectFor, loraRequest, loraDefaults } from '../../inference/adapters.ts';
 import path from 'node:path';
 import { HOME, log, type Config } from '../../config.ts';
 import * as brain from './brain.ts';
@@ -139,6 +139,7 @@ export async function generate(rt: Runtime, b: brain.Built, emit: Emit | null, t
   // (§27) the subject's adapter, if one is loaded: only for that subject's messages (inference/adapters.ts); otherwise plain v1
   const specs = rt.adapters || []; const subject = subjectOf(rt, b, C);
   const lora = loraRequest(subject, specs, !!rt.legacyLora); if (lora) { body.lora = lora; body.id_slot = SLOT.adapter; log('adapter: ' + subject); }
+  else if (specs.length) body.lora = loraDefaults(specs, !!rt.legacyLora); // (said explicitly, on top of the server's defaults)
   if (tools && b.studio) { body.tools = brain.STUDIO_TOOLS.filter((t) => (b.plan ? brain.PLAN_TOOLS.has(t.function.name) : t.function.name !== 'propose_plan')); body.tool_choice = force === 'required' ? 'required' : 'auto'; /* (the mid-task retry really forces a tool: 'auto' here let Pat write words again) */ body.parallel_tool_calls = false; } // (PatCode: one step at a time)
   else if (tools && force === 'calculator') { body.tools = brain.TOOLS.filter((t) => t.function.name === 'calculator'); body.tool_choice = 'required'; }
   else if (tools && force) { body.tools = brain.TOOLS.filter((t) => !(brain.aboutPatOS(b.query) && t.function.name === 'lookup')); body.tool_choice = 'required'; }

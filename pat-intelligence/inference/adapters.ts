@@ -63,6 +63,16 @@ export function subjectFor(m: { studio?: boolean; specialist?: string; query?: s
 }
 
 /** the request's "lora" list (llama-server: adapters not listed run at scale 0), or null for plain v1 */
+/** (§27) what every request gets unless it names its subject: each subject adapter at scale 0 (an always-on "lora" stays
+ *  at 1). Measured on llama.cpp build 12426: --lora-init-without-apply still leaves the adapters at scale 1, and a request
+ *  without a "lora" field uses those scales, so without this the adapter would be ON for every message (Félix included).
+ *  The server sets these as its defaults when it loads (model.ts) and checks they took. */
+export function loraDefaults(specs: AdapterSpec[], legacy: boolean): Array<{ id: number; scale: number }> {
+  if (!specs.length) return [];
+  const base = legacy ? 1 : 0; const l = specs.map((_, i) => ({ id: base + i, scale: 0 }));
+  if (legacy) l.unshift({ id: 0, scale: 1 });
+  return l;
+}
 export function loraRequest(subject: string | null, specs: AdapterSpec[], legacy: boolean): Array<{ id: number; scale: number }> | null {
   if (!subject) return null;
   const i = specs.findIndex((s) => s.name === subject); if (i < 0) return null;

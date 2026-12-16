@@ -27,7 +27,7 @@ echo "$CANDS" | while read -r loss it; do
   "$T/convert-venv/bin/python" -I "$REPO/pat-intelligence/Training/mlx_to_peft.py" "$d/adapters.safetensors" "$d/adapter_config.json" "$d/peft"
   "$T/convert-venv/bin/python" -I "$REPO/pat-intelligence/Training/convert_lora.py" "$T/llama.cpp-src" "$d/peft" --base-model-id mistralai/Ministral-3-8B-Instruct-2512-BF16 --outtype f16 --outfile "$d/lora-f16.gguf" >/dev/null 2>&1
   # verified at its own strength (x1) and amplified (x10): llama.cpp must do what MLX does
-  "$T/venv/bin/python" -I "$REPO/pat-intelligence/Training/verify_lora.py" "$T/base/Ministral-3-8B-Instruct-2512-4bit" "$d" "$H/llama/llama-server" "$H/models/pat-intelligence-v1.gguf" "$d/lora-f16.gguf" 10 2>/dev/null | tee "$d/verify.txt"
+  "$T/venv/bin/python" -I "$REPO/pat-intelligence/Training/verify_lora.py" "$T/base/Ministral-3-8B-Instruct-2512-4bit" "$d" "$H/llama/llama-server" "$H/models/pat-intelligence-v1.gguf" "$d/lora-f16.gguf" 1 2>/dev/null | tee "$d/verify.txt"
   for seed in 7 11; do
     "$NODE" "$REPO/pat-intelligence/eval/bench.ts" --name "$NAME-$tag-s$seed" --lora "$d/lora-f16.gguf" --seed "$seed" --out "$RUN/bench" | tail -3
   done

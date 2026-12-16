@@ -28,6 +28,9 @@ export class Model {
    *  --slot-save-path): the prompts read before come back in a fraction of a second instead of being read again
    *  (~200 tokens/s on the M4: ~10 s for Félix's). Nothing stays in memory between: the 15-minute rule holds. */
   keepSlots: number[] = []; slotDir = '';
+  /** (§27) the adapters' default scales (adapters.ts loraDefaults): set right after loading and checked, or the model is
+   *  stopped: an adapter left at llama.cpp's default scale would change every answer */
+  loraDefaults: Array<{ id: number; scale: number }> = [];
   /** (language evaluation) attached to a model server another process runs: never started, stopped, saved or restored here */
   external = false;
   private cfg: () => Config;
@@ -49,6 +52,16 @@ export class Model {
       proc.on('exit', (code) => { if (this.proc === proc) { log(this.name, 'stopped', code == null ? '' : code); this.proc = null; } });
       for (let i = 0; i < 600; i++) { if (!this.proc) throw new Error(this.name + ' did not start: ' + err.split('\n').filter(Boolean).slice(-3).join(' | ')); if (await this.healthy()) break; await wait(150); }
       if (!(await this.healthy())) { this.stop(); throw new Error(this.name + ' took too long to load'); }
+      if (this.loraDefaults.length) {
+        let ok = false;
+        try {
+          await fetch(this.url('/lora-adapters'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(this.loraDefaults), signal: AbortSignal.timeout(5000) });
+          const now = await (await fetch(this.url('/lora-adapters'), { signal: AbortSignal.timeout(5000) })).json() as Array<{ id: number; scale: number }>;
+          ok = this.loraDefaults.every((d) => now.some((a) => a.id === d.id && Math.abs(a.scale - d.scale) < 1e-6));
+        } catch { ok = false; }
+        if (!ok) { this.stop(); throw new Error(this.name + ': the adapters could not be switched off by default: not serving with them'); }
+        log(this.name + ': adapters off by default (' + this.loraDefaults.map((d) => d.id + '=' + d.scale).join(', ') + ')');
+      }
       this.loadedAt = Date.now(); log(this.name, 'ready in', ((Date.now() - t0) / 1000).toFixed(1) + 's');
       await this.restoreSlots();
     })().finally(() => { this.starting = null; });
