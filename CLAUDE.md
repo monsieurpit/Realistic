@@ -90,12 +90,12 @@ Six earlier fine-tunes made the model worse at everything else. The rules that p
   `train/venv/bin/python -I pat-intelligence/Training/check_dataset.py <MLX base> <dataset> <maxlen>`.
   Anything close to a benchmark question is removed (`tooClose`, on subject words). Never weaken that filter or an eval
   threshold to get a better result.
-- **Train:** `DATA=<dataset> STOP_HOUR=7 sh pat-intelligence/Training/train.sh <run name> <iterations>`. It checks the base
+- **Train:** `pat-train <run name> <iterations> <dataset folder>` (in `~/.local/bin`; allowed in Patrick's Claude settings),
+  which runs `train.sh` detached with `STOP_HOUR=7` (`--day` skips the 7 AM stop). It checks the base
   model, waits for the live model to step aside (the `train/TRAINING` marker), caps MLX memory (`mlx_capped.py`), and stops on
-  swap +3 GB, free memory under 10 %, two worse validation losses in a row, or 7 AM. Run it detached
-  (`perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' nohup …`) so stopping a command doesn't kill it.
+  swap +3 GB, free memory under 10 %, two worse validation losses in a row, or 7 AM.
 - **Resume** a stopped run: `train/venv/bin/python -I pat-intelligence/Training/resume_plan.py <run> <plan dir>`, then
-  `RESUME=<plan dir> sh pat-intelligence/Training/train.sh <new name> 0`.
+  `pat-train <new name> resume <plan dir>`.
 - **Watch:** `pit training` (newest run, resumes stitched together).
 - **Decide on held-out results, never on training loss.** `eval/night-gate.sh` compares A (v1 alone), B (adapter, routed) and C
   (adapter forced on); `eval/gate.ts` says GO only if PitCode improves significantly with no regression elsewhere.
