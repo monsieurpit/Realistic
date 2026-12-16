@@ -101,9 +101,10 @@ freep() { memory_pressure 2>/dev/null | sed -n 's/.*free percentage: \([0-9]*\)%
 S0=$(swap); echo "time,swap_mb,free_pct" > "$RUN/memory.csv"; echo "iter,val_loss" > "$RUN/evals.csv"
 echo "Training $NAME: $ITERS iterations = $UPD updates (warm-up $WARM), validation every $EVAL · log: $RUN/log.txt"
 # -u: the log is written as it happens (buffered, it lagged up to an hour behind and early stopping read old numbers)
+# mlx_capped.py: same as -m mlx_lm, with MLX's buffer cache capped (MLX_CACHE_GB=1, MLX_MEMORY_GB=8) so free memory stays up
 # set -m: a job started with & in a script ignores SIGINT; with job control it doesn't (and stop() sends SIGTERM anyway)
 set -m
-PYTHONUNBUFFERED=1 "$T/venv/bin/python" -u -m mlx_lm lora -c "$RUN/config.yaml" $RESUME_ARGS "$@" > "$RUN/log.txt" 2>&1 &
+PYTHONUNBUFFERED=1 "$T/venv/bin/python" -u "$REPO/pat-intelligence/Training/mlx_capped.py" lora -c "$RUN/config.yaml" $RESUME_ARGS "$@" > "$RUN/log.txt" 2>&1 &
 PID=$!
 
 # 5. the watchdog: one stop at most, then wait for MLX to finish by itself
