@@ -44,7 +44,7 @@ export const pitcode = {
 /* does what a program printed do what was asked? (a short yes/no from the model, at temperature 0) */
 export async function judge(chat: Model, request: string, printed: string): Promise<boolean> {
   try {
-    const r = await fetch(chat.url('/v1/chat/completions'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000), body: JSON.stringify({ temperature: 0, max_tokens: 3, cache_prompt: true, id_slot: SLOT.assistant, messages: [{ role: 'system', content: 'You check programs. Answer only YES or NO.' }, { role: 'user', content: 'Request: ' + String(request).slice(0, 400) + '\nThe program printed exactly:\n' + printed.slice(0, 400) + '\nIs that the output the request asks for? YES or NO.' }] }) });
+    const r = await fetch(chat.url('/v1/chat/completions'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000), body: JSON.stringify({ temperature: 0, max_tokens: 3, cache_prompt: true, id_slot: SLOT.other, messages: [{ role: 'system', content: 'You check programs. Answer only YES or NO.' }, { role: 'user', content: 'Request: ' + String(request).slice(0, 400) + '\nThe program printed exactly:\n' + printed.slice(0, 400) + '\nIs that the output the request asks for? YES or NO.' }] }) });
     const j = await r.json() as { choices?: Array<{ message?: { content?: string } }> };
     return !/^\s*no/i.test(((j.choices || [])[0] || {}).message ? String(j.choices![0].message!.content) : 'yes');
   } catch { return true; } // (no answer: the code stays as it was)

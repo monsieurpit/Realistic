@@ -46,8 +46,8 @@ export function createRuntime(cfg: () => Config): Runtime {
   // (§27) per-subject adapters, each loaded at scale 0 and turned on per request (inference/adapters.ts); with them, a 7th slot
   // keeps adapter requests' prompts apart (a slot whose adapters change loses its cache). Without them: the same arguments as before
   const adapters = adapterSpecs(C.adapters, (m) => log(m)); if (adapters.length) log('adapters (off until their subject): ' + adapters.map((a) => a.name).join(', '));
-  const chat = new Model(C.modelName || 'pat-intelligence-v1', ['-m', C.model, '-c', String(C.ctx * 2), '-np', adapters.length ? '7' : '6', '-kvu', '--slot-save-path', slotDir, '-fa', 'on', '--cache-type-k', 'q8_0', '--cache-type-v', 'q8_0', '--jinja', '--cache-ram', '0', '--spec-type', 'ngram-simple'].concat(loraArgs(C.lora, adapters), C.llamaArgs || [], common), C.chatPort, cfg);
-  chat.keepSlots = [0, 1, 2, 4, 5]; chat.slotDir = slotDir; // (Félix's chat, his quick reads, his other jobs, Pat: inference/slots.ts)
+  const chat = new Model(C.modelName || 'pat-intelligence-v1', ['-m', C.model, '-c', String(C.ctx * 2), '-np', adapters.length ? '8' : '7', '-kvu', '--slot-save-path', slotDir, '-fa', 'on', '--cache-type-k', 'q8_0', '--cache-type-v', 'q8_0', '--jinja', '--cache-ram', '0', '--spec-type', 'ngram-simple'].concat(loraArgs(C.lora, adapters), C.llamaArgs || [], common), C.chatPort, cfg);
+  chat.keepSlots = [0, 1, 2, 4, 5, 6]; chat.slotDir = slotDir; // (Félix's chat, his quick reads, his other jobs, Pat, PatCode: inference/slots.ts)
   const embed = new Model('bge-m3', ['-m', C.embedModel, '--embedding', '--pooling', 'cls', '-c', '1024', '-ub', '1024', '-np', '1'].concat(common), C.embedPort, cfg);
   // (language evaluation, PAT_ATTACH_MODELS=1: use the model servers the real service runs, instead of loading a second copy
   // that doesn't fit beside it in the M4's GPU memory; nothing is saved to or restored from their prompt caches)

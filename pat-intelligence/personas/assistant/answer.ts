@@ -135,7 +135,7 @@ export async function generate(rt: Runtime, b: brain.Built, emit: Emit | null, t
   const C = rt.cfg(); const chat = rt.chat;
   const body: Record<string, unknown> = { messages: b.messages, temperature: b.spec.temperature, top_p: 0.95, max_tokens: b.spec.maxTokens, stream: true, cache_prompt: true };
   if (C.seed != null) body.seed = C.seed;
-  body.id_slot = SLOT.assistant; // (4.5: Pat's own slot of the model, inference/slots.ts)
+  body.id_slot = b.studio ? SLOT.studio : SLOT.assistant; // (Pat's own slot, PatCode's own slot: inference/slots.ts)
   // (§27) the subject's adapter, if one is loaded: only for that subject's messages (inference/adapters.ts); otherwise plain v1
   const specs = rt.adapters || []; const subject = subjectOf(rt, b, C);
   const lora = loraRequest(subject, specs, !!rt.legacyLora); if (lora) { body.lora = lora; body.id_slot = SLOT.adapter; log('adapter: ' + subject); }

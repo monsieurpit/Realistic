@@ -105,8 +105,13 @@ test('each kind of prompt keeps its own slot of the model (the chat prompt is ne
   assert.equal(slotFor('You read a text message sent to You (Félix).'), SLOT.tone);
   assert.equal(slotFor('You read a short text conversation. Decide what the LAST message from User is doing.'), SLOT.greet);
   assert.equal(slotFor('Classify a text message'), SLOT.other);
-  assert.equal(new Set(Object.values(SLOT)).size, 7, 'six slots, plus the adapter slot (§27, only used with -np 7)');
-  assert.equal(SLOT.adapter, 6, 'the adapter slot is the last one: -np 6 without adapters never uses it');
+  assert.equal(new Set(Object.values(SLOT)).size, 8, 'seven slots, plus the adapter slot (§27, only used with -np 8)');
+  assert.equal(SLOT.adapter, 7, 'the adapter slot is the last one: -np 7 without adapters never uses it');
+  assert.notEqual(SLOT.studio, SLOT.assistant, 'PatCode never shares Pat\'s slot (its prompt threw Pat\'s rules out of the cache)');
+  const rt = fs.readFileSync(path.join(ROOT, 'pat-intelligence', 'inference', 'runtime.ts'), 'utf8');
+  assert.match(rt, /'-np', adapters\.length \? '8' : '7'/, 'llama-server has one slot per entry of SLOT');
+  const pit = fs.readFileSync(path.join(ROOT, 'pat-intelligence', 'personas', 'assistant', 'pitcode.ts'), 'utf8');
+  assert.ok(!/id_slot: SLOT\.assistant/.test(pit), 'the PitCode output check stays off Pat\'s slot');
 });
 
 test('Project LIFE: scenes every 45 minutes by day, once an hour at night (never 01:30–04:30), each 15 minutes long', async () => {
