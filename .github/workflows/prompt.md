@@ -125,12 +125,12 @@ changes: a fix after release is a new version. Full details: `docs/UPDATES.md`.
 Some of PatOS runs on Patrick's Mac, not on Railway. `PAT_HOME` is `~/Documents/Projects/PatIntelligence.nosync`, outside the
 repository and never in iCloud.
 
-**PatOS Data** (`macdb/agent.js`, started by `run-data.sh`):
+**PatOS Data** (`macdb/agent.js`, started by `PAT_HOME/run-data.sh`):
 - All user data lives in iCloud "PatOS Data" on the Mac. The agent long-polls the Railway server for requests and answers them.
 - It restarts itself on committed `macdb/` changes within 1–2 minutes; check `PAT_HOME/logs/patos-data.log`.
 - Never re-import a Firestore backup over PatOS Data.
 
-**Pat Intelligence** (`pat-intelligence/`, served by `server.ts` on port 11435 through `run.sh`):
+**Pat Intelligence** (`pat-intelligence/`, served by `server.ts` on port 11435 through `PAT_HOME/run.sh`):
 - **Pat** is PatOS's assistant. Its basic commands are written rules, with no AI. Pat Intelligence adds a language model:
   llama.cpp with `pat-intelligence-v1.gguf`, which is stock Ministral 3 8B Instruct at Q4_K_M. It stays offline: messages reach
   it through `pat-relay.js`, never through an AI company.
