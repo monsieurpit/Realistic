@@ -118,12 +118,18 @@ export function build(): { examples: Ex[]; stats: Record<string, number> } {
     const facts = R.shuffle([hit(i, 0.74), ...others(i, 2).map((j) => hit(j, 0.6))]);
     out.push(ex('patos-grounded', 'kb:' + e.id.replace(/-\d+$/, ''), 'en', [user(q)], say(a), { facts }, 'knowledge'));
     bump('grounded');
-    if (R.r() < 0.2) { // the same question when the search found nothing about it
-      const facts2 = others(i, 3).map((j) => hit(j, 0.55));
-      out.push(ex('patos-not-in-facts', 'kb:' + e.id.replace(/-\d+$/, ''), 'en', [user(q)], say(R.pick(['I don’t see that in what I have about PatOS, and I’d rather not guess. Try searching it in Spotlight, or look in Settings.', 'I don’t have the details on that one. Spotlight or Settings should show it.'])), { facts: facts2 }, 'knowledge'));
-      bump('not in facts');
-    }
+    // (2026-12-17) no more "the same question, but the search found nothing" twins: the same question answered both ways
+    // taught the first adapter to refuse when the answer was right there (34 copies of one refusal)
   }
+  // "I don't know" only for features PatOS really doesn't have (checked: none of these names is in js/, docs/ or index.html),
+  // a few, worded differently, so it learns to say so without learning to refuse what the facts do say
+  const FAKE_EN = ['Time Vault', 'Hologram mode', 'Focus Garden', 'PatOS Radio', 'Mood Ring', 'Ghost Mode', 'Pocket Mode', 'Mirror Desk'];
+  const FAKE_FR = ['le Coffre temporel', 'le Mode fantôme', 'le Jardin de concentration', 'la Radio PatOS'];
+  const NO_EN = ['I don’t see anything called {x} in PatOS, so I’d rather not make something up. Spotlight can tell you if it exists.', 'PatOS doesn’t seem to have {x}: it’s not in anything I know about it. If you saw it somewhere, Spotlight is the quickest way to check.', 'Nothing in what I have about PatOS mentions {x}. It might not exist, or it has another name: try Spotlight.', 'I can’t find {x} in PatOS. I don’t want to guess how it works if it isn’t there.'];
+  const NO_FR = ['Je vois rien qui s’appelle {x} dans PatOS, fait que j’aime mieux pas inventer. Spotlight peut te dire si ça existe.', 'PatOS a pas {x}, d’après ce que je sais. Si tu l’as vu quelque part, cherche-le dans Spotlight.', 'Rien de ce que j’ai sur PatOS parle de {x}. Ça existe peut-être pas, ou ça porte un autre nom : essaie Spotlight.'];
+  const Q_EN = ['How do I turn on {x} in PatOS?', 'Where is {x} in PatOS?', 'What does {x} do in PatOS?'], Q_FR = ['Comment j’active {x} dans PatOS?', 'Où je trouve {x} dans PatOS?'];
+  FAKE_EN.forEach((x, n) => { const i = R.pick(idx); out.push(ex('patos-not-in-facts', 'fake:' + x, 'en', [user(Q_EN[n % Q_EN.length].replace('{x}', x))], say(NO_EN[n % NO_EN.length].replace('{x}', x)), { facts: others(i, 3).map((j) => hit(j, 0.55)) }, 'knowledge')); bump('not in facts'); });
+  FAKE_FR.forEach((x, n) => { const i = R.pick(idx); out.push(ex('patos-not-in-facts', 'fake:' + x, 'fr', [user(Q_FR[n % Q_FR.length].replace('{x}', x))], say(NO_FR[n % NO_FR.length].replace('{x}', x)), { facts: others(i, 3).map((j) => hit(j, 0.55)) }, 'knowledge')); bump('not in facts fr'); });
   // Québec French, written by hand (gold-fr.ts): same facts, French answer; left out if the entry no longer says what the answer relies on
   PATOS_FR.forEach((g, n) => {
     const i = idx.find((k) => kb.entries[k].id === g.id || kb.entries[k].id.replace(/-\d+$/, '') === g.id);
@@ -133,7 +139,7 @@ export function build(): { examples: Ex[]; stats: Record<string, number> } {
     const fam = 'kb:' + kb.entries[i].id.replace(/-\d+$/, '');
     g.q.forEach((q) => out.push(ex('patos-grounded', fam, 'fr', [user(q)], say(g.a), { facts: R.shuffle([hit(i, 0.74), ...others(i, 2).map((j) => hit(j, 0.6))]) }, 'gold-fr')));
     bump('grounded fr');
-    if (n % 3 === 0) { out.push(ex('patos-not-in-facts', fam, 'fr', [user(g.q[0])], say(R.pick(['Je vois pas ça dans ce que j’ai sur PatOS, pis j’aime mieux pas deviner. Essaie de le chercher dans Spotlight, ou regarde dans Réglages.', 'J’ai pas les détails là-dessus. Spotlight ou Réglages devraient te le montrer.'])), { facts: others(i, 3).map((j) => hit(j, 0.55)) }, 'gold-fr')); bump('not in facts fr'); }
+    // (2026-12-17) no French twin either: the same question answered both ways taught the adapter to refuse
   });
   // apps that don't exist
   const real = new Set(kb.entries.filter((e: any) => /^PatOS app: /.test(e.t)).map((e: any) => e.t.slice(11).toLowerCase()));

@@ -106,3 +106,11 @@ test('every adapter is off by default (an always-on lora stays at 1), set and ch
   assert.ok(model.indexOf("'/lora-adapters'") < model.indexOf("log(this.name, 'ready in'"), 'before the model counts as ready');
   assert.match(src('personas/assistant/answer.ts'), /else if \(specs\.length\) body\.lora = loraDefaults\(/, 'Pat\'s other messages say scale 0 explicitly too');
 });
+
+test('the PatOS adapter only gets messages about PatOS, not a weather question that found a PatOS page', () => {
+  const a = require('../../pat-intelligence/inference/adapters.ts'); const loaded = ['pitcode', 'patos'];
+  assert.equal(a.subjectFor({ specialist: 'question', aboutPatOS: true, query: 'What does Alt+E do in PatOS?' }, undefined, loaded), 'patos');
+  assert.equal(a.subjectFor({ specialist: 'question', query: 'Quelle température il fait à Québec?', facts: [{ kind: 'patos', score: 0.66 }] }, undefined, loaded), null, '0.66 is not close enough');
+  assert.equal(a.subjectFor({ specialist: 'helper', query: 'shortcut for the file manager?', facts: [{ kind: 'patos', score: 0.95 }] }, undefined, loaded), 'patos', 'a close PatOS page');
+  assert.equal(a.subjectFor({ specialist: 'maths', aboutPatOS: true, query: 'what is 2+2 in PatOS calculator' }, undefined, loaded), null, 'maths never');
+});

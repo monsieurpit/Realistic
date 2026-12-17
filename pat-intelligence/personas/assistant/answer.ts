@@ -130,7 +130,7 @@ export async function warm(rt: Runtime, system: string): Promise<void> {
 /** (§27) the subject adapter this request uses, or null (plain v1) */
 function subjectOf(rt: Runtime, b: brain.Built, C: Config): string | null {
   const specs = rt.adapters || []; if (!specs.length) return null;
-  return subjectFor(b, { project: { language: b.projectLanguage } }, specs.map((a) => a.name), C.adapterForce, specs.filter((a) => a.studio).map((a) => a.name));
+  return subjectFor(Object.assign({ aboutPatOS: brain.aboutPatOS(b.query) }, b), { project: { language: b.projectLanguage } }, specs.map((a) => a.name), C.adapterForce, specs.filter((a) => a.studio).map((a) => a.name));
 }
 export async function generate(rt: Runtime, b: brain.Built, emit: Emit | null, tools: boolean, force?: string): Promise<Generated> {
   const C = rt.cfg(); const chat = rt.chat;

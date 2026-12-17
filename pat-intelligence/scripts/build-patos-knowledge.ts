@@ -58,7 +58,9 @@ function fromMarkdown(text: string, prefix: string, idBase: string, category: st
 const entries: Entry[] = [];
 const md = (file: string, prefix: string, id: string, cat: string): void => { if (fs.existsSync(file)) entries.push(...fromMarkdown(fs.readFileSync(file, 'utf8'), prefix, id, cat)); };
 md(path.join(ROOT, 'README.md'), 'PatOS', 'patos-readme', 'PatOS');
-for (const f of fs.readdirSync(path.join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).sort()) md(path.join(ROOT, 'docs', f), 'PatOS ' + f.replace(/\.md$/, '').replace(/-/g, ' '), 'patos-doc-' + slug(f.replace(/\.md$/, '')), 'PatOS');
+// (2026-12-17) never Félix's own documents (docs/FELIX-*.md, his mind, life and data): Pat must not know them, and they were a
+// third of the PatOS entries, so they crowded the search and leaked into training prompts
+for (const f of fs.readdirSync(path.join(ROOT, 'docs')).filter((f) => f.endsWith('.md') && !/^FELIX-/i.test(f)).sort()) md(path.join(ROOT, 'docs', f), 'PatOS ' + f.replace(/\.md$/, '').replace(/-/g, ' '), 'patos-doc-' + slug(f.replace(/\.md$/, '')), 'PatOS');
 // the Settings catalog: run the file with a stand-in PatOS to read its lists
 {
   const P: Stand = {}; new Function('window', 'PatOS', fs.readFileSync(path.join(ROOT, 'js', 'settings-catalog.js'), 'utf8'))({ PatOS: P }, P);

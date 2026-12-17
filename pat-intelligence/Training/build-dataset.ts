@@ -318,12 +318,13 @@ const PERSONAL = /([A-Za-z0-9._%+-]+@(?!example\.com)[A-Za-z0-9.-]+\.[a-z]{2,}|\
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 2);
 // the held-out PitCode test (eval/pitcode-heldout.cjs) is guarded like the benchmark: its questions and its solutions
 const HELDOUT = createRequire(import.meta.url)('../eval/pitcode-heldout.cjs');
+const PATOS_HELDOUT = createRequire(import.meta.url)('../eval/patos-heldout.cjs'); // (2026-12-17: the PatOS adapter's held-out test)
 /* compared on the words that say what a question is ABOUT: question words and "PatOS" are left out, or every "How does X
    work in PatOS?" looked like a copy of every benchmark question shaped the same way (231 of 666 PatOS examples dropped for
    their shape; on subject words, the 29 left are the real overlaps: Patoogle, Capture, Mission Control, Spotlight...) */
 const QSTOP = new Set('what whats how does the tell about patos work can you are this that with for and use where which who why when have has did dans quoi comment est les des une pour avec sur cest quest elle ils pas que qui fait faire app apps there your from into explain'.split(' '));
 const subject = (s) => norm(s).filter((w) => !QSTOP.has(w));
-const benchQ = BENCH.concat(HELDOUT).map((b) => new Set(subject(b.q || b.messages[b.messages.length - 1].content)));
+const benchQ = BENCH.concat(HELDOUT, PATOS_HELDOUT).map((b) => new Set(subject(b.q || b.messages[b.messages.length - 1].content)));
 const heldoutCode = HELDOUT.map((h) => String(h.ref || '').replace(/\s+/g, ' ').trim()).filter((c) => c.length >= 24);
 function hasHeldoutCode(ex) { const t = JSON.stringify(ex.messages.slice(1)).replace(/\\n/g, ' ').replace(/\s+/g, ' '); return heldoutCode.some((c) => t.includes(c)); }
 function tooClose(q) { const w = new Set(subject(q)); if (w.size < 1) return false; return benchQ.some((b) => { if (!b.size) return false; let i = 0; w.forEach((x) => { if (b.has(x)) i++; }); return i / Math.max(w.size, b.size) >= 0.6; }); }
@@ -332,6 +333,7 @@ function check(ex) {
   if (brain.hasSwear(answer)) return 'swears';
   if (/\p{Extended_Pictographic}/u.test(answer.replace(/[✓✗•©®™↔→←↑↓€]/g, ''))) return 'emoji';
   const all = JSON.stringify(ex.messages.slice(1)); if (SECRET.test(all)) return 'looks like a secret'; if (PERSONAL.test(all)) return 'personal data';
+  if (/f[ée]lix|FELIX_HOME/i.test(all) || /\bLIFE\b/.test(all)) return 'Félix material'; // (2026-12-17: never Félix, not even in a prompt's facts)
   if (tooClose(ex.q)) return 'too close to a benchmark question';
   if (hasHeldoutCode(ex)) return 'contains a held-out test solution';
   if (answer && !t.tool_calls && !/```/.test(answer) && answer.length > 25 && brain.detectLang(answer, ex.lang) !== ex.lang) return 'wrong language';

@@ -51,13 +51,15 @@ export function loraArgs(legacy: string | undefined, specs: AdapterSpec[]): stri
 /** which subject a message belongs to, or null (plain v1). Only subjects that have an adapter loaded can be chosen.
     pitcode: exactly the prompt it was trained on, the code specialist with the PitCode cheat sheet (brain.build sets m.pitcode);
     PatCode only for adapters loaded with studio (studioOk). */
-export function subjectFor(m: { studio?: boolean; specialist?: string; query?: string; pitcode?: boolean; facts?: Array<{ kind?: string; score?: number }> }, ctx: { project?: { language?: string } } | undefined, loaded: string[], force?: string, studioOk: string[] = []): string | null {
+export function subjectFor(m: { studio?: boolean; specialist?: string; query?: string; pitcode?: boolean; aboutPatOS?: boolean; facts?: Array<{ kind?: string; score?: number }> }, ctx: { project?: { language?: string } } | undefined, loaded: string[], force?: string, studioOk: string[] = []): string | null {
   const has = (n: string) => loaded.includes(n);
   if (force) return has(force) ? force : null;
   let want: string | null = null;
   if (m.studio) { want = ctx && ctx.project && ctx.project.language === 'web' ? 'swe' : 'pitcode'; if (!studioOk.includes(want)) return null; } // (PatCode: PitCode, unless the project is HTML + JavaScript)
   else if (m.specialist === 'code') want = m.pitcode ? 'pitcode' : 'swe';
-  else if ((m.facts || []).some((f) => f.kind === 'patos' && (f.score ?? 0) >= 0.5)) want = 'patos';
+  // patos (2026-12-17): only a message about PatOS (its words, or a PatOS document that matches it closely), never a weather or
+  // maths question that happened to find a PatOS page at 0.5 (the first PatOS gate: a Québec weather question went to the adapter)
+  else if (m.specialist !== 'maths' && (m.aboutPatOS || (m.facts || []).some((f) => f.kind === 'patos' && (f.score ?? 0) >= 0.7))) want = 'patos';
   if (want && has(want)) return want;
   return has('general') && !m.studio && m.specialist !== 'code' ? 'general' : null;
 }
