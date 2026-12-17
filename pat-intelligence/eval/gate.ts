@@ -14,6 +14,7 @@ import path from 'node:path';
 
 const HOME = process.env.PAT_HOME || path.join(os.homedir(), 'Documents', 'Projects', 'PatIntelligence.nosync');
 const arg = (k: string, d?: string): string | undefined => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
+const SUBJECT = arg('subject', 'PitCode'); // (2026-12-17: --subject PatOS for a PatOS adapter: only the labels change, never the thresholds)
 
 export const GATE = {
   heldoutMinGain: 0,        // B − A on the held-out PitCode test: the 95% interval's low end must be above this (a real gain)
@@ -80,15 +81,15 @@ export function gate(dir: string, A: string, B: string, C?: string) {
   const h = paired(runs[A].heldout, runs[B].heldout); const hd = [...h.items.values()].map((i) => avg(i.b) - avg(i.a));
   const [hm, hl, hh] = bootstrap(hd);
   const ha = avg([...h.items.values()].map((i) => avg(i.a))), hb = avg([...h.items.values()].map((i) => avg(i.b)));
-  lines.push('## 1. Held-out PitCode (' + h.items.size + ' items × ' + h.seeds.length + ' seeds)', '', '| | A v1 | B routed | B − A (95 % interval) |', '|---|---|---|---|',
+  lines.push('## 1. Held-out ' + SUBJECT + ' (' + h.items.size + ' items × ' + h.seeds.length + ' seeds)', '', '| | A v1 | B routed | B − A (95 % interval) |', '|---|---|---|---|',
     '| all | ' + (ha * 100).toFixed(1) + ' % | ' + (hb * 100).toFixed(1) + ' % | ' + pct(hm) + ' (' + pct(hl) + ' to ' + pct(hh) + ') |');
   const byCat = new Map<string, number[][]>(); for (const i of h.items.values()) { const k = i.cat + ' / ' + i.lang; const v = byCat.get(k) || [[], []]; v[0].push(avg(i.a)); v[1].push(avg(i.b)); byCat.set(k, v); }
   for (const [k, [a, b]] of [...byCat].sort()) lines.push('| ' + k + ' (' + a.length + ') | ' + (avg(a) * 100).toFixed(0) + ' % | ' + (avg(b) * 100).toFixed(0) + ' % | ' + pct(avg(b) - avg(a)) + ' |');
   const notRouted = [...h.items.entries()].filter(([, i]) => i.routed.some((x) => !x)).map(([id]) => id);
   if (notRouted.length) warns.push(notRouted.length + ' held-out item(s) were not routed to the adapter on some seed (' + notRouted.slice(0, 6).join(', ') + '): the router or the prompt missed them');
-  if (!(hl > GATE.heldoutMinGain)) fails.push('held-out PitCode: no significant gain (B − A ' + pct(hm) + ', interval low end ' + pct(hl) + ' must be above ' + pct(GATE.heldoutMinGain) + ')');
+  if (!(hl > GATE.heldoutMinGain)) fails.push('held-out ' + SUBJECT + ': no significant gain (B − A ' + pct(hm) + ', interval low end ' + pct(hl) + ' must be above ' + pct(GATE.heldoutMinGain) + ')');
   const fr = [...h.items.values()].filter((i) => i.lang === 'fr'); const frd = avg(fr.map((i) => avg(i.b) - avg(i.a)));
-  if (fr.length && frd < -GATE.heldoutFrMaxLoss) fails.push('held-out PitCode in French got worse (' + pct(frd) + ' over ' + fr.length + ' items)');
+  if (fr.length && frd < -GATE.heldoutFrMaxLoss) fails.push('held-out ' + SUBJECT + ' in French got worse (' + pct(frd) + ' over ' + fr.length + ' items)');
 
   // 2. the main benchmark: routed items (PitCode) may only improve; everything else must stay what it was
   const m = paired(runs[A].main, runs[B].main); const all = [...m.items.entries()];
@@ -100,7 +101,7 @@ export function gate(dir: string, A: string, B: string, C?: string) {
     '- not routed: ' + rest.length + ' items: ' + flips + '/' + pairs + ' item-seeds pass/fail differently from A (' + (pairs ? (flips / pairs * 100).toFixed(1) : '0') + ' %), ' + same + '/' + pairs + ' answers word-for-word the same');
   const cats = new Map<string, number[][]>(); for (const [, i] of all) { const v = cats.get(i.cat) || [[], []]; v[0].push(avg(i.a)); v[1].push(avg(i.b)); cats.set(i.cat, v); }
   lines.push('', '| category | A v1 | B routed | B − A |', '|---|---|---|---|'); for (const [k, [a, b]] of [...cats].sort()) lines.push('| ' + k + ' (' + a.length + ') | ' + (avg(a) * 100).toFixed(0) + ' % | ' + (avg(b) * 100).toFixed(0) + ' % | ' + pct(avg(b) - avg(a)) + ' |');
-  if (pit.length && pitd < -GATE.mainPitcodeMaxLoss) fails.push('main benchmark: routed PitCode questions got worse (' + pct(pitd) + ')');
+  if (pit.length && pitd < -GATE.mainPitcodeMaxLoss) fails.push('main benchmark: routed questions got worse (' + pct(pitd) + ')');
   if (pairs && flips / pairs > GATE.unroutedFlipMax) fails.push('isolation: ' + flips + '/' + pairs + ' unrouted item-seeds changed result (max ' + GATE.unroutedFlipMax * 100 + ' %): the adapter leaks into answers it should not touch, or the runs are not comparable');
   if (pairs && same < pairs) warns.push('unrouted answers not word-for-word identical in ' + (pairs - same) + '/' + pairs + ' cases (check_isolation.py proves scale 0 is exact; differences here mean sampling/batching noise, look at them)');
   const hard: string[] = []; for (const [id, i] of [...h.items, ...m.items]) if (i.a.every((x) => x === 1) && i.b.every((x) => x === 0)) hard.push(id);

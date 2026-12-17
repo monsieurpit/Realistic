@@ -6,7 +6,7 @@
 #   sh pat-intelligence/eval/night-baseline.sh v1                       today's model (config.json)
 #   sh pat-intelligence/eval/night-baseline.sh pitcode-r16 pitcode=path/to.gguf   v1 + that adapter, routed like the service
 #   FORCE_ADAPTER=pitcode sh …/night-baseline.sh pitcode-r16-forced pitcode=path/to.gguf   the adapter forced on every message (diagnostic)
-#   (--now as a third argument runs it in the daytime anyway)
+#   (--now as a third argument runs it in the daytime anyway; HELDOUT_FILE=patos-heldout.cjs for a PatOS adapter's held-out test)
 # Reports: PAT_HOME/train/reports/bench-<name>-s<seed>-*.json / .md, and night-<name>-<date>.log
 set -u
 NAME="${1:?name}"; LORA="${2:-}"; NOW="${3:-}"
@@ -26,7 +26,7 @@ LORA_ARGS=""; [ -n "$LORA" ] && LORA_ARGS="--adapters $LORA"
   echo "== $NAME · $(date) · lora: ${LORA:-none}"
   for SEED in 1 2 3; do
     [ "$(date +%H)" = "03" ] && { echo "3 a.m.: stopping for the nightly PatCode loop"; break; }
-    nice -n 10 "$NODE" "$BENCH" --name "$NAME-heldout-s$SEED" --seed $SEED --port 11450 $LORA_ARGS --questions "$ROOT/pat-intelligence/eval/pitcode-heldout.cjs"
+    nice -n 10 "$NODE" "$BENCH" --name "$NAME-heldout-s$SEED" --seed $SEED --port 11450 $LORA_ARGS --questions "$ROOT/pat-intelligence/eval/${HELDOUT_FILE:-pitcode-heldout.cjs}"
   done
   for SEED in 1 2; do
     [ "$(date +%H)" = "03" ] && { echo "3 a.m.: stopping for the nightly PatCode loop"; break; }
